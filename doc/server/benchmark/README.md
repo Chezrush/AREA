@@ -31,7 +31,7 @@ benchmark/
 ## Lancer
 
 ```bash
-cd doc/benchmark
+cd doc/server/benchmark
 ./run.sh            # les quatre langages
 ./run.sh go ts      # un sous-ensemble
 ```

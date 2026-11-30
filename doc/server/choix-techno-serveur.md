@@ -207,7 +207,7 @@ points soulevés en commentaires de l'article, et pertinents) :
 > service** (TF-IDF + cosinus) dans les **quatre langages**, puis lancé un test de charge
 > **k6 identique** contre chacun, **sur la même machine**, les services tournant **un à la
 > fois** (pas de contention CPU → comparaison interne valide). Tout est reproductible via
-> [`benchmark/run.sh`](benchmark/run.sh) (`cd doc/benchmark && ./run.sh`).
+> [`benchmark/run.sh`](benchmark/run.sh) (`cd doc/server/benchmark && ./run.sh`).
 
 ### 6.1 Conditions de mesure
 
@@ -431,4 +431,4 @@ du sur-mesure coûteux.
 - RustSec / `cargo-audit` : https://rustsec.org
 - `pip-audit` (Python) : https://pypi.org/project/pip-audit/
 - Détecteur de *data races* Go (`-race`) : https://go.dev/doc/articles/race_detector
-- ADR du choix serveur : [`docs/adr/0001-technologie-serveur.md`](../docs/adr/0001-technologie-serveur.md)
+- ADR du choix serveur : [`doc/adr/0001-technologie-serveur.md`](../adr/0001-technologie-serveur.md)

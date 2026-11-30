@@ -28,7 +28,7 @@ contraintes qui pèsent sur le choix du langage :
 ## Options considérées
 
 Quatre langages/frameworks sérieux, comparés en détail (critères + **benchmark reproductible** +
-**sécurité**) dans [`doc/choix-techno-serveur.md`](../../doc/choix-techno-serveur.md). Résumé :
+**sécurité**) dans [`doc/server/choix-techno-serveur.md`](../server/choix-techno-serveur.md). Résumé :
 
 | Option | Pour | Contre (pour *ce* projet) |
 |---|---|---|
@@ -80,6 +80,6 @@ Raisons principales (preuves dans le comparatif et le benchmark) :
 
 ## Preuves (reproductibles)
 
-- Comparatif complet + sécurité : [`doc/choix-techno-serveur.md`](../../doc/choix-techno-serveur.md)
-- Benchmark reproductible 4 langages (Docker + k6) : [`doc/benchmark/`](../../doc/benchmark/)
-  (`cd doc/benchmark && ./run.sh`)
+- Comparatif complet + sécurité : [`doc/server/choix-techno-serveur.md`](../server/choix-techno-serveur.md)
+- Benchmark reproductible 4 langages (Docker + k6) : [`doc/server/benchmark/`](../server/benchmark/)
+  (`cd doc/server/benchmark && ./run.sh`)
