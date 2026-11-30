@@ -2,7 +2,7 @@
 
 > **Projet AREA — Étape 1 : Architecture & choix des technologies**
 > Document de décision pour le serveur applicatif (application server).
-> Date : 2026-11-25
+> Date : 2026-11-25 (révisé 2026-11-30 : ajout du comparatif sécurité, § 7)
 
 ---
 
@@ -23,7 +23,8 @@ Quatre langages couramment utilisés pour les services web ont été envisagés 
 benchmark public (état de l'art, Go vs Rust), puis sur **notre propre benchmark
 reproductible** mesuré sur une seule machine, et justifie enfin la décision.
 
-> **Décision retenue : Go.** La justification complète est en [section 7](#7-décision-et-justification).
+> **Décision retenue : Go.** La justification complète est en [section 8](#8-décision-et-justification),
+> le comparatif **sécurité** (critère exigé par le sujet) en [section 7](#7-sécurité-comparée-des-quatre-candidats).
 
 > ⚠️ **Deux sources de chiffres — à ne pas confondre.**
 > 1. **[Section 5] Chiffres d'un article externe** (Dmytro Misik, Medium, déc. 2024),
@@ -269,7 +270,71 @@ points soulevés en commentaires de l'article, et pertinents) :
 
 ---
 
-## 7. Décision et justification
+## 7. Sécurité comparée des quatre candidats
+
+Le sujet impose la **sécurité** comme critère explicite de sélection. Pour un *langage de
+serveur*, la sécurité ne se joue pas au niveau du code applicatif (identique quel que soit le
+langage) mais sur quatre axes structurels : la **sûreté mémoire**, la **sûreté de typage /
+validation des entrées**, la **surface de la chaîne d'approvisionnement** (dépendances) et la
+**surface d'attaque de l'artefact déployé**, complétés par l'**outillage** (scan de
+vulnérabilités, analyse statique).
+
+### 7.1 Tableau comparatif
+
+| Axe sécurité | **Go** | **Rust** | **Python** | **TypeScript** (Node) |
+|---|---|---|---|---|
+| Sûreté mémoire | Sûr (GC + bornes vérifiées) ; **data races possibles** | **Garantie à la compilation** : ni *use-after-free*, ni *data race* | Sûr (GC), exécution dynamique | Sûr (GC V8) |
+| Typage / validation d'entrée | Statique compilé ; `go-playground/validator` | Statique strict ; `serde` rejette tout champ non conforme | **Dynamique** ; **Pydantic** (fort mais à l'exécution) | Statique à l'écriture (effacé au runtime) ; `zod` |
+| Surface de dépendances | **Faible** (stdlib riche, culture « peu de deps ») | Moyenne (arbres de *crates* parfois profonds) | Élevée (PyPI, deps transitives) | **La plus élevée** (`node_modules`, cible n°1 des attaques chaîne d'appro) |
+| Intégrité des dépendances | `go.sum` (checksums) + proxy/sumdb | `Cargo.lock` + registre | `pip` + hashes figés | `package-lock.json` (integrity) |
+| Scan de vulnérabilités | **`govulncheck`** (officiel Go) | **`cargo-audit`** (base RustSec) | `pip-audit` | `npm audit` |
+| Analyse statique sécurité (SAST) | `gosec`, `go vet`, `staticcheck` | `clippy` | `bandit` | `eslint-plugin-security` |
+| Artefact déployé | **Binaire statique** → image `scratch`/`distroless`, **sans interpréteur ni shell** | **Binaire statique** → image `distroless` | Interpréteur + libs dans l'image (surface ++) | Runtime Node + `node_modules` (surface ++) |
+| Gestion des secrets | via variables d'env (pas de spécificité langage) | idem | idem | idem |
+
+### 7.2 Analyse
+
+1. **Sûreté mémoire — l'avantage de Rust.** Rust est le **seul** à garantir *à la compilation*
+   l'absence de corruption mémoire **et de *data race***. Go, Python et TypeScript sont sûrs en
+   mémoire grâce au GC et aux vérifications de bornes à l'exécution, mais **Go n'empêche pas les
+   *data races*** (un bug de concurrence qui peut devenir une faille) — on le compense avec le
+   **détecteur `-race` activé en CI**. Les quatre échappent de toute façon aux classes de bugs du
+   C/C++ (dépassements de tampon, *use-after-free*). Pour le modèle de menace d'AREA — une API web
+   qui consomme des entrées HTTP non fiables et délègue le gros du travail à des bibliothèques
+   éprouvées, sans parser de formats binaires en code *unsafe* — cet axe est **moins décisif** que
+   la chaîne d'approvisionnement.
+2. **Validation des entrées — « ne jamais faire confiance au client ».** C'est un principe
+   d'architecture d'AREA. Le typage statique (Go, Rust, TS) élimine une classe d'erreurs avant
+   l'exécution ; Python s'appuie sur **Pydantic** (validation forte, mais à l'exécution). Les
+   quatre permettent une validation rigoureuse ; l'essentiel est la **discipline** et la
+   validation **côté serveur**, déjà imposée par l'architecture.
+3. **Chaîne d'approvisionnement — le risque réel n°1.** Pour un back-end web aujourd'hui, le
+   vecteur dominant est la dépendance tierce compromise. **Node/npm** a de loin la plus grande
+   surface et le pire historique (*event-stream*, *colors*, *node-ipc*…). **Python/PyPI** est
+   également large (typosquatting). **Go** couvre HTTP, crypto, JSON et plus dans sa
+   **bibliothèque standard** → beaucoup **moins de dépendances tierces**, avec l'intégrité
+   `go.sum` et l'outil officiel **`govulncheck`**. **Rust** se situe entre les deux.
+4. **Surface d'attaque de l'artefact.** Go et Rust produisent un **binaire statique** → image
+   `scratch`/`distroless` **sans shell, sans interpréteur, sans gestionnaire de paquets** : surface
+   minimale. Python et Node embarquent un interpréteur et de nombreux fichiers.
+
+### 7.3 Verdict sécurité pour AREA
+
+- Le plus sûr **dans l'absolu** est **Rust** (sûreté mémoire à la compilation). Mais pour le
+  profil d'AREA, les axes **décisifs** sont la **surface de dépendances** et la **surface d'attaque
+  de l'artefact**, pas les bugs mémoire bas niveau.
+- Sur ces axes, **Go est excellent** : centré sur la stdlib (peu de deps), intégrité `go.sum`,
+  **`govulncheck`** + `gosec` officiels/éprouvés, et binaire statique déployable en image
+  **minimale**. Sa seule faiblesse face à Rust (*data races* possibles) est **couverte par le
+  détecteur `-race` en CI**.
+- **Node/TS** porte le **plus gros risque chaîne d'appro** (npm), et le typage **dynamique** de
+  **Python** affaiblit légèrement les garanties de contrat d'entrée (compensé par Pydantic).
+- **Conclusion :** la posture de sécurité de Go est **solide et bien adaptée à AREA**, et elle ne
+  contredit pas le choix fondé sur la performance/mémoire — **elle le renforce**.
+
+---
+
+## 8. Décision et justification
 
 > ### ✅ Technologie serveur retenue : **Go**
 
@@ -299,6 +364,10 @@ l'emportant nettement sur la **mémoire**. Pour *ce* projet, Go offre le meilleu
    unique** (`CGO_ENABLED=0`) trivial à conteneuriser, compilation rapide, tooling standard
    (`go fmt`, `go test`, `go vet`). La courbe de Rust coûterait trop de temps sur un projet
    scolaire contraint.
+6. **Posture de sécurité solide** ([section 7](#7-sécurité-comparée-des-quatre-candidats)).
+   Faible surface de dépendances (stdlib riche), intégrité `go.sum`, scan officiel
+   `govulncheck` + `gosec`, et binaire statique déployable en image minimale — au prix d'une
+   seule vigilance (*data races* non interdites par le compilateur), couverte par `-race` en CI.
 
 ### Pourquoi pas Rust / Python / TypeScript
 
@@ -326,6 +395,8 @@ l'emportant nettement sur la **mémoire**. Pour *ce* projet, Go offre le meilleu
 | Fiabilité « out of the box » | **Égalité** (0 échec partout) |
 | Concurrence I/O à faible mémoire | **Go** (goroutines) |
 | Typage / contrat d'API robuste | **Rust** ≈ **Go** ≈ **TypeScript** |
+| Sûreté mémoire (garantie compilation) | **Rust** (seul) |
+| Surface de sécurité (deps + artefact) | **Rust** ≈ **Go** > Python > TypeScript |
 | **Adéquation globale au besoin AREA** | **Go** |
 
 Pour le profil d'AREA — un service **I/O-bound** à livrer **vite**, **en équipe**, avec une
@@ -333,15 +404,16 @@ Pour le profil d'AREA — un service **I/O-bound** à livrer **vite**, **en équ
 presque aussi simple que Python/TS, bien plus léger, et assez performant là où Rust serait
 du sur-mesure coûteux.
 
-> **Note sécurité (exigée par le sujet).** Sur la sûreté mémoire : Rust la garantit à la
-> compilation (pas de *data race*) ; Go, Python et TypeScript s'appuient sur un GC +
-> runtime. Les quatre évitent les classes de bugs du C/C++. Un comparatif sécurité plus
-> complet (gestion des dépendances/CVE, surface d'attaque, gestion des secrets) reste à
-> détailler — voir les features `SEC-*` du sujet.
+> **Sécurité.** Le comparatif détaillé (sûreté mémoire, chaîne d'approvisionnement, surface
+> d'attaque, outillage) est en [section 7](#7-sécurité-comparée-des-quatre-candidats). En
+> synthèse : **Rust** est le plus sûr en mémoire (garanti à la compilation), mais pour le modèle
+> de menace d'AREA (API web exposée à des entrées non fiables) les axes décisifs sont la
+> **surface de dépendances** et la **surface d'attaque de l'artefact**, où **Go** (stdlib riche,
+> binaire statique, `govulncheck`/`gosec`) est excellent et **conforte** le choix.
 
 ---
 
-## 8. Références
+## 9. Références
 
 - Dmytro Misik, *Go vs. Rust: Web Service Performance* — Medium, 6 déc. 2024 :
   https://medium.com/@dmytro.misik/go-vs-rust-web-service-performance-7fb10bbf9a9f
@@ -354,3 +426,9 @@ du sur-mesure coûteux.
 - Hono (framework web TypeScript) : https://hono.dev
 - Node.js `cluster` : https://nodejs.org/api/cluster.html
 - k6 (outil de test de charge) : https://k6.io
+- `govulncheck` (scan de vulnérabilités Go, officiel) : https://go.dev/blog/govulncheck
+- `gosec` (analyse statique sécurité Go) : https://github.com/securego/gosec
+- RustSec / `cargo-audit` : https://rustsec.org
+- `pip-audit` (Python) : https://pypi.org/project/pip-audit/
+- Détecteur de *data races* Go (`-race`) : https://go.dev/doc/articles/race_detector
+- ADR du choix serveur : [`docs/adr/0001-technologie-serveur.md`](../docs/adr/0001-technologie-serveur.md)
