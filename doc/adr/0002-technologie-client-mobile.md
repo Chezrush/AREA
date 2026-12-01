@@ -28,7 +28,7 @@ Comparaison détaillée et PoC identiques dans [`doc/mobile/choix-techno-mobile.
 | Option | Pour | Contre (pour *ce* projet) |
 |---|---|---|
 | **Expo** | Android + iOS ; projet natif **généré** (0 fichier natif à maintenir dans le PoC) ; SDK qui couvre OAuth, stockage sécurisé et langue ; TypeScript ; Expo Go et Expo Simulators pour tester et démontrer | Dépendance au rythme des SDK Expo ; chaîne npm ; services cloud payants (optionnels) |
-| **React Native** | Même moteur et même code d'écran qu'Expo, sans dépendre d'Expo | `android/` et `ios/` versionnés (36 fichiers dans le PoC) à maintenir et modifier à la main à chaque intégration et montée de version |
+| **React Native** | Même moteur et même code d'écran qu'Expo, sans dépendre d'Expo | `android/` et `ios/` versionnés (37 fichiers dans le PoC) à maintenir et modifier à la main à chaque intégration et montée de version |
 | **SwiftUI** | Référence native Apple, écran le plus court (92 lignes), aucune dépendance | **Ne produit pas d'app Android** et ne se construit pas dans Docker : éliminatoire |
 
 ## Décision
