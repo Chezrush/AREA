@@ -94,7 +94,7 @@ Conformément à la charte IONIS sur l'usage de l'IA, nous déclarons les outils
 
 | Outil | Utilisé pour | Non utilisé pour |
 | --- | --- | --- |
-| Claude Code (Anthropic) | Rédaction de la documentation et des modèles du dépôt, configuration de l'outillage, rédaction et organisation des issues | Commits et push (toujours faits par les membres du groupe) |
+| Claude Code (Anthropic) | Rédaction de la documentation et des modèles du dépôt, configuration de l'outillage, rédaction et organisation des issues, écriture des PoC et du script de comparaison mobile | Commits et push (toujours faits par les membres du groupe) |
 
 Ce qui est produit avec l'aide de l'IA suit exactement les mêmes règles que le reste du projet : relecture en pull request par un autre membre, tests, propreté et sécurité. Les membres du groupe restent auteurs et responsables de chaque commit, et chacun défend lui-même les décisions auxquelles il a contribué.
 
