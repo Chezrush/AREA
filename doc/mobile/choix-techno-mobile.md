@@ -4,10 +4,7 @@
 > Document de décision pour le client mobile.
 > Date : 2026-12-01
 
-> **Décision proposée : Expo (React Native, TypeScript).** Justification en
-> [section 8](#8-décision-et-justification), comparatif **sécurité** en [section 7](#7-sécurité-comparée).
-> Preuve pratique : [`benchmark/`](benchmark/) (`./compare.sh`, quelques secondes). ADR :
-> [`0002`](../adr/0002-technologie-client-mobile.md).
+> **Décision proposée : Expo (React Native, TypeScript).**
 
 ---
 
