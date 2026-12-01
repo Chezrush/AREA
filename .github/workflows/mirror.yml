@@ -7,7 +7,7 @@ on:
       - main
 
 env:
-  MIRROR_URL: "git@github.com:EpitechPGE3-2026/G-PRO-500-PAR-5-1-professionalwork-36.git"
+  MIRROR_URL: "git@github.com:EpitechPGE3-2026/G-YEP-500-PAR-5-1-area-2.git"
 
 jobs:
   mirror:
