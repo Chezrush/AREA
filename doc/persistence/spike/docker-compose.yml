@@ -1,0 +1,44 @@
+# Spike persistance AREA : NE PAS utiliser en production (mots de passe de démo).
+# Lancement : voir demo.sh (projet compose « area-persist-spike », ports hôte non standard).
+# Profil par défaut : PostgreSQL seul. Profil « compare » : MySQL et MongoDB, pour
+# mesurer démarrage et mémoire au repos et rejouer la démo de déduplication sur MongoDB.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: area_owner
+      POSTGRES_PASSWORD: spike-only-not-a-secret
+      POSTGRES_DB: area
+    ports:
+      - "55432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U area_owner -d area"]
+      interval: 1s
+      timeout: 2s
+      retries: 60
+
+  mysql:
+    image: mysql:8.4
+    profiles: ["compare"]
+    environment:
+      MYSQL_ROOT_PASSWORD: spike-only-not-a-secret
+      MYSQL_DATABASE: area
+    ports:
+      - "53306:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -pspike-only-not-a-secret --silent"]
+      interval: 1s
+      timeout: 2s
+      retries: 120
+
+  mongo:
+    image: mongo:8
+    profiles: ["compare"]
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "57017:27017"
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 1s
+      timeout: 3s
+      retries: 120
