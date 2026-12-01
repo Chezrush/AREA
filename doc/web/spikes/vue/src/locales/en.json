@@ -1,0 +1,33 @@
+{
+  "app": { "title": "AREA — Vue spike", "language": "Language" },
+  "server": {
+    "legend": "Server",
+    "label": "Server address",
+    "hint": "Example: http://localhost:8082",
+    "save": "Save address",
+    "saved": "Address saved: {url}"
+  },
+  "login": {
+    "title": "Sign in",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "pending": "Signing in…",
+    "required": "This field is required. Please enter a value.",
+    "invalid": "Wrong username or password. Check your input (demo: demo / demo-password).",
+    "network": "Server unreachable. Check the server address above."
+  },
+  "services": {
+    "title": "Available services",
+    "welcome": "Signed in as {name}",
+    "loading": "Loading catalogue…",
+    "error": "Could not load the catalogue.",
+    "auth": "Authentication: {mode}",
+    "actions": "Actions",
+    "reactions": "Reactions",
+    "none": "None",
+    "logout": "Sign out",
+    "version": "Catalogue version: {v}"
+  },
+  "xss": { "title": "Escaping test", "intro": "String from a local JSON file, rendered as text:" }
+}

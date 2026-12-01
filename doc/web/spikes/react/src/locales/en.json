@@ -1,0 +1,25 @@
+{
+  "appTitle": "AREA — React spike",
+  "language": "Language",
+  "server": { "legend": "Server", "label": "Server address", "save": "Save", "saved": "Address saved: {{url}}" },
+  "login": {
+    "title": "Sign in",
+    "username": "Username",
+    "password": "Password",
+    "submit": "Sign in",
+    "invalid": "Wrong username or password. Check your input (demo: demo / demo-password).",
+    "network": "Server unreachable. Check the server address."
+  },
+  "services": {
+    "title": "Available services",
+    "welcome": "Signed in as {{name}}",
+    "logout": "Sign out",
+    "loading": "Loading catalogue…",
+    "error": "Could not load the catalogue.",
+    "auth": "Authentication: {{auth}}",
+    "actions": "Actions",
+    "reactions": "Reactions",
+    "none": "None"
+  },
+  "xss": { "title": "Escaping test", "intro": "String from a local JSON file, must render as text:" }
+}
