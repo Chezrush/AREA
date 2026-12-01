@@ -1,29 +1,61 @@
 #!/usr/bin/env bash
-# Usage :  ./compare.sh
-#
+
 set -u
+export LC_ALL=en_US.UTF-8   # pour que les accents comptent pour une seule lettre
 cd "$(dirname "$0")/poc"
 
-lines() { grep -cvE '^\s*$|^\s*//' "$@" | awk -F: '{s+=$NF} END {print s}'; }
-pkgs() { node -e 'console.log(Object.keys(require(process.argv[1]).packages).filter(k=>k).length)' "./$1/package-lock.json"; }
-audit() { (cd "$1" && npm audit --package-lock-only --json 2>/dev/null) \
-  | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const v=JSON.parse(d).metadata.vulnerabilities;console.log(`${v.critical} critique, ${v.high} haute, ${v.moderate} modérée, ${v.low} faible`)})'; }
-natives() { find "$@" -type f ! -path '*/build/*' ! -path '*/Pods/*' ! -name '*.jar' 2>/dev/null | wc -l | tr -d ' '; }
+# Nombre de lignes de code d'un fichier, sans les lignes vides ni les commentaires « // ».
+count_code_lines() {
+  grep -v -E '^\s*$|^\s*//' "$1" | wc -l | tr -d ' '
+}
+
+# Nombre de fichiers natifs (Android, iOS) versionnés dans les dossiers donnés.
+count_native_files() {
+  find "$@" -type f | wc -l | tr -d ' '
+}
+
+# Nombre de paquets npm listés dans le package-lock.json d'un PoC.
+count_npm_packages() {
+  grep -c '"node_modules/' "$1/package-lock.json"
+}
+
+# Résumé de « npm audit » : nombre de vulnérabilités connues par gravité.
+summarize_vulnerabilities() {
+  (cd "$1" && npm audit --package-lock-only 2>/dev/null) | grep -E 'vulnerabilit' | tail -1
+}
+
+expo_lines=$(count_code_lines expo/App.tsx)
+rn_lines=$(count_code_lines rn/App.tsx)
+swiftui_lines=$(count_code_lines swiftui/PocSwiftUI/PocSwiftUIApp.swift)
+
+expo_native=0                                   # Expo génère android/ et ios/, rien n'est versionné
+rn_native=$(count_native_files rn/android rn/ios)
+swiftui_native=$(count_native_files swiftui/PocSwiftUI.xcodeproj swiftui/PocSwiftUI/Info.plist)
+
+expo_packages=$(count_npm_packages expo)
+rn_packages=$(count_npm_packages rn)
+swiftui_packages=0                              # SwiftUI n'utilise que les frameworks Apple
+
+expo_vulns=$(summarize_vulnerabilities expo)
+rn_vulns=$(summarize_vulnerabilities rn)
+
+pad() { printf '%s%*s' "$1" $(( $2 - ${#1} )) ''; }
+row() { echo "$(pad "$1" 30) $(pad "$2" 8) $(pad "$3" 14) $4"; }
 
 {
-  echo "# Comparaison des PoC mobiles — $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "Comparaison des PoC mobiles, $(date -u +%Y-%m-%d)"
   echo
-  printf '%-34s %-14s %-14s %s\n' "" "Expo" "React Native" "SwiftUI"
-  printf '%-34s %-14s %-14s %s\n' "Cible Android (exigée)" "oui" "oui" "NON"
-  printf '%-34s %-14s %-14s %s\n' "Lignes de l'écran" "$(lines expo/App.tsx)" "$(lines rn/App.tsx)" "$(lines swiftui/PocSwiftUI/PocSwiftUIApp.swift)"
-  printf '%-34s %-14s %-14s %s\n' "Fichiers natifs versionnés" "0" "$(natives rn/android rn/ios)" "$(natives swiftui/PocSwiftUI.xcodeproj swiftui/PocSwiftUI/Info.plist)"
-  printf '%-34s %-14s %-14s %s\n' "Paquets npm (lockfile)" "$(pkgs expo)" "$(pkgs rn)" "0"
+  row ""                            "Expo"            "React Native"  "SwiftUI"
+  row "Produit une app Android"     "oui"             "oui"           "NON"
+  row "Lignes de code de l'écran"   "$expo_lines"     "$rn_lines"     "$swiftui_lines"
+  row "Fichiers natifs à maintenir" "$expo_native"    "$rn_native"    "$swiftui_native"
+  row "Paquets npm"                 "$expo_packages"  "$rn_packages"  "$swiftui_packages"
   echo
   echo "Vulnérabilités connues (npm audit) :"
-  echo "  expo : $(audit expo)"
-  echo "  rn   : $(audit rn)"
-  echo "  swiftui : aucune dépendance tierce"
+  echo "  Expo         : ${expo_vulns:-aucune}"
+  echo "  React Native : ${rn_vulns:-aucune}"
+  echo "  SwiftUI      : aucune dépendance tierce"
   echo
-  echo "Origine des vulnérabilités Expo (chemin de dépendance) :"
+  echo "D'où vient la vulnérabilité d'Expo :"
   (cd expo && npm ls minimatch --package-lock-only 2>/dev/null | tail -n +2)
 } | tee ../results.txt

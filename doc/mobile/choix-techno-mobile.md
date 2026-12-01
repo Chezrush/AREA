@@ -118,7 +118,7 @@ démarrage ne sont pas revendiqués ici ; ils pourront être mesurés au jalon M
 1. **Couvre l'exigence Android**, avec iOS en bonus sans second code. SwiftUI est éliminé sur ce
    seul critère.
 2. **Moins de natif à maintenir que React Native** : même moteur, même code d'écran, mais 0 fichier
-   natif versionné contre 36. Pour une équipe sans spécialiste Android ou iOS, c'est le critère qui
+   natif versionné contre 37. Pour une équipe sans spécialiste Android ou iOS, c'est le critère qui
    pèse le plus sur la durée du projet (montées de version, intégration OAuth, i18n).
 3. **Les briques dont AREA a besoin sont dans le SDK** et versionnées ensemble : login OAuth/OIDC
    (`expo-auth-session`), stockage sécurisé des jetons (`expo-secure-store`), langue du système
