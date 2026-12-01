@@ -10,11 +10,11 @@ Format : `NNNN-titre-court.md`, numérotation croissante.
 | N° | Titre | Statut | Date | Remplacé par |
 |---|---|---|---|---|
 | [0001](0001-technologie-serveur.md) | Technologie du serveur applicatif : Go | Accepté | 2026-11-30 | — |
+| [0002](0002-technologie-persistance.md) | Technologie de persistance : PostgreSQL | Accepté | 2026-12-01 | — |
 
 ## À venir (jalon Plan)
 
 - Technologie du **client front-end** (+ comparatif).
-- Technologie de **persistance** (+ comparatif).
 - **Méthode de gestion de projet** et outils.
 - **CI/CD** sur `Chezrush/AREA` et resynchronisation du miroir Epitech.
 - Identification, planification et **persistance des événements** des hooks (jalon MVP).

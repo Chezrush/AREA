@@ -8,6 +8,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- Comparatif de la technologie de **persistance** : document `doc/persistence/choix-techno-persistance.md` (**PostgreSQL vs MongoDB**, synthèse mono-source d'après l'article ByteBase, sécurité comprise).
+- **ADR 0002** actant le choix de **PostgreSQL** pour la persistance (`doc/adr/`).
 - Comparatif de la technologie **serveur (back-end)** : document `doc/server/choix-techno-serveur.md` et **benchmark reproductible** 4 langages (Go/Rust/Python/TypeScript, TF-IDF + similarité cosinus) dans `doc/server/benchmark/` (Docker + k6).
 - Comparatif **sécurité** des quatre candidats serveur (§ 7 du comparatif) et **ADR 0001** actant le choix de **Go** (`doc/adr/`).
 - Import de l'historique du dépôt Epitech d'origine (`.gitignore`, PDF du sujet, modèle de pull request) dans `Chezrush/AREA`, devenu le dépôt de travail (#4).
