@@ -18,9 +18,11 @@ Format : `NNNN-titre-court.md`, numérotation croissante.
 
 ## À venir (jalon Plan)
 
-- File de travail d'ENG-ASYNC (spike de gab), qui révisera l'ADR 0006.
-- Stockage des jetons tiers et rotation de clé.
-- CI/CD et déploiement automatique.
-- Orchestration (SYS-K8S) et observabilité (SYS-OBS).
+Numéros réservés par le découpage en tâches (`doc/plan/taches.md`) :
+
+- **0007** Stockage des jetons tiers et rotation de clé.
+- **0008** CI/CD et déploiement automatique.
+- **0009** Stockage unique des exécutions (partagé par SYS-OBS, AI-REVIEW et ENG-RETRY).
+- **0010** File de travail d'ENG-ASYNC (spike de gab), avec la révision de l'ADR 0006.
 - **Méthode de gestion de projet** et outils.
 - **CI/CD** sur `Chezrush/AREA` et resynchronisation du miroir Epitech.
