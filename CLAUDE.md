@@ -12,14 +12,14 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 
 ## À compléter par le groupe
 
-- Membres : gigabyteZ390, Chezrush, R0GW1N (M = 3)
-- Prochain jalon : **Plan** (date exacte sur My). À mettre à jour après chaque jalon : la skill `verif-jalon` s'en sert.
+- Membres : raph (gigabyteZ390), gab, jerem (R0GW1N), val (Chezrush) (M = 4)
+- Prochain jalon : **MVP**, semaine du 14/12/2026 (date exacte sur My). Plan présenté le 01/12/2026. À mettre à jour après chaque jalon : la skill `verif-jalon` s'en sert.
 - Nom du produit : _à définir_
-- Stack : _à définir_ par trois comparatifs (front-end, back-end, persistance), un ADR chacun
-- Fonctionnalités du catalogue retenues (D ≥ 6) : _à définir_, avec leur responsable
-- Question d'architecture de chaque membre : _à définir_
+- Stack : serveur **Go** (ADR 0001, Accepté) ; **PostgreSQL** (ADR 0004, Proposé) ; web **React + Vite** (ADR 0005, Proposé, Next.js à trancher) ; mobile **Expo** (ADR 0002, Proposé). Comparatifs dans `doc/server/`, `doc/persistence/`, `doc/web/`, `doc/mobile/`
+- Fonctionnalités du catalogue retenues (D ≥ 8, total 18) : raph SEC-AUTH, SEC-GDPR ; gab ENG-ASYNC, ENG-RETRY ; jerem AI-PROMPT, AI-REVIEW ; val SYS-K8S, SYS-OBS (`doc/plan/selection-features.md`)
+- Question d'architecture de chaque membre : `doc/plan/questions-architecture.md`. Fournisseurs retenus : Google, Discord, Spotify, GitHub, Twitch, Microsoft
 - Langue de la documentation : **français**, partout. Les deux clients, eux, doivent être utilisables dans au moins deux langues.
-- Dépôt de travail : **`Chezrush/AREA`** (public). Issues, branches et PR se font ici. Chezrush en est le seul administrateur : protection de `main`, secrets et environnements passent par lui. GitHub Actions y est disponible (dépôt public) : la CI/CD tourne directement sur ce dépôt (à décrire dans un ADR).
+- Dépôt de travail : **`Chezrush/AREA`** (public). Issues, branches et PR se font ici. Chezrush (val) en est le seul administrateur : protection de `main`, secrets et environnements passent par lui. GitHub Actions y est disponible (dépôt public) : la CI/CD tourne directement sur ce dépôt (à décrire dans un ADR).
 - Dépôt Epitech `EpitechPGE3-2026/G-YEP-500-PAR-5-1-area-2` : dépôt d'origine, dont l'historique a été importé ici (#4). Sa resynchronisation au moment des rendus est _à définir_.
 - Suivi : GitHub Project **AREA** (n° 678, organisation `EpitechPGE3-2026`), qui accepte les issues de `Chezrush/AREA`.
 - Commandes (build, lancement Docker Compose, tests, lint) : _à définir avec la stack_
@@ -33,7 +33,7 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 - **Données entre nœuds** : chaque type de nœud déclare les clés qu'il publie (`{{ trigger.subject }}`, `{{ node_2.file_id }}`). Une référence hors déclaration est refusée à l'enregistrement. Une valeur manquante à l'exécution est traitée de façon déterministe, selon le modèle documenté. La substitution remplace des données et **n'évalue jamais de code fourni par l'utilisateur**.
 - **Hooks** : ils détectent les Actions et lancent les workflows sans qu'aucun client soit ouvert. Ils ne traitent jamais la même occurrence comme un nouvel événement. L'identification, la planification et la persistance des événements font l'objet d'un ADR.
 - **Builder** : uniquement sur le web (nœuds et mapping des données). Le mobile liste les workflows, les active ou désactive et montre ce qu'ils ont fait. Il ne construit pas de workflow.
-- **Quantités** (calculées sur le client **le moins complet**) : S ≥ 4 services, dont au moins la moitié via OAuth2 ; A + R ≥ 8 ; D ≥ 6 points du catalogue. Une fonctionnalité inachevée ne compte pas. Un service ajouté seulement pour faire du chiffre ne vaut rien : chaque connecteur et chaque workflow doit répondre à un vrai besoin.
+- **Quantités** (calculées sur le client **le moins complet**) : S ≥ 5 services, dont au moins la moitié via OAuth2 ; A + R ≥ 10 ; D ≥ 8 points du catalogue (M = 4). Une fonctionnalité inachevée ne compte pas. Un service ajouté seulement pour faire du chiffre ne vaut rien : chaque connecteur et chaque workflow doit répondre à un vrai besoin.
 
 ## Principes d'architecture
 
@@ -66,7 +66,7 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 
 ## Documentation
 
-La doc fait partie du livrable et s'écrit avec le code, dans la même PR, dans `/docs` en Markdown :
+La doc fait partie du livrable et s'écrit avec le code, dans la même PR, dans `doc/` en Markdown :
 
 - `README.md` : installation, fonctionnement, API publique, commandes et endpoints ou artefacts obtenus ;
 - `HOWTOCONTRIBUTE.md` : comment ajouter un Service, une Action, une REAction ou un type de nœud ;

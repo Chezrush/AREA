@@ -1,0 +1,12 @@
+{
+  "name": "area-spike-svelte-a11y",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "measure": "node measure.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "playwright": "^1.65.1"
+  }
+}

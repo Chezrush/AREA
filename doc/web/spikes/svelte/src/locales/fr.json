@@ -1,0 +1,34 @@
+{
+  "app": { "title": "AREA", "skip": "Aller au contenu principal" },
+  "lang": { "label": "Langue", "fr": "Français", "en": "English" },
+  "server": {
+    "legend": "Adresse du serveur",
+    "label": "URL du serveur",
+    "hint": "Exemple : http://localhost:8080",
+    "save": "Enregistrer l'adresse",
+    "saved": "Adresse enregistrée.",
+    "invalid": "Adresse invalide. Saisissez une URL complète, par exemple http://localhost:8080."
+  },
+  "login": {
+    "title": "Connexion",
+    "username": "Identifiant",
+    "password": "Mot de passe",
+    "submit": "Se connecter",
+    "pending": "Connexion en cours…",
+    "required": "Ce champ est obligatoire. Saisissez votre {field}.",
+    "invalid": "Identifiant ou mot de passe incorrect. Vérifiez vos saisies et réessayez.",
+    "network": "Serveur injoignable. Vérifiez l'adresse du serveur ci-dessus."
+  },
+  "services": {
+    "title": "Services disponibles",
+    "loading": "Chargement du catalogue…",
+    "error": "Impossible de charger le catalogue.",
+    "version": "Version du catalogue : {version}",
+    "auth": "Authentification : {auth}",
+    "actions": "Actions",
+    "reactions": "Réactions",
+    "none": "Aucune",
+    "logout": "Se déconnecter"
+  },
+  "xss": { "title": "Test d'échappement", "intro": "Chaîne venant d'un fichier JSON local, rendue comme texte :" }
+}

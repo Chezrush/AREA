@@ -1,0 +1,25 @@
+{
+  "appTitle": "AREA — spike React",
+  "language": "Langue",
+  "server": { "legend": "Serveur", "label": "Adresse du serveur", "save": "Enregistrer", "saved": "Adresse enregistrée : {{url}}" },
+  "login": {
+    "title": "Connexion",
+    "username": "Identifiant",
+    "password": "Mot de passe",
+    "submit": "Se connecter",
+    "invalid": "Identifiant ou mot de passe incorrect. Vérifiez la saisie (démo : demo / demo-password).",
+    "network": "Serveur injoignable. Vérifiez l'adresse du serveur."
+  },
+  "services": {
+    "title": "Services disponibles",
+    "welcome": "Connecté en tant que {{name}}",
+    "logout": "Se déconnecter",
+    "loading": "Chargement du catalogue…",
+    "error": "Impossible de charger le catalogue.",
+    "auth": "Authentification : {{auth}}",
+    "actions": "Actions",
+    "reactions": "Réactions",
+    "none": "Aucune"
+  },
+  "xss": { "title": "Test d'échappement", "intro": "Chaîne issue d'un JSON local, doit s'afficher comme texte :" }
+}

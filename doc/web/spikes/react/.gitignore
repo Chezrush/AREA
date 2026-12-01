@@ -1,0 +1,5 @@
+node_modules/
+dist/
+a11y/node_modules/
+a11y/results/
+*.tsbuildinfo
