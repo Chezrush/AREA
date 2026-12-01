@@ -11,11 +11,16 @@ Format : `NNNN-titre-court.md`, numérotation croissante.
 |---|---|---|---|---|
 | [0001](0001-technologie-serveur.md) | Technologie du serveur applicatif : Go | Accepté | 2026-11-30 | — |
 | [0002](0002-technologie-client-mobile.md) | Technologie du client mobile : Expo (React Native) | Proposé | 2026-12-01 | — |
+| [0003](0003-modele-moteur-workflows.md) | Modèle du moteur de workflows : graphe borné validé à l'enregistrement | Proposé | 2026-12-01 | — |
+| [0004](0004-persistance-postgresql.md) | Persistance : PostgreSQL, jetons tiers chiffrés côté application | Proposé | 2026-12-01 | — |
+| [0005](0005-client-web.md) | Client web : comparatif React / Vue / Svelte / Next.js | Proposé | 2026-12-01 | — |
+| [0006](0006-hooks-detection-deduplication.md) | Hooks : détection, planification et déduplication | Proposé | 2026-12-01 | — |
 
 ## À venir (jalon Plan)
 
-- Technologie du **client web** (+ comparatif).
-- Technologie de **persistance** (+ comparatif).
+- File de travail d'ENG-ASYNC (spike de gab), qui révisera l'ADR 0006.
+- Stockage des jetons tiers et rotation de clé.
+- CI/CD et déploiement automatique.
+- Orchestration (SYS-K8S) et observabilité (SYS-OBS).
 - **Méthode de gestion de projet** et outils.
 - **CI/CD** sur `Chezrush/AREA` et resynchronisation du miroir Epitech.
-- Identification, planification et **persistance des événements** des hooks (jalon MVP).
