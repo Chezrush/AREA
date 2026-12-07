@@ -1,0 +1,33 @@
+{
+  "app": { "title": "AREA — spike Vue", "language": "Langue" },
+  "server": {
+    "legend": "Serveur",
+    "label": "Adresse du serveur",
+    "hint": "Exemple : http://localhost:8082",
+    "save": "Enregistrer l'adresse",
+    "saved": "Adresse enregistrée : {url}"
+  },
+  "login": {
+    "title": "Connexion",
+    "username": "Identifiant",
+    "password": "Mot de passe",
+    "submit": "Se connecter",
+    "pending": "Connexion en cours…",
+    "required": "Ce champ est obligatoire. Saisissez une valeur.",
+    "invalid": "Identifiant ou mot de passe incorrect. Vérifiez la saisie (démo : demo / demo-password).",
+    "network": "Serveur injoignable. Vérifiez l'adresse du serveur ci-dessus."
+  },
+  "services": {
+    "title": "Services disponibles",
+    "welcome": "Connecté en tant que {name}",
+    "loading": "Chargement du catalogue…",
+    "error": "Impossible de charger le catalogue.",
+    "auth": "Authentification : {mode}",
+    "actions": "Actions",
+    "reactions": "Réactions",
+    "none": "Aucune",
+    "logout": "Se déconnecter",
+    "version": "Version du catalogue : {v}"
+  },
+  "xss": { "title": "Test d'échappement", "intro": "Chaîne issue d'un JSON local, rendue comme texte :" }
+}

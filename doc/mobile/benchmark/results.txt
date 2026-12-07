@@ -1,0 +1,18 @@
+Comparaison des PoC mobiles, 2026-12-01
+
+                               Expo     React Native   SwiftUI
+Produit une app Android        oui      oui            NON
+Lignes de code de l'écran      136      136            92
+Fichiers natifs à maintenir    0        37             2
+Paquets npm                    473      858            0
+
+Vulnérabilités connues (npm audit) :
+  Expo         : 3 moderate severity vulnerabilities
+  React Native : found 0 vulnerabilities
+  SwiftUI      : aucune dépendance tierce
+
+D'où vient la vulnérabilité d'Expo :
+└─┬ expo@58.1.0
+  └─┬ @expo/fingerprint@0.22.0
+    └── minimatch@10.2.6
+
