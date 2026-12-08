@@ -72,7 +72,7 @@ Toute la documentation est en français. Elle sera rangée dans `docs/` au fil d
 
 | Rubrique | Contenu |
 | --- | --- |
-| `docs/adr/` | Journal des décisions d'architecture (à venir avec le jalon Plan) |
+| [`doc/adr/`](doc/adr/README.md) | Journal des décisions d'architecture |
 | [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) | Ajouter un service, une Action, une REAction ou un type de nœud |
 
 D'autres rubriques s'ajouteront au fil du projet :
@@ -94,7 +94,7 @@ Conformément à la charte IONIS sur l'usage de l'IA, nous déclarons les outils
 
 | Outil | Utilisé pour | Non utilisé pour |
 | --- | --- | --- |
-| Claude Code (Anthropic) | Rédaction de la documentation et des modèles du dépôt, configuration de l'outillage, rédaction et organisation des issues, écriture des PoC et du script de comparaison mobile. Jalon Plan : spikes web (React, Vue, Svelte, Next.js) et persistance avec leurs mesures, fiches des features, scénarios, ADR 0003 à 0006 et découpage en tâches (relecture en PR par un membre du groupe) | Commits et push (toujours faits par les membres du groupe) ; choix de la sélection des features et des fournisseurs (décidés par le groupe) |
+| Claude Code (Anthropic) | Rédaction de la documentation et des modèles du dépôt, configuration de l'outillage, rédaction et organisation des issues, écriture des PoC et du script de comparaison mobile. Jalon Plan : spikes web (React, Vue, Svelte, Next.js) et persistance avec leurs mesures, fiches des features, scénarios, ADR 0003 à 0006 et découpage en tâches (relecture en PR par un membre du groupe). Jalon MVP : rédaction des issues du client web, mise à jour de l'ADR 0005 après la décision du groupe et de la skill `/issue` | Commits et push (toujours faits par les membres du groupe) ; choix de la sélection des features et des fournisseurs (décidés par le groupe) |
 
 Ce qui est produit avec l'aide de l'IA suit exactement les mêmes règles que le reste du projet : relecture en pull request par un autre membre, tests, propreté et sécurité. Les membres du groupe restent auteurs et responsables de chaque commit, et chacun défend lui-même les décisions auxquelles il a contribué.
 

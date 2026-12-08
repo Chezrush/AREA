@@ -7,7 +7,8 @@ Format : scénario d'attribut qualité du SEI (Source · Stimulus · Environneme
 Rappels de contexte :
 
 - serveur en Go ([ADR 0001](../adr/0001-technologie-serveur.md), accepté) ;
-- persistance PostgreSQL (ADR 0004), client web (ADR 0005), client mobile Expo (ADR 0002) : statut Proposé ;
+- client web React + Vite en SPA ([ADR 0005](../adr/0005-client-web.md), accepté) ;
+- persistance PostgreSQL (ADR 0004), client mobile Expo (ADR 0002) : statut Proposé ;
 - **sélection décidée** (18 points) : SEC-AUTH, SEC-GDPR, ENG-ASYNC, ENG-RETRY, AI-PROMPT, AI-REVIEW, SYS-K8S, SYS-OBS ([`selection-features.md`](selection-features.md)). Certains scénarios citent des features **non retenues** (SEC-CRYPTO, AI-GUARD, SYS-BACKUP, SEC-SSRF, ENG-ADMIN, SYS-RELEASE) : ils restent valables comme exigences du socle commun quand le sujet l'impose (pannes, hooks, secrets), sans rapporter de points.
 
 ---
@@ -379,8 +380,8 @@ tension : le scénario, ce qu'on privilégie, ce qu'on accepte de perdre, et une
 |---|---|
 | Qualités en tension | **Confort de développement et performance perçue** (SSR, BFF qui gère la session) ↔ **séparation des responsabilités** exigée par le sujet (« *Full-stack frameworks are strongly discouraged* ») |
 | Scénario | Le groupe envisage Next.js pour le web : rendu SSR et route handlers BFF qui portent le cookie de session et relaient vers le serveur Go |
-| Arbitrage proposé | Comparé dans [`../web/choix-techno-web.md`](../web/choix-techno-web.md). Si Next.js est retenu : le BFF ne fait que **relayer et gérer la session**, sans aucune règle métier, et une revue de PR le vérifie |
-| Ce qu'on accepte de perdre | Avec une SPA : pas de SSR. Avec Next.js : un conteneur Node en plus, et une frontière à défendre devant le jury |
-| Mesure de la réponse | **0 règle métier** dans le BFF (revue + liste exhaustive des routes BFF, chacune un proxy). Le contrat OpenAPI reste celui du serveur Go |
+| Arbitrage retenu (2026-12-08) | **Frontière nette** : SPA React + Vite, sans BFF ([ADR 0005](../adr/0005-client-web.md)). Comparé dans [`../web/choix-techno-web.md`](../web/choix-techno-web.md) |
+| Ce qu'on accepte de perdre | Le SSR : le premier affichage attend le chargement du JavaScript |
+| Mesure de la réponse | **0 règle métier** dans le client web : le conteneur web ne sert que des fichiers statiques, et tous les appels vont au serveur Go selon son contrat OpenAPI |
 | Démonstration | `doc/web/spikes/nextjs/README.md` (spike du 2026-12-01) |
 | Relié à | ADR 0005 client web, QS-13 |

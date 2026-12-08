@@ -9,9 +9,9 @@
 > ont passé la même cible avec les mêmes résultats en sécurité et en accessibilité. Ce qui départage :
 > l'écosystème du builder de workflows et la maturité de l'i18n.
 >
-> **Next.js (SSR + BFF)**, envisagé par le groupe, a été mesuré le même jour (§ 3 bis). Il reste
-> possible, mais le sujet décourage les frameworks full-stack : c'est une **décision du groupe** à
-> prendre en connaissance de cause (scénario de compromis TC-06).
+> **Next.js (SSR + BFF)**, envisagé par le groupe, a été mesuré le même jour (§ 3 bis). **Décision du
+> groupe le 2026-12-08 : React + Vite en SPA, Next.js écarté pour ce projet** ([ADR 0005](../adr/0005-client-web.md),
+> scénario de compromis TC-06).
 
 ## 1. Contexte et contraintes (`area-project.pdf`)
 
@@ -170,12 +170,12 @@ builder. **L'écart React / Vue est faible** : le choix se défend sur le builde
 - **Angular** : non testé. Écarté parce qu'il impose davantage de structure pour un client
   volontairement mince (la logique est sur le serveur), et parce qu'il n'y avait pas de temps pour un
   spike équitable. **Réserve** : cet écart n'est pas étayé par une mesure.
-- **Next.js (SSR + BFF)** : mesuré (§ 3 bis, 395 / 500). Recommandation de ne pas le retenir *pour ce
+- **Next.js (SSR + BFF)** : mesuré (§ 3 bis, 395 / 500). **Écarté par le groupe le 2026-12-08** *pour ce
   projet* : le sujet décourage les frameworks full-stack, le SSR n'apporte presque rien derrière une
   connexion, et il ajoute un conteneur Node. *Avec Next.js, le premier affichage serait rendu côté serveur
   et le cookie resterait dans le BFF, mais le jury pourrait demander de prouver qu'aucune règle métier n'y
   vit.* **Si le groupe le retient malgré tout**, il faut documenter la règle « BFF = relais seulement »
-  dans l'ADR 0005 et la faire vérifier en revue.
+  dans l'ADR 0005 et la faire vérifier en revue (hypothèse non retenue).
 - **Nuxt, SvelteKit en mode serveur** : non testés, mêmes réserves que Next.js.
 
 ## 8. Limites et suites
