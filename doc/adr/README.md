@@ -13,7 +13,7 @@ Format : `NNNN-titre-court.md`, numérotation croissante.
 | [0002](0002-technologie-client-mobile.md) | Technologie du client mobile : Expo (React Native) | Proposé | 2026-12-01 | — |
 | [0003](0003-modele-moteur-workflows.md) | Modèle du moteur de workflows : graphe borné validé à l'enregistrement | Proposé | 2026-12-01 | — |
 | [0004](0004-persistance-postgresql.md) | Persistance : PostgreSQL, jetons tiers chiffrés côté application | Proposé | 2026-12-01 | — |
-| [0005](0005-client-web.md) | Client web : comparatif React / Vue / Svelte / Next.js | Proposé | 2026-12-01 | — |
+| [0005](0005-client-web.md) | Client web : React + Vite (SPA) | Accepté | 2026-12-08 | — |
 | [0006](0006-hooks-detection-deduplication.md) | Hooks : détection, planification et déduplication | Proposé | 2026-12-01 | — |
 
 ## À venir (jalon Plan)
