@@ -1,7 +1,17 @@
+import { useTranslation } from 'react-i18next';
+import LanguageSelect from './components/LanguageSelect';
+
 export default function App() {
+  const { t } = useTranslation();
+
   return (
-    <main>
-      <h1>AREA</h1>
-    </main>
+    <>
+      <header>
+        <LanguageSelect />
+      </header>
+      <main>
+        <h1>{t('app.title')}</h1>
+      </main>
+    </>
   );
 }
