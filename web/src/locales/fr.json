@@ -1,8 +1,21 @@
 {
   "app": {
-    "title": "AREA"
+    "title": "AREA",
+    "pageTitle": "{{page}} · AREA"
   },
   "language": {
     "label": "Langue"
+  },
+  "nav": {
+    "label": "Navigation principale"
+  },
+  "home": {
+    "title": "Accueil",
+    "intro": "Automatisez vos services : une action déclenche des réactions."
+  },
+  "notFound": {
+    "title": "Page introuvable",
+    "message": "Cette adresse ne correspond à aucune page.",
+    "backHome": "Retour à l'accueil"
   }
 }
