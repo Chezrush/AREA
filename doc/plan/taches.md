@@ -2,7 +2,7 @@
 
 - **Statut** : Proposé, à valider par le groupe en revue (tâche T002). La répartition du socle est une **proposition** : chacun la corrige selon ce qu'il connaît.
 - **Date** : 2026-12-01
-- **Source importable** : [`taches.csv`](taches.csv) (109 tâches, une ligne = une issue du Project AREA ; dépendances séparées par `;`).
+- **Source importable** : [`taches.csv`](taches.csv) (109 tâches, une ligne = une issue du Project Area Main ; dépendances séparées par `;`).
 - **Liens** : [`selection-features.md`](selection-features.md) (sélection décidée, 18 points), [`questions-architecture.md`](questions-architecture.md), [`methode-et-outils.md`](methode-et-outils.md) (Kanban, WIP ≤ 2 par personne), fiches [`features/`](features/), [ADR 0003](../adr/0003-modele-moteur-workflows.md).
 
 **Correspondance des responsables** (colonne `responsable`) :
@@ -293,4 +293,4 @@ gantt
 
 Un script de contrôle (hors dépôt) vérifie : responsable ∈ {raph, gab, jerem, val}, début ≤ fin, chaque dépendance existe et se termine au plus tard au début de la tâche, aucune tâche MVP après le 15/12, aucune tâche après le 17/01 sauf la soutenance (T091), et calcule charges et chemin critique. Résultat au 01/12 : **aucune erreur**. Le pic journalier le plus élevé est de 1,3 j-p (raph, 07/01).
 
-À chaque revue hebdomadaire, le statut des issues dans le Project AREA fait foi ; ce fichier est mis à jour au MVP (T044) et au Final (T087).
+À chaque revue hebdomadaire, le statut des issues dans le Project Area Main fait foi ; ce fichier est mis à jour au MVP (T044) et au Final (T087).
