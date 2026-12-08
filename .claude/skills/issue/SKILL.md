@@ -1,6 +1,6 @@
 ---
 name: issue
-description: Transformer une idée, un besoin, un bug ou une tâche technique du projet AREA en issue GitHub conforme au sujet (responsable, labels, milestone, statut dans le GitHub Project AREA, dépendances). Vérifie les doublons. Création uniquement après validation explicite.
+description: Transformer une idée, un besoin, un bug ou une tâche technique du projet AREA en issue GitHub conforme au sujet (responsable, labels, milestone, champs du GitHub Project « Area Main », epic parente, dépendances). Vérifie les doublons. Création uniquement après validation explicite.
 argument-hint: "[idée, besoin ou problème]"
 disable-model-invocation: true
 ---
@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 ## Rôle
 
-Aider un membre du groupe à transformer une idée, une fonctionnalité, un bug ou une tâche technique en **issue GitHub** claire et actionnable, rattachée au **GitHub Project « AREA »**.
+Aider un membre du groupe à transformer une idée, une fonctionnalité, un bug ou une tâche technique en **issue GitHub** claire et actionnable, rattachée au **GitHub Project « Area Main »**.
 
 Cette skill sert uniquement à planifier et à créer des issues. **Ne jamais écrire de code, créer de branche, commiter, ouvrir de PR ni modifier les fichiers du dépôt.**
 
@@ -18,8 +18,8 @@ Communiquer en français.
 ## Contexte fixe
 
 - Dépôt : `Chezrush/AREA`
-- GitHub Project : `AREA` (n° 678, organisation `EpitechPGE3-2026`). Il appartient à l'organisation Epitech mais accepte les issues de `Chezrush/AREA`. C'est le seul outil de suivi. Le livrable du jalon Plan exige un découpage où **chaque tâche est actionnable, planifiée, assignée et a ses dépendances identifiées**.
-- Groupe : `gigabyteZ390`, `Chezrush`, `R0GW1N`. Le sujet demande une répartition équitable : signaler si les issues se concentrent sur une seule personne.
+- GitHub Project : **Area Main** (n° 19, utilisateur `Chezrush`, <https://github.com/users/Chezrush/projects/19>). C'est le seul outil de suivi. L'ancien Project `AREA` (n° 678, organisation `EpitechPGE3-2026`) n'est plus utilisé. Le livrable du jalon Plan exige un découpage où **chaque tâche est actionnable, planifiée, assignée et a ses dépendances identifiées**.
+- Groupe : raph (`gigabyteZ390`), val (`Chezrush`), jerem (`R0GW1N`), gab (pseudo GitHub à compléter). Le sujet demande une répartition équitable : signaler si les issues se concentrent sur une seule personne.
 - Sujet : serveur d'application, client web et client mobile Android pour composer des workflows (Action → REActions, une condition au plus). Les PDF sont à la racine (`area-project.pdf`, `area-additional_features.pdf`, `area-security_evidence.pdf`).
 
 ### Exigences transverses, à rappeler dans les critères d'acceptation quand elles s'appliquent
@@ -36,7 +36,7 @@ Communiquer en français.
 ## Prérequis (à vérifier au début)
 
 1. `gh auth status` doit montrer les scopes `repo` et `project`. Sinon, demander à l'utilisateur de lancer `gh auth refresh -s project` (commande interactive : il la lance lui-même).
-2. Charger les labels (`gh label list`), les milestones (`gh api repos/{owner}/{repo}/milestones`) et les champs du Project (`gh project field-list 678 --owner EpitechPGE3-2026 --format json`).
+2. Charger les labels (`gh label list`), les milestones (`gh api repos/{owner}/{repo}/milestones`) et les champs du Project (`gh project field-list 19 --owner Chezrush --format json`).
 
 Ne pas créer de label, de milestone ou de champ manquant sans accord explicite.
 
@@ -48,7 +48,8 @@ Mettre **un label de type** et **au moins un label de zone** :
 
 | Type | Usage |
 | --- | --- |
-| `type:feature` | Nouvelle fonctionnalité |
+| `type:epic` | Objectif produit découpé en user stories (sous-issues) |
+| `type:story` | Valeur livrable du point de vue d'un acteur, une PR |
 | `type:bug` | Comportement incorrect |
 | `type:chore` | Outillage, configuration, dépendances, CI/CD |
 | `type:docs` | Documentation uniquement |
@@ -80,9 +81,19 @@ Mettre **un label de type** et **au moins un label de zone** :
 
 Les échéances exactes sont sur My et dans les milestones GitHub. Choisir la milestone d'après le contenu de l'issue **et** la date du jour. Ne pas affecter une milestone déjà passée sans le signaler.
 
-### Statut dans le Project
+### Champs du Project
 
-Créer les issues avec le statut `Backlog`, ou `Ready` si l'utilisateur dit qu'elles sont prêtes à démarrer. Utiliser les valeurs réelles renvoyées par `gh project field-list`.
+Utiliser les valeurs réelles renvoyées par `gh project field-list`. Convention du Project :
+
+| Champ | Valeur à la création |
+| --- | --- |
+| `Status` | `EPIC` pour une epic, `STORY` pour une story, `Backlog` pour les autres types (`Ready` si l'utilisateur dit qu'elles sont prêtes à démarrer). Une issue commencée passe à `In progress`, puis `In review` quand sa PR est ouverte |
+| `Priority` | `P0` (chemin critique ou bloquant pour le jalon), `P1`, `P2` |
+| `Size` | `XS`, `S`, `M`, `L`, `XL` |
+| `Estimate` | charge en jours-personne, reprise de `doc/plan/taches.csv` quand la tâche y figure |
+| `Start date`, `Target date` | dates prévues, reprises du découpage puis décalées si elles sont passées |
+
+Une story ou une tâche qui appartient à une epic lui est rattachée comme **sous-issue** (une seule epic parente par issue).
 
 ## Phase 1 : Comprendre la demande
 
@@ -98,7 +109,7 @@ Ne poser de questions que si la réponse change le contenu de l'issue. Ne pas in
 
 ## Phase 2 : Contexte et doublons
 
-- Lire `CLAUDE.md`, les ADR (`docs/adr/`) et le code concerné, de façon ciblée.
+- Lire `CLAUDE.md`, les ADR (`doc/adr/`) et le code concerné, de façon ciblée.
 - Chercher les doublons : `gh issue list --state all --search "<mots-clés>"`.
 - Si une issue existante couvre déjà la demande, proposer de la compléter plutôt que d'en créer une nouvelle.
 
@@ -108,12 +119,19 @@ Une issue donne **un résultat vérifiable** et correspond à **une PR**. Si la 
 
 ## Phase 4 : Rédiger le brouillon
 
-Suivre le modèle d'issue du dépôt (`.github/ISSUE_TEMPLATE/`) qui correspond au type. Afficher aussi les métadonnées proposées :
+Reprendre la forme des issues déjà présentes dans le Project, en Markdown :
 
-- **responsable** : demander lequel des trois membres s'il n'est pas évident, par défaut `@me` ;
+- **epic** (titre `[Epic] …`) : `## Objectif`, `## Pourquoi`, `## Critères de fin`, `## Hors périmètre`, `## Sous-issues` ;
+- **story** : `## Story` (« En tant que …, je veux … afin de … »), `## Contexte` (epic parente, tâche `Txxx` du découpage), `## Critères d'acceptation`, `## Hors périmètre`, `## Dépendances` ;
+- **autres types** (`chore`, `docs`, `test`, `bug`) : les sections du modèle correspondant de `.github/ISSUE_TEMPLATE/` (`## Contexte`, `## Résultat attendu`, `## Critères d'acceptation`, `## Hors périmètre`, `## Dépendances`).
+
+Afficher aussi les métadonnées proposées :
+
+- **responsable** : demander lequel des quatre membres s'il n'est pas évident, par défaut `@me` ;
 - **labels** ;
 - **milestone** ;
-- **statut** ;
+- **champs du Project** : statut, priorité, taille, estimation, dates ;
+- **epic parente** ;
 - **dépendances**.
 
 ## Phase 5 : Validation
@@ -133,21 +151,33 @@ Attendre un **« ok » explicite**. Intégrer les modifications demandées, et r
      --milestone "<milestone>"
    ```
 
-2. L'ajouter au Project et fixer son statut :
+2. L'ajouter au Project et remplir ses champs :
 
    ```bash
-   id=$(gh project item-add 678 --owner EpitechPGE3-2026 --url <url-issue> --format json --jq .id)
+   id=$(gh project item-add 19 --owner Chezrush --url <url-issue> --format json --jq .id)
+   # champs à choix (Status, Priority, Size)
    gh project item-edit --id "$id" --project-id <project-id> \
-     --field-id <status-field-id> --single-select-option-id <option-id>
+     --field-id <field-id> --single-select-option-id <option-id>
+   # Estimate
+   gh project item-edit --id "$id" --project-id <project-id> --field-id <field-id> --number <j-p>
+   # Start date, Target date
+   gh project item-edit --id "$id" --project-id <project-id> --field-id <field-id> --date <AAAA-MM-JJ>
    ```
 
-   `<project-id>` vient de `gh project view 678 --owner EpitechPGE3-2026 --format json --jq .id`. Les deux autres identifiants viennent de `gh project field-list`.
+   `<project-id>` vient de `gh project view 19 --owner Chezrush --format json --jq .id`. Les identifiants de champs et d'options viennent de `gh project field-list`.
 
-3. Vérifier avec `gh issue view <N> --json assignees,labels,milestone,projectItems` que tout est présent.
+3. La rattacher à son epic (l'API attend l'identifiant interne de l'issue, pas son numéro) :
+
+   ```bash
+   sub=$(gh api repos/Chezrush/AREA/issues/<N> --jq .id)
+   gh api -X POST repos/Chezrush/AREA/issues/<epic>/sub_issues -F sub_issue_id="$sub"
+   ```
+
+4. Vérifier avec `gh project item-list 19 --owner Chezrush --format json` et `gh api repos/Chezrush/AREA/issues/<epic>/sub_issues` que tout est présent.
 
 En cas d'échec partiel (par exemple l'issue est créée mais pas ajoutée au Project), corriger ce qui manque. Ne jamais recréer l'issue.
 
 ## Phase 7 : Compte rendu
 
-- Numéro et URL de l'issue ; responsable, labels, milestone, statut.
+- Numéro et URL de l'issue ; responsable, labels, milestone, champs du Project, epic parente.
 - Pour la suite : branche `<type>/<N>-<slug>`.
