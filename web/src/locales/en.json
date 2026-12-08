@@ -1,8 +1,21 @@
 {
   "app": {
-    "title": "AREA"
+    "title": "AREA",
+    "pageTitle": "{{page}} · AREA"
   },
   "language": {
     "label": "Language"
+  },
+  "nav": {
+    "label": "Main navigation"
+  },
+  "home": {
+    "title": "Home",
+    "intro": "Automate your services: one action triggers reactions."
+  },
+  "notFound": {
+    "title": "Page not found",
+    "message": "This address does not match any page.",
+    "backHome": "Back to home"
   }
 }
