@@ -16,6 +16,7 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 - Prochain jalon : **MVP**, semaine du 14/12/2026 (date exacte sur My). Plan présenté le 01/12/2026. À mettre à jour après chaque jalon : la skill `verif-jalon` s'en sert.
 - Nom du produit : _à définir_
 - Stack : serveur **Go** (ADR 0001, Accepté) ; **PostgreSQL** (ADR 0004, Proposé) ; web **React + Vite** (ADR 0005, Proposé, Next.js à trancher) ; mobile **Expo** (ADR 0002, Proposé). Comparatifs dans `doc/server/`, `doc/persistence/`, `doc/web/`, `doc/mobile/`
+- Architecture retenue (09/12) : `doc/architecture/architecture-finale.excalidraw` et contrat de code `doc/CODE_CONTRACT.md` (traduction `.fr.md`, avec ses points ouverts). Traefik → `gateway` (REST/OpenAPI) → services privés gRPC `identity`, `workflow`, `engine` (api, scheduler, worker sur une file River dans PostgreSQL), `connector` (seul à parler aux tiers et à détenir les jetons) ; Redis pour cache et compteurs seulement ; OpenBao Transit au rendu final
 - Fonctionnalités du catalogue retenues (D ≥ 8, total 18) : raph SEC-AUTH, SEC-GDPR ; gab ENG-ASYNC, ENG-RETRY ; jerem AI-PROMPT, AI-REVIEW ; val SYS-K8S, SYS-OBS (`doc/plan/selection-features.md`)
 - Question d'architecture de chaque membre : `doc/plan/questions-architecture.md`. Fournisseurs retenus : Google, Discord, Spotify, GitHub, Twitch, Microsoft
 - Langue de la documentation : **français**, partout. Les deux clients, eux, doivent être utilisables dans au moins deux langues.

@@ -8,6 +8,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- **Contrat de code** (`doc/CODE_CONTRACT.md`, traduction `doc/CODE_CONTRACT.fr.md`) : invariants d'architecture (gateway, identity, connector, workflow, engine), organisation du dépôt, outillage, conventions Go, OpenAPI, Protobuf, base de données, TypeScript, web, mobile, tests, CI, secrets, observabilité et procédure d'ajout d'un fournisseur. Points ouverts listés en fin de traduction.
+- **Schéma d'architecture finale** (`doc/architecture/architecture-finale.excalidraw`) : Traefik, gateway, services privés gRPC (identity, workflow, engine-api, engine-scheduler, engine-worker, connector), PostgreSQL avec file River, Redis, observabilité, OpenBao.
 - **Jalon Plan** (`doc/plan/README.md`, point d'entrée) : sélection des features décidée par le groupe (18 points, D ≥ 8 : SEC-AUTH, SEC-GDPR, ENG-ASYNC, ENG-RETRY, AI-PROMPT, AI-REVIEW, SYS-K8S, SYS-OBS) avec responsables et fiches (`doc/plan/selection-features.md`, `doc/plan/features/`), fournisseurs retenus (Google, Discord, Spotify, GitHub, Twitch, Microsoft), une question d'architecture par membre, 14 scénarios d'attributs qualité et 6 scénarios de compromis, méthode et outils (Kanban), découpage du projet en tâches jusqu'au 17/01/2027 (`doc/plan/taches.md`, `taches.csv`).
 - Comparatif du **client web** avec spikes mesurés React, Vue, Svelte et Next.js (`doc/web/`, serveur factice commun `doc/web/spikes/mock-server/`).
 - Comparatif de la **persistance** et spike PostgreSQL (déduplication des hooks, jetons chiffrés, contraintes de structure) dans `doc/persistence/`.
