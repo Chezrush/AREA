@@ -44,7 +44,7 @@ Une option n'est pas écartée parce qu'elle serait mauvaise en général : Scru
 
 ## 3. Fonctionnement concret (proposé)
 
-### Board (GitHub Project « AREA » n° 678)
+### Board (GitHub Project « AREA », `users/Chezrush/projects/19`)
 
 | Colonne | Entrée | Sortie |
 | --- | --- | --- |
@@ -95,14 +95,14 @@ Tant que la CI lint/test/build n'existe pas, la première ligne se vérifie à l
 
 | Outil | Usage | Justification | Alternative écartée pour ce projet | État |
 | --- | --- | --- | --- | --- |
-| GitHub Project « AREA » n° 678 (organisation `EpitechPGE3-2026`) | Board Kanban, statuts, milestones | Relié nativement aux issues et PR : le statut suit la PR sans double saisie | Trello, Jira : outil séparé du code, double saisie | En place |
-| GitHub Issues + formulaires | Une tâche = une issue ; modèles `fonctionnalite.yml`, `bug.yml`, `tache.yml` (labels `type:feature`, `type:bug`, `type:chore` posés automatiquement) | Champs obligatoires homogènes, traçabilité issue → PR | Liste de tâches dans un document partagé : pas de lien avec le code | En place (`.github/ISSUE_TEMPLATE/`) |
+| GitHub Project « AREA » (`users/Chezrush/projects/19`) | Board Kanban, statuts, milestones | Relié nativement aux issues et PR : le statut suit la PR sans double saisie | Trello, Jira : outil séparé du code, double saisie | En place |
+| GitHub Issues + formulaires | Une tâche = une issue ; modèles `epic.yml`, `fonctionnalite.yml` (user story), `bug.yml`, `tache.yml` (labels `type:epic`, `type:story`, `type:bug`, `type:chore` posés automatiquement) ; epics et stories liées par sous-issues | Champs obligatoires homogènes, traçabilité issue → PR | Liste de tâches dans un document partagé : pas de lien avec le code | En place (`.github/ISSUE_TEMPLATE/`) |
 | Branches courtes + PR + Conventional Commits | Trunk-based : `main` seule branche durable, branche `<type>/<N>-<description>`, PR `Closes #N` relue | Historique lisible pour la défense individuelle, base pour le CHANGELOG et le semver | Git Flow (`develop`, `release/*`) : trop lourd pour 4 personnes et 8 semaines | En place (`CONTRIBUTING.md`, `.github/pull_request_template.md`) |
 | `CHANGELOG.md` + tags semver | Une version taguée par jalon | Exigé par le sujet ; rend chaque jalon reproductible | — | Fichier en place, tags **à faire** |
 | GitHub Actions | Miroir de `main` vers le dépôt Epitech à chaque push | Le dépôt de travail `Chezrush/AREA` est public, Actions y est disponible | Miroir manuel : oubli probable au moment du rendu | En place (`.github/workflows/mirror.yml`) |
-| GitHub Actions (CI) | Lint, tests, build et test de contrat OpenAPI sur chaque PR ; déploiement automatique au Final Product | Bloque le merge si un check échoue | CI externe (GitLab CI, CircleCI) : un outil et des secrets de plus | **À créer** (ADR à écrire) |
-| Docker Compose | Construire et lancer serveur, web et build de l'APK | Exigence du socle : construction reproductible | Installation manuelle documentée : non reproductible | **À créer** |
-| OpenAPI + interface Swagger servie par le serveur | Contrat client ↔ serveur, découplage du travail parallèle | Le contrat fait foi ; un test échoue s'il diverge | Documentation d'API écrite à la main : diverge du code | **À créer** |
+| GitHub Actions (CI) | Lint, tests, build et test de contrat OpenAPI sur chaque PR ; déploiement automatique au Final Product | Bloque le merge si un check échoue | CI externe (GitLab CI, CircleCI) : un outil et des secrets de plus | Serveur en place (`.github/workflows/server.yml`) ; web, mobile et ADR 0008 **à faire** |
+| Docker Compose | Construire et lancer serveur, web et build de l'APK | Exigence du socle : construction reproductible | Installation manuelle documentée : non reproductible | Serveur en place (`compose.yaml`, ADR 0011) ; web et APK **à créer** |
+| OpenAPI + interface Scalar servie par le serveur | Contrat client ↔ serveur, découplage du travail parallèle | Le contrat fait foi : code généré par oapi-codegen, et un test échoue s'il diverge | Documentation d'API écrite à la main : diverge du code ; Swagger UI : remplacée par Scalar (ADR 0012) | En place (`server/api/openapi.yaml`, `/api/docs`) |
 | Markdown dans `doc/` (+ ADR dans `doc/adr/`) | Documentation versionnée avec le code, revue en PR | La doc fait partie du livrable et s'écrit dans la même PR | Wiki GitHub, Notion : hors revue de PR, hors historique | En place (`doc/adr/0001-technologie-serveur.md`, `doc/server/`) |
 | Claude Code | Rédaction de documentation et de modèles, outillage, issues ; skills `/issue`, `verif-jalon`, `a11y-area` ; hook `garde-git.sh` qui bloque push forcé et push sur `main`, règles `deny` sur `git commit` / `git push` | Accélère la rédaction sans retirer la responsabilité : les membres commitent, relisent et défendent | — | En place (`.claude/`), déclaré dans la section « Usage de l'IA » du `README.md` |
 | Communication d'équipe | Point asynchrone quotidien, questions rapides | — | — | **À préciser par le groupe** (outil non documenté dans le dépôt) |

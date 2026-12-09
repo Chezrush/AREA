@@ -1,0 +1,145 @@
+// Commande gateway : point d'entrée HTTP unique des clients web et mobile.
+//
+// La gateway sert l'API décrite par api/openapi.yaml, sa documentation (Scalar) et relaie les
+// requêtes vers les services internes en gRPC. Elle ne porte pas de logique métier.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+
+	"github.com/Chezrush/AREA/server/internal/gateway/health"
+	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
+	"github.com/Chezrush/AREA/server/internal/platform/config"
+	"github.com/Chezrush/AREA/server/internal/platform/errortracking"
+	"github.com/Chezrush/AREA/server/internal/platform/grpcx"
+	"github.com/Chezrush/AREA/server/internal/platform/logging"
+	"github.com/Chezrush/AREA/server/internal/platform/telemetry"
+)
+
+const serviceName = "gateway"
+
+// Renseignés à la compilation (-ldflags "-X main.version=... -X main.commit=...").
+var (
+	version = "dev"
+	commit  = "none"
+)
+
+// Config est la configuration de la gateway, lue dans les variables GATEWAY_* (voir .env.example).
+type Config struct {
+	HTTPAddr        string        `env:"HTTP_ADDR"        envDefault:":8080"`
+	IdentityAddr    string        `env:"IDENTITY_ADDR"    envDefault:"identity:50051"`
+	HealthTimeout   time.Duration `env:"HEALTH_TIMEOUT"   envDefault:"2s"`
+	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
+	LogLevel        slog.Level    `env:"LOG_LEVEL"        envDefault:"info"`
+	Environment     string        `env:"ENVIRONMENT"      envDefault:"development"`
+	SentryDSN       string        `env:"SENTRY_DSN"`
+}
+
+func main() {
+	healthcheck := flag.Bool("healthcheck", false, "vérifie que la gateway répond, puis quitte (healthcheck Docker)")
+	flag.Parse()
+
+	cfg, err := config.Load[Config]("GATEWAY_")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if *healthcheck {
+		if err := probe(cfg.HTTPAddr); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if err := run(cfg); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(cfg Config) error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	shutdownTelemetry, err := telemetry.Setup(ctx, serviceName, version)
+	if err != nil {
+		return err
+	}
+	logger := logging.New(os.Stdout, serviceName, cfg.LogLevel, telemetry.Enabled())
+	flushErrors, err := errortracking.Init(cfg.SentryDSN, cfg.Environment, serviceName+"@"+version)
+	if err != nil {
+		return err
+	}
+	defer flushErrors()
+
+	identityConn, err := grpcx.NewClient(cfg.IdentityAddr)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = identityConn.Close() }()
+
+	checker := health.NewChecker(cfg.HealthTimeout,
+		health.Dependency{Name: "identity", Client: healthpb.NewHealthClient(identityConn)},
+	)
+	srv := &http.Server{
+		Addr:              cfg.HTTPAddr,
+		Handler:           httpapi.NewHandler(httpapi.NewServer(checker), logger),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
+	}
+
+	serveErr := make(chan error, 1)
+	go func() {
+		logger.Info("gateway démarrée", slog.String("addr", cfg.HTTPAddr), slog.String("version", version), slog.String("commit", commit))
+		serveErr <- srv.ListenAndServe()
+	}()
+
+	select {
+	case err := <-serveErr:
+		return fmt.Errorf("serveur HTTP: %w", err)
+	case <-ctx.Done():
+	}
+
+	logger.Info("arrêt de la gateway")
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
+	defer cancel()
+	err = srv.Shutdown(shutdownCtx)
+	if errors.Is(err, context.DeadlineExceeded) {
+		logger.Warn("requêtes encore en cours à l'expiration du délai d'arrêt")
+	}
+	return errors.Join(err, shutdownTelemetry(shutdownCtx))
+}
+
+// probe vérifie que la gateway répond en HTTP. Un 503 (service interne indisponible) compte comme
+// une réponse : le conteneur de la gateway est vivant, il ne doit pas être redémarré pour autant.
+func probe(addr string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+grpcx.LocalAddr(addr)+"/health", nil)
+	if err != nil {
+		return err
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fmt.Errorf("healthcheck: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusServiceUnavailable {
+		return fmt.Errorf("healthcheck: statut %d", resp.StatusCode)
+	}
+	return nil
+}

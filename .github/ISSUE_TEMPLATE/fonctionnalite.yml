@@ -1,12 +1,28 @@
-name: Fonctionnalité
-description: Proposer une fonctionnalité du socle commun ou du catalogue (serveur, client web, client mobile, service, nœud).
-labels: ["type:feature"]
+name: User story
+description: Une valeur livrable en une PR, du point de vue d'un acteur (socle commun ou catalogue), rattachée à une epic.
+labels: ["type:story"]
 body:
+  - type: textarea
+    id: story
+    attributes:
+      label: Story
+      description: "En tant que <acteur>, je veux <action> afin de <bénéfice>."
+      placeholder: En tant qu'utilisateur, je veux … afin de …
+    validations:
+      required: true
+  - type: input
+    id: epic
+    attributes:
+      label: Epic parente
+      description: "Numéro de l'epic (#N). Rattacher ensuite cette issue comme sous-issue de l'epic."
+      placeholder: "#"
+    validations:
+      required: true
   - type: textarea
     id: contexte
     attributes:
       label: Contexte
-      description: La situation actuelle, et le besoin réel de l'utilisateur final. Pour une fonctionnalité du catalogue, indiquer son identifiant (ENG-…, SEC-…, SYS-…, AI-…).
+      description: La situation actuelle et ce qui manque. Pour une fonctionnalité du catalogue, indiquer son identifiant (ENG-…, SEC-…, SYS-…, AI-…).
     validations:
       required: true
   - type: textarea

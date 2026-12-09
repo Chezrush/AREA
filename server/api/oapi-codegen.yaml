@@ -1,0 +1,8 @@
+# Configuration d'oapi-codegen : génère les types et l'interface « strict server » de la gateway
+# à partir de openapi.yaml. Lancé par `go generate ./...` (voir internal/gateway/httpapi/generate.go).
+package: httpapi
+output: openapi.gen.go
+generate:
+  models: true
+  std-http-server: true
+  strict-server: true

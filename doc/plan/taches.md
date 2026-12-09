@@ -191,7 +191,7 @@ gantt
 | T015 | Rédiger l'ADR 0007 stockage des jetons (chiffrement authentifié, key_id, rotation) | jerem | 0,5 | 03/12 | 03/12 | T006 |  |  |
 | T016 | Implémenter le module de chiffrement authentifié des jetons ; refus de démarrer sans AREA_TOKEN_KEY | jerem | 1 | 04/12 | 05/12 | T015, T011 |  |  |
 | T017 | Définir l'abstraction Service/Action/REAction, la bibliothèque de connecteurs (client OAuth2 commun) et le registre | jerem | 0,75 | 05/12 | 05/12 | T013, T005 | **oui** |  |
-| T018 | Écrire la description OpenAPI initiale et la servir avec Swagger UI | gab | 0,75 | 04/12 | 05/12 | T011 |  |  |
+| T018 | Écrire la description OpenAPI initiale et la servir avec une interface navigable (Scalar, ADR 0012) | gab | 0,75 | 04/12 | 05/12 | T011 |  |  |
 | T019 | Exposer GET /about.json conforme au schéma v1, généré depuis le registre et testé | jerem | 0,5 | 06/12 | 06/12 | T017, T018 | **oui** |  |
 | T020 | Implémenter le modèle de workflow et la validation structurelle à l'enregistrement (CRUD /workflows) | jerem | 2 | 07/12 | 08/12 | T019, T013 | **oui** |  |
 | T021 | Implémenter la substitution {{ }} : clés déclarées, refus hors déclaration, valeur manquante déterministe | jerem | 1 | 09/12 | 09/12 | T020 | **oui** |  |

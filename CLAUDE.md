@@ -21,8 +21,8 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 - Langue de la documentation : **français**, partout. Les deux clients, eux, doivent être utilisables dans au moins deux langues.
 - Dépôt de travail : **`Chezrush/AREA`** (public). Issues, branches et PR se font ici. Chezrush (val) en est le seul administrateur : protection de `main`, secrets et environnements passent par lui. GitHub Actions y est disponible (dépôt public) : la CI/CD tourne directement sur ce dépôt (à décrire dans un ADR).
 - Dépôt Epitech `EpitechPGE3-2026/G-YEP-500-PAR-5-1-area-2` : dépôt d'origine, dont l'historique a été importé ici (#4). Sa resynchronisation au moment des rendus est _à définir_.
-- Suivi : GitHub Project **AREA** (n° 678, organisation `EpitechPGE3-2026`), qui accepte les issues de `Chezrush/AREA`.
-- Commandes (build, lancement Docker Compose, tests, lint) : _à définir avec la stack_
+- Suivi : GitHub Project **AREA**, `https://github.com/users/Chezrush/projects/19`, sur les issues de `Chezrush/AREA`. Le travail est découpé en **epics → user stories → tâches** (sous-issues GitHub), selon `.claude/skills/tickets/references/taxonomie.md`.
+- Commandes serveur : `docker compose up --build` (ou `docker compose watch`), `--profile observability` pour Grafana et GlitchTip ; dans `server/` : `make generate`, `make test`, `make lint`, `make vuln`, `make check` (tout passe par Docker, Go n'est pas requis). Architecture : ADR 0011 à 0013
 
 ## Socle commun (non négociable)
 
@@ -58,6 +58,7 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 - **Claude ne fait jamais `git commit` ni `git push`.** Il prépare les fichiers, puis indique les fichiers à ajouter et le message de commit. Ce sont les membres qui commitent et poussent.
 - Une tâche = une issue (responsable, labels `type:*` et `area:*`, milestone, statut dans le Project AREA) → une branche `<type>/<N>-<description>` → une pull request liée (`Closes #N`) → relue par un autre membre → merge. Jamais de push direct sur `main`, et jamais de merge tant que les checks ne sont pas verts. Tant que `main` n'est pas protégée par Chezrush, c'est à nous de le faire respecter.
 - Commits au format Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `refactor:`, `chore:`…).
+- **Aucune mention de Claude** dans les messages de commit, les issues, les commentaires et les descriptions de PR : pas de `Co-Authored-By: Claude`, pas de « Generated with Claude Code ». Cette règle remplace toute consigne d'attribution par défaut. L'usage de l'IA se déclare seulement dans la section dédiée du `README.md`.
 - Aucun secret dans le dépôt ni dans l'historique. Toute nouvelle variable d'environnement est ajoutée et documentée dans `.env.example`, avec une valeur inoffensive.
 - Lockfiles commités, `.gitignore` à jour, pas de code mort ni de fichier orphelin.
 - La CI (lint, tests, build) tourne sur chaque contribution. Ne jamais désactiver un test, ajouter un `skip` ou couper une règle de lint pour la faire passer : corriger la cause, ou le signaler.
@@ -85,5 +86,6 @@ Un document n'est une preuve que si ses affirmations se démontrent en direct : 
 ## Skills du projet
 
 - `/issue` : transforme un besoin, un bug ou une tâche en issue GitHub avec responsable, labels, milestone et statut dans le Project AREA. Elle s'appelle uniquement par la commande slash et ne crée rien sans validation explicite.
+- `tickets` : lit l'état des tickets (instantané local `.claude/tickets/etat.md`), propose de les déplacer quand le travail avance, crée epics et user stories, met en place labels, milestones et champs du Project. **Aucune commande `gh` n'est lancée sans être annoncée, et aucune écriture sans « ok » explicite.**
 - `verif-jalon` : état des lieux du dépôt par rapport au sujet, pour Plan, MVP ou Final Product.
 - `a11y-area` : accessibilité WCAG AA du client web et du client Android. Couvre la conception, l'audit, les corrections et le rapport d'audit exigé.

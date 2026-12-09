@@ -1,0 +1,107 @@
+# CI du serveur : lint, tests, contrat OpenAPI, code généré, vulnérabilités, images Docker.
+# Chaque job est un check qui doit être vert avant le merge d'une PR.
+name: server
+
+on:
+  pull_request:
+    paths:
+      - "server/**"
+      - "compose.yaml"
+      - "deploy/**"
+      - ".env.example"
+      - ".github/workflows/server.yml"
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+      - "compose.yaml"
+      - "deploy/**"
+      - ".env.example"
+      - ".github/workflows/server.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: server
+
+jobs:
+  lint:
+    name: Lint (golangci-lint)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.15.0
+          working-directory: server
+
+  test:
+    name: Tests (-race) et contrat OpenAPI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: go vet ./...
+      # Le test de conformité OpenAPI (internal/gateway/httpapi/contract_test.go) en fait partie.
+      - run: go test -race -count=1 ./...
+
+  generated:
+    name: Code généré à jour
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: go generate ./...
+      - name: Vérifier que le code généré commité correspond au contrat
+        run: |
+          git diff --exit-code -- . || {
+            echo "::error::Code généré obsolète : lancer 'make generate' dans server/ et commiter le résultat."
+            exit 1
+          }
+
+  vuln:
+    name: Vulnérabilités (govulncheck)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: golang/govulncheck-action@v1
+        with:
+          repo-checkout: false
+          work-dir: server
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+  images:
+    name: Images Docker et Compose
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [gateway, identity]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Valider compose.yaml
+        working-directory: .
+        run: docker compose --env-file .env.example config --quiet
+      - name: Construire l'image ${{ matrix.service }}
+        run: |
+          docker build \
+            --build-arg SERVICE=${{ matrix.service }} \
+            --build-arg VERSION=${{ github.ref_name }} \
+            --build-arg COMMIT=${{ github.sha }} \
+            -t area-${{ matrix.service }}:ci .

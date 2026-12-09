@@ -18,8 +18,8 @@ Communiquer en français.
 ## Contexte fixe
 
 - Dépôt : `Chezrush/AREA`
-- GitHub Project : `AREA` (n° 678, organisation `EpitechPGE3-2026`). Il appartient à l'organisation Epitech mais accepte les issues de `Chezrush/AREA`. C'est le seul outil de suivi. Le livrable du jalon Plan exige un découpage où **chaque tâche est actionnable, planifiée, assignée et a ses dépendances identifiées**.
-- Groupe : `gigabyteZ390`, `Chezrush`, `R0GW1N`. Le sujet demande une répartition équitable : signaler si les issues se concentrent sur une seule personne.
+- GitHub Project : `AREA`, `https://github.com/users/Chezrush/projects/19` (`gh project … 19 --owner Chezrush`). C'est le seul outil de suivi. Le livrable du jalon Plan exige un découpage où **chaque tâche est actionnable, planifiée, assignée et a ses dépendances identifiées**.
+- Groupe : raph (`gigabyteZ390`), gab (pseudo à confirmer), jerem (`R0GW1N`), val (`Chezrush`). Le sujet demande une répartition équitable : signaler si les issues se concentrent sur une seule personne.
 - Sujet : serveur d'application, client web et client mobile Android pour composer des workflows (Action → REActions, une condition au plus). Les PDF sont à la racine (`area-project.pdf`, `area-additional_features.pdf`, `area-security_evidence.pdf`).
 
 ### Exigences transverses, à rappeler dans les critères d'acceptation quand elles s'appliquent
@@ -36,53 +36,20 @@ Communiquer en français.
 ## Prérequis (à vérifier au début)
 
 1. `gh auth status` doit montrer les scopes `repo` et `project`. Sinon, demander à l'utilisateur de lancer `gh auth refresh -s project` (commande interactive : il la lance lui-même).
-2. Charger les labels (`gh label list`), les milestones (`gh api repos/{owner}/{repo}/milestones`) et les champs du Project (`gh project field-list 678 --owner EpitechPGE3-2026 --format json`).
+2. Charger les labels (`gh label list`), les milestones (`gh api repos/{owner}/{repo}/milestones`) et les champs du Project (`gh project field-list 19 --owner Chezrush --format json`).
 
 Ne pas créer de label, de milestone ou de champ manquant sans accord explicite.
 
 ## Taxonomie
 
-### Labels
+Labels, milestones, champs du Project, hiérarchie **epic → user story → tâche** et règles de statut : voir [`../tickets/references/taxonomie.md`](../tickets/references/taxonomie.md), référence unique partagée avec la skill `tickets`. En bref :
 
-Mettre **un label de type** et **au moins un label de zone** :
+- **un** label `type:*` (`type:epic`, `type:story`, `type:bug`, `type:chore`, `type:docs`, `type:test`), **au moins un** `area:*`, et `catalogue:<ID>` si l'issue fait avancer une fonctionnalité du catalogue ;
+- une milestone (`Plan`, `MVP`, `Final Product`), sans affecter une milestone passée sans le signaler ;
+- statut `Backlog`, ou `Ready` si l'issue remplit la définition de « prêt » ;
+- une story ou une tâche est rattachée à son epic comme **sous-issue**. Une story sans epic est signalée.
 
-| Type | Usage |
-| --- | --- |
-| `type:feature` | Nouvelle fonctionnalité |
-| `type:bug` | Comportement incorrect |
-| `type:chore` | Outillage, configuration, dépendances, CI/CD |
-| `type:docs` | Documentation uniquement |
-| `type:test` | Tests uniquement |
-
-| Zone | Périmètre |
-| --- | --- |
-| `area:server` | Serveur d'application : API HTTP, logique métier, persistance |
-| `area:web` | Client web, dont le builder de workflows |
-| `area:mobile` | Client mobile Android |
-| `area:engine` | Moteur de workflows, nœuds, données entre nœuds, hooks |
-| `area:services` | Services, Actions et REActions (connecteurs) |
-| `area:auth` | Comptes locaux, OIDC, OAuth 2.0 des services |
-| `area:api` | Contrat OpenAPI et description des services (`about.json`) |
-| `area:security` | Sécurité et preuves des fonctionnalités `SEC-*` |
-| `area:a11y` | Accessibilité WCAG AA et rapport d'audit |
-| `area:i18n` | Internationalisation des deux clients |
-| `area:ci-cd` | Pipeline, Docker Compose, déploiement |
-| `area:planning` | Pilotage : comparatifs de technos, planning, post-mortem |
-| `area:tooling` | Outillage du dépôt : modèles, conventions, Claude Code |
-
-### Milestones (jalons du sujet)
-
-| Milestone | Échéance | Attendu |
-| --- | --- | --- |
-| `Plan` | début + 1 semaine | 3 comparatifs (front, back, persistance) avec PoC, sélection du catalogue avec responsables, une question d'architecture par membre, découpage complet des tâches, méthode et outils |
-| `MVP` | début + 4 semaines | Produit déployable de façon reproductible, workflow trigger + 2 réactions + 1 condition, première doc technique, plan mis à jour, au moins un tiers des points du catalogue avancés, CI sur chaque contribution, OpenAPI servie |
-| `Final Product` | fin du projet | Produit complet avec tout le catalogue, README + HOWTOCONTRIBUTE, audit a11y, post-mortem, soutenance avec un workflow à 4 réactions |
-
-Les échéances exactes sont sur My et dans les milestones GitHub. Choisir la milestone d'après le contenu de l'issue **et** la date du jour. Ne pas affecter une milestone déjà passée sans le signaler.
-
-### Statut dans le Project
-
-Créer les issues avec le statut `Backlog`, ou `Ready` si l'utilisateur dit qu'elles sont prêtes à démarrer. Utiliser les valeurs réelles renvoyées par `gh project field-list`.
+Pour créer une epic et toutes ses stories d'un coup, utiliser la skill `tickets` (mode `epic`).
 
 ## Phase 1 : Comprendre la demande
 
@@ -112,6 +79,7 @@ Suivre le modèle d'issue du dépôt (`.github/ISSUE_TEMPLATE/`) qui correspond 
 
 - **responsable** : demander lequel des trois membres s'il n'est pas évident, par défaut `@me` ;
 - **labels** ;
+- **epic parente** (pour une story ou une tâche) ;
 - **milestone** ;
 - **statut** ;
 - **dépendances**.
@@ -121,6 +89,8 @@ Suivre le modèle d'issue du dépôt (`.github/ISSUE_TEMPLATE/`) qui correspond 
 Attendre un **« ok » explicite**. Intégrer les modifications demandées, et représenter le brouillon si elles sont importantes.
 
 ## Phase 6 : Création
+
+Afficher d'abord **toutes** les commandes qui vont être lancées (création, ajout au Project, statut, rattachement à l'epic) et attendre un « ok » explicite : aucune commande `gh` d'écriture n'est lancée sans avoir été montrée. Les commandes de lecture sont annoncées avant d'être lancées. Aucune mention de Claude, de Claude Code ou d'un assistant d'IA dans le titre, le corps ou les commentaires de l'issue.
 
 `gh issue create --project` ne fonctionne pas avec les Projects récents, car il interroge l'API des Projects classiques, supprimée. On crée donc l'issue, puis on l'ajoute au Project.
 
@@ -136,14 +106,21 @@ Attendre un **« ok » explicite**. Intégrer les modifications demandées, et r
 2. L'ajouter au Project et fixer son statut :
 
    ```bash
-   id=$(gh project item-add 678 --owner EpitechPGE3-2026 --url <url-issue> --format json --jq .id)
+   id=$(gh project item-add 19 --owner Chezrush --url <url-issue> --format json --jq .id)
    gh project item-edit --id "$id" --project-id <project-id> \
      --field-id <status-field-id> --single-select-option-id <option-id>
    ```
 
-   `<project-id>` vient de `gh project view 678 --owner EpitechPGE3-2026 --format json --jq .id`. Les deux autres identifiants viennent de `gh project field-list`.
+   `<project-id>` vient de `gh project view 19 --owner Chezrush --format json --jq .id`. Les deux autres identifiants viennent de `gh project field-list`.
 
-3. Vérifier avec `gh issue view <N> --json assignees,labels,milestone,projectItems` que tout est présent.
+3. Si l'issue a une epic parente, la rattacher comme sous-issue :
+
+   ```bash
+   child_id=$(gh api repos/Chezrush/AREA/issues/<N> --jq .id)
+   gh api repos/Chezrush/AREA/issues/<N-epic>/sub_issues -X POST -F sub_issue_id="$child_id"
+   ```
+
+4. Vérifier avec `gh issue view <N> --json assignees,labels,milestone,projectItems` que tout est présent, puis relancer `bash .claude/skills/tickets/scripts/sync.sh` pour mettre à jour l'instantané.
 
 En cas d'échec partiel (par exemple l'issue est créée mais pas ajoutée au Project), corriger ce qui manque. Ne jamais recréer l'issue.
 

@@ -1,0 +1,93 @@
+package httpapi
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+
+	sentryhttp "github.com/getsentry/sentry-go/http"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+
+	"github.com/Chezrush/AREA/server/api"
+	"github.com/Chezrush/AREA/server/internal/gateway/health"
+	"github.com/Chezrush/AREA/server/internal/platform/requestid"
+)
+
+// HealthChecker donne l'état des services internes.
+type HealthChecker interface {
+	Check(ctx context.Context) health.Report
+}
+
+// Server implémente StrictServerInterface, l'interface générée depuis api/openapi.yaml : une
+// opération ajoutée au contrat sans être implémentée ici empêche la compilation.
+type Server struct {
+	health HealthChecker
+}
+
+var _ StrictServerInterface = (*Server)(nil)
+
+// NewServer crée l'implémentation de l'API.
+func NewServer(h HealthChecker) *Server {
+	return &Server{health: h}
+}
+
+// GetHealth implémente GET /health.
+func (s *Server) GetHealth(ctx context.Context, _ GetHealthRequestObject) (GetHealthResponseObject, error) {
+	report := s.health.Check(ctx)
+	body := HealthReport{Status: Ok, Checks: make(map[string]HealthCheck, len(report.Checks))}
+	for name, res := range report.Checks {
+		check := HealthCheck{Status: Ok, LatencyMs: int(res.Latency.Milliseconds())}
+		if !res.OK {
+			check.Status = Fail
+			check.Error = &res.Err
+		}
+		body.Checks[name] = check
+	}
+	if !report.OK {
+		body.Status = Fail
+		return GetHealth503JSONResponse{Body: body}, nil
+	}
+	return GetHealth200JSONResponse{Body: body}, nil
+}
+
+// NewHandler assemble le routeur HTTP de la gateway et ses middlewares.
+//
+// Ordre des middlewares, de l'extérieur vers l'intérieur : traces OpenTelemetry, identifiant de
+// requête, journal d'accès, récupération des panics (réponse problem+json), signalement des
+// panics au suivi des erreurs, en-têtes de sécurité, nommage de la trace par route, routeur.
+func NewHandler(s *Server, logger *slog.Logger) http.Handler {
+	mux := http.NewServeMux()
+
+	strict := NewStrictHandlerWithOptions(s, nil, StrictHTTPServerOptions{
+		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			writeProblem(w, r, http.StatusBadRequest, err.Error())
+		},
+		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			logger.ErrorContext(r.Context(), "erreur de traitement", slog.Any("error", err))
+			writeProblem(w, r, http.StatusInternalServerError, "")
+		},
+	})
+	HandlerWithOptions(strict, StdHTTPServerOptions{
+		BaseRouter: mux,
+		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
+			writeProblem(w, r, http.StatusBadRequest, err.Error())
+		},
+	})
+
+	mux.HandleFunc("GET /openapi.yaml", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/yaml")
+		_, _ = w.Write(api.OpenAPI)
+	})
+	mux.HandleFunc("GET /docs", serveDocs)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		writeProblem(w, r, http.StatusNotFound, "Aucune route ne correspond à "+r.Method+" "+r.URL.Path+".")
+	})
+
+	h := securityHeaders(routeName(mux))
+	h = sentryhttp.New(sentryhttp.Options{Repanic: true}).Handle(h)
+	h = recovery(logger, h)
+	h = accessLog(logger, h)
+	h = requestid.Middleware(h)
+	h = otelhttp.NewHandler(h, "gateway")
+	return h
+}

@@ -6,7 +6,7 @@ Pour ajouter un service, une Action, une REAction ou un type de nœud, voir auss
 
 ## Déroulé d'une contribution
 
-1. **Une tâche = une issue.** Chaque issue a un responsable, au moins un label `type:*` et un label `area:*`, une milestone (`Plan`, `MVP` ou `Final Product`), un statut dans le [GitHub Project AREA](https://github.com/orgs/EpitechPGE3-2026/projects/678) et ses dépendances. On crée l'issue à partir des modèles proposés.
+1. **Une tâche = une issue.** Chaque issue a un responsable, au moins un label `type:*` et un label `area:*`, une milestone (`Plan`, `MVP` ou `Final Product`), un statut dans le [GitHub Project AREA](https://github.com/users/Chezrush/projects/19) et ses dépendances. On crée l'issue à partir des modèles proposés.
 2. **Une issue = une branche**, créée depuis `main` à jour (voir [Branches](#branches)). Le statut de l'issue passe à `In progress`.
 3. **Des commits au format Conventional Commits** (voir [Commits](#commits)).
 4. **Une pull request liée à l'issue**, avec `Closes #N` dans la description, en suivant le modèle de PR. Le statut de l'issue passe à `In review`.

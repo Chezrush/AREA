@@ -1,0 +1,30 @@
+# Configuration statique de Traefik, point d'entrée unique du produit (ADR 0011).
+#
+# Les routes sont décrites dans dynamic.yml (fournisseur « file ») plutôt que par des labels Docker :
+# Traefik n'a pas besoin d'accéder au socket Docker, qui donnerait un accès root à la machine hôte.
+
+entryPoints:
+  web:
+    address: ":80"
+  # Tableau de bord et ping, publiés sur 127.0.0.1 uniquement par compose.yaml.
+  traefik:
+    address: ":8080"
+
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+    watch: true
+
+api:
+  dashboard: true
+  insecure: true # tableau de bord sans authentification : acceptable seulement en local
+
+ping:
+  entryPoint: traefik
+
+log:
+  level: INFO
+  format: json
+
+accessLog:
+  format: json

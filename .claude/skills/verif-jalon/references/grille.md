@@ -87,7 +87,7 @@ Un service ou une Action sans cas d'usage concret : ⚠️ (« Quality » quanti
 
 ## G. Méthode : Project, issues, PR, historique
 
-**G1. Project tenu à jour** (P, continu) : `gh project item-list 678 --owner EpitechPGE3-2026 --format json --limit 300`. Issue fermée encore « In progress » : ⚠️.
+**G1. Project tenu à jour** (P, continu) : `gh project item-list 19 --owner Chezrush --format json --limit 300`. Issue fermée encore « In progress » : ⚠️.
 
 **G2. Tâches complètes** (P) : chaque issue a un responsable, des labels, une milestone et ses dépendances (« Bloquée par #N »). `gh issue list --state all --limit 300 --json number,title,assignees,labels,milestone,body`.
 

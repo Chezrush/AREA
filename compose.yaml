@@ -1,0 +1,168 @@
+# Construction et lancement du produit (ADR 0011).
+#
+#   cp .env.example .env
+#   docker compose up --build           # produit : Traefik, gateway, identity, PostgreSQL, Redis
+#   docker compose watch                # idem, et reconstruit un service quand son code change
+#   docker compose --profile observability up --build   # + Grafana (LGTM) et GlitchTip
+#
+# Seul Traefik est exposé sur le réseau. Les services internes ne sont joignables que par le
+# réseau privé de Compose ; PostgreSQL, Redis et les outils d'observabilité sont liés à 127.0.0.1.
+
+name: area
+
+x-go-service: &go-service
+  restart: unless-stopped
+  environment:
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  develop:
+    watch:
+      - action: rebuild
+        path: ./server
+        ignore:
+          - "**/.env"
+
+services:
+  traefik:
+    image: traefik:v3.8
+    restart: unless-stopped
+    command: ["--configFile=/etc/traefik/traefik.yml"]
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+      - "127.0.0.1:${TRAEFIK_DASHBOARD_PORT:-8081}:8080"
+    volumes:
+      - ./deploy/traefik:/etc/traefik:ro
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+  gateway:
+    <<: *go-service
+    build:
+      context: ./server
+      args:
+        SERVICE: gateway
+    env_file:
+      - path: ./server/cmd/gateway/.env
+        required: false
+    healthcheck:
+      test: ["CMD", "/service", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    # La gateway démarre même si identity est indisponible : elle répond alors 503 sur /health
+    # au lieu de ne pas répondre du tout.
+    depends_on:
+      identity:
+        condition: service_started
+
+  identity:
+    <<: *go-service
+    build:
+      context: ./server
+      args:
+        SERVICE: identity
+    env_file:
+      - path: ./server/cmd/identity/.env
+        required: false
+    healthcheck:
+      test: ["CMD", "/service", "-healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-area}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env (voir .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-area}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    # AOF : les tâches en file survivent à un redémarrage de Redis.
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # --- Profil « observability » (ADR 0013) -----------------------------------------------------
+
+  # Image de développement tout-en-un : collecteur OpenTelemetry, Prometheus, Loki, Tempo, Grafana.
+  lgtm:
+    image: grafana/otel-lgtm:0.42.0
+    profiles: [observability]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - lgtm-data:/data
+
+  glitchtip:
+    image: glitchtip/glitchtip:6
+    profiles: [observability]
+    restart: unless-stopped
+    environment:
+      SERVER_ROLE: all_in_one
+      DATABASE_URL: postgres://glitchtip:glitchtip@glitchtip-db:5432/glitchtip
+      VALKEY_URL: "" # file de tâches et cache dans PostgreSQL : un conteneur de moins
+      SECRET_KEY: ${GLITCHTIP_SECRET_KEY:-}
+      GLITCHTIP_DOMAIN: http://localhost:${GLITCHTIP_PORT:-8000}
+      DEFAULT_FROM_EMAIL: glitchtip@localhost
+      EMAIL_URL: consolemail://
+      ENABLE_ADMIN: "False"
+    ports:
+      - "127.0.0.1:${GLITCHTIP_PORT:-8000}:8000"
+    volumes:
+      - glitchtip-uploads:/code/uploads
+    depends_on:
+      glitchtip-db:
+        condition: service_healthy
+
+  # Base dédiée : les données d'observabilité restent séparées des données du produit.
+  glitchtip-db:
+    image: postgres:18-alpine
+    profiles: [observability]
+    restart: unless-stopped
+    command: ["postgres", "-c", "max_locks_per_transaction=512"]
+    environment:
+      POSTGRES_USER: glitchtip
+      POSTGRES_PASSWORD: glitchtip
+      POSTGRES_DB: glitchtip
+    volumes:
+      - glitchtip-db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U glitchtip -d glitchtip"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+volumes:
+  postgres-data:
+  redis-data:
+  lgtm-data:
+  glitchtip-uploads:
+  glitchtip-db-data:
