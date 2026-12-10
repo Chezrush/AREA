@@ -6,7 +6,7 @@ Pour ajouter un service, une Action, une REAction ou un type de nœud, voir auss
 
 ## Déroulé d'une contribution
 
-1. **Une tâche = une issue.** Chaque issue a un responsable, au moins un label `type:*` et un label `area:*`, une milestone (`Plan`, `MVP` ou `Final Product`), un statut dans le [GitHub Project AREA](https://github.com/users/Chezrush/projects/19) et ses dépendances. On crée l'issue à partir des modèles proposés.
+1. **Une tâche = une issue.** Chaque issue a un responsable, au moins un label `type:*` et un label `area:*`, une milestone (`Plan`, `MVP` ou `Final Product`), un statut dans le [GitHub Project Area Main](https://github.com/users/Chezrush/projects/19) et ses dépendances. On crée l'issue à partir des modèles proposés.
 2. **Une issue = une branche**, créée depuis `main` à jour (voir [Branches](#branches)). Le statut de l'issue passe à `In progress`.
 3. **Des commits au format Conventional Commits** (voir [Commits](#commits)).
 4. **Une pull request liée à l'issue**, avec `Closes #N` dans la description, en suivant le modèle de PR. Le statut de l'issue passe à `In review`.
@@ -62,7 +62,7 @@ Types : `feat`, `fix`, `docs`, `test`, `ci`, `refactor`, `perf`, `chore`, `build
 - [ ] Toute interface respecte l'**accessibilité** (WCAG AA), et ses textes sont traduits dans toutes les langues prises en charge.
 - [ ] La **documentation** est mise à jour dans la même PR :
   - nouveau service, Action, REAction ou type de nœud → [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) si la procédure change ;
-  - choix d'architecture → nouvel ADR dans `docs/adr/` ;
+  - choix d'architecture → nouvel ADR dans `doc/adr/` ;
   - fonctionnalité du catalogue → où chaque critère d'acceptation s'observe ;
   - protection de sécurité (`SEC-*`) → fiche de preuve.
 - [ ] Une entrée est ajoutée dans [`CHANGELOG.md`](CHANGELOG.md), section « Non publié », pour tout changement notable.

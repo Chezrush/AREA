@@ -81,7 +81,7 @@ Un service ou une Action sans cas d'usage concret : ⚠️ (« Quality » quanti
 | F6 | `.env.example` | P | Chaque variable lue dans le code y figure, commentée, avec une valeur inoffensive |
 | F7 | `.gitignore` | P | Aucun fichier de dépendances, de build ou d'éditeur suivi |
 | F8 | Doc technique | M | Modèle de workflow et **sémantique d'échec** ; modèle de persistance et structures de données |
-| F9 | ADR | P | `docs/adr/` : contexte, vraies alternatives, décision, conséquences, date, statut, remplacements chaînés |
+| F9 | ADR | P | `doc/adr/` : contexte, vraies alternatives, décision, conséquences, date, statut, remplacements chaînés |
 | F10 | Catalogue documenté | M | Pour chaque fonctionnalité retenue : où chaque critère d'acceptation s'observe |
 | F11 | Preuves `SEC-*` | M | Une fiche par fonctionnalité `SEC-*`, au format de `area-security_evidence.pdf` : scénario, reproduction, observation, protection, vérification, limites |
 

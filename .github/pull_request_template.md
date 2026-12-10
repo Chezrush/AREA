@@ -24,7 +24,7 @@ Closes #
 - [ ] Service catalogue exposed by the server, with no hard-coded list in a client (or not applicable)
 - [ ] Visible feature available on web **and** mobile, or an issue opened for the other client (or not applicable)
 - [ ] WCAG AA accessibility and texts translated into every supported language on the affected screens (or not applicable)
-- [ ] Documentation up to date: README, HOWTOCONTRIBUTE, `docs/`, ADR (or not applicable)
+- [ ] Documentation up to date: README, HOWTOCONTRIBUTE, `doc/`, ADR (or not applicable)
 - [ ] `SEC-*` evidence up to date if a security protection is affected (or not applicable)
 - [ ] Entry added to `CHANGELOG.md` (or not applicable)
 - [ ] No secret added, no token in logs; environment variables documented in `.env.example`

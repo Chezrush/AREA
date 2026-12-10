@@ -44,7 +44,7 @@ Une option n'est pas écartée parce qu'elle serait mauvaise en général : Scru
 
 ## 3. Fonctionnement concret (proposé)
 
-### Board (GitHub Project « AREA », `users/Chezrush/projects/19`)
+### Board (GitHub Project « Area Main » n° 19)
 
 | Colonne | Entrée | Sortie |
 | --- | --- | --- |
@@ -95,8 +95,8 @@ Tant que la CI lint/test/build n'existe pas, la première ligne se vérifie à l
 
 | Outil | Usage | Justification | Alternative écartée pour ce projet | État |
 | --- | --- | --- | --- | --- |
-| GitHub Project « AREA » (`users/Chezrush/projects/19`) | Board Kanban, statuts, milestones | Relié nativement aux issues et PR : le statut suit la PR sans double saisie | Trello, Jira : outil séparé du code, double saisie | En place |
-| GitHub Issues + formulaires | Une tâche = une issue ; modèles `epic.yml`, `fonctionnalite.yml` (user story), `bug.yml`, `tache.yml` (labels `type:epic`, `type:story`, `type:bug`, `type:chore` posés automatiquement) ; epics et stories liées par sous-issues | Champs obligatoires homogènes, traçabilité issue → PR | Liste de tâches dans un document partagé : pas de lien avec le code | En place (`.github/ISSUE_TEMPLATE/`) |
+| GitHub Project « Area Main » n° 19 (utilisateur `Chezrush`) | Board Kanban, statuts, milestones | Relié nativement aux issues et PR : le statut suit la PR sans double saisie | Trello, Jira : outil séparé du code, double saisie | En place |
+| GitHub Issues + formulaires | Une tâche = une issue ; modèles `fonctionnalite.yml`, `bug.yml`, `tache.yml` (labels `type:feature`, `type:bug`, `type:chore` posés automatiquement) | Champs obligatoires homogènes, traçabilité issue → PR | Liste de tâches dans un document partagé : pas de lien avec le code | En place (`.github/ISSUE_TEMPLATE/`) |
 | Branches courtes + PR + Conventional Commits | Trunk-based : `main` seule branche durable, branche `<type>/<N>-<description>`, PR `Closes #N` relue | Historique lisible pour la défense individuelle, base pour le CHANGELOG et le semver | Git Flow (`develop`, `release/*`) : trop lourd pour 4 personnes et 8 semaines | En place (`CONTRIBUTING.md`, `.github/pull_request_template.md`) |
 | `CHANGELOG.md` + tags semver | Une version taguée par jalon | Exigé par le sujet ; rend chaque jalon reproductible | — | Fichier en place, tags **à faire** |
 | GitHub Actions | Miroir de `main` vers le dépôt Epitech à chaque push | Le dépôt de travail `Chezrush/AREA` est public, Actions y est disponible | Miroir manuel : oubli probable au moment du rendu | En place (`.github/workflows/mirror.yml`) |

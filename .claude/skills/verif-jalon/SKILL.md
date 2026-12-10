@@ -34,7 +34,7 @@ Reste en **lecture seule** : cette skill observe, elle ne corrige rien.
 Sources, de la plus fiable à la moins fiable :
 
 1. **Exécuter.** Lance lint, tests et build via les commandes du README. Lance la stack Docker Compose seulement si l'utilisateur est d'accord (c'est long et ça occupe des ports). Un test qui passe vaut plus qu'un fichier qui existe. Ne déploie rien et n'appelle aucun Service tiers réel.
-2. **GitHub via `gh`** : issues, Project n° 19 (`--owner Chezrush`), PR, statuts de commit. `gh project` demande le scope `project` : si la commande échoue, suggère `gh auth refresh -s project`.
+2. **GitHub via `gh`** : issues, Project « Area Main » (n° 19, utilisateur `Chezrush`), PR, statuts de commit. `gh project` demande le scope `project` : si la commande échoue, suggère `gh auth refresh -s project`.
 3. **Git local** : historique, auteurs, tags.
 4. **Lecture** du code, de la configuration et de la doc.
 

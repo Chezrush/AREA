@@ -2,7 +2,7 @@
 
 - **Statut** : Proposé, à valider par le groupe en revue (tâche T002). La répartition du socle est une **proposition** : chacun la corrige selon ce qu'il connaît.
 - **Date** : 2026-12-01
-- **Source importable** : [`taches.csv`](taches.csv) (109 tâches, une ligne = une issue du Project AREA ; dépendances séparées par `;`).
+- **Source importable** : [`taches.csv`](taches.csv) (109 tâches, une ligne = une issue du Project Area Main ; dépendances séparées par `;`).
 - **Liens** : [`selection-features.md`](selection-features.md) (sélection décidée, 18 points), [`questions-architecture.md`](questions-architecture.md), [`methode-et-outils.md`](methode-et-outils.md) (Kanban, WIP ≤ 2 par personne), fiches [`features/`](features/), [ADR 0003](../adr/0003-modele-moteur-workflows.md).
 
 **Correspondance des responsables** (colonne `responsable`) :
@@ -34,7 +34,7 @@ Chaque tâche a un verbe et un résultat vérifiable, un responsable, des dates,
 4. Dates en jours calendaires ; une tâche peut commencer le jour où sa dépendance se termine (passage de relais dans la journée).
 5. **Sélection décidée** le 01/12 (18 points, [`selection-features.md`](selection-features.md)), révisable une seule fois, en T044 ; après le 15/12, les tâches Final ne font que compléter les critères des 8 features retenues.
 6. **Fournisseurs retenus** : Google, Discord, Spotify, GitHub, Twitch, Microsoft (6 services en OAuth2, S = 6 ≥ 5) sur une **bibliothèque de connecteurs** commune (T017). T005 fixe les Actions/REActions (A + R ≥ 10) et les 2 services du MVP (T028, T029) ; les 4 autres arrivent au Final (T049, T050, T051, T097).
-7. **Stack** : serveur Go (ADR 0001 Accepté), mobile Expo (ADR 0002 Proposé, comparatif du groupe dans `doc/mobile/` : restent relecture T008, preuve APK en conteneur T009, acceptation T010), moteur ADR 0003, PostgreSQL ADR 0004 (T006), web React + Vite ADR 0005 (Next.js mesuré, à trancher en T007), hooks ADR 0006.
+7. **Stack** : serveur Go (ADR 0001 Accepté), mobile Expo (ADR 0002 Proposé, comparatif du groupe dans `doc/mobile/` : restent relecture T008, preuve APK en conteneur T009, acceptation T010), moteur ADR 0003, PostgreSQL ADR 0004 (T006), web React + Vite ADR 0005 (Accepté le 08/12, Next.js écarté, T007), hooks ADR 0006.
 8. **ADR 0006 à réviser** : ENG-ASYNC exige « *an existing broker or job queue* ». T034 (gab, 02-04/12) compare une file adossée à PostgreSQL (type River) et Redis/NATS par un spike, révise l'ADR 0006 et écrit l'ADR 0010. Les hooks (T023, T024) en dépendent.
 9. **Pas d'ADR de session** (décision du groupe) : la stratégie de session est tranchée par le spike T025.
 10. **Socle sans feature** : le chiffrement des jetons (ADR 0007, T015, T016, T066) et le scan de dépendances en CI (T035, T061) restent dus par le socle (secrets jamais exposés, CI sur chaque contribution) et ne rapportent pas de points. Les ADR restent dus par le socle (ADR 0008 CI/CD en T072, 0009 stockage des exécutions en T103, 0010 file de travail en T034).
@@ -293,4 +293,4 @@ gantt
 
 Un script de contrôle (hors dépôt) vérifie : responsable ∈ {raph, gab, jerem, val}, début ≤ fin, chaque dépendance existe et se termine au plus tard au début de la tâche, aucune tâche MVP après le 15/12, aucune tâche après le 17/01 sauf la soutenance (T091), et calcule charges et chemin critique. Résultat au 01/12 : **aucune erreur**. Le pic journalier le plus élevé est de 1,3 j-p (raph, 07/01).
 
-À chaque revue hebdomadaire, le statut des issues dans le Project AREA fait foi ; ce fichier est mis à jour au MVP (T044) et au Final (T087).
+À chaque revue hebdomadaire, le statut des issues dans le Project Area Main fait foi ; ce fichier est mis à jour au MVP (T044) et au Final (T087).

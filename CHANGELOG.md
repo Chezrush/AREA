@@ -27,7 +27,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Modifié
 
-- Interface navigable de l'API : Scalar remplace Swagger UI prévue au jalon Plan (`doc/plan/methode-et-outils.md`, ADR 0012).
+- **ADR 0005 accepté** (#29) : client web React + Vite en SPA, décidé par le groupe le 2026-12-08 ; Next.js écarté pour ce projet, raisons dans l'ADR et dans le scénario de compromis TC-06.
+- Suivi : le GitHub Project de référence est **Area Main** (n° 19, `Chezrush`) dans `CLAUDE.md`, `CONTRIBUTING.md`, la méthode et les skills `/issue` et `verif-jalon` ; la skill `/issue` reprend les champs du Project (statut, priorité, taille, estimation, dates), les labels `type:epic` et `type:story` et le rattachement en sous-issues (#29).
+- Langues : code, messages de commit et pull requests en anglais, documentation et issues en français (`CLAUDE.md`).
+- Chemin des ADR corrigé en `doc/adr/` (README, `CLAUDE.md`, `CONTRIBUTING.md`, modèle de PR).
 - `CLAUDE.md` : 4 membres (M = 4) et seuils associés, stack, features retenues, prochain jalon MVP, dossier `doc/`.
 - `README.md` : usage de Claude Code au jalon Plan déclaré dans la section IA.
 

@@ -1,8 +1,8 @@
-# ADR 0005 — Client web : React + Vite (SPA), Next.js à trancher par le groupe
+# ADR 0005 — Client web : React + Vite (SPA)
 
-- **Statut** : Proposé — à valider par le groupe
-- **Date** : 2026-12-01
-- **Décideurs** : raph (gigabyteZ390), gab, jerem (R0GW1N), val (Chezrush), à confirmer en séance
+- **Statut** : Accepté
+- **Date** : 2026-12-08 (proposé le 2026-12-01)
+- **Décideurs** : raph (gigabyteZ390), gab, jerem (R0GW1N), val (Chezrush), décision du groupe le 2026-12-08
 - **Jalon** : Plan
 - **Remplace** : —
 - **Remplacé par** : —
@@ -26,11 +26,27 @@ Trois spikes sur la même cible, avec mesures (`doc/web/choix-techno-web.md`, §
 JS client 176 Ko gzip, conteneur Node ~108 Mio). Le sujet décourage les frameworks full-stack : s'il était retenu, le BFF
 resterait un relais (session + proxy) sans règle métier. Nuxt et SvelteKit en mode serveur non testés.
 
-## Décision proposée
+## Décision
 
 **React 19 + Vite 8, SPA TypeScript, react-i18next.** Session par cookie httpOnly posé par le serveur
 (`credentials: 'include'`), aucun jeton dans `localStorage`. `dangerouslySetInnerHTML` est interdit par
 lint (`react/no-danger`). CSP stricte servie par le conteneur web.
+
+**Next.js n'est pas retenu, pour ce projet** (scénario de compromis TC-06,
+[`doc/plan/scenarios-qualite.md`](../plan/scenarios-qualite.md)) :
+
+1. Le sujet décourage fortement les frameworks full-stack et place toute la logique métier sur le serveur Go.
+   Avec Next.js, un second serveur (le BFF) s'intercale entre le navigateur et l'API, et il faudrait prouver
+   en revue puis devant le jury qu'il ne porte aucune règle métier. Une SPA n'a pas de serveur à elle : la
+   frontière est nette par construction.
+2. Ses deux apports comptent peu pour AREA. Le SSR accélère le premier affichage et le référencement, sans
+   enjeu pour une application derrière une connexion. Garder la session hors du JavaScript s'obtient aussi
+   avec le cookie httpOnly posé par le serveur Go (montré par le spike React).
+3. Il coûte plus sur ce qui est mesuré : JS client deux fois plus lourd (176 Ko contre 88 Ko gzip), un
+   conteneur Node de plus (~108 Mio) au lieu de fichiers statiques, CSP stricte non démontrée.
+
+Ce que l'on perd en l'écartant : pas de rendu côté serveur, donc un premier affichage qui attend le chargement
+du JavaScript.
 
 ## Conséquences acceptées
 

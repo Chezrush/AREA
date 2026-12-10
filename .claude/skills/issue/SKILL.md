@@ -1,6 +1,6 @@
 ---
 name: issue
-description: Transformer une idée, un besoin, un bug ou une tâche technique du projet AREA en issue GitHub conforme au sujet (responsable, labels, milestone, statut dans le GitHub Project AREA, dépendances). Vérifie les doublons. Création uniquement après validation explicite.
+description: Transformer une idée, un besoin, un bug ou une tâche technique du projet AREA en issue GitHub conforme au sujet (responsable, labels, milestone, champs du GitHub Project « Area Main », epic parente, dépendances). Vérifie les doublons. Création uniquement après validation explicite.
 argument-hint: "[idée, besoin ou problème]"
 disable-model-invocation: true
 ---
@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 ## Rôle
 
-Aider un membre du groupe à transformer une idée, une fonctionnalité, un bug ou une tâche technique en **issue GitHub** claire et actionnable, rattachée au **GitHub Project « AREA »**.
+Aider un membre du groupe à transformer une idée, une fonctionnalité, un bug ou une tâche technique en **issue GitHub** claire et actionnable, rattachée au **GitHub Project « Area Main »**.
 
 Cette skill sert uniquement à planifier et à créer des issues. **Ne jamais écrire de code, créer de branche, commiter, ouvrir de PR ni modifier les fichiers du dépôt.**
 
@@ -18,8 +18,8 @@ Communiquer en français.
 ## Contexte fixe
 
 - Dépôt : `Chezrush/AREA`
-- GitHub Project : `AREA`, `https://github.com/users/Chezrush/projects/19` (`gh project … 19 --owner Chezrush`). C'est le seul outil de suivi. Le livrable du jalon Plan exige un découpage où **chaque tâche est actionnable, planifiée, assignée et a ses dépendances identifiées**.
-- Groupe : raph (`gigabyteZ390`), gab (pseudo à confirmer), jerem (`R0GW1N`), val (`Chezrush`). Le sujet demande une répartition équitable : signaler si les issues se concentrent sur une seule personne.
+- GitHub Project : **Area Main** (n° 19, utilisateur `Chezrush`, <https://github.com/users/Chezrush/projects/19>). C'est le seul outil de suivi. L'ancien Project `AREA` (n° 678, organisation `EpitechPGE3-2026`) n'est plus utilisé. Le livrable du jalon Plan exige un découpage où **chaque tâche est actionnable, planifiée, assignée et a ses dépendances identifiées**.
+- Groupe : raph (`gigabyteZ390`), val (`Chezrush`), jerem (`R0GW1N`), gab (pseudo GitHub à compléter). Le sujet demande une répartition équitable : signaler si les issues se concentrent sur une seule personne.
 - Sujet : serveur d'application, client web et client mobile Android pour composer des workflows (Action → REActions, une condition au plus). Les PDF sont à la racine (`area-project.pdf`, `area-additional_features.pdf`, `area-security_evidence.pdf`).
 
 ### Exigences transverses, à rappeler dans les critères d'acceptation quand elles s'appliquent
@@ -49,7 +49,54 @@ Labels, milestones, champs du Project, hiérarchie **epic → user story → tâ
 - statut `Backlog`, ou `Ready` si l'issue remplit la définition de « prêt » ;
 - une story ou une tâche est rattachée à son epic comme **sous-issue**. Une story sans epic est signalée.
 
-Pour créer une epic et toutes ses stories d'un coup, utiliser la skill `tickets` (mode `epic`).
+| Type | Usage |
+| --- | --- |
+| `type:epic` | Objectif produit découpé en user stories (sous-issues) |
+| `type:story` | Valeur livrable du point de vue d'un acteur, une PR |
+| `type:bug` | Comportement incorrect |
+| `type:chore` | Outillage, configuration, dépendances, CI/CD |
+| `type:docs` | Documentation uniquement |
+| `type:test` | Tests uniquement |
+
+| Zone | Périmètre |
+| --- | --- |
+| `area:server` | Serveur d'application : API HTTP, logique métier, persistance |
+| `area:web` | Client web, dont le builder de workflows |
+| `area:mobile` | Client mobile Android |
+| `area:engine` | Moteur de workflows, nœuds, données entre nœuds, hooks |
+| `area:services` | Services, Actions et REActions (connecteurs) |
+| `area:auth` | Comptes locaux, OIDC, OAuth 2.0 des services |
+| `area:api` | Contrat OpenAPI et description des services (`about.json`) |
+| `area:security` | Sécurité et preuves des fonctionnalités `SEC-*` |
+| `area:a11y` | Accessibilité WCAG AA et rapport d'audit |
+| `area:i18n` | Internationalisation des deux clients |
+| `area:ci-cd` | Pipeline, Docker Compose, déploiement |
+| `area:planning` | Pilotage : comparatifs de technos, planning, post-mortem |
+| `area:tooling` | Outillage du dépôt : modèles, conventions, Claude Code |
+
+### Milestones (jalons du sujet)
+
+| Milestone | Échéance | Attendu |
+| --- | --- | --- |
+| `Plan` | début + 1 semaine | 3 comparatifs (front, back, persistance) avec PoC, sélection du catalogue avec responsables, une question d'architecture par membre, découpage complet des tâches, méthode et outils |
+| `MVP` | début + 4 semaines | Produit déployable de façon reproductible, workflow trigger + 2 réactions + 1 condition, première doc technique, plan mis à jour, au moins un tiers des points du catalogue avancés, CI sur chaque contribution, OpenAPI servie |
+| `Final Product` | fin du projet | Produit complet avec tout le catalogue, README + HOWTOCONTRIBUTE, audit a11y, post-mortem, soutenance avec un workflow à 4 réactions |
+
+Les échéances exactes sont sur My et dans les milestones GitHub. Choisir la milestone d'après le contenu de l'issue **et** la date du jour. Ne pas affecter une milestone déjà passée sans le signaler.
+
+### Champs du Project
+
+Utiliser les valeurs réelles renvoyées par `gh project field-list`. Convention du Project :
+
+| Champ | Valeur à la création |
+| --- | --- |
+| `Status` | `EPIC` pour une epic, `STORY` pour une story, `Backlog` pour les autres types (`Ready` si l'utilisateur dit qu'elles sont prêtes à démarrer). Une issue commencée passe à `In progress`, puis `In review` quand sa PR est ouverte |
+| `Priority` | `P0` (chemin critique ou bloquant pour le jalon), `P1`, `P2` |
+| `Size` | `XS`, `S`, `M`, `L`, `XL` |
+| `Estimate` | charge en jours-personne, reprise de `doc/plan/taches.csv` quand la tâche y figure |
+| `Start date`, `Target date` | dates prévues, reprises du découpage puis décalées si elles sont passées |
+
+Une story ou une tâche qui appartient à une epic lui est rattachée comme **sous-issue** (une seule epic parente par issue).
 
 ## Phase 1 : Comprendre la demande
 
@@ -65,7 +112,7 @@ Ne poser de questions que si la réponse change le contenu de l'issue. Ne pas in
 
 ## Phase 2 : Contexte et doublons
 
-- Lire `CLAUDE.md`, les ADR (`docs/adr/`) et le code concerné, de façon ciblée.
+- Lire `CLAUDE.md`, les ADR (`doc/adr/`) et le code concerné, de façon ciblée.
 - Chercher les doublons : `gh issue list --state all --search "<mots-clés>"`.
 - Si une issue existante couvre déjà la demande, proposer de la compléter plutôt que d'en créer une nouvelle.
 
@@ -75,13 +122,20 @@ Une issue donne **un résultat vérifiable** et correspond à **une PR**. Si la 
 
 ## Phase 4 : Rédiger le brouillon
 
-Suivre le modèle d'issue du dépôt (`.github/ISSUE_TEMPLATE/`) qui correspond au type. Afficher aussi les métadonnées proposées :
+Reprendre la forme des issues déjà présentes dans le Project, en Markdown :
 
-- **responsable** : demander lequel des trois membres s'il n'est pas évident, par défaut `@me` ;
+- **epic** (titre `[Epic] …`) : `## Objectif`, `## Pourquoi`, `## Critères de fin`, `## Hors périmètre`, `## Sous-issues` ;
+- **story** : `## Story` (« En tant que …, je veux … afin de … »), `## Contexte` (epic parente, tâche `Txxx` du découpage), `## Critères d'acceptation`, `## Hors périmètre`, `## Dépendances` ;
+- **autres types** (`chore`, `docs`, `test`, `bug`) : les sections du modèle correspondant de `.github/ISSUE_TEMPLATE/` (`## Contexte`, `## Résultat attendu`, `## Critères d'acceptation`, `## Hors périmètre`, `## Dépendances`).
+
+Afficher aussi les métadonnées proposées :
+
+- **responsable** : demander lequel des quatre membres s'il n'est pas évident, par défaut `@me` ;
 - **labels** ;
 - **epic parente** (pour une story ou une tâche) ;
 - **milestone** ;
-- **statut** ;
+- **champs du Project** : statut, priorité, taille, estimation, dates ;
+- **epic parente** ;
 - **dépendances**.
 
 ## Phase 5 : Validation
@@ -103,28 +157,33 @@ Afficher d'abord **toutes** les commandes qui vont être lancées (création, aj
      --milestone "<milestone>"
    ```
 
-2. L'ajouter au Project et fixer son statut :
+2. L'ajouter au Project et remplir ses champs :
 
    ```bash
    id=$(gh project item-add 19 --owner Chezrush --url <url-issue> --format json --jq .id)
+   # champs à choix (Status, Priority, Size)
    gh project item-edit --id "$id" --project-id <project-id> \
-     --field-id <status-field-id> --single-select-option-id <option-id>
+     --field-id <field-id> --single-select-option-id <option-id>
+   # Estimate
+   gh project item-edit --id "$id" --project-id <project-id> --field-id <field-id> --number <j-p>
+   # Start date, Target date
+   gh project item-edit --id "$id" --project-id <project-id> --field-id <field-id> --date <AAAA-MM-JJ>
    ```
 
-   `<project-id>` vient de `gh project view 19 --owner Chezrush --format json --jq .id`. Les deux autres identifiants viennent de `gh project field-list`.
+   `<project-id>` vient de `gh project view 19 --owner Chezrush --format json --jq .id`. Les identifiants de champs et d'options viennent de `gh project field-list`.
 
-3. Si l'issue a une epic parente, la rattacher comme sous-issue :
+3. La rattacher à son epic (l'API attend l'identifiant interne de l'issue, pas son numéro) :
 
    ```bash
-   child_id=$(gh api repos/Chezrush/AREA/issues/<N> --jq .id)
-   gh api repos/Chezrush/AREA/issues/<N-epic>/sub_issues -X POST -F sub_issue_id="$child_id"
+   sub=$(gh api repos/Chezrush/AREA/issues/<N> --jq .id)
+   gh api -X POST repos/Chezrush/AREA/issues/<epic>/sub_issues -F sub_issue_id="$sub"
    ```
 
-4. Vérifier avec `gh issue view <N> --json assignees,labels,milestone,projectItems` que tout est présent, puis relancer `bash .claude/skills/tickets/scripts/sync.sh` pour mettre à jour l'instantané.
+4. Vérifier avec `gh project item-list 19 --owner Chezrush --format json` et `gh api repos/Chezrush/AREA/issues/<epic>/sub_issues` que tout est présent.
 
 En cas d'échec partiel (par exemple l'issue est créée mais pas ajoutée au Project), corriger ce qui manque. Ne jamais recréer l'issue.
 
 ## Phase 7 : Compte rendu
 
-- Numéro et URL de l'issue ; responsable, labels, milestone, statut.
+- Numéro et URL de l'issue ; responsable, labels, milestone, champs du Project, epic parente.
 - Pour la suite : branche `<type>/<N>-<slug>`.
