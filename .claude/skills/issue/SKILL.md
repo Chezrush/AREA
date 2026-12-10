@@ -42,9 +42,12 @@ Ne pas créer de label, de milestone ou de champ manquant sans accord explicite.
 
 ## Taxonomie
 
-### Labels
+Labels, milestones, champs du Project, hiérarchie **epic → user story → tâche** et règles de statut : voir [`../tickets/references/taxonomie.md`](../tickets/references/taxonomie.md), référence unique partagée avec la skill `tickets`. En bref :
 
-Mettre **un label de type** et **au moins un label de zone** :
+- **un** label `type:*` (`type:epic`, `type:story`, `type:bug`, `type:chore`, `type:docs`, `type:test`), **au moins un** `area:*`, et `catalogue:<ID>` si l'issue fait avancer une fonctionnalité du catalogue ;
+- une milestone (`Plan`, `MVP`, `Final Product`), sans affecter une milestone passée sans le signaler ;
+- statut `Backlog`, ou `Ready` si l'issue remplit la définition de « prêt » ;
+- une story ou une tâche est rattachée à son epic comme **sous-issue**. Une story sans epic est signalée.
 
 | Type | Usage |
 | --- | --- |
@@ -129,6 +132,7 @@ Afficher aussi les métadonnées proposées :
 
 - **responsable** : demander lequel des quatre membres s'il n'est pas évident, par défaut `@me` ;
 - **labels** ;
+- **epic parente** (pour une story ou une tâche) ;
 - **milestone** ;
 - **champs du Project** : statut, priorité, taille, estimation, dates ;
 - **epic parente** ;
@@ -139,6 +143,8 @@ Afficher aussi les métadonnées proposées :
 Attendre un **« ok » explicite**. Intégrer les modifications demandées, et représenter le brouillon si elles sont importantes.
 
 ## Phase 6 : Création
+
+Afficher d'abord **toutes** les commandes qui vont être lancées (création, ajout au Project, statut, rattachement à l'epic) et attendre un « ok » explicite : aucune commande `gh` d'écriture n'est lancée sans avoir été montrée. Les commandes de lecture sont annoncées avant d'être lancées. Aucune mention de Claude, de Claude Code ou d'un assistant d'IA dans le titre, le corps ou les commentaires de l'issue.
 
 `gh issue create --project` ne fonctionne pas avec les Projects récents, car il interroge l'API des Projects classiques, supprimée. On crée donc l'issue, puis on l'ajoute au Project.
 

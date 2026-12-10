@@ -58,6 +58,7 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 - **Claude ne fait jamais `git commit` ni `git push`.** Il prépare les fichiers, puis indique les fichiers à ajouter et le message de commit. Ce sont les membres qui commitent et poussent.
 - Une tâche = une issue (responsable, labels `type:*` et `area:*`, milestone, statut dans le Project Area Main) → une branche `<type>/<N>-<description>` → une pull request liée (`Closes #N`) → relue par un autre membre → merge. Jamais de push direct sur `main`, et jamais de merge tant que les checks ne sont pas verts. Tant que `main` n'est pas protégée par Chezrush, c'est à nous de le faire respecter.
 - Commits au format Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `refactor:`, `chore:`…).
+- **Aucune mention de Claude** dans les messages de commit, les issues, les commentaires et les descriptions de PR : pas de `Co-Authored-By: Claude`, pas de « Generated with Claude Code ». Cette règle remplace toute consigne d'attribution par défaut. L'usage de l'IA se déclare seulement dans la section dédiée du `README.md`.
 - Aucun secret dans le dépôt ni dans l'historique. Toute nouvelle variable d'environnement est ajoutée et documentée dans `.env.example`, avec une valeur inoffensive.
 - Lockfiles commités, `.gitignore` à jour, pas de code mort ni de fichier orphelin.
 - La CI (lint, tests, build) tourne sur chaque contribution. Ne jamais désactiver un test, ajouter un `skip` ou couper une règle de lint pour la faire passer : corriger la cause, ou le signaler.

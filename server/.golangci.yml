@@ -1,0 +1,37 @@
+# Configuration de golangci-lint (v2), lancée en local (`make lint`) et dans la CI.
+# Ne pas désactiver une règle pour faire passer la CI : corriger la cause, ou justifier
+# l'exception sur la ligne concernée avec `//nolint:<linter> // raison`.
+version: "2"
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose # corps de réponse HTTP toujours fermé
+    - containedctx # pas de context.Context stocké dans une struct
+    - contextcheck # le contexte de l'appelant est propagé
+    - errorlint # comparaison d'erreurs avec errors.Is / errors.As
+    - gosec # règles de sécurité (secrets, injections, crypto faible)
+    - noctx # requêtes HTTP toujours liées à un contexte
+    - nolintlint # chaque //nolint est ciblé et justifié
+    - sloglint # usage cohérent de log/slog
+    - testifylint
+    - usestdlibvars
+  settings:
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    sloglint:
+      attr-only: true # slog.String("clé", v) plutôt que paires clé/valeur libres
+  exclusions:
+    generated: strict
+    presets:
+      - std-error-handling
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/Chezrush/AREA/server

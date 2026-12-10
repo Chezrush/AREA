@@ -68,3 +68,5 @@ Thumbs.db
 
 # Claude Code : réglages personnels (les skills partagées restent versionnées)
 .claude/settings.local.json
+# Instantané local des tickets, régénéré par .claude/skills/tickets/scripts/sync.sh
+.claude/tickets/

@@ -1,0 +1,38 @@
+name: Epic
+description: Objectif produit qui se découpe en plusieurs user stories (sous-issues), sur plusieurs semaines ou plusieurs personnes.
+title: "[Epic] "
+labels: ["type:epic"]
+body:
+  - type: textarea
+    id: objectif
+    attributes:
+      label: Objectif
+      description: Le résultat produit visé, du point de vue de l'utilisateur ou de l'évaluateur. Pas une liste de tâches.
+    validations:
+      required: true
+  - type: textarea
+    id: pourquoi
+    attributes:
+      label: Pourquoi
+      description: L'exigence du sujet, la fonctionnalité du catalogue (ENG-…, SEC-…, SYS-…, AI-…) ou le besoin réel qu'elle sert.
+    validations:
+      required: true
+  - type: textarea
+    id: criteres-fin
+    attributes:
+      label: Critères de fin
+      description: Ce qui doit s'observer pour fermer l'epic, en plus de la fermeture de toutes ses sous-issues.
+      value: |
+        - [ ] …
+    validations:
+      required: true
+  - type: textarea
+    id: hors-perimetre
+    attributes:
+      label: Hors périmètre
+      description: Ce que l'epic ne couvre volontairement pas, et l'epic qui s'en charge le cas échéant.
+  - type: markdown
+    attributes:
+      value: >-
+        Après création : rattacher chaque user story comme **sous-issue** de cette epic
+        (bouton « Create sub-issue » ou « Add existing issue »), puis ajouter l'epic au Project AREA.

@@ -1,0 +1,25 @@
+# Routes de Traefik. Rechargées à chaud quand le fichier change.
+#
+#   /api/*  → gateway (le préfixe /api est retiré : /api/health → /health)
+#   /       → client web (à ajouter avec le client web)
+
+http:
+  routers:
+    api:
+      entryPoints: [web]
+      rule: PathPrefix(`/api`)
+      middlewares: [strip-api]
+      service: gateway
+
+  middlewares:
+    strip-api:
+      stripPrefix:
+        prefixes: ["/api"]
+
+  services:
+    # Pas de healthCheck Traefik ici : /health répond 503 quand un service interne est indisponible,
+    # et la gateway doit rester joignable dans ce cas pour renvoyer des erreurs explicites.
+    gateway:
+      loadBalancer:
+        servers:
+          - url: http://gateway:8080

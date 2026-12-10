@@ -33,28 +33,48 @@ Le produit se compose de trois parties :
 
 ## Prérequis
 
-_À compléter après le choix de la stack._
-
-- [Docker](https://docs.docker.com/get-docker/) et Docker Compose : tout le produit se construit et se lance avec Docker Compose.
+- [Docker](https://docs.docker.com/get-docker/) et Docker Compose v2.24 ou plus : tout le produit se construit et se lance avec Docker Compose.
+- `make`, pour les commandes du serveur. Go n'est pas nécessaire : les commandes tournent dans des conteneurs.
 
 ## Installation et lancement
 
-_À compléter après le choix de la stack._
+```bash
+cp .env.example .env          # variables de Compose (ports, PostgreSQL...)
+docker compose up --build     # ou : docker compose watch, qui reconstruit un service quand son code change
+```
+
+Chaque service du serveur a ses propres variables, avec des valeurs par défaut adaptées à Compose. Pour les surcharger, copier `server/cmd/<service>/.env.example` en `server/cmd/<service>/.env`.
+
+Pour lancer aussi l'observabilité (Grafana et GlitchTip), mettre `OTEL_EXPORTER_OTLP_ENDPOINT=http://lgtm:4318` dans `.env`, puis :
 
 ```bash
-cp .env.example .env   # puis renseigner les valeurs
-docker compose up --build
+docker compose --profile observability up --build
 ```
 
 | Élément | Où le trouver |
 | --- | --- |
-| Serveur d'application | _à définir_ |
-| Client web | _à définir_ |
-| APK Android installable | _à définir_ |
+| Serveur d'application (API) | http://localhost:8080/api |
+| Client web | _à venir_ |
+| APK Android installable | _à venir_ |
+| Tableau de bord Traefik | http://localhost:8081 |
+| Grafana (profil `observability`, admin / admin) | http://localhost:3000 |
+| GlitchTip (profil `observability`) | http://localhost:8000 |
+
+L'architecture du serveur (gateway HTTP, microservices gRPC, Traefik, PostgreSQL, Redis) est décrite dans l'[ADR 0011](doc/adr/0011-architecture-microservices-grpc.md).
 
 ## Tests
 
-_À compléter après le choix de la stack : lint, tests unitaires et fonctionnels, tests de contrat OpenAPI, build._
+Serveur, depuis `server/` :
+
+| Commande | Effet |
+| --- | --- |
+| `make test` | Tests avec détecteur de data races, dont le test de conformité au contrat OpenAPI |
+| `make lint` | golangci-lint (règles dans `server/.golangci.yml`) |
+| `make vuln` | govulncheck : vulnérabilités connues des dépendances |
+| `make generate` | Régénère le code depuis `api/openapi.yaml` (et depuis `proto/` dès qu'un contrat gRPC existe) |
+| `make check` | Tout ce que la CI vérifie, plus le contrôle du code généré |
+
+La CI (`.github/workflows/server.yml`) lance les mêmes vérifications sur chaque pull request qui touche au serveur. Clients web et mobile : _à venir_.
 
 ## API publique
 
@@ -62,9 +82,12 @@ Le serveur sert une description **OpenAPI** de son API HTTP, avec une interface 
 
 | Ressource | URL |
 | --- | --- |
-| Description OpenAPI | _à définir_ |
-| Interface navigable de l'API | _à définir_ |
-| Description des services (`about.json`) | _à définir_ |
+| Description OpenAPI | http://localhost:8080/api/openapi.yaml (source : [`server/api/openapi.yaml`](server/api/openapi.yaml)) |
+| Interface navigable de l'API (Scalar) | http://localhost:8080/api/docs |
+| État du serveur et de ses services | http://localhost:8080/api/health |
+| Description des services (`about.json`) | _à venir_ |
+
+Les erreurs suivent le format `application/problem+json` (RFC 9457), et chaque réponse porte un en-tête `X-Request-ID` qui permet de retrouver la requête dans les journaux ([ADR 0012](doc/adr/0012-api-http-openapi-scalar.md)).
 
 ## Documentation
 

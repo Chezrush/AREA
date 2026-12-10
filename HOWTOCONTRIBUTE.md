@@ -13,6 +13,27 @@ Pour le déroulé d'une contribution (issue, branche, pull request, relecture), 
 - Chaque type de nœud déclare les clés de données qu'il publie. Les nœuds suivants ne peuvent référencer que ces clés.
 - Les identifiants délégués d'un service (jetons OAuth 2.0) ne sont jamais journalisés ni renvoyés aux clients.
 
+## Ajouter un microservice au serveur
+
+Le serveur est découpé en microservices gRPC derrière une gateway HTTP ([ADR 0011](doc/adr/0011-architecture-microservices-grpc.md)). `identity` est le service de référence : partir de lui.
+
+1. **Point d'entrée** : copier `server/cmd/identity/` en `server/cmd/<service>/`, remplacer `serviceName`, le préfixe des variables (`IDENTITY_` → `<SERVICE>_`) et le port d'écoute (50052, 50053...). Le binaire garde le serveur de `grpcx.NewServer` (traces, `X-Request-ID`, journaux, récupération des panics), le service de santé `grpc.health.v1` et l'option `-healthcheck`.
+2. **Configuration** : écrire `server/cmd/<service>/.env.example`, avec un commentaire et une valeur inoffensive pour chaque variable (vide pour un secret).
+3. **Code métier** : dans `server/internal/<service>/`. Un service n'importe jamais le code `internal/` d'un autre service, seulement `internal/platform/` et les contrats générés.
+4. **Contrat gRPC** : écrire `server/proto/<service>/v1/<service>.proto` (paquet `area.<service>.v1`), puis `make generate` dans `server/` (lint buf et génération dans `server/gen/`, à commiter).
+5. **Données** : un schéma PostgreSQL et un rôle SQL propres au service, des requêtes sqlc et des migrations goose embarquées. Jamais de lecture dans le schéma d'un autre service : on l'appelle en gRPC.
+6. **Compose** : ajouter le service dans `compose.yaml` sur le modèle d'`identity` (`<<: *go-service`, `build.args.SERVICE`, `env_file`, healthcheck). Ne pas publier de port : seul Traefik est exposé.
+7. **Gateway** : si la gateway appelle le service, ajouter son adresse dans `GATEWAY_*` et l'enregistrer comme dépendance de `/health` dans `server/cmd/gateway/main.go`.
+8. **CI** : ajouter le service à la matrice `images` de `.github/workflows/server.yml`.
+9. **Vérifier** : `make check` dans `server/`, puis `docker compose up --build` : le service doit apparaître `healthy` dans `docker compose ps` et dans `GET /api/health`.
+
+## Ajouter ou modifier un endpoint de l'API HTTP
+
+1. Décrire l'endpoint dans `server/api/openapi.yaml` **avant** le code, réponses d'erreur comprises (`application/problem+json`), sous le préfixe `/v1`.
+2. `make generate` dans `server/` : l'interface `StrictServerInterface` change, et la compilation échoue tant que la méthode n'est pas implémentée dans `server/internal/gateway/httpapi/`.
+3. Ajouter un cas au test de conformité (`contract_test.go`) pour chaque réponse, erreurs comprises.
+4. Commiter le contrat, le code généré et l'implémentation dans la même PR.
+
 ## Ajouter un Service
 
 _À rédiger : déclaration du service, mécanisme d'autorisation (OAuth 2.0 ou autre), variables d'environnement à ajouter dans `.env.example`, tests._

@@ -1,0 +1,8 @@
+# Ne jamais envoyer les secrets locaux ni les fichiers inutiles au contexte de build Docker
+**/.env
+**/.env.*
+!**/.env.example
+.golangci.yml
+Makefile
+Dockerfile
+.dockerignore

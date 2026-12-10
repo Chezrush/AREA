@@ -1,0 +1,50 @@
+# Commandes du serveur. Elles passent par Docker : il n'est pas nécessaire d'installer Go,
+# buf ou golangci-lint sur sa machine. Avec Go installé, `make <cible> LOCAL=1` les lance en local.
+#
+#   make generate   régénère le code (OpenAPI → Go, et proto → Go dès qu'un .proto existe)
+#   make test       tests avec détecteur de data races
+#   make lint       golangci-lint
+#   make vuln       govulncheck (vulnérabilités connues des dépendances)
+#   make check      tout ce que la CI vérifie
+
+GO_IMAGE   := golang:1.27-alpine
+LINT_IMAGE := golangci/golangci-lint:v2.15.0
+BUF_IMAGE  := bufbuild/buf:1.76.0
+
+DOCKER_RUN := docker run --rm -v "$(CURDIR)":/src -w /src \
+	-v area-gomod:/go/pkg/mod -v area-gocache:/root/.cache/go-build
+
+ifdef LOCAL
+GO   :=
+LINT :=
+else
+GO   := $(DOCKER_RUN) $(GO_IMAGE)
+LINT := $(DOCKER_RUN) $(LINT_IMAGE)
+endif
+
+.PHONY: generate proto test lint vuln check
+
+generate: proto
+	$(GO) go generate ./...
+
+proto:
+	@if [ -n "$$(find proto -name '*.proto' 2>/dev/null)" ]; then \
+		docker run --rm -v "$(CURDIR)":/workspace -w /workspace $(BUF_IMAGE) lint && \
+		docker run --rm -v "$(CURDIR)":/workspace -w /workspace $(BUF_IMAGE) generate; \
+	fi
+
+test:
+ifdef LOCAL
+	go test -race -count=1 ./...
+else
+	$(GO) sh -c 'apk add --no-cache -q build-base && CGO_ENABLED=1 go test -race -count=1 ./...'
+endif
+
+lint:
+	$(LINT) golangci-lint run ./...
+
+vuln:
+	$(GO) go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+check: generate lint test vuln
+	git diff --exit-code -- '*.gen.go' '*.pb.go' || { echo "Code généré obsolète : lancer make generate et commiter." >&2; exit 1; }

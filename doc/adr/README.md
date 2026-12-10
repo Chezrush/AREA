@@ -15,6 +15,9 @@ Format : `NNNN-titre-court.md`, numérotation croissante.
 | [0004](0004-persistance-postgresql.md) | Persistance : PostgreSQL, jetons tiers chiffrés côté application | Proposé | 2026-12-01 | — |
 | [0005](0005-client-web.md) | Client web : React + Vite (SPA) | Accepté | 2026-12-08 | — |
 | [0006](0006-hooks-detection-deduplication.md) | Hooks : détection, planification et déduplication | Proposé | 2026-12-01 | — |
+| [0011](0011-architecture-microservices-grpc.md) | Architecture du serveur : gateway HTTP et microservices gRPC | Proposé | 2026-12-05 | — |
+| [0012](0012-api-http-openapi-scalar.md) | API HTTP : net/http, OpenAPI écrit d'abord, documentation Scalar | Proposé | 2026-12-05 | — |
+| [0013](0013-observabilite-otel-grafana-glitchtip.md) | Observabilité : OpenTelemetry, Grafana (LGTM) et GlitchTip | Proposé | 2026-12-05 | — |
 
 ## À venir (jalon Plan)
 

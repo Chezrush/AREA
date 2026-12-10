@@ -1,0 +1,165 @@
+openapi: 3.0.3
+info:
+  title: AREA API
+  version: 0.1.0
+  description: |
+    API HTTP publique du produit AREA, servie par la gateway.
+
+    Ce fichier est le contrat entre les clients (web, mobile) et le serveur : il est écrit
+    d'abord, le code Go de la gateway en est généré (oapi-codegen), et un test échoue si une
+    réponse réelle s'en écarte.
+
+    Conventions :
+    - les routes métier sont préfixées par `/v1` ; `/health`, `/openapi.yaml` et `/docs` ne le sont pas ;
+    - toute erreur est renvoyée au format `application/problem+json` (RFC 9457) ;
+    - chaque réponse porte un en-tête `X-Request-ID`, à citer pour retrouver une requête dans les journaux.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: /api
+    description: Derrière le reverse proxy Traefik (docker compose)
+tags:
+  - name: Système
+    description: Supervision de la gateway et des services internes
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      tags: [Système]
+      summary: État de la gateway et des services internes
+      description: |
+        Interroge en parallèle le service de santé gRPC (`grpc.health.v1`) de chaque service
+        interne, avec un délai maximal par service. Répond `200` si tous sont opérationnels,
+        `503` sinon. Le corps a la même forme dans les deux cas.
+      responses:
+        "200":
+          description: Tous les services internes sont opérationnels.
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthReport"
+              example:
+                status: ok
+                checks:
+                  identity:
+                    status: ok
+                    latency_ms: 2
+        "503":
+          description: Au moins un service interne est injoignable ou non opérationnel.
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthReport"
+              example:
+                status: fail
+                checks:
+                  identity:
+                    status: fail
+                    latency_ms: 2000
+                    error: DeadlineExceeded
+        default:
+          description: Erreur inattendue.
+          headers:
+            X-Request-ID:
+              $ref: "#/components/headers/RequestID"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  headers:
+    RequestID:
+      description: Identifiant de la requête, repris de la requête s'il est valide, généré sinon.
+      schema:
+        type: string
+        maxLength: 128
+  schemas:
+    HealthStatus:
+      type: string
+      enum: [ok, fail]
+      description: "`ok` si opérationnel, `fail` sinon."
+    HealthCheck:
+      type: object
+      required: [status, latency_ms]
+      additionalProperties: false
+      properties:
+        status:
+          $ref: "#/components/schemas/HealthStatus"
+        latency_ms:
+          type: integer
+          minimum: 0
+          description: Durée de la vérification, en millisecondes.
+        error:
+          type: string
+          description: |
+            Code court de la cause de l'échec, absent si le service est opérationnel : un code gRPC
+            (`DeadlineExceeded`, `Unavailable`...) ou un statut de santé (`NOT_SERVING`).
+    HealthReport:
+      type: object
+      required: [status, checks]
+      additionalProperties: false
+      properties:
+        status:
+          $ref: "#/components/schemas/HealthStatus"
+        checks:
+          type: object
+          description: Résultat par service interne, indexé par nom de service.
+          additionalProperties:
+            $ref: "#/components/schemas/HealthCheck"
+    Problem:
+      type: object
+      description: Erreur au format RFC 9457 (Problem Details for HTTP APIs).
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          description: URI qui identifie le type d'erreur ; `about:blank` si le statut HTTP suffit.
+          example: about:blank
+        title:
+          type: string
+          description: Résumé court du type d'erreur, stable d'une occurrence à l'autre.
+          example: Not Found
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+          example: 404
+        detail:
+          type: string
+          description: Explication propre à cette occurrence.
+        instance:
+          type: string
+          format: uri-reference
+          description: Chemin de la requête en erreur.
+        request_id:
+          type: string
+          description: Identifiant de la requête, identique à l'en-tête `X-Request-ID`.
+        errors:
+          type: array
+          description: Erreurs de validation, une par champ invalide.
+          items:
+            $ref: "#/components/schemas/FieldError"
+    FieldError:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+          description: Chemin du champ invalide (notation JSON Pointer).
+          example: /email
+        code:
+          type: string
+          description: Code stable, utilisable par les clients pour traduire le message.
+          example: invalid_format
+        message:
+          type: string
+          description: Message lisible, avec une suggestion de correction.
+          example: L'adresse doit contenir un @, par exemple nom@exemple.fr.
