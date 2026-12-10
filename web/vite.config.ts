@@ -1,12 +1,20 @@
 import react from '@vitejs/plugin-react';
+import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({
-  plugins: [react()],
-  // One .env for the whole project, at the repository root. Vite only exposes VITE_* to the browser.
-  envDir: '..',
-  test: {
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-  },
+export default defineConfig(({ mode }) => {
+  // Empty prefix: also reads variables not exposed to the browser, such as API_PROXY_TARGET.
+  const env = loadEnv(mode, '.', '');
+  // In development, /api goes to Traefik as in production: same origin, no CORS.
+  const proxy = { '/api': env.API_PROXY_TARGET || 'http://localhost:8080' };
+
+  return {
+    plugins: [react()],
+    server: { proxy },
+    preview: { proxy },
+    test: {
+      environment: 'jsdom',
+      setupFiles: ['./src/test/setup.ts'],
+    },
+  };
 });
