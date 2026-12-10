@@ -2,7 +2,9 @@
 #
 #   /api/*  → gateway (le préfixe /api est retiré : /api/health → /health)
 #   /hooks  → gateway (incoming webhooks, path unchanged)
-#   /       → client web (à ajouter avec le client web)
+#   /       → client web (toute adresse hors /api et /hooks)
+#
+# Sans priorité explicite, Traefik essaie d'abord la règle la plus longue : /api et /hooks passent avant /.
 
 http:
   routers:
@@ -17,6 +19,11 @@ http:
       rule: PathPrefix(`/hooks`)
       service: gateway
 
+    web:
+      entryPoints: [web]
+      rule: PathPrefix(`/`)
+      service: web
+
   middlewares:
     strip-api:
       stripPrefix:
@@ -29,3 +36,8 @@ http:
       loadBalancer:
         servers:
           - url: http://gateway:8080
+
+    web:
+      loadBalancer:
+        servers:
+          - url: http://web:8080
