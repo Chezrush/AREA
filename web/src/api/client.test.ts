@@ -57,4 +57,26 @@ describe('apiFetch', () => {
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 401, body: { error: 'invalid_credentials' } });
   });
+
+  it('parses the server error format application/problem+json', async () => {
+    const problem = { type: 'about:blank', title: 'Service Unavailable', status: 503 };
+    stubFetch(
+      new Response(JSON.stringify(problem), {
+        status: 503,
+        headers: { 'Content-Type': 'application/problem+json; charset=utf-8' },
+      }),
+    );
+
+    const error: unknown = await apiFetch('/health').catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ status: 503, body: problem });
+  });
+
+  it('keeps a non-JSON error body as text', async () => {
+    stubFetch(new Response('Bad Gateway', { status: 502, headers: { 'Content-Type': 'text/plain' } }));
+
+    const error: unknown = await apiFetch('/health').catch((e: unknown) => e);
+
+    expect(error).toMatchObject({ status: 502, body: 'Bad Gateway' });
+  });
 });
