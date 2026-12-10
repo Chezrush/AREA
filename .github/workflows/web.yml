@@ -1,0 +1,62 @@
+# CI du client web : lint, tests, build, vulnérabilités, image Docker.
+# Chaque job est un check qui doit être vert avant le merge d'une PR.
+name: web
+
+on:
+  pull_request:
+    paths:
+      - "web/**"
+      - ".github/workflows/web.yml"
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - ".github/workflows/web.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: web
+
+jobs:
+  check:
+    name: Lint, tests et build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      # Échoue si package.json et package-lock.json ne correspondent plus.
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # Le build commence par tsc -b : il vérifie aussi les types.
+      - run: npm run build
+
+  audit:
+    name: Vulnérabilités (npm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # Dépendances livrées au navigateur seulement ; échoue à partir du niveau « high ».
+      - run: npm audit --omit=dev --audit-level=high
+
+  image:
+    name: Image Docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construire l'image web
+        run: docker build -t area-web:ci .
