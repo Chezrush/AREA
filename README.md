@@ -35,6 +35,7 @@ Le produit se compose de trois parties :
 
 - [Docker](https://docs.docker.com/get-docker/) et Docker Compose v2.24 ou plus : tout le produit se construit et se lance avec Docker Compose.
 - `make`, pour les commandes du serveur. Go n'est pas nécessaire : les commandes tournent dans des conteneurs.
+- [Node.js](https://nodejs.org/) 22.12 ou plus (24 recommandé), seulement pour développer le client web hors de Docker.
 
 ## Installation et lancement
 
@@ -43,7 +44,7 @@ cp .env.example .env          # Compose variables (ports, PostgreSQL, one passwo
 docker compose up --build     # ou : docker compose watch, qui reconstruit un service quand son code change
 ```
 
-Chaque service du serveur a ses propres variables, avec des valeurs par défaut adaptées à Compose. Pour les surcharger, copier `server/cmd/<service>/.env.example` en `server/cmd/<service>/.env`.
+Chaque service du serveur a ses propres variables, avec des valeurs par défaut adaptées à Compose. Pour les surcharger, copier `server/cmd/<service>/.env.example` en `server/cmd/<service>/.env`. Le client web a les siennes dans `web/.env.example`, utiles seulement pour le développer hors de Docker.
 
 Pour lancer aussi l'observabilité (Grafana et GlitchTip), mettre `OTEL_EXPORTER_OTLP_ENDPOINT=http://lgtm:4318` dans `.env`, puis :
 
@@ -54,7 +55,7 @@ docker compose --profile observability up --build
 | Élément | Où le trouver |
 | --- | --- |
 | Serveur d'application (API) | http://localhost:8080/api |
-| Client web | _à venir_ |
+| Client web | http://localhost:8080 |
 | APK Android installable | _à venir_ |
 | Tableau de bord Traefik | http://localhost:8081 |
 | Mailpit (development mail) | http://localhost:8025 |
@@ -74,6 +75,16 @@ Serveur, depuis `server/` :
 | `make vuln` | govulncheck : vulnérabilités connues des dépendances |
 | `make generate` | Régénère le code depuis `api/openapi.yaml` (et depuis `proto/` dès qu'un contrat gRPC existe) |
 | `make check` | Lint, tests, vulnerabilities and generated-code check |
+
+Client web, depuis `web/`, après `npm ci` :
+
+| Commande | Effet |
+| --- | --- |
+| `npm run dev` | Serveur de développement avec rechargement à chaud ; les appels à `/api` sont transmis à Traefik (`docker compose up` doit tourner) |
+| `npm run lint` | ESLint : TypeScript strict, React, accessibilité (`jsx-a11y`), HTML injecté interdit, textes non traduits refusés (règles dans `web/eslint.config.js`) |
+| `npm test` | Tests Vitest et Testing Library (`npm run test:watch` pour les relancer à chaque modification) |
+| `npm run build` | Vérification des types, puis build de production dans `web/dist/` |
+| `npm run preview` | Sert le build de production en local |
 
 CI runs on every pull request and runs the checks of the areas that changed, plus a secret scan; `CI gate` sums them up. See [doc/ci.md](doc/ci.md).
 
@@ -147,7 +158,7 @@ Conformément à la charte IONIS sur l'usage de l'IA, nous déclarons les outils
 
 | Outil | Utilisé pour | Non utilisé pour |
 | --- | --- | --- |
-| Claude Code (Anthropic) | Rédaction de la documentation et des modèles du dépôt, configuration de l'outillage, rédaction et organisation des issues, écriture des PoC et du script de comparaison mobile. MVP (10-11 December): drafting of the code contract, zone conventions, code owners and ADR 0010, ticket plan and its creation, sprint, ticket and pull request skills. MVP: monorepo layout, drafting of the architecture overview and ADR 0014. MVP: Compose base stack, shared service runner and CI repository guard (#55). Drafting of the MVP plan update. MVP: drafting of the `connector` gRPC contract (#82). MVP: drafting of the login and session code and its tests (#80). MVP: drafting of the request validation of the gateway and its tests (#77). MVP: drafting of the `connector` schema, token encryption and their tests (#75). MVP: drafting of the session check, the signed internal token and their tests (#86). MVP: drafting of the provider manifests, the catalogue, `/about.json`, their tests and ADR 0015 (#84). MVP: drafting of the mobile client scaffold (Expo Router, i18n, Biome, Jest, tests) and Android emulator setup (#56). Jalon Plan : spikes web (React, Vue, Svelte, Next.js) et persistance avec leurs mesures, fiches des features, scénarios, ADR 0003 à 0006 et découpage en tâches (relecture en PR par un membre du groupe). Jalon MVP : rédaction des issues du client web, mise à jour de l'ADR 0005 après la décision du groupe et de la skill `/issue` | Commits et push sans l'accord d'un membre du groupe ; choix de la sélection des features et des fournisseurs (décidés par le groupe) |
+| Claude Code (Anthropic) | Rédaction de la documentation et des modèles du dépôt, configuration de l'outillage, rédaction et organisation des issues, écriture des PoC et du script de comparaison mobile. MVP (10-11 December): drafting of the code contract, zone conventions, code owners and ADR 0010, ticket plan and its creation, sprint, ticket and pull request skills. MVP: monorepo layout, drafting of the architecture overview and ADR 0014. MVP: Compose base stack, shared service runner and CI repository guard (#55). Drafting of the MVP plan update. MVP: drafting of the `connector` gRPC contract (#82). MVP: drafting of the login and session code and its tests (#80). MVP: drafting of the request validation of the gateway and its tests (#77). MVP: drafting of the `connector` schema, token encryption and their tests (#75). MVP: drafting of the session check, the signed internal token and their tests (#86). MVP: drafting of the provider manifests, the catalogue, `/about.json`, their tests and ADR 0015 (#84). MVP: drafting of the mobile client scaffold (Expo Router, i18n, Biome, Jest, tests) and Android emulator setup (#56). Jalon Plan : spikes web (React, Vue, Svelte, Next.js) et persistance avec leurs mesures, fiches des features, scénarios, ADR 0003 à 0006 et découpage en tâches (relecture en PR par un membre du groupe). Jalon MVP : rédaction des issues du client web, mise à jour de l'ADR 0005 après la décision du groupe et de la skill `/issue` ; initialisation du client web `web/` (#30) : code, configuration, tests, image Docker et CI, proposés étape par étape et validés par un membre avant chaque commit | Commits et push sans l'accord d'un membre du groupe ; choix de la sélection des features et des fournisseurs (décidés par le groupe) |
 
 Ce qui est produit avec l'aide de l'IA suit exactement les mêmes règles que le reste du projet : relecture en pull request par un autre membre, tests, propreté et sécurité. Les membres du groupe restent auteurs et responsables de chaque commit, et chacun défend lui-même les décisions auxquelles il a contribué.
 
