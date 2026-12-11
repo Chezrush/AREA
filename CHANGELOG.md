@@ -35,6 +35,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Modifié
 
+- Updated MVP plan and analysis of changes (`doc/plan/mvp-update.md`).
+- Working rule: a pull request never exceeds 1000 changed lines, tests and documentation excluded.
 - Working rules: single-line Conventional Commits, squash and merge only, English for everything new, board checked before starting a task.
 - `git commit` and `git push` stay blocked by default for automated tools, now through the git guard hook, with a per-machine opt-in that asks for confirmation.
 - ADR 0011 is partially superseded by ADR 0010 (work queue only); the rest of the ADR stands.
