@@ -82,7 +82,8 @@ Web client, from the repository root, after `pnpm install`:
 | --- | --- |
 | `pnpm --filter web dev` | Development server with hot reload; calls to `/api` go to Traefik (`docker compose up` must be running) |
 | `pnpm --filter web check` | Type check, lint and tests: what the CI runs (`make check` includes it) |
-| `pnpm --filter web lint` | ESLint: strict TypeScript, React, accessibility (`jsx-a11y`), no injected HTML, no untranslated text (rules in `web/eslint.config.js`) |
+| `pnpm --filter web lint` | Biome: recommended rules, accessibility, no injected HTML, no `javascript:` links, no default export, no `any`, no untranslated text (rules in `biome.json` and `web/biome/`) |
+| `pnpm --filter web format` | Applies Biome's formatting and safe fixes |
 | `pnpm --filter web test` | Vitest and Testing Library tests (`test:watch` reruns them on every change) |
 | `pnpm --filter web build` | Type check, then production build in `web/dist/` |
 | `pnpm --filter web preview` | Serves the production build locally |

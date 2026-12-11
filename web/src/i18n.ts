@@ -46,4 +46,4 @@ i18n.on('languageChanged', (lng) => {
 });
 applyLanguage(i18n.language);
 
-export default i18n;
+export { i18n };

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { usePageTitle } from '../hooks/usePageTitle';
 
-export default function NotFoundPage() {
+export function NotFoundPage() {
   const { t } = useTranslation();
   usePageTitle(t('notFound.title'));
 

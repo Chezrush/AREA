@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import LanguageSelect from './LanguageSelect';
+import { LanguageSelect } from './LanguageSelect';
 
 describe('LanguageSelect', () => {
   it('is a labelled select showing the current language', () => {

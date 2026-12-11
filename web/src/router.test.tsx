@@ -20,9 +20,7 @@ describe('routing', () => {
   it('shows the not-found page on an unknown address', () => {
     renderAt('/does-not-exist');
 
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Page introuvable' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Page introuvable' })).toBeInTheDocument();
     expect(document.title).toBe('Page introuvable · AREA');
   });
 

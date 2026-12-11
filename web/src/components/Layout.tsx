@@ -1,22 +1,21 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation } from 'react-router';
-import LanguageSelect from './LanguageSelect';
+import { LanguageSelect } from './LanguageSelect';
 
-export default function Layout() {
+export function Layout() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
-  const isFirstRender = useRef(true);
+  const previousPathname = useRef(pathname);
 
   // A client-side navigation does not reload the page, so screen readers announce nothing.
   // Moving focus to the new page's heading tells them the content changed.
-  // Skipped on first load, where the browser already starts at the top of the page.
+  // Comparing with the previous address skips the first load, where the browser already starts at
+  // the top of the page, even when StrictMode runs the effect twice in development.
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
+    if (previousPathname.current === pathname) return;
+    previousPathname.current = pathname;
     mainRef.current?.querySelector<HTMLElement>('h1')?.focus();
   }, [pathname]);
 

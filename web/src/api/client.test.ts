@@ -73,7 +73,9 @@ describe('apiFetch', () => {
   });
 
   it('keeps a non-JSON error body as text', async () => {
-    stubFetch(new Response('Bad Gateway', { status: 502, headers: { 'Content-Type': 'text/plain' } }));
+    stubFetch(
+      new Response('Bad Gateway', { status: 502, headers: { 'Content-Type': 'text/plain' } }),
+    );
 
     const error: unknown = await apiFetch('/health').catch((e: unknown) => e);
 
