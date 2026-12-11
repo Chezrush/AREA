@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- River queue adapter with transactional, unique and scheduled jobs, and graceful worker shutdown with cancellation after a timeout.
 - Work queue interface (`internal/platform/queue`): enqueue inside the caller's transaction, uniqueness by job kind and arguments, delay, attempt bound and permanent failure; in-memory implementation for tests; River imports confined to the queue packages by `depguard`.
 - Architecture overview (`doc/architecture/`, English with a French translation): services, run life cycle, failure semantics and persistence model, built and planned parts told apart.
 - ADR 0014: final technology stack.
