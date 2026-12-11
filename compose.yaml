@@ -61,8 +61,10 @@ services:
 
   # Client web : fichiers statiques servis par nginx, routés par Traefik sur / (ADR 0005).
   web:
+    # Context at the root: the pnpm workspace and its lockfile live there (see .dockerignore).
     build:
-      context: ./web
+      context: .
+      dockerfile: web/Dockerfile
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
@@ -78,6 +80,8 @@ services:
             - node_modules/
             - dist/
             - .env
+        - action: rebuild
+          path: ./pnpm-lock.yaml
 
   gateway:
     <<: *go-service

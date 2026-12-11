@@ -35,7 +35,7 @@ Le produit se compose de trois parties :
 
 - [Docker](https://docs.docker.com/get-docker/) et Docker Compose v2.24 ou plus : tout le produit se construit et se lance avec Docker Compose.
 - `make`, pour les commandes du serveur. Go n'est pas nécessaire : les commandes tournent dans des conteneurs.
-- [Node.js](https://nodejs.org/) 22.12 ou plus (24 recommandé), seulement pour développer le client web hors de Docker.
+- Node.js 26 and pnpm 12, pinned in `.mise.toml` (`mise install`): only to develop the web client outside Docker.
 
 ## Installation et lancement
 
@@ -44,7 +44,7 @@ cp .env.example .env          # Compose variables (ports, PostgreSQL, one passwo
 docker compose up --build     # ou : docker compose watch, qui reconstruit un service quand son code change
 ```
 
-Chaque service du serveur a ses propres variables, avec des valeurs par défaut adaptées à Compose. Pour les surcharger, copier `server/cmd/<service>/.env.example` en `server/cmd/<service>/.env`. Le client web a les siennes dans `web/.env.example`, utiles seulement pour le développer hors de Docker.
+Chaque service du serveur a ses propres variables, avec des valeurs par défaut adaptées à Compose. Pour les surcharger, copier `server/cmd/<service>/.env.example` en `server/cmd/<service>/.env`. The web client has its own in `web/.env.example`, only needed to develop it outside Docker.
 
 Pour lancer aussi l'observabilité (Grafana et GlitchTip), mettre `OTEL_EXPORTER_OTLP_ENDPOINT=http://lgtm:4318` dans `.env`, puis :
 
@@ -76,17 +76,18 @@ Serveur, depuis `server/` :
 | `make generate` | Régénère le code depuis `api/openapi.yaml` (et depuis `proto/` dès qu'un contrat gRPC existe) |
 | `make check` | Tout ce que la CI vérifie, plus le contrôle du code généré |
 
-Client web, depuis `web/`, après `npm ci` :
+Web client, from the repository root, after `pnpm install`:
 
-| Commande | Effet |
+| Command | Effect |
 | --- | --- |
-| `npm run dev` | Serveur de développement avec rechargement à chaud ; les appels à `/api` sont transmis à Traefik (`docker compose up` doit tourner) |
-| `npm run lint` | ESLint : TypeScript strict, React, accessibilité (`jsx-a11y`), HTML injecté interdit, textes non traduits refusés (règles dans `web/eslint.config.js`) |
-| `npm test` | Tests Vitest et Testing Library (`npm run test:watch` pour les relancer à chaque modification) |
-| `npm run build` | Vérification des types, puis build de production dans `web/dist/` |
-| `npm run preview` | Sert le build de production en local |
+| `pnpm --filter web dev` | Development server with hot reload; calls to `/api` go to Traefik (`docker compose up` must be running) |
+| `pnpm --filter web check` | Type check, lint and tests: what the CI runs (`make check` includes it) |
+| `pnpm --filter web lint` | ESLint: strict TypeScript, React, accessibility (`jsx-a11y`), no injected HTML, no untranslated text (rules in `web/eslint.config.js`) |
+| `pnpm --filter web test` | Vitest and Testing Library tests (`test:watch` reruns them on every change) |
+| `pnpm --filter web build` | Type check, then production build in `web/dist/` |
+| `pnpm --filter web preview` | Serves the production build locally |
 
-La CI lance les mêmes vérifications sur chaque pull request : `.github/workflows/server.yml` pour le serveur, `.github/workflows/web.yml` pour le client web (lint, tests, build, `npm audit`, image Docker). Client mobile : _à venir_.
+The CI runs the same checks on every pull request: `.github/workflows/server.yml` for the server, `.github/workflows/web.yml` for the web client (lint, tests, build, `pnpm audit`, Docker image). Mobile client: to come.
 
 From the repository root, `make dev` starts the stack, `make check` runs every check, `make test` the tests and `make gen` the code generation.
 
