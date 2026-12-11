@@ -24,13 +24,15 @@ def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True, check=False).stdout.rstrip("\n")
 
 
-def changed_files(base):
-    """Lines changed per file between the merge base and the working tree, untracked files included."""
+def changed_files(base, committed):
+    """Lines changed per file in the pull request, or in the working tree while nothing is committed yet."""
     files = {}
-    for line in git("diff", "--numstat", "--no-renames", base).splitlines():
+    revisions = [base, "HEAD"] if committed else [base]
+    for line in git("diff", "--numstat", "--no-renames", *revisions).splitlines():
         added, removed, path = line.split("\t", 2)
         files[path] = (int(added) if added != "-" else 0) + (int(removed) if removed != "-" else 0)
-    for path in git("ls-files", "--others", "--exclude-standard").splitlines():
+    untracked = [] if committed else git("ls-files", "--others", "--exclude-standard").splitlines()
+    for path in untracked:
         try:
             files[path] = len(pathlib.Path(path).read_text(encoding="utf-8").splitlines())
         except (OSError, UnicodeDecodeError):
@@ -148,7 +150,7 @@ def main():
     else:
         problems.append("branch not pushed to origin")
 
-    files = changed_files(base)
+    files = changed_files(base, bool(shas))
     size = sum(lines for name, lines in files.items() if not GENERATED.search(name))
     print(f"\nfiles: {len(files)}  changed lines (generated excluded): {size}")
     if size > SIZE_GUIDELINE:
