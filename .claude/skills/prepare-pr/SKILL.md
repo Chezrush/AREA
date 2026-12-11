@@ -76,6 +76,17 @@ A field with no value is said to be missing, with how to set it. Never invent on
 
 Write the description to a file the user can copy from (`.claude/tickets/reports/`), and give `https://github.com/Chezrush/AREA/compare/main...<branch>?expand=1` with the card. Remind them to choose "Create draft pull request" if the work is not finished, and to set `Status` = `In review` on the issue and the pull request (or ask you to). `gh pr create` is an alternative only if the user asks for it and their local instructions do not forbid it.
 
+**Mandatory:** with the card, always give the one-line command, in its own code block, that the user pastes into Claude Code to copy the description to the clipboard. The leading `!` runs it in the session. The file holds the description only, so nothing else is copied. Pick the line for the user's system, with the real path from the repository root:
+
+```text
+! pbcopy < <file>                       # macOS
+! wl-copy < <file>                      # Linux, Wayland
+! xclip -selection clipboard < <file>   # Linux, X11
+! clip.exe < <file>                     # Windows (WSL)
+```
+
+Give it again each time the description changes.
+
 ## 5. Verify once it is open
 
 When the user says it is open, announce the read, then:

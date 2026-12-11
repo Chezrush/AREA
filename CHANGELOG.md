@@ -9,6 +9,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Ajouté
 
 - Work queue interface (`internal/platform/queue`): enqueue inside the caller's transaction, uniqueness by job kind and arguments, delay, attempt bound and permanent failure; in-memory implementation for tests; River imports confined to the queue packages by `depguard`.
+- Compose base stack (#55): one PostgreSQL role and schema per service (`db-init`), one-shot `<service>-migrate` jobs (goose), `connector`, `workflow` and the three `engine` modes with healthchecks, Mailpit, and the `/hooks` route. `.env` needs four new `*_DB_PASSWORD` variables (see `.env.example`).
+- Shared entry point of the internal services (`internal/platform/service`): `migrate` command, `-healthcheck`, modes and graceful shutdown.
 - Architecture overview (`doc/architecture/`, English with a French translation): services, run life cycle, failure semantics and persistence model, built and planned parts told apart.
 - ADR 0014: final technology stack.
 - Monorepo layout: root `Makefile` (`dev`, `check`, `test`, `gen`), pinned tool versions (`.mise.toml`), `.editorconfig` and the pnpm workspace.
@@ -36,6 +38,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Modifié
 
+- `prepare-pr` skill: always gives the command that copies the pull request description to the clipboard.
+- CI and mirror jobs run in `Chezrush/AREA` only: they are skipped in the Epitech mirror.
 - Updated MVP plan and analysis of changes (`doc/plan/mvp-update.md`).
 - Working rule: a pull request never exceeds 1000 changed lines, tests and documentation excluded.
 - Working rules: single-line Conventional Commits, squash and merge only, English for everything new, board checked before starting a task.
