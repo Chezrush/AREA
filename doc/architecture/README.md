@@ -1,0 +1,149 @@
+# Architecture overview
+
+French translation: [README.fr.md](README.fr.md). This English file wins if they differ.
+
+Every statement is marked **Built** (on `main`, can be demonstrated) or **Planned** (decided or
+proposed, not written yet). Rules that bind the code are in the [code contract](../CODE_CONTRACT.md);
+the reasons behind the choices are in the [ADRs](../adr/README.md); the technology stack is
+summarised in [ADR 0014](../adr/0014-technology-stack.md).
+
+## 1. The product in one paragraph
+
+AREA is an automation server. A user connects third-party services and composes workflows: an Action
+detected by a hook starts one or more REActions, with at most one condition. The server holds all the
+business logic. The web and mobile clients only present data and send requests to the public API.
+
+## 2. System view
+
+```mermaid
+flowchart TB
+    web["Web (React SPA)"] -->|HTTPS| traefik
+    mobile["Mobile (Expo)"] -->|HTTPS| traefik
+    traefik["Traefik"] -->|"/api"| gateway["gateway (REST)"]
+    traefik -->|"/"| static["web static files"]
+    gateway -->|gRPC| identity
+    gateway -->|gRPC| workflow
+    gateway -->|gRPC| api["engine api"]
+    gateway -->|gRPC| connector
+    scheduler["engine scheduler"] -->|gRPC Poll| connector
+    worker["engine worker"] -->|gRPC Execute| connector
+    connector -->|HTTPS| providers["Third-party APIs"]
+    identity --> db[("PostgreSQL: one schema and role per service")]
+    workflow --> db
+    api --> db
+    scheduler --> db
+    worker --> db
+    connector --> db
+    gateway --> redis[("Redis: caches and counters")]
+```
+
+The diagram shows the target. Today only Traefik, `gateway`, `identity`, PostgreSQL and Redis run.
+
+## 3. Services and responsibilities
+
+| Service | Responsibility | Data it owns | Status |
+|---|---|---|---|
+| `gateway` | Only public entry point: REST API, API reference, health, later session check and signed internal token. No business logic | none | **Built**: health, API contract and reference |
+| `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: gRPC health only |
+| `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Planned** |
+| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Planned** |
+| `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Planned** |
+| web client | Builder and management screens | none | **Planned** (not on `main`) |
+| mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Planned** |
+
+Two rules hold for all services. A service never imports another service's package and never reads
+another service's schema. Only `connector` talks to third parties and decrypts their tokens.
+
+## 4. What happens today (Built)
+
+1. Traefik listens on port 8080 (`HTTP_PORT`) and sends `/api/*` to the gateway, removing `/api`.
+2. `GET /api/health` makes the gateway call the gRPC health service of `identity`, with a 2 s
+   deadline. It answers `200` when every dependency is serving and `503` otherwise.
+3. `GET /api/openapi.yaml` serves the contract and `GET /api/docs` its browsable reference (Scalar).
+4. Every response carries `X-Request-ID`. Errors use `application/problem+json` (RFC 9457).
+5. A test validates real responses against the contract, so the code cannot drift from it.
+
+## 5. Life of a run (Planned)
+
+From [ADR 0006](../adr/0006-hooks-detection-deduplication.md),
+[ADR 0010](../adr/0010-work-queue-river.md) and
+[ADR 0003](../adr/0003-modele-moteur-workflows.md).
+
+1. The scheduler claims due hooks (`FOR UPDATE SKIP LOCKED`) and enqueues one unique poll job each.
+2. A worker calls `Poll` on `connector`, outside any database transaction.
+3. In **one** transaction it stores the new events (unique on hook and external event id), creates the
+   run, advances the cursor and enqueues the first step. An occurrence seen twice creates no run.
+4. Each job executes one step. The step result is stored before the next job is enqueued.
+5. A condition node compares a published value with a literal using a closed list of operators, then
+   follows its `true` or `false` branch. Branches never merge.
+6. References such as `{{ trigger.subject }}` are replaced by plain string substitution. Nothing the
+   user writes is ever evaluated.
+
+Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `expired`, with `suspended`
+(waiting for a human review) and `retrying` in between. A finished run is immutable.
+
+## 6. Failure semantics
+
+| Failure | Behaviour | Status |
+|---|---|---|
+| An internal service is down | `/health` answers `503` and the gateway stays reachable | **Built** |
+| A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available | **Planned** |
+| A transient step error | Bounded retries with growing delays; a side effect is retried only if it is idempotent or carries the key `run_id:node_id` | **Planned** |
+| Retries exhausted | The run is kept with the failed jobs, to inspect and replay | **Planned** |
+| A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent | **Planned** |
+| The same event received twice | Rejected by a unique constraint | **Planned** (shown in the [persistence spike](../persistence/spike/)) |
+| A referenced value is missing | Proposed: the step fails with `missing_value` and no later reaction runs | **Open**, see § 10 |
+
+## 7. Persistence model (Planned)
+
+One PostgreSQL 18 instance, one schema and one SQL role per service, no join across schemas. The
+PostgreSQL container runs today; no service creates tables yet.
+
+| Schema | Main tables |
+|---|---|
+| `identity` | `users`, `email_confirmations`, `sessions` |
+| `connector` | `connections`, encrypted tokens, OAuth states |
+| `workflow` | `workflows`, `workflow_versions` (never updated) |
+| `engine` | `hook_state`, `hook_events`, `runs`, `run_steps`, job queue tables |
+
+- Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
+- Deletes are hard deletes, for GDPR.
+- Third-party tokens are stored encrypted by the application (AES-256-GCM envelope), with the
+  key-encryption key outside the database.
+- Access uses `pgx` and `sqlc`; migrations use `goose`, with an `up` and a `down`.
+
+## 8. Security boundaries
+
+- Only Traefik and the gateway are meant to be reached from outside. In development PostgreSQL, Redis
+  and the observability tools are bound to `127.0.0.1`. (**Built**)
+- Traefik reads its routes from a file and has no access to the Docker socket. (**Built**)
+- A service accepts a user identity only from the short-lived token signed by the gateway.
+  (**Planned**)
+- Outbound calls go through one filtered HTTP client, against server-side request forgery.
+  (**Planned**)
+- TLS and per-IP rate limiting at the entry point. (**Planned**)
+
+## 9. Run and observe
+
+**Built**:
+
+```sh
+cp .env.example .env
+make dev                                                   # or: docker compose up --build
+curl -i http://localhost:8080/api/health
+docker compose --profile observability up --build          # adds Grafana (LGTM) and GlitchTip
+make check                                                 # lint, tests, vulnerabilities, generated code
+```
+
+Services write structured JSON logs and can export traces, metrics and logs with OpenTelemetry. The
+export is off unless it is configured ([ADR 0013](../adr/0013-observabilite-otel-grafana-glitchtip.md)).
+
+## 10. Open points
+
+- **Graph storage**: ADR 0003 proposes `nodes` and `edges` tables; the planned ticket for the
+  `workflow` schema stores the graph as `jsonb` in an immutable version. One must be chosen.
+- **Empty condition branch**: proposed as allowed (ADR 0003).
+- **Missing value at run time**: fail the step, or substitute an empty string (ADR 0003).
+- **End state of a review that gets no answer** (ADR 0003).
+- **Key management for the final product**: the key comes from the environment for the MVP; a
+  dedicated secret service (OpenBao Transit) is being considered and has no ADR yet.

@@ -15,14 +15,14 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 - Membres : raph (gigabyteZ390), gab, jerem (R0GW1N), val (Chezrush) (M = 4)
 - Prochain jalon : **MVP**, commit sur `main` du lundi 14/12/2026 à 23h42, défense le 15/12. Plan présenté le 01/12/2026. À mettre à jour après chaque jalon : la skill `verif-jalon` s'en sert.
 - Nom du produit : _à définir_
-- Stack : serveur **Go** (ADR 0001, Accepté) ; **PostgreSQL** (ADR 0004, Proposé) ; web **React + Vite**, SPA (ADR 0005, Accepté) ; mobile **Expo** (ADR 0002, Proposé). Comparatifs dans `doc/server/`, `doc/persistence/`, `doc/web/`, `doc/mobile/`
+- Stack : serveur **Go** (ADR 0001, Accepté) ; **PostgreSQL** (ADR 0004, Proposé) ; web **React + Vite**, SPA (ADR 0005, Accepté) ; mobile **Expo** (ADR 0002, Accepté). Comparatifs dans `doc/server/`, `doc/persistence/`, `doc/web/`, `doc/mobile/`
 - Fonctionnalités du catalogue retenues (D ≥ 8, total 18) : raph SEC-AUTH, SEC-GDPR ; gab ENG-ASYNC, ENG-RETRY ; jerem AI-PROMPT, AI-REVIEW ; val SYS-K8S, SYS-OBS (`doc/plan/selection-features.md`)
 - Question d'architecture de chaque membre : `doc/plan/questions-architecture.md`. Fournisseurs retenus : Google, Discord, Spotify, GitHub, Twitch, Microsoft
 - Langues : depuis le 10/12/2026, tout ce qui est nouveau (code, commentaires, messages de commit, PR, issues, documents) est en **anglais**. La documentation écrite avant reste en français et sera traduite après le MVP. Les deux clients, eux, doivent être utilisables dans au moins deux langues.
 - Dépôt de travail : **`Chezrush/AREA`** (public). Issues, branches et PR se font ici. Chezrush (val) en est le seul administrateur : protection de `main`, secrets et environnements passent par lui. GitHub Actions y est disponible (dépôt public) : la CI/CD tourne directement sur ce dépôt (à décrire dans un ADR).
 - Dépôt Epitech `EpitechPGE3-2026/G-YEP-500-PAR-5-1-area-2` : dépôt d'origine, dont l'historique a été importé ici (#4). Sa resynchronisation au moment des rendus est _à définir_.
 - Suivi : GitHub Project **Area Main** (n° 19, utilisateur `Chezrush`, <https://github.com/users/Chezrush/projects/19>). Epics et stories y sont reliées en sous-issues. L'ancien Project n° 678 de l'organisation `EpitechPGE3-2026` n'est plus utilisé.
-- Commandes (build, lancement Docker Compose, tests, lint) : _à définir avec la stack_
+- Commandes, à la racine : `make dev` (pile Docker Compose), `make check` (lint, tests, vulnérabilités, code généré), `make test`, `make gen`.
 
 ## Socle commun (non négociable)
 

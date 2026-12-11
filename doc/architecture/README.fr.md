@@ -1,0 +1,153 @@
+# Vue d'ensemble de l'architecture
+
+> **Traduction.** La version anglaise ([README.md](README.md)) fait foi.
+
+Chaque affirmation est marquée **Construit** (sur `main`, démontrable) ou **Prévu** (décidé ou proposé,
+pas encore écrit). Les règles qui s'imposent au code sont dans le
+[contrat de code](../CODE_CONTRACT.fr.md), les raisons des choix dans les [ADR](../adr/README.md), et la
+stack technique est résumée dans l'[ADR 0014](../adr/0014-technology-stack.md).
+
+## 1. Le produit en un paragraphe
+
+AREA est un serveur d'automatisation. L'utilisateur connecte des services tiers et compose des
+workflows : une Action détectée par un hook lance une ou plusieurs REActions, avec au plus une
+condition. Le serveur porte toute la logique métier. Les clients web et mobile présentent les données
+et envoient des requêtes à l'API publique, rien d'autre.
+
+## 2. Vue du système
+
+```mermaid
+flowchart TB
+    web["Web (SPA React)"] -->|HTTPS| traefik
+    mobile["Mobile (Expo)"] -->|HTTPS| traefik
+    traefik["Traefik"] -->|"/api"| gateway["gateway (REST)"]
+    traefik -->|"/"| static["fichiers statiques du web"]
+    gateway -->|gRPC| identity
+    gateway -->|gRPC| workflow
+    gateway -->|gRPC| api["engine api"]
+    gateway -->|gRPC| connector
+    scheduler["engine scheduler"] -->|gRPC Poll| connector
+    worker["engine worker"] -->|gRPC Execute| connector
+    connector -->|HTTPS| providers["API tierces"]
+    identity --> db[("PostgreSQL : un schéma et un rôle par service")]
+    workflow --> db
+    api --> db
+    scheduler --> db
+    worker --> db
+    connector --> db
+    gateway --> redis[("Redis : caches et compteurs")]
+```
+
+Le schéma montre la cible. Aujourd'hui, seuls Traefik, `gateway`, `identity`, PostgreSQL et Redis
+tournent.
+
+## 3. Services et responsabilités
+
+| Service | Responsabilité | Données possédées | État |
+|---|---|---|---|
+| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, puis vérification de session et jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API |
+| `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : santé gRPC seulement |
+| `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Prévu** |
+| `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Prévu** |
+| `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Prévu** |
+| client web | Builder et écrans de gestion | aucune | **Prévu** (pas sur `main`) |
+| client mobile | Liste, active, désactive et montre l'historique. Ne construit jamais de workflow | aucune | **Prévu** |
+
+Deux règles valent pour tous les services. Un service n'importe jamais le paquet d'un autre et ne lit
+jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leurs jetons.
+
+## 4. Ce qui se passe aujourd'hui (Construit)
+
+1. Traefik écoute sur le port 8080 (`HTTP_PORT`) et envoie `/api/*` à la gateway en retirant `/api`.
+2. `GET /api/health` fait appeler par la gateway le service de santé gRPC d'`identity`, avec un délai
+   de 2 s. La réponse est `200` si toutes les dépendances servent, `503` sinon.
+3. `GET /api/openapi.yaml` sert le contrat et `GET /api/docs` sa référence navigable (Scalar).
+4. Chaque réponse porte `X-Request-ID`. Les erreurs sont en `application/problem+json` (RFC 9457).
+5. Un test valide les réponses réelles contre le contrat : le code ne peut pas s'en écarter.
+
+## 5. La vie d'un run (Prévu)
+
+D'après l'[ADR 0006](../adr/0006-hooks-detection-deduplication.md),
+l'[ADR 0010](../adr/0010-work-queue-river.md) et
+l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
+
+1. L'ordonnanceur réserve les hooks dus (`FOR UPDATE SKIP LOCKED`) et met en file une tâche de polling
+   unique pour chacun.
+2. Un worker appelle `Poll` sur `connector`, hors de toute transaction.
+3. En **une seule** transaction, il enregistre les nouveaux événements (uniques par hook et identifiant
+   externe), crée le run, avance le curseur et met en file la première étape. Une occurrence vue deux
+   fois ne crée pas de run.
+4. Chaque tâche exécute une étape. Son résultat est enregistré avant la mise en file de la suivante.
+5. Un nœud condition compare une valeur publiée à un littéral avec une liste fermée d'opérateurs, puis
+   suit sa branche `true` ou `false`. Les branches ne se rejoignent jamais.
+6. Les références comme `{{ trigger.subject }}` sont remplacées par simple substitution de chaîne. Rien
+   de ce que l'utilisateur écrit n'est évalué.
+
+États d'un run : `queued` → `running` → `succeeded`, `failed`, `rejected` ou `expired`, avec
+`suspended` (attente d'une revue humaine) et `retrying` entre les deux. Un run terminé est immuable.
+
+## 6. Sémantique d'échec
+
+| Panne | Comportement | État |
+|---|---|---|
+| Un service interne est arrêté | `/health` répond `503` et la gateway reste joignable | **Construit** |
+| Un tiers est lent ou en erreur | Chaque appel a un délai ; polling et étapes s'exécutent hors de la requête HTTP, l'API reste disponible | **Prévu** |
+| Erreur passagère d'une étape | Réessais bornés à délais croissants ; un effet de bord n'est réessayé que s'il est idempotent ou porte la clé `run_id:node_id` | **Prévu** |
+| Réessais épuisés | Le run est gardé avec les tâches en échec, pour inspection et rejeu | **Prévu** |
+| Un worker s'arrête en pleine tâche | La tâche est redonnée : livraison au moins une fois, donc chaque traitement est idempotent | **Prévu** |
+| Le même événement reçu deux fois | Refusé par une contrainte d'unicité | **Prévu** (démontré dans le [spike de persistance](../persistence/spike/)) |
+| Une valeur référencée manque | Proposé : l'étape échoue avec `missing_value` et aucune réaction suivante ne s'exécute | **Ouvert**, voir § 10 |
+
+## 7. Modèle de persistance (Prévu)
+
+Une instance PostgreSQL 18, un schéma et un rôle SQL par service, aucune jointure entre schémas. Le
+conteneur PostgreSQL tourne aujourd'hui ; aucun service ne crée encore de table.
+
+| Schéma | Tables principales |
+|---|---|
+| `identity` | `users`, `email_confirmations`, `sessions` |
+| `connector` | `connections`, jetons chiffrés, états OAuth |
+| `workflow` | `workflows`, `workflow_versions` (jamais modifiées) |
+| `engine` | `hook_state`, `hook_events`, `runs`, `run_steps`, tables de la file de tâches |
+
+- Les clés sont des UUIDv7 créés par l'application. Les énumérations sont des `text` avec `CHECK`.
+- Les suppressions sont définitives, pour le RGPD.
+- Les jetons tiers sont chiffrés par l'application (enveloppe AES-256-GCM), la clé de chiffrement des
+  clés étant hors de la base.
+- Accès par `pgx` et `sqlc` ; migrations `goose`, avec un `up` et un `down`.
+
+## 8. Frontières de sécurité
+
+- Seuls Traefik et la gateway ont vocation à être joignables de l'extérieur. En développement,
+  PostgreSQL, Redis et les outils d'observabilité sont liés à `127.0.0.1`. (**Construit**)
+- Traefik lit ses routes dans un fichier et n'accède pas au socket Docker. (**Construit**)
+- Un service n'accepte une identité d'utilisateur que du jeton court signé par la gateway. (**Prévu**)
+- Les appels sortants passent par un seul client HTTP filtré, contre la falsification de requêtes côté
+  serveur. (**Prévu**)
+- TLS et limite de débit par IP au point d'entrée. (**Prévu**)
+
+## 9. Lancer et observer
+
+**Construit** :
+
+```sh
+cp .env.example .env
+make dev                                                   # ou : docker compose up --build
+curl -i http://localhost:8080/api/health
+docker compose --profile observability up --build          # ajoute Grafana (LGTM) et GlitchTip
+make check                                                 # lint, tests, vulnérabilités, code généré
+```
+
+Les services écrivent des journaux JSON structurés et peuvent exporter traces, métriques et journaux
+avec OpenTelemetry. L'export est désactivé sans configuration
+([ADR 0013](../adr/0013-observabilite-otel-grafana-glitchtip.md)).
+
+## 10. Points ouverts
+
+- **Stockage du graphe** : l'ADR 0003 propose des tables `nodes` et `edges` ; le ticket prévu pour le
+  schéma `workflow` stocke le graphe en `jsonb` dans une version immuable. Il faut choisir.
+- **Branche de condition vide** : proposée comme autorisée (ADR 0003).
+- **Valeur manquante à l'exécution** : faire échouer l'étape, ou substituer une chaîne vide (ADR 0003).
+- **État final d'une revue sans réponse** (ADR 0003).
+- **Gestion des clés pour le produit final** : la clé vient de l'environnement au MVP ; un service de
+  secrets dédié (OpenBao Transit) est envisagé et n'a pas encore d'ADR.

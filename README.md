@@ -76,6 +76,8 @@ Serveur, depuis `server/` :
 
 La CI (`.github/workflows/server.yml`) lance les mêmes vérifications sur chaque pull request qui touche au serveur. Clients web et mobile : _à venir_.
 
+From the repository root, `make dev` starts the stack, `make check` runs every check, `make test` the tests and `make gen` the code generation.
+
 ## API publique
 
 Le serveur sert une description **OpenAPI** de son API HTTP, avec une interface navigable. Il expose aussi la description des services, Actions et REActions disponibles, que les clients lisent pour ne rien coder en dur.
@@ -95,6 +97,7 @@ Toute la documentation est en français. Elle sera rangée dans `docs/` au fil d
 
 | Rubrique | Contenu |
 | --- | --- |
+| [`doc/architecture/`](doc/architecture/README.md) | Architecture overview (English, with a French translation) |
 | [`doc/adr/`](doc/adr/README.md) | Journal des décisions d'architecture |
 | [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) | Ajouter un service, une Action, une REAction ou un type de nœud |
 
@@ -117,7 +120,7 @@ Conformément à la charte IONIS sur l'usage de l'IA, nous déclarons les outils
 
 | Outil | Utilisé pour | Non utilisé pour |
 | --- | --- | --- |
-| Claude Code (Anthropic) | Rédaction de la documentation et des modèles du dépôt, configuration de l'outillage, rédaction et organisation des issues, écriture des PoC et du script de comparaison mobile. MVP (10-11 December): drafting of the code contract, zone conventions, code owners and ADR 0010, ticket plan and its creation, sprint, ticket and pull request skills. Jalon Plan : spikes web (React, Vue, Svelte, Next.js) et persistance avec leurs mesures, fiches des features, scénarios, ADR 0003 à 0006 et découpage en tâches (relecture en PR par un membre du groupe). Jalon MVP : rédaction des issues du client web, mise à jour de l'ADR 0005 après la décision du groupe et de la skill `/issue` | Commits et push (toujours faits par les membres du groupe) ; choix de la sélection des features et des fournisseurs (décidés par le groupe) |
+| Claude Code (Anthropic) | Rédaction de la documentation et des modèles du dépôt, configuration de l'outillage, rédaction et organisation des issues, écriture des PoC et du script de comparaison mobile. MVP (10-11 December): drafting of the code contract, zone conventions, code owners and ADR 0010, ticket plan and its creation, sprint, ticket and pull request skills. MVP: monorepo layout, drafting of the architecture overview and ADR 0014. Jalon Plan : spikes web (React, Vue, Svelte, Next.js) et persistance avec leurs mesures, fiches des features, scénarios, ADR 0003 à 0006 et découpage en tâches (relecture en PR par un membre du groupe). Jalon MVP : rédaction des issues du client web, mise à jour de l'ADR 0005 après la décision du groupe et de la skill `/issue` | Commits et push (toujours faits par les membres du groupe) ; choix de la sélection des features et des fournisseurs (décidés par le groupe) |
 
 Ce qui est produit avec l'aide de l'IA suit exactement les mêmes règles que le reste du projet : relecture en pull request par un autre membre, tests, propreté et sécurité. Les membres du groupe restent auteurs et responsables de chaque commit, et chacun défend lui-même les décisions auxquelles il a contribué.
 

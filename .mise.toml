@@ -1,0 +1,7 @@
+# Tool versions of the project (code contract, section 3). Run `mise install`.
+[tools]
+go = "1.27"
+node = "26"
+pnpm = "12"
+buf = "1.76.0"
+golangci-lint = "2.15.0"
