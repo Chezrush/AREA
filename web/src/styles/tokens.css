@@ -1,0 +1,41 @@
+/*
+ * Design tokens of the web client. Names describe a role, not a colour, so the mobile client can use
+ * the same names. Palette: https://coolors.co/fafafa-e3f2fd-db5461-686963-8aa29e, plus two darker
+ * shades of the red and the sage that reach 4.5:1 for text.
+ *
+ * Contrast rules (WCAG AA), enforced by tokens.test.ts:
+ * - text, text-muted and primary are text colours on background (>= 4.5:1);
+ * - on surface, only text is a text colour: primary (4.17:1) and text-muted (4.13:1) are too light;
+ * - accent marks focus and borders only (>= 3:1), never text;
+ * - decorative never carries information (2.60:1).
+ */
+:root {
+  --color-background: #fafafa;
+  --color-surface: #e3f2fd;
+  --color-text: #686963;
+  --color-text-muted: #667774;
+  --color-primary: #c24a56;
+  --color-on-primary: #ffffff;
+  --color-accent: #db5461;
+  --color-decorative: #8aa29e;
+
+  --font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* rem everywhere: text follows the font size the user set in the browser (WCAG 1.4.4). */
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.75rem;
+  --line-height: 1.5;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --focus-ring: 3px solid var(--color-accent);
+  --target-min: 2.75rem; /* 44 px at the default font size: comfortable pointer and touch targets. */
+}
