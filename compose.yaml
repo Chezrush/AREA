@@ -1,7 +1,7 @@
 # Construction et lancement du produit (ADR 0011).
 #
 #   cp .env.example .env
-#   docker compose up --build           # produit : Traefik, gateway, identity, PostgreSQL, Redis
+#   docker compose up --build           # product: Traefik, gateway, internal services, PostgreSQL, Redis, Mailpit
 #   docker compose watch                # idem, et reconstruit un service quand son code change
 #   docker compose --profile observability up --build   # + Grafana (LGTM) et GlitchTip
 #
@@ -10,16 +10,33 @@
 
 name: area
 
+x-otel-env: &otel-env
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
 x-go-service: &go-service
   restart: unless-stopped
-  environment:
-    OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  environment: *otel-env
   develop:
     watch:
       - action: rebuild
         path: ./server
         ignore:
           - "**/.env"
+
+x-grpc-healthcheck: &grpc-healthcheck
+  test: ["CMD", "/service", "-healthcheck"]
+  interval: 10s
+  timeout: 5s
+  retries: 3
+  start_period: 5s
+
+# One-shot job that applies the migrations of a service, then exits (code contract, section 9).
+x-migrate: &migrate
+  restart: "no"
+  command: ["migrate"]
+  depends_on:
+    db-init:
+      condition: service_completed_successfully
 
 services:
   traefik:
@@ -63,19 +80,126 @@ services:
 
   identity:
     <<: *go-service
-    build:
+    build: &identity-build
       context: ./server
       args:
         SERVICE: identity
+    environment:
+      <<: *otel-env
+      IDENTITY_DATABASE_URL: &identity-db "postgres://identity:${IDENTITY_DB_PASSWORD:?set IDENTITY_DB_PASSWORD in .env (see .env.example)}@postgres:5432/${POSTGRES_DB:-area}?sslmode=disable"
     env_file:
       - path: ./server/cmd/identity/.env
         required: false
-    healthcheck:
-      test: ["CMD", "/service", "-healthcheck"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 5s
+    healthcheck: *grpc-healthcheck
+    depends_on:
+      identity-migrate:
+        condition: service_completed_successfully
+
+  identity-migrate:
+    <<: *migrate
+    build: *identity-build
+    environment:
+      IDENTITY_DATABASE_URL: *identity-db
+
+  connector:
+    <<: *go-service
+    build: &connector-build
+      context: ./server
+      args:
+        SERVICE: connector
+    environment:
+      <<: *otel-env
+      CONNECTOR_DATABASE_URL: &connector-db "postgres://connector:${CONNECTOR_DB_PASSWORD:?set CONNECTOR_DB_PASSWORD in .env (see .env.example)}@postgres:5432/${POSTGRES_DB:-area}?sslmode=disable"
+    env_file:
+      - path: ./server/cmd/connector/.env
+        required: false
+    healthcheck: *grpc-healthcheck
+    depends_on:
+      connector-migrate:
+        condition: service_completed_successfully
+
+  connector-migrate:
+    <<: *migrate
+    build: *connector-build
+    environment:
+      CONNECTOR_DATABASE_URL: *connector-db
+
+  workflow:
+    <<: *go-service
+    build: &workflow-build
+      context: ./server
+      args:
+        SERVICE: workflow
+    environment:
+      <<: *otel-env
+      WORKFLOW_DATABASE_URL: &workflow-db "postgres://workflow:${WORKFLOW_DB_PASSWORD:?set WORKFLOW_DB_PASSWORD in .env (see .env.example)}@postgres:5432/${POSTGRES_DB:-area}?sslmode=disable"
+    env_file:
+      - path: ./server/cmd/workflow/.env
+        required: false
+    healthcheck: *grpc-healthcheck
+    depends_on:
+      workflow-migrate:
+        condition: service_completed_successfully
+
+  workflow-migrate:
+    <<: *migrate
+    build: *workflow-build
+    environment:
+      WORKFLOW_DATABASE_URL: *workflow-db
+
+  engine-api:
+    <<: *go-service
+    build: &engine-build
+      context: ./server
+      args:
+        SERVICE: engine
+    command: ["api"]
+    environment:
+      <<: *otel-env
+      ENGINE_DATABASE_URL: &engine-db "postgres://engine:${ENGINE_DB_PASSWORD:?set ENGINE_DB_PASSWORD in .env (see .env.example)}@postgres:5432/${POSTGRES_DB:-area}?sslmode=disable"
+    env_file:
+      - path: ./server/cmd/engine/.env
+        required: false
+    healthcheck: *grpc-healthcheck
+    depends_on:
+      engine-migrate:
+        condition: service_completed_successfully
+
+  engine-migrate:
+    <<: *migrate
+    build: *engine-build
+    environment:
+      ENGINE_DATABASE_URL: *engine-db
+
+  engine-scheduler:
+    <<: *go-service
+    build: *engine-build
+    command: ["scheduler"]
+    environment:
+      <<: *otel-env
+      ENGINE_DATABASE_URL: *engine-db
+    env_file:
+      - path: ./server/cmd/engine/.env
+        required: false
+    healthcheck: *grpc-healthcheck
+    depends_on:
+      engine-migrate:
+        condition: service_completed_successfully
+
+  engine-worker:
+    <<: *go-service
+    build: *engine-build
+    command: ["worker"]
+    environment:
+      <<: *otel-env
+      ENGINE_DATABASE_URL: *engine-db
+    env_file:
+      - path: ./server/cmd/engine/.env
+        required: false
+    healthcheck: *grpc-healthcheck
+    depends_on:
+      engine-migrate:
+        condition: service_completed_successfully
 
   postgres:
     image: postgres:18-alpine
@@ -93,6 +217,38 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+
+  # Creates the role and the schema of each service before any migration runs.
+  db-init:
+    image: postgres:18-alpine
+    restart: "no"
+    entrypoint: ["/bin/sh", "/db-init.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-area}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env (voir .env.example)}
+      PGDATABASE: ${POSTGRES_DB:-area}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:?set IDENTITY_DB_PASSWORD in .env (see .env.example)}
+      CONNECTOR_DB_PASSWORD: ${CONNECTOR_DB_PASSWORD:?set CONNECTOR_DB_PASSWORD in .env (see .env.example)}
+      WORKFLOW_DB_PASSWORD: ${WORKFLOW_DB_PASSWORD:?set WORKFLOW_DB_PASSWORD in .env (see .env.example)}
+      ENGINE_DB_PASSWORD: ${ENGINE_DB_PASSWORD:?set ENGINE_DB_PASSWORD in .env (see .env.example)}
+    volumes:
+      - ./deploy/compose/db-init.sh:/db-init.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Development SMTP server: nothing leaves the machine, every message is shown in its web page.
+  mailpit:
+    image: axllent/mailpit:v1.35.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
 
   redis:
     image: redis:8-alpine

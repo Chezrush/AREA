@@ -39,7 +39,7 @@ Le produit se compose de trois parties :
 ## Installation et lancement
 
 ```bash
-cp .env.example .env          # variables de Compose (ports, PostgreSQL...)
+cp .env.example .env          # Compose variables (ports, PostgreSQL, one password per service)
 docker compose up --build     # ou : docker compose watch, qui reconstruit un service quand son code change
 ```
 
@@ -57,6 +57,7 @@ docker compose --profile observability up --build
 | Client web | _à venir_ |
 | APK Android installable | _à venir_ |
 | Tableau de bord Traefik | http://localhost:8081 |
+| Mailpit (development mail) | http://localhost:8025 |
 | Grafana (profil `observability`, admin / admin) | http://localhost:3000 |
 | GlitchTip (profil `observability`) | http://localhost:8000 |
 
