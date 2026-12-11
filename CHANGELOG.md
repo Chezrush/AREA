@@ -8,8 +8,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- Code contract v1.1.0 in English (`doc/CODE_CONTRACT.md`) and French (`doc/CODE_CONTRACT.fr.md`), plus a `CONVENTIONS.md` per zone.
+- `.github/CODEOWNERS`: every path has at least two owners, so no author is the only person able to approve their own pull request.
+- ADR 0010 (work queue: River on PostgreSQL, behind `internal/platform/queue`), which replaces Asynq on Redis.
 - **Socle du serveur** (ADR 0011, 0012, 0013, au statut Proposé) : module Go `server/` avec une **gateway HTTP** (net/http, `GET /health` qui agrège la santé des services internes en gRPC, `GET /openapi.yaml`, documentation **Scalar** sur `GET /docs`) et un premier microservice gRPC **identity** (service de santé standard). Contrat OpenAPI écrit d'abord, code généré par oapi-codegen, test de conformité, erreurs RFC 9457, `X-Request-ID` propagé jusqu'aux services. Un `.env.example` par service.
-- **Docker Compose** (`compose.yaml`) : Traefik (point d'entrée unique, `/api` → gateway), gateway, identity, PostgreSQL 18, Redis (file Asynq à venir) ; profil `observability` avec Grafana LGTM (OpenTelemetry → Prometheus, Loki, Tempo) et GlitchTip ; `docker compose watch` pour le développement.
+- **Docker Compose** (`compose.yaml`) : Traefik (point d'entrée unique, `/api` → gateway), gateway, identity, PostgreSQL 18, Redis ; profil `observability` avec Grafana LGTM (OpenTelemetry → Prometheus, Loki, Tempo) et GlitchTip ; `docker compose watch` pour le développement.
 - **CI du serveur** (`.github/workflows/server.yml`) : golangci-lint, `go test -race` avec le test de contrat, vérification du code généré, govulncheck, construction des images.
 - **Suivi des tickets en epics → user stories → tâches** : taxonomie commune (labels `type:epic`, `type:story`, `catalogue:*`, `bloqué`, échéances des milestones, champs du Project), modèle d'issue `epic.yml`, modèle `fonctionnalite.yml` converti en user story, skill `tickets` (instantané local de l'état des tickets, propositions de changement de statut, création d'epics) et confirmation obligatoire de chaque commande `gh` qui écrit.
 - **Jalon Plan** (`doc/plan/README.md`, point d'entrée) : sélection des features décidée par le groupe (18 points, D ≥ 8 : SEC-AUTH, SEC-GDPR, ENG-ASYNC, ENG-RETRY, AI-PROMPT, AI-REVIEW, SYS-K8S, SYS-OBS) avec responsables et fiches (`doc/plan/selection-features.md`, `doc/plan/features/`), fournisseurs retenus (Google, Discord, Spotify, GitHub, Twitch, Microsoft), une question d'architecture par membre, 14 scénarios d'attributs qualité et 6 scénarios de compromis, méthode et outils (Kanban), découpage du projet en tâches jusqu'au 17/01/2027 (`doc/plan/taches.md`, `taches.csv`).
@@ -27,6 +30,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Modifié
 
+- ADR 0011 is partially superseded by ADR 0010 (work queue only); the rest of the ADR stands.
+- Asynq mentions removed from `.env.example` and `compose.yaml`: Redis holds caches and rate-limit counters only (ADR 0010).
 - **ADR 0005 accepté** (#29) : client web React + Vite en SPA, décidé par le groupe le 2026-12-08 ; Next.js écarté pour ce projet, raisons dans l'ADR et dans le scénario de compromis TC-06.
 - Suivi : le GitHub Project de référence est **Area Main** (n° 19, `Chezrush`) dans `CLAUDE.md`, `CONTRIBUTING.md`, la méthode et les skills `/issue` et `verif-jalon` ; la skill `/issue` reprend les champs du Project (statut, priorité, taille, estimation, dates), les labels `type:epic` et `type:story` et le rattachement en sous-issues (#29).
 - Langues : code, messages de commit et pull requests en anglais, documentation et issues en français (`CLAUDE.md`).

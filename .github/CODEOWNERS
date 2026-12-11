@@ -1,0 +1,36 @@
+# Every path has at least two owners, so that no author is the only person able to approve their own
+# pull request. Any ONE owner of the matching rule is enough to satisfy "Require review from Code
+# Owners". Last matching rule wins. Owners need write access to the repository.
+
+*                                   @Chezrush @R0GW1N
+
+# Server
+/server/                            @Chezrush @R0GW1N
+/server/cmd/engine/                 @R0GW1N @Chezrush
+/server/internal/engine/            @R0GW1N @Chezrush
+/server/internal/platform/queue/    @R0GW1N @Chezrush
+/server/cmd/identity/               @Chezrush @gigabyteZ390
+/server/internal/identity/          @Chezrush @gigabyteZ390
+/server/proto/                      @Chezrush @R0GW1N
+/server/api/openapi.yaml            @Chezrush @R0GW1N @gigabyteZ390 @gabdao
+
+# Clients
+/web/                               @gigabyteZ390 @gabdao
+/mobile/                            @gabdao @gigabyteZ390
+/packages/api-client/               @gigabyteZ390 @gabdao
+/biome.json                         @gigabyteZ390 @gabdao @Chezrush
+/package.json                       @gigabyteZ390 @gabdao @Chezrush
+/pnpm-workspace.yaml                @gigabyteZ390 @gabdao @Chezrush
+/pnpm-lock.yaml                     @gigabyteZ390 @gabdao @Chezrush
+
+# Infrastructure
+/deploy/                            @Chezrush @R0GW1N
+/compose.yaml                       @Chezrush @R0GW1N
+/compose.prod.yaml                  @Chezrush @R0GW1N
+/.github/                           @Chezrush @R0GW1N
+
+# Documentation and contract
+/doc/                               @R0GW1N @Chezrush
+/doc/CODE_CONTRACT.md               @Chezrush @R0GW1N @gigabyteZ390 @gabdao
+/doc/CODE_CONTRACT.fr.md            @Chezrush @R0GW1N @gigabyteZ390 @gabdao
+/.github/CODEOWNERS                 @Chezrush @R0GW1N @gigabyteZ390 @gabdao

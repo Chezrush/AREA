@@ -1,11 +1,11 @@
 # ADR 0011 : Architecture du serveur, gateway HTTP et microservices gRPC
 
-- **Statut** : Proposé, à valider par le groupe
+- **Statut** : Proposé ; partiellement remplacé par l'ADR 0010 (file de tâches)
 - **Date** : 2026-12-05
 - **Décideurs** : val (Chezrush), à confirmer en séance avec raph, gab et jerem
 - **Jalon** : MVP
 - **Remplace** : —
-- **Remplacé par** : —
+- **Remplacé par** : [ADR 0010](0010-work-queue-river.md), partially (work queue only)
 
 ## Contexte
 
@@ -51,11 +51,8 @@ Choix associés :
   sur les schémas des autres : aucune jointure entre services. Accès par **sqlc + pgx** (SQL écrit à la
   main, vérifié contre le schéma à la génération), migrations versionnées **goose** embarquées dans
   chaque service.
-- **File de tâches** : **Asynq sur Redis**, choisi par val pour sa proximité avec BullMQ (retries avec
-  backoff, tâches planifiées, tâches uniques, file des échecs). Redis est déjà dans Compose ; le code
-  Asynq arrivera avec `engine`. gab, qui porte ENG-ASYNC, doit confirmer ou contester ce choix dans
-  l'ADR 0010 avec son spike. River (file sur PostgreSQL, enqueue transactionnel) est l'alternative à
-  mesurer.
+- **File de tâches** : see [ADR 0010](0010-work-queue-river.md) (River on PostgreSQL), which replaces the
+  initial choice of Asynq on Redis. Redis keeps only caches and rate-limit counters.
 - **Confiance entre services** : réseau Compose privé, seul Traefik est exposé. La gateway transmettra
   l'identité de l'utilisateur aux services dans un **jeton interne signé et court** (métadonnées gRPC) :
   un service n'accepte jamais un `user_id` non signé. Le chiffrement mutuel (mTLS) viendra du service
@@ -87,7 +84,7 @@ Choix associés :
 
 ## Suivi
 
-- Écrire l'ADR 0010 (gab) : confirmer Asynq ou le remplacer, avec mesure.
+- Done: ADR 0010, River replaces Asynq as the work queue.
 - Premier contrat `.proto` d'`identity` (T026, raph), puis jeton interne signé dans la gateway.
 - Révision de cet ADR si le coût des appels internes se révèle trop élevé pour le MVP : un retour à un
   monolithe modulaire pour `workflow` et `engine` serait alors documenté dans un nouvel ADR.

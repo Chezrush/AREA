@@ -1,0 +1,49 @@
+# Server conventions
+
+Complements `doc/CODE_CONTRACT.md` (§ 1, 6 to 9, 13 to 19). If they disagree, the contract wins.
+
+## Commands
+
+| Command | Effect |
+|---|---|
+| `make dev` | starts the Compose stack from `compose.yaml` at the repository root (PostgreSQL, Redis, Traefik, Mailpit, all services) |
+| `make gen` | runs `buf generate`, `sqlc generate` and `oapi-codegen` |
+| `make check` | lint (golangci-lint), `go test -race ./...`, generated-code check |
+| `make migrate SERVICE=identity` | applies that service's migrations |
+| `make migration SERVICE=identity NAME=add_sessions` | creates a timestamped goose migration (up + down) |
+
+The root `Makefile` delegates the server targets to `server/Makefile`. That file runs the tools through Docker by default (no local Go needed); add `LOCAL=1` to use local tools.
+
+## Where things go
+
+| You are adding… | Location |
+|---|---|
+| a public HTTP endpoint | `api/openapi.yaml` → `make gen` → handler in `internal/gateway/httpapi/` → conformance test |
+| a gRPC method | `proto/<service>/v1/*.proto` → `make gen` → server in `internal/<service>/grpcapi/` |
+| SQL | `internal/<service>/store/queries/*.sql` → `make gen` (sqlc) |
+| a migration | `internal/<service>/store/migrations/` (timestamped, up + down) |
+| shared code | `internal/platform/<package>/`, only if two or more services need it |
+| an environment variable | `config.go` of the service + `server/cmd/<service>/.env.example` (root `.env.example` for Compose and shared variables), prefixed with the service name (contract § 15) |
+| a provider | `internal/connector/providers/<name>/` + one line in `providers/all.go` (contract § 19) |
+| a queue job | handler in `internal/engine/jobs/`, enqueued through `platform/queue` only |
+
+## Service skeleton
+
+```
+internal/<service>/
+  app/        use cases (business logic, no transport, no SQL)
+  grpcapi/    gRPC server: decode → call app → map errors
+  store/      sqlc queries, migrations, repository implementations
+  config.go   env struct (caarlos0/env), validated at startup
+cmd/<service>/main.go   wiring by hand: config → logger/OTel → DB → store → app → grpcapi → serve
+```
+
+`app/` depends on interfaces it declares; `store/` and `grpcapi/` implement or call them.
+
+## Pitfalls
+
+- Use `platform/clock`, `platform/egress` and `platform/crypto`, never their standard-library equivalents directly.
+- Every gRPC client call carries a deadline from the context.
+- A handler that enqueues work does it **in the same transaction** as its data write, through `platform/queue`.
+- Map domain errors with `apperr`; never return a raw `err.Error()` to a client.
+- Every exported identifier and every package has a doc comment; inside a function, a comment gives a non-obvious reason, never a paraphrase of the code (contract §§ 4 and 6).
