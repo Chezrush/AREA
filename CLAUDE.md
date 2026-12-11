@@ -65,6 +65,7 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 - Lockfiles commités, `.gitignore` à jour, pas de code mort ni de fichier orphelin.
 - La CI (lint, tests, build) tourne sur chaque contribution. Ne jamais désactiver un test, ajouter un `skip` ou couper une règle de lint pour la faire passer : corriger la cause, ou le signaler.
 - Changement notable → entrée dans `CHANGELOG.md`. Versions taguées en semver à chaque jalon.
+- **Taille des PR** : jamais plus de **1 000 lignes modifiées**, sans compter les tests ni la documentation (ni le code généré et les lockfiles) : au-delà, la PR est illisible et se découpe **avant** relecture. La cible reste 400 lignes (`doc/CODE_CONTRACT.md` § 5).
 - Les pull requests ne se fusionnent qu'en **squash and merge** : pas de merge commit, pas de rebase merge. Le titre de la PR devient le message du commit sur `main`, donc il suit Conventional Commits.
 - Le travail est réparti équitablement : chaque membre doit pouvoir défendre une décision d'architecture à laquelle il a contribué.
 
