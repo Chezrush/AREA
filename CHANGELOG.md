@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- Shared template parser and renderer for trigger and node references, with deterministic syntax and missing-value errors.
 - Architecture overview (`doc/architecture/`, English with a French translation): services, run life cycle, failure semantics and persistence model, built and planned parts told apart.
 - ADR 0014: final technology stack.
 - Monorepo layout: root `Makefile` (`dev`, `check`, `test`, `gen`), pinned tool versions (`.mise.toml`), `.editorconfig` and the pnpm workspace.
