@@ -1,0 +1,17 @@
+{
+  "layout": {
+    "brand": { "text": "AREA" },
+    "pageTitle": { "format": "{{page}} · AREA" },
+    "nav": { "label": "Navigation principale" },
+    "language": { "label": "Langue", "nativeName": "Français" }
+  },
+  "home": {
+    "heading": { "text": "Accueil" },
+    "intro": { "text": "Automatisez vos services : une action déclenche des réactions." }
+  },
+  "notFound": {
+    "heading": { "text": "Page introuvable" },
+    "message": { "text": "Cette adresse ne correspond à aucune page." },
+    "homeLink": { "text": "Retour à l'accueil" }
+  }
+}

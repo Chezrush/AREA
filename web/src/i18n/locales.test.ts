@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import en from './en.json';
 import fr from './fr.json';
 
-// Lists every key as a dotted path, e.g. "home.title".
+// Lists every key as a dotted path, e.g. "home.heading.text".
 function keysOf(node: unknown, prefix = ''): string[] {
   if (typeof node !== 'object' || node === null) return [prefix];
   return Object.entries(node).flatMap(([key, value]) =>

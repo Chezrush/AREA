@@ -1,8 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation } from 'react-router';
-import { LanguageSelect } from './LanguageSelect';
+import { LanguageSelect } from '@/components/LanguageSelect';
 
+/**
+ * Page frame shared by every route: header with the main navigation and the language picker, then
+ * the current page in `<main>`.
+ */
 export function Layout() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
@@ -22,8 +26,8 @@ export function Layout() {
   return (
     <>
       <header>
-        <nav aria-label={t('nav.label')}>
-          <Link to="/">{t('app.title')}</Link>
+        <nav aria-label={t('layout.nav.label')}>
+          <Link to="/">{t('layout.brand.text')}</Link>
         </nav>
         <LanguageSelect />
       </header>
