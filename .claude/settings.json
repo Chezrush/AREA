@@ -12,11 +12,7 @@
       "Read(./**/.env.production)",
       "Edit(./**/.env.production)",
       "Read(./**/*.keystore)",
-      "Read(./**/*.jks)",
-      "Bash(git commit)",
-      "Bash(git commit:*)",
-      "Bash(git push)",
-      "Bash(git push:*)"
+      "Read(./**/*.jks)"
     ],
     "allow": [
       "Bash(git status:*)",

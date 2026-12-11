@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- Project tooling to run a sprint, create tickets and prepare pull requests, with a script that checks a branch before the pull request is opened.
 - Code contract v1.1.0 in English (`doc/CODE_CONTRACT.md`) and French (`doc/CODE_CONTRACT.fr.md`), plus a `CONVENTIONS.md` per zone.
 - `.github/CODEOWNERS`: every path has at least two owners, so no author is the only person able to approve their own pull request.
 - ADR 0010 (work queue: River on PostgreSQL, behind `internal/platform/queue`), which replaces Asynq on Redis.
@@ -30,6 +31,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Modifié
 
+- Working rules: single-line Conventional Commits, squash and merge only, English for everything new, board checked before starting a task.
+- `git commit` and `git push` stay blocked by default for automated tools, now through the git guard hook, with a per-machine opt-in that asks for confirmation.
 - ADR 0011 is partially superseded by ADR 0010 (work queue only); the rest of the ADR stands.
 - Asynq mentions removed from `.env.example` and `compose.yaml`: Redis holds caches and rate-limit counters only (ADR 0010).
 - **ADR 0005 accepté** (#29) : client web React + Vite en SPA, décidé par le groupe le 2026-12-08 ; Next.js écarté pour ce projet, raisons dans l'ADR et dans le scénario de compromis TC-06.
