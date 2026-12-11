@@ -1,16 +1,24 @@
-# CI du client web : lint, tests, build, vulnérabilités, image Docker.
-# Chaque job est un check qui doit être vert avant le merge d'une PR.
+# Web client CI: lint, tests, build, vulnerabilities, Docker image.
+# Each job is a check that must be green before a pull request is merged.
 name: web
 
 on:
   pull_request:
     paths:
       - "web/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".dockerignore"
       - ".github/workflows/web.yml"
   push:
     branches: [main]
     paths:
       - "web/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".dockerignore"
       - ".github/workflows/web.yml"
 
 permissions:
@@ -20,43 +28,39 @@ concurrency:
   group: web-${{ github.ref }}
   cancel-in-progress: true
 
-defaults:
-  run:
-    working-directory: web
-
 jobs:
   check:
-    name: Lint, tests et build
+    name: Lint, tests and build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # pnpm version read from packageManager in the root package.json.
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      # Échoue si package.json et package-lock.json ne correspondent plus.
-      - run: npm ci
-      - run: npm run lint
-      - run: npm test
-      # Le build commence par tsc -b : il vérifie aussi les types.
-      - run: npm run build
+          node-version: 26
+          cache: pnpm
+      # Fails when package.json and pnpm-lock.yaml no longer match.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter web check
+      - run: pnpm --filter web build
 
   audit:
-    name: Vulnérabilités (npm audit)
+    name: Vulnerabilities (pnpm audit)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
-      # Dépendances livrées au navigateur seulement ; échoue à partir du niveau « high ».
-      - run: npm audit --omit=dev --audit-level=high
+          node-version: 26
+      # Dependencies shipped to the browser only; fails from the "high" level.
+      - run: pnpm audit --prod --audit-level high
 
   image:
-    name: Image Docker
+    name: Docker image
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Construire l'image web
-        run: docker build -t area-web:ci .
+      - name: Build the web image
+        run: docker build -f web/Dockerfile -t area-web:ci .
