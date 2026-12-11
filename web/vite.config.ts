@@ -17,6 +17,8 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
+      // Vitest empties CSS files by default; the contrast test reads the real tokens.
+      css: { include: [/styles\/tokens\.css/] },
     },
   };
 });

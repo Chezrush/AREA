@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation } from 'react-router';
 import { LanguageSelect } from '@/components/LanguageSelect';
+import styles from '@/components/Layout.module.css';
 
 /**
  * Page frame shared by every route: header with the main navigation and the language picker, then
@@ -25,13 +26,15 @@ export function Layout() {
 
   return (
     <>
-      <header>
+      <header className={styles.header}>
         <nav aria-label={t('layout.nav.label')}>
-          <Link to="/">{t('layout.brand.text')}</Link>
+          <Link to="/" className={styles.brand}>
+            {t('layout.brand.text')}
+          </Link>
         </nav>
         <LanguageSelect />
       </header>
-      <main ref={mainRef}>
+      <main ref={mainRef} className={styles.main}>
         <Outlet />
       </main>
     </>

@@ -56,7 +56,8 @@
     },
     {
       "includes": [
-        "web/vite.config.ts"
+        "web/vite.config.ts",
+        "web/src/**/*.module.d.css.ts"
       ],
       "linter": {
         "rules": {

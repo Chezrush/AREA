@@ -8,6 +8,7 @@ import {
   SelectValue,
 } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import styles from '@/components/LanguageSelect.module.css';
 import { type Language, SUPPORTED_LANGUAGES } from '@/i18n/i18n';
 
 /**
@@ -23,20 +24,26 @@ export function LanguageSelect() {
 
   return (
     <Select
+      className={styles.select}
       value={i18n.resolvedLanguage ?? null}
       onChange={(language) => {
         if (typeof language === 'string') void i18n.changeLanguage(language);
       }}
     >
       <Label>{t('layout.language.label')}</Label>
-      <Button>
+      <Button className={styles.trigger}>
         <SelectValue />
         <span aria-hidden="true">▾</span>
       </Button>
-      <Popover>
-        <ListBox items={options}>
+      <Popover className={styles.popover}>
+        <ListBox items={options} className={styles.list}>
           {(option) => (
-            <ListBoxItem id={option.id} lang={option.id} textValue={option.name}>
+            <ListBoxItem
+              className={styles.option}
+              id={option.id}
+              lang={option.id}
+              textValue={option.name}
+            >
               {option.name}
             </ListBoxItem>
           )}
