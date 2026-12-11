@@ -97,7 +97,8 @@ services:
   redis:
     image: redis:8-alpine
     restart: unless-stopped
-    # AOF : les tâches en file survivent à un redémarrage de Redis.
+    # Redis holds caches and rate-limit counters only (ADR 0010); the work queue lives in PostgreSQL.
+    # AOF is therefore not required. It is kept so that counters survive a Redis restart.
     command: ["redis-server", "--appendonly", "yes"]
     ports:
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
