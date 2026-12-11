@@ -1,0 +1,121 @@
+# Shared UI guide: web and mobile
+
+- **Status**: Proposed, to be reviewed by the owners of both clients
+- **Date**: 2026-12-11
+- **Scope**: the web client (`web/`) and the Android client (`mobile/`)
+
+Each statement is marked **Built** (in the repository, can be shown) or **Planned** (decided, not yet
+written). The code contract (`doc/CODE_CONTRACT.md`) wins over this guide if they disagree.
+
+## 1. What is shared, what is not
+
+Both clients must look and behave like one product, but React DOM and React Native do not render the
+same elements. So the clients share everything except the rendering code.
+
+| Shared between web and mobile | Written once per platform |
+|---|---|
+| Design tokens: same names, same values (section 2) | Visible components (`<button>` on web, `<Pressable>` on Android) |
+| Translation keys and texts (section 5) | Layout and navigation (React Router on web, Expo Router on mobile) |
+| API client and types (`packages/api-client`, CTR-6) | Platform accessibility APIs (ARIA on web, `accessibilityLabel` on Android) |
+| Component names, props and behaviour (section 3) | Styling technique (CSS Modules on web, `StyleSheet` on mobile) |
+
+Why not shared components (React Native Web, Tamagui): they would tie the web client to React Native
+and drop React Aria Components, which the contract requires on the web (§ 11).
+
+## 2. Design tokens
+
+**Built** on the web: `web/src/styles/tokens.css`, checked by `web/src/styles/tokens.test.ts`.
+**Planned** on mobile: the same values in a typed object (proposed path `mobile/src/theme/tokens.ts`),
+names in camelCase.
+
+Names describe a **role**, never a colour, so a value can change without renaming anything.
+
+### Colours
+
+Palette: <https://coolors.co/fafafa-e3f2fd-db5461-686963-8aa29e>, plus two darker shades (`#C24A56`,
+`#667774`) that reach the text contrast.
+
+| Web (CSS variable) | Mobile | Value | Role |
+|---|---|---|---|
+| `--color-background` | `colorBackground` | `#FAFAFA` | Page background |
+| `--color-surface` | `colorSurface` | `#E3F2FD` | Header, cards, hovered or focused rows |
+| `--color-text` | `colorText` | `#686963` | Body text, on any background |
+| `--color-text-muted` | `colorTextMuted` | `#667774` | Secondary text on background; borders |
+| `--color-primary` | `colorPrimary` | `#C24A56` | Links and primary buttons |
+| `--color-on-primary` | `colorOnPrimary` | `#FFFFFF` | Text on a primary button |
+| `--color-accent` | `colorAccent` | `#DB5461` | Focus ring and borders only, never text |
+| `--color-decorative` | `colorDecorative` | `#8AA29E` | Decoration only, never information |
+
+### Which colour on which background
+
+Measured with the WCAG 2.2 formula; `tokens.test.ts` fails if a value change breaks a required pair.
+
+| Foreground | On | Ratio | Allowed for |
+|---|---|---|---|
+| text | background | 5.31:1 | text |
+| text | surface | 4.85:1 | text |
+| text-muted | background | 4.52:1 | text |
+| text-muted | surface | 4.13:1 | borders only (below 4.5:1) |
+| primary | background | 4.56:1 | text |
+| primary | surface | 4.17:1 | borders only (below 4.5:1) |
+| on-primary | primary | 4.76:1 | text |
+| accent | background | 3.69:1 | focus ring, borders (at least 3:1) |
+| accent | surface | 3.37:1 | focus ring, borders (at least 3:1) |
+| decorative | background | 2.60:1 | nothing that carries information |
+
+### Other tokens
+
+| Web | Mobile | Value | Use |
+|---|---|---|---|
+| `--font-size-sm` … `--font-size-xl` | `fontSizeSm` … `fontSizeXl` | 0.875, 1, 1.25, 1.75 rem (14, 16, 20, 28) | Text sizes |
+| `--line-height` | `lineHeight` | 1.5 | Body text |
+| `--space-1` … `--space-8` | `space1` … `space8` | 0.25 to 2 rem (4 to 32) | Margins and padding |
+| `--radius-sm`, `--radius-md` | `radiusSm`, `radiusMd` | 0.25, 0.5 rem (4, 8) | Corners |
+| `--target-min` | `targetMin` | 2.75 rem (44 px) on web; **48 dp** on Android | Smallest touch or click target |
+
+On the web, sizes are in `rem` so text follows the browser setting. On mobile the numbers are
+density-independent pixels, and text sizes must scale with the system font size (`allowFontScaling`
+stays on).
+
+## 3. Components
+
+A component has the **same name, props and behaviour** on both clients; only its rendering differs. Each
+entry below says where it is built.
+
+| Component | Props | Behaviour | Web | Mobile |
+|---|---|---|---|---|
+| `Layout` | none (wraps the current screen) | Header with the product name and the language picker. On web, focus moves to the new page's `h1` after each navigation | **Built**: `web/src/components/Layout.tsx` | **Planned** |
+| `LanguageSelect` | none | Lists EN and FR, each named in itself (`English`, `Français`); the selected one has a check mark; the choice is saved and applied at once | **Built**: `web/src/components/LanguageSelect.tsx` (React Aria `Select`) | **Planned** |
+
+To add a component, add a row here in the same pull request, with its props and the states it shows
+(focused, disabled, error, loading, selected).
+
+## 4. Accessibility rules (WCAG AA)
+
+Both clients:
+
+- **Never colour alone**: a state also shows as text, an icon or a mark (the check mark of
+  `LanguageSelect`).
+- **Visible focus**: web uses `--color-accent` as a 3 px ring with `:focus-visible`; Android keeps a
+  visible focus state for keyboard and switch access.
+- **Targets**: at least 44 px on web, 48 dp on Android.
+- **Labels**: every control has a visible label or an accessible name (`aria-label` on web,
+  `accessibilityLabel` on Android); a decorative icon is hidden from assistive technologies.
+- **Text size**: web in `rem`, Android follows the system font size; layouts reflow at 200 % text.
+- **Motion**: none today. Any future animation is written inside
+  `@media (prefers-reduced-motion: no-preference)` on web and checks `AccessibilityInfo.isReduceMotionEnabled()`
+  on Android.
+
+## 5. Translations
+
+- **Same keys** on both clients, in `en.json` and `fr.json` (`web/src/i18n/`, `mobile/src/i18n/`).
+- Keys follow `screen.element.state`: `home.heading.text`, `layout.language.label`.
+- Language: the saved choice, then the device or browser language, then **English**.
+- No visible text outside the translation files. On web, Biome rejects text written in JSX
+  (`web/biome/no-untranslated-text.grit`). The rule is meant to run on mobile too, where `<Text>` is JSX, but this is not tested yet.
+
+## 6. Changing a token
+
+1. Change the value in `web/src/styles/tokens.css` and in the mobile tokens, in the same pull request.
+2. Run `pnpm --filter web test`: the contrast test fails if a required pair drops below its minimum.
+3. Update the tables of section 2.
