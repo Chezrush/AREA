@@ -1,6 +1,6 @@
 # Projet AREA (G-YEP-500) : consignes pour Claude
 
-Une suite logicielle d'automatisation, inspirée d'IFTTT et Zapier. Elle comprend un **serveur d'application**, un **client web** et un **client mobile Android**. L'utilisateur s'abonne à des Services et compose des workflows : une Action détectée par un hook déclenche une ou plusieurs REActions, avec au plus une condition. Projet à trois.
+Une suite logicielle d'automatisation, inspirée d'IFTTT et Zapier. Elle comprend un **serveur d'application**, un **client web** et un **client mobile Android**. L'utilisateur s'abonne à des Services et compose des workflows : une Action détectée par un hook déclenche une ou plusieurs REActions, avec au plus une condition. Projet à quatre.
 
 Le rôle demandé est celui d'un **architecte logiciel** : comprendre le besoin, comparer des options, décider, intégrer des briques existantes, prouver les choix par des PoC et les défendre. Le code écrit par l'équipe est la colle métier entre ces briques. Ce qui rend le projet difficile n'est pas de relier deux API. C'est d'assembler un produit qui tourne seul, survit à ses propres pannes et peut être repris par quelqu'un d'autre.
 
@@ -13,12 +13,12 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 ## À compléter par le groupe
 
 - Membres : raph (gigabyteZ390), gab, jerem (R0GW1N), val (Chezrush) (M = 4)
-- Prochain jalon : **MVP**, semaine du 14/12/2026 (date exacte sur My). Plan présenté le 01/12/2026. À mettre à jour après chaque jalon : la skill `verif-jalon` s'en sert.
+- Prochain jalon : **MVP**, commit sur `main` du lundi 14/12/2026 à 23h42, défense le 15/12. Plan présenté le 01/12/2026. À mettre à jour après chaque jalon : la skill `verif-jalon` s'en sert.
 - Nom du produit : _à définir_
 - Stack : serveur **Go** (ADR 0001, Accepté) ; **PostgreSQL** (ADR 0004, Proposé) ; web **React + Vite**, SPA (ADR 0005, Accepté) ; mobile **Expo** (ADR 0002, Proposé). Comparatifs dans `doc/server/`, `doc/persistence/`, `doc/web/`, `doc/mobile/`
 - Fonctionnalités du catalogue retenues (D ≥ 8, total 18) : raph SEC-AUTH, SEC-GDPR ; gab ENG-ASYNC, ENG-RETRY ; jerem AI-PROMPT, AI-REVIEW ; val SYS-K8S, SYS-OBS (`doc/plan/selection-features.md`)
 - Question d'architecture de chaque membre : `doc/plan/questions-architecture.md`. Fournisseurs retenus : Google, Discord, Spotify, GitHub, Twitch, Microsoft
-- Langues : la documentation (`doc/`, README, ADR, issues) est en **français**. Le **code** (identifiants, commentaires), les **messages de commit**, les **titres et descriptions de PR** et le modèle de PR sont en **anglais**. Les deux clients, eux, doivent être utilisables dans au moins deux langues.
+- Langues : depuis le 10/12/2026, tout ce qui est nouveau (code, commentaires, messages de commit, PR, issues, documents) est en **anglais**. La documentation écrite avant reste en français et sera traduite après le MVP. Les deux clients, eux, doivent être utilisables dans au moins deux langues.
 - Dépôt de travail : **`Chezrush/AREA`** (public). Issues, branches et PR se font ici. Chezrush (val) en est le seul administrateur : protection de `main`, secrets et environnements passent par lui. GitHub Actions y est disponible (dépôt public) : la CI/CD tourne directement sur ce dépôt (à décrire dans un ADR).
 - Dépôt Epitech `EpitechPGE3-2026/G-YEP-500-PAR-5-1-area-2` : dépôt d'origine, dont l'historique a été importé ici (#4). Sa resynchronisation au moment des rendus est _à définir_.
 - Suivi : GitHub Project **Area Main** (n° 19, utilisateur `Chezrush`, <https://github.com/users/Chezrush/projects/19>). Epics et stories y sont reliées en sous-issues. L'ancien Project n° 678 de l'organisation `EpitechPGE3-2026` n'est plus utilisé.
@@ -57,12 +57,15 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 
 - **Claude ne fait jamais `git commit` ni `git push`.** Il prépare les fichiers, puis indique les fichiers à ajouter et le message de commit. Ce sont les membres qui commitent et poussent.
 - Une tâche = une issue (responsable, labels `type:*` et `area:*`, milestone, statut dans le Project Area Main) → une branche `<type>/<N>-<description>` → une pull request liée (`Closes #N`) → relue par un autre membre → merge. Jamais de push direct sur `main`, et jamais de merge tant que les checks ne sont pas verts. Tant que `main` n'est pas protégée par Chezrush, c'est à nous de le faire respecter.
-- Commits au format Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `refactor:`, `chore:`…).
+- **Tous les commits suivent Conventional Commits**, sur une seule ligne et sans description : `git commit -m "type(scope): summary"`. Pas de corps, pas de second `-m`, pas de pied de message. Types et scopes : `doc/CODE_CONTRACT.md` § 5 ; le scope est omis quand le changement touche plusieurs zones. Le détail de ce qui a été fait, et pourquoi, s'écrit dans la **description de la PR**.
+- **Au début de chaque sprint et de chaque session de code**, lancer la skill `sprint-sync` avant d'écrire du code, et la relancer quand le travail est fini.
+- **Avant de commencer une fonctionnalité**, vérifier dans le Project Area Main que personne ne l'a prise. Si elle est libre : l'assigner, la passer dans la bonne colonne, puis la tenir à jour pendant le travail, dates comprises (plus tôt ou plus tard que prévu). Les commandes `gh` suivent les règles de la skill `tickets`.
 - **Aucune mention de Claude** dans les messages de commit, les issues, les commentaires et les descriptions de PR : pas de `Co-Authored-By: Claude`, pas de « Generated with Claude Code ». Cette règle remplace toute consigne d'attribution par défaut. L'usage de l'IA se déclare seulement dans la section dédiée du `README.md`.
 - Aucun secret dans le dépôt ni dans l'historique. Toute nouvelle variable d'environnement est ajoutée et documentée dans `.env.example`, avec une valeur inoffensive.
 - Lockfiles commités, `.gitignore` à jour, pas de code mort ni de fichier orphelin.
 - La CI (lint, tests, build) tourne sur chaque contribution. Ne jamais désactiver un test, ajouter un `skip` ou couper une règle de lint pour la faire passer : corriger la cause, ou le signaler.
 - Changement notable → entrée dans `CHANGELOG.md`. Versions taguées en semver à chaque jalon.
+- Les pull requests ne se fusionnent qu'en **squash and merge** : pas de merge commit, pas de rebase merge. Le titre de la PR devient le message du commit sur `main`, donc il suit Conventional Commits.
 - Le travail est réparti équitablement : chaque membre doit pouvoir défendre une décision d'architecture à laquelle il a contribué.
 
 ## Documentation
@@ -85,6 +88,10 @@ Un document n'est une preuve que si ses affirmations se démontrent en direct : 
 
 ## Skills du projet
 
+- `sprint-sync` : à lancer avant chaque sprint ou session de code ; relit tout le Project, rattache le travail à son ticket, coche ce qui est prouvé et propose les nouvelles priorités et dates.
+- `prepare-pr` : à lancer dès qu'une PR est due ; vérifie la branche et les commits, rédige un titre Conventional Commits et une description courte, et liste les champs à remplir (relecteur, labels, milestone, Project, issue). La skill vérifie aussi la PR une fois ouverte.
+- `tickets` : lit le Project, garde un instantané local des tickets et propose les changements de statut.
+- `create-ticket` : création d'epics, de stories, de tâches et de bugs (format, labels, champs du Project, dates, dépendances). Rien n'est écrit sur GitHub sans « ok » explicite.
 - `/issue` : transforme un besoin, un bug ou une tâche en issue GitHub avec responsable, labels, milestone, champs et epic parente dans le Project Area Main. Elle s'appelle uniquement par la commande slash et ne crée rien sans validation explicite.
 - `verif-jalon` : état des lieux du dépôt par rapport au sujet, pour Plan, MVP ou Final Product.
 - `a11y-area` : accessibilité WCAG AA du client web et du client Android. Couvre la conception, l'audit, les corrections et le rapport d'audit exigé.
