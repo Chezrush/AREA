@@ -1,9 +1,9 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
-import { Layout } from './components/Layout';
-import { HomePage } from './pages/HomePage';
-import { NotFoundPage } from './pages/NotFoundPage';
+import { Layout } from '@/components/Layout';
+import { HomePage } from '@/features/home/HomePage';
+import { NotFoundPage } from '@/features/not-found/NotFoundPage';
 
-// Exported so tests can mount the same routes in a memory router.
+/** Route tree of the web client. Exported so tests can mount it in a memory router. */
 export const routes: RouteObject[] = [
   {
     element: <Layout />,
@@ -14,4 +14,5 @@ export const routes: RouteObject[] = [
   },
 ];
 
+/** Browser router used by the application. */
 export const router = createBrowserRouter(routes);

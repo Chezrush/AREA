@@ -1,0 +1,17 @@
+{
+  "layout": {
+    "brand": { "text": "AREA" },
+    "pageTitle": { "format": "{{page}} · AREA" },
+    "nav": { "label": "Main navigation" },
+    "language": { "label": "Language", "nativeName": "English" }
+  },
+  "home": {
+    "heading": { "text": "Home" },
+    "intro": { "text": "Automate your services: one action triggers reactions." }
+  },
+  "notFound": {
+    "heading": { "text": "Page not found" },
+    "message": { "text": "This address does not match any page." },
+    "homeLink": { "text": "Back to home" }
+  }
+}

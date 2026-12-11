@@ -1,31 +1,47 @@
-import { useId } from 'react';
+import {
+  Button,
+  Label,
+  ListBox,
+  ListBoxItem,
+  Popover,
+  Select,
+  SelectValue,
+} from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import { type Language, SUPPORTED_LANGUAGES } from '../i18n';
+import { type Language, SUPPORTED_LANGUAGES } from '@/i18n/i18n';
 
-// Each language is named in itself, so a user can find theirs whatever the current language.
-const NATIVE_NAMES: Record<Language, string> = {
-  fr: 'Français',
-  en: 'English',
-};
-
+/**
+ * Language picker of the header. Each language is named in itself (`Français`, `English`), so a
+ * user can find theirs whatever the current language. The choice is saved by the i18n module.
+ */
 export function LanguageSelect() {
   const { t, i18n } = useTranslation();
-  const id = useId();
+  const options = SUPPORTED_LANGUAGES.map((language: Language) => ({
+    id: language,
+    name: i18n.getFixedT(language)('layout.language.nativeName'),
+  }));
 
   return (
-    <div>
-      <label htmlFor={id}>{t('language.label')}</label>{' '}
-      <select
-        id={id}
-        value={i18n.resolvedLanguage}
-        onChange={(e) => void i18n.changeLanguage(e.target.value)}
-      >
-        {SUPPORTED_LANGUAGES.map((lng) => (
-          <option key={lng} value={lng} lang={lng}>
-            {NATIVE_NAMES[lng]}
-          </option>
-        ))}
-      </select>
-    </div>
+    <Select
+      value={i18n.resolvedLanguage ?? null}
+      onChange={(language) => {
+        if (typeof language === 'string') void i18n.changeLanguage(language);
+      }}
+    >
+      <Label>{t('layout.language.label')}</Label>
+      <Button>
+        <SelectValue />
+        <span aria-hidden="true">▾</span>
+      </Button>
+      <Popover>
+        <ListBox items={options}>
+          {(option) => (
+            <ListBoxItem id={option.id} lang={option.id} textValue={option.name}>
+              {option.name}
+            </ListBoxItem>
+          )}
+        </ListBox>
+      </Popover>
+    </Select>
   );
 }

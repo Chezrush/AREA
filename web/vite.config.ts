@@ -10,6 +10,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    // The @/ alias is declared once, in tsconfig.json.
+    resolve: { tsconfigPaths: true },
     server: { proxy },
     preview: { proxy },
     test: {
