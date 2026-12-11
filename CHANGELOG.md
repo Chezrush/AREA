@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- River queue adapter with transactional, unique and scheduled jobs, and graceful worker shutdown with cancellation after a timeout.
 - Work queue interface (`internal/platform/queue`): enqueue inside the caller's transaction, uniqueness by job kind and arguments, delay, attempt bound and permanent failure; in-memory implementation for tests; River imports confined to the queue packages by `depguard`.
 - Compose base stack (#55): one PostgreSQL role and schema per service (`db-init`), one-shot `<service>-migrate` jobs (goose), `connector`, `workflow` and the three `engine` modes with healthchecks, Mailpit, and the `/hooks` route. `.env` needs four new `*_DB_PASSWORD` variables (see `.env.example`).
 - Shared entry point of the internal services (`internal/platform/service`): `migrate` command, `-healthcheck`, modes and graceful shutdown.
