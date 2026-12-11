@@ -78,6 +78,8 @@ leads to the end-to-end workflow come first, then the criteria of SYS-OBS and EN
 - Complete the tickets of the final product from `taches.md`, with the new architecture.
 - Re-date the open tickets from what exists on 15 December, with a review of the workload per member.
 - Decide the open points of the [architecture overview](../architecture/README.md).
+- As soon as there is time, revisit the ADRs with new spikes on the new architecture, measured as
+  Milestone 1 asks; a new ADR supersedes the old one, which stays in the repository.
 
 ## 7. How the figures were obtained
 
