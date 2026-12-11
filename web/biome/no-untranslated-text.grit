@@ -1,0 +1,14 @@
+// Visible text written in JSX must come from the translation files (code contract, section 4).
+// Flags JSX text and string or template literals used as a child, when they contain a letter:
+// whitespace and punctuation alone are allowed.
+language js
+
+or {
+  JsxText() as $text where { $text <: r"(?s).*\p{L}.*" },
+  JsxExpressionChild(expression=JsStringLiteralExpression() as $text) where {
+    $text <: r"(?s).*\p{L}.*"
+  },
+  JsxExpressionChild(expression=JsTemplateExpression() as $text) where { $text <: r"(?s).*\p{L}.*" }
+} as $node where {
+  register_diagnostic(span=$node, message="Visible text must come from the translation files: use t() from react-i18next.")
+}

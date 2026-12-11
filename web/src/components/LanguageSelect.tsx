@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { SUPPORTED_LANGUAGES, type Language } from '../i18n';
+import { type Language, SUPPORTED_LANGUAGES } from '../i18n';
 
 // Each language is named in itself, so a user can find theirs whatever the current language.
 const NATIVE_NAMES: Record<Language, string> = {
@@ -8,7 +8,7 @@ const NATIVE_NAMES: Record<Language, string> = {
   en: 'English',
 };
 
-export default function LanguageSelect() {
+export function LanguageSelect() {
   const { t, i18n } = useTranslation();
   const id = useId();
 

@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { usePageTitle } from '../hooks/usePageTitle';
 
-export default function HomePage() {
+export function HomePage() {
   const { t } = useTranslation();
   usePageTitle(t('home.title'));
 
