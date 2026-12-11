@@ -1,6 +1,7 @@
 # Routes de Traefik. Rechargées à chaud quand le fichier change.
 #
 #   /api/*  → gateway (le préfixe /api est retiré : /api/health → /health)
+#   /hooks  → gateway (incoming webhooks, path unchanged)
 #   /       → client web (à ajouter avec le client web)
 
 http:
@@ -9,6 +10,11 @@ http:
       entryPoints: [web]
       rule: PathPrefix(`/api`)
       middlewares: [strip-api]
+      service: gateway
+
+    hooks:
+      entryPoints: [web]
+      rule: PathPrefix(`/hooks`)
       service: gateway
 
   middlewares:
