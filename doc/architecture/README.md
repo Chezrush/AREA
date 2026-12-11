@@ -37,7 +37,8 @@ flowchart TB
     gateway --> redis[("Redis: caches and counters")]
 ```
 
-The diagram shows the target. Today only Traefik, `gateway`, `identity`, PostgreSQL and Redis run.
+The diagram shows the target. Today Traefik, `gateway`, PostgreSQL, Redis, Mailpit and every
+internal service run; apart from the gateway, the services only answer health checks.
 
 ## 3. Services and responsibilities
 
@@ -45,9 +46,9 @@ The diagram shows the target. Today only Traefik, `gateway`, `identity`, Postgre
 |---|---|---|---|
 | `gateway` | Only public entry point: REST API, API reference, health, later session check and signed internal token. No business logic | none | **Built**: health, API contract and reference |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: gRPC health only |
-| `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Planned** |
-| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Planned** |
-| `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Planned** |
+| `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health only |
+| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: the three modes, gRPC health only |
+| `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health only |
 | web client | Builder and management screens | none | **Planned** (not on `main`) |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Planned** |
 
@@ -62,6 +63,9 @@ another service's schema. Only `connector` talks to third parties and decrypts t
 3. `GET /api/openapi.yaml` serves the contract and `GET /api/docs` its browsable reference (Scalar).
 4. Every response carries `X-Request-ID`. Errors use `application/problem+json` (RFC 9457).
 5. A test validates real responses against the contract, so the code cannot drift from it.
+6. Traefik also sends `/hooks/*` to the gateway, path unchanged. No hook endpoint exists yet.
+7. At start-up, `db-init` creates one PostgreSQL role and schema per service, then
+   `<service> migrate` runs once with that role. No service has a table yet.
 
 ## 5. Life of a run (Planned)
 
@@ -115,7 +119,8 @@ PostgreSQL container runs today; no service creates tables yet.
 ## 8. Security boundaries
 
 - Only Traefik and the gateway are meant to be reached from outside. In development PostgreSQL, Redis
-  and the observability tools are bound to `127.0.0.1`. (**Built**)
+  Mailpit and the observability tools are bound to `127.0.0.1`. (**Built**)
+- A service role cannot read or write another service's schema. (**Built**)
 - Traefik reads its routes from a file and has no access to the Docker socket. (**Built**)
 - A service accepts a user identity only from the short-lived token signed by the gateway.
   (**Planned**)
