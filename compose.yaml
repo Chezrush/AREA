@@ -59,7 +59,7 @@ services:
       web:
         condition: service_healthy
 
-  # Client web : fichiers statiques servis par nginx, routés par Traefik sur / (ADR 0005).
+  # Web client: static files served by nginx, routed by Traefik on / (ADR 0005).
   web:
     # Context at the root: the pnpm workspace and its lockfile live there (see .dockerignore).
     build:

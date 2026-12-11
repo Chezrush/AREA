@@ -2,9 +2,9 @@
 #
 #   /api/*  → gateway (le préfixe /api est retiré : /api/health → /health)
 #   /hooks  → gateway (incoming webhooks, path unchanged)
-#   /       → client web (toute adresse hors /api et /hooks)
+#   /       → web client (any address outside /api and /hooks)
 #
-# Sans priorité explicite, Traefik essaie d'abord la règle la plus longue : /api et /hooks passent avant /.
+# Without an explicit priority, Traefik tries the longest rule first: /api and /hooks win over /.
 
 http:
   routers:
