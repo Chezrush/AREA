@@ -1,6 +1,6 @@
 # Taxonomie des tickets du projet AREA
 
-Référence unique, partagée par les skills `tickets` et `/issue`. Toute évolution (nouveau label, nouvelle milestone, nouveau champ) se décide en groupe, puis se reporte ici **et** sur GitHub dans la même PR.
+Référence unique, partagée par les skills `create-ticket`, `tickets` et `/issue`. Toute évolution (nouveau label, nouvelle milestone, nouveau champ) se décide en groupe, puis se reporte ici **et** sur GitHub dans la même PR.
 
 - Dépôt : `Chezrush/AREA` (labels, milestones, issues)
 - Project : **AREA**, `https://github.com/users/Chezrush/projects/19` → `gh project … 19 --owner Chezrush`
@@ -59,6 +59,17 @@ Règles :
 | `area:planning` | `F9D0C4` | Pilotage : comparatifs, planning, post-mortem |
 | `area:tooling` | `BFDADC` | Outillage du dépôt : modèles, conventions, Claude Code |
 
+### Service du serveur (si l'issue touche un microservice)
+
+| Label | Couleur | Périmètre |
+| --- | --- | --- |
+| `svc:gateway` | `1F6FEB` | Gateway : API publique, sessions, jeton interne |
+| `svc:identity` | `8250DF` | Comptes et sessions |
+| `svc:connector` | `BF8700` | Fournisseurs, OAuth, appels aux tiers |
+| `svc:workflow` | `1A7F37` | Versions et validation des workflows |
+| `svc:engine` | `CF222E` | Moteur : api, scheduler, worker |
+| `svc:platform` | `6E7781` | Paquets partagés (`internal/platform`) |
+
 ### Fonctionnalité du catalogue (si l'issue fait avancer un point `D`)
 
 Permet de filtrer ce qui fait avancer chaque fonctionnalité retenue (`doc/plan/selection-features.md`).
@@ -85,7 +96,7 @@ Permet de filtrer ce qui fait avancer chaque fonctionnalité retenue (`doc/plan/
 | Milestone | Échéance (`due_on`) | Attendu |
 | --- | --- | --- |
 | `Plan` | 2026-12-01 | Comparatifs avec PoC, sélection du catalogue, questions d'architecture, découpage, méthode. Passée : à fermer une fois ses issues closes |
-| `MVP` | 2026-12-15 (hypothèse : semaine du 14/12, date exacte sur My) | Produit déployable avec Docker Compose, workflow trigger + 2 réactions + 1 condition, CI, OpenAPI servie, au moins un tiers des points du catalogue avancés |
+| `MVP` | 2026-12-14 (commit pris en compte : lundi 14/12 à 23h42 ; défense le 15/12) | Produit déployable avec Docker Compose, workflow trigger + 2 réactions + 1 condition, CI, OpenAPI servie, au moins un tiers des points du catalogue avancés |
 | `Final Product` | 2027-01-17 | Produit complet, catalogue livré, README + HOWTOCONTRIBUTE, audit a11y, post-mortem, workflow à 4 réactions |
 
 Ne jamais affecter une milestone déjà passée sans le signaler.
@@ -98,8 +109,8 @@ Champs réels du Project « Area Main » (n° 19). Les identifiants se lisent av
 | --- | --- | --- | --- |
 | `Status` | Sélection | `EPIC`, `STORY`, `Backlog`, `Ready`, `In progress`, `In review`, `Done` | `EPIC` : les epics. `STORY` : les stories pas encore prêtes. Puis le flux Kanban |
 | `Priority` | Sélection | `P0`, `P1`, `P2` | P0 = sur le chemin critique du prochain jalon |
-| `Size` | Sélection | `XS`, `S`, `M`, `L`, `XL` | Dérivée de l'estimation : XS ≤ 0,25 j-p · S 0,5 · M 1 · L 1,5–2 · XL ≥ 3 (epics) |
-| `Estimate` | Nombre | j-p | Reprise de `doc/plan/taches.csv` |
+| `Size` | Sélection | `XS`, `S`, `M`, `L`, `XL` | Dérivée de l'estimation : XS ≤ 0,25 j-p · S 0,5 · M 1 · L plus de 1 et moins de 3 · XL ≥ 3 (à découper) |
+| `Estimate` | Nombre | j-p | Charge restante, en jours-personne |
 | `Start date` | Date | — | Début prévu (vue Roadmap) |
 | `Target date` | Date | — | Fin prévue (vue Roadmap) |
 | `Parent issue`, `Sub-issues progress` | Natifs | — | Lien epic ↔ story, affiché automatiquement |
