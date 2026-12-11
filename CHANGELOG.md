@@ -37,6 +37,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Modifié
 
+- `prepare-pr` skill: always gives the command that copies the pull request description to the clipboard.
 - CI and mirror jobs run in `Chezrush/AREA` only: they are skipped in the Epitech mirror.
 - Updated MVP plan and analysis of changes (`doc/plan/mvp-update.md`).
 - Working rule: a pull request never exceeds 1000 changed lines, tests and documentation excluded.
