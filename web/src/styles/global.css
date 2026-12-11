@@ -1,0 +1,32 @@
+@import "./tokens.css";
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height);
+}
+
+h1 {
+  font-size: var(--font-size-xl);
+  line-height: 1.2;
+  margin: 0 0 var(--space-4);
+}
+
+a {
+  color: var(--color-primary);
+}
+
+/* Visible on keyboard focus only, so a mouse click does not leave a ring behind. */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: 2px;
+}

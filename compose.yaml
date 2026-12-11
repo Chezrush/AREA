@@ -1,7 +1,7 @@
 # Construction et lancement du produit (ADR 0011).
 #
 #   cp .env.example .env
-#   docker compose up --build           # product: Traefik, gateway, internal services, PostgreSQL, Redis, Mailpit
+#   docker compose up --build           # product: Traefik, web, gateway, internal services, PostgreSQL, Redis, Mailpit
 #   docker compose watch                # idem, et reconstruit un service quand son code change
 #   docker compose --profile observability up --build   # + Grafana (LGTM) et GlitchTip
 #
@@ -56,6 +56,32 @@ services:
     depends_on:
       gateway:
         condition: service_healthy
+      web:
+        condition: service_healthy
+
+  # Web client: static files served by nginx, routed by Traefik on / (ADR 0005).
+  web:
+    # Context at the root: the pnpm workspace and its lockfile live there (see .dockerignore).
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    develop:
+      watch:
+        - action: rebuild
+          path: ./web
+          ignore:
+            - node_modules/
+            - dist/
+            - .env
+        - action: rebuild
+          path: ./pnpm-lock.yaml
 
   gateway:
     <<: *go-service

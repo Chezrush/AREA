@@ -1,0 +1,15 @@
+# Build context of the images built from the repository root (today: web/Dockerfile).
+# The Go images use ./server as their context and are not affected.
+#
+# Allow-list: only what a build needs is sent to Docker, so no .env file, .git or node_modules
+# can end up in an image. A new image built from the root adds its folder here.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!web
+web/node_modules
+web/dist
+web/.env
+web/.env.*
+web/*.tsbuildinfo
