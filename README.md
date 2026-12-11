@@ -76,6 +76,8 @@ Serveur, depuis `server/` :
 
 La CI (`.github/workflows/server.yml`) lance les mêmes vérifications sur chaque pull request qui touche au serveur. Clients web et mobile : _à venir_.
 
+From the repository root, `make dev` starts the stack, `make check` runs every check, `make test` the tests and `make gen` the code generation.
+
 ## API publique
 
 Le serveur sert une description **OpenAPI** de son API HTTP, avec une interface navigable. Il expose aussi la description des services, Actions et REActions disponibles, que les clients lisent pour ne rien coder en dur.
@@ -95,6 +97,7 @@ Toute la documentation est en français. Elle sera rangée dans `docs/` au fil d
 
 | Rubrique | Contenu |
 | --- | --- |
+| [`doc/architecture/`](doc/architecture/README.md) | Architecture overview (English, with a French translation) |
 | [`doc/adr/`](doc/adr/README.md) | Journal des décisions d'architecture |
 | [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) | Ajouter un service, une Action, une REAction ou un type de nœud |
 

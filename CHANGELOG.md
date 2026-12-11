@@ -8,6 +8,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- Architecture overview (`doc/architecture/`, English with a French translation): services, run life cycle, failure semantics and persistence model, built and planned parts told apart.
+- ADR 0014: final technology stack.
+- Monorepo layout: root `Makefile` (`dev`, `check`, `test`, `gen`), pinned tool versions (`.mise.toml`), `.editorconfig` and the pnpm workspace.
+- Pull request template aligned with the Definition of Done of the code contract.
 - Project tooling to run a sprint, create tickets and prepare pull requests, with a script that checks a branch before the pull request is opened.
 - Code contract v1.1.0 in English (`doc/CODE_CONTRACT.md`) and French (`doc/CODE_CONTRACT.fr.md`), plus a `CONVENTIONS.md` per zone.
 - `.github/CODEOWNERS`: every path has at least two owners, so no author is the only person able to approve their own pull request.
