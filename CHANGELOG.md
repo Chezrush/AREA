@@ -39,3 +39,6 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - `CLAUDE.md` : 4 membres (M = 4) et seuils associés, stack, features retenues, prochain jalon MVP, dossier `doc/`.
 - `README.md` : usage de Claude Code au jalon Plan déclaré dans la section IA.
 
+### Sécurité
+
+- Upgrade `golang.org/x/net` to v0.64.0 to fix GO-2026-7051 (excessive CPU consumption in IDNA processing).
