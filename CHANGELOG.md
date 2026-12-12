@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- Engine schema (#60): `hooks`, `hook_events` (one row per occurrence, unique per hook), `runs` and `run_steps`, River tables as goose migrations, applied by `engine migrate`; a trigger refuses any change to a finished run.
 - MVP OpenAPI contract (#57): accounts and sessions, service connections, `/about.json`, workflows and runs, with every error response, cursor pagination and `Idempotency-Key`. The gateway declares every route; those without an implementation answer a documented `501 server.not_implemented`.
 - Protobuf toolchain (#58): the `generated` CI job now runs the buf lint and generation and fails when committed `gen/` output is stale or missing; the contract directory layout is `server/proto/area/<service>/v1/` (buf `PACKAGE_DIRECTORY_MATCH`), aligned in the code contract, ADR 0011 and the contributor guide.
 - River queue adapter with transactional, unique and scheduled jobs, and graceful worker shutdown with cancellation after a timeout.
