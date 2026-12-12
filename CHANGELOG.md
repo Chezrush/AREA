@@ -8,7 +8,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
-- Engine gRPC contract `area.engine.v1` (#59): `SetHook` (replayable desired state of a workflow's hook, ordered by `revision`), `RecordEvents`, `ListRuns`, `GetRun`; generated code in `server/gen/`. Code contract 1.2.0: `.proto` files live in `proto/area/<service>/v1`, and `internal/platform/template` is listed.
+- Engine gRPC contract `area.engine.v1` (#59): `SetHook` (replayable desired state of a workflow's hook, ordered by `revision`), `RecordEvents`, `ListRuns`, `GetRun`; generated code in `server/gen/`. Code contract 1.2.0 lists `internal/platform/template`.
+- Protobuf toolchain (#58): the `generated` CI job now runs the buf lint and generation and fails when committed `gen/` output is stale or missing; the contract directory layout is `server/proto/area/<service>/v1/` (buf `PACKAGE_DIRECTORY_MATCH`), aligned in the code contract, ADR 0011 and the contributor guide.
 - River queue adapter with transactional, unique and scheduled jobs, and graceful worker shutdown with cancellation after a timeout.
 - Work queue interface (`internal/platform/queue`): enqueue inside the caller's transaction, uniqueness by job kind and arguments, delay, attempt bound and permanent failure; in-memory implementation for tests; River imports confined to the queue packages by `depguard`.
 - Shared template parser and renderer for trigger and node references, with deterministic syntax and missing-value errors.

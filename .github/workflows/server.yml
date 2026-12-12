@@ -72,12 +72,17 @@ jobs:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
       - run: go generate ./...
+      # Lint buf puis génération du code Go depuis proto/ (sans effet tant qu'aucun .proto n'existe).
+      - run: make proto
       - name: Vérifier que le code généré commité correspond au contrat
         run: |
-          git diff --exit-code -- . || {
+          # git status voit les fichiers modifiés, supprimés et ceux que le dépôt ne contient pas encore.
+          if [ -n "$(git status --porcelain -- .)" ]; then
+            git status --short -- .
+            git diff -- .
             echo "::error::Code généré obsolète : lancer 'make generate' dans server/ et commiter le résultat."
             exit 1
-          }
+          fi
 
   vuln:
     name: Vulnérabilités (govulncheck)

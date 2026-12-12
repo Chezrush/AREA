@@ -2,7 +2,7 @@
 
 # AREA — Contrat de code
 
-- **Version** : 1.2.0 — 2026-12-12 (fichiers `.proto` sous `proto/area/<service>/v1` ; paquet partagé `template`)
+- **Version** : 1.2.0 — 2026-12-12 (paquet partagé `template` dans `internal/platform`)
 - **Statut** : accepté par l'équipe (décisions consignées le 2026-12-09)
 - **Référence** : `CODE_CONTRACT.md` (anglais). Ce fichier en est la traduction.
 - **Portée** : chaque ligne de code, de configuration et de documentation du dépôt, quel qu'en soit l'auteur (membre de l'équipe ou agent de code automatisé).
@@ -36,7 +36,7 @@ server/                       un seul module Go (Makefile, .golangci.yml, Docker
   internal/platform/          code partagé : apperr, clock, config, crypto, egress, queue, authtoken,
                               logging, telemetry, errortracking, grpcx, requestid, template
   internal/connector/providers/<nom>/   un dossier par fournisseur
-  proto/area/<service>/v1/    contrats gRPC (paquet area.<service>.v1)
+  proto/area/<service>/v1/    contrats gRPC
   api/openapi.yaml            contrat de l'API publique
 web/                          SPA React
 mobile/                       application Expo
