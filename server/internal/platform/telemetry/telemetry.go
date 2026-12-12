@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
@@ -25,8 +26,12 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 )
 
-// Shutdown vide les tampons d'export et arrête les fournisseurs.
-type Shutdown func(context.Context) error
+// flushTimeout bounds the final export. It counts apart from the shutdown timeout of a service, so
+// that calls which used all of it do not leave the traces behind.
+const flushTimeout = 5 * time.Second
+
+// Shutdown flushes the export buffers and stops the providers, within flushTimeout.
+type Shutdown func() error
 
 // Enabled indique si un point de collecte OTLP est configuré.
 func Enabled() bool {
@@ -39,7 +44,7 @@ func Setup(ctx context.Context, service, version string) (Shutdown, error) {
 	// commencée par un autre service.
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
 	if !Enabled() {
-		return func(context.Context) error { return nil }, nil
+		return func() error { return nil }, nil
 	}
 
 	res, err := resource.New(ctx,
@@ -76,7 +81,10 @@ func Setup(ctx context.Context, service, version string) (Shutdown, error) {
 	otel.SetMeterProvider(mp)
 	otel.SetLoggerProvider(lp)
 
-	return func(ctx context.Context) error {
-		return errors.Join(tp.Shutdown(ctx), mp.Shutdown(ctx), lp.Shutdown(ctx))
+	return func() error {
+		// Setup may be given a context that the stop signal cancels: the flush must not inherit that.
+		flushCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), flushTimeout)
+		defer cancel()
+		return errors.Join(tp.Shutdown(flushCtx), mp.Shutdown(flushCtx), lp.Shutdown(flushCtx))
 	}, nil
 }

@@ -74,3 +74,26 @@ func TestServeIsHealthyUntilStopped(t *testing.T) {
 		t.Fatal("serve() did not return once stopped")
 	}
 }
+
+// A stop that arrives before Serve is reached must not turn into a failure. The two goroutines
+// race, so the case is repeated.
+func TestServeStoppedDuringStartUp(t *testing.T) {
+	stop := make(chan struct{})
+	close(stop)
+	for range 100 {
+		err := serve(stop, "test", Spec{Name: "test"}, Config{GRPCAddr: "127.0.0.1:0", ShutdownTimeout: time.Second})
+		if err != nil {
+			t.Fatalf("serve() = %v", err)
+		}
+	}
+}
+
+func TestServeStopsCleanlyWithoutCollector(t *testing.T) {
+	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:1")
+	stop := make(chan struct{})
+	close(stop)
+	err := serve(stop, "test", Spec{Name: "test"}, Config{GRPCAddr: "127.0.0.1:0", ShutdownTimeout: time.Second})
+	if err != nil {
+		t.Fatalf("serve() = %v", err)
+	}
+}

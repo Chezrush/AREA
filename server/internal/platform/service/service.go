@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
@@ -138,7 +139,12 @@ func serve(stop <-chan struct{}, name string, spec Spec, cfg Config) error {
 	serveErr := make(chan error, 1)
 	go func() {
 		logger.Info("service started", slog.String("addr", cfg.GRPCAddr), slog.String("version", spec.Version), slog.String("commit", spec.Commit))
-		serveErr <- srv.Serve(lis)
+		err := srv.Serve(lis)
+		// A stop requested before Serve was reached is still a normal stop.
+		if errors.Is(err, grpc.ErrServerStopped) {
+			err = nil
+		}
+		serveErr <- err
 	}()
 	healthSrv.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 
@@ -164,5 +170,10 @@ func serve(stop <-chan struct{}, name string, spec Spec, cfg Config) error {
 		logger.Warn("calls still running when the shutdown timeout expired")
 		srv.Stop()
 	}
-	return errors.Join(<-serveErr, shutdownTelemetry(shutdownCtx))
+	err = <-serveErr
+	// An unreachable collector must not turn a requested stop into a failure.
+	if flushErr := shutdownTelemetry(); flushErr != nil {
+		logger.Warn("telemetry flush failed", slog.Any("error", flushErr))
+	}
+	return err
 }

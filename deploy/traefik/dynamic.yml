@@ -8,13 +8,13 @@ http:
   routers:
     api:
       entryPoints: [web]
-      rule: PathPrefix(`/api`)
+      rule: Path(`/api`) || PathPrefix(`/api/`)
       middlewares: [strip-api]
       service: gateway
 
     hooks:
       entryPoints: [web]
-      rule: PathPrefix(`/hooks`)
+      rule: Path(`/hooks`) || PathPrefix(`/hooks/`)
       service: gateway
 
   middlewares:
