@@ -39,7 +39,7 @@ essai de requête) ou Scalar (essai de requêtes, exemples de code, recherche).
 ## Décision
 
 - **net/http** de la bibliothèque standard pour la gateway.
-- **`server/api/openapi.yaml` écrit d'abord** (OpenAPI 3.0.3, en français). **oapi-codegen** en
+- **`server/api/openapi.yaml` écrit d'abord** (OpenAPI 3.0.3, en anglais depuis #57). **oapi-codegen** en
   génère les types et une interface « strict server » : une opération ajoutée au contrat sans être
   implémentée, ou une réponse d'un type non déclaré, **empêche la compilation**.
 - **Test de conformité** (`internal/gateway/httpapi/contract_test.go`) : chaque réponse réelle est
