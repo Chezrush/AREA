@@ -20,7 +20,7 @@ Le serveur est découpé en microservices gRPC derrière une gateway HTTP ([ADR 
 1. **Point d'entrée** : copier `server/cmd/identity/` en `server/cmd/<service>/`, remplacer `serviceName`, le préfixe des variables (`IDENTITY_` → `<SERVICE>_`) et le port d'écoute (50052, 50053...). Le binaire garde le serveur de `grpcx.NewServer` (traces, `X-Request-ID`, journaux, récupération des panics), le service de santé `grpc.health.v1` et l'option `-healthcheck`.
 2. **Configuration** : écrire `server/cmd/<service>/.env.example`, avec un commentaire et une valeur inoffensive pour chaque variable (vide pour un secret).
 3. **Code métier** : dans `server/internal/<service>/`. Un service n'importe jamais le code `internal/` d'un autre service, seulement `internal/platform/` et les contrats générés.
-4. **Contrat gRPC** : écrire `server/proto/<service>/v1/<service>.proto` (paquet `area.<service>.v1`), puis `make generate` dans `server/` (lint buf et génération dans `server/gen/`, à commiter).
+4. **Contrat gRPC** : écrire `server/proto/area/<service>/v1/<service>.proto` (paquet `area.<service>.v1`), puis `make generate` dans `server/` (lint buf et génération dans `server/gen/`, à commiter).
 5. **Données** : un schéma PostgreSQL et un rôle SQL propres au service, des requêtes sqlc et des migrations goose embarquées. Jamais de lecture dans le schéma d'un autre service : on l'appelle en gRPC.
 6. **Compose** : ajouter le service dans `compose.yaml` sur le modèle d'`identity` (`<<: *go-service`, `build.args.SERVICE`, `env_file`, healthcheck). Ne pas publier de port : seul Traefik est exposé.
 7. **Gateway** : si la gateway appelle le service, ajouter son adresse dans `GATEWAY_*` et l'enregistrer comme dépendance de `/health` dans `server/cmd/gateway/main.go`.

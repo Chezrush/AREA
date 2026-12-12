@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- Protobuf toolchain (#58): the `generated` CI job now runs the buf lint and generation and fails when committed `gen/` output is stale or missing; the contract directory layout is `server/proto/area/<service>/v1/` (buf `PACKAGE_DIRECTORY_MATCH`), aligned in the code contract, ADR 0011 and the contributor guide.
 - Compose base stack (#55): one PostgreSQL role and schema per service (`db-init`), one-shot `<service>-migrate` jobs (goose), `connector`, `workflow` and the three `engine` modes with healthchecks, Mailpit, and the `/hooks` route. `.env` needs four new `*_DB_PASSWORD` variables (see `.env.example`).
 - Shared entry point of the internal services (`internal/platform/service`): `migrate` command, `-healthcheck`, modes and graceful shutdown.
 - Architecture overview (`doc/architecture/`, English with a French translation): services, run life cycle, failure semantics and persistence model, built and planned parts told apart.

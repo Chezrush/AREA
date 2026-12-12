@@ -19,7 +19,7 @@ The root `Makefile` delegates the server targets to `server/Makefile`. That file
 | You are adding… | Location |
 |---|---|
 | a public HTTP endpoint | `api/openapi.yaml` → `make gen` → handler in `internal/gateway/httpapi/` → conformance test |
-| a gRPC method | `proto/<service>/v1/*.proto` → `make gen` → server in `internal/<service>/grpcapi/` |
+| a gRPC method | `proto/area/<service>/v1/*.proto` → `make gen` → server in `internal/<service>/grpcapi/` |
 | SQL | `internal/<service>/store/queries/*.sql` → `make gen` (sqlc) |
 | a migration | `internal/<service>/store/migrations/` (timestamped, up + down) |
 | shared code | `internal/platform/<package>/`, only if two or more services need it |
