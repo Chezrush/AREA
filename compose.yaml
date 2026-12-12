@@ -13,15 +13,21 @@ name: area
 x-otel-env: &otel-env
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
 
+# Used by the services and by their migration jobs, so that a new migration is built and applied
+# together with the code that needs it.
+x-develop: &develop
+  watch:
+    - action: rebuild
+      path: ./server
+      ignore:
+        - "**/.env"
+
 x-go-service: &go-service
   restart: unless-stopped
+  # Above SHUTDOWN_TIMEOUT (10 s) plus the final exports of traces (5 s) and errors (2 s).
+  stop_grace_period: 20s
   environment: *otel-env
-  develop:
-    watch:
-      - action: rebuild
-        path: ./server
-        ignore:
-          - "**/.env"
+  develop: *develop
 
 x-grpc-healthcheck: &grpc-healthcheck
   test: ["CMD", "/service", "-healthcheck"]
@@ -33,6 +39,7 @@ x-grpc-healthcheck: &grpc-healthcheck
 # One-shot job that applies the migrations of a service, then exits (code contract, section 9).
 x-migrate: &migrate
   restart: "no"
+  develop: *develop
   command: ["migrate"]
   depends_on:
     db-init:
@@ -72,8 +79,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
-    # La gateway démarre même si identity est indisponible : elle répond alors 503 sur /health
-    # au lieu de ne pas répondre du tout.
+    # The gateway does not wait for identity to be healthy: if identity is down, /health answers 503
+    # instead of nothing. It still does not start when identity-migrate fails, because identity is
+    # then never started.
     depends_on:
       identity:
         condition: service_started
