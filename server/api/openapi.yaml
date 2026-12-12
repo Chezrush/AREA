@@ -502,7 +502,12 @@ paths:
       operationId: getRun
       tags: [Runs]
       summary: A run with its steps
-      description: "Codes: `auth.unauthenticated`, `run.not_found`."
+      description: |
+        Codes: `auth.unauthenticated`, `run.not_found`.
+
+        A failed run or step carries an `errorCode` that clients translate: `connection.not_found`,
+        `connection.needs_reauth`, `provider.rejected`, `provider.rate_limited`,
+        `provider.unavailable`, `template.missing_value`, among others.
       parameters:
         - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
