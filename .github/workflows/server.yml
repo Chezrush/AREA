@@ -74,6 +74,8 @@ jobs:
       - run: go generate ./...
       # Lint buf puis génération du code Go depuis proto/ (sans effet tant qu'aucun .proto n'existe).
       - run: make proto
+      # Typed Go code from the SQL queries.
+      - run: make sqlc
       - name: Vérifier que le code généré commité correspond au contrat
         run: |
           # git status voit les fichiers modifiés, supprimés et ceux que le dépôt ne contient pas encore.

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc"
+
 	"github.com/Chezrush/AREA/server/internal/platform/pgtest"
 	"github.com/Chezrush/AREA/server/internal/platform/service"
 )
@@ -77,11 +79,26 @@ func TestSetupWorkerLogsConcurrencyAndStops(t *testing.T) {
 	}
 }
 
-func TestSetupOtherModesHaveNoProcess(t *testing.T) {
-	for _, mode := range []string{"api", "scheduler"} {
-		proc, err := Setup(context.Background(), service.Runtime{Mode: mode, EnvPrefix: "TEST_", Logger: slog.Default()})
-		if err != nil || proc.Run != nil {
-			t.Fatalf("%s: Setup() = %+v, %v", mode, proc, err)
-		}
+func TestSetupSchedulerHasNoProcessYet(t *testing.T) {
+	proc, err := Setup(context.Background(), service.Runtime{Mode: "scheduler", EnvPrefix: "TEST_", Logger: slog.Default()})
+	if err != nil || proc.Run != nil {
+		t.Fatalf("Setup() = %+v, %v", proc, err)
+	}
+}
+
+func TestSetupAPIRegistersEngineService(t *testing.T) {
+	url := pgtest.NewPool(t).Config().ConnString()
+	srv := grpc.NewServer()
+	proc, err := Setup(context.Background(), service.Runtime{Mode: "api", EnvPrefix: "TEST_", DatabaseURL: url, Logger: slog.Default(), GRPC: srv})
+	if err != nil {
+		t.Fatalf("Setup() = %v", err)
+	}
+	defer proc.Close()
+	if _, ok := srv.GetServiceInfo()["area.engine.v1.EngineService"]; !ok {
+		t.Fatalf("EngineService not registered: %v", srv.GetServiceInfo())
+	}
+
+	if _, err := Setup(context.Background(), service.Runtime{Mode: "api", EnvPrefix: "TEST_", Logger: slog.Default(), GRPC: grpc.NewServer()}); err == nil {
+		t.Fatal("Setup() without DATABASE_URL = nil, want an error")
 	}
 }

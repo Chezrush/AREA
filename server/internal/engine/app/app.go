@@ -3,12 +3,14 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
+	"github.com/Chezrush/AREA/server/internal/engine/grpcapi"
+	"github.com/Chezrush/AREA/server/internal/engine/ingest"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
 	"github.com/Chezrush/AREA/server/internal/platform/queue"
 	"github.com/Chezrush/AREA/server/internal/platform/queue/riverq"
@@ -38,18 +40,43 @@ func Setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	switch rt.Mode {
 	case "worker":
 		return setupWorker(ctx, rt, cfg)
+	case "api":
+		return setupAPI(ctx, rt, cfg)
 	default:
 		return service.Process{}, nil
 	}
 }
 
-func setupWorker(ctx context.Context, rt service.Runtime, cfg Config) (service.Process, error) {
+// setupAPI serves EngineService; its queue only enqueues.
+func setupAPI(ctx context.Context, rt service.Runtime, cfg Config) (service.Process, error) {
+	pool, err := openPool(ctx, rt)
+	if err != nil {
+		return service.Process{}, err
+	}
+	q, err := riverq.New(pool, queue.Config{Concurrency: cfg.WorkerConcurrency, DefaultMaxAttempts: cfg.JobMaxAttempts}, nil)
+	if err != nil {
+		pool.Close()
+		return service.Process{}, err
+	}
+	enginev1.RegisterEngineServiceServer(rt.GRPC, grpcapi.New(ingest.New(pool, q), rt.Logger))
+	return service.Process{Close: pool.Close}, nil
+}
+
+func openPool(ctx context.Context, rt service.Runtime) (*pgxpool.Pool, error) {
 	if rt.DatabaseURL == "" {
-		return service.Process{}, errors.New("engine: DATABASE_URL is required in worker mode")
+		return nil, fmt.Errorf("engine: DATABASE_URL is required in %s mode", rt.Mode)
 	}
 	pool, err := pgxpool.New(ctx, rt.DatabaseURL)
 	if err != nil {
-		return service.Process{}, fmt.Errorf("engine: %w", err)
+		return nil, fmt.Errorf("engine: %w", err)
+	}
+	return pool, nil
+}
+
+func setupWorker(ctx context.Context, rt service.Runtime, cfg Config) (service.Process, error) {
+	pool, err := openPool(ctx, rt)
+	if err != nil {
+		return service.Process{}, err
 	}
 
 	ws := riverq.NewWorkers()
