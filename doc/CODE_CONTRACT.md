@@ -1,6 +1,6 @@
 # AREA — Code Contract
 
-- **Version**: 1.1.0 — 2026-12-10 (repository layout and tooling aligned with the existing code; pnpm 12; code-comment rules)
+- **Version**: 1.2.0 — 2026-12-12 (`.proto` files under `proto/area/<service>/v1`; shared `template` package)
 - **Status**: accepted by the team (decisions logged on 2026-12-09)
 - **Source of truth**: this English file. `CODE_CONTRACT.fr.md` is a translation; if they differ, English wins.
 - **Scope**: every line of code, configuration and documentation in this repository, whoever writes it (team member or automated coding agent).
@@ -32,9 +32,9 @@ server/                       single Go module (Makefile, .golangci.yml, Dockerf
   cmd/<service>/              one main package per service, with its own .env.example
   internal/<service>/         service code (never imported by another service)
   internal/platform/          shared code: apperr, clock, config, crypto, egress, queue, authtoken,
-                              logging, telemetry, errortracking, grpcx, requestid
+                              logging, telemetry, errortracking, grpcx, requestid, template
   internal/connector/providers/<name>/   one folder per provider
-  proto/<service>/v1/         gRPC contracts
+  proto/area/<service>/v1/    gRPC contracts (package area.<service>.v1)
   api/openapi.yaml            public API contract
 web/                          React SPA
 mobile/                       Expo app
