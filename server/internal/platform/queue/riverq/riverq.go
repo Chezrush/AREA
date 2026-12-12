@@ -19,7 +19,11 @@ import (
 // Workers collects the handlers of a worker process.
 type Workers struct {
 	w *river.Workers
+	n int
 }
+
+// Len is the number of job kinds registered.
+func (ws *Workers) Len() int { return ws.n }
 
 // NewWorkers returns an empty set of handlers.
 func NewWorkers() *Workers {
@@ -29,6 +33,7 @@ func NewWorkers() *Workers {
 // AddWorker registers w for kind T.Kind(); T must not be a pointer type.
 func AddWorker[T queue.JobArgs](ws *Workers, w queue.Worker[T]) {
 	river.AddWorker(ws.w, &adapter[T]{w: w})
+	ws.n++
 }
 
 type adapter[T queue.JobArgs] struct {

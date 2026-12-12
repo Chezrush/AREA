@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- Engine `worker` mode on River (#54): concurrency set by `ENGINE_WORKER_CONCURRENCY` and shown in the startup log, `ENGINE_JOB_MAX_ATTEMPTS`; services can now run background work next to their gRPC server (`service.Spec.Setup`).
 - River queue adapter with transactional, unique and scheduled jobs, and graceful worker shutdown with cancellation after a timeout.
 - Work queue interface (`internal/platform/queue`): enqueue inside the caller's transaction, uniqueness by job kind and arguments, delay, attempt bound and permanent failure; in-memory implementation for tests; River imports confined to the queue packages by `depguard`.
 - Shared template parser and renderer for trigger and node references, with deterministic syntax and missing-value errors.

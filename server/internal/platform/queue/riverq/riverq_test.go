@@ -291,3 +291,14 @@ func TestRunCancelsJobsAfterShutdownTimeout(t *testing.T) {
 		t.Fatal("the job context was not cancelled")
 	}
 }
+
+func TestWorkersLen(t *testing.T) {
+	ws := NewWorkers()
+	if ws.Len() != 0 {
+		t.Fatalf("empty Len() = %d", ws.Len())
+	}
+	AddWorker[testArgs](ws, workerFunc(func(context.Context, *queue.Job[testArgs]) error { return nil }))
+	if ws.Len() != 1 {
+		t.Fatalf("Len() = %d, want 1", ws.Len())
+	}
+}
