@@ -72,7 +72,7 @@ func run(cfg Config) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	shutdownTelemetry, err := telemetry.Setup(ctx, serviceName, version)
+	shutdownTelemetry, err := telemetry.Setup(context.Background(), serviceName, version)
 	if err != nil {
 		return err
 	}
@@ -119,9 +119,14 @@ func run(cfg Config) error {
 	defer cancel()
 	err = srv.Shutdown(shutdownCtx)
 	if errors.Is(err, context.DeadlineExceeded) {
-		logger.Warn("requêtes encore en cours à l'expiration du délai d'arrêt")
+		logger.Warn("requests still running when the shutdown timeout expired")
+		err = srv.Close()
 	}
-	return errors.Join(err, shutdownTelemetry(shutdownCtx))
+	// An unreachable collector must not turn a requested stop into a failure.
+	if flushErr := shutdownTelemetry(); flushErr != nil {
+		logger.Warn("telemetry flush failed", slog.Any("error", flushErr))
+	}
+	return err
 }
 
 // probe vérifie que la gateway répond en HTTP. Un 503 (service interne indisponible) compte comme
