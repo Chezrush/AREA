@@ -47,4 +47,7 @@ vuln:
 	$(GO) go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 check: generate lint test vuln
-	git diff --exit-code -- '*.gen.go' '*.pb.go' || { echo "Code généré obsolète : lancer make generate et commiter." >&2; exit 1; }
+	@if [ -n "$$(git status --porcelain -- gen '*.gen.go')" ]; then \
+		git status --short -- gen '*.gen.go'; \
+		echo "Code généré obsolète : lancer make generate et commiter." >&2; exit 1; \
+	fi
