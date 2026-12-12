@@ -9,6 +9,7 @@ linters:
     - bodyclose # corps de réponse HTTP toujours fermé
     - containedctx # pas de context.Context stocké dans une struct
     - contextcheck # le contexte de l'appelant est propagé
+    - depguard # frontières entre paquets (contrat § 1.7 et § 6)
     - errorlint # comparaison d'erreurs avec errors.Is / errors.As
     - gosec # règles de sécurité (secrets, injections, crypto faible)
     - noctx # requêtes HTTP toujours liées à un contexte
@@ -17,6 +18,15 @@ linters:
     - testifylint
     - usestdlibvars
   settings:
+    depguard:
+      rules:
+        river:
+          files:
+            - "$all"
+            - "!**/internal/platform/queue/**"
+          deny:
+            - pkg: github.com/riverqueue/river
+              desc: "the work queue is reached only through internal/platform/queue (contract § 1.7)"
     nolintlint:
       require-explanation: true
       require-specific: true
