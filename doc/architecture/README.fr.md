@@ -45,7 +45,7 @@ services internes tournent ; hormis la gateway, les services ne répondent qu'au
 
 | Service | Responsabilité | Données possédées | État |
 |---|---|---|---|
-| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, puis vérification de session et jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API |
+| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, puis vérification de session et jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API ; les autres routes du MVP répondent `501` |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : santé gRPC seulement |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC seulement |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : les trois modes, santé gRPC seulement |
