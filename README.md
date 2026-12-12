@@ -88,9 +88,11 @@ Le serveur sert une description **OpenAPI** de son API HTTP, avec une interface 
 | Description OpenAPI | http://localhost:8080/api/openapi.yaml (source : [`server/api/openapi.yaml`](server/api/openapi.yaml)) |
 | Interface navigable de l'API (Scalar) | http://localhost:8080/api/docs |
 | État du serveur et de ses services | http://localhost:8080/api/health |
-| Description des services (`about.json`) | _à venir_ |
+| Description des services (`about.json`) | http://localhost:8080/api/about.json (declared in the contract, not implemented yet) |
 
 Les erreurs suivent le format `application/problem+json` (RFC 9457), et chaque réponse porte un en-tête `X-Request-ID` qui permet de retrouver la requête dans les journaux ([ADR 0012](doc/adr/0012-api-http-openapi-scalar.md)).
+
+The contract describes every MVP route: accounts, service connections, catalogue, workflows and runs. Only `/api/health` is implemented today; the other routes answer `501` with the code `server.not_implemented`.
 
 ## Documentation
 

@@ -6,3 +6,6 @@ generate:
   models: true
   std-http-server: true
   strict-server: true
+compatibility:
+  # A new enum value must not rename the constants the code already uses.
+  always-prefix-enum-values: true

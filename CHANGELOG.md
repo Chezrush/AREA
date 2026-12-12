@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- MVP OpenAPI contract (#57): accounts and sessions, service connections, `/about.json`, workflows and runs, with every error response, cursor pagination and `Idempotency-Key`. The gateway declares every route; those without an implementation answer a documented `501 server.not_implemented`.
 - Protobuf toolchain (#58): the `generated` CI job now runs the buf lint and generation and fails when committed `gen/` output is stale or missing; the contract directory layout is `server/proto/area/<service>/v1/` (buf `PACKAGE_DIRECTORY_MATCH`), aligned in the code contract, ADR 0011 and the contributor guide.
 - River queue adapter with transactional, unique and scheduled jobs, and graceful worker shutdown with cancellation after a timeout.
 - Work queue interface (`internal/platform/queue`): enqueue inside the caller's transaction, uniqueness by job kind and arguments, delay, attempt bound and permanent failure; in-memory implementation for tests; River imports confined to the queue packages by `depguard`.
@@ -41,6 +42,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Modifié
 
+- **Breaking** for the public API (#57): JSON fields are camelCase (`latency_ms` → `latencyMs`, `request_id` → `requestId`), every problem carries a stable `code`, and the contract and its `detail` messages are in English.
 - `prepare-pr` skill: always gives the command that copies the pull request description to the clipboard.
 - CI and mirror jobs run in `Chezrush/AREA` only: they are skipped in the Epitech mirror.
 - Updated MVP plan and analysis of changes (`doc/plan/mvp-update.md`).
