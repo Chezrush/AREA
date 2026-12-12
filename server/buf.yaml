@@ -1,5 +1,5 @@
 # Configuration de buf : lint et détection des changements cassants des fichiers .proto.
-# Les contrats gRPC entre services vivent dans proto/<service>/v1/*.proto (voir proto/README.md).
+# Les contrats gRPC entre services vivent dans proto/area/<service>/v1/*.proto (voir proto/README.md).
 version: v2
 modules:
   - path: proto

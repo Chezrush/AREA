@@ -34,7 +34,7 @@ server/                       single Go module (Makefile, .golangci.yml, Dockerf
   internal/platform/          shared code: apperr, clock, config, crypto, egress, queue, authtoken,
                               logging, telemetry, errortracking, grpcx, requestid
   internal/connector/providers/<name>/   one folder per provider
-  proto/<service>/v1/         gRPC contracts
+  proto/area/<service>/v1/    gRPC contracts
   api/openapi.yaml            public API contract
 web/                          React SPA
 mobile/                       Expo app
