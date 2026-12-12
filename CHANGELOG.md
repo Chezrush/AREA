@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- Engine gRPC contract `area.engine.v1` (#59): `SetHook` (replayable desired state of a workflow's hook, ordered by `revision`), `RecordEvents`, `ListRuns`, `GetRun`; generated code in `server/gen/`. Code contract 1.2.0 lists `internal/platform/template`.
 - Engine `worker` mode on River (#54): concurrency set by `ENGINE_WORKER_CONCURRENCY` and shown in the startup log, `ENGINE_JOB_MAX_ATTEMPTS`; services can now run background work next to their gRPC server (`service.Spec.Setup`).
 - Engine schema (#60): `hooks`, `hook_events` (one row per occurrence, unique per hook), `runs` and `run_steps`, River tables as goose migrations, applied by `engine migrate`; a trigger refuses any change to a finished run.
 - MVP OpenAPI contract (#57): accounts and sessions, service connections, `/about.json`, workflows and runs, with every error response, cursor pagination and `Idempotency-Key`. The gateway declares every route; those without an implementation answer a documented `501 server.not_implemented`.
