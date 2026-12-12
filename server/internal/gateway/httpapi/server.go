@@ -34,17 +34,17 @@ func NewServer(h HealthChecker) *Server {
 // GetHealth implémente GET /health.
 func (s *Server) GetHealth(ctx context.Context, _ GetHealthRequestObject) (GetHealthResponseObject, error) {
 	report := s.health.Check(ctx)
-	body := HealthReport{Status: Ok, Checks: make(map[string]HealthCheck, len(report.Checks))}
+	body := HealthReport{Status: HealthStatusOk, Checks: make(map[string]HealthCheck, len(report.Checks))}
 	for name, res := range report.Checks {
-		check := HealthCheck{Status: Ok, LatencyMs: int(res.Latency.Milliseconds())}
+		check := HealthCheck{Status: HealthStatusOk, LatencyMs: int(res.Latency.Milliseconds())}
 		if !res.OK {
-			check.Status = Fail
+			check.Status = HealthStatusFail
 			check.Error = &res.Err
 		}
 		body.Checks[name] = check
 	}
 	if !report.OK {
-		body.Status = Fail
+		body.Status = HealthStatusFail
 		return GetHealth503JSONResponse{Body: body}, nil
 	}
 	return GetHealth200JSONResponse{Body: body}, nil
@@ -80,7 +80,7 @@ func NewHandler(s *Server, logger *slog.Logger) http.Handler {
 	})
 	mux.HandleFunc("GET /docs", serveDocs)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		writeProblem(w, r, http.StatusNotFound, "Aucune route ne correspond à "+r.Method+" "+r.URL.Path+".")
+		writeProblem(w, r, http.StatusNotFound, "No route matches "+r.Method+" "+r.URL.Path+".")
 	})
 
 	h := securityHeaders(routeName(mux))
