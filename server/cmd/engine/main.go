@@ -15,12 +15,12 @@ var (
 
 func main() {
 	service.Main(service.Spec{
-		Name:      "engine",
-		EnvPrefix: "ENGINE_",
-		Modes:     []string{"api", "scheduler", "worker"},
-		Version:   version,
-		Commit:    commit,
-		Setup:     app.Setup,
+		Name:       "engine",
+		EnvPrefix:  "ENGINE_",
+		Modes:      []string{"api", "scheduler", "worker"},
+		Version:    version,
+		Commit:     commit,
+		Setup:      app.Setup,
 		Migrations: migrations.FS,
 	})
 }
