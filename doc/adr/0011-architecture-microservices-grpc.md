@@ -44,7 +44,7 @@ Choix associés :
 - **Code** : un seul module Go (`server/`), un binaire par service (`server/cmd/<service>`), le code
   propre à un service dans `server/internal/<service>`, le code partagé dans `server/internal/platform`.
   Un seul `go.sum` à auditer, et des frontières tenues par `internal/` et par la revue.
-- **Contrats internes** : `.proto` dans `server/proto/<service>/v1`, générés par **buf** (lint,
+- **Contrats internes** : `.proto` dans `server/proto/area/<service>/v1`, générés par **buf** (lint,
   détection des changements cassants), code généré commité. La santé utilise le service standard
   `grpc.health.v1`, pas un RPC maison.
 - **Données** : une instance PostgreSQL (ADR 0004), **un schéma et un rôle SQL par service**, sans droit

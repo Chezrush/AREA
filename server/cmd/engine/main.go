@@ -3,6 +3,7 @@ package main
 
 import (
 	"github.com/Chezrush/AREA/server/internal/engine/app"
+	"github.com/Chezrush/AREA/server/internal/engine/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/service"
 )
 
@@ -20,5 +21,6 @@ func main() {
 		Version:   version,
 		Commit:    commit,
 		Setup:     app.Setup,
+		Migrations: migrations.FS,
 	})
 }
