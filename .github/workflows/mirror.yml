@@ -12,6 +12,8 @@ env:
 jobs:
   mirror:
     name: Push mirror to Epitech
+    # The Epitech mirror receives this file too: run only in the source repository.
+    if: github.repository == 'Chezrush/AREA'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -14,6 +14,11 @@ BUF_IMAGE  := bufbuild/buf:1.76.0
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/src -w /src \
 	-v area-gomod:/go/pkg/mod -v area-gocache:/root/.cache/go-build
 
+# Les tests lancent PostgreSQL avec testcontainers : le conteneur de test reçoit le socket Docker
+# et joint les conteneurs qu'il crée par l'hôte.
+TEST_DOCKER := -v /var/run/docker.sock:/var/run/docker.sock \
+	-e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal --add-host=host.docker.internal:host-gateway
+
 ifdef LOCAL
 GO   :=
 LINT :=
@@ -37,7 +42,7 @@ test:
 ifdef LOCAL
 	go test -race -count=1 ./...
 else
-	$(GO) sh -c 'apk add --no-cache -q build-base && CGO_ENABLED=1 go test -race -count=1 ./...'
+	$(DOCKER_RUN) $(TEST_DOCKER) $(GO_IMAGE) sh -c 'apk add --no-cache -q build-base && CGO_ENABLED=1 go test -race -count=1 ./...'
 endif
 
 lint:
@@ -47,4 +52,7 @@ vuln:
 	$(GO) go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 check: generate lint test vuln
-	git diff --exit-code -- '*.gen.go' '*.pb.go' || { echo "Code généré obsolète : lancer make generate et commiter." >&2; exit 1; }
+	@if [ -n "$$(git status --porcelain -- gen '*.gen.go')" ]; then \
+		git status --short -- gen '*.gen.go'; \
+		echo "Code généré obsolète : lancer make generate et commiter." >&2; exit 1; \
+	fi

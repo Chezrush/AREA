@@ -27,7 +27,7 @@ query($owner: String!, $repo: String!, $endCursor: String) {
     issues(first: 100, after: $endCursor, states: [OPEN, CLOSED], orderBy: {field: CREATED_AT, direction: ASC}) {
       pageInfo { hasNextPage endCursor }
       nodes {
-        number title state url updatedAt
+        number title state url updatedAt body
         parent { number }
         subIssuesSummary { total completed }
         labels(first: 20) { nodes { name } }
@@ -35,9 +35,14 @@ query($owner: String!, $repo: String!, $endCursor: String) {
         assignees(first: 5) { nodes { login } }
         projectItems(first: 5) {
           nodes {
+            id
             project { number }
             status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
             prio: fieldValueByName(name: "Priority") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+            size: fieldValueByName(name: "Size") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+            estimate: fieldValueByName(name: "Estimate") { ... on ProjectV2ItemFieldNumberValue { number } }
+            start: fieldValueByName(name: "Start date") { ... on ProjectV2ItemFieldDateValue { date } }
+            target: fieldValueByName(name: "Target date") { ... on ProjectV2ItemFieldDateValue { date } }
           }
         }
       }
@@ -59,7 +64,13 @@ gh api graphql --paginate -F owner="$OWNER" -F repo="$REPO" -f query="$query" \
     assignees: [.assignees.nodes[].login],
     inProject: ([.projectItems.nodes[] | select(.project.number == $p)] | length > 0),
     status: ([.projectItems.nodes[] | select(.project.number == $p) | .status.name] | first // null),
-    prio: ([.projectItems.nodes[] | select(.project.number == $p) | .prio.name] | first // null)
+    prio: ([.projectItems.nodes[] | select(.project.number == $p) | .prio.name] | first // null),
+    itemId: ([.projectItems.nodes[] | select(.project.number == $p) | .id] | first // null),
+    size: ([.projectItems.nodes[] | select(.project.number == $p) | .size.name] | first // null),
+    estimate: ([.projectItems.nodes[] | select(.project.number == $p) | .estimate.number] | first // null),
+    start: ([.projectItems.nodes[] | select(.project.number == $p) | .start.date] | first // null),
+    target: ([.projectItems.nodes[] | select(.project.number == $p) | .target.date] | first // null),
+    body: (.body // "")
   })' > "$out/etat.json"
 
 now=$(date '+%Y-%m-%d %H:%M')

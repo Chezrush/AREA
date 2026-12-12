@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
+/** Home screen, a placeholder until the server address and login screens exist. */
 export default function HomeScreen() {
   return (
     <View style={styles.container}>

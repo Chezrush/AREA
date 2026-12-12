@@ -3,6 +3,8 @@
 Chaque livrable exigé par `area-project.pdf` (Milestone 1), avec son emplacement. Les documents
 marqués « Proposé » attendent la validation du groupe.
 
+MVP: the [updated plan and analysis of changes](mvp-update.md) supersede the dates below.
+
 | Livrable exigé | Document | Preuve reproductible | Statut |
 |---|---|---|---|
 | Choix technologique back-end | [`../server/choix-techno-serveur.md`](../server/choix-techno-serveur.md) + [`../server/complements-plan.md`](../server/complements-plan.md) | `cd doc/server/benchmark && ./run.sh go rust python ts` | Accepté (ADR 0001) |

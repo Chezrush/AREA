@@ -1,34 +1,35 @@
-# Client mobile
+# Mobile client
 
-Application Android d'AREA, écrite avec **Expo** (React Native, TypeScript) et **Expo Router**. Elle liste les workflows, les active ou les désactive et montre ce qu'ils ont fait. Elle ne construit pas de workflow : le builder est sur le web.
+AREA's Android app, built with **Expo** (React Native, TypeScript) and **Expo Router**. It lists workflows, enables or disables them and shows what they did. It never builds workflows: the builder is web only.
 
-## Prérequis
+Conventions: [`CONVENTIONS.md`](CONVENTIONS.md). Code rules: [`doc/CODE_CONTRACT.md`](../doc/CODE_CONTRACT.md).
 
-- Node.js et **pnpm**
-- **Java 17** (`JAVA_HOME` défini)
-- **SDK Android** avec un émulateur (`ANDROID_HOME` défini, `emulator` et `adb` dans le `PATH`)
+## Prerequisites
 
-## Commandes
+- Node and **pnpm** at the versions pinned in `.mise.toml` (`mise install` at the repository root)
+- **Java 17**, with `JAVA_HOME` set
+- **Android SDK** with an emulator: `ANDROID_HOME` set, `emulator` and `adb` on the `PATH`
 
-Depuis `mobile/` :
+## Commands
 
-| Commande | Effet |
+Dependencies are installed once from the repository root (`pnpm install`): the workspace and the lockfile are shared. The other commands run from `mobile/`:
+
+| Command | Effect |
 | --- | --- |
-| `pnpm install` | Installe les dépendances |
-| `emulator -list-avds` | Liste les émulateurs disponibles |
-| `emulator -avd <nom> &` | Démarre un émulateur |
-| `pnpm android` | Compile l'app, l'installe sur l'émulateur et lance Metro |
-| `pnpm start` | Lance seulement Metro, si l'app est déjà installée |
-| `npx tsc --noEmit` | Vérifie les types |
-| `npx expo-doctor` | Vérifie les dépendances et la configuration Expo |
-| `npx expo install <paquet>` | Ajoute un paquet dans une version compatible avec le SDK |
+| `emulator -list-avds` | Lists the available emulators |
+| `emulator -avd <name> &` | Starts an emulator |
+| `pnpm android` | Builds the app, installs it on the emulator and starts Metro |
+| `pnpm start` | Starts Metro only, when the app is already installed |
+| `npx tsc --noEmit` | Type checks |
+| `npx expo-doctor` | Checks the dependencies and the Expo configuration |
+| `npx expo install <package>` | Adds a package at a version compatible with the SDK |
 
-Après l'ajout d'un paquet avec du code natif, relancer `pnpm android` pour recompiler. Le dossier `android/` est généré : on ne le modifie pas et on ne le commite pas. La configuration native passe par `app.json`.
+After adding a package with native code, run `pnpm android` again to rebuild. The `android/` folder is generated: never edit or commit it; native configuration goes through `app.json`.
 
-## Organisation
+## Layout
 
-| Chemin | Contenu |
+| Path | Content |
 | --- | --- |
-| `src/app/` | Les écrans : chaque fichier est une route, `_layout.tsx` définit la navigation |
-| `app.json` | Configuration Expo (nom, identifiant Android, schéma `area://`, plugins) |
-| `assets/` | Icônes et écran de démarrage |
+| `app/` | Screens: each file is a route, `_layout.tsx` defines the navigation |
+| `app.json` | Expo configuration (name, Android id, `area://` scheme, plugins) |
+| `assets/` | Icons and splash screen |

@@ -33,6 +33,8 @@ defaults:
 jobs:
   lint:
     name: Lint (golangci-lint)
+    # The Epitech mirror receives this file too: run only in the source repository.
+    if: github.repository == 'Chezrush/AREA'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -47,6 +49,7 @@ jobs:
 
   test:
     name: Tests (-race) et contrat OpenAPI
+    if: github.repository == 'Chezrush/AREA'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -60,6 +63,7 @@ jobs:
 
   generated:
     name: Code généré à jour
+    if: github.repository == 'Chezrush/AREA'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -68,15 +72,21 @@ jobs:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
       - run: go generate ./...
+      # Lint buf puis génération du code Go depuis proto/ (sans effet tant qu'aucun .proto n'existe).
+      - run: make proto
       - name: Vérifier que le code généré commité correspond au contrat
         run: |
-          git diff --exit-code -- . || {
+          # git status voit les fichiers modifiés, supprimés et ceux que le dépôt ne contient pas encore.
+          if [ -n "$(git status --porcelain -- .)" ]; then
+            git status --short -- .
+            git diff -- .
             echo "::error::Code généré obsolète : lancer 'make generate' dans server/ et commiter le résultat."
             exit 1
-          }
+          fi
 
   vuln:
     name: Vulnérabilités (govulncheck)
+    if: github.repository == 'Chezrush/AREA'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -89,10 +99,11 @@ jobs:
 
   images:
     name: Images Docker et Compose
+    if: github.repository == 'Chezrush/AREA'
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service: [gateway, identity]
+        service: [gateway, identity, connector, workflow, engine]
     steps:
       - uses: actions/checkout@v7
       - name: Valider compose.yaml

@@ -7,6 +7,8 @@ disable-model-invocation: true
 
 # Issue : de l'idée à l'issue GitHub
 
+> La skill [`create-ticket`](../create-ticket/SKILL.md) fait foi pour la langue (anglais), le titre, le corps et les champs. En cas d'écart avec ce qui suit, c'est elle qui s'applique.
+
 ## Rôle
 
 Aider un membre du groupe à transformer une idée, une fonctionnalité, un bug ou une tâche technique en **issue GitHub** claire et actionnable, rattachée au **GitHub Project « Area Main »**.

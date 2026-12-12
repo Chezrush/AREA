@@ -8,8 +8,22 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- Protobuf toolchain (#58): the `generated` CI job now runs the buf lint and generation and fails when committed `gen/` output is stale or missing; the contract directory layout is `server/proto/area/<service>/v1/` (buf `PACKAGE_DIRECTORY_MATCH`), aligned in the code contract, ADR 0011 and the contributor guide.
+- River queue adapter with transactional, unique and scheduled jobs, and graceful worker shutdown with cancellation after a timeout.
+- Work queue interface (`internal/platform/queue`): enqueue inside the caller's transaction, uniqueness by job kind and arguments, delay, attempt bound and permanent failure; in-memory implementation for tests; River imports confined to the queue packages by `depguard`.
+- Shared template parser and renderer for trigger and node references, with deterministic syntax and missing-value errors.
+- Compose base stack (#55): one PostgreSQL role and schema per service (`db-init`), one-shot `<service>-migrate` jobs (goose), `connector`, `workflow` and the three `engine` modes with healthchecks, Mailpit, and the `/hooks` route. `.env` needs four new `*_DB_PASSWORD` variables (see `.env.example`).
+- Shared entry point of the internal services (`internal/platform/service`): `migrate` command, `-healthcheck`, modes and graceful shutdown.
+- Architecture overview (`doc/architecture/`, English with a French translation): services, run life cycle, failure semantics and persistence model, built and planned parts told apart.
+- ADR 0014: final technology stack.
+- Monorepo layout: root `Makefile` (`dev`, `check`, `test`, `gen`), pinned tool versions (`.mise.toml`), `.editorconfig` and the pnpm workspace.
+- Pull request template aligned with the Definition of Done of the code contract.
+- Project tooling to run a sprint, create tickets and prepare pull requests, with a script that checks a branch before the pull request is opened.
+- Code contract v1.1.0 in English (`doc/CODE_CONTRACT.md`) and French (`doc/CODE_CONTRACT.fr.md`), plus a `CONVENTIONS.md` per zone.
+- `.github/CODEOWNERS`: every path has at least two owners, so no author is the only person able to approve their own pull request.
+- ADR 0010 (work queue: River on PostgreSQL, behind `internal/platform/queue`), which replaces Asynq on Redis.
 - **Socle du serveur** (ADR 0011, 0012, 0013, au statut Proposé) : module Go `server/` avec une **gateway HTTP** (net/http, `GET /health` qui agrège la santé des services internes en gRPC, `GET /openapi.yaml`, documentation **Scalar** sur `GET /docs`) et un premier microservice gRPC **identity** (service de santé standard). Contrat OpenAPI écrit d'abord, code généré par oapi-codegen, test de conformité, erreurs RFC 9457, `X-Request-ID` propagé jusqu'aux services. Un `.env.example` par service.
-- **Docker Compose** (`compose.yaml`) : Traefik (point d'entrée unique, `/api` → gateway), gateway, identity, PostgreSQL 18, Redis (file Asynq à venir) ; profil `observability` avec Grafana LGTM (OpenTelemetry → Prometheus, Loki, Tempo) et GlitchTip ; `docker compose watch` pour le développement.
+- **Docker Compose** (`compose.yaml`) : Traefik (point d'entrée unique, `/api` → gateway), gateway, identity, PostgreSQL 18, Redis ; profil `observability` avec Grafana LGTM (OpenTelemetry → Prometheus, Loki, Tempo) et GlitchTip ; `docker compose watch` pour le développement.
 - **CI du serveur** (`.github/workflows/server.yml`) : golangci-lint, `go test -race` avec le test de contrat, vérification du code généré, govulncheck, construction des images.
 - **Suivi des tickets en epics → user stories → tâches** : taxonomie commune (labels `type:epic`, `type:story`, `catalogue:*`, `bloqué`, échéances des milestones, champs du Project), modèle d'issue `epic.yml`, modèle `fonctionnalite.yml` converti en user story, skill `tickets` (instantané local de l'état des tickets, propositions de changement de statut, création d'epics) et confirmation obligatoire de chaque commande `gh` qui écrit.
 - **Jalon Plan** (`doc/plan/README.md`, point d'entrée) : sélection des features décidée par le groupe (18 points, D ≥ 8 : SEC-AUTH, SEC-GDPR, ENG-ASYNC, ENG-RETRY, AI-PROMPT, AI-REVIEW, SYS-K8S, SYS-OBS) avec responsables et fiches (`doc/plan/selection-features.md`, `doc/plan/features/`), fournisseurs retenus (Google, Discord, Spotify, GitHub, Twitch, Microsoft), une question d'architecture par membre, 14 scénarios d'attributs qualité et 6 scénarios de compromis, méthode et outils (Kanban), découpage du projet en tâches jusqu'au 17/01/2027 (`doc/plan/taches.md`, `taches.csv`).
@@ -27,6 +41,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Modifié
 
+- `prepare-pr` skill: always gives the command that copies the pull request description to the clipboard.
+- CI and mirror jobs run in `Chezrush/AREA` only: they are skipped in the Epitech mirror.
+- Updated MVP plan and analysis of changes (`doc/plan/mvp-update.md`).
+- Working rule: a pull request never exceeds 1000 changed lines, tests and documentation excluded.
+- Working rules: single-line Conventional Commits, squash and merge only, English for everything new, board checked before starting a task.
+- `git commit` and `git push` stay blocked by default for automated tools, now through the git guard hook, with a per-machine opt-in that asks for confirmation.
+- ADR 0011 is partially superseded by ADR 0010 (work queue only); the rest of the ADR stands.
+- Asynq mentions removed from `.env.example` and `compose.yaml`: Redis holds caches and rate-limit counters only (ADR 0010).
 - **ADR 0005 accepté** (#29) : client web React + Vite en SPA, décidé par le groupe le 2026-12-08 ; Next.js écarté pour ce projet, raisons dans l'ADR et dans le scénario de compromis TC-06.
 - Suivi : le GitHub Project de référence est **Area Main** (n° 19, `Chezrush`) dans `CLAUDE.md`, `CONTRIBUTING.md`, la méthode et les skills `/issue` et `verif-jalon` ; la skill `/issue` reprend les champs du Project (statut, priorité, taille, estimation, dates), les labels `type:epic` et `type:story` et le rattachement en sous-issues (#29).
 - Langues : code, messages de commit et pull requests en anglais, documentation et issues en français (`CLAUDE.md`).
@@ -34,3 +56,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - `CLAUDE.md` : 4 membres (M = 4) et seuils associés, stack, features retenues, prochain jalon MVP, dossier `doc/`.
 - `README.md` : usage de Claude Code au jalon Plan déclaré dans la section IA.
 
+### Corrigé
+
+- A requested stop exits with status 0, also when it arrives before the gRPC server is serving or when the telemetry collector is unreachable; the final export now has its own 5 s budget, and the Compose `stop_grace_period` (20 s) covers the whole shutdown (#128).
+- The `migrate` jobs are rebuilt and re-run by `docker compose watch`, so a migration added during development is applied without restarting the stack (#128).
+- Traefik routes `/api` and `/api/...`, `/hooks` and `/hooks/...` only: `/hooksfoo` and `/apifoo` no longer reach the gateway (#128).
+- `compose.yaml`: the comment on the gateway start-up order describes what really happens when `identity-migrate` fails (#128).
+
+### Sécurité
+
+- Upgrade `golang.org/x/net` to v0.64.0 to fix GO-2026-7051 (excessive CPU consumption in IDNA processing).
+- `db-init` no longer passes the role passwords as `psql` arguments, where any user of the host could read them in the process list: they go through the environment and `\getenv` (#128).

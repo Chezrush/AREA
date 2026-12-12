@@ -18,7 +18,11 @@ Closes #
 
 ## Quality
 
-- [ ] Lint, tests and build pass; tests added or updated (success and failure paths)
+- [ ] `make check` passes; lint, tests and build pass; tests added or updated (success and failure paths)
+- [ ] Coverage of at least 80 % on the critical packages touched (or not applicable)
+- [ ] 400 changed lines or fewer, excluding generated code, or the reason is given above
+- [ ] Changes to `openapi.yaml`, a `.proto` file or a migration are stated in the description (or not applicable)
+- [ ] No dependency outside the approved lists without a written justification (or not applicable)
 - [ ] Inputs validated on the server (or not applicable)
 - [ ] OpenAPI description up to date, error responses included, and contract test green (or not applicable)
 - [ ] Service catalogue exposed by the server, with no hard-coded list in a client (or not applicable)
@@ -29,3 +33,4 @@ Closes #
 - [ ] Entry added to `CHANGELOG.md` (or not applicable)
 - [ ] No secret added, no token in logs; environment variables documented in `.env.example`
 - [ ] "Usage de l'IA" section of the README up to date if an AI tool contributed significantly
+- [ ] No automated-tool attribution in commits, title or description
