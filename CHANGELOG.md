@@ -52,6 +52,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - `CLAUDE.md` : 4 membres (M = 4) et seuils associés, stack, features retenues, prochain jalon MVP, dossier `doc/`.
 - `README.md` : usage de Claude Code au jalon Plan déclaré dans la section IA.
 
+### Corrigé
+
+- A requested stop exits with status 0, also when it arrives before the gRPC server is serving or when the telemetry collector is unreachable; the final export now has its own 5 s budget, and the Compose `stop_grace_period` (20 s) covers the whole shutdown (#128).
+- The `migrate` jobs are rebuilt and re-run by `docker compose watch`, so a migration added during development is applied without restarting the stack (#128).
+- Traefik routes `/api` and `/api/...`, `/hooks` and `/hooks/...` only: `/hooksfoo` and `/apifoo` no longer reach the gateway (#128).
+- `compose.yaml`: the comment on the gateway start-up order describes what really happens when `identity-migrate` fails (#128).
+
 ### Sécurité
 
 - Upgrade `golang.org/x/net` to v0.64.0 to fix GO-2026-7051 (excessive CPU consumption in IDNA processing).
+- `db-init` no longer passes the role passwords as `psql` arguments, where any user of the host could read them in the process list: they go through the environment and `\getenv` (#128).
