@@ -15,9 +15,20 @@
     "message": { "default": "Cette adresse ne correspond à aucune page." },
     "homeLink": { "default": "Retour à l'accueil" }
   },
+  "login": {
+    "submit": { "default": "Se connecter", "pending": "Connexion en cours…" }
+  },
+  "register": {
+    "submit": { "default": "Créer mon compte", "pending": "Création du compte…" }
+  },
   "fields": {
-    "email": { "format": "Saisissez une adresse du type nom@exemple.com." },
+    "email": {
+      "default": "E-mail",
+      "format": "Saisissez une adresse du type nom@exemple.com."
+    },
     "password": {
+      "default": "Mot de passe",
+      "hint": "12 caractères minimum",
       "too_short": "Utilisez au moins 12 caractères.",
       "too_long": "Utilisez 128 caractères au maximum."
     }

@@ -15,9 +15,20 @@
     "message": { "default": "This address does not match any page." },
     "homeLink": { "default": "Back to home" }
   },
+  "login": {
+    "submit": { "default": "Log in", "pending": "Logging in…" }
+  },
+  "register": {
+    "submit": { "default": "Create my account", "pending": "Creating your account…" }
+  },
   "fields": {
-    "email": { "format": "Enter an address like name@example.com." },
+    "email": {
+      "default": "Email",
+      "format": "Enter an address like name@example.com."
+    },
     "password": {
+      "default": "Password",
+      "hint": "At least 12 characters",
       "too_short": "Use at least 12 characters.",
       "too_long": "Use 128 characters at most."
     }
