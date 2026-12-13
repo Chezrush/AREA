@@ -11,4 +11,5 @@ de buf. Le code Go est généré dans `gen/area/<service>/v1/` par `make proto`,
 - **Santé** : les services n'écrivent pas leur propre RPC de santé. Ils exposent le service
   standard `grpc.health.v1.Health`, que la gateway et les healthchecks Docker interrogent.
 
-Contrats existants : `area/engine/v1` (#59). La démarche est décrite dans `HOWTOCONTRIBUTE.md`.
+Contrats existants : `area/engine/v1` (#59) et `area/connector/v1` (#82). La démarche est décrite dans
+`HOWTOCONTRIBUTE.md`.

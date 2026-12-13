@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- `connector` gRPC contract (#82, `area.connector.v1`): catalogue, `Poll`, `Execute` with an idempotency key, webhook and subscription methods (not implemented at the MVP), and the error codes with which of them are transient. The API contract names the error codes a failed run can carry.
 - Event ingestion with deduplication (#65): one transaction stores each new event, creates its run and enqueues its first step; a replayed event is a duplicate and creates nothing. Served by the `RecordEvents` gRPC method. SQL goes through sqlc (`make sqlc`, checked by the `generated` CI job).
 - Engine gRPC contract `area.engine.v1` (#59): `SetHook` (replayable desired state of a workflow's hook, ordered by `revision`), `RecordEvents`, `ListRuns`, `GetRun`; generated code in `server/gen/`. Code contract 1.2.0 lists `internal/platform/template`.
 - Engine `worker` mode on River (#54): concurrency set by `ENGINE_WORKER_CONCURRENCY` and shown in the startup log, `ENGINE_JOB_MAX_ATTEMPTS`; services can now run background work next to their gRPC server (`service.Spec.Setup`).
