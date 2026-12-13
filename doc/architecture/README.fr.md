@@ -46,7 +46,7 @@ services internes tournent ; hormis la gateway, les services ne répondent qu'au
 | Service | Responsabilité | Données possédées | État |
 |---|---|---|---|
 | `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, puis vérification de session et jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API ; les autres routes du MVP répondent `501` |
-| `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : santé gRPC seulement |
+| `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : santé gRPC et tables, aucune méthode métier |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC seulement |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : les trois modes, santé gRPC seulement |
 | `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC seulement |
@@ -67,7 +67,8 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
 6. Traefik envoie aussi `/hooks/*` à la gateway, chemin inchangé. Aucun point d'accès de hook
    n'existe encore.
 7. Au démarrage, `db-init` crée un rôle et un schéma PostgreSQL par service, puis
-   `<service> migrate` s'exécute une fois avec ce rôle. Aucun service n'a encore de table.
+   `<service> migrate` s'exécute une fois avec ce rôle. `identity` et `engine` créent des tables ; `connector` et
+   `workflow` n'en ont pas encore.
 
 ## 5. La vie d'un run (Prévu)
 
@@ -99,23 +100,28 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
 | Erreur passagère d'une étape | Réessais bornés à délais croissants ; un effet de bord n'est réessayé que s'il est idempotent ou porte la clé `run_id:node_id` | **Prévu** |
 | Réessais épuisés | Le run est gardé avec les tâches en échec, pour inspection et rejeu | **Prévu** |
 | Un worker s'arrête en pleine tâche | La tâche est redonnée : livraison au moins une fois, donc chaque traitement est idempotent | **Prévu** |
-| Le même événement reçu deux fois | Refusé par une contrainte d'unicité | **Prévu** (démontré dans le [spike de persistance](../persistence/spike/)) |
+| Le même événement reçu deux fois | Refusé par une contrainte d'unicité | **Construit** (réception des événements d'`engine`) |
 | Une valeur référencée manque | Proposé : l'étape échoue avec `missing_value` et aucune réaction suivante ne s'exécute | **Ouvert**, voir § 10 |
 
-## 7. Modèle de persistance (Prévu)
+## 7. Modèle de persistance
 
-Une instance PostgreSQL 18, un schéma et un rôle SQL par service, aucune jointure entre schémas. Le
-conteneur PostgreSQL tourne aujourd'hui ; aucun service ne crée encore de table.
+Une instance PostgreSQL 18, un schéma et un rôle SQL par service, aucune jointure entre schémas. Les
+tables d'`identity` et d'`engine` sont **construites** ; celles de `connector` et `workflow` sont
+**prévues**.
 
 | Schéma | Tables principales |
 |---|---|
 | `identity` | `users`, `email_confirmations`, `sessions` |
 | `connector` | `connections`, jetons chiffrés, états OAuth |
 | `workflow` | `workflows`, `workflow_versions` (jamais modifiées) |
-| `engine` | `hook_state`, `hook_events`, `runs`, `run_steps`, tables de la file de tâches |
+| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, tables de la file de tâches |
 
 - Les clés sont des UUIDv7 créés par l'application. Les énumérations sont des `text` avec `CHECK`.
-- Les suppressions sont définitives, pour le RGPD.
+- Les suppressions sont définitives, pour le RGPD : supprimer un utilisateur supprime ses
+  confirmations et ses sessions.
+- Les jetons de session et de confirmation ne seront stockés que sous forme de hachage SHA-256 : les
+  colonnes contiennent 32 octets, et le code qui hache les jetons arrive avec l'inscription et la
+  connexion (**Prévu**).
 - Les jetons tiers sont chiffrés par l'application (enveloppe AES-256-GCM), la clé de chiffrement des
   clés étant hors de la base.
 - Accès par `pgx` et `sqlc` ; migrations `goose`, avec un `up` et un `down`.
