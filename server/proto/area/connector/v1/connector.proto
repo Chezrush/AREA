@@ -1,0 +1,393 @@
+syntax = "proto3";
+
+package area.connector.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+// ConnectorService is the only way to reach third parties: it owns the
+// catalogue, the providers and the delegated tokens, which never leave it.
+//
+// Callers: gateway (GetCatalog, ListConnections, StartConnection,
+// CompleteConnection, IngestWebhook), workflow (GetCatalog), engine
+// (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
+//
+// ListConnections, StartConnection and CompleteConnection act for the user that
+// the gateway token names: no request carries a user_id.
+//
+// Poll, Execute, Subscribe and Unsubscribe run in the background, without a
+// gateway token: user_id is asserted by the calling service, and connector
+// only uses a connection that belongs to that user. This is an exception to
+// code contract section 17: until background calls carry a signed identity,
+// only the private network protects them. connection_id is optional:
+// empty, connector uses the user's connection to the provider (a user has at
+// most one per provider). It is ignored for providers without authentication.
+//
+// Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
+// the stable code of the HTTP API and whose domain is "area.connector".
+//
+//	gRPC code            reason
+//	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid,
+//	                     request.validation_failed, connection.invalid_state,
+//	                     connection.consent_refused
+//	UNAUTHENTICATED      auth.unauthenticated, webhook.invalid_signature
+//	NOT_FOUND            connection.not_found (also another user's connection)
+//	FAILED_PRECONDITION  connection.needs_reauth, connection.exchange_failed, provider.rejected,
+//	                     idempotency.key_reused
+//	RESOURCE_EXHAUSTED   provider.rate_limited, with a google.rpc.RetryInfo
+//	UNAVAILABLE          provider.unavailable, server.unavailable
+//	DEADLINE_EXCEEDED    no detail: the caller's deadline passed
+//	ABORTED              idempotency.in_progress
+//	INTERNAL             server.internal
+//
+// Only UNAVAILABLE, DEADLINE_EXCEEDED, ABORTED and RESOURCE_EXHAUSTED with
+// the reason provider.rate_limited (not before the RetryInfo delay) are
+// transient. Retrying any other error cannot succeed, including a
+// RESOURCE_EXHAUSTED without detail, as gRPC raises for an oversized message.
+service ConnectorService {
+  // GetCatalog returns every provider with its actions and reactions, as
+  // declared by the manifests loaded at start-up. gateway serves it as
+  // /about.json.
+  rpc GetCatalog(GetCatalogRequest) returns (GetCatalogResponse);
+
+  // ListConnections returns the services that the user has connected, oldest
+  // first. It never returns a token.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: unreadable cursor),
+  // UNAUTHENTICATED.
+  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
+
+  // StartConnection begins an OAuth 2.0 authorization code flow and returns
+  // where to send the browser. The state is bound to the user, is used once and
+  // expires.
+  //
+  // Errors: INVALID_ARGUMENT (request.validation_failed with the field code
+  // connection.unknown_service: unknown provider or one without OAuth),
+  // UNAUTHENTICATED, UNAVAILABLE (provider.unavailable: the server has no client
+  // registration at this provider).
+  rpc StartConnection(StartConnectionRequest) returns (StartConnectionResponse);
+
+  // CompleteConnection ends the flow with what the provider sent to the redirect
+  // URI: it exchanges the code and stores the tokens, encrypted. Authorizing a
+  // provider again replaces the connection and keeps its id.
+  //
+  // Errors: INVALID_ARGUMENT (connection.invalid_state: unknown, used, expired
+  // or another user's state; connection.consent_refused), UNAUTHENTICATED,
+  // FAILED_PRECONDITION (connection.exchange_failed).
+  rpc CompleteConnection(CompleteConnectionRequest) returns (CompleteConnectionResponse);
+
+  // Poll asks a provider for the occurrences of a trigger since a cursor. It
+  // changes nothing: the same cursor can be polled again, and the caller drops
+  // the events it has already stored, by external_id.
+  //
+  // With an empty cursor (first poll of a hook) the response has no event and
+  // next_cursor is the baseline: past occurrences are never replayed. A cursor
+  // is bound to the third-party account, the trigger and its params. When one
+  // of them changed, or when the provider no longer accepts the cursor, the
+  // response is a new baseline too: occurrences in between are lost.
+  //
+  // A batch is capped in number and size, below gRPC's default message limit;
+  // has_more announces the rest.
+  //
+  // Errors: INVALID_ARGUMENT, NOT_FOUND, FAILED_PRECONDITION,
+  // RESOURCE_EXHAUSTED, UNAVAILABLE.
+  rpc Poll(PollRequest) returns (PollResponse);
+
+  // Execute runs one reaction. connector keeps the outputs of a successful
+  // call under its idempotency key, longer than a caller keeps retrying:
+  // repeating the call returns them without calling the provider again. The
+  // same key with another user, provider, reaction or params is refused. While
+  // the first call runs, the key is held by a lease longer than any call to a
+  // provider, so a crash does not block it forever.
+  //
+  // After UNAVAILABLE or DEADLINE_EXCEEDED, or a crash before the outputs were
+  // stored, the effect may have happened. Retrying a reaction declared
+  // EFFECT_NOT_IDEMPOTENT can then repeat it.
+  //
+  // Errors: INVALID_ARGUMENT, NOT_FOUND, FAILED_PRECONDITION,
+  // RESOURCE_EXHAUSTED, UNAVAILABLE, ABORTED (first call with this key still
+  // running).
+  rpc Execute(ExecuteRequest) returns (ExecuteResponse);
+
+  // IngestWebhook takes one raw delivery relayed by gateway. The provider
+  // module checks its signature before reading it, then connector records the
+  // events through engine.RecordEvents. The response is what gateway answers
+  // to the provider, for providers that expect a challenge back.
+  //
+  // Not implemented at the MVP: answers UNIMPLEMENTED.
+  //
+  // Errors: NOT_FOUND (request.not_found: unknown provider or one without
+  // webhooks), UNAUTHENTICATED (webhook.invalid_signature), UNAVAILABLE.
+  rpc IngestWebhook(IngestWebhookRequest) returns (IngestWebhookResponse);
+
+  // Subscribe registers the webhook of one hook at the provider, for a trigger
+  // whose detection is PUSH or BOTH. Calling it again for the same hook
+  // replaces or renews the subscription.
+  //
+  // Not implemented at the MVP: answers UNIMPLEMENTED.
+  //
+  // Errors: INVALID_ARGUMENT (also a poll-only trigger), NOT_FOUND,
+  // FAILED_PRECONDITION, RESOURCE_EXHAUSTED, UNAVAILABLE.
+  rpc Subscribe(SubscribeRequest) returns (SubscribeResponse);
+
+  // Unsubscribe removes the webhook of one hook. Removing a subscription that
+  // does not exist succeeds.
+  //
+  // Not implemented at the MVP: answers UNIMPLEMENTED.
+  //
+  // Errors: RESOURCE_EXHAUSTED, UNAVAILABLE.
+  rpc Unsubscribe(UnsubscribeRequest) returns (UnsubscribeResponse);
+}
+
+// GetCatalogRequest has no field: the catalogue is the same for every user.
+message GetCatalogRequest {}
+
+// GetCatalogResponse is the whole catalogue.
+message GetCatalogResponse {
+  // Changes when the shape of the catalogue changes incompatibly.
+  int32 schema_version = 1;
+  // Hash of the manifests: changes with the content.
+  string catalog_version = 2;
+  repeated Provider providers = 3;
+}
+
+// LocalizedText is a text in every language of the clients.
+message LocalizedText {
+  string en = 1;
+  string fr = 2;
+}
+
+// AuthType is how a user grants access to a provider.
+enum AuthType {
+  AUTH_TYPE_UNSPECIFIED = 0;
+  AUTH_TYPE_NONE = 1;
+  AUTH_TYPE_OAUTH2 = 2;
+}
+
+// Provider is one service of the catalogue.
+message Provider {
+  string id = 1;
+  LocalizedText name = 2;
+  // Unset when the manifest has none.
+  LocalizedText description = 3;
+  AuthType auth_type = 4;
+  repeated Action actions = 5;
+  repeated Reaction reactions = 6;
+}
+
+// OutputType is the type of one published key.
+enum OutputType {
+  OUTPUT_TYPE_UNSPECIFIED = 0;
+  OUTPUT_TYPE_STRING = 1;
+  OUTPUT_TYPE_NUMBER = 2;
+  OUTPUT_TYPE_BOOLEAN = 3;
+  // Carried as an RFC 3339 string in UTC.
+  OUTPUT_TYPE_DATETIME = 4;
+  OUTPUT_TYPE_ARRAY = 5;
+  OUTPUT_TYPE_OBJECT = 6;
+}
+
+// Detection is how the occurrences of an action are detected.
+enum Detection {
+  DETECTION_UNSPECIFIED = 0;
+  DETECTION_POLL = 1;
+  DETECTION_PUSH = 2;
+  DETECTION_BOTH = 3;
+}
+
+// Action is a trigger a provider offers. Its id is unique within the provider.
+message Action {
+  string id = 1;
+  LocalizedText description = 2;
+  // JSON Schema of the parameters, limited to the keywords of the ParamsSchema
+  // schema in the OpenAPI contract.
+  google.protobuf.Struct params_schema = 3;
+  // Keys the trigger publishes, in snake_case.
+  map<string, OutputType> outputs = 4;
+  Detection detection = 5;
+  // Unset for a PUSH action.
+  google.protobuf.Duration default_poll_interval = 6;
+  // Shortest interval the provider's quota allows. Unset for a PUSH action.
+  google.protobuf.Duration min_poll_interval = 7;
+}
+
+// Effect is what running a reaction changes at the provider, and so whether it
+// can be repeated. A caller treats EFFECT_UNSPECIFIED as
+// EFFECT_NOT_IDEMPOTENT.
+enum Effect {
+  EFFECT_UNSPECIFIED = 0;
+  // Only reads: it can always be retried.
+  EFFECT_READ_ONLY = 1;
+  // Writes, and the provider takes the idempotency key: repeating is safe.
+  EFFECT_IDEMPOTENT = 2;
+  // Writes, and the provider cannot deduplicate: see Execute for when the
+  // effect can be repeated.
+  EFFECT_NOT_IDEMPOTENT = 3;
+}
+
+// Reaction is an effect a provider offers. Its id is unique within the
+// provider.
+message Reaction {
+  string id = 1;
+  LocalizedText description = 2;
+  // JSON Schema of the parameters, as in Action.
+  google.protobuf.Struct params_schema = 3;
+  // Keys the reaction publishes, in snake_case.
+  map<string, OutputType> outputs = 4;
+  Effect effect = 5;
+}
+
+// Event is one occurrence of an action.
+message Event {
+  // Identifier of the occurrence at the provider, unique per hook: the same
+  // value on every poll and whether the occurrence is polled or pushed.
+  string external_id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  // Values of the keys the trigger publishes. Identifiers are strings: a
+  // number loses precision above 2^53.
+  google.protobuf.Struct outputs = 3;
+}
+
+// PollRequest names a trigger and where to resume.
+message PollRequest {
+  string user_id = 1;
+  string connection_id = 2;
+  string provider_id = 3;
+  string trigger_id = 4;
+  // Parameters of the trigger, as validated by workflow.
+  google.protobuf.Struct params = 5;
+  // next_cursor of the previous response; empty for the first poll. Opaque:
+  // only connector reads it.
+  bytes cursor = 6;
+}
+
+// PollResponse is one batch of new occurrences.
+message PollResponse {
+  // Oldest first.
+  repeated Event events = 1;
+  // Never empty, even without events: the caller stores it with them.
+  bytes next_cursor = 2;
+  // More events are waiting: poll again with next_cursor without waiting for
+  // the interval.
+  bool has_more = 3;
+}
+
+// ExecuteRequest runs one reaction with resolved parameters.
+message ExecuteRequest {
+  string user_id = 1;
+  string connection_id = 2;
+  string provider_id = 3;
+  string reaction_id = 4;
+  // Parameters after substitution. connector validates them again.
+  google.protobuf.Struct params = 5;
+  // Required, "<run_id>:<node_id>".
+  string idempotency_key = 6;
+}
+
+// ExecuteResponse is the result of a reaction.
+message ExecuteResponse {
+  // Values of the keys the reaction publishes. Identifiers are strings.
+  google.protobuf.Struct outputs = 1;
+}
+
+// IngestWebhookRequest is one delivery, untouched: the signature covers the
+// exact bytes.
+message IngestWebhookRequest {
+  string provider_id = 1;
+  // Names in lowercase; repeated values joined with a comma.
+  map<string, string> headers = 2;
+  map<string, string> query = 3;
+  bytes body = 4;
+}
+
+// IngestWebhookResponse is what to answer to the provider.
+message IngestWebhookResponse {
+  // Empty when the provider expects no body.
+  bytes body = 1;
+  string content_type = 2;
+}
+
+// SubscribeRequest describes the hook to be notified about.
+message SubscribeRequest {
+  string hook_id = 1;
+  string user_id = 2;
+  string connection_id = 3;
+  string provider_id = 4;
+  string trigger_id = 5;
+  // Parameters of the trigger, as validated by workflow.
+  google.protobuf.Struct params = 6;
+}
+
+// SubscribeResponse describes the subscription.
+message SubscribeResponse {
+  // Unset when the subscription does not expire; otherwise call Subscribe
+  // again before this time.
+  google.protobuf.Timestamp expires_at = 1;
+}
+
+// UnsubscribeRequest names the hook whose webhook to remove.
+message UnsubscribeRequest {
+  string hook_id = 1;
+  string user_id = 2;
+}
+
+// UnsubscribeResponse is empty.
+message UnsubscribeResponse {}
+
+// ConnectionStatus tells whether a connection can still be used.
+enum ConnectionStatus {
+  CONNECTION_STATUS_UNSPECIFIED = 0;
+  CONNECTION_STATUS_CONNECTED = 1;
+  // The provider no longer accepts the tokens: the user has to authorize again.
+  CONNECTION_STATUS_NEEDS_REAUTH = 2;
+}
+
+// Connection is a third-party account that a user has connected.
+message Connection {
+  string id = 1;
+  string provider_id = 2;
+  ConnectionStatus status = 3;
+  // Name of the third-party account; empty when the provider gives none.
+  string account_label = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+// ListConnectionsRequest asks for one page.
+message ListConnectionsRequest {
+  // Size of the page, 1 to 100; 0 means 20.
+  int32 limit = 1;
+  // next_cursor of the previous page; empty for the first one. Opaque.
+  string cursor = 2;
+}
+
+// ListConnectionsResponse is one page of connections.
+message ListConnectionsResponse {
+  repeated Connection connections = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+}
+
+// StartConnectionRequest names the provider to authorize.
+message StartConnectionRequest {
+  string provider_id = 1;
+}
+
+// StartConnectionResponse says where to send the browser.
+message StartConnectionResponse {
+  string authorization_url = 1;
+}
+
+// CompleteConnectionRequest is the query of the redirect URI.
+message CompleteConnectionRequest {
+  string state = 1;
+  // Set when the user granted access.
+  string code = 2;
+  // Set when the provider refused, for example access_denied.
+  string error = 3;
+}
+
+// CompleteConnectionResponse names the provider that was connected.
+message CompleteConnectionResponse {
+  string provider_id = 1;
+}

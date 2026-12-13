@@ -1,0 +1,24 @@
+# Secret scan of the CI (code contract, section 14): the default gitleaks rules, over the history
+# and the content.
+#
+# The exceptions are the two development keys that .env.example publishes on purpose, and that the
+# services refuse outside development. They are allowed by exact value in the files that hold them:
+# any other value there is still reported. See doc/security/accepted-findings.md.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Public development keys of .env.example"
+# Keep targetRules: without it the allowlist is global, and gitleaks then skips the listed files
+# entirely instead of allowing only these two values.
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = [
+  '''^\.env\.example$''',
+  '''^server/internal/connector/config_test\.go$''',
+]
+regexTarget = "secret"
+regexes = [
+  '''^YXJlYS1kZXYtb25seS10b2tlbi1rZXktMzItYnl0ZXM=$''',
+  '''^YXJlYS1kZXYtb25seS1nYXRld2F5LXNpZ25pbmctMzI=$''',
+]

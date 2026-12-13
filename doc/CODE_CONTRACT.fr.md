@@ -1,8 +1,8 @@
-> **Traduction** de `CODE_CONTRACT.md` (version 1.1.0). En cas d'écart, la version anglaise fait foi.
+> **Traduction** de `CODE_CONTRACT.md` (version 1.2.0). En cas d'écart, la version anglaise fait foi.
 
 # AREA — Contrat de code
 
-- **Version** : 1.1.0 — 2026-12-10 (organisation et outillage alignés sur le code existant ; pnpm 12 ; règles de commentaires)
+- **Version** : 1.2.0 — 2026-12-12 (paquet partagé `template` dans `internal/platform`)
 - **Statut** : accepté par l'équipe (décisions consignées le 2026-12-09)
 - **Référence** : `CODE_CONTRACT.md` (anglais). Ce fichier en est la traduction.
 - **Portée** : chaque ligne de code, de configuration et de documentation du dépôt, quel qu'en soit l'auteur (membre de l'équipe ou agent de code automatisé).
@@ -34,7 +34,7 @@ server/                       un seul module Go (Makefile, .golangci.yml, Docker
   cmd/<service>/              un paquet main par service, avec son propre .env.example
   internal/<service>/         code du service (jamais importé par un autre service)
   internal/platform/          code partagé : apperr, clock, config, crypto, egress, queue, authtoken,
-                              logging, telemetry, errortracking, grpcx, requestid
+                              logging, telemetry, errortracking, grpcx, requestid, template
   internal/connector/providers/<nom>/   un dossier par fournisseur
   proto/area/<service>/v1/    contrats gRPC
   api/openapi.yaml            contrat de l'API publique
@@ -309,14 +309,19 @@ actions:
       type: object
       required: [artist_name]
       properties:
-        artist_name: { type: string, minLength: 1 }
+        artist_name: { type: string, label: { en: Artist, fr: Artiste }, minLength: 1 }
     outputs: { track_name: string, artist_name: string, track_url: string, played_at: datetime }
 reactions:
   - id: add_track_to_playlist
     description: { en: "Add a track to a playlist", fr: "Ajouter un titre à une playlist" }
     side_effect: true
     idempotency: none          # native | none (limite documentée)
-    params: { type: object, required: [playlist_id, track_uri], properties: { playlist_id: { type: string }, track_uri: { type: string } } }
+    params:
+      type: object
+      required: [playlist_id, track_uri]
+      properties:
+        playlist_id: { type: string, label: { en: Playlist, fr: Playlist } }
+        track_uri: { type: string, label: { en: Track, fr: Titre } }
     outputs: { snapshot_id: string }
 ```
 

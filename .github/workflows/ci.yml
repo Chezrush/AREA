@@ -1,0 +1,297 @@
+# CI of every pull request and of main (code contract, section 14; see doc/ci.md).
+#
+# It is one workflow with no path filter: a workflow skipped by a filter would leave a required
+# check pending for ever. The first job finds the changed areas and the others skip what does not
+# apply. Protect main with "CI gate" only, never with a job that can be skipped.
+#
+# The Epitech mirror receives this file too: run only in the source repository.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # Named explicitly to get pipefail: a failing command in a pipe fails the step.
+    shell: bash
+
+jobs:
+  changes:
+    name: Detect changed areas
+    if: github.repository == 'Chezrush/AREA'
+    runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.areas.outputs.server }}
+      images: ${{ steps.areas.outputs.images }}
+      typescript: ${{ steps.areas.outputs.typescript }}
+      web_image: ${{ steps.areas.outputs.web_image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request is checked out as its merge commit: the first parent is the base branch.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Test the area detection
+        run: bash .github/scripts/changed-areas.test.sh
+      - name: Detect
+        id: areas
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ $EVENT == pull_request ]]; then
+            # -z: git would otherwise quote unusual names, which no rule would match.
+            git diff -z --name-only --no-renames HEAD^1 HEAD \
+              | bash .github/scripts/changed-areas.sh | tee -a "$GITHUB_OUTPUT"
+          else
+            bash .github/scripts/changed-areas.sh --all | tee -a "$GITHUB_OUTPUT"
+          fi
+
+  lint:
+    name: Lint (golangci-lint)
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0
+          working-directory: server
+
+  test:
+    name: Tests (-race) et contrat OpenAPI
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: go vet ./...
+      # Includes the OpenAPI conformance test (internal/gateway/httpapi/contract_test.go).
+      - run: go test -race -count=1 ./...
+
+  generated:
+    name: Code généré à jour
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - run: go generate ./...
+      # buf lint, then Go code from proto/.
+      - run: make proto
+      # Typed Go code from the SQL queries.
+      - run: make sqlc
+      - name: Check that the committed generated code is up to date
+        run: |
+          # git status sees changed files, deleted files and files the repository does not have yet.
+          if [[ -n "$(git status --porcelain -- .)" ]]; then
+            git status --short -- .
+            git diff -- .
+            echo "::error::Stale generated code: run 'make generate' in server/ and commit the result."
+            exit 1
+          fi
+
+  proto:
+    name: Protobuf (buf lint, buf breaking)
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    env:
+      # Same version as BUF_IMAGE in server/Makefile.
+      BUF_IMAGE: bufbuild/buf:1.76.0@sha256:d81ef436d89faaffda2f5241ebccc9e4a5a9c3aed626a2dab1a54086b01487ed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # HEAD^1 is the base branch of a pull request, or the previous commit of main.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: buf lint
+        run: docker run --rm -v "$PWD:/repo" -w /repo/server "$BUF_IMAGE" lint
+      - name: buf breaking against main
+        run: >-
+          docker run --rm -v "$PWD:/repo" -w /repo/server "$BUF_IMAGE"
+          breaking --against '../.git#ref=HEAD^1,subdir=server'
+
+  vuln:
+    name: Vulnérabilités (govulncheck)
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1.1.0
+        with:
+          repo-checkout: false
+          work-dir: server
+          # The default, 'stable', would take precedence over go.mod.
+          go-version-input: ''
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+
+  images:
+    name: Images Docker et Compose
+    needs: changes
+    if: needs.changes.outputs.images == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: [gateway, identity, connector, workflow, engine]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate compose.yaml, every profile included
+        run: docker compose --env-file .env.example --profile '*' config --quiet
+      - name: Build the ${{ matrix.service }} image
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: |
+          docker build \
+            --build-arg SERVICE="$SERVICE" \
+            --build-arg VERSION="$GITHUB_REF_NAME" \
+            --build-arg COMMIT="$GITHUB_SHA" \
+            -t "area-$SERVICE:ci" server
+
+  typescript:
+    name: TypeScript (${{ matrix.package }})
+    needs: changes
+    if: needs.changes.outputs.typescript != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.changes.outputs.typescript) }}
+    env:
+      PACKAGE: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The pnpm version comes from packageManager in the root package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check that the committed generated code is up to date
+        run: |
+          pnpm -C "$PACKAGE" run --if-present gen
+          if [[ -n "$(git status --porcelain)" ]]; then
+            git status --short
+            git diff
+            echo "::error::Stale generated code: run 'make gen' and commit the result."
+            exit 1
+          fi
+      # lint, typecheck and test are mandatory: a package without one of these scripts fails.
+      - name: Biome
+        run: pnpm -C "$PACKAGE" run lint
+      - name: tsc
+        run: pnpm -C "$PACKAGE" run typecheck
+      - name: Tests
+        run: pnpm -C "$PACKAGE" run test
+      - name: Build
+        run: pnpm -C "$PACKAGE" run --if-present build
+
+  audit:
+    name: Vulnerabilities (pnpm audit)
+    needs: changes
+    if: needs.changes.outputs.typescript != '[]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      # The whole lockfile, development dependencies included: they run on CI and developer machines.
+      - run: pnpm audit --audit-level high
+
+  web-image:
+    name: Web Docker image
+    needs: changes
+    if: needs.changes.outputs.web_image == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the web image
+        run: docker build -f web/Dockerfile -t area-web:ci .
+
+  secrets:
+    name: Secret scan (gitleaks)
+    if: github.repository == 'Chezrush/AREA'
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_IMAGE: ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Scoped to HEAD: a finding on another branch must not fail this one.
+      - name: Scan the history
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro" -w /repo "$GITLEAKS_IMAGE"
+          git --redact --no-banner --verbose --log-opts="--full-history HEAD" .
+      # The history scan reads no diff of merge commits: scan the content too.
+      - name: Scan the content
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro" -w /repo "$GITLEAKS_IMAGE"
+          dir --redact --no-banner --verbose .
+
+  gate:
+    name: CI gate
+    # always(): a skipped required check counts as passed, so this job must run even after a failure.
+    if: always() && github.repository == 'Chezrush/AREA'
+    needs:
+      [changes, lint, test, generated, proto, vuln, images, typescript, audit, web-image, secrets]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if a job failed or was cancelled
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e '
+            .changes.result == "success"
+            and all(.[]; .result == "success" or .result == "skipped")
+          ' <<<"$NEEDS" >/dev/null

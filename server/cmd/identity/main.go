@@ -1,7 +1,24 @@
 // Command identity is the gRPC service of accounts, authentication and sessions.
 package main
 
-import "github.com/Chezrush/AREA/server/internal/platform/service"
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
+	"github.com/Chezrush/AREA/server/internal/identity"
+	"github.com/Chezrush/AREA/server/internal/identity/app"
+	"github.com/Chezrush/AREA/server/internal/identity/grpcapi"
+	"github.com/Chezrush/AREA/server/internal/identity/mail"
+	"github.com/Chezrush/AREA/server/internal/identity/store"
+	"github.com/Chezrush/AREA/server/internal/identity/store/migrations"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
+	"github.com/Chezrush/AREA/server/internal/platform/config"
+	"github.com/Chezrush/AREA/server/internal/platform/service"
+)
 
 // Set at build time (-ldflags "-X main.version=... -X main.commit=...").
 var (
@@ -11,9 +28,56 @@ var (
 
 func main() {
 	service.Main(service.Spec{
-		Name:      "identity",
-		EnvPrefix: "IDENTITY_",
-		Version:   version,
-		Commit:    commit,
+		Name:       "identity",
+		EnvPrefix:  "IDENTITY_",
+		Version:    version,
+		Commit:     commit,
+		Migrations: migrations.FS,
+		Setup:      setup,
+		// gateway calls these before it knows the user: a session is named by
+		// its token.
+		AnonymousMethods: []string{
+			identityv1.IdentityService_Register_FullMethodName,
+			identityv1.IdentityService_ConfirmEmail_FullMethodName,
+			identityv1.IdentityService_Login_FullMethodName,
+			identityv1.IdentityService_ValidateSession_FullMethodName,
+			identityv1.IdentityService_Logout_FullMethodName,
+		},
 	})
+}
+
+func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
+	cfg, err := config.Load[identity.Config](rt.EnvPrefix)
+	if err != nil {
+		return service.Process{}, err
+	}
+	if err := cfg.Validate(); err != nil {
+		return service.Process{}, err
+	}
+	if rt.DatabaseURL == "" {
+		return service.Process{}, errors.New("identity: DATABASE_URL is required")
+	}
+	sender, err := mail.New(mail.Config{
+		Addr:            cfg.SMTPAddr,
+		Username:        cfg.SMTPUsername,
+		Password:        cfg.SMTPPassword,
+		From:            cfg.SMTPFrom,
+		ConfirmationURL: cfg.ConfirmationURL,
+		ConfirmationTTL: cfg.ConfirmationTTL,
+	})
+	if err != nil {
+		return service.Process{}, err
+	}
+	pool, err := pgxpool.New(ctx, rt.DatabaseURL)
+	if err != nil {
+		return service.Process{}, fmt.Errorf("identity: %w", err)
+	}
+	accounts := app.New(store.New(pool), sender, clock.System{}, app.Settings{
+		SessionTTL:      cfg.SessionTTL,
+		ConfirmationTTL: cfg.ConfirmationTTL,
+		SendTimeout:     cfg.SMTPTimeout,
+		HashConcurrency: cfg.HashConcurrency,
+	}, rt.Logger)
+	identityv1.RegisterIdentityServiceServer(rt.GRPC, grpcapi.New(accounts, rt.Logger))
+	return service.Process{Close: pool.Close}, nil
 }

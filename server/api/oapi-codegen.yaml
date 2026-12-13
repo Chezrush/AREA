@@ -6,3 +6,14 @@ generate:
   models: true
   std-http-server: true
   strict-server: true
+compatibility:
+  # A new enum value must not rename the constants the code already uses.
+  always-prefix-enum-values: true
+output-options:
+  type-mapping:
+    string:
+      formats:
+        # A plain string: the generated email type refuses a malformed address
+        # while decoding, which answers 400 where the contract wants a 422.
+        email:
+          type: string

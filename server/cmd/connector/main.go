@@ -1,7 +1,28 @@
 // Command connector is the only service that talks to third parties and reads their tokens.
 package main
 
-import "github.com/Chezrush/AREA/server/internal/platform/service"
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
+	"github.com/Chezrush/AREA/server/internal/connector"
+	"github.com/Chezrush/AREA/server/internal/connector/app"
+	"github.com/Chezrush/AREA/server/internal/connector/catalog"
+	"github.com/Chezrush/AREA/server/internal/connector/grpcapi"
+	"github.com/Chezrush/AREA/server/internal/connector/providers"
+	"github.com/Chezrush/AREA/server/internal/connector/store"
+	"github.com/Chezrush/AREA/server/internal/connector/store/migrations"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
+	"github.com/Chezrush/AREA/server/internal/platform/config"
+	"github.com/Chezrush/AREA/server/internal/platform/egress"
+	"github.com/Chezrush/AREA/server/internal/platform/service"
+)
 
 // Set at build time (-ldflags "-X main.version=... -X main.commit=...").
 var (
@@ -11,9 +32,66 @@ var (
 
 func main() {
 	service.Main(service.Spec{
-		Name:      "connector",
-		EnvPrefix: "CONNECTOR_",
-		Version:   version,
-		Commit:    commit,
+		Name:       "connector",
+		EnvPrefix:  "CONNECTOR_",
+		Version:    version,
+		Commit:     commit,
+		Migrations: migrations.FS,
+		Setup:      setup,
+		// The catalogue is the same for everyone. The others run in the
+		// background, where no request of a user gave a token (see the contract
+		// of ConnectorService).
+		AnonymousMethods: []string{
+			connectorv1.ConnectorService_GetCatalog_FullMethodName,
+			connectorv1.ConnectorService_Poll_FullMethodName,
+			connectorv1.ConnectorService_Execute_FullMethodName,
+			connectorv1.ConnectorService_IngestWebhook_FullMethodName,
+			connectorv1.ConnectorService_Subscribe_FullMethodName,
+			connectorv1.ConnectorService_Unsubscribe_FullMethodName,
+		},
 	})
+}
+
+func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
+	cfg, err := config.Load[connector.Config](rt.EnvPrefix)
+	if err != nil {
+		return service.Process{}, err
+	}
+	if err := cfg.Validate(); err != nil {
+		return service.Process{}, err
+	}
+	// A wrong key stops the service now, not at the first connection.
+	envelope, err := cfg.Envelope()
+	if err != nil {
+		return service.Process{}, err
+	}
+	// An invalid manifest stops the service now, not at the first request.
+	built, err := catalog.Build(providers.All())
+	if err != nil {
+		return service.Process{}, err
+	}
+	rt.Logger.Info("catalogue loaded", slog.Int("providers", len(built.GetProviders())), slog.String("catalog_version", built.GetCatalogVersion()))
+	declared, err := catalog.OAuthProviders(providers.All())
+	if err != nil {
+		return service.Process{}, err
+	}
+	client, err := egress.New(egress.Config{Timeout: cfg.ProviderTimeout, MaxResponseBytes: cfg.ProviderMaxResponseBytes})
+	if err != nil {
+		return service.Process{}, err
+	}
+	if rt.DatabaseURL == "" {
+		return service.Process{}, errors.New("connector: DATABASE_URL is required")
+	}
+	pool, err := pgxpool.New(ctx, rt.DatabaseURL)
+	if err != nil {
+		return service.Process{}, fmt.Errorf("connector: %w", err)
+	}
+	connections := app.New(store.New(pool, cfg.ProviderTimeout), envelope, client, clock.System{}, declared, os.Getenv, app.Settings{
+		RedirectURL:     cfg.OAuthRedirectURL,
+		StateTTL:        cfg.OAuthStateTTL,
+		RefreshMargin:   cfg.TokenRefreshMargin,
+		ProviderTimeout: cfg.ProviderTimeout,
+	}, rt.Logger)
+	connectorv1.RegisterConnectorServiceServer(rt.GRPC, grpcapi.New(built, connections, rt.Logger))
+	return service.Process{Close: pool.Close}, nil
 }

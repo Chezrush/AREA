@@ -2,11 +2,14 @@ package httpapi
 
 import (
 	"log/slog"
+	"mime"
 	"net/http"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
 // statusRecorder retient le statut HTTP écrit, pour le journal d'accès et la récupération.
@@ -74,7 +77,7 @@ func recoverPanic(logger *slog.Logger, rec *statusRecorder, r *http.Request) {
 	}
 	logger.ErrorContext(r.Context(), "panic dans une requête HTTP", slog.Any("panic", v))
 	if rec.status == 0 {
-		writeProblem(rec, r, http.StatusInternalServerError, "")
+		apperr.WriteProblem(rec, r, apperr.New(apperr.ServerInternal, ""))
 	}
 }
 
@@ -86,6 +89,20 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Cache-Control", "no-store")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// requireJSON refuses a request body that is not declared as JSON. A form of
+// another site can send one without the preflight that would stop it, and a
+// login forged that way would leave the browser with the attacker's session.
+func requireJSON(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hasBody := (r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch) && r.ContentLength != 0
+		if media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); hasBody && (err != nil || media != "application/json") {
+			apperr.WriteProblem(w, r, apperr.New(apperr.RequestInvalid, "The request body must be application/json."))
+			return
+		}
 		next.ServeHTTP(w, r)
 	})
 }

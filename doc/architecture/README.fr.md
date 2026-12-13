@@ -39,17 +39,18 @@ flowchart TB
 ```
 
 Le schéma montre la cible. Aujourd'hui, Traefik, `gateway`, PostgreSQL, Redis, Mailpit et tous les
-services internes tournent ; hormis la gateway, les services ne répondent qu'aux contrôles de santé.
+services internes tournent ; hormis la gateway et `identity`, les services ne répondent qu'aux contrôles
+de santé.
 
 ## 3. Services et responsabilités
 
 | Service | Responsabilité | Données possédées | État |
 |---|---|---|---|
-| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, puis vérification de session et jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API |
-| `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : santé gRPC seulement |
-| `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC seulement |
-| `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : les trois modes, santé gRPC seulement |
-| `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC seulement |
+| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), vérification de la session sur chaque route qui en demande une, jeton interne signé ; les autres routes du MVP répondent `501` |
+| `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
+| `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC et schéma ; aucune méthode n'est implémentée |
+| `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus. **Prévu** : les tâches poll et step |
+| `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, catalogue, schéma et chiffrement des jetons, connexion OAuth 2.0 (code d'autorisation, PKCE) et rafraîchissement des jetons à l'usage ; aucun fournisseur |
 | client web | Builder et écrans de gestion | aucune | **Prévu** (pas sur `main`) |
 | client mobile | Liste, active, désactive et montre l'historique. Ne construit jamais de workflow | aucune | **Prévu** |
 
@@ -67,7 +68,25 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
 6. Traefik envoie aussi `/hooks/*` à la gateway, chemin inchangé. Aucun point d'accès de hook
    n'existe encore.
 7. Au démarrage, `db-init` crée un rôle et un schéma PostgreSQL par service, puis
-   `<service> migrate` s'exécute une fois avec ce rôle. Aucun service n'a encore de table.
+   `<service> migrate` s'exécute une fois avec ce rôle. `identity`, `connector`, `workflow` et `engine`
+   créent des tables.
+
+8. `POST /api/v1/auth/register` fait vérifier les valeurs par `identity`, qui enregistre le compte avec
+   un hachage argon2id du mot de passe et un jeton de confirmation, puis envoie le lien par SMTP
+   (Mailpit en développement). Si le mail ne part pas, le compte est supprimé et la réponse est `503`.
+9. `POST /api/v1/auth/confirm` consomme le jeton et confirme le compte. Un jeton ne sert qu'une fois et
+   expire après `IDENTITY_CONFIRMATION_TTL` (24 h). Un compte jamais confirmé dont le lien a expiré ne
+   retient plus son adresse.
+10. `engine api` sert `SetHook` : `workflow` envoie l'état complet voulu du hook d'un workflow avec une
+    révision, et une révision plus ancienne ou égale ne change rien. Réactiver le hook ou changer son
+    déclencheur vide le curseur de poll.
+11. `engine scheduler` prend les hooks dus toutes les `ENGINE_SCHEDULER_TICK` (`FOR UPDATE SKIP LOCKED`),
+    repousse leur prochain poll d'un intervalle et met en file une tâche poll unique par hook, dans une
+    transaction qui n'appelle aucun tiers. Aucun worker ne traite encore ces tâches.
+12. `engine api` sert `ListRuns` et `GetRun` à un appelant connecté par la gateway : les runs de
+    l'utilisateur, du plus récent au plus ancien, paginés par un curseur sur la date de création et l'id,
+    et un run avec ses étapes. Le run d'un autre utilisateur répond `NOT_FOUND`. La gateway ne les
+    appelle pas encore.
 
 ## 5. La vie d'un run (Prévu)
 
@@ -99,26 +118,47 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
 | Erreur passagère d'une étape | Réessais bornés à délais croissants ; un effet de bord n'est réessayé que s'il est idempotent ou porte la clé `run_id:node_id` | **Prévu** |
 | Réessais épuisés | Le run est gardé avec les tâches en échec, pour inspection et rejeu | **Prévu** |
 | Un worker s'arrête en pleine tâche | La tâche est redonnée : livraison au moins une fois, donc chaque traitement est idempotent | **Prévu** |
-| Le même événement reçu deux fois | Refusé par une contrainte d'unicité | **Prévu** (démontré dans le [spike de persistance](../persistence/spike/)) |
+| Le même événement reçu deux fois | Refusé par une contrainte d'unicité | **Construit** (réception des événements d'`engine`) |
 | Une valeur référencée manque | Proposé : l'étape échoue avec `missing_value` et aucune réaction suivante ne s'exécute | **Ouvert**, voir § 10 |
 
-## 7. Modèle de persistance (Prévu)
+## 7. Modèle de persistance
 
-Une instance PostgreSQL 18, un schéma et un rôle SQL par service, aucune jointure entre schémas. Le
-conteneur PostgreSQL tourne aujourd'hui ; aucun service ne crée encore de table.
+Une instance PostgreSQL 18, un schéma et un rôle SQL par service, aucune jointure entre schémas. Les
+tables des quatre schémas sont **construites**.
 
 | Schéma | Tables principales |
 |---|---|
 | `identity` | `users`, `email_confirmations`, `sessions` |
-| `connector` | `connections`, jetons chiffrés, états OAuth |
+| `connector` | `connections`, `connection_tokens` (chiffrés), `oauth_states` |
 | `workflow` | `workflows`, `workflow_versions` (jamais modifiées) |
-| `engine` | `hook_state`, `hook_events`, `runs`, `run_steps`, tables de la file de tâches |
+| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, tables de la file de tâches |
 
 - Les clés sont des UUIDv7 créés par l'application. Les énumérations sont des `text` avec `CHECK`.
-- Les suppressions sont définitives, pour le RGPD.
-- Les jetons tiers sont chiffrés par l'application (enveloppe AES-256-GCM), la clé de chiffrement des
-  clés étant hors de la base.
+- Les suppressions sont définitives, pour le RGPD : supprimer un utilisateur supprime ses
+  confirmations et ses sessions.
+- Les jetons de confirmation et de session ne sont stockés que sous forme de hachage SHA-256
+  (**Construit**) : les colonnes contiennent 32 octets. Une session dure `IDENTITY_SESSION_TTL`
+  (7 jours par défaut) ; s'en servir ne la prolonge pas.
+- Les jetons tiers et les vérificateurs PKCE sont chiffrés par l'application (**Construit** :
+  `platform/crypto`, enveloppe AES-256-GCM, une clé de données par valeur). La clé de chiffrement des
+  clés vient de `CONNECTOR_TOKEN_KEY`, jamais de la base. `connector` ne refuse la clé publique de
+  `.env.example` que si `CONNECTOR_ENVIRONMENT` vaut autre chose que `development`, sa valeur par
+  défaut : un déploiement doit définir les deux. `key_id` note la clé qui a chiffré la ligne. Changer de clé
+  n'est pas encore possible : les lignes chiffrées avec l'ancienne ne seraient plus lisibles.
+- Un `state` OAuth est stocké sous forme de hachage SHA-256, lié à l'utilisateur qui a lancé le flux,
+  expire et est supprimé quand il sert. (**Construit**)
+- Un jeton d'accès est rafraîchi quand il sert et qu'il va expirer, la connexion étant verrouillée
+  pour que deux appels ne le rafraîchissent pas en même temps. Un fournisseur qui répond
+  `invalid_grant` fait passer la connexion en `needs_reauth` ; une panne la laisse connectée.
+  (**Construit** ; l'exécution des actions et réactions, qui utilisera les jetons, est **Prévue**)
 - Accès par `pgx` et `sqlc` ; migrations `goose`, avec un `up` et un `down`.
+- Un workflow (`workflows`) porte son nom, son état activé, le numéro de sa version courante et une
+  `revision`, augmentée à chaque changement, pour ordonner ce que `SetHook` envoie à `engine`. Chaque
+  enregistrement ajoute une ligne à `workflow_versions` avec le graphe entier en `jsonb`
+  (**Construit** : schéma et requêtes ; aucune méthode ne les appelle encore).
+- Une version ne change jamais : un trigger refuse tout `UPDATE` de sa ligne, et le numéro de version
+  est unique dans son workflow. Il protège contre le code applicatif ; le rôle `workflow` possède la
+  table et pourrait retirer le trigger. Supprimer un workflow supprime toutes ses versions.
 
 ## 8. Frontières de sécurité
 
@@ -126,9 +166,20 @@ conteneur PostgreSQL tourne aujourd'hui ; aucun service ne crée encore de table
   PostgreSQL, Redis, Mailpit et les outils d'observabilité sont liés à `127.0.0.1`. (**Construit**)
 - Le rôle d'un service ne peut ni lire ni écrire le schéma d'un autre. (**Construit**)
 - Traefik lit ses routes dans un fichier et n'accède pas au socket Docker. (**Construit**)
-- Un service n'accepte une identité d'utilisateur que du jeton court signé par la gateway. (**Prévu**)
-- Les appels sortants passent par un seul client HTTP filtré, contre la falsification de requêtes côté
-  serveur. (**Prévu**)
+- Un service n'accepte une identité d'utilisateur que du jeton signé par la gateway : un JWT
+  (Ed25519) valable 60 secondes, dans les métadonnées gRPC `authorization`. Seule la gateway a la clé
+  privée. Un service refuse toute méthode appelée sans lui, sauf celles qu'il déclare anonymes.
+  (**Construit**) Les appels faits hors d'une requête d'utilisateur (polling, exécution, hooks)
+  nomment l'utilisateur dans la requête elle-même : seul le réseau privé les protège.
+- Les appels vers les tiers passent par un seul client HTTP filtré (`platform/egress`), contre la
+  falsification de requêtes côté serveur : il ne compose que des adresses publiques, vérifiées sur
+  l'adresse résolue au moment de la connexion, ignore les variables de proxy, ne suit pas les
+  redirections, et borne la durée d'un échange et la taille d'une réponse, en-têtes et corps. Aucun
+  réglage ne lève le contrôle, et le linter interdit le client par défaut de la bibliothèque
+  standard ; un client construit à la main relève de la relecture. (**Construit** :
+  le client ; aucun code n'appelle encore de tiers, le premier sera le flux OAuth.) La télémétrie et
+  les rapports d'erreur ne sont pas filtrés : leur destination est réglée par l'opérateur,
+  d'ordinaire sur le réseau privé. (**Construit**)
 - TLS et limite de débit par IP au point d'entrée. (**Prévu**)
 
 ## 9. Lancer et observer
@@ -149,8 +200,10 @@ avec OpenTelemetry. L'export est désactivé sans configuration
 
 ## 10. Points ouverts
 
-- **Stockage du graphe** : l'ADR 0003 propose des tables `nodes` et `edges` ; le ticket prévu pour le
-  schéma `workflow` stocke le graphe en `jsonb` dans une version immuable. Il faut choisir.
+- **Stockage du graphe** : le schéma stocke chaque graphe en `jsonb` dans une version immuable.
+  L'ADR 0003 propose toujours des tables `nodes` et `edges`, et le § 9 du contrat de code n'autorise
+  `jsonb` que pour la configuration des nœuds et les sorties d'étapes : il faut aligner ces deux
+  textes, ou changer le schéma.
 - **Branche de condition vide** : proposée comme autorisée (ADR 0003).
 - **Valeur manquante à l'exécution** : faire échouer l'étape, ou substituer une chaîne vide (ADR 0003).
 - **État final d'une revue sans réponse** (ADR 0003).

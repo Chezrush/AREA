@@ -1,0 +1,167 @@
+// Package mail writes and sends the emails of identity over SMTP.
+package mail
+
+import (
+	"bytes"
+	"context"
+	"crypto/tls"
+	"embed"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"mime"
+	"net"
+	netmail "net/mail"
+	"net/smtp"
+	"net/textproto"
+	"strings"
+	"text/template"
+	"time"
+)
+
+//go:embed templates
+var files embed.FS
+
+// Each template file holds one language: the subject on its first line, then the body.
+var templates = template.Must(template.ParseFS(files, "templates/*.txt"))
+
+const (
+	defaultLanguage = "en"
+	base64LineBytes = 76
+)
+
+// Config is what the sender needs. Username empty: no authentication.
+type Config struct {
+	Addr            string // host:port
+	Username        string
+	Password        string
+	From            string
+	ConfirmationURL string
+	ConfirmationTTL time.Duration
+}
+
+// Sender sends the emails. It is safe for concurrent use.
+type Sender struct {
+	cfg  Config
+	from *netmail.Address
+	host string
+}
+
+// New returns a sender.
+func New(cfg Config) (*Sender, error) {
+	from, err := netmail.ParseAddress(cfg.From)
+	if err != nil {
+		return nil, fmt.Errorf("mail: sender address: %w", err)
+	}
+	host, _, err := net.SplitHostPort(cfg.Addr)
+	if err != nil {
+		return nil, fmt.Errorf("mail: SMTP address: %w", err)
+	}
+	return &Sender{cfg: cfg, from: from, host: host}, nil
+}
+
+// SendConfirmation sends the confirmation link in the language of locale, a
+// BCP 47 tag. An unknown language gives English. The context bounds the whole
+// exchange. The error never names the recipient: it can be logged.
+func (s *Sender) SendConfirmation(ctx context.Context, to, locale, token string) error {
+	// In the fragment, the token never reaches an HTTP server or its access log.
+	subject, body, err := render(locale, struct {
+		Link  string
+		Hours int
+	}{s.cfg.ConfirmationURL + "#token=" + token, int(s.cfg.ConfirmationTTL.Hours())})
+	if err != nil {
+		return err
+	}
+	return s.send(ctx, to, s.message(to, subject, body))
+}
+
+func render(locale string, data any) (subject, body string, err error) {
+	language, _, _ := strings.Cut(strings.ToLower(locale), "-")
+	t := templates.Lookup("confirm." + language + ".txt")
+	if t == nil {
+		t = templates.Lookup("confirm." + defaultLanguage + ".txt")
+	}
+	var out bytes.Buffer
+	if err := t.Execute(&out, data); err != nil {
+		return "", "", fmt.Errorf("mail: render: %w", err)
+	}
+	subject, body, _ = strings.Cut(out.String(), "\n")
+	return subject, body, nil
+}
+
+func (s *Sender) message(to, subject, body string) []byte {
+	var m bytes.Buffer
+	header := func(name, value string) { fmt.Fprintf(&m, "%s: %s\r\n", name, value) }
+	header("From", s.from.String())
+	header("To", (&netmail.Address{Address: to}).String())
+	header("Subject", mime.QEncoding.Encode("utf-8", subject))
+	header("Date", time.Now().UTC().Format(time.RFC1123Z))
+	header("MIME-Version", "1.0")
+	header("Content-Type", `text/plain; charset="utf-8"`)
+	header("Content-Transfer-Encoding", "base64")
+	m.WriteString("\r\n")
+	encoded := base64.StdEncoding.EncodeToString([]byte(strings.ReplaceAll(body, "\n", "\r\n")))
+	for len(encoded) > base64LineBytes {
+		m.WriteString(encoded[:base64LineBytes] + "\r\n")
+		encoded = encoded[base64LineBytes:]
+	}
+	m.WriteString(encoded + "\r\n")
+	return m.Bytes()
+}
+
+func (s *Sender) send(ctx context.Context, to string, message []byte) (err error) {
+	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", s.cfg.Addr)
+	if err != nil {
+		return fmt.Errorf("mail: connect: %w", err)
+	}
+	// net/smtp takes no context: closing the connection ends a stuck exchange.
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stop()
+	client, err := smtp.NewClient(conn, s.host)
+	if err != nil {
+		_ = conn.Close()
+		return step("greeting", err)
+	}
+	defer func() { _ = client.Close() }()
+
+	if ok, _ := client.Extension("STARTTLS"); ok {
+		if err := client.StartTLS(&tls.Config{ServerName: s.host, MinVersion: tls.VersionTLS12}); err != nil {
+			return step("STARTTLS", err)
+		}
+	}
+	if s.cfg.Username != "" {
+		// PlainAuth refuses to send the password over an unencrypted connection.
+		if err := client.Auth(smtp.PlainAuth("", s.cfg.Username, s.cfg.Password, s.host)); err != nil {
+			return step("authentication", err)
+		}
+	}
+	if err := client.Mail(s.from.Address); err != nil {
+		return step("MAIL", err)
+	}
+	if err := client.Rcpt(to); err != nil {
+		return step("RCPT", err)
+	}
+	data, err := client.Data()
+	if err != nil {
+		return step("DATA", err)
+	}
+	if _, err := data.Write(message); err != nil {
+		return step("message", err)
+	}
+	if err := data.Close(); err != nil {
+		return step("message", err)
+	}
+	// The server has accepted the message: a failed goodbye changes nothing.
+	_ = client.Quit()
+	return nil
+}
+
+// step names the failed step of an exchange. A server reply is reduced to its
+// code, because its text can quote the recipient.
+func step(name string, err error) error {
+	var reply *textproto.Error
+	if errors.As(err, &reply) {
+		return fmt.Errorf("mail: %s: SMTP reply %d", name, reply.Code)
+	}
+	return fmt.Errorf("mail: %s: %w", name, err)
+}

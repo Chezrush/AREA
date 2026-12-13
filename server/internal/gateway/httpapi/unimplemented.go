@@ -1,0 +1,59 @@
+package httpapi
+
+import (
+	"context"
+
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+)
+
+// notImplemented answers the operations of the contract that have no
+// implementation yet. Each method below is replaced by the real one when its
+// service is built.
+func notImplemented() error {
+	return apperr.New(apperr.ServerNotImplemented, "")
+}
+
+// DeleteConnection is not implemented yet.
+func (s *Server) DeleteConnection(ctx context.Context, _ DeleteConnectionRequestObject) (DeleteConnectionResponseObject, error) {
+	return nil, notImplemented()
+}
+
+// ListWorkflows is not implemented yet.
+func (s *Server) ListWorkflows(ctx context.Context, _ ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error) {
+	return nil, notImplemented()
+}
+
+// CreateWorkflow is not implemented yet.
+func (s *Server) CreateWorkflow(ctx context.Context, _ CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error) {
+	return nil, notImplemented()
+}
+
+// GetWorkflow is not implemented yet.
+func (s *Server) GetWorkflow(ctx context.Context, _ GetWorkflowRequestObject) (GetWorkflowResponseObject, error) {
+	return nil, notImplemented()
+}
+
+// UpdateWorkflow is not implemented yet.
+func (s *Server) UpdateWorkflow(ctx context.Context, _ UpdateWorkflowRequestObject) (UpdateWorkflowResponseObject, error) {
+	return nil, notImplemented()
+}
+
+// SetWorkflowEnabled is not implemented yet.
+func (s *Server) SetWorkflowEnabled(ctx context.Context, _ SetWorkflowEnabledRequestObject) (SetWorkflowEnabledResponseObject, error) {
+	return nil, notImplemented()
+}
+
+// DeleteWorkflow is not implemented yet.
+func (s *Server) DeleteWorkflow(ctx context.Context, _ DeleteWorkflowRequestObject) (DeleteWorkflowResponseObject, error) {
+	return nil, notImplemented()
+}
+
+// ListRuns is not implemented yet.
+func (s *Server) ListRuns(ctx context.Context, _ ListRunsRequestObject) (ListRunsResponseObject, error) {
+	return nil, notImplemented()
+}
+
+// GetRun is not implemented yet.
+func (s *Server) GetRun(ctx context.Context, _ GetRunRequestObject) (GetRunResponseObject, error) {
+	return nil, notImplemented()
+}

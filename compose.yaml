@@ -29,6 +29,9 @@ x-go-service: &go-service
   environment: *otel-env
   develop: *develop
 
+# Every internal service verifies the token of gateway with this key; only gateway can sign it.
+x-gateway-public-key: &gateway-public-key "${GATEWAY_TOKEN_PUBLIC_KEY:?set GATEWAY_TOKEN_PUBLIC_KEY in .env (see .env.example)}"
+
 x-grpc-healthcheck: &grpc-healthcheck
   test: ["CMD", "/service", "-healthcheck"]
   interval: 10s
@@ -70,6 +73,9 @@ services:
       context: ./server
       args:
         SERVICE: gateway
+    environment:
+      <<: *otel-env
+      GATEWAY_TOKEN_SIGNING_KEY: "${GATEWAY_TOKEN_SIGNING_KEY:?set GATEWAY_TOKEN_SIGNING_KEY in .env (see .env.example)}"
     env_file:
       - path: ./server/cmd/gateway/.env
         required: false
@@ -79,11 +85,13 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
-    # The gateway does not wait for identity to be healthy: if identity is down, /health answers 503
-    # instead of nothing. It still does not start when identity-migrate fails, because identity is
+    # The gateway does not wait for these services to be healthy: if one is down, /health answers 503
+    # instead of nothing. It still does not start when their migration fails, because the service is
     # then never started.
     depends_on:
       identity:
+        condition: service_started
+      connector:
         condition: service_started
 
   identity:
@@ -94,6 +102,7 @@ services:
         SERVICE: identity
     environment:
       <<: *otel-env
+      IDENTITY_GATEWAY_PUBLIC_KEY: *gateway-public-key
       IDENTITY_DATABASE_URL: &identity-db "postgres://identity:${IDENTITY_DB_PASSWORD:?set IDENTITY_DB_PASSWORD in .env (see .env.example)}@postgres:5432/${POSTGRES_DB:-area}?sslmode=disable"
     env_file:
       - path: ./server/cmd/identity/.env
@@ -102,6 +111,9 @@ services:
     depends_on:
       identity-migrate:
         condition: service_completed_successfully
+      # Registration sends the confirmation email; the other methods work without it.
+      mailpit:
+        condition: service_started
 
   identity-migrate:
     <<: *migrate
@@ -117,7 +129,9 @@ services:
         SERVICE: connector
     environment:
       <<: *otel-env
+      CONNECTOR_GATEWAY_PUBLIC_KEY: *gateway-public-key
       CONNECTOR_DATABASE_URL: &connector-db "postgres://connector:${CONNECTOR_DB_PASSWORD:?set CONNECTOR_DB_PASSWORD in .env (see .env.example)}@postgres:5432/${POSTGRES_DB:-area}?sslmode=disable"
+      CONNECTOR_TOKEN_KEY: "${CONNECTOR_TOKEN_KEY:?set CONNECTOR_TOKEN_KEY in .env (see .env.example)}"
     env_file:
       - path: ./server/cmd/connector/.env
         required: false
@@ -140,6 +154,7 @@ services:
         SERVICE: workflow
     environment:
       <<: *otel-env
+      WORKFLOW_GATEWAY_PUBLIC_KEY: *gateway-public-key
       WORKFLOW_DATABASE_URL: &workflow-db "postgres://workflow:${WORKFLOW_DB_PASSWORD:?set WORKFLOW_DB_PASSWORD in .env (see .env.example)}@postgres:5432/${POSTGRES_DB:-area}?sslmode=disable"
     env_file:
       - path: ./server/cmd/workflow/.env
@@ -164,6 +179,7 @@ services:
     command: ["api"]
     environment:
       <<: *otel-env
+      ENGINE_GATEWAY_PUBLIC_KEY: *gateway-public-key
       ENGINE_DATABASE_URL: &engine-db "postgres://engine:${ENGINE_DB_PASSWORD:?set ENGINE_DB_PASSWORD in .env (see .env.example)}@postgres:5432/${POSTGRES_DB:-area}?sslmode=disable"
     env_file:
       - path: ./server/cmd/engine/.env
@@ -185,6 +201,7 @@ services:
     command: ["scheduler"]
     environment:
       <<: *otel-env
+      ENGINE_GATEWAY_PUBLIC_KEY: *gateway-public-key
       ENGINE_DATABASE_URL: *engine-db
     env_file:
       - path: ./server/cmd/engine/.env
@@ -200,6 +217,7 @@ services:
     command: ["worker"]
     environment:
       <<: *otel-env
+      ENGINE_GATEWAY_PUBLIC_KEY: *gateway-public-key
       ENGINE_DATABASE_URL: *engine-db
     env_file:
       - path: ./server/cmd/engine/.env

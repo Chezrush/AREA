@@ -20,6 +20,7 @@ Format : `NNNN-titre-court.md`, numérotation croissante.
 | [0012](0012-api-http-openapi-scalar.md) | API HTTP : net/http, OpenAPI écrit d'abord, documentation Scalar | Proposé | 2026-12-05 | — |
 | [0013](0013-observabilite-otel-grafana-glitchtip.md) | Observabilité : OpenTelemetry, Grafana (LGTM) et GlitchTip | Proposé | 2026-12-05 | — |
 | [0014](0014-technology-stack.md) | Final technology stack | Proposé | 2026-12-11 | — |
+| [0015](0015-provider-manifests.md) | Providers declared by manifests | Proposé | 2026-12-13 | — |
 
 ## À venir (jalon Plan)
 

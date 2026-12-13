@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,7 +30,7 @@ type fakeChecker struct{ report health.Report }
 
 func (f fakeChecker) Check(context.Context) health.Report { return f.report }
 
-func loadContract(t *testing.T) routers.Router {
+func loadDocument(t *testing.T) *openapi3.T {
 	t.Helper()
 	doc, err := openapi3.NewLoader().LoadFromData(api.OpenAPI)
 	if err != nil {
@@ -40,7 +42,12 @@ func loadContract(t *testing.T) routers.Router {
 	// Le contrat déclare le serveur « /api » (préfixe ajouté par Traefik) ; la gateway, elle, sert
 	// ses routes à la racine.
 	doc.Servers = openapi3.Servers{{URL: "/"}}
-	router, err := gorillamux.NewRouter(doc)
+	return doc
+}
+
+func loadContract(t *testing.T) routers.Router {
+	t.Helper()
+	router, err := gorillamux.NewRouter(loadDocument(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,8 +64,27 @@ type response struct {
 // serve envoie une requête à la gateway et vérifie la réponse contre le contrat.
 func serve(t *testing.T, router routers.Router, checker httpapi.HealthChecker, method, path string) response {
 	t.Helper()
-	h := httpapi.NewHandler(httpapi.NewServer(checker), slog.New(slog.DiscardHandler))
-	req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+	return serveBody(t, router, checker, method, path, "")
+}
+
+// serveBody is serve with a JSON request body, sent when not empty.
+func serveBody(t *testing.T, router routers.Router, checker httpapi.HealthChecker, method, path, body string) response {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return serveRequest(t, router, newServer(checker, &fakeIdentity{}), req)
+}
+
+// serveRequest sends req to a gateway on server and checks the response against the contract.
+func serveRequest(t *testing.T, router routers.Router, server *httpapi.Server, req *http.Request) response {
+	t.Helper()
+	method, path := req.Method, req.URL.Path
+	h, err := httpapi.NewHandler(server, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	res := response{status: rec.Code, header: rec.Header(), body: rec.Body.Bytes()}
@@ -108,7 +134,7 @@ func TestHealthFailMatchesContract(t *testing.T) {
 	if err := json.Unmarshal(res.body, &report); err != nil {
 		t.Fatal(err)
 	}
-	if report.Status != httpapi.Fail || report.Checks["identity"].Error == nil {
+	if report.Status != httpapi.HealthStatusFail || report.Checks["identity"].Error == nil {
 		t.Fatalf("rapport inattendu : %+v", report)
 	}
 }
@@ -126,8 +152,111 @@ func TestUnknownRouteIsProblemJSON(t *testing.T) {
 	if err := json.Unmarshal(res.body, &p); err != nil {
 		t.Fatal(err)
 	}
-	if p.Status != http.StatusNotFound || p.Type != "about:blank" || p.RequestId == nil {
+	if p.Status != http.StatusNotFound || p.Type != "about:blank" || p.Code != "request.not_found" || p.RequestId == nil {
 		t.Fatalf("problem inattendu : %+v", p)
+	}
+}
+
+// implemented lists the operations that have a real handler, and therefore their own tests.
+var implemented = map[string]bool{
+	"getHealth": true, "register": true, "confirmEmail": true,
+	"login": true, "logout": true, "getMe": true, "getAbout": true,
+	"listConnections": true, "startConnection": true, "oauthCallback": true,
+}
+
+// validBodies holds a request body that the contract accepts, per operation.
+var validBodies = map[string]string{
+	"startConnection":    `{"serviceId":"github"}`,
+	"createWorkflow":     workflowBody,
+	"updateWorkflow":     workflowBody,
+	"setWorkflowEnabled": `{"enabled":true}`,
+}
+
+const workflowBody = `{"name":"a","graph":{"nodes":[{"id":"trigger","kind":"trigger"}],"edges":[]}}`
+
+// public lists the operations that need no session. Adding one here is adding
+// it to the attack surface.
+var public = map[string]bool{
+	"getHealth": true, "getAbout": true, "register": true, "confirmEmail": true,
+	"login": true, "oauthCallback": true,
+}
+
+// eachOperation runs test once for every operation of the contract, with a URL
+// whose parameters are well formed.
+func eachOperation(t *testing.T, test func(t *testing.T, id, method, url string)) {
+	t.Helper()
+	params := regexp.MustCompile(`\{[^}]+\}`)
+	for path, item := range loadDocument(t).Paths.Map() {
+		for method, op := range item.Operations() {
+			url := params.ReplaceAllString(path, "0198c0de-0000-7000-8000-000000000000")
+			if op.OperationID == "oauthCallback" {
+				url += "?state=a&code=b"
+			}
+			t.Run(op.OperationID, func(t *testing.T) { test(t, op.OperationID, method, url) })
+		}
+	}
+}
+
+func TestOnlyThePublicOperationsWorkWithoutASession(t *testing.T) {
+	router := loadContract(t)
+	eachOperation(t, func(t *testing.T, id, method, url string) {
+		res := serveBody(t, router, fakeChecker{report: health.Report{OK: true}}, method, url, validBodies[id])
+		if !public[id] {
+			assertProblem(t, res, http.StatusUnauthorized, "auth.unauthenticated")
+			return
+		}
+		if res.status == http.StatusUnauthorized {
+			t.Fatalf("a public operation asks for a session: %s", res.body)
+		}
+	})
+}
+
+// Every other operation of the contract must answer a documented 501, not crash.
+func TestUnimplementedOperationsMatchContract(t *testing.T) {
+	router := loadContract(t)
+	eachOperation(t, func(t *testing.T, id, method, url string) {
+		if !implemented[id] {
+			res := serveSignedIn(t, router, method, url, validBodies[id])
+			assertProblem(t, res, http.StatusNotImplemented, "server.not_implemented")
+		}
+	})
+}
+
+// serveSignedIn is serveBody with a live session.
+func serveSignedIn(t *testing.T, router routers.Router, method, path, body string) response {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("Authorization", "Bearer live")
+	identity := &fakeIdentity{live: map[string]bool{"live": true}}
+	return serveRequest(t, router, newServer(fakeChecker{}, identity), req)
+}
+
+func TestInvalidRequestIsProblemJSON(t *testing.T) {
+	router := loadContract(t)
+	tests := map[string]struct{ method, path, body string }{
+		"malformed path parameter": {http.MethodGet, "/v1/runs/not-a-uuid", ""},
+		"malformed query":          {http.MethodGet, "/v1/workflows?limit=many", ""},
+		"malformed body":           {http.MethodPost, "/v1/auth/login", "{"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			res := serveSignedIn(t, router, tt.method, tt.path, tt.body)
+			assertProblem(t, res, http.StatusBadRequest, "request.invalid")
+		})
+	}
+}
+
+func assertProblem(t *testing.T, res response, status int, code string) {
+	t.Helper()
+	var p httpapi.Problem
+	if err := json.Unmarshal(res.body, &p); err != nil {
+		t.Fatalf("body %q: %v", res.body, err)
+	}
+	if res.status != status || p.Code != code {
+		t.Fatalf("status %d, code %q, want %d, %q", res.status, p.Code, status, code)
 	}
 }
 

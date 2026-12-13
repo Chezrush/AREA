@@ -1,0 +1,93 @@
+package httpapi
+
+import (
+	"context"
+	"fmt"
+	"unicode/utf8"
+	"uuid"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+	"golang.org/x/text/language"
+	"google.golang.org/grpc"
+
+	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/requestid"
+)
+
+// Identity is the part of the identity service that the gateway calls.
+type Identity interface {
+	Register(ctx context.Context, in *identityv1.RegisterRequest, opts ...grpc.CallOption) (*identityv1.RegisterResponse, error)
+	ConfirmEmail(ctx context.Context, in *identityv1.ConfirmEmailRequest, opts ...grpc.CallOption) (*identityv1.ConfirmEmailResponse, error)
+	Login(ctx context.Context, in *identityv1.LoginRequest, opts ...grpc.CallOption) (*identityv1.LoginResponse, error)
+	ValidateSession(ctx context.Context, in *identityv1.ValidateSessionRequest, opts ...grpc.CallOption) (*identityv1.ValidateSessionResponse, error)
+	Logout(ctx context.Context, in *identityv1.LogoutRequest, opts ...grpc.CallOption) (*identityv1.LogoutResponse, error)
+}
+
+// The languages of the emails. The first one is the default.
+var locales = []language.Tag{language.English, language.French}
+
+var localeMatcher = language.NewMatcher(locales)
+
+// locale picks the language of an email from an Accept-Language header.
+func locale(header *string) string {
+	if header == nil {
+		return locales[0].String()
+	}
+	// A header that cannot be parsed gives no tag, hence the default.
+	tags, _, _ := language.ParseAcceptLanguage(*header)
+	_, index, _ := localeMatcher.Match(tags...)
+	return locales[index].String()
+}
+
+// Register implements POST /v1/auth/register.
+func (s *Server) Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error) {
+	req := &identityv1.RegisterRequest{
+		Email:    request.Body.Email,
+		Password: request.Body.Password,
+		Locale:   locale(request.Params.AcceptLanguage),
+	}
+	if key := request.Params.IdempotencyKey; key != nil {
+		// A header may hold any byte, a protobuf string only UTF-8.
+		if !utf8.ValidString(*key) {
+			return nil, apperr.New(apperr.RequestInvalid, "The Idempotency-Key header is not UTF-8.")
+		}
+		req.IdempotencyKey = *key
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.identityTimeout)
+	defer cancel()
+	res, err := s.identity.Register(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	user, err := userBody(res.GetUser())
+	if err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	return Register201JSONResponse{Body: user, Headers: Register201ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// ConfirmEmail implements POST /v1/auth/confirm.
+func (s *Server) ConfirmEmail(ctx context.Context, request ConfirmEmailRequestObject) (ConfirmEmailResponseObject, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.identityTimeout)
+	defer cancel()
+	if _, err := s.identity.ConfirmEmail(ctx, &identityv1.ConfirmEmailRequest{Token: request.Body.Token}); err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	return ConfirmEmail204Response{Headers: ConfirmEmail204ResponseHeaders{XRequestID: &id}}, nil
+}
+
+func userBody(u *identityv1.User) (User, error) {
+	id, err := uuid.Parse(u.GetId())
+	if err != nil {
+		return User{}, fmt.Errorf("identity sent a user without a UUID: %w", err)
+	}
+	return User{
+		Id:             openapi_types.UUID(id),
+		Email:          u.GetEmail(),
+		EmailConfirmed: u.GetEmailConfirmed(),
+		CreatedAt:      u.GetCreatedAt().AsTime(),
+	}, nil
+}

@@ -22,6 +22,8 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
 
+	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
 	"github.com/Chezrush/AREA/server/internal/platform/errortracking"
 	"github.com/Chezrush/AREA/server/internal/platform/grpcx"
@@ -45,6 +47,8 @@ type Config struct {
 	SentryDSN       string        `env:"SENTRY_DSN"`
 	// DatabaseURL carries the role of this service only. It is secret.
 	DatabaseURL string `env:"DATABASE_URL"`
+	// GatewayPublicKey verifies the internal tokens: Ed25519, in base64.
+	GatewayPublicKey string `env:"GATEWAY_PUBLIC_KEY"`
 }
 
 // Spec describes one service binary.
@@ -56,6 +60,28 @@ type Spec struct {
 	Migrations fs.FS // nil while the service has no table
 	Version    string
 	Commit     string
+	// AnonymousMethods lists the gRPC methods callable without the token of
+	// gateway, by full name. Every other method requires it.
+	AnonymousMethods []string
+	// Setup prepares the mode before the gRPC server starts. Nil: the service only serves health.
+	Setup func(ctx context.Context, rt Runtime) (Process, error)
+}
+
+// Runtime is what a mode receives from the service.
+type Runtime struct {
+	Mode            string // "" for a single-mode service
+	EnvPrefix       string
+	DatabaseURL     string
+	ShutdownTimeout time.Duration
+	Logger          *slog.Logger
+	GRPC            *grpc.Server // register services here, during Setup only
+}
+
+// Process is the background work of a mode. Run returns once its context is
+// cancelled; returning earlier stops the service. Close releases what Setup opened.
+type Process struct {
+	Run   func(ctx context.Context) error
+	Close func()
 }
 
 // Main runs the command given on the command line and exits with a non-zero status on failure.
@@ -92,7 +118,7 @@ func execute(spec Spec, args []string) error {
 	if err != nil {
 		return err
 	}
-	return serve(ctx.Done(), name, spec, cfg)
+	return serve(ctx.Done(), name, command, spec, cfg)
 }
 
 // instanceName is the name under which a running process appears in logs and traces.
@@ -110,7 +136,7 @@ func instanceName(spec Spec, mode string) (string, error) {
 }
 
 // serve runs the gRPC server until stop is closed.
-func serve(stop <-chan struct{}, name string, spec Spec, cfg Config) error {
+func serve(stop <-chan struct{}, name, mode string, spec Spec, cfg Config) error {
 	ctx := context.Background()
 	shutdownTelemetry, err := telemetry.Setup(ctx, name, spec.Version)
 	if err != nil {
@@ -123,12 +149,28 @@ func serve(stop <-chan struct{}, name string, spec Spec, cfg Config) error {
 	}
 	defer flushErrors()
 
-	srv := grpcx.NewServer(logger)
+	verifier, err := authtoken.NewVerifier(cfg.GatewayPublicKey, cfg.Environment, clock.System{})
+	if err != nil {
+		return fmt.Errorf("%s: %sGATEWAY_PUBLIC_KEY: %w", name, spec.EnvPrefix, err)
+	}
+	guard := authtoken.Guard{Verifier: verifier, Domain: "area." + spec.Name, Anonymous: spec.AnonymousMethods, Logger: logger}
+	srv := grpcx.NewServer(logger, guard.ServerOptions()...)
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(srv, healthSrv)
 	if cfg.GRPCReflection {
 		// Lets grpcurl or Postman discover the methods. Development only.
 		reflection.Register(srv)
+	}
+
+	var proc Process
+	if spec.Setup != nil {
+		rt := Runtime{Mode: mode, EnvPrefix: spec.EnvPrefix, DatabaseURL: cfg.DatabaseURL, ShutdownTimeout: cfg.ShutdownTimeout, Logger: logger, GRPC: srv}
+		if proc, err = spec.Setup(ctx, rt); err != nil {
+			return fmt.Errorf("%s: setup: %w", name, err)
+		}
+	}
+	if proc.Close != nil {
+		defer proc.Close()
 	}
 
 	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.GRPCAddr)
@@ -148,15 +190,39 @@ func serve(stop <-chan struct{}, name string, spec Spec, cfg Config) error {
 	}()
 	healthSrv.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 
+	runCtx, cancelRun := context.WithCancel(context.Background())
+	defer cancelRun()
+	runErr := make(chan error, 1)
+	if proc.Run != nil {
+		go func() { runErr <- proc.Run(runCtx) }()
+	}
+
+	var procErr error
 	select {
 	case err := <-serveErr:
-		return fmt.Errorf("gRPC server: %w", err)
+		err = fmt.Errorf("gRPC server: %w", err)
+		cancelRun()
+		if proc.Run != nil {
+			err = errors.Join(err, <-runErr)
+		}
+		return err
+	case procErr = <-runErr:
+		if procErr == nil {
+			procErr = errors.New("ended before the service was stopped")
+		}
+		procErr = fmt.Errorf("%s: background work: %w", name, procErr)
+		logger.Error("background work ended", slog.Any("error", procErr))
 	case <-stop:
 	}
 
-	// Announces NOT_SERVING first, then lets in-flight calls finish within the shutdown timeout.
+	// Announces NOT_SERVING first, stops the background work, then lets in-flight calls finish
+	// within the shutdown timeout.
 	logger.Info("service stopping")
 	healthSrv.Shutdown()
+	if procErr == nil && proc.Run != nil {
+		cancelRun()
+		procErr = <-runErr
+	}
 	stopped := make(chan struct{})
 	go func() {
 		srv.GracefulStop()
@@ -170,7 +236,7 @@ func serve(stop <-chan struct{}, name string, spec Spec, cfg Config) error {
 		logger.Warn("calls still running when the shutdown timeout expired")
 		srv.Stop()
 	}
-	err = <-serveErr
+	err = errors.Join(procErr, <-serveErr)
 	// An unreachable collector must not turn a requested stop into a failure.
 	if flushErr := shutdownTelemetry(); flushErr != nil {
 		logger.Warn("telemetry flush failed", slog.Any("error", flushErr))

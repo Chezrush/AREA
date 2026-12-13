@@ -1,0 +1,201 @@
+syntax = "proto3";
+
+package area.engine.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+// EngineService drives the runs of every workflow: hooks, received events,
+// runs and their steps.
+//
+// Callers: workflow (SetHook), connector (RecordEvents, webhooks after the
+// MVP), gateway (ListRuns, GetRun). ListRuns and GetRun read the user from the
+// signed internal token issued by gateway, never from the request.
+//
+// Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
+// the stable code of the HTTP API and whose domain is "area.engine".
+service EngineService {
+  // SetHook stores the desired state of the hook of one workflow. workflow
+  // calls it after its own transaction committed; if the call fails, the
+  // workflow request fails too. The request carries the whole state, so it
+  // can be replayed: a revision not greater than the stored one is ignored.
+  // Enabling the hook again, or changing its trigger (node, provider,
+  // trigger, connection or params), resets the cursor: the next poll sets a
+  // new baseline and replays no past event.
+  //
+  // Errors: INVALID_ARGUMENT (missing identifier, revision below 1),
+  // UNAVAILABLE (database down).
+  rpc SetHook(SetHookRequest) returns (SetHookResponse);
+
+  // RecordEvents stores events pushed for one hook (webhook path only; it
+  // never reads or moves the polling cursor). In one transaction, each new
+  // event is inserted and its run created and queued. An event already
+  // stored for the hook is a duplicate and creates nothing, so a replay is
+  // safe.
+  //
+  // Errors: NOT_FOUND (unknown hook), INVALID_ARGUMENT (empty external_id),
+  // UNAVAILABLE (database down).
+  rpc RecordEvents(RecordEventsRequest) returns (RecordEventsResponse);
+
+  // ListRuns lists the caller's runs, newest first, cursor-paginated.
+  //
+  // Errors: INVALID_ARGUMENT (bad cursor or limit).
+  rpc ListRuns(ListRunsRequest) returns (ListRunsResponse);
+
+  // GetRun returns one run of the caller with its steps. Another user's run
+  // is NOT_FOUND, never PERMISSION_DENIED.
+  rpc GetRun(GetRunRequest) returns (GetRunResponse);
+}
+
+// SetHookRequest is the complete desired state of a workflow's hook.
+message SetHookRequest {
+  string workflow_id = 1;
+  // Strictly increasing per workflow, set by workflow on each change.
+  int64 revision = 2;
+  string user_id = 3;
+  // The version that new runs execute.
+  string workflow_version_id = 4;
+  // False stops polling; runs already created go on.
+  bool enabled = 5;
+  string trigger_node_id = 6;
+  string provider_id = 7;
+  string trigger_id = 8;
+  // Empty: connector uses the user's connection to the provider, or none for
+  // a provider without authentication.
+  string connection_id = 9;
+  // Parameters of the trigger, as validated by workflow.
+  google.protobuf.Struct params = 10;
+}
+
+// SetHookResponse identifies the hook.
+message SetHookResponse {
+  string hook_id = 1;
+  // False when the request was older than the stored state and ignored.
+  bool applied = 2;
+}
+
+// Event is one occurrence of an action.
+message Event {
+  // Identifier of the occurrence at the provider, unique per hook.
+  string external_id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  // Values of the keys the trigger publishes.
+  google.protobuf.Struct outputs = 3;
+}
+
+// RecordEventsRequest carries the events of one delivery.
+message RecordEventsRequest {
+  string hook_id = 1;
+  repeated Event events = 2;
+}
+
+// EventStatus is what happened to one event.
+enum EventStatus {
+  EVENT_STATUS_UNSPECIFIED = 0;
+  // New occurrence: a run was created.
+  EVENT_STATUS_CREATED = 1;
+  // Already stored, or repeated in the request: nothing created.
+  EVENT_STATUS_DUPLICATE = 2;
+  // The hook is disabled: nothing stored.
+  EVENT_STATUS_IGNORED = 3;
+}
+
+// EventResult is the outcome of one event.
+message EventResult {
+  string external_id = 1;
+  EventStatus status = 2;
+  // Set only when status is EVENT_STATUS_CREATED.
+  string run_id = 3;
+}
+
+// RecordEventsResponse has one result per event, in request order.
+message RecordEventsResponse {
+  repeated EventResult results = 1;
+}
+
+// RunStatus is the state of a run (ADR 0003).
+enum RunStatus {
+  RUN_STATUS_UNSPECIFIED = 0;
+  RUN_STATUS_QUEUED = 1;
+  RUN_STATUS_RUNNING = 2;
+  // A step failed transiently and waits for its next attempt.
+  RUN_STATUS_RETRYING = 3;
+  // Stopped on a human review node.
+  RUN_STATUS_SUSPENDED = 4;
+  RUN_STATUS_SUCCEEDED = 5;
+  RUN_STATUS_FAILED = 6;
+  // The reviewer refused.
+  RUN_STATUS_REJECTED = 7;
+  // The review timed out.
+  RUN_STATUS_EXPIRED = 8;
+}
+
+// StepStatus is the state of one step.
+enum StepStatus {
+  STEP_STATUS_UNSPECIFIED = 0;
+  STEP_STATUS_RUNNING = 1;
+  STEP_STATUS_RETRYING = 2;
+  STEP_STATUS_SUCCEEDED = 3;
+  STEP_STATUS_FAILED = 4;
+  // Not executed: on the branch the condition did not take.
+  STEP_STATUS_SKIPPED = 5;
+}
+
+// Step is one node executed in a run.
+message Step {
+  string node_id = 1;
+  StepStatus status = 2;
+  // Attempts made so far, starting at 1.
+  int32 attempt = 3;
+  google.protobuf.Timestamp started_at = 4;
+  google.protobuf.Timestamp finished_at = 5;
+  // Parameters after substitution.
+  google.protobuf.Struct inputs = 6;
+  // Keys published by the node.
+  google.protobuf.Struct outputs = 7;
+  // Stable error code, translated by clients; never a raw provider message.
+  string error_code = 8;
+}
+
+// Run is one execution of a workflow version.
+message Run {
+  string id = 1;
+  string workflow_id = 2;
+  string workflow_version_id = 3;
+  RunStatus status = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp started_at = 6;
+  google.protobuf.Timestamp finished_at = 7;
+  // Outputs of the trigger event.
+  google.protobuf.Struct trigger_outputs = 8;
+  string error_code = 9;
+  // Empty in ListRuns, filled by GetRun.
+  repeated Step steps = 10;
+}
+
+// ListRunsRequest filters and paginates the caller's runs.
+message ListRunsRequest {
+  // Optional: only the runs of this workflow.
+  string workflow_id = 1;
+  // Default 20, maximum 100.
+  int32 limit = 2;
+  // Opaque cursor from a previous response; empty for the first page.
+  string cursor = 3;
+}
+
+// ListRunsResponse is one page of runs.
+message ListRunsResponse {
+  repeated Run runs = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+}
+
+// GetRunRequest names one run.
+message GetRunRequest {
+  string run_id = 1;
+}
+
+// GetRunResponse is the run with its steps.
+message GetRunResponse {
+  Run run = 1;
+}

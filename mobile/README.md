@@ -20,7 +20,11 @@ Dependencies are installed once from the repository root (`pnpm install`): the w
 | `emulator -avd <name> &` | Starts an emulator |
 | `pnpm android` | Builds the app, installs it on the emulator and starts Metro |
 | `pnpm start` | Starts Metro only, when the app is already installed |
-| `npx tsc --noEmit` | Type checks |
+| `pnpm check` | Everything the CI runs on the mobile client: `typecheck`, `lint`, `test` |
+| `pnpm typecheck` | Type checks with `tsc` |
+| `pnpm lint` | Lints and checks formatting with Biome |
+| `pnpm format` | Fixes formatting and safe lint findings |
+| `pnpm test` | Runs the Jest tests |
 | `npx expo-doctor` | Checks the dependencies and the Expo configuration |
 | `npx expo install <package>` | Adds a package at a version compatible with the SDK |
 
@@ -31,5 +35,6 @@ After adding a package with native code, run `pnpm android` again to rebuild. Th
 | Path | Content |
 | --- | --- |
 | `app/` | Screens: each file is a route, `_layout.tsx` defines the navigation |
+| `src/i18n/` | `en.json`, `fr.json` and the i18next setup; every visible text goes through `t()` |
 | `app.json` | Expo configuration (name, Android id, `area://` scheme, plugins) |
 | `assets/` | Icons and splash screen |

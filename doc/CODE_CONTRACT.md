@@ -1,6 +1,6 @@
 # AREA — Code Contract
 
-- **Version**: 1.1.0 — 2026-12-10 (repository layout and tooling aligned with the existing code; pnpm 12; code-comment rules)
+- **Version**: 1.2.0 — 2026-12-12 (shared `template` package in `internal/platform`)
 - **Status**: accepted by the team (decisions logged on 2026-12-09)
 - **Source of truth**: this English file. `CODE_CONTRACT.fr.md` is a translation; if they differ, English wins.
 - **Scope**: every line of code, configuration and documentation in this repository, whoever writes it (team member or automated coding agent).
@@ -32,7 +32,7 @@ server/                       single Go module (Makefile, .golangci.yml, Dockerf
   cmd/<service>/              one main package per service, with its own .env.example
   internal/<service>/         service code (never imported by another service)
   internal/platform/          shared code: apperr, clock, config, crypto, egress, queue, authtoken,
-                              logging, telemetry, errortracking, grpcx, requestid
+                              logging, telemetry, errortracking, grpcx, requestid, template
   internal/connector/providers/<name>/   one folder per provider
   proto/area/<service>/v1/    gRPC contracts
   api/openapi.yaml            public API contract
@@ -307,14 +307,19 @@ actions:
       type: object
       required: [artist_name]
       properties:
-        artist_name: { type: string, minLength: 1 }
+        artist_name: { type: string, label: { en: Artist, fr: Artiste }, minLength: 1 }
     outputs: { track_name: string, artist_name: string, track_url: string, played_at: datetime }
 reactions:
   - id: add_track_to_playlist
     description: { en: "Add a track to a playlist", fr: "Ajouter un titre à une playlist" }
     side_effect: true
     idempotency: none          # native | none (documented limit)
-    params: { type: object, required: [playlist_id, track_uri], properties: { playlist_id: { type: string }, track_uri: { type: string } } }
+    params:
+      type: object
+      required: [playlist_id, track_uri]
+      properties:
+        playlist_id: { type: string, label: { en: Playlist, fr: Playlist } }
+        track_uri: { type: string, label: { en: Track, fr: Titre } }
     outputs: { snapshot_id: string }
 ```
 

@@ -1,0 +1,50 @@
+# sqlc: typed Go code from SQL queries (contract § 9). Run with `make generate`.
+version: "2"
+sql:
+  - engine: postgresql
+    # Engine migrations only: River's tables are reached through River, never through sqlc.
+    schema:
+      - internal/engine/store/migrations/20261211181000_engine_init.sql
+      - internal/engine/store/migrations/20261213200000_hooks_optional_connection.sql
+    queries: internal/engine/store/queries
+    gen:
+      go:
+        package: db
+        out: internal/engine/store/db
+        sql_package: pgx/v5
+        output_db_file_name: db.gen.go
+        output_models_file_name: models.gen.go
+        output_files_suffix: .gen
+  - engine: postgresql
+    schema: internal/identity/store/migrations
+    queries: internal/identity/store/queries
+    gen:
+      go:
+        package: db
+        out: internal/identity/store/db
+        sql_package: pgx/v5
+        output_db_file_name: db.gen.go
+        output_models_file_name: models.gen.go
+        output_files_suffix: .gen
+  - engine: postgresql
+    schema: internal/connector/store/migrations
+    queries: internal/connector/store/queries
+    gen:
+      go:
+        package: db
+        out: internal/connector/store/db
+        sql_package: pgx/v5
+        output_db_file_name: db.gen.go
+        output_models_file_name: models.gen.go
+        output_files_suffix: .gen
+  - engine: postgresql
+    schema: internal/workflow/store/migrations
+    queries: internal/workflow/store/queries
+    gen:
+      go:
+        package: db
+        out: internal/workflow/store/db
+        sql_package: pgx/v5
+        output_db_file_name: db.gen.go
+        output_models_file_name: models.gen.go
+        output_files_suffix: .gen

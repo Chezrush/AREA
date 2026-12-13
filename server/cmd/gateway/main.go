@@ -16,10 +16,15 @@ import (
 	"syscall"
 	"time"
 
+	"google.golang.org/grpc"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
+	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/health"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
+	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
 	"github.com/Chezrush/AREA/server/internal/platform/errortracking"
 	"github.com/Chezrush/AREA/server/internal/platform/grpcx"
@@ -37,13 +42,22 @@ var (
 
 // Config est la configuration de la gateway, lue dans les variables GATEWAY_* (voir .env.example).
 type Config struct {
-	HTTPAddr        string        `env:"HTTP_ADDR"        envDefault:":8080"`
-	IdentityAddr    string        `env:"IDENTITY_ADDR"    envDefault:"identity:50051"`
-	HealthTimeout   time.Duration `env:"HEALTH_TIMEOUT"   envDefault:"2s"`
-	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
-	LogLevel        slog.Level    `env:"LOG_LEVEL"        envDefault:"info"`
-	Environment     string        `env:"ENVIRONMENT"      envDefault:"development"`
+	HTTPAddr         string        `env:"HTTP_ADDR"         envDefault:":8080"`
+	IdentityAddr     string        `env:"IDENTITY_ADDR"     envDefault:"identity:50051"`
+	IdentityTimeout  time.Duration `env:"IDENTITY_TIMEOUT"  envDefault:"15s"`
+	ConnectorAddr    string        `env:"CONNECTOR_ADDR"    envDefault:"connector:50051"`
+	ConnectorTimeout time.Duration `env:"CONNECTOR_TIMEOUT" envDefault:"5s"`
+	// OAuthTimeout bounds the end of an authorization, which calls the provider.
+	OAuthTimeout time.Duration `env:"OAUTH_TIMEOUT" envDefault:"20s"`
+	// ServicesPageURL is the web page that the OAuth callback redirects to.
+	ServicesPageURL string        `env:"SERVICES_PAGE_URL" envDefault:"/services"`
+	HealthTimeout   time.Duration `env:"HEALTH_TIMEOUT"    envDefault:"2s"`
+	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT"  envDefault:"10s"`
+	LogLevel        slog.Level    `env:"LOG_LEVEL"         envDefault:"info"`
+	Environment     string        `env:"ENVIRONMENT"       envDefault:"development"`
 	SentryDSN       string        `env:"SENTRY_DSN"`
+	// TokenSigningKey signs the internal tokens: Ed25519 seed in base64. It is secret.
+	TokenSigningKey string `env:"TOKEN_SIGNING_KEY"`
 }
 
 func main() {
@@ -83,18 +97,41 @@ func run(cfg Config) error {
 	}
 	defer flushErrors()
 
-	identityConn, err := grpcx.NewClient(cfg.IdentityAddr)
+	issuer, err := authtoken.NewIssuer(cfg.TokenSigningKey, cfg.Environment, clock.System{})
+	if err != nil {
+		return fmt.Errorf("GATEWAY_TOKEN_SIGNING_KEY: %w", err)
+	}
+	// Every connection to a service carries this: it signs the user of the
+	// request into the call.
+	signed := grpc.WithChainUnaryInterceptor(issuer.UnaryClientInterceptor())
+
+	identityConn, err := grpcx.NewClient(cfg.IdentityAddr, signed)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = identityConn.Close() }()
 
+	connectorConn, err := grpcx.NewClient(cfg.ConnectorAddr, signed)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = connectorConn.Close() }()
+
 	checker := health.NewChecker(cfg.HealthTimeout,
 		health.Dependency{Name: "identity", Client: healthpb.NewHealthClient(identityConn)},
+		health.Dependency{Name: "connector", Client: healthpb.NewHealthClient(connectorConn)},
 	)
+	api := httpapi.NewServer(checker,
+		identityv1.NewIdentityServiceClient(identityConn), cfg.IdentityTimeout,
+		connectorv1.NewConnectorServiceClient(connectorConn), cfg.ConnectorTimeout,
+		httpapi.OAuthSettings{ServicesPage: cfg.ServicesPageURL, Timeout: cfg.OAuthTimeout, Logger: logger})
+	handler, err := httpapi.NewHandler(api, logger)
+	if err != nil {
+		return err
+	}
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewHandler(httpapi.NewServer(checker), logger),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,
@@ -132,13 +169,14 @@ func run(cfg Config) error {
 // probe vérifie que la gateway répond en HTTP. Un 503 (service interne indisponible) compte comme
 // une réponse : le conteneur de la gateway est vivant, il ne doit pas être redémarré pour autant.
 func probe(addr string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+grpcx.LocalAddr(addr)+"/health", nil)
+	// Not platform/egress: the probe calls the gateway itself on loopback,
+	// which egress refuses (contract § 6).
+	client := &http.Client{Timeout: 3 * time.Second}
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+grpcx.LocalAddr(addr)+"/health", nil)
 	if err != nil {
 		return err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("healthcheck: %w", err)
 	}

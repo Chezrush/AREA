@@ -1,165 +1,940 @@
 openapi: 3.0.3
 info:
   title: AREA API
-  version: 0.1.0
+  version: 0.2.0
   description: |
-    API HTTP publique du produit AREA, servie par la gateway.
+    Public HTTP API of AREA, served by the gateway. This file is the contract between the clients
+    (web, mobile) and the server: it is written first, the gateway code is generated from it, and a
+    test fails when a real response does not match it.
 
-    Ce fichier est le contrat entre les clients (web, mobile) et le serveur : il est écrit
-    d'abord, le code Go de la gateway en est généré (oapi-codegen), et un test échoue si une
-    réponse réelle s'en écarte.
+    Conventions:
+    - business routes start with `/v1`; `/health`, `/about.json`, `/openapi.yaml` and `/docs` do not;
+    - JSON fields are camelCase (except the two version fields of `/about.json`), enum values are
+      lowercase snake_case, dates are RFC 3339 in UTC, identifiers are UUIDv7 unless stated otherwise;
+    - an optional field with no value is omitted;
+    - every error is `application/problem+json` (RFC 9457) with a stable `code` that clients translate;
+    - every request is checked against this document before it is handled;
+    - a request that cannot be parsed (JSON, path, query or header), whose path, query or header
+      breaks its schema, or whose body is missing or larger than 1 MiB, is a `400`; a JSON body
+      that parses but breaks its schema is a `422` with one `errors` entry per field (20 at most),
+      coded `validation.required`, `validation.format`, `validation.too_short`,
+      `validation.too_long` or `validation.invalid`;
+    - lists are paginated with `limit` and `cursor` and answer `{ "items": [...], "nextCursor": "..." }`;
+    - every response carries `X-Request-ID`;
+    - an operation the server does not implement yet answers `501` with the code `server.not_implemented`.
 
-    Conventions :
-    - les routes métier sont préfixées par `/v1` ; `/health`, `/openapi.yaml` et `/docs` ne le sont pas ;
-    - toute erreur est renvoyée au format `application/problem+json` (RFC 9457) ;
-    - chaque réponse porte un en-tête `X-Request-ID`, à citer pour retrouver une requête dans les journaux.
+    Error codes common to all operations: `request.invalid`, `request.not_found`, `server.internal`,
+    `server.not_implemented`, `server.unavailable`. Each operation lists its own codes.
   license:
     name: MIT
     url: https://opensource.org/licenses/MIT
 servers:
   - url: /api
-    description: Derrière le reverse proxy Traefik (docker compose)
+    description: Behind the Traefik reverse proxy (Docker Compose)
 tags:
-  - name: Système
-    description: Supervision de la gateway et des services internes
+  - name: System
+  - name: Catalogue
+  - name: Authentication
+  - name: Connections
+    description: Delegated OAuth 2.0 access to third-party services
+  - name: Workflows
+  - name: Runs
+security:
+  - cookieSession: []
+  - bearerSession: []
 paths:
   /health:
     get:
       operationId: getHealth
-      tags: [Système]
-      summary: État de la gateway et des services internes
+      tags: [System]
+      summary: Health of the gateway and of the internal services
       description: |
-        Interroge en parallèle le service de santé gRPC (`grpc.health.v1`) de chaque service
-        interne, avec un délai maximal par service. Répond `200` si tous sont opérationnels,
-        `503` sinon. Le corps a la même forme dans les deux cas.
+        Calls the gRPC health service of each internal service in parallel, with a deadline per
+        service. Answers `200` when all of them serve and `503` otherwise, with the same body shape.
+      security: []
       responses:
         "200":
-          description: Tous les services internes sont opérationnels.
+          description: Every internal service is serving.
           headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestID"
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/HealthReport"
-              example:
-                status: ok
-                checks:
-                  identity:
-                    status: ok
-                    latency_ms: 2
+              schema: { $ref: "#/components/schemas/HealthReport" }
+              example: { status: ok, checks: { identity: { status: ok, latencyMs: 2 } } }
         "503":
-          description: Au moins un service interne est injoignable ou non opérationnel.
+          description: At least one internal service is unreachable or not serving.
           headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestID"
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/HealthReport"
+              schema: { $ref: "#/components/schemas/HealthReport" }
               example:
                 status: fail
-                checks:
-                  identity:
-                    status: fail
-                    latency_ms: 2000
-                    error: DeadlineExceeded
-        default:
-          description: Erreur inattendue.
+                checks: { identity: { status: fail, latencyMs: 2000, error: DeadlineExceeded } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /about.json:
+    get:
+      operationId: getAbout
+      tags: [Catalogue]
+      summary: Services, actions and reactions offered by the server
+      description: |
+        Clients build their screens and forms from this document and never hardcode the catalogue.
+        `schema_version` changes when the shape changes in an incompatible way; `catalog_version`
+        changes with the content and is also the `ETag`.
+      security: []
+      parameters:
+        - { name: If-None-Match, in: header, required: false, schema: { type: string } }
+      responses:
+        "200":
+          description: The catalogue.
           headers:
-            X-Request-ID:
-              $ref: "#/components/headers/RequestID"
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            ETag: { required: true, schema: { type: string } }
           content:
-            application/problem+json:
+            application/json:
+              schema: { $ref: "#/components/schemas/About" }
+        "304":
+          description: The catalogue has not changed since the version given in `If-None-Match`.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            ETag: { required: true, schema: { type: string } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/register:
+    post:
+      operationId: register
+      tags: [Authentication]
+      summary: Create an account and send the confirmation email
+      description: |
+        The account cannot log in before it is confirmed. Field codes: `auth.email_taken`,
+        `validation.required`, `validation.format`, `validation.too_short`, `validation.too_long`.
+        An address whose account was never confirmed and whose link has expired is free again.
+        `server.unavailable` when the confirmation email cannot be sent: no usable account is kept,
+        so the request can be sent again.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: Accept-Language
+          in: header
+          required: false
+          description: Preferred languages. The confirmation email is in French or in English (default).
+          schema: { type: string, maxLength: 512 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        "201":
+          description: Account created, waiting for confirmation.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/confirm:
+    post:
+      operationId: confirmEmail
+      tags: [Authentication]
+      summary: Confirm an account with the token received by email
+      description: |
+        The link in the email opens a client page, which sends the token here. Code:
+        `auth.invalid_confirmation_token` (unknown, expired or already used).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              additionalProperties: false
+              properties:
+                token: { type: string, minLength: 1, maxLength: 256 }
+      responses:
+        "204":
+          description: Account confirmed.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/login:
+    post:
+      operationId: login
+      tags: [Authentication]
+      summary: Open a session
+      description: |
+        With `session: cookie` (web) the session is set in an `HttpOnly` cookie and the body carries
+        no token. With `session: bearer` (mobile) the body carries `token`, to send back in
+        `Authorization: Bearer`. Codes: `auth.invalid_credentials`, `auth.email_not_confirmed`,
+        `auth.rate_limited`. `auth.email_not_confirmed` is answered only when the password is right.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, session]
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                password: { type: string, minLength: 1, maxLength: 128 }
+                session: { type: string, enum: [cookie, bearer] }
+      responses:
+        "200":
+          description: Session opened.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Set-Cookie:
+              description: "`__Host-area_session`, only with `session: cookie`."
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/logout:
+    post:
+      operationId: logout
+      tags: [Authentication]
+      summary: Close the current session
+      description: "Code: `auth.unauthenticated`."
+      responses:
+        "204":
+          description: Session revoked; the cookie, if any, is cleared.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Set-Cookie: { schema: { type: string } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/me:
+    get:
+      operationId: getMe
+      tags: [Authentication]
+      summary: The logged-in user
+      description: "Code: `auth.unauthenticated`."
+      responses:
+        "200":
+          description: The user of the session.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/connections:
+    get:
+      operationId: listConnections
+      tags: [Connections]
+      summary: Services the user has connected
+      description: A service absent from the list is not connected. Code `auth.unauthenticated`.
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of connections.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConnectionPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: startConnection
+      tags: [Connections]
+      summary: Start the OAuth 2.0 authorization of a service
+      description: |
+        The client sends the browser to `authorizationUrl`. The provider then calls
+        `/v1/oauth/callback`. A user has at most one connection per service: authorizing again
+        replaces it. Field code: `connection.unknown_service`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [serviceId]
+              additionalProperties: false
+              properties:
+                serviceId: { $ref: "#/components/schemas/CatalogId" }
+      responses:
+        "200":
+          description: Where to send the user to grant access.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
               schema:
-                $ref: "#/components/schemas/Problem"
+                type: object
+                required: [authorizationUrl]
+                additionalProperties: false
+                properties:
+                  authorizationUrl: { type: string, format: uri }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/connections/{connectionId}:
+    delete:
+      operationId: deleteConnection
+      tags: [Connections]
+      summary: Disconnect a service
+      description: |
+        Revokes the token at the provider when it can, and deletes it. Workflows that use the service
+        fail until it is connected again. Codes: `auth.unauthenticated`, `connection.not_found`.
+      parameters:
+        - { name: connectionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: Service disconnected.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/oauth/callback:
+    get:
+      operationId: oauthCallback
+      tags: [Connections]
+      summary: Redirect URI registered at the providers
+      description: |
+        Reached by a browser redirect, not called by client code. The server checks that `state` is
+        unused, unexpired and belongs to the session of the browser, exchanges `code`, then redirects
+        to the web client. It answers `303` in success and in failure.
+      security: []
+      parameters:
+        - { name: state, in: query, required: false, schema: { type: string } }
+        - { name: code, in: query, required: false, schema: { type: string } }
+        - { name: error, in: query, required: false, schema: { type: string } }
+      responses:
+        "303":
+          description: Back to the web client.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location:
+              description: |
+                Web page of the services, with `?connected=<serviceId>` or `?error=<code>`, where
+                code is `connection.consent_refused`, `connection.invalid_state` or
+                `connection.exchange_failed`.
+              required: true
+              schema: { type: string, format: uri-reference }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/workflows:
+    get:
+      operationId: listWorkflows
+      tags: [Workflows]
+      summary: Workflows of the user, newest first
+      description: "Code: `auth.unauthenticated`."
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of workflows.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createWorkflow
+      tags: [Workflows]
+      summary: Validate and save a new workflow
+      description: |
+        The structure and every `{{ ... }}` reference are checked before saving; a refused graph is
+        not stored. Each error of a `422` names the node (`nodeId`) and the rule. Field codes:
+        `workflow.no_trigger`, `workflow.second_trigger`, `workflow.second_condition`,
+        `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node`, `workflow.invalid_edge`,
+        `workflow.unknown_component`, `workflow.invalid_param`, `workflow.invalid_reference`,
+        `workflow.invalid_node_id` (duplicate, or `trigger` misused), `template.syntax`.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody: { $ref: "#/components/requestBodies/WorkflowInput" }
+      responses:
+        "201":
+          description: Workflow saved as version 1.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workflow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/workflows/{workflowId}:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    get:
+      operationId: getWorkflow
+      tags: [Workflows]
+      summary: A workflow with the graph of its current version
+      description: "Codes: `auth.unauthenticated`, `workflow.not_found`."
+      responses:
+        "200":
+          description: The workflow.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workflow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+    put:
+      operationId: updateWorkflow
+      tags: [Workflows]
+      summary: Save a new version of a workflow
+      description: |
+        Same checks and codes as the creation, plus `workflow.not_found`. Earlier versions are kept
+        unchanged for the runs that used them.
+      requestBody: { $ref: "#/components/requestBodies/WorkflowInput" }
+      responses:
+        "200":
+          description: The workflow at its new version.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workflow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: setWorkflowEnabled
+      tags: [Workflows]
+      summary: Enable or disable a workflow, without creating a version
+      description: "Codes: `auth.unauthenticated`, `workflow.not_found`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              additionalProperties: false
+              properties:
+                enabled: { type: boolean }
+      responses:
+        "200":
+          description: The workflow with its new state.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workflow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteWorkflow
+      tags: [Workflows]
+      summary: Delete a workflow
+      description: "Codes: `auth.unauthenticated`, `workflow.not_found`."
+      responses:
+        "204":
+          description: Workflow deleted.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/workflows/{workflowId}/runs:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    get:
+      operationId: listRuns
+      tags: [Runs]
+      summary: Execution history of a workflow, newest first
+      description: "Items carry no `steps`. Codes: `auth.unauthenticated`, `workflow.not_found`."
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of runs.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/runs/{runId}:
+    get:
+      operationId: getRun
+      tags: [Runs]
+      summary: A run with its steps
+      description: |
+        Codes: `auth.unauthenticated`, `run.not_found`.
+
+        A failed run or step carries an `errorCode` that clients translate: `connection.not_found`,
+        `connection.needs_reauth`, `provider.rejected`, `provider.rate_limited`,
+        `provider.unavailable`, `template.missing_value`, among others.
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The run.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Run" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
 components:
+  securitySchemes:
+    cookieSession: { type: apiKey, in: cookie, name: __Host-area_session }
+    bearerSession: { type: http, scheme: bearer }
   headers:
     RequestID:
-      description: Identifiant de la requête, repris de la requête s'il est valide, généré sinon.
-      schema:
-        type: string
-        maxLength: 128
+      description: Request identifier, taken from the request when valid, generated otherwise.
+      schema: { type: string, maxLength: 128 }
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: "`nextCursor` of the previous page."
+      schema: { type: string, maxLength: 512 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: |
+        Repeating a request with the same key creates nothing new and returns the first result. Keys
+        belong to the user (to the email for `register`) and are kept at least 24 hours. The same key
+        with another body answers `409 idempotency.key_reused`; while the first request still runs,
+        `409 idempotency.in_progress`.
+      schema: { type: string, minLength: 1, maxLength: 255 }
+    WorkflowId:
+      name: workflowId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+  requestBodies:
+    WorkflowInput:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [name, graph]
+            additionalProperties: false
+            properties:
+              name: { type: string, minLength: 1, maxLength: 100 }
+              graph: { $ref: "#/components/schemas/Graph" }
+  responses:
+    BadRequest:
+      description: The request cannot be parsed (`request.invalid`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unauthorized:
+      description: No valid session, or wrong credentials.
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Forbidden:
+      description: The credentials are valid but the account may not do this.
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NotFound:
+      description: The resource does not exist or belongs to another user.
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Conflict:
+      description: The request conflicts with an earlier one with the same `Idempotency-Key`.
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ValidationFailed:
+      description: A value is invalid (`request.validation_failed`); `errors` has one entry per field.
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    TooManyRequests:
+      description: Too many attempts (`auth.rate_limited`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        Retry-After:
+          description: Seconds to wait before the next attempt.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Error:
+      description: Unexpected error, or operation not implemented yet.
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
   schemas:
+    Problem:
+      type: object
+      description: RFC 9457 Problem Details.
+      required: [type, title, status, code]
+      additionalProperties: false
+      properties:
+        type: { type: string, format: uri-reference, example: about:blank }
+        title: { type: string, example: Not Found }
+        status: { type: integer, minimum: 400, maximum: 599, example: 404 }
+        code: { $ref: "#/components/schemas/ErrorCode" }
+        detail: { type: string, description: "English text for developers, never shown to users." }
+        instance: { type: string, format: uri-reference }
+        requestId: { type: string }
+        errors:
+          type: array
+          items: { $ref: "#/components/schemas/FieldError" }
+    Timestamp:
+      type: string
+      format: date-time
+      description: RFC 3339, in UTC.
+      pattern: "Z$"
+    ErrorCode:
+      type: string
+      pattern: "^[a-z0-9_]+\\.[a-z0-9_]+$"
+      example: request.not_found
+    FieldError:
+      type: object
+      required: [field, code, message]
+      additionalProperties: false
+      properties:
+        field: { type: string, description: JSON Pointer to the invalid value., example: /email }
+        code: { $ref: "#/components/schemas/ErrorCode" }
+        message: { type: string, description: English text for developers. }
+        nodeId: { $ref: "#/components/schemas/NodeId" }
     HealthStatus:
       type: string
       enum: [ok, fail]
-      description: "`ok` si opérationnel, `fail` sinon."
     HealthCheck:
       type: object
-      required: [status, latency_ms]
+      required: [status, latencyMs]
       additionalProperties: false
       properties:
-        status:
-          $ref: "#/components/schemas/HealthStatus"
-        latency_ms:
-          type: integer
-          minimum: 0
-          description: Durée de la vérification, en millisecondes.
+        status: { $ref: "#/components/schemas/HealthStatus" }
+        latencyMs: { type: integer, minimum: 0 }
         error:
           type: string
-          description: |
-            Code court de la cause de l'échec, absent si le service est opérationnel : un code gRPC
-            (`DeadlineExceeded`, `Unavailable`...) ou un statut de santé (`NOT_SERVING`).
+          description: Cause of the failure, a gRPC code or a health status (`NOT_SERVING`).
     HealthReport:
       type: object
       required: [status, checks]
       additionalProperties: false
       properties:
-        status:
-          $ref: "#/components/schemas/HealthStatus"
+        status: { $ref: "#/components/schemas/HealthStatus" }
         checks:
           type: object
-          description: Résultat par service interne, indexé par nom de service.
-          additionalProperties:
-            $ref: "#/components/schemas/HealthCheck"
-    Problem:
+          description: One result per internal service, indexed by its name.
+          additionalProperties: { $ref: "#/components/schemas/HealthCheck" }
+    CatalogId:
+      type: string
+      description: Stable identifier of a service, an action or a reaction, from the catalogue.
+      pattern: "^[a-z][a-z0-9_]{0,63}$"
+      example: github
+    LocalizedText:
       type: object
-      description: Erreur au format RFC 9457 (Problem Details for HTTP APIs).
-      required: [type, title, status]
+      required: [en, fr]
+      additionalProperties: false
       properties:
-        type:
-          type: string
-          format: uri-reference
-          description: URI qui identifie le type d'erreur ; `about:blank` si le statut HTTP suffit.
-          example: about:blank
-        title:
-          type: string
-          description: Résumé court du type d'erreur, stable d'une occurrence à l'autre.
-          example: Not Found
-        status:
-          type: integer
-          minimum: 400
-          maximum: 599
-          example: 404
-        detail:
-          type: string
-          description: Explication propre à cette occurrence.
-        instance:
-          type: string
-          format: uri-reference
-          description: Chemin de la requête en erreur.
-        request_id:
-          type: string
-          description: Identifiant de la requête, identique à l'en-tête `X-Request-ID`.
-        errors:
+        en: { type: string }
+        fr: { type: string }
+    About:
+      type: object
+      required: [schema_version, catalog_version, services]
+      additionalProperties: false
+      properties:
+        schema_version: { type: integer, minimum: 1 }
+        catalog_version: { type: string, description: Hash of the service manifests. }
+        services:
           type: array
-          description: Erreurs de validation, une par champ invalide.
-          items:
-            $ref: "#/components/schemas/FieldError"
-    FieldError:
+          items: { $ref: "#/components/schemas/Service" }
+    Service:
       type: object
-      required: [field, code, message]
+      required: [id, name, auth, actions, reactions]
+      additionalProperties: false
       properties:
-        field:
+        id: { $ref: "#/components/schemas/CatalogId" }
+        name: { $ref: "#/components/schemas/LocalizedText" }
+        description: { $ref: "#/components/schemas/LocalizedText" }
+        auth:
+          type: object
+          required: [type]
+          additionalProperties: false
+          properties:
+            type: { type: string, enum: [oauth2, none] }
+        actions:
+          type: array
+          items: { $ref: "#/components/schemas/Component" }
+        reactions:
+          type: array
+          items: { $ref: "#/components/schemas/Component" }
+    Component:
+      type: object
+      description: An action or a reaction.
+      required: [id, description, params, outputs]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/CatalogId" }
+        description: { $ref: "#/components/schemas/LocalizedText" }
+        params: { $ref: "#/components/schemas/ParamsSchema" }
+        outputs:
+          type: object
+          description: Keys the node publishes, referenced as `{{ node_<id>.<key> }}`.
+          additionalProperties: { type: string, enum: [string, number, boolean, datetime, array, object] }
+    ParamsSchema:
+      type: object
+      description: JSON Schema of the parameters, limited to the keywords below.
+      required: [type, properties]
+      additionalProperties: false
+      properties:
+        type: { type: string, enum: [object] }
+        required: { type: array, items: { type: string } }
+        properties:
+          type: object
+          additionalProperties: { $ref: "#/components/schemas/ParamSchema" }
+    ParamSchema:
+      type: object
+      required: [type]
+      additionalProperties: false
+      properties:
+        type: { type: string, enum: [string, integer, number, boolean] }
+        label:
+          description: Field label, given by the server so that a new service needs no client change.
+          allOf: [{ $ref: "#/components/schemas/LocalizedText" }]
+        enum: { type: array, items: { type: string } }
+        format: { type: string }
+        minLength: { type: integer, minimum: 0 }
+        maxLength: { type: integer, minimum: 0 }
+        minimum: { type: number, format: double }
+        maximum: { type: number, format: double }
+        pattern: { type: string }
+    User:
+      type: object
+      required: [id, email, emailConfirmed, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        emailConfirmed: { type: boolean }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+    Session:
+      type: object
+      required: [user, expiresAt]
+      additionalProperties: false
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+        token: { type: string, description: "Only with `session: bearer`." }
+    Connection:
+      type: object
+      required: [id, serviceId, status, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        serviceId: { $ref: "#/components/schemas/CatalogId" }
+        status: { type: string, enum: [connected, needs_reauth] }
+        accountLabel: { type: string, description: Name of the third-party account. }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+    ConnectionPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Connection" } }
+        nextCursor: { type: string }
+    NodeId:
+      type: string
+      description: |
+        Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+        other; another node `2` is referenced as `{{ node_2.<key> }}`.
+      pattern: "^[a-z0-9_]{1,32}$"
+      example: "2"
+    Graph:
+      type: object
+      description: |
+        One trigger followed by a linear chain, with at most one condition. Its two branches end the
+        workflow without merging; an empty branch has no edge. No maximum number of reactions.
+      required: [nodes, edges]
+      additionalProperties: false
+      properties:
+        nodes: { type: array, minItems: 1, items: { $ref: "#/components/schemas/Node" } }
+        edges: { type: array, items: { $ref: "#/components/schemas/Edge" } }
+    Node:
+      type: object
+      description: |
+        `trigger` and `reaction` nodes carry `serviceId`, `componentId` and `params`; a `condition`
+        node carries only `condition`.
+      required: [id, kind]
+      additionalProperties: false
+      properties:
+        id: { $ref: "#/components/schemas/NodeId" }
+        kind: { type: string, enum: [trigger, reaction, condition] }
+        serviceId: { $ref: "#/components/schemas/CatalogId" }
+        componentId: { $ref: "#/components/schemas/CatalogId" }
+        params:
+          type: object
+          description: Values matching the component `params`; strings may hold references.
+          additionalProperties: true
+        condition: { $ref: "#/components/schemas/Condition" }
+    Condition:
+      type: object
+      required: [value, operator]
+      additionalProperties: false
+      properties:
+        value:
           type: string
-          description: Chemin du champ invalide (notation JSON Pointer).
-          example: /email
-        code:
+          description: |
+            Exactly one reference, looked up and not rendered: when it has no value, `exists` is
+            false and the other operators fail the step with `template.missing_value`.
+          example: "{{ trigger.title }}"
+        operator: { type: string, enum: [equals, contains, gt, lt, exists] }
+        compareTo: { type: string, description: "Literal, absent with `exists`." }
+    Edge:
+      type: object
+      required: [from, to, branch]
+      additionalProperties: false
+      properties:
+        from: { $ref: "#/components/schemas/NodeId" }
+        to: { $ref: "#/components/schemas/NodeId" }
+        branch:
           type: string
-          description: Code stable, utilisable par les clients pour traduire le message.
-          example: invalid_format
-        message:
+          description: "`true` and `false` leave a condition; `next` leaves any other node."
+          enum: [next, "true", "false"]
+    Workflow:
+      type: object
+      required: [id, name, enabled, version, graph, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        enabled: { type: boolean }
+        version: { type: integer, minimum: 1 }
+        graph: { $ref: "#/components/schemas/Graph" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+    WorkflowPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Workflow" } }
+        nextCursor: { type: string }
+    Run:
+      type: object
+      required: [id, workflowId, workflowVersion, status, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        workflowId: { type: string, format: uuid }
+        workflowVersion: { type: integer, minimum: 1 }
+        status:
           type: string
-          description: Message lisible, avec une suggestion de correction.
-          example: L'adresse doit contenir un @, par exemple nom@exemple.fr.
+          enum: [queued, running, retrying, suspended, succeeded, failed, rejected, expired]
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        startedAt: { $ref: "#/components/schemas/Timestamp" }
+        finishedAt: { $ref: "#/components/schemas/Timestamp" }
+        failedNodeId: { $ref: "#/components/schemas/NodeId" }
+        errorCode: { $ref: "#/components/schemas/ErrorCode" }
+        steps:
+          type: array
+          description: Nodes reached, in order. Only in `GET /v1/runs/{runId}`.
+          items: { $ref: "#/components/schemas/RunStep" }
+    RunStep:
+      type: object
+      required: [nodeId, kind, status, attempts]
+      additionalProperties: false
+      properties:
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        kind: { type: string, enum: [trigger, reaction, condition] }
+        serviceId: { $ref: "#/components/schemas/CatalogId" }
+        componentId: { $ref: "#/components/schemas/CatalogId" }
+        branch:
+          type: string
+          enum: ["true", "false"]
+          description: Branch taken, only on the condition step.
+        status: { type: string, enum: [running, retrying, succeeded, failed] }
+        attempts: { type: integer, minimum: 1 }
+        inputs: { type: object, additionalProperties: true }
+        outputs: { type: object, additionalProperties: true }
+        errorCode: { $ref: "#/components/schemas/ErrorCode" }
+        startedAt: { $ref: "#/components/schemas/Timestamp" }
+        finishedAt: { $ref: "#/components/schemas/Timestamp" }
+    RunPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Run" } }
+        nextCursor: { type: string }

@@ -2,14 +2,18 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	sentryhttp "github.com/getsentry/sentry-go/http"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
 	"github.com/Chezrush/AREA/server/api"
 	"github.com/Chezrush/AREA/server/internal/gateway/health"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
 )
 
@@ -21,30 +25,40 @@ type HealthChecker interface {
 // Server implémente StrictServerInterface, l'interface générée depuis api/openapi.yaml : une
 // opération ajoutée au contrat sans être implémentée ici empêche la compilation.
 type Server struct {
-	health HealthChecker
+	health           HealthChecker
+	identity         Identity
+	identityTimeout  time.Duration
+	connector        Connector
+	connectorTimeout time.Duration
+	oauth            OAuthSettings
 }
 
 var _ StrictServerInterface = (*Server)(nil)
 
-// NewServer crée l'implémentation de l'API.
-func NewServer(h HealthChecker) *Server {
-	return &Server{health: h}
+// NewServer crée l'implémentation de l'API. identityTimeout and connectorTimeout
+// bound each call to the service they name, except the end of an authorization,
+// which oauth bounds.
+func NewServer(h HealthChecker, identity Identity, identityTimeout time.Duration, connector Connector, connectorTimeout time.Duration, oauth OAuthSettings) *Server {
+	return &Server{
+		health: h, identity: identity, identityTimeout: identityTimeout,
+		connector: connector, connectorTimeout: connectorTimeout, oauth: oauth,
+	}
 }
 
 // GetHealth implémente GET /health.
 func (s *Server) GetHealth(ctx context.Context, _ GetHealthRequestObject) (GetHealthResponseObject, error) {
 	report := s.health.Check(ctx)
-	body := HealthReport{Status: Ok, Checks: make(map[string]HealthCheck, len(report.Checks))}
+	body := HealthReport{Status: HealthStatusOk, Checks: make(map[string]HealthCheck, len(report.Checks))}
 	for name, res := range report.Checks {
-		check := HealthCheck{Status: Ok, LatencyMs: int(res.Latency.Milliseconds())}
+		check := HealthCheck{Status: HealthStatusOk, LatencyMs: int(res.Latency.Milliseconds())}
 		if !res.OK {
-			check.Status = Fail
+			check.Status = HealthStatusFail
 			check.Error = &res.Err
 		}
 		body.Checks[name] = check
 	}
 	if !report.OK {
-		body.Status = Fail
+		body.Status = HealthStatusFail
 		return GetHealth503JSONResponse{Body: body}, nil
 	}
 	return GetHealth200JSONResponse{Body: body}, nil
@@ -54,23 +68,36 @@ func (s *Server) GetHealth(ctx context.Context, _ GetHealthRequestObject) (GetHe
 //
 // Ordre des middlewares, de l'extérieur vers l'intérieur : traces OpenTelemetry, identifiant de
 // requête, journal d'accès, récupération des panics (réponse problem+json), signalement des
-// panics au suivi des erreurs, en-têtes de sécurité, nommage de la trace par route, routeur.
-func NewHandler(s *Server, logger *slog.Logger) http.Handler {
+// panics au suivi des erreurs, en-têtes de sécurité, refus des corps non JSON, lecture du jeton
+// de session, nommage de la trace par route, routeur.
+//
+// Once a route is chosen, its session is checked if the contract asks for one,
+// then the request is validated against the contract before it reaches its
+// handler. A request without a session is told nothing else about itself.
+func NewHandler(s *Server, logger *slog.Logger) (http.Handler, error) {
+	doc, err := openapi3.NewLoader().LoadFromData(api.OpenAPI)
+	if err != nil {
+		return nil, fmt.Errorf("load the API contract: %w", err)
+	}
+	writeError := func(w http.ResponseWriter, r *http.Request, err error) {
+		if code := apperr.From(err).Code; code.HTTP() >= http.StatusInternalServerError && code != apperr.ServerNotImplemented {
+			logger.ErrorContext(r.Context(), "request failed", slog.Any("error", err))
+		}
+		apperr.WriteProblem(w, r, err)
+	}
 	mux := http.NewServeMux()
 
 	strict := NewStrictHandlerWithOptions(s, nil, StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			writeProblem(w, r, http.StatusBadRequest, err.Error())
+			apperr.WriteProblem(w, r, apperr.New(apperr.RequestInvalid, err.Error()))
 		},
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			logger.ErrorContext(r.Context(), "erreur de traitement", slog.Any("error", err))
-			writeProblem(w, r, http.StatusInternalServerError, "")
-		},
+		ResponseErrorHandlerFunc: writeError,
 	})
 	HandlerWithOptions(strict, StdHTTPServerOptions{
-		BaseRouter: mux,
+		BaseRouter:  guardedMux{ServeMux: mux, guard: s.authenticator(doc, writeError)},
+		Middlewares: []MiddlewareFunc{requestValidator(doc)},
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			writeProblem(w, r, http.StatusBadRequest, err.Error())
+			apperr.WriteProblem(w, r, apperr.New(apperr.RequestInvalid, err.Error()))
 		},
 	})
 
@@ -80,14 +107,14 @@ func NewHandler(s *Server, logger *slog.Logger) http.Handler {
 	})
 	mux.HandleFunc("GET /docs", serveDocs)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		writeProblem(w, r, http.StatusNotFound, "Aucune route ne correspond à "+r.Method+" "+r.URL.Path+".")
+		apperr.WriteProblem(w, r, apperr.New(apperr.RequestNotFound, "No route matches "+r.Method+" "+r.URL.Path+"."))
 	})
 
-	h := securityHeaders(routeName(mux))
+	h := securityHeaders(requireJSON(sessionCredential(routeName(mux))))
 	h = sentryhttp.New(sentryhttp.Options{Repanic: true}).Handle(h)
 	h = recovery(logger, h)
 	h = accessLog(logger, h)
 	h = requestid.Middleware(h)
 	h = otelhttp.NewHandler(h, "gateway")
-	return h
+	return h, nil
 }

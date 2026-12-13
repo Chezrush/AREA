@@ -2,10 +2,14 @@ package service
 
 import (
 	"context"
+	"encoding/base64"
+	"errors"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 	"github.com/Chezrush/AREA/server/internal/platform/grpcx"
 )
 
@@ -49,7 +53,7 @@ func TestServeIsHealthyUntilStopped(t *testing.T) {
 	stop := make(chan struct{})
 	done := make(chan error, 1)
 	go func() {
-		done <- serve(stop, "test", Spec{Name: "test"}, Config{GRPCAddr: addr, ShutdownTimeout: time.Second})
+		done <- serve(stop, "test", "", Spec{Name: "test"}, testConfig(Config{GRPCAddr: addr, ShutdownTimeout: time.Second}))
 	}()
 
 	deadline := time.Now().Add(5 * time.Second)
@@ -81,7 +85,7 @@ func TestServeStoppedDuringStartUp(t *testing.T) {
 	stop := make(chan struct{})
 	close(stop)
 	for range 100 {
-		err := serve(stop, "test", Spec{Name: "test"}, Config{GRPCAddr: "127.0.0.1:0", ShutdownTimeout: time.Second})
+		err := serve(stop, "test", "", Spec{Name: "test"}, testConfig(Config{GRPCAddr: "127.0.0.1:0", ShutdownTimeout: time.Second}))
 		if err != nil {
 			t.Fatalf("serve() = %v", err)
 		}
@@ -92,8 +96,79 @@ func TestServeStopsCleanlyWithoutCollector(t *testing.T) {
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://127.0.0.1:1")
 	stop := make(chan struct{})
 	close(stop)
-	err := serve(stop, "test", Spec{Name: "test"}, Config{GRPCAddr: "127.0.0.1:0", ShutdownTimeout: time.Second})
+	err := serve(stop, "test", "", Spec{Name: "test"}, testConfig(Config{GRPCAddr: "127.0.0.1:0", ShutdownTimeout: time.Second}))
 	if err != nil {
 		t.Fatalf("serve() = %v", err)
+	}
+}
+
+func TestServeRunsProcessUntilStopped(t *testing.T) {
+	stop := make(chan struct{})
+	started := make(chan struct{})
+	var gotMode string
+	closed := false
+	spec := Spec{Name: "test", Setup: func(_ context.Context, rt Runtime) (Process, error) {
+		gotMode = rt.Mode
+		return Process{
+			Run: func(ctx context.Context) error {
+				close(started)
+				<-ctx.Done()
+				return nil
+			},
+			Close: func() { closed = true },
+		}, nil
+	}}
+	done := make(chan error, 1)
+	go func() {
+		done <- serve(stop, "test-worker", "worker", spec, testConfig(Config{GRPCAddr: "127.0.0.1:0", ShutdownTimeout: time.Second}))
+	}()
+
+	<-started
+	close(stop)
+	if err := <-done; err != nil {
+		t.Fatalf("serve() = %v", err)
+	}
+	if gotMode != "worker" || !closed {
+		t.Fatalf("mode %q, closed %t", gotMode, closed)
+	}
+}
+
+func TestServeStopsWhenProcessEnds(t *testing.T) {
+	boom := errors.New("boom")
+	spec := Spec{Name: "test", Setup: func(context.Context, Runtime) (Process, error) {
+		return Process{Run: func(context.Context) error { return boom }}, nil
+	}}
+	err := serve(make(chan struct{}), "test", "", spec, testConfig(Config{GRPCAddr: "127.0.0.1:0", ShutdownTimeout: time.Second}))
+	if !errors.Is(err, boom) {
+		t.Fatalf("serve() = %v, want %v", err, boom)
+	}
+
+	spec.Setup = func(context.Context, Runtime) (Process, error) {
+		return Process{Run: func(context.Context) error { return nil }}, nil
+	}
+	if err := serve(make(chan struct{}), "test", "", spec, testConfig(Config{GRPCAddr: "127.0.0.1:0", ShutdownTimeout: time.Second})); err == nil {
+		t.Fatal("serve() = nil, want an error when the process ends on its own")
+	}
+}
+
+func TestServeReturnsSetupError(t *testing.T) {
+	boom := errors.New("boom")
+	spec := Spec{Name: "test", Setup: func(context.Context, Runtime) (Process, error) { return Process{}, boom }}
+	if err := serve(make(chan struct{}), "test", "", spec, testConfig(Config{GRPCAddr: "127.0.0.1:0"})); !errors.Is(err, boom) {
+		t.Fatalf("serve() = %v, want %v", err, boom)
+	}
+}
+
+// testConfig adds to cfg what every service needs to start.
+func testConfig(cfg Config) Config {
+	cfg.GatewayPublicKey = base64.StdEncoding.EncodeToString(make([]byte, crypto.PublicKeySize))
+	cfg.Environment = "development"
+	return cfg
+}
+
+func TestServeRefusesToStartWithoutThePublicKeyOfGateway(t *testing.T) {
+	err := serve(make(chan struct{}), "test", "", Spec{Name: "test", EnvPrefix: "TEST_"}, Config{GRPCAddr: "127.0.0.1:0"})
+	if err == nil || !strings.Contains(err.Error(), "TEST_GATEWAY_PUBLIC_KEY") {
+		t.Fatalf("serve() = %v, want it to name the variable", err)
 	}
 }

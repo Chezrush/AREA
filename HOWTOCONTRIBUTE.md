@@ -23,20 +23,77 @@ Le serveur est découpé en microservices gRPC derrière une gateway HTTP ([ADR 
 4. **Contrat gRPC** : écrire `server/proto/area/<service>/v1/<service>.proto` (paquet `area.<service>.v1`), puis `make generate` dans `server/` (lint buf et génération dans `server/gen/`, à commiter).
 5. **Données** : un schéma PostgreSQL et un rôle SQL propres au service, des requêtes sqlc et des migrations goose embarquées. Jamais de lecture dans le schéma d'un autre service : on l'appelle en gRPC.
 6. **Compose** : ajouter le service dans `compose.yaml` sur le modèle d'`identity` (`<<: *go-service`, `build.args.SERVICE`, `env_file`, healthcheck). Ne pas publier de port : seul Traefik est exposé.
-7. **Gateway** : si la gateway appelle le service, ajouter son adresse dans `GATEWAY_*` et l'enregistrer comme dépendance de `/health` dans `server/cmd/gateway/main.go`.
-8. **CI** : ajouter le service à la matrice `images` de `.github/workflows/server.yml`.
+6b. **Identity of the user**: a service reads it with `authtoken.User(ctx)`, never from a request field. Every gRPC method refuses a call without the token of the gateway: list the ones that need none in `service.Spec.AnonymousMethods`, with the reason. In `compose.yaml`, pass `<SERVICE>_GATEWAY_PUBLIC_KEY`: the service does not start without it.
+7. **Gateway** : si la gateway appelle le service, ajouter son adresse dans `GATEWAY_*` et l'enregistrer comme dépendance de `/health` dans `server/cmd/gateway/main.go`. Ouvrir la connexion avec l'option `signed`, qui ajoute le jeton interne à chaque appel.
+8. **CI** : ajouter le service à la matrice `images` de `.github/workflows/ci.yml`.
 9. **Vérifier** : `make check` dans `server/`, puis `docker compose up --build` : le service doit apparaître `healthy` dans `docker compose ps` et dans `GET /api/health`.
 
 ## Ajouter ou modifier un endpoint de l'API HTTP
 
 1. Décrire l'endpoint dans `server/api/openapi.yaml` **avant** le code, réponses d'erreur comprises (`application/problem+json`), sous le préfixe `/v1`.
 2. `make generate` dans `server/` : l'interface `StrictServerInterface` change, et la compilation échoue tant que la méthode n'est pas implémentée dans `server/internal/gateway/httpapi/`.
+2b. A route asks for a session unless the contract gives it `security: []`. The gateway checks the session before the body; add a public route to the `public` list of `contract_test.go`.
 3. Ajouter un cas au test de conformité (`contract_test.go`) pour chaque réponse, erreurs comprises.
 4. Commiter le contrat, le code généré et l'implémentation dans la même PR.
 
 ## Ajouter un Service
 
-_À rédiger : déclaration du service, mécanisme d'autorisation (OAuth 2.0 ou autre), variables d'environnement à ajouter dans `.env.example`, tests._
+A service (a *provider* in the code) is declared in `connector` by one manifest and one registration line ([ADR 0015](doc/adr/0015-provider-manifests.md)). Declaring it is enough for it to appear on `/about.json`; running its actions and reactions is not written yet.
+
+1. Create `server/internal/connector/providers/<id>/manifest.yaml`. Every text is given in `en` and `fr`, and every parameter has a `label`:
+
+   ```yaml
+   id: example
+   manifest_version: 1
+   name: { en: Example, fr: Exemple }
+   auth:
+     type: oauth2            # or: none, with no other key
+     authorize_url: https://example.com/oauth/authorize
+     token_url: https://example.com/oauth/token
+     pkce: true
+     scopes: [read]
+     authorize_params: { access_type: offline }   # optional, added to the authorization URL
+     client_auth: header     # optional: header (default) or body, how the token endpoint takes the client secret
+     client_id_env: EXAMPLE_CLIENT_ID
+     client_secret_env: EXAMPLE_CLIENT_SECRET
+   actions:
+     - id: new_item
+       description: { en: An item appears, fr: Un élément apparaît }
+       detection: poll       # poll | push | both
+       interval: { default: 60s, min: 30s }   # not for push
+       params:
+         type: object
+         required: [folder]
+         properties:
+           folder: { type: string, label: { en: Folder, fr: Dossier }, minLength: 1 }
+       outputs: { title: string, created_at: datetime }
+   reactions:
+     - id: add_note
+       description: { en: Add a note, fr: Ajouter une note }
+       side_effect: true
+       idempotency: none     # native | none; only with a side effect
+       params: { type: object, properties: {} }
+       outputs: { note_id: string }
+   ```
+
+2. Next to it, `<id>.go` embeds the file:
+
+   ```go
+   // Package example is the Example provider.
+   package example
+
+   import _ "embed"
+
+   // Manifest declares the provider.
+   //
+   //go:embed manifest.yaml
+   var Manifest []byte
+   ```
+
+3. Register it in `server/internal/connector/providers/all.go`: add `{Manifest: example.Manifest},` to the list.
+4. For `oauth2`, add the two variables named by `client_id_env` and `client_secret_env` to `server/cmd/connector/.env.example`, with a comment and an empty value. No check finds a missing one. At the provider, register the product with the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL`. A new authorization replaces both tokens: a provider that gives a refresh token only on first consent needs a parameter that forces it again (Google: `{ access_type: offline, prompt: consent }`). Without both variables the service is listed but cannot be connected.
+5. For `oauth2`, to show the name of the connected account, write `func Account(ctx context.Context, client *http.Client, accessToken string) (catalog.Account, error)` in the package and register `{Manifest: example.Manifest, Account: example.Account}`. The client adds no credential: the function sets the `Authorization` header itself. The flow needs no other code.
+6. `make test`: an invalid manifest fails with the provider, the component and the rule.
 
 ## Ajouter une Action
 
@@ -52,4 +109,6 @@ _À rédiger : interface commune (validation et exécution), enregistrement au d
 
 ## Vérifier l'ajout
 
-_À rédiger : où le nouvel élément apparaît (description des services, client web, client mobile), tests à lancer, mise à jour de la description OpenAPI si un endpoint change._
+Run `docker compose up --build`, then `curl http://localhost:8080/api/about.json`: the service is listed with its actions and reactions, and `catalog_version` has changed. No client is modified.
+
+_À rédiger : client web et client mobile._

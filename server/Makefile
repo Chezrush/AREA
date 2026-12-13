@@ -1,7 +1,7 @@
 # Commandes du serveur. Elles passent par Docker : il n'est pas nécessaire d'installer Go,
 # buf ou golangci-lint sur sa machine. Avec Go installé, `make <cible> LOCAL=1` les lance en local.
 #
-#   make generate   régénère le code (OpenAPI → Go, et proto → Go dès qu'un .proto existe)
+#   make generate   régénère le code (OpenAPI → Go, proto → Go, SQL → Go avec sqlc)
 #   make test       tests avec détecteur de data races
 #   make lint       golangci-lint
 #   make vuln       govulncheck (vulnérabilités connues des dépendances)
@@ -10,6 +10,7 @@
 GO_IMAGE   := golang:1.27-alpine
 LINT_IMAGE := golangci/golangci-lint:v2.15.0
 BUF_IMAGE  := bufbuild/buf:1.76.0
+SQLC_IMAGE := sqlc/sqlc:1.31.1
 
 DOCKER_RUN := docker run --rm -v "$(CURDIR)":/src -w /src \
 	-v area-gomod:/go/pkg/mod -v area-gocache:/root/.cache/go-build
@@ -27,9 +28,9 @@ GO   := $(DOCKER_RUN) $(GO_IMAGE)
 LINT := $(DOCKER_RUN) $(LINT_IMAGE)
 endif
 
-.PHONY: generate proto test lint vuln check
+.PHONY: generate proto sqlc test lint vuln check
 
-generate: proto
+generate: proto sqlc
 	$(GO) go generate ./...
 
 proto:
@@ -37,6 +38,9 @@ proto:
 		docker run --rm -v "$(CURDIR)":/workspace -w /workspace $(BUF_IMAGE) lint && \
 		docker run --rm -v "$(CURDIR)":/workspace -w /workspace $(BUF_IMAGE) generate; \
 	fi
+
+sqlc:
+	docker run --rm -v "$(CURDIR)":/src -w /src $(SQLC_IMAGE) generate
 
 test:
 ifdef LOCAL
