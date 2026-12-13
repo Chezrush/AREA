@@ -47,7 +47,8 @@ type EngineServiceClient interface {
 	// trigger, connection or params), resets the cursor: the next poll sets a
 	// new baseline and replays no past event.
 	//
-	// Errors: INVALID_ARGUMENT (missing identifier, revision below 1).
+	// Errors: INVALID_ARGUMENT (missing identifier, revision below 1),
+	// UNAVAILABLE (database down).
 	SetHook(ctx context.Context, in *SetHookRequest, opts ...grpc.CallOption) (*SetHookResponse, error)
 	// RecordEvents stores events pushed for one hook (webhook path only; it
 	// never reads or moves the polling cursor). In one transaction, each new
@@ -137,7 +138,8 @@ type EngineServiceServer interface {
 	// trigger, connection or params), resets the cursor: the next poll sets a
 	// new baseline and replays no past event.
 	//
-	// Errors: INVALID_ARGUMENT (missing identifier, revision below 1).
+	// Errors: INVALID_ARGUMENT (missing identifier, revision below 1),
+	// UNAVAILABLE (database down).
 	SetHook(context.Context, *SetHookRequest) (*SetHookResponse, error)
 	// RecordEvents stores events pushed for one hook (webhook path only; it
 	// never reads or moves the polling cursor). In one transaction, each new
