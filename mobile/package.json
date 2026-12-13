@@ -4,11 +4,14 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@area/api-client": "workspace:*",
+    "@tanstack/react-query": "^5.108.7",
     "expo": "~58.1.3",
+    "expo-build-properties": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
     "expo-router": "~58.1.0",
+    "expo-secure-store": "~58.0.4",
     "expo-status-bar": "~58.0.6",
     "expo-system-ui": "~58.0.7",
     "i18next": "^27.2.12",
@@ -22,6 +25,8 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
     "@jest/globals": "30.5.2",
+    "@testing-library/react-native": "^14.1.1",
+    "@types/node": "26.6.12",
     "@types/react": "~19.3.0",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.16",

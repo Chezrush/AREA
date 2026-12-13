@@ -25,8 +25,8 @@ and drop React Aria Components, which the contract requires on the web (§ 11).
 ## 2. Design tokens
 
 **Built** on the web: `web/src/styles/tokens.css`, checked by `web/src/styles/tokens.test.ts`.
-**Planned** on mobile: the same values in a typed object (proposed path `mobile/src/theme/tokens.ts`),
-names in camelCase.
+**Built** on mobile: the same values in a typed object, `mobile/src/theme/tokens.ts`, names in
+camelCase. `mobile/src/theme/tokens.test.ts` fails when a value differs from the web tokens.
 
 Names describe a **role**, never a colour, so a value can change without renaming anything.
 
@@ -85,6 +85,8 @@ entry below says where it is built.
 | Component | Props | Behaviour | Web | Mobile |
 |---|---|---|---|---|
 | `Layout` | none (wraps the current screen) | Header with the product name and the language picker. On web, focus moves to the new page's `h1` after each navigation | **Built**: `web/src/components/Layout.tsx` | **Planned** |
+| `Button` | `label`, `onPress`, `loading`, `disabled` | Primary action, at least 48 dp; while loading it shows a spinner, ignores presses and is announced as busy | **Planned** | **Built**: `mobile/src/components/Button.tsx` |
+| `TextField` | `label`, `hint`, and the usual input props | Visible label above the field, also its accessible name; the hint is shown under it and read after the label | **Planned** | **Built**: `mobile/src/components/TextField.tsx` |
 | `LanguageSelect` | none | Lists EN and FR, each named in itself (`English`, `Français`); the selected one has a check mark; the choice is saved and applied at once | **Built**: `web/src/components/LanguageSelect.tsx` (React Aria `Select`) | **Planned** |
 | `TextField` | `label`, `description`, `error`, and the usual field props (`type`, `autoComplete`, `value`…) | Visible label, help above the input, error below it. The help and the error are read out with the field. Invalid: icon, text and thicker border | **Built**: `web/src/components/TextField.tsx` (React Aria `TextField`) | **Planned** |
 | `Button` | `children`, `pendingLabel`, `isPending`, `onPress`, `type` | Primary button. Pending: shows `pendingLabel`, ignores presses and keeps focus | **Built**: `web/src/components/Button.tsx` (React Aria `Button`) | **Planned** |
