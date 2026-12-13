@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
 import { Alert } from '@/components/Alert';
 import { Button } from '@/components/Button';
 import { LanguageSelect } from '@/components/LanguageSelect';
@@ -13,7 +13,6 @@ import { errorMessage } from '@/i18n/errorMessage';
 export function Layout() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const { data: user } = useSession();
   const logout = useLogout();
   const mainRef = useRef<HTMLElement>(null);
@@ -51,12 +50,7 @@ export function Layout() {
               <Button
                 isPending={logout.isPending}
                 pendingLabel={t('layout.logout.pending')}
-                onPress={() =>
-                  // Without the page left behind, which the next user may not be allowed to see.
-                  logout.mutate(undefined, {
-                    onSuccess: () => navigate('/login', { replace: true }),
-                  })
-                }
+                onPress={() => logout.mutate()}
               >
                 {t('layout.logout.default')}
               </Button>
