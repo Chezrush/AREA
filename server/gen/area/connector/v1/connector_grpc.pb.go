@@ -19,12 +19,15 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ConnectorService_GetCatalog_FullMethodName    = "/area.connector.v1.ConnectorService/GetCatalog"
-	ConnectorService_Poll_FullMethodName          = "/area.connector.v1.ConnectorService/Poll"
-	ConnectorService_Execute_FullMethodName       = "/area.connector.v1.ConnectorService/Execute"
-	ConnectorService_IngestWebhook_FullMethodName = "/area.connector.v1.ConnectorService/IngestWebhook"
-	ConnectorService_Subscribe_FullMethodName     = "/area.connector.v1.ConnectorService/Subscribe"
-	ConnectorService_Unsubscribe_FullMethodName   = "/area.connector.v1.ConnectorService/Unsubscribe"
+	ConnectorService_GetCatalog_FullMethodName         = "/area.connector.v1.ConnectorService/GetCatalog"
+	ConnectorService_ListConnections_FullMethodName    = "/area.connector.v1.ConnectorService/ListConnections"
+	ConnectorService_StartConnection_FullMethodName    = "/area.connector.v1.ConnectorService/StartConnection"
+	ConnectorService_CompleteConnection_FullMethodName = "/area.connector.v1.ConnectorService/CompleteConnection"
+	ConnectorService_Poll_FullMethodName               = "/area.connector.v1.ConnectorService/Poll"
+	ConnectorService_Execute_FullMethodName            = "/area.connector.v1.ConnectorService/Execute"
+	ConnectorService_IngestWebhook_FullMethodName      = "/area.connector.v1.ConnectorService/IngestWebhook"
+	ConnectorService_Subscribe_FullMethodName          = "/area.connector.v1.ConnectorService/Subscribe"
+	ConnectorService_Unsubscribe_FullMethodName        = "/area.connector.v1.ConnectorService/Unsubscribe"
 )
 
 // ConnectorServiceClient is the client API for ConnectorService service.
@@ -34,8 +37,12 @@ const (
 // ConnectorService is the only way to reach third parties: it owns the
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
-// Callers: gateway (GetCatalog, IngestWebhook), workflow (GetCatalog), engine
+// Callers: gateway (GetCatalog, ListConnections, StartConnection,
+// CompleteConnection, IngestWebhook), workflow (GetCatalog), engine
 // (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
+//
+// ListConnections, StartConnection and CompleteConnection act for the user that
+// the gateway token names: no request carries a user_id.
 //
 // Poll, Execute, Subscribe and Unsubscribe run in the background, without a
 // gateway token: user_id is asserted by the calling service, and connector
@@ -49,9 +56,13 @@ const (
 // the stable code of the HTTP API and whose domain is "area.connector".
 //
 //	gRPC code            reason
-//	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid
+//	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid,
+//	                     request.validation_failed, connection.invalid_state,
+//	                     connection.consent_refused
+//	UNAUTHENTICATED      auth.unauthenticated, webhook.invalid_signature
 //	NOT_FOUND            connection.not_found (also another user's connection)
-//	FAILED_PRECONDITION  connection.needs_reauth, provider.rejected, idempotency.key_reused
+//	FAILED_PRECONDITION  connection.needs_reauth, connection.exchange_failed, provider.rejected,
+//	                     idempotency.key_reused
 //	RESOURCE_EXHAUSTED   provider.rate_limited, with a google.rpc.RetryInfo
 //	UNAVAILABLE          provider.unavailable, server.unavailable
 //	DEADLINE_EXCEEDED    no detail: the caller's deadline passed
@@ -67,6 +78,29 @@ type ConnectorServiceClient interface {
 	// declared by the manifests loaded at start-up. gateway serves it as
 	// /about.json.
 	GetCatalog(ctx context.Context, in *GetCatalogRequest, opts ...grpc.CallOption) (*GetCatalogResponse, error)
+	// ListConnections returns the services that the user has connected, oldest
+	// first. It never returns a token.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: unreadable cursor),
+	// UNAUTHENTICATED.
+	ListConnections(ctx context.Context, in *ListConnectionsRequest, opts ...grpc.CallOption) (*ListConnectionsResponse, error)
+	// StartConnection begins an OAuth 2.0 authorization code flow and returns
+	// where to send the browser. The state is bound to the user, is used once and
+	// expires.
+	//
+	// Errors: INVALID_ARGUMENT (request.validation_failed with the field code
+	// connection.unknown_service: unknown provider or one without OAuth),
+	// UNAUTHENTICATED, UNAVAILABLE (provider.unavailable: the server has no client
+	// registration at this provider).
+	StartConnection(ctx context.Context, in *StartConnectionRequest, opts ...grpc.CallOption) (*StartConnectionResponse, error)
+	// CompleteConnection ends the flow with what the provider sent to the redirect
+	// URI: it exchanges the code and stores the tokens, encrypted. Authorizing a
+	// provider again replaces the connection and keeps its id.
+	//
+	// Errors: INVALID_ARGUMENT (connection.invalid_state: unknown, used, expired
+	// or another user's state; connection.consent_refused), UNAUTHENTICATED,
+	// FAILED_PRECONDITION (connection.exchange_failed).
+	CompleteConnection(ctx context.Context, in *CompleteConnectionRequest, opts ...grpc.CallOption) (*CompleteConnectionResponse, error)
 	// Poll asks a provider for the occurrences of a trigger since a cursor. It
 	// changes nothing: the same cursor can be polled again, and the caller drops
 	// the events it has already stored, by external_id.
@@ -144,6 +178,36 @@ func (c *connectorServiceClient) GetCatalog(ctx context.Context, in *GetCatalogR
 	return out, nil
 }
 
+func (c *connectorServiceClient) ListConnections(ctx context.Context, in *ListConnectionsRequest, opts ...grpc.CallOption) (*ListConnectionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListConnectionsResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_ListConnections_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) StartConnection(ctx context.Context, in *StartConnectionRequest, opts ...grpc.CallOption) (*StartConnectionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartConnectionResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_StartConnection_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) CompleteConnection(ctx context.Context, in *CompleteConnectionRequest, opts ...grpc.CallOption) (*CompleteConnectionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CompleteConnectionResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_CompleteConnection_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *connectorServiceClient) Poll(ctx context.Context, in *PollRequest, opts ...grpc.CallOption) (*PollResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PollResponse)
@@ -201,8 +265,12 @@ func (c *connectorServiceClient) Unsubscribe(ctx context.Context, in *Unsubscrib
 // ConnectorService is the only way to reach third parties: it owns the
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
-// Callers: gateway (GetCatalog, IngestWebhook), workflow (GetCatalog), engine
+// Callers: gateway (GetCatalog, ListConnections, StartConnection,
+// CompleteConnection, IngestWebhook), workflow (GetCatalog), engine
 // (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
+//
+// ListConnections, StartConnection and CompleteConnection act for the user that
+// the gateway token names: no request carries a user_id.
 //
 // Poll, Execute, Subscribe and Unsubscribe run in the background, without a
 // gateway token: user_id is asserted by the calling service, and connector
@@ -216,9 +284,13 @@ func (c *connectorServiceClient) Unsubscribe(ctx context.Context, in *Unsubscrib
 // the stable code of the HTTP API and whose domain is "area.connector".
 //
 //	gRPC code            reason
-//	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid
+//	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid,
+//	                     request.validation_failed, connection.invalid_state,
+//	                     connection.consent_refused
+//	UNAUTHENTICATED      auth.unauthenticated, webhook.invalid_signature
 //	NOT_FOUND            connection.not_found (also another user's connection)
-//	FAILED_PRECONDITION  connection.needs_reauth, provider.rejected, idempotency.key_reused
+//	FAILED_PRECONDITION  connection.needs_reauth, connection.exchange_failed, provider.rejected,
+//	                     idempotency.key_reused
 //	RESOURCE_EXHAUSTED   provider.rate_limited, with a google.rpc.RetryInfo
 //	UNAVAILABLE          provider.unavailable, server.unavailable
 //	DEADLINE_EXCEEDED    no detail: the caller's deadline passed
@@ -234,6 +306,29 @@ type ConnectorServiceServer interface {
 	// declared by the manifests loaded at start-up. gateway serves it as
 	// /about.json.
 	GetCatalog(context.Context, *GetCatalogRequest) (*GetCatalogResponse, error)
+	// ListConnections returns the services that the user has connected, oldest
+	// first. It never returns a token.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: unreadable cursor),
+	// UNAUTHENTICATED.
+	ListConnections(context.Context, *ListConnectionsRequest) (*ListConnectionsResponse, error)
+	// StartConnection begins an OAuth 2.0 authorization code flow and returns
+	// where to send the browser. The state is bound to the user, is used once and
+	// expires.
+	//
+	// Errors: INVALID_ARGUMENT (request.validation_failed with the field code
+	// connection.unknown_service: unknown provider or one without OAuth),
+	// UNAUTHENTICATED, UNAVAILABLE (provider.unavailable: the server has no client
+	// registration at this provider).
+	StartConnection(context.Context, *StartConnectionRequest) (*StartConnectionResponse, error)
+	// CompleteConnection ends the flow with what the provider sent to the redirect
+	// URI: it exchanges the code and stores the tokens, encrypted. Authorizing a
+	// provider again replaces the connection and keeps its id.
+	//
+	// Errors: INVALID_ARGUMENT (connection.invalid_state: unknown, used, expired
+	// or another user's state; connection.consent_refused), UNAUTHENTICATED,
+	// FAILED_PRECONDITION (connection.exchange_failed).
+	CompleteConnection(context.Context, *CompleteConnectionRequest) (*CompleteConnectionResponse, error)
 	// Poll asks a provider for the occurrences of a trigger since a cursor. It
 	// changes nothing: the same cursor can be polled again, and the caller drops
 	// the events it has already stored, by external_id.
@@ -304,6 +399,15 @@ type UnimplementedConnectorServiceServer struct{}
 func (UnimplementedConnectorServiceServer) GetCatalog(context.Context, *GetCatalogRequest) (*GetCatalogResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetCatalog not implemented")
 }
+func (UnimplementedConnectorServiceServer) ListConnections(context.Context, *ListConnectionsRequest) (*ListConnectionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListConnections not implemented")
+}
+func (UnimplementedConnectorServiceServer) StartConnection(context.Context, *StartConnectionRequest) (*StartConnectionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method StartConnection not implemented")
+}
+func (UnimplementedConnectorServiceServer) CompleteConnection(context.Context, *CompleteConnectionRequest) (*CompleteConnectionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CompleteConnection not implemented")
+}
 func (UnimplementedConnectorServiceServer) Poll(context.Context, *PollRequest) (*PollResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Poll not implemented")
 }
@@ -354,6 +458,60 @@ func _ConnectorService_GetCatalog_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ConnectorServiceServer).GetCatalog(ctx, req.(*GetCatalogRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_ListConnections_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListConnectionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).ListConnections(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_ListConnections_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).ListConnections(ctx, req.(*ListConnectionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_StartConnection_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartConnectionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).StartConnection(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_StartConnection_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).StartConnection(ctx, req.(*StartConnectionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_CompleteConnection_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CompleteConnectionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).CompleteConnection(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_CompleteConnection_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).CompleteConnection(ctx, req.(*CompleteConnectionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -458,6 +616,18 @@ var ConnectorService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetCatalog",
 			Handler:    _ConnectorService_GetCatalog_Handler,
+		},
+		{
+			MethodName: "ListConnections",
+			Handler:    _ConnectorService_ListConnections_Handler,
+		},
+		{
+			MethodName: "StartConnection",
+			Handler:    _ConnectorService_StartConnection_Handler,
+		},
+		{
+			MethodName: "CompleteConnection",
+			Handler:    _ConnectorService_CompleteConnection_Handler,
 		},
 		{
 			MethodName: "Poll",

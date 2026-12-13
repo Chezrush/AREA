@@ -30,16 +30,18 @@ type Server struct {
 	identityTimeout  time.Duration
 	connector        Connector
 	connectorTimeout time.Duration
+	oauth            OAuthSettings
 }
 
 var _ StrictServerInterface = (*Server)(nil)
 
 // NewServer crée l'implémentation de l'API. identityTimeout and connectorTimeout
-// bound each call to the service they name.
-func NewServer(h HealthChecker, identity Identity, identityTimeout time.Duration, connector Connector, connectorTimeout time.Duration) *Server {
+// bound each call to the service they name, except the end of an authorization,
+// which oauth bounds.
+func NewServer(h HealthChecker, identity Identity, identityTimeout time.Duration, connector Connector, connectorTimeout time.Duration, oauth OAuthSettings) *Server {
 	return &Server{
 		health: h, identity: identity, identityTimeout: identityTimeout,
-		connector: connector, connectorTimeout: connectorTimeout,
+		connector: connector, connectorTimeout: connectorTimeout, oauth: oauth,
 	}
 }
 

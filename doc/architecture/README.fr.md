@@ -50,7 +50,7 @@ de santé.
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC et schéma ; aucune méthode n'est implémentée |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, le scheduler met en file les polls des hooks dus. **Prévu** : les tâches poll et step |
-| `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, schéma et chiffrement des jetons ; aucun fournisseur |
+| `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, catalogue, schéma et chiffrement des jetons, connexion OAuth 2.0 (code d'autorisation, PKCE) et rafraîchissement des jetons à l'usage ; aucun fournisseur |
 | client web | Builder et écrans de gestion | aucune | **Prévu** (pas sur `main`) |
 | client mobile | Liste, active, désactive et montre l'historique. Ne construit jamais de workflow | aucune | **Prévu** |
 
@@ -140,9 +140,13 @@ tables des quatre schémas sont **construites**.
   clés vient de `CONNECTOR_TOKEN_KEY`, jamais de la base. `connector` ne refuse la clé publique de
   `.env.example` que si `CONNECTOR_ENVIRONMENT` vaut autre chose que `development`, sa valeur par
   défaut : un déploiement doit définir les deux. `key_id` note la clé qui a chiffré la ligne. Changer de clé
-  n'est pas encore possible : les lignes chiffrées avec l'ancienne ne seraient plus lisibles. Aucun
-  code n'écrit de jeton tant que le flux OAuth n'existe pas (**Prévu**).
-- Un `state` OAuth est stocké sous forme de hachage SHA-256 et supprimé quand il sert.
+  n'est pas encore possible : les lignes chiffrées avec l'ancienne ne seraient plus lisibles.
+- Un `state` OAuth est stocké sous forme de hachage SHA-256, lié à l'utilisateur qui a lancé le flux,
+  expire et est supprimé quand il sert. (**Construit**)
+- Un jeton d'accès est rafraîchi quand il sert et qu'il va expirer, la connexion étant verrouillée
+  pour que deux appels ne le rafraîchissent pas en même temps. Un fournisseur qui répond
+  `invalid_grant` fait passer la connexion en `needs_reauth` ; une panne la laisse connectée.
+  (**Construit** ; l'exécution des actions et réactions, qui utilisera les jetons, est **Prévue**)
 - Accès par `pgx` et `sqlc` ; migrations `goose`, avec un `up` et un `down`.
 - Un workflow (`workflows`) porte son nom, son état activé, le numéro de sa version courante et une
   `revision`, augmentée à chaque changement, pour ordonner ce que `SetHook` envoie à `engine`. Chaque

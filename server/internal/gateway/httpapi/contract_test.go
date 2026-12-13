@@ -161,6 +161,7 @@ func TestUnknownRouteIsProblemJSON(t *testing.T) {
 var implemented = map[string]bool{
 	"getHealth": true, "register": true, "confirmEmail": true,
 	"login": true, "logout": true, "getMe": true, "getAbout": true,
+	"listConnections": true, "startConnection": true, "oauthCallback": true,
 }
 
 // validBodies holds a request body that the contract accepts, per operation.

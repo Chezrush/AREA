@@ -3,15 +3,24 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
+	"os"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	"github.com/Chezrush/AREA/server/internal/connector"
+	"github.com/Chezrush/AREA/server/internal/connector/app"
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/connector/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/connector/providers"
+	"github.com/Chezrush/AREA/server/internal/connector/store"
 	"github.com/Chezrush/AREA/server/internal/connector/store/migrations"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
+	"github.com/Chezrush/AREA/server/internal/platform/egress"
 	"github.com/Chezrush/AREA/server/internal/platform/service"
 )
 
@@ -43,13 +52,17 @@ func main() {
 	})
 }
 
-func setup(_ context.Context, rt service.Runtime) (service.Process, error) {
+func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	cfg, err := config.Load[connector.Config](rt.EnvPrefix)
 	if err != nil {
 		return service.Process{}, err
 	}
-	// Nothing encrypts yet: a wrong key stops the service now, not at the first connection.
-	if _, err := cfg.Envelope(); err != nil {
+	if err := cfg.Validate(); err != nil {
+		return service.Process{}, err
+	}
+	// A wrong key stops the service now, not at the first connection.
+	envelope, err := cfg.Envelope()
+	if err != nil {
 		return service.Process{}, err
 	}
 	// An invalid manifest stops the service now, not at the first request.
@@ -58,6 +71,27 @@ func setup(_ context.Context, rt service.Runtime) (service.Process, error) {
 		return service.Process{}, err
 	}
 	rt.Logger.Info("catalogue loaded", slog.Int("providers", len(built.GetProviders())), slog.String("catalog_version", built.GetCatalogVersion()))
-	connectorv1.RegisterConnectorServiceServer(rt.GRPC, grpcapi.New(built))
-	return service.Process{}, nil
+	declared, err := catalog.OAuthProviders(providers.All())
+	if err != nil {
+		return service.Process{}, err
+	}
+	client, err := egress.New(egress.Config{Timeout: cfg.ProviderTimeout, MaxResponseBytes: cfg.ProviderMaxResponseBytes})
+	if err != nil {
+		return service.Process{}, err
+	}
+	if rt.DatabaseURL == "" {
+		return service.Process{}, errors.New("connector: DATABASE_URL is required")
+	}
+	pool, err := pgxpool.New(ctx, rt.DatabaseURL)
+	if err != nil {
+		return service.Process{}, fmt.Errorf("connector: %w", err)
+	}
+	connections := app.New(store.New(pool, cfg.ProviderTimeout), envelope, client, clock.System{}, declared, os.Getenv, app.Settings{
+		RedirectURL:     cfg.OAuthRedirectURL,
+		StateTTL:        cfg.OAuthStateTTL,
+		RefreshMargin:   cfg.TokenRefreshMargin,
+		ProviderTimeout: cfg.ProviderTimeout,
+	}, rt.Logger)
+	connectorv1.RegisterConnectorServiceServer(rt.GRPC, grpcapi.New(built, connections, rt.Logger))
+	return service.Process{Close: pool.Close}, nil
 }
