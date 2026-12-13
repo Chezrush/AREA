@@ -17,6 +17,15 @@ type Problem struct {
 	Detail    string `json:"detail,omitempty"`
 	Instance  string `json:"instance,omitempty"`
 	RequestID string `json:"requestId,omitempty"`
+	// Errors has one entry per invalid value of a request.validation_failed.
+	Errors []FieldError `json:"errors,omitempty"`
+}
+
+// FieldError is the FieldError schema of the API contract.
+type FieldError struct {
+	Field   string `json:"field"`
+	Code    Code   `json:"code"`
+	Message string `json:"message"`
 }
 
 // NewProblem describes err to a client. A 5xx carries no detail: nothing about
@@ -37,6 +46,9 @@ func NewProblem(ctx context.Context, err error) Problem {
 	}
 	if !internal && p.Status < http.StatusInternalServerError {
 		p.Detail = e.Message
+		for _, f := range e.Fields {
+			p.Errors = append(p.Errors, FieldError{Field: f.Pointer, Code: f.Code.listed(), Message: f.Message})
+		}
 	}
 	return p
 }
