@@ -13,9 +13,12 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN npm install -g --no-fund "$(node -p "require('./package.json').packageManager")"
 
 COPY web/package.json web/
+COPY packages/api-client/package.json packages/api-client/
+# "web..." also installs the workspace packages web depends on (the shared API client).
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
-    pnpm install --frozen-lockfile --filter web --store-dir /pnpm-store
+    pnpm install --frozen-lockfile --filter "web..." --store-dir /pnpm-store
 
+COPY packages/api-client/ packages/api-client/
 COPY web/ web/
 RUN pnpm --filter web build
 
