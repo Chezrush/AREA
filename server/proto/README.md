@@ -5,9 +5,8 @@ Chaque service interne décrit son API gRPC dans `proto/area/<service>/v1/*.prot
 de buf. Le code Go est généré dans `gen/area/<service>/v1/` par `make proto`, et il est commité.
 
 - **Lint** : règles `STANDARD` de buf (noms, paquets versionnés, dossier égal au paquet).
-- **Changements cassants** : `buf breaking` contre `main` est prévu mais pas encore branché à la CI
-  (à faire avec le premier contrat). Un changement cassant
-  passe par un nouveau paquet `v2`, servi en parallèle de `v1` le temps de migrer les appelants.
+- **Breaking changes**: CI runs `buf breaking` against the base branch (see `doc/ci.md`). A
+  breaking change goes into a new `v2` package, served next to `v1` while callers migrate.
 - **Santé** : les services n'écrivent pas leur propre RPC de santé. Ils exposent le service
   standard `grpc.health.v1.Health`, que la gateway et les healthchecks Docker interrogent.
 
