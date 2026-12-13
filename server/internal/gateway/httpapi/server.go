@@ -60,7 +60,14 @@ func (s *Server) GetHealth(ctx context.Context, _ GetHealthRequestObject) (GetHe
 // requête, journal d'accès, récupération des panics (réponse problem+json), signalement des
 // panics au suivi des erreurs, en-têtes de sécurité, refus des corps non JSON, lecture du jeton
 // de session, nommage de la trace par route, routeur.
-func NewHandler(s *Server, logger *slog.Logger) http.Handler {
+//
+// Once a route is chosen, the request is validated against the contract before
+// it reaches its handler.
+func NewHandler(s *Server, logger *slog.Logger) (http.Handler, error) {
+	validate, err := requestValidator()
+	if err != nil {
+		return nil, err
+	}
 	mux := http.NewServeMux()
 
 	strict := NewStrictHandlerWithOptions(s, nil, StrictHTTPServerOptions{
@@ -75,7 +82,8 @@ func NewHandler(s *Server, logger *slog.Logger) http.Handler {
 		},
 	})
 	HandlerWithOptions(strict, StdHTTPServerOptions{
-		BaseRouter: mux,
+		BaseRouter:  mux,
+		Middlewares: []MiddlewareFunc{validate},
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			apperr.WriteProblem(w, r, apperr.New(apperr.RequestInvalid, err.Error()))
 		},
@@ -96,5 +104,5 @@ func NewHandler(s *Server, logger *slog.Logger) http.Handler {
 	h = accessLog(logger, h)
 	h = requestid.Middleware(h)
 	h = otelhttp.NewHandler(h, "gateway")
-	return h
+	return h, nil
 }

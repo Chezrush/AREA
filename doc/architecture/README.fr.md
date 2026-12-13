@@ -46,7 +46,7 @@ de santé.
 
 | Service | Responsabilité | Données possédées | État |
 |---|---|---|---|
-| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, puis jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer) ; les autres routes du MVP répondent `501` |
+| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, puis jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer) ; les autres routes du MVP répondent `501` |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC seulement |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : les trois modes, santé gRPC seulement |

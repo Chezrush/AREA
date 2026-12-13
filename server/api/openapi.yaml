@@ -13,10 +13,12 @@ info:
       lowercase snake_case, dates are RFC 3339 in UTC, identifiers are UUIDv7 unless stated otherwise;
     - an optional field with no value is omitted;
     - every error is `application/problem+json` (RFC 9457) with a stable `code` that clients translate;
-    - a request that cannot be parsed (JSON, path, query or header) is a `400`; a JSON body that
-      parses but breaks its schema is a `422` with one `errors` entry per field, coded
-      `validation.required`, `validation.format`, `validation.too_short`, `validation.too_long`
-      or `validation.invalid`;
+    - every request is checked against this document before it is handled;
+    - a request that cannot be parsed (JSON, path, query or header), whose path, query or header
+      breaks its schema, or whose body is missing or larger than 1 MiB, is a `400`; a JSON body
+      that parses but breaks its schema is a `422` with one `errors` entry per field (20 at most),
+      coded `validation.required`, `validation.format`, `validation.too_short`,
+      `validation.too_long` or `validation.invalid`;
     - lists are paginated with `limit` and `cursor` and answer `{ "items": [...], "nextCursor": "..." }`;
     - every response carries `X-Request-ID`;
     - an operation the server does not implement yet answers `501` with the code `server.not_implemented`.

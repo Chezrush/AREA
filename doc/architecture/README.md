@@ -44,7 +44,7 @@ internal service run; apart from the gateway and `identity`, the services only a
 
 | Service | Responsibility | Data it owns | Status |
 |---|---|---|---|
-| `gateway` | Only public entry point: REST API, API reference, health, session check, later signed internal token. No business logic | none | **Built**: health, API contract and reference, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token); the other MVP routes answer `501` |
+| `gateway` | Only public entry point: REST API, API reference, health, session check, later signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token); the other MVP routes answer `501` |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health only |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: the three modes, gRPC health only |
