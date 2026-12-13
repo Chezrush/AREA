@@ -49,7 +49,7 @@ de santé.
 | `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), vérification de la session sur chaque route qui en demande une, jeton interne signé ; les autres routes du MVP répondent `501` |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC et schéma ; aucune méthode n'est implémentée |
-| `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, le scheduler met en file les polls des hooks dus. **Prévu** : les tâches poll et step |
+| `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus. **Prévu** : les tâches poll et step |
 | `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, catalogue, schéma et chiffrement des jetons, connexion OAuth 2.0 (code d'autorisation, PKCE) et rafraîchissement des jetons à l'usage ; aucun fournisseur |
 | client web | Builder et écrans de gestion | aucune | **Prévu** (pas sur `main`) |
 | client mobile | Liste, active, désactive et montre l'historique. Ne construit jamais de workflow | aucune | **Prévu** |
@@ -83,6 +83,10 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
 11. `engine scheduler` prend les hooks dus toutes les `ENGINE_SCHEDULER_TICK` (`FOR UPDATE SKIP LOCKED`),
     repousse leur prochain poll d'un intervalle et met en file une tâche poll unique par hook, dans une
     transaction qui n'appelle aucun tiers. Aucun worker ne traite encore ces tâches.
+12. `engine api` sert `ListRuns` et `GetRun` à un appelant connecté par la gateway : les runs de
+    l'utilisateur, du plus récent au plus ancien, paginés par un curseur sur la date de création et l'id,
+    et un run avec ses étapes. Le run d'un autre utilisateur répond `NOT_FOUND`. La gateway ne les
+    appelle pas encore.
 
 ## 5. La vie d'un run (Prévu)
 
