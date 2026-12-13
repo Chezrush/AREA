@@ -1,0 +1,156 @@
+syntax = "proto3";
+
+package area.identity.v1;
+
+import "google/protobuf/timestamp.proto";
+
+// IdentityService owns the accounts, the email confirmations and the sessions.
+//
+// Caller: gateway only. No method takes a user identifier: an account is named
+// by its email, and a session by its opaque token, which the gateway reads from
+// the cookie or from the Authorization header. The gateway signs its internal
+// token from the user that ValidateSession returns. Whether a session travels
+// in a cookie or as a bearer token is a matter for the gateway alone.
+//
+// Passwords, tokens and email addresses are never logged, by the caller or by
+// the service.
+//
+// Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
+// the stable code of the HTTP API and whose domain is "area.identity".
+//
+//	gRPC code            reason
+//	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token
+//	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials
+//	PERMISSION_DENIED    auth.email_not_confirmed
+//	RESOURCE_EXHAUSTED   auth.rate_limited, with a google.rpc.RetryInfo
+//	FAILED_PRECONDITION  idempotency.key_reused
+//	ABORTED              idempotency.in_progress
+//	UNAVAILABLE          server.unavailable
+//	INTERNAL             server.internal
+//
+// request.validation_failed also carries a google.rpc.BadRequest with one
+// field violation per invalid value: field is its JSON Pointer in the HTTP body
+// ("/email"), reason its stable code (validation.required, validation.format,
+// validation.too_short, validation.too_long, validation.invalid or
+// auth.email_taken).
+service IdentityService {
+  // Register creates an unconfirmed account and sends the confirmation email.
+  // One address has one account, whatever its case.
+  //
+  // With an idempotency key, repeating the call creates nothing and returns the
+  // first response. A key belongs to the email, whatever its case, and is kept
+  // at least 24 hours. Only the email and the password are compared, not locale
+  // nor client_ip. What identity keeps for a key holds no fast digest of the
+  // password (a repeated password is checked against the account's argon2id
+  // hash) and is removed with the account.
+  //
+  // Errors: INVALID_ARGUMENT (request.validation_failed),
+  // FAILED_PRECONDITION (same key, other request), ABORTED (first call with
+  // this key still running), RESOURCE_EXHAUSTED.
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+
+  // ConfirmEmail confirms the account of a token received by email. A token
+  // works once.
+  //
+  // Errors: INVALID_ARGUMENT (auth.invalid_confirmation_token: unknown, expired
+  // or already used).
+  rpc ConfirmEmail(ConfirmEmailRequest) returns (ConfirmEmailResponse);
+
+  // Login checks a password and opens a session.
+  //
+  // Errors: UNAUTHENTICATED (auth.invalid_credentials, the same for an unknown
+  // email and for a wrong password), PERMISSION_DENIED
+  // (auth.email_not_confirmed, only when the password is right),
+  // RESOURCE_EXHAUSTED, INVALID_ARGUMENT (request.validation_failed).
+  //
+  // An unknown email costs the same hashing work, and counts against the same
+  // per-email limit, as a known one.
+  rpc Login(LoginRequest) returns (LoginResponse);
+
+  // ValidateSession returns the user of a session. The gateway calls it on each
+  // authenticated request. It changes nothing.
+  //
+  // Errors: UNAUTHENTICATED (auth.unauthenticated: unknown, expired or closed
+  // session).
+  rpc ValidateSession(ValidateSessionRequest) returns (ValidateSessionResponse);
+
+  // Logout closes one session. It succeeds when the session is already closed,
+  // so the call can be repeated: the HTTP 401 of logout comes from the
+  // ValidateSession that the gateway does first.
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+}
+
+// User is an account, without any secret.
+message User {
+  // UUIDv7.
+  string id = 1;
+  // As the user typed it.
+  string email = 2;
+  bool email_confirmed = 3;
+  google.protobuf.Timestamp created_at = 4;
+}
+
+// RegisterRequest describes the account to create.
+message RegisterRequest {
+  // At most 254 characters.
+  string email = 1;
+  // 12 to 128 characters.
+  string password = 2;
+  // Optional: the Idempotency-Key of the HTTP request.
+  string idempotency_key = 3;
+  // Language of the confirmation email, as a BCP 47 tag taken from
+  // Accept-Language. Empty or unsupported means English.
+  string locale = 4;
+  // Address of the end client, to limit attempts. The gateway takes it from the
+  // reverse proxy it trusts: never the proxy's own address, never a value the
+  // client can choose. Empty means unknown: only the per-email limit applies.
+  string client_ip = 5;
+}
+
+// RegisterResponse is the account created.
+message RegisterResponse {
+  User user = 1;
+}
+
+// ConfirmEmailRequest carries the token of the confirmation link.
+message ConfirmEmailRequest {
+  string token = 1;
+}
+
+// ConfirmEmailResponse is empty: confirming does not open a session.
+message ConfirmEmailResponse {}
+
+// LoginRequest carries the credentials.
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+  // Address of the end client, as in RegisterRequest.
+  string client_ip = 3;
+}
+
+// LoginResponse is the session opened.
+message LoginResponse {
+  User user = 1;
+  // Opaque secret, given only here: identity keeps its SHA-256 hash.
+  string session_token = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+// ValidateSessionRequest names a session by its token.
+message ValidateSessionRequest {
+  string session_token = 1;
+}
+
+// ValidateSessionResponse is the user of a live session.
+message ValidateSessionResponse {
+  User user = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+// LogoutRequest names the session to close.
+message LogoutRequest {
+  string session_token = 1;
+}
+
+// LogoutResponse is empty.
+message LogoutResponse {}
