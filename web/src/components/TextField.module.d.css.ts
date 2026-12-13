@@ -1,4 +1,3 @@
-// Class names of TextField.module.css, so a typo in a className fails to compile.
 declare const styles: {
   readonly description: string;
   readonly error: string;

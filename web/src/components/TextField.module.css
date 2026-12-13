@@ -24,7 +24,6 @@
   font: inherit;
 }
 
-/* The thicker border comes on top of the error text: colour never carries the state alone. */
 .input[data-invalid] {
   border: 2px solid var(--color-primary);
 }
