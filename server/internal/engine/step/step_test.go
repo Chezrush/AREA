@@ -1,0 +1,380 @@
+package step_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Chezrush/AREA/server/internal/engine/ingest"
+	"github.com/Chezrush/AREA/server/internal/engine/jobs"
+	"github.com/Chezrush/AREA/server/internal/engine/remote"
+	"github.com/Chezrush/AREA/server/internal/engine/remote/remotetest"
+	"github.com/Chezrush/AREA/server/internal/engine/step"
+	"github.com/Chezrush/AREA/server/internal/engine/store/storetest"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
+	"github.com/Chezrush/AREA/server/internal/platform/queue"
+	"github.com/Chezrush/AREA/server/internal/platform/queue/riverq"
+)
+
+const maxAttempts = 3
+
+var now = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
+
+type env struct {
+	pool      *pgxpool.Pool
+	ingest    *ingest.Ingest
+	connector *remotetest.Connector
+	workflows *remotetest.Workflows
+	worker    *step.Worker
+	user      uuid.UUID
+}
+
+func newEnv(t *testing.T) *env {
+	t.Helper()
+	pool := storetest.NewPool(t)
+	q, err := riverq.New(pool, queue.Config{Concurrency: 1, DefaultMaxAttempts: maxAttempts}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &env{pool: pool, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, user: uuid.NewV7()}
+	e.worker = step.New(pool, q, e.connector, e.workflows, clock.NewFake(now), slog.New(slog.DiscardHandler))
+	return e
+}
+
+func reaction(id, component string, params map[string]any) remote.Node {
+	return remote.Node{ID: id, Kind: remote.Reaction, ProviderID: "discord", ComponentID: component, Params: params}
+}
+
+// start stores a version made of a trigger then nodes in a line, and one
+// event with trigger outputs; it returns the new run.
+func (e *env) start(ctx context.Context, t *testing.T, trigger map[string]any, nodes ...remote.Node) uuid.UUID {
+	t.Helper()
+	v := remote.Version{ID: uuid.NewV7(), WorkflowID: uuid.NewV7(), Number: 1,
+		Nodes: []remote.Node{{ID: "t", Kind: remote.Trigger, ProviderID: "github", ComponentID: "new_issue"}}}
+	prev := "t"
+	for _, n := range nodes {
+		v.Nodes = append(v.Nodes, n)
+		v.Edges = append(v.Edges, remote.Edge{From: prev, To: n.ID, Branch: remote.Next})
+		prev = n.ID
+	}
+	e.workflows.Add(e.user, v)
+
+	hookID := uuid.NewV7()
+	_, err := e.pool.Exec(ctx, `
+INSERT INTO hooks (id, workflow_id, revision, user_id, workflow_version_id, trigger_node_id,
+                   provider_id, trigger_id, params, enabled, poll_interval, next_poll_at)
+VALUES ($1, $2, 1, $3, $4, 't', 'github', 'new_issue', '{}', true, interval '1 minute', now())`,
+		hookID.String(), v.WorkflowID.String(), e.user.String(), v.ID.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := e.ingest.Record(ctx, hookID, []ingest.Event{{ExternalID: "1", OccurredAt: now, Outputs: trigger}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res[0].RunID
+}
+
+// drain works the queued step jobs in order, as a worker would, until none is left.
+func (e *env) drain(ctx context.Context, t *testing.T) {
+	t.Helper()
+	for range 20 {
+		var id int64
+		var raw []byte
+		err := e.pool.QueryRow(ctx, `SELECT id, args FROM river_job WHERE kind = 'engine.step' AND state = 'available' ORDER BY id LIMIT 1`).Scan(&id, &raw)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		var args jobs.StepArgs
+		if err := json.Unmarshal(raw, &args); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.work(ctx, args.RunID, args.NodeID, 1); err != nil {
+			t.Fatalf("step %s: %v", args.NodeID, err)
+		}
+		if _, err := e.pool.Exec(ctx, `UPDATE river_job SET state = 'completed', finalized_at = now() WHERE id = $1`, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Fatal("steps never ran out")
+}
+
+func (e *env) work(ctx context.Context, runID, nodeID string, attempt int) error {
+	return e.worker.Work(ctx, &queue.Job[jobs.StepArgs]{Attempt: attempt, MaxAttempts: maxAttempts, Args: jobs.StepArgs{RunID: runID, NodeID: nodeID}})
+}
+
+type runState struct {
+	status   string
+	code     string
+	finished bool
+	steps    map[string]stepState
+}
+
+type stepState struct {
+	status  string
+	code    string
+	inputs  map[string]any
+	outputs map[string]any
+}
+
+func (e *env) state(ctx context.Context, t *testing.T, runID uuid.UUID) runState {
+	t.Helper()
+	var s runState
+	var code *string
+	var finishedAt *time.Time
+	err := e.pool.QueryRow(ctx, `SELECT status, error_code, finished_at FROM runs WHERE id = $1`, runID.String()).Scan(&s.status, &code, &finishedAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code != nil {
+		s.code = *code
+	}
+	s.finished = finishedAt != nil
+	rows, err := e.pool.Query(ctx, `SELECT node_id, status, error_code, inputs, outputs FROM run_steps WHERE run_id = $1`, runID.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	s.steps = map[string]stepState{}
+	for rows.Next() {
+		var node string
+		var st stepState
+		var stepCode *string
+		var in, out []byte
+		if err := rows.Scan(&node, &st.status, &stepCode, &in, &out); err != nil {
+			t.Fatal(err)
+		}
+		if stepCode != nil {
+			st.code = *stepCode
+		}
+		if err := json.Unmarshal(in, &st.inputs); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(out, &st.outputs); err != nil {
+			t.Fatal(err)
+		}
+		s.steps[node] = st
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func TestTriggerAndTwoReactionsSucceed(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.connector.ExecuteFunc = func(req remote.ExecuteRequest) (map[string]any, error) {
+		return map[string]any{"message_id": "m-" + req.ReactionID}, nil
+	}
+	runID := e.start(ctx, t, map[string]any{"title": "Bug", "number": 7.0},
+		reaction("a", "send_message", map[string]any{"text": "New issue: {{ trigger.title }} #{{ trigger.number }}", "silent": true}),
+		reaction("b", "pin_message", map[string]any{"message": "{{ node_a.message_id }}", "tags": []any{"{{ trigger.title }}"}}),
+	)
+
+	e.drain(ctx, t)
+
+	s := e.state(ctx, t, runID)
+	if s.status != "succeeded" || s.code != "" || !s.finished || len(s.steps) != 3 {
+		t.Fatalf("run = %+v", s)
+	}
+	for id, st := range s.steps {
+		if st.status != "succeeded" {
+			t.Errorf("step %s = %+v", id, st)
+		}
+	}
+	if got := s.steps["t"].outputs["title"]; got != "Bug" {
+		t.Errorf("trigger step outputs = %v", s.steps["t"].outputs)
+	}
+	if got := s.steps["a"].outputs["message_id"]; got != "m-send_message" {
+		t.Errorf("outputs of a = %v", s.steps["a"].outputs)
+	}
+	if got := s.steps["b"].outputs["message_id"]; got != "m-pin_message" {
+		t.Errorf("outputs of b = %v", s.steps["b"].outputs)
+	}
+
+	effects := e.connector.Effects()
+	if len(effects) != 2 {
+		t.Fatalf("%d effects, want 2", len(effects))
+	}
+	a, b := effects[0], effects[1]
+	if a.Params["text"] != "New issue: Bug #7" || a.Params["silent"] != true || a.IdempotencyKey != runID.String()+":a" || a.UserID != e.user {
+		t.Errorf("first effect = %+v", a)
+	}
+	if b.Params["message"] != "m-send_message" || b.Params["tags"].([]any)[0] != "Bug" || b.IdempotencyKey != runID.String()+":b" {
+		t.Errorf("second effect = %+v", b)
+	}
+	if s.steps["a"].inputs["text"] != "New issue: Bug #7" {
+		t.Errorf("inputs of a = %v", s.steps["a"].inputs)
+	}
+}
+
+func TestSameStepTwiceHasOneEffect(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	runID := e.start(ctx, t, map[string]any{"title": "Bug"}, reaction("a", "send_message", map[string]any{"text": "{{ trigger.title }}"}))
+	e.drain(ctx, t)
+
+	// Delivered again after it finished: nothing to do.
+	if err := e.work(ctx, runID.String(), "a", 1); err != nil {
+		t.Fatal(err)
+	}
+	// The step result was lost, as when a worker dies before its commit: the
+	// key makes connector answer with the stored outputs.
+	if _, err := e.pool.Exec(ctx, `ALTER TABLE runs DISABLE TRIGGER trg_runs_refuse_finished_change;
+UPDATE runs SET status = 'running', finished_at = NULL WHERE id = '`+runID.String()+`';
+DELETE FROM run_steps WHERE node_id = 'a';
+ALTER TABLE runs ENABLE TRIGGER trg_runs_refuse_finished_change`); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.work(ctx, runID.String(), "a", 2); err != nil {
+		t.Fatal(err)
+	}
+	if n := len(e.connector.Effects()); n != 1 {
+		t.Fatalf("%d effects, want 1", n)
+	}
+	if s := e.state(ctx, t, runID); s.status != "succeeded" || s.steps["a"].status != "succeeded" {
+		t.Fatalf("run = %+v", s)
+	}
+}
+
+func TestFinalFailures(t *testing.T) {
+	tests := []struct {
+		name    string
+		params  map[string]any
+		execErr error
+		code    string
+	}{
+		{"missing value", map[string]any{"text": "{{ trigger.nope }}"}, nil, "template.missing_value"},
+		{"permanent connector error", map[string]any{"text": "hi"}, remotetest.Error(apperr.ConnectionNeedsReauth), "connection.needs_reauth"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			e := newEnv(t)
+			e.connector.ExecuteFunc = func(remote.ExecuteRequest) (map[string]any, error) { return nil, tt.execErr }
+			runID := e.start(ctx, t, map[string]any{"title": "Bug"},
+				reaction("a", "send_message", tt.params),
+				reaction("b", "pin_message", map[string]any{}),
+			)
+			e.drain(ctx, t)
+
+			s := e.state(ctx, t, runID)
+			if s.status != "failed" || s.code != tt.code || !s.finished {
+				t.Fatalf("run = %+v, want failed with %s", s, tt.code)
+			}
+			if a := s.steps["a"]; a.status != "failed" || a.code != tt.code {
+				t.Fatalf("step a = %+v", a)
+			}
+			if _, ran := s.steps["b"]; ran {
+				t.Fatal("b ran after a failed")
+			}
+		})
+	}
+}
+
+func TestTransientErrorIsRetriedThenFails(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.connector.ExecuteFunc = func(remote.ExecuteRequest) (map[string]any, error) {
+		return nil, remotetest.Error(apperr.ProviderUnavailable)
+	}
+	runID := e.start(ctx, t, map[string]any{}, reaction("a", "send_message", map[string]any{}))
+	if err := e.work(ctx, runID.String(), "t", 1); err != nil {
+		t.Fatal(err)
+	}
+
+	for attempt := 1; attempt < maxAttempts; attempt++ {
+		if err := e.work(ctx, runID.String(), "a", attempt); err == nil || queue.IsCancel(err) {
+			t.Fatalf("attempt %d: Work() = %v, want an error to retry", attempt, err)
+		}
+		if s := e.state(ctx, t, runID); s.status != "running" || s.finished {
+			t.Fatalf("after attempt %d: %+v", attempt, s)
+		}
+	}
+	if err := e.work(ctx, runID.String(), "a", maxAttempts); err != nil {
+		t.Fatalf("last attempt: %v", err)
+	}
+	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != "provider.unavailable" {
+		t.Fatalf("run = %+v", s)
+	}
+}
+
+func TestShutdownFailsNothing(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	runID := e.start(ctx, t, map[string]any{}, reaction("a", "send_message", map[string]any{}))
+	if err := e.work(ctx, runID.String(), "t", 1); err != nil {
+		t.Fatal(err)
+	}
+
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := e.worker.Work(cancelled, &queue.Job[jobs.StepArgs]{Attempt: maxAttempts, MaxAttempts: maxAttempts, Args: jobs.StepArgs{RunID: runID.String(), NodeID: "a"}}); err == nil {
+		t.Fatal("Work() = nil with a cancelled context")
+	}
+	if s := e.state(ctx, t, runID); s.status != "running" || s.steps["a"].status != "" {
+		t.Fatalf("run = %+v", s)
+	}
+}
+
+func TestRunsThatCannotGoOn(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+
+	condition := remote.Node{ID: "c", Kind: remote.Condition}
+	runID := e.start(ctx, t, map[string]any{}, condition)
+	e.drain(ctx, t)
+	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != step.CodeUnsupportedNode {
+		t.Errorf("condition: %+v", s)
+	}
+
+	runID = e.start(ctx, t, map[string]any{})
+	if err := e.work(ctx, runID.String(), "ghost", 1); err != nil {
+		t.Fatal(err)
+	}
+	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != step.CodeNodeNotFound {
+		t.Errorf("unknown node: %+v", s)
+	}
+
+	runID = e.start(ctx, t, map[string]any{})
+	e.workflows.Err = remotetest.Error(apperr.WorkflowNotFound)
+	if err := e.work(ctx, runID.String(), "t", 1); err != nil {
+		t.Fatal(err)
+	}
+	e.workflows.Err = nil
+	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != string(apperr.WorkflowNotFound) {
+		t.Errorf("deleted workflow: %+v", s)
+	}
+}
+
+func TestNothingToRun(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	runID := e.start(ctx, t, map[string]any{})
+	e.drain(ctx, t)
+	if s := e.state(ctx, t, runID); s.status != "succeeded" {
+		t.Fatalf("trigger only: %+v", s)
+	}
+
+	// A finished run and an unknown run are left alone.
+	for _, id := range []string{runID.String(), uuid.NewV7().String()} {
+		if err := e.work(ctx, id, "t", 1); err != nil {
+			t.Errorf("run %s: %v", id, err)
+		}
+	}
+	if err := e.work(ctx, "nope", "t", 1); !queue.IsCancel(err) {
+		t.Errorf("bad run id: %v, want a cancelled job", err)
+	}
+}

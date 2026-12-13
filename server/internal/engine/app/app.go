@@ -12,6 +12,7 @@ import (
 
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
+	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/engine/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/engine/hooks"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
@@ -19,6 +20,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/engine/remote"
 	"github.com/Chezrush/AREA/server/internal/engine/runs"
 	"github.com/Chezrush/AREA/server/internal/engine/scheduler"
+	"github.com/Chezrush/AREA/server/internal/engine/step"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
 	"github.com/Chezrush/AREA/server/internal/platform/grpcx"
@@ -37,6 +39,8 @@ type Config struct {
 	ConnectorAddr       string        `env:"CONNECTOR_ADDR"       envDefault:"connector:50051"`
 	ConnectorTimeout    time.Duration `env:"CONNECTOR_TIMEOUT"    envDefault:"30s"`
 	PollConflictRetries int           `env:"POLL_CONFLICT_RETRIES" envDefault:"3"`
+	WorkflowAddr        string        `env:"WORKFLOW_ADDR"        envDefault:"workflow:50051"`
+	WorkflowTimeout     time.Duration `env:"WORKFLOW_TIMEOUT"     envDefault:"5s"`
 }
 
 // Validate refuses a configuration the engine cannot run with.
@@ -52,6 +56,9 @@ func (c Config) Validate() error {
 	}
 	if c.ConnectorTimeout <= 0 {
 		return errors.New("engine: CONNECTOR_TIMEOUT must be positive")
+	}
+	if c.WorkflowTimeout <= 0 {
+		return errors.New("engine: WORKFLOW_TIMEOUT must be positive")
 	}
 	if c.PollConflictRetries < 1 || c.PollConflictRetries > 10 {
 		return errors.New("engine: POLL_CONFLICT_RETRIES must be between 1 and 10")
@@ -132,7 +139,7 @@ func setupWorker(ctx context.Context, rt service.Runtime, cfg Config) (service.P
 	}
 	qcfg := queue.Config{Concurrency: cfg.WorkerConcurrency, DefaultMaxAttempts: cfg.JobMaxAttempts}
 	// The client that works jobs is built from its workers, so the jobs they
-	// enqueue (the first step of a new run) go through an insert-only client.
+	// enqueue (the steps of a run) go through an insert-only client.
 	enqueuer, err := riverq.New(pool, qcfg, nil)
 	if err != nil {
 		pool.Close()
@@ -143,14 +150,23 @@ func setupWorker(ctx context.Context, rt service.Runtime, cfg Config) (service.P
 		pool.Close()
 		return service.Process{}, err
 	}
+	wconn, err := grpcx.NewClient(cfg.WorkflowAddr)
+	if err != nil {
+		_ = conn.Close()
+		pool.Close()
+		return service.Process{}, err
+	}
 	closeAll := func() {
 		_ = conn.Close()
+		_ = wconn.Close()
 		pool.Close()
 	}
 	connector := remote.NewGRPCConnector(connectorv1.NewConnectorServiceClient(conn), cfg.ConnectorTimeout)
+	workflows := remote.NewGRPCWorkflows(workflowv1.NewWorkflowServiceClient(wconn), cfg.WorkflowTimeout)
 
 	ws := riverq.NewWorkers()
 	riverq.AddWorker(ws, poll.New(pool, connector, ingest.New(pool, enqueuer), clock.System{}, rt.Logger, cfg.PollConflictRetries))
+	riverq.AddWorker(ws, step.New(pool, enqueuer, connector, workflows, clock.System{}, rt.Logger))
 	q, err := riverq.New(pool, qcfg, ws)
 	if err != nil {
 		closeAll()
