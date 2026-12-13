@@ -10,6 +10,7 @@ import (
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/protoadapt"
 )
 
 // Code is the stable machine code of an error, which clients translate.
@@ -50,6 +51,16 @@ const (
 	WebhookInvalidSignature      Code = "webhook.invalid_signature"
 )
 
+// Codes of one invalid value, carried by the errors of a request.validation_failed.
+const (
+	AuthEmailTaken     Code = "auth.email_taken"
+	ValidationRequired Code = "validation.required"
+	ValidationFormat   Code = "validation.format"
+	ValidationTooShort Code = "validation.too_short"
+	ValidationTooLong  Code = "validation.too_long"
+	ValidationInvalid  Code = "validation.invalid"
+)
+
 type mapping struct {
 	grpc codes.Code
 	http int
@@ -86,6 +97,13 @@ var table = map[Code]mapping{
 	IdempotencyKeyReused:         {codes.FailedPrecondition, http.StatusConflict},
 	IdempotencyInProgress:        {codes.Aborted, http.StatusConflict},
 	WebhookInvalidSignature:      {codes.Unauthenticated, http.StatusUnauthorized},
+
+	AuthEmailTaken:     {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ValidationRequired: {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ValidationFormat:   {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ValidationTooShort: {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ValidationTooLong:  {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ValidationInvalid:  {codes.InvalidArgument, http.StatusUnprocessableEntity},
 }
 
 // internalCodes are spoken between services only. The public contract does not
@@ -103,6 +121,20 @@ type Error struct {
 	Code    Code
 	Message string
 	Cause   error
+	// Fields details a request.validation_failed. They reach the client.
+	Fields []Field
+}
+
+// Field is one invalid value of a request.
+type Field struct {
+	Pointer string // JSON Pointer in the HTTP body: "/email"
+	Code    Code
+	Message string // English text for developers
+}
+
+// Invalid is the error of a request with invalid values.
+func Invalid(fields ...Field) *Error {
+	return &Error{Code: RequestValidationFailed, Message: "Some values are invalid.", Fields: fields}
 }
 
 // New returns an error without a cause.
@@ -166,14 +198,24 @@ func From(err error) *Error {
 // fromStatus trusts the message only when the status carries a listed code:
 // any other message was not written for a client.
 func fromStatus(st *status.Status, err error) *Error {
-	for _, d := range st.Details() {
-		info, ok := d.(*errdetails.ErrorInfo)
-		if !ok {
-			continue
+	var fields []Field
+	var code Code
+	for _, detail := range st.Details() {
+		switch d := detail.(type) {
+		case *errdetails.ErrorInfo:
+			if _, listed := table[Code(d.GetReason())]; listed && code == "" {
+				code = Code(d.GetReason())
+			}
+		case *errdetails.BadRequest:
+			for _, v := range d.GetFieldViolations() {
+				fields = append(fields, Field{Pointer: v.GetField(), Code: Code(v.GetReason()).listed(), Message: v.GetDescription()})
+			}
 		}
-		if _, listed := table[Code(info.GetReason())]; listed {
-			return Wrap(Code(info.GetReason()), err, st.Message())
-		}
+	}
+	if code != "" {
+		e := Wrap(code, err, st.Message())
+		e.Fields = fields
+		return e
 	}
 	switch st.Code() {
 	case codes.Unavailable, codes.DeadlineExceeded:
@@ -186,8 +228,9 @@ func fromStatus(st *status.Status, err error) *Error {
 }
 
 // ToGRPC returns the gRPC error that a service of domain ("area.engine")
-// answers for err: the mapped status, with the code in a google.rpc.ErrorInfo.
-// The cause is not sent. A nil err gives nil.
+// answers for err: the mapped status, with the code in a google.rpc.ErrorInfo
+// and the invalid values in a google.rpc.BadRequest. The cause is not sent. A
+// nil err gives nil.
 func ToGRPC(domain string, err error) error {
 	if err == nil {
 		return nil
@@ -198,9 +241,17 @@ func ToGRPC(domain string, err error) error {
 	if message == "" {
 		message = string(code)
 	}
+	details := []protoadapt.MessageV1{&errdetails.ErrorInfo{Reason: string(code), Domain: domain}}
+	if len(e.Fields) > 0 {
+		violations := make([]*errdetails.BadRequest_FieldViolation, len(e.Fields))
+		for i, f := range e.Fields {
+			violations[i] = &errdetails.BadRequest_FieldViolation{Field: f.Pointer, Reason: string(f.Code), Description: f.Message}
+		}
+		details = append(details, &errdetails.BadRequest{FieldViolations: violations})
+	}
 	st := status.New(code.GRPC(), message)
-	if withInfo, detailErr := st.WithDetails(&errdetails.ErrorInfo{Reason: string(code), Domain: domain}); detailErr == nil {
-		st = withInfo
+	if detailed, detailErr := st.WithDetails(details...); detailErr == nil {
+		st = detailed
 	}
 	return st.Err()
 }

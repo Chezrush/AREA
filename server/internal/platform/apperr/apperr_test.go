@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/go-cmp/cmp"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -51,6 +52,12 @@ func TestEveryCodeHasOneGRPCAndOneHTTPStatus(t *testing.T) {
 		{"idempotency.key_reused", codes.FailedPrecondition, 409},
 		{"idempotency.in_progress", codes.Aborted, 409},
 		{"webhook.invalid_signature", codes.Unauthenticated, 401},
+		{"auth.email_taken", codes.InvalidArgument, 422},
+		{"validation.required", codes.InvalidArgument, 422},
+		{"validation.format", codes.InvalidArgument, 422},
+		{"validation.too_short", codes.InvalidArgument, 422},
+		{"validation.too_long", codes.InvalidArgument, 422},
+		{"validation.invalid", codes.InvalidArgument, 422},
 		{"nobody.listed_it", codes.Internal, 500},
 	}
 	for _, tt := range tests {
@@ -85,6 +92,30 @@ func TestToGRPCSendsTheCodeAndNotTheCause(t *testing.T) {
 	info, ok := st.Details()[0].(*errdetails.ErrorInfo)
 	if !ok || info.GetReason() != "hook.not_found" || info.GetDomain() != "area.engine" {
 		t.Fatalf("details = %v", st.Details())
+	}
+}
+
+func TestInvalidFieldsCrossAServiceBoundary(t *testing.T) {
+	sent := apperr.ToGRPC("area.identity", apperr.Invalid(
+		apperr.Field{Pointer: "/email", Code: apperr.AuthEmailTaken, Message: "taken"},
+		apperr.Field{Pointer: "/password", Code: apperr.ValidationTooShort, Message: "too short"},
+	))
+	rec := httptest.NewRecorder()
+	apperr.WriteProblem(rec, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/auth/register", nil), sent)
+
+	var got apperr.Problem
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	want := []apperr.FieldError{
+		{Field: "/email", Code: apperr.AuthEmailTaken, Message: "taken"},
+		{Field: "/password", Code: apperr.ValidationTooShort, Message: "too short"},
+	}
+	if rec.Code != http.StatusUnprocessableEntity || got.Code != apperr.RequestValidationFailed {
+		t.Fatalf("status %d, code %q", rec.Code, got.Code)
+	}
+	if diff := cmp.Diff(want, got.Errors); diff != "" {
+		t.Fatalf("errors (-want +got):\n%s", diff)
 	}
 }
 
@@ -153,8 +184,8 @@ func TestWriteProblem(t *testing.T) {
 				Type: "about:blank", Title: http.StatusText(tt.status), Status: tt.status, Code: tt.code,
 				Detail: tt.detail, Instance: "/v1/runs/1", RequestID: "req-1",
 			}
-			if got != want {
-				t.Fatalf("problem = %+v, want %+v", got, want)
+			if diff := cmp.Diff(want, got); diff != "" {
+				t.Fatalf("problem (-want +got):\n%s", diff)
 			}
 		})
 	}

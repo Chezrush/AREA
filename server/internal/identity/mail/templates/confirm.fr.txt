@@ -1,0 +1,10 @@
+Confirmez votre compte AREA
+Bonjour,
+
+Un compte AREA a été créé avec cette adresse e-mail. Ouvrez ce lien pour le confirmer :
+
+{{.Link}}
+
+Le lien ne fonctionne qu'une fois et expire au bout de {{.Hours}} heures.
+
+Si vous n'avez pas créé ce compte, n'ouvrez pas le lien : ignorez ce message et le compte restera inutilisable.

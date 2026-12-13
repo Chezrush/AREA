@@ -682,10 +682,10 @@ type Timestamp = time.Time
 // User defines model for User.
 type User struct {
 	// CreatedAt RFC 3339, in UTC.
-	CreatedAt      Timestamp           `json:"createdAt"`
-	Email          openapi_types.Email `json:"email"`
-	EmailConfirmed bool                `json:"emailConfirmed"`
-	Id             openapi_types.UUID  `json:"id"`
+	CreatedAt      Timestamp          `json:"createdAt"`
+	Email          string             `json:"email"`
+	EmailConfirmed bool               `json:"emailConfirmed"`
+	Id             openapi_types.UUID `json:"id"`
 }
 
 // Workflow defines model for Workflow.
@@ -767,7 +767,7 @@ type ConfirmEmailJSONBody struct {
 
 // LoginJSONBody defines body for Login for application/json ContentType.
 type LoginJSONBody struct {
-	Email    openapi_types.Email  `json:"email"`
+	Email    string               `json:"email"`
 	Password string               `json:"password"`
 	Session  LoginJSONBodySession `json:"session"`
 }
@@ -777,8 +777,8 @@ type LoginJSONBodySession string
 
 // RegisterJSONBody defines body for Register for application/json ContentType.
 type RegisterJSONBody struct {
-	Email    openapi_types.Email `json:"email"`
-	Password string              `json:"password"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
 }
 
 // RegisterParams defines parameters for Register.
@@ -788,6 +788,9 @@ type RegisterParams struct {
 	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
 	// `409 idempotency.in_progress`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+
+	// AcceptLanguage Preferred languages. The confirmation email is in French or in English (default).
+	AcceptLanguage *string `json:"Accept-Language,omitempty"`
 }
 
 // ListConnectionsParams defines parameters for ListConnections.
@@ -1088,6 +1091,25 @@ func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Reque
 		}
 
 		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	// ------------- Optional header parameter "Accept-Language" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Accept-Language")]; found {
+		var AcceptLanguage string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Accept-Language", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Accept-Language", valueList[0], &AcceptLanguage, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Accept-Language", Err: err})
+			return
+		}
+
+		params.AcceptLanguage = &AcceptLanguage
 
 	}
 

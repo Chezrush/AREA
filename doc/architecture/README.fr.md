@@ -39,14 +39,15 @@ flowchart TB
 ```
 
 Le schéma montre la cible. Aujourd'hui, Traefik, `gateway`, PostgreSQL, Redis, Mailpit et tous les
-services internes tournent ; hormis la gateway, les services ne répondent qu'aux contrôles de santé.
+services internes tournent ; hormis la gateway et `identity`, les services ne répondent qu'aux contrôles
+de santé.
 
 ## 3. Services et responsabilités
 
 | Service | Responsabilité | Données possédées | État |
 |---|---|---|---|
-| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, puis vérification de session et jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API ; les autres routes du MVP répondent `501` |
-| `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : santé gRPC et tables, aucune méthode métier |
+| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, puis vérification de session et jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, inscription et confirmation par e-mail ; les autres routes du MVP répondent `501` |
+| `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription et confirmation par e-mail ; connexion et sessions **prévues** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC seulement |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : les trois modes, santé gRPC seulement |
 | `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC seulement |
@@ -69,6 +70,13 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
 7. Au démarrage, `db-init` crée un rôle et un schéma PostgreSQL par service, puis
    `<service> migrate` s'exécute une fois avec ce rôle. `identity` et `engine` créent des tables ; `connector` et
    `workflow` n'en ont pas encore.
+
+8. `POST /api/v1/auth/register` fait vérifier les valeurs par `identity`, qui enregistre le compte avec
+   un hachage argon2id du mot de passe et un jeton de confirmation, puis envoie le lien par SMTP
+   (Mailpit en développement). Si le mail ne part pas, le compte est supprimé et la réponse est `503`.
+9. `POST /api/v1/auth/confirm` consomme le jeton et confirme le compte. Un jeton ne sert qu'une fois et
+   expire après `IDENTITY_CONFIRMATION_TTL` (24 h). Un compte jamais confirmé dont le lien a expiré ne
+   retient plus son adresse.
 
 ## 5. La vie d'un run (Prévu)
 
@@ -119,9 +127,8 @@ tables d'`identity` et d'`engine` sont **construites** ; celles de `connector` e
 - Les clés sont des UUIDv7 créés par l'application. Les énumérations sont des `text` avec `CHECK`.
 - Les suppressions sont définitives, pour le RGPD : supprimer un utilisateur supprime ses
   confirmations et ses sessions.
-- Les jetons de session et de confirmation ne seront stockés que sous forme de hachage SHA-256 : les
-  colonnes contiennent 32 octets, et le code qui hache les jetons arrive avec l'inscription et la
-  connexion (**Prévu**).
+- Les jetons de confirmation ne sont stockés que sous forme de hachage SHA-256 (**Construit**), et les
+  jetons de session le seront aussi (**Prévu**) : les colonnes contiennent 32 octets.
 - Les jetons tiers sont chiffrés par l'application (enveloppe AES-256-GCM), la clé de chiffrement des
   clés étant hors de la base.
 - Accès par `pgx` et `sqlc` ; migrations `goose`, avec un `up` et un `down`.

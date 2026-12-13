@@ -50,7 +50,7 @@ func hashOf(token string) []byte {
 
 func createUser(t *testing.T, q *db.Queries, email string) db.User {
 	t.Helper()
-	user, err := q.CreateUser(context.Background(), db.CreateUserParams{ID: newID(), Email: email, PasswordHash: "hash"})
+	user, err := q.CreateUser(context.Background(), db.CreateUserParams{ID: newID(), Email: email, PasswordHash: "hash", Now: at(now)})
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
@@ -70,7 +70,7 @@ func TestEmailIsUniqueWhateverItsCase(t *testing.T) {
 	_, q := newStore(t)
 	user := createUser(t, q, "Ada@Example.org")
 
-	_, err := q.CreateUser(ctx, db.CreateUserParams{ID: newID(), Email: "ada@example.ORG", PasswordHash: "hash"})
+	_, err := q.CreateUser(ctx, db.CreateUserParams{ID: newID(), Email: "ada@example.ORG", PasswordHash: "hash", Now: at(now)})
 	if got := pgCode(err); got != "23505" {
 		t.Fatalf("same address: code %q, want 23505 (unique_violation), err %v", got, err)
 	}

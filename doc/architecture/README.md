@@ -38,14 +38,14 @@ flowchart TB
 ```
 
 The diagram shows the target. Today Traefik, `gateway`, PostgreSQL, Redis, Mailpit and every
-internal service run; apart from the gateway, the services only answer health checks.
+internal service run; apart from the gateway and `identity`, the services only answer health checks.
 
 ## 3. Services and responsibilities
 
 | Service | Responsibility | Data it owns | Status |
 |---|---|---|---|
-| `gateway` | Only public entry point: REST API, API reference, health, later session check and signed internal token. No business logic | none | **Built**: health, API contract and reference; the other MVP routes answer `501` |
-| `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: gRPC health and tables, no business method yet |
+| `gateway` | Only public entry point: REST API, API reference, health, later session check and signed internal token. No business logic | none | **Built**: health, API contract and reference, registration and email confirmation; the other MVP routes answer `501` |
+| `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration and email confirmation; login and sessions are **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health only |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: the three modes, gRPC health only |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health only |
@@ -67,6 +67,13 @@ another service's schema. Only `connector` talks to third parties and decrypts t
 7. At start-up, `db-init` creates one PostgreSQL role and schema per service, then
    `<service> migrate` runs once with that role. `identity` and `engine` create tables; `connector` and
    `workflow` have none yet.
+
+8. `POST /api/v1/auth/register` makes `identity` check the values, store the account with an argon2id
+   password hash and a confirmation token, then send the link by SMTP (Mailpit in development). If the
+   email cannot be sent, the account is removed and the request answers `503`.
+9. `POST /api/v1/auth/confirm` uses up the token and confirms the account. A token works once and
+   expires after `IDENTITY_CONFIRMATION_TTL` (24 h). An unconfirmed account whose link has expired no
+   longer keeps its address.
 
 ## 5. Life of a run (Planned)
 
@@ -113,8 +120,8 @@ tables of `identity` and `engine` are **built**; those of `connector` and `workf
 
 - Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
 - Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions.
-- Session and email confirmation tokens are to be stored as SHA-256 hashes only: the columns hold 32
-  bytes, and the code that hashes the tokens comes with registration and login (**Planned**).
+- Email confirmation tokens are stored as SHA-256 hashes only (**Built**), and session tokens will
+  be too (**Planned**): the columns hold 32 bytes.
 - Third-party tokens are stored encrypted by the application (AES-256-GCM envelope), with the
   key-encryption key outside the database.
 - Access uses `pgx` and `sqlc`; migrations use `goose`, with an `up` and a `down`.

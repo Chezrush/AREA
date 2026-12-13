@@ -1,0 +1,128 @@
+// Package store persists the identity data in PostgreSQL.
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Chezrush/AREA/server/internal/identity/app"
+	"github.com/Chezrush/AREA/server/internal/identity/store/db"
+)
+
+const (
+	uniqueViolation = "23505"
+	emailIndex      = "uq_users_email"
+)
+
+// Store implements app.Store.
+type Store struct {
+	pool    *pgxpool.Pool
+	queries *db.Queries
+}
+
+var _ app.Store = (*Store)(nil)
+
+// New returns the store on pool.
+func New(pool *pgxpool.Pool) *Store {
+	return &Store{pool: pool, queries: db.New(pool)}
+}
+
+// Account returns the account of email.
+func (s *Store) Account(ctx context.Context, email string, now time.Time) (app.Account, error) {
+	row, err := s.queries.GetAccountByEmail(ctx, db.GetAccountByEmailParams{Email: email, Now: timestamp(now)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.Account{}, app.ErrNotFound
+	}
+	if err != nil {
+		return app.Account{}, fmt.Errorf("read account: %w", err)
+	}
+	return app.Account{
+		User:                user(row.User),
+		PasswordHash:        row.User.PasswordHash,
+		ConfirmationPending: row.ConfirmationPending,
+		RegistrationKey:     row.User.RegistrationKey.String,
+		RegistrationDone:    row.User.RegistrationCompletedAt.Valid,
+	}, nil
+}
+
+// CreateAccount stores the account and its confirmation token in one transaction.
+func (s *Store) CreateAccount(ctx context.Context, account app.NewAccount) (app.User, error) {
+	var created db.User
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		var err error
+		created, err = q.CreateUser(ctx, db.CreateUserParams{
+			ID:              id(account.ID),
+			Email:           account.Email,
+			PasswordHash:    account.PasswordHash,
+			RegistrationKey: pgtype.Text{String: account.RegistrationKey, Valid: account.RegistrationKey != ""},
+			Now:             timestamp(account.CreatedAt),
+		})
+		if err != nil {
+			return err
+		}
+		return q.CreateEmailConfirmation(ctx, db.CreateEmailConfirmationParams{
+			ID:        id(account.ConfirmationID),
+			UserID:    created.ID,
+			TokenHash: account.TokenHash,
+			ExpiresAt: timestamp(account.TokenExpiresAt),
+		})
+	})
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == emailIndex {
+		return app.User{}, app.ErrEmailTaken
+	}
+	if err != nil {
+		return app.User{}, fmt.Errorf("create account: %w", err)
+	}
+	return user(created), nil
+}
+
+// CompleteRegistration records that the confirmation email was sent.
+func (s *Store) CompleteRegistration(ctx context.Context, userID uuid.UUID, now time.Time) error {
+	if err := s.queries.CompleteRegistration(ctx, db.CompleteRegistrationParams{ID: id(userID), Now: timestamp(now)}); err != nil {
+		return fmt.Errorf("complete registration: %w", err)
+	}
+	return nil
+}
+
+// RemoveUnconfirmed deletes an account that is not confirmed.
+func (s *Store) RemoveUnconfirmed(ctx context.Context, userID uuid.UUID) error {
+	if err := s.queries.DeleteUnconfirmedUser(ctx, id(userID)); err != nil {
+		return fmt.Errorf("delete unconfirmed account: %w", err)
+	}
+	return nil
+}
+
+// ConfirmEmail uses up a live token and confirms its account.
+func (s *Store) ConfirmEmail(ctx context.Context, tokenHash []byte, now time.Time) error {
+	_, err := s.queries.ConfirmEmail(ctx, db.ConfirmEmailParams{TokenHash: tokenHash, Now: timestamp(now)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("confirm email: %w", err)
+	}
+	return nil
+}
+
+func id(u uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: u, Valid: true} }
+
+func timestamp(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
+
+func user(u db.User) app.User {
+	return app.User{
+		ID:        u.ID.Bytes,
+		Email:     u.Email,
+		Confirmed: u.EmailConfirmedAt.Valid,
+		CreatedAt: u.CreatedAt.Time.UTC(),
+	}
+}
