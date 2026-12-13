@@ -50,6 +50,138 @@ func (q *Queries) GetTokens(ctx context.Context, arg GetTokensParams) (GetTokens
 	return i, err
 }
 
+const listConnections = `-- name: ListConnections :many
+SELECT id, user_id, provider_id, status, account_id, account_label, scopes, created_at, updated_at
+FROM connections
+WHERE user_id = $1 AND ($2::uuid IS NULL OR id > $2::uuid)
+ORDER BY id
+LIMIT $3
+`
+
+type ListConnectionsParams struct {
+	UserID   pgtype.UUID
+	After    pgtype.UUID
+	PageSize int32
+}
+
+// Oldest first: identifiers are UUIDv7, ordered by creation.
+func (q *Queries) ListConnections(ctx context.Context, arg ListConnectionsParams) ([]Connection, error) {
+	rows, err := q.db.Query(ctx, listConnections, arg.UserID, arg.After, arg.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Connection
+	for rows.Next() {
+		var i Connection
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.ProviderID,
+			&i.Status,
+			&i.AccountID,
+			&i.AccountLabel,
+			&i.Scopes,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockTokens = `-- name: LockTokens :one
+SELECT connections.id, connections.status, connections.account_id, connection_tokens.key_id, connection_tokens.access_token,
+    connection_tokens.refresh_token, connection_tokens.expires_at
+FROM connections
+JOIN connection_tokens ON connection_tokens.connection_id = connections.id
+WHERE connections.user_id = $1 AND connections.provider_id = $2
+FOR NO KEY UPDATE
+`
+
+type LockTokensParams struct {
+	UserID     pgtype.UUID
+	ProviderID string
+}
+
+type LockTokensRow struct {
+	ID           pgtype.UUID
+	Status       string
+	AccountID    pgtype.Text
+	KeyID        string
+	AccessToken  []byte
+	RefreshToken []byte
+	ExpiresAt    pgtype.Timestamptz
+}
+
+// Holds the connection until the end of the transaction, so that two refreshes never run at once:
+// a provider that rotates the refresh token would refuse the second one.
+func (q *Queries) LockTokens(ctx context.Context, arg LockTokensParams) (LockTokensRow, error) {
+	row := q.db.QueryRow(ctx, lockTokens, arg.UserID, arg.ProviderID)
+	var i LockTokensRow
+	err := row.Scan(
+		&i.ID,
+		&i.Status,
+		&i.AccountID,
+		&i.KeyID,
+		&i.AccessToken,
+		&i.RefreshToken,
+		&i.ExpiresAt,
+	)
+	return i, err
+}
+
+const markNeedsReauth = `-- name: MarkNeedsReauth :exec
+UPDATE connections
+SET status = 'needs_reauth', updated_at = $1
+WHERE id = $2
+`
+
+type MarkNeedsReauthParams struct {
+	Now pgtype.Timestamptz
+	ID  pgtype.UUID
+}
+
+func (q *Queries) MarkNeedsReauth(ctx context.Context, arg MarkNeedsReauthParams) error {
+	_, err := q.db.Exec(ctx, markNeedsReauth, arg.Now, arg.ID)
+	return err
+}
+
+const saveRefreshedTokens = `-- name: SaveRefreshedTokens :exec
+UPDATE connection_tokens
+SET key_id = $1, access_token = $2,
+    refresh_token = COALESCE($3, refresh_token), expires_at = $4,
+    updated_at = $5
+WHERE connection_id = $6
+`
+
+type SaveRefreshedTokensParams struct {
+	KeyID        string
+	AccessToken  []byte
+	RefreshToken []byte
+	ExpiresAt    pgtype.Timestamptz
+	Now          pgtype.Timestamptz
+	ConnectionID pgtype.UUID
+}
+
+// A provider that does not send a new refresh token keeps the current one valid.
+func (q *Queries) SaveRefreshedTokens(ctx context.Context, arg SaveRefreshedTokensParams) error {
+	_, err := q.db.Exec(ctx, saveRefreshedTokens,
+		arg.KeyID,
+		arg.AccessToken,
+		arg.RefreshToken,
+		arg.ExpiresAt,
+		arg.Now,
+		arg.ConnectionID,
+	)
+	return err
+}
+
 const saveTokens = `-- name: SaveTokens :exec
 INSERT INTO connection_tokens (connection_id, key_id, access_token, refresh_token, expires_at, updated_at)
 VALUES (

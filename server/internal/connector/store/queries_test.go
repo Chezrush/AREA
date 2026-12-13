@@ -16,7 +16,9 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
+	"github.com/Chezrush/AREA/server/internal/connector/app"
 	"github.com/Chezrush/AREA/server/internal/connector/store"
+	"github.com/Chezrush/AREA/server/internal/connector/store/aad"
 	"github.com/Chezrush/AREA/server/internal/connector/store/db"
 	"github.com/Chezrush/AREA/server/internal/connector/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -72,8 +74,8 @@ func TestTokensAreOnlyCiphertextInTheDatabase(t *testing.T) {
 	}
 	userID := newID()
 	connection := connect(t, q, userID, "octocat")
-	accessAAD := store.AccessTokenAAD(connection.ID.Bytes)
-	refreshAAD := store.RefreshTokenAAD(connection.ID.Bytes)
+	accessAAD := aad.AccessToken(connection.ID.Bytes)
+	refreshAAD := aad.RefreshToken(connection.ID.Bytes)
 	if err := q.SaveTokens(ctx, db.SaveTokensParams{
 		ConnectionID: connection.ID,
 		KeyID:        envelope.KeyID(),
@@ -178,13 +180,41 @@ func TestOAuthStateWorksOnceAndExpires(t *testing.T) {
 		}
 	}
 
-	consumed, err := q.ConsumeOAuthState(ctx, db.ConsumeOAuthStateParams{StateHash: hash("live"), Now: at(now)})
+	// The callback of someone else neither completes nor uses up the flow.
+	if _, err := q.ConsumeOAuthState(ctx, db.ConsumeOAuthStateParams{StateHash: hash("live"), UserID: newID(), Now: at(now)}); !errors.Is(err, pgx.ErrNoRows) {
+		t.Fatalf("ConsumeOAuthState(another user) = %v, want no row", err)
+	}
+	consumed, err := q.ConsumeOAuthState(ctx, db.ConsumeOAuthStateParams{StateHash: hash("live"), UserID: userID, Now: at(now)})
 	if err != nil || consumed.UserID != userID || consumed.ProviderID != "github" {
 		t.Fatalf("ConsumeOAuthState() = %+v, %v", consumed, err)
 	}
 	for _, state := range []string{"live", "expired", "never created"} {
-		if _, err := q.ConsumeOAuthState(ctx, db.ConsumeOAuthStateParams{StateHash: hash(state), Now: at(now)}); !errors.Is(err, pgx.ErrNoRows) {
+		if _, err := q.ConsumeOAuthState(ctx, db.ConsumeOAuthStateParams{StateHash: hash(state), UserID: userID, Now: at(now)}); !errors.Is(err, pgx.ErrNoRows) {
 			t.Fatalf("ConsumeOAuthState(%s) = %v, want no row", state, err)
 		}
+	}
+}
+
+// A provider that rotates refresh tokens must not lose its answer to a deadline.
+func TestARefreshIsStoredAfterItsDeadline(t *testing.T) {
+	pool, q := newQueries(t)
+	userID := newID()
+	connection := connect(t, q, userID, "octocat")
+	if err := q.SaveTokens(context.Background(), db.SaveTokensParams{ConnectionID: connection.ID, KeyID: "k", AccessToken: []byte("old"), Now: at(now)}); err != nil {
+		t.Fatalf("save tokens: %v", err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	err := store.New(pool, 5*time.Second).Refresh(ctx, userID.Bytes, "github", now, func(app.Stored) (app.Update, error) {
+		cancel()
+		return app.Update{Tokens: &app.Tokens{KeyID: "k", Access: []byte("new")}}, nil
+	})
+	if err != nil {
+		t.Fatalf("Refresh(): %v", err)
+	}
+	tokens, err := q.GetTokens(context.Background(), db.GetTokensParams{UserID: userID, ProviderID: "github"})
+	if err != nil || string(tokens.AccessToken) != "new" {
+		t.Fatalf("GetTokens() = %q, %v", tokens.AccessToken, err)
 	}
 }

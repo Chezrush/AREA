@@ -4,10 +4,12 @@ package grpcapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"uuid"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
+	"github.com/Chezrush/AREA/server/internal/engine/hooks"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
@@ -18,12 +20,70 @@ const errorDomain = "area.engine"
 type Server struct {
 	enginev1.UnimplementedEngineServiceServer
 	ingest *ingest.Ingest
+	hooks  *hooks.Store
 	logger *slog.Logger
 }
 
 // New returns the engine gRPC server.
-func New(in *ingest.Ingest, logger *slog.Logger) *Server {
-	return &Server{ingest: in, logger: logger}
+func New(in *ingest.Ingest, hk *hooks.Store, logger *slog.Logger) *Server {
+	return &Server{ingest: in, hooks: hk, logger: logger}
+}
+
+// SetHook stores the desired state of a workflow's hook.
+func (s *Server) SetHook(ctx context.Context, req *enginev1.SetHookRequest) (*enginev1.SetHookResponse, error) {
+	d, err := desiredHook(req)
+	if err != nil {
+		return nil, apiError(apperr.RequestInvalid, err.Error())
+	}
+	id, applied, err := s.hooks.Set(ctx, d)
+	if err != nil {
+		s.logger.ErrorContext(ctx, "set hook failed", slog.String("workflow_id", d.WorkflowID.String()), slog.Any("error", err))
+		return nil, apiError(apperr.EngineUnavailable, "hook not stored, retry later")
+	}
+	return &enginev1.SetHookResponse{HookId: id.String(), Applied: applied}, nil
+}
+
+func desiredHook(req *enginev1.SetHookRequest) (hooks.Desired, error) {
+	d := hooks.Desired{
+		Revision:      req.GetRevision(),
+		Enabled:       req.GetEnabled(),
+		TriggerNodeID: req.GetTriggerNodeId(),
+		ProviderID:    req.GetProviderId(),
+		TriggerID:     req.GetTriggerId(),
+		Params:        req.GetParams().AsMap(),
+	}
+	ids := []struct {
+		name  string
+		value string
+		dst   *uuid.UUID
+	}{
+		{"workflow_id", req.GetWorkflowId(), &d.WorkflowID},
+		{"user_id", req.GetUserId(), &d.UserID},
+		{"workflow_version_id", req.GetWorkflowVersionId(), &d.WorkflowVersionID},
+	}
+	for _, id := range ids {
+		u, err := uuid.Parse(id.value)
+		if err != nil || u == (uuid.UUID{}) {
+			return d, fmt.Errorf("%s is not a UUID", id.name)
+		}
+		*id.dst = u
+	}
+	if c := req.GetConnectionId(); c != "" {
+		u, err := uuid.Parse(c)
+		if err != nil || u == (uuid.UUID{}) {
+			return d, errors.New("connection_id is not a UUID")
+		}
+		d.ConnectionID = u
+	}
+	if d.Revision < 1 {
+		return d, errors.New("revision must be at least 1")
+	}
+	for name, v := range map[string]string{"trigger_node_id": d.TriggerNodeID, "provider_id": d.ProviderID, "trigger_id": d.TriggerID} {
+		if v == "" {
+			return d, fmt.Errorf("%s is required", name)
+		}
+	}
+	return d, nil
 }
 
 var statuses = map[ingest.Status]enginev1.EventStatus{

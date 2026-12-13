@@ -46,8 +46,8 @@ internal service run; apart from the gateway and `identity`, the services only a
 |---|---|---|---|
 | `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the other MVP routes answer `501` |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
-| `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health only |
-| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: the three modes, gRPC health only |
+| `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health and schema; no method is implemented |
+| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, the scheduler queues the polls of due hooks. **Planned**: the poll and step jobs |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, schema and token encryption; no provider yet |
 | web client | Builder and management screens | none | **Planned** (not on `main`) |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Planned** |
@@ -65,8 +65,8 @@ another service's schema. Only `connector` talks to third parties and decrypts t
 5. A test validates real responses against the contract, so the code cannot drift from it.
 6. Traefik also sends `/hooks/*` to the gateway, path unchanged. No hook endpoint exists yet.
 7. At start-up, `db-init` creates one PostgreSQL role and schema per service, then
-   `<service> migrate` runs once with that role. `identity`, `connector` and `engine` create tables;
-   `workflow` has none yet.
+   `<service> migrate` runs once with that role. `identity`, `connector`, `workflow` and `engine`
+   create tables.
 
 8. `POST /api/v1/auth/register` makes `identity` check the values, store the account with an argon2id
    password hash and a confirmation token, then send the link by SMTP (Mailpit in development). If the
@@ -74,6 +74,12 @@ another service's schema. Only `connector` talks to third parties and decrypts t
 9. `POST /api/v1/auth/confirm` uses up the token and confirms the account. A token works once and
    expires after `IDENTITY_CONFIRMATION_TTL` (24 h). An unconfirmed account whose link has expired no
    longer keeps its address.
+10. `engine api` serves `SetHook`: `workflow` sends the whole desired state of a workflow's hook with a
+    revision, and an older or equal revision changes nothing. Enabling the hook again or changing its
+    trigger clears the polling cursor.
+11. `engine scheduler` claims the due hooks every `ENGINE_SCHEDULER_TICK` (`FOR UPDATE SKIP LOCKED`),
+    moves their next poll one interval ahead and enqueues one unique poll job each, in one transaction
+    that calls no third party. No worker handles these jobs yet.
 
 ## 5. Life of a run (Planned)
 
@@ -109,7 +115,7 @@ Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `exp
 ## 7. Persistence model
 
 One PostgreSQL 18 instance, one schema and one SQL role per service, no join across schemas. The
-tables of `identity`, `connector` and `engine` are **built**; those of `workflow` are **planned**.
+tables of all four schemas are **built**.
 
 | Schema | Main tables |
 |---|---|
@@ -132,6 +138,13 @@ tables of `identity`, `connector` and `engine` are **built**; those of `workflow
   until the OAuth flow exists (**Planned**).
 - An OAuth state is stored as a SHA-256 hash and is deleted when it is used.
 - Access uses `pgx` and `sqlc`; migrations use `goose`, with an `up` and a `down`.
+- A workflow (`workflows`) holds its name, its enabled state, the number of its current version and a
+  `revision`, raised by every change, to order what `SetHook` sends to `engine`. Each save adds a row
+  to `workflow_versions` with the whole graph as `jsonb` (**Built**: schema and queries; no method
+  calls them yet).
+- A version never changes: a trigger refuses any `UPDATE` of its row, and the version number is unique
+  within its workflow. It protects against application code; the `workflow` role owns the table and
+  could remove the trigger. Deleting a workflow removes all its versions.
 
 ## 8. Security boundaries
 
@@ -171,8 +184,9 @@ export is off unless it is configured ([ADR 0013](../adr/0013-observabilite-otel
 
 ## 10. Open points
 
-- **Graph storage**: ADR 0003 proposes `nodes` and `edges` tables; the planned ticket for the
-  `workflow` schema stores the graph as `jsonb` in an immutable version. One must be chosen.
+- **Graph storage**: the schema stores each graph as `jsonb` in an immutable version. ADR 0003 still
+  proposes `nodes` and `edges` tables, and contract § 9 allows `jsonb` only for node configuration
+  and step outputs: both texts must be aligned, or the schema changed.
 - **Empty condition branch**: proposed as allowed (ADR 0003).
 - **Missing value at run time**: fail the step, or substitute an empty string (ADR 0003).
 - **End state of a review that gets no answer** (ADR 0003).

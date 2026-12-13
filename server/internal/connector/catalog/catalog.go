@@ -4,9 +4,11 @@ package catalog
 
 import (
 	"cmp"
+	"context"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"slices"
 
 	"google.golang.org/protobuf/proto"
@@ -39,6 +41,63 @@ var detections = map[string]connectorv1.Detection{
 type Module struct {
 	// Manifest is the manifest.yaml of the provider.
 	Manifest []byte
+	// Account tells which third-party account an access token belongs to. It
+	// calls the provider with client, which adds no credential by itself. Nil:
+	// the connection names no account.
+	Account func(ctx context.Context, client *http.Client, accessToken string) (Account, error)
+}
+
+// Account is a user account at a provider.
+type Account struct {
+	// ID is stable: a renamed account keeps it.
+	ID string
+	// Label is the name shown to the user.
+	Label string
+}
+
+// OAuth is what the manifest of a provider declares for its authorization code
+// flow, with the handler of its module.
+type OAuth struct {
+	AuthorizeURL    string
+	TokenURL        string
+	PKCE            bool
+	Scopes          []string
+	AuthorizeParams map[string]string
+	// CredentialsInBody sends the client credentials to the token endpoint in the
+	// body of the request, not in its header.
+	CredentialsInBody bool
+	// ClientIDEnv and ClientSecretEnv name the variables that hold the client
+	// registration of the product at the provider.
+	ClientIDEnv     string
+	ClientSecretEnv string
+	Account         func(ctx context.Context, client *http.Client, accessToken string) (Account, error)
+}
+
+// OAuthProviders returns the OAuth declaration of every module whose provider
+// uses OAuth 2.0, by provider id.
+func OAuthProviders(modules []Module) (map[string]OAuth, error) {
+	declared := map[string]OAuth{}
+	for i, module := range modules {
+		m, err := parse(module.Manifest)
+		if err != nil {
+			return nil, fmt.Errorf("provider %d %q: %w", i, m.ID, err)
+		}
+		if m.Auth.Type != "oauth2" {
+			continue
+		}
+		declared[m.ID] = OAuth{
+			AuthorizeURL:      m.Auth.AuthorizeURL,
+			TokenURL:          m.Auth.TokenURL,
+			PKCE:              m.Auth.PKCE,
+			Scopes:            m.Auth.Scopes,
+			AuthorizeParams:   m.Auth.AuthorizeParams,
+			CredentialsInBody: m.Auth.ClientAuth == "body",
+			ClientIDEnv:       m.Auth.ClientIDEnv,
+			ClientSecretEnv:   m.Auth.ClientSecretEnv,
+			Account:           module.Account,
+		}
+	}
+	return declared, nil
 }
 
 // Build reads and validates the manifest of every module. The providers are

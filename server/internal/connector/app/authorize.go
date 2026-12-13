@@ -1,0 +1,134 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"uuid"
+
+	"golang.org/x/oauth2"
+
+	"github.com/Chezrush/AREA/server/internal/connector/catalog"
+	"github.com/Chezrush/AREA/server/internal/connector/store/aad"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/crypto"
+)
+
+// accessDenied is the error of RFC 6749 for a user who refuses.
+const accessDenied = "access_denied"
+
+// Start begins the authorization of a provider and returns where to send the
+// browser of the user.
+func (c *Connections) Start(ctx context.Context, userID uuid.UUID, providerID string) (string, error) {
+	p, known := c.providers[providerID]
+	if !known {
+		return "", apperr.Invalid(apperr.Field{
+			Pointer: "/serviceId", Code: apperr.ConnectionUnknownService,
+			Message: "There is no service of this name to connect.",
+		})
+	}
+	if !p.configured {
+		return "", apperr.New(apperr.ProviderUnavailable, "The server is not registered at this service.")
+	}
+
+	now := c.clock.Now()
+	// Abandoned flows are removed here: no job is needed for them.
+	if err := c.store.DeleteExpiredStates(ctx, now); err != nil {
+		return "", err
+	}
+	token := crypto.NewToken()
+	state := State{
+		ID:         uuid.NewV7(),
+		Hash:       crypto.HashToken(token),
+		UserID:     userID,
+		ProviderID: providerID,
+		ExpiresAt:  now.Add(c.settings.StateTTL),
+	}
+	options := make([]oauth2.AuthCodeOption, 0, len(p.params)+1)
+	for name, value := range p.params {
+		options = append(options, oauth2.SetAuthURLParam(name, value))
+	}
+	if p.pkce {
+		verifier := oauth2.GenerateVerifier()
+		state.KeyID = c.envelope.KeyID()
+		state.CodeVerifier = c.envelope.Seal([]byte(verifier), aad.CodeVerifier(state.ID))
+		options = append(options, oauth2.S256ChallengeOption(verifier))
+	}
+	if err := c.store.CreateState(ctx, state); err != nil {
+		return "", err
+	}
+	return p.config.AuthCodeURL(token, options...), nil
+}
+
+// Complete ends a flow with what the provider sent to the redirect URI, and
+// returns the provider that is now connected.
+func (c *Connections) Complete(ctx context.Context, userID uuid.UUID, stateToken, code, providerError string) (string, error) {
+	invalidState := apperr.New(apperr.ConnectionInvalidState, "The authorization is unknown, already used or expired.")
+	if stateToken == "" {
+		return "", invalidState
+	}
+	state, err := c.store.ConsumeState(ctx, crypto.HashToken(stateToken), userID, c.clock.Now())
+	if errors.Is(err, ErrNotFound) {
+		return "", invalidState
+	}
+	if err != nil {
+		return "", err
+	}
+	p, known := c.providers[state.ProviderID]
+	log := c.logger.With(slog.String("provider", state.ProviderID), slog.String("user_id", userID.String()))
+	failed := apperr.New(apperr.ConnectionExchangeFailed, "The service did not give access.")
+	switch {
+	case providerError == accessDenied:
+		return "", apperr.New(apperr.ConnectionConsentRefused, "Access was refused.")
+	case providerError != "" || code == "" || !known || !p.configured:
+		log.WarnContext(ctx, "authorization ended without a usable code")
+		return "", failed
+	}
+
+	var options []oauth2.AuthCodeOption
+	if state.CodeVerifier != nil {
+		verifier, err := c.envelope.Open(state.CodeVerifier, aad.CodeVerifier(state.ID))
+		if err != nil {
+			return "", err
+		}
+		options = append(options, oauth2.VerifierOption(string(verifier)))
+	}
+	token, err := p.config.Exchange(c.withClient(ctx), code, options...)
+	if err != nil {
+		log.WarnContext(ctx, "code exchange failed", describe(err))
+		return "", failed
+	}
+
+	var account catalog.Account
+	if p.account != nil {
+		if account, err = p.account(ctx, c.client, token.AccessToken); err != nil {
+			log.WarnContext(ctx, "reading the account failed", slog.Any("error", err))
+			return "", failed
+		}
+	}
+	err = c.store.SaveConnection(ctx, Connection{
+		ID:           uuid.NewV7(),
+		UserID:       userID,
+		ProviderID:   state.ProviderID,
+		AccountID:    account.ID,
+		AccountLabel: account.Label,
+		Scopes:       granted(token, p.config.Scopes),
+	}, c.clock.Now(), func(connectionID uuid.UUID) Tokens { return c.seal(connectionID, token) })
+	if err != nil {
+		return "", err
+	}
+	return state.ProviderID, nil
+}
+
+// granted lists the scopes that the answer names, or else the requested ones,
+// which RFC 6749 says are granted when it names none. GitHub separates them
+// with commas.
+func granted(token *oauth2.Token, requested []string) []string {
+	named, _ := token.Extra("scope").(string)
+	scopes := strings.FieldsFunc(named, func(r rune) bool { return r == ' ' || r == ',' })
+	if len(scopes) == 0 {
+		return requested
+	}
+	return scopes
+}
