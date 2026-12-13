@@ -41,6 +41,23 @@ cmd/<service>/main.go   wiring by hand: config → logger/OTel → DB → store 
 
 `app/` depends on interfaces it declares; `store/` and `grpcapi/` implement or call them.
 
+## Calling a third party
+
+`platform/egress` builds the client, once per service, in `main.go`:
+
+```go
+client, err := egress.New(egress.Config{Timeout: timeout, MaxResponseBytes: maxBytes}) // both from the environment
+```
+
+- Code that calls a third party **receives** a `*http.Client`; it does not build one. A test passes the client of its `httptest` server: the egress client refuses loopback and private addresses, and no setting changes that.
+- Give the client to a library rather than its transport: `context.WithValue(ctx, oauth2.HTTPClient, client)`, `oidc.ClientContext(ctx, client)`. A client built only from the transport loses the deadline and follows redirects.
+- `oauth2` and `go-oidc` fall back to `http.DefaultClient`, **without an error**, when the context carries no client, and the linter cannot see it. Test the wiring: point the token or discovery URL at a loopback server and expect `egress.ErrForbiddenAddress`.
+- The linter forbids the default client and the package helpers (`http.Get`…), not a client built by hand (`&http.Client{}`): that one is for review to catch.
+- A redirect comes back as a `3xx` response, to be treated as an answer of the provider.
+- `egress.ErrForbiddenAddress` and `egress.ErrResponseTooLarge` (tested with `errors.Is`) are not worth a retry. A library may turn the second one into text while it reads a body (`oauth2` does).
+- An error of `Do` quotes the URL, and a refusal the resolved address. When the URL is a secret (a webhook), never log the error as it is. None of it goes to a user.
+- `-healthcheck` calls its own process on loopback, so it keeps its own `http.Client` with a timeout.
+
 ## Pitfalls
 
 - Use `platform/clock`, `platform/egress` and `platform/crypto`, never their standard-library equivalents directly.

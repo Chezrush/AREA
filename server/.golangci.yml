@@ -11,6 +11,7 @@ linters:
     - contextcheck # le contexte de l'appelant est propagé
     - depguard # frontières entre paquets (contrat § 1.7 et § 6)
     - errorlint # comparaison d'erreurs avec errors.Is / errors.As
+    - forbidigo # no default HTTP client: outbound calls use internal/platform/egress (contract § 6)
     - gosec # règles de sécurité (secrets, injections, crypto faible)
     - noctx # requêtes HTTP toujours liées à un contexte
     - nolintlint # chaque //nolint est ciblé et justifié
@@ -27,6 +28,12 @@ linters:
           deny:
             - pkg: github.com/riverqueue/river
               desc: "the work queue is reached only through internal/platform/queue (contract § 1.7)"
+    forbidigo:
+      analyze-types: true # catches the call through an import alias too
+      forbid:
+        - pattern: ^http\.(DefaultClient|DefaultTransport|Get|Head|Post|PostForm)$
+          pkg: ^net/http$
+          msg: "outbound calls go through internal/platform/egress (contract § 6)"
     nolintlint:
       require-explanation: true
       require-specific: true

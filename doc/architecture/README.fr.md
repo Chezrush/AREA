@@ -151,8 +151,15 @@ tables d'`identity`, de `connector` et d'`engine` sont **construites** ; celles 
   privée. Un service refuse toute méthode appelée sans lui, sauf celles qu'il déclare anonymes.
   (**Construit**) Les appels faits hors d'une requête d'utilisateur (polling, exécution, hooks)
   nomment l'utilisateur dans la requête elle-même : seul le réseau privé les protège.
-- Les appels sortants passent par un seul client HTTP filtré, contre la falsification de requêtes côté
-  serveur. (**Prévu**)
+- Les appels vers les tiers passent par un seul client HTTP filtré (`platform/egress`), contre la
+  falsification de requêtes côté serveur : il ne compose que des adresses publiques, vérifiées sur
+  l'adresse résolue au moment de la connexion, ignore les variables de proxy, ne suit pas les
+  redirections, et borne la durée d'un échange et la taille d'une réponse, en-têtes et corps. Aucun
+  réglage ne lève le contrôle, et le linter interdit le client par défaut de la bibliothèque
+  standard ; un client construit à la main relève de la relecture. (**Construit** :
+  le client ; aucun code n'appelle encore de tiers, le premier sera le flux OAuth.) La télémétrie et
+  les rapports d'erreur ne sont pas filtrés : leur destination est réglée par l'opérateur,
+  d'ordinaire sur le réseau privé. (**Construit**)
 - TLS et limite de débit par IP au point d'entrée. (**Prévu**)
 
 ## 9. Lancer et observer
