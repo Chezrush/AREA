@@ -58,7 +58,8 @@ func (s *Server) GetHealth(ctx context.Context, _ GetHealthRequestObject) (GetHe
 //
 // Ordre des middlewares, de l'extérieur vers l'intérieur : traces OpenTelemetry, identifiant de
 // requête, journal d'accès, récupération des panics (réponse problem+json), signalement des
-// panics au suivi des erreurs, en-têtes de sécurité, nommage de la trace par route, routeur.
+// panics au suivi des erreurs, en-têtes de sécurité, refus des corps non JSON, lecture du jeton
+// de session, nommage de la trace par route, routeur.
 func NewHandler(s *Server, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 
@@ -89,7 +90,7 @@ func NewHandler(s *Server, logger *slog.Logger) http.Handler {
 		apperr.WriteProblem(w, r, apperr.New(apperr.RequestNotFound, "No route matches "+r.Method+" "+r.URL.Path+"."))
 	})
 
-	h := securityHeaders(routeName(mux))
+	h := securityHeaders(requireJSON(sessionCredential(routeName(mux))))
 	h = sentryhttp.New(sentryhttp.Options{Repanic: true}).Handle(h)
 	h = recovery(logger, h)
 	h = accessLog(logger, h)

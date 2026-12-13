@@ -25,10 +25,11 @@ import (
 )
 
 const (
-	email    = "Ada@Example.org"
-	password = "correct horse battery"
-	ttl      = 24 * time.Hour
-	timeout  = 5 * time.Second
+	email      = "Ada@Example.org"
+	password   = "correct horse battery"
+	ttl        = 24 * time.Hour
+	sessionTTL = 7 * 24 * time.Hour
+	timeout    = 5 * time.Second
 )
 
 type sent struct{ to, locale, token string }
@@ -93,7 +94,7 @@ func newFixture(t *testing.T) *fixture {
 
 // on returns the use cases of the fixture on another store.
 func (f *fixture) on(s app.Store) *app.Accounts {
-	return app.New(s, f.mailer, f.clock, app.Settings{ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4},
+	return app.New(s, f.mailer, f.clock, app.Settings{SessionTTL: sessionTTL, ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4},
 		slog.New(slog.NewJSONHandler(f.logs, nil)))
 }
 

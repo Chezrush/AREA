@@ -44,8 +44,8 @@ internal service run; apart from the gateway and `identity`, the services only a
 
 | Service | Responsibility | Data it owns | Status |
 |---|---|---|---|
-| `gateway` | Only public entry point: REST API, API reference, health, later session check and signed internal token. No business logic | none | **Built**: health, API contract and reference, registration and email confirmation; the other MVP routes answer `501` |
-| `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration and email confirmation; login and sessions are **Planned** |
+| `gateway` | Only public entry point: REST API, API reference, health, session check, later signed internal token. No business logic | none | **Built**: health, API contract and reference, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token); the other MVP routes answer `501` |
+| `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health only |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: the three modes, gRPC health only |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health only |
@@ -120,8 +120,9 @@ tables of `identity` and `engine` are **built**; those of `connector` and `workf
 
 - Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
 - Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions.
-- Email confirmation tokens are stored as SHA-256 hashes only (**Built**), and session tokens will
-  be too (**Planned**): the columns hold 32 bytes.
+- Email confirmation tokens and session tokens are stored as SHA-256 hashes only (**Built**): the
+  columns hold 32 bytes. A session lasts `IDENTITY_SESSION_TTL` (7 days by default); using it does
+  not extend it.
 - Third-party tokens are stored encrypted by the application (AES-256-GCM envelope), with the
   key-encryption key outside the database.
 - Access uses `pgx` and `sqlc`; migrations use `goose`, with an `up` and a `down`.

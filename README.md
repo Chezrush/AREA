@@ -92,7 +92,7 @@ Le serveur sert une description **OpenAPI** de son API HTTP, avec une interface 
 
 Les erreurs suivent le format `application/problem+json` (RFC 9457), et chaque réponse porte un en-tête `X-Request-ID` qui permet de retrouver la requête dans les journaux ([ADR 0012](doc/adr/0012-api-http-openapi-scalar.md)).
 
-The contract describes every MVP route: accounts, service connections, catalogue, workflows and runs. Implemented today: `/api/health`, registration (`/api/v1/auth/register`) and email confirmation (`/api/v1/auth/confirm`); the other routes answer `501` with the code `server.not_implemented`.
+The contract describes every MVP route: accounts, service connections, catalogue, workflows and runs. Implemented today: `/api/health`, registration (`/api/v1/auth/register`), email confirmation (`/api/v1/auth/confirm`), login (`/api/v1/auth/login`), logout (`/api/v1/auth/logout`) and the current user (`/api/v1/auth/me`); the other routes answer `501` with the code `server.not_implemented`.
 
 To create an account on a running stack:
 
@@ -105,6 +105,15 @@ The confirmation email arrives in Mailpit (http://localhost:8025). Its link open
 
 ```bash
 curl -i http://localhost:8080/api/v1/auth/confirm -H 'Content-Type: application/json' -d '{"token":"<token>"}'
+```
+
+Then log in. With `"session":"bearer"` the answer holds a `token`, to send back in `Authorization: Bearer`; with `"session":"cookie"` it is set in an `HttpOnly` cookie instead. A session lasts seven days.
+
+```bash
+curl -i http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"ada@example.org","password":"a long enough password","session":"bearer"}'
+curl -i http://localhost:8080/api/v1/auth/me -H 'Authorization: Bearer <token>'
+curl -i -X POST http://localhost:8080/api/v1/auth/logout -H 'Authorization: Bearer <token>'
 ```
 
 ## Documentation
@@ -136,7 +145,7 @@ Conformément à la charte IONIS sur l'usage de l'IA, nous déclarons les outils
 
 | Outil | Utilisé pour | Non utilisé pour |
 | --- | --- | --- |
-| Claude Code (Anthropic) | Rédaction de la documentation et des modèles du dépôt, configuration de l'outillage, rédaction et organisation des issues, écriture des PoC et du script de comparaison mobile. MVP (10-11 December): drafting of the code contract, zone conventions, code owners and ADR 0010, ticket plan and its creation, sprint, ticket and pull request skills. MVP: monorepo layout, drafting of the architecture overview and ADR 0014. MVP: Compose base stack, shared service runner and CI repository guard (#55). Drafting of the MVP plan update. MVP: drafting of the `connector` gRPC contract (#82). Jalon Plan : spikes web (React, Vue, Svelte, Next.js) et persistance avec leurs mesures, fiches des features, scénarios, ADR 0003 à 0006 et découpage en tâches (relecture en PR par un membre du groupe). Jalon MVP : rédaction des issues du client web, mise à jour de l'ADR 0005 après la décision du groupe et de la skill `/issue` | Commits et push sans l'accord d'un membre du groupe ; choix de la sélection des features et des fournisseurs (décidés par le groupe) |
+| Claude Code (Anthropic) | Rédaction de la documentation et des modèles du dépôt, configuration de l'outillage, rédaction et organisation des issues, écriture des PoC et du script de comparaison mobile. MVP (10-11 December): drafting of the code contract, zone conventions, code owners and ADR 0010, ticket plan and its creation, sprint, ticket and pull request skills. MVP: monorepo layout, drafting of the architecture overview and ADR 0014. MVP: Compose base stack, shared service runner and CI repository guard (#55). Drafting of the MVP plan update. MVP: drafting of the `connector` gRPC contract (#82). MVP: drafting of the login and session code and its tests (#80). Jalon Plan : spikes web (React, Vue, Svelte, Next.js) et persistance avec leurs mesures, fiches des features, scénarios, ADR 0003 à 0006 et découpage en tâches (relecture en PR par un membre du groupe). Jalon MVP : rédaction des issues du client web, mise à jour de l'ADR 0005 après la décision du groupe et de la skill `/issue` | Commits et push sans l'accord d'un membre du groupe ; choix de la sélection des features et des fournisseurs (décidés par le groupe) |
 
 Ce qui est produit avec l'aide de l'IA suit exactement les mêmes règles que le reste du projet : relecture en pull request par un autre membre, tests, propreté et sécurité. Les membres du groupe restent auteurs et responsables de chaque commit, et chacun défend lui-même les décisions auxquelles il a contribué.
 

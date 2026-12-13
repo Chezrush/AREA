@@ -18,21 +18,6 @@ func (s *Server) GetAbout(ctx context.Context, _ GetAboutRequestObject) (GetAbou
 	return nil, notImplemented()
 }
 
-// Login is not implemented yet.
-func (s *Server) Login(ctx context.Context, _ LoginRequestObject) (LoginResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// Logout is not implemented yet.
-func (s *Server) Logout(ctx context.Context, _ LogoutRequestObject) (LogoutResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// GetMe is not implemented yet.
-func (s *Server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponseObject, error) {
-	return nil, notImplemented()
-}
-
 // ListConnections is not implemented yet.
 func (s *Server) ListConnections(ctx context.Context, _ ListConnectionsRequestObject) (ListConnectionsResponseObject, error) {
 	return nil, notImplemented()

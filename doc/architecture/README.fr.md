@@ -46,8 +46,8 @@ de santé.
 
 | Service | Responsabilité | Données possédées | État |
 |---|---|---|---|
-| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, puis vérification de session et jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, inscription et confirmation par e-mail ; les autres routes du MVP répondent `501` |
-| `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription et confirmation par e-mail ; connexion et sessions **prévues** |
+| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, puis jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer) ; les autres routes du MVP répondent `501` |
+| `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC seulement |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : les trois modes, santé gRPC seulement |
 | `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC seulement |
@@ -127,8 +127,9 @@ tables d'`identity` et d'`engine` sont **construites** ; celles de `connector` e
 - Les clés sont des UUIDv7 créés par l'application. Les énumérations sont des `text` avec `CHECK`.
 - Les suppressions sont définitives, pour le RGPD : supprimer un utilisateur supprime ses
   confirmations et ses sessions.
-- Les jetons de confirmation ne sont stockés que sous forme de hachage SHA-256 (**Construit**), et les
-  jetons de session le seront aussi (**Prévu**) : les colonnes contiennent 32 octets.
+- Les jetons de confirmation et de session ne sont stockés que sous forme de hachage SHA-256
+  (**Construit**) : les colonnes contiennent 32 octets. Une session dure `IDENTITY_SESSION_TTL`
+  (7 jours par défaut) ; s'en servir ne la prolonge pas.
 - Les jetons tiers sont chiffrés par l'application (enveloppe AES-256-GCM), la clé de chiffrement des
   clés étant hors de la base.
 - Accès par `pgx` et `sqlc` ; migrations `goose`, avec un `up` et un `down`.

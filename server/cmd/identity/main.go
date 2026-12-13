@@ -64,6 +64,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		return service.Process{}, fmt.Errorf("identity: %w", err)
 	}
 	accounts := app.New(store.New(pool), sender, clock.System{}, app.Settings{
+		SessionTTL:      cfg.SessionTTL,
 		ConfirmationTTL: cfg.ConfirmationTTL,
 		SendTimeout:     cfg.SMTPTimeout,
 		HashConcurrency: cfg.HashConcurrency,

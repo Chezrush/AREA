@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"unicode/utf8"
 	"uuid"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -10,6 +11,7 @@ import (
 	"google.golang.org/grpc"
 
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
 )
 
@@ -17,6 +19,9 @@ import (
 type Identity interface {
 	Register(ctx context.Context, in *identityv1.RegisterRequest, opts ...grpc.CallOption) (*identityv1.RegisterResponse, error)
 	ConfirmEmail(ctx context.Context, in *identityv1.ConfirmEmailRequest, opts ...grpc.CallOption) (*identityv1.ConfirmEmailResponse, error)
+	Login(ctx context.Context, in *identityv1.LoginRequest, opts ...grpc.CallOption) (*identityv1.LoginResponse, error)
+	ValidateSession(ctx context.Context, in *identityv1.ValidateSessionRequest, opts ...grpc.CallOption) (*identityv1.ValidateSessionResponse, error)
+	Logout(ctx context.Context, in *identityv1.LogoutRequest, opts ...grpc.CallOption) (*identityv1.LogoutResponse, error)
 }
 
 // The languages of the emails. The first one is the default.
@@ -43,6 +48,10 @@ func (s *Server) Register(ctx context.Context, request RegisterRequestObject) (R
 		Locale:   locale(request.Params.AcceptLanguage),
 	}
 	if key := request.Params.IdempotencyKey; key != nil {
+		// A header may hold any byte, a protobuf string only UTF-8.
+		if !utf8.ValidString(*key) {
+			return nil, apperr.New(apperr.RequestInvalid, "The Idempotency-Key header is not UTF-8.")
+		}
 		req.IdempotencyKey = *key
 	}
 	ctx, cancel := context.WithTimeout(ctx, s.identityTimeout)

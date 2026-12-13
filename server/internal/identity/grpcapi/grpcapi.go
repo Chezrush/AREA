@@ -19,9 +19,12 @@ const errorDomain = "area.identity"
 type Accounts interface {
 	Register(ctx context.Context, r app.Registration) (app.User, error)
 	ConfirmEmail(ctx context.Context, token string) error
+	Login(ctx context.Context, email, password string) (app.Session, error)
+	ValidateSession(ctx context.Context, token string) (app.Session, error)
+	Logout(ctx context.Context, token string) error
 }
 
-// Server implements IdentityService. The session methods answer Unimplemented.
+// Server implements IdentityService.
 type Server struct {
 	identityv1.UnimplementedIdentityServiceServer
 	accounts Accounts
@@ -44,12 +47,7 @@ func (s *Server) Register(ctx context.Context, req *identityv1.RegisterRequest) 
 	if err != nil {
 		return nil, s.apiError(ctx, "register", err)
 	}
-	return &identityv1.RegisterResponse{User: &identityv1.User{
-		Id:             user.ID.String(),
-		Email:          user.Email,
-		EmailConfirmed: user.Confirmed,
-		CreatedAt:      timestamppb.New(user.CreatedAt),
-	}}, nil
+	return &identityv1.RegisterResponse{User: userMessage(user)}, nil
 }
 
 // ConfirmEmail confirms an account.
@@ -58,6 +56,48 @@ func (s *Server) ConfirmEmail(ctx context.Context, req *identityv1.ConfirmEmailR
 		return nil, s.apiError(ctx, "confirm email", err)
 	}
 	return &identityv1.ConfirmEmailResponse{}, nil
+}
+
+// Login opens a session.
+func (s *Server) Login(ctx context.Context, req *identityv1.LoginRequest) (*identityv1.LoginResponse, error) {
+	session, err := s.accounts.Login(ctx, req.GetEmail(), req.GetPassword())
+	if err != nil {
+		return nil, s.apiError(ctx, "login", err)
+	}
+	return &identityv1.LoginResponse{
+		User:         userMessage(session.User),
+		SessionToken: session.Token,
+		ExpiresAt:    timestamppb.New(session.ExpiresAt),
+	}, nil
+}
+
+// ValidateSession returns the user of a session.
+func (s *Server) ValidateSession(ctx context.Context, req *identityv1.ValidateSessionRequest) (*identityv1.ValidateSessionResponse, error) {
+	session, err := s.accounts.ValidateSession(ctx, req.GetSessionToken())
+	if err != nil {
+		return nil, s.apiError(ctx, "validate session", err)
+	}
+	return &identityv1.ValidateSessionResponse{
+		User:      userMessage(session.User),
+		ExpiresAt: timestamppb.New(session.ExpiresAt),
+	}, nil
+}
+
+// Logout closes a session.
+func (s *Server) Logout(ctx context.Context, req *identityv1.LogoutRequest) (*identityv1.LogoutResponse, error) {
+	if err := s.accounts.Logout(ctx, req.GetSessionToken()); err != nil {
+		return nil, s.apiError(ctx, "logout", err)
+	}
+	return &identityv1.LogoutResponse{}, nil
+}
+
+func userMessage(user app.User) *identityv1.User {
+	return &identityv1.User{
+		Id:             user.ID.String(),
+		Email:          user.Email,
+		EmailConfirmed: user.Confirmed,
+		CreatedAt:      timestamppb.New(user.CreatedAt),
+	}
 }
 
 // apiError maps err to the gRPC error of this service. An unexpected error is

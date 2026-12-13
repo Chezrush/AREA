@@ -1,5 +1,5 @@
-// Package app holds the use cases of identity: registration and email
-// confirmation. It knows neither gRPC nor SQL.
+// Package app holds the use cases of identity: registration, email confirmation
+// and sessions. It knows neither gRPC nor SQL.
 package app
 
 import (
@@ -73,6 +73,7 @@ type Store interface {
 	accounts
 	registrations
 	confirmations
+	sessions
 }
 
 // Mailer sends the confirmation email. Its errors never name the recipient.
@@ -83,8 +84,9 @@ type Mailer interface {
 // Clock is the time source.
 type Clock interface{ Now() time.Time }
 
-// Settings are the limits of registration.
+// Settings are the limits of the accounts.
 type Settings struct {
+	SessionTTL      time.Duration
 	ConfirmationTTL time.Duration
 	SendTimeout     time.Duration // bound of one confirmation email
 	HashConcurrency int           // password hashes computed at once
@@ -108,13 +110,17 @@ type Accounts struct {
 	// hashing holds one token per running argon2id computation: each takes
 	// 19 MiB, on a route that anyone can call.
 	hashing chan struct{}
+	// unknownHash is verified when no account has the email of a login, which
+	// then takes as long as with a known one.
+	unknownHash string
 }
 
 // New returns the use cases.
 func New(store Store, mailer Mailer, clock Clock, settings Settings, logger *slog.Logger) *Accounts {
 	return &Accounts{
 		store: store, mailer: mailer, clock: clock, settings: settings, logger: logger,
-		hashing: make(chan struct{}, settings.HashConcurrency),
+		hashing:     make(chan struct{}, settings.HashConcurrency),
+		unknownHash: crypto.HashPassword(crypto.NewToken()),
 	}
 }
 
