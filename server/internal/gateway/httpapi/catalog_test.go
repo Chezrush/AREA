@@ -18,6 +18,8 @@ import (
 )
 
 type fakeConnector struct {
+	// Nil in the tests that do not reach a connection route.
+	*fakeConnections
 	catalog *connectorv1.GetCatalogResponse
 	err     error
 }
@@ -28,8 +30,11 @@ func (f fakeConnector) GetCatalog(context.Context, *connectorv1.GetCatalogReques
 
 // newServer is a gateway on the given fakes, with an empty catalogue.
 func newServer(checker httpapi.HealthChecker, identity httpapi.Identity) *httpapi.Server {
-	empty := fakeConnector{catalog: &connectorv1.GetCatalogResponse{SchemaVersion: 1, CatalogVersion: "v1"}}
-	return httpapi.NewServer(checker, identity, time.Second, empty, time.Second)
+	empty := fakeConnector{
+		fakeConnections: &fakeConnections{},
+		catalog:         &connectorv1.GetCatalogResponse{SchemaVersion: 1, CatalogVersion: "v1"},
+	}
+	return httpapi.NewServer(checker, identity, time.Second, empty, time.Second, oauthSettings)
 }
 
 func someCatalog(t *testing.T) *connectorv1.GetCatalogResponse {
@@ -67,7 +72,7 @@ func about(t *testing.T, connector fakeConnector, ifNoneMatch string) response {
 	if ifNoneMatch != "" {
 		req.Header.Set("If-None-Match", ifNoneMatch)
 	}
-	server := httpapi.NewServer(fakeChecker{}, &fakeIdentity{}, time.Second, connector, time.Second)
+	server := httpapi.NewServer(fakeChecker{}, &fakeIdentity{}, time.Second, connector, time.Second, oauthSettings)
 	return serveRequest(t, loadContract(t), server, req)
 }
 

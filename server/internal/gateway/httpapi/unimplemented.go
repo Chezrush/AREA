@@ -13,23 +13,8 @@ func notImplemented() error {
 	return apperr.New(apperr.ServerNotImplemented, "")
 }
 
-// ListConnections is not implemented yet.
-func (s *Server) ListConnections(ctx context.Context, _ ListConnectionsRequestObject) (ListConnectionsResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// StartConnection is not implemented yet.
-func (s *Server) StartConnection(ctx context.Context, _ StartConnectionRequestObject) (StartConnectionResponseObject, error) {
-	return nil, notImplemented()
-}
-
 // DeleteConnection is not implemented yet.
 func (s *Server) DeleteConnection(ctx context.Context, _ DeleteConnectionRequestObject) (DeleteConnectionResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// OauthCallback is not implemented yet.
-func (s *Server) OauthCallback(ctx context.Context, _ OauthCallbackRequestObject) (OauthCallbackResponseObject, error) {
 	return nil, notImplemented()
 }
 
