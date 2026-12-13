@@ -5,6 +5,12 @@
     },
     "welcome": {
       "default": "Bienvenue sur AREA"
+    },
+    "server": {
+      "default": "Serveur : {{address}}"
+    },
+    "changeServer": {
+      "default": "Changer de serveur"
     }
   },
   "server": {
@@ -30,6 +36,9 @@
       "timeout": "Le serveur a mis trop de temps à répondre. Vérifiez l'adresse, puis réessayez.",
       "notArea": "Un serveur répond à cette adresse, mais ce n'est pas un serveur AREA.",
       "incompatible": "Ce serveur AREA utilise une version que l'application ne gère pas. Mettez l'application à jour."
+    },
+    "continue": {
+      "default": "Continuer"
     }
   }
 }

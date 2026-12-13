@@ -3,10 +3,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { i18n } from '@/i18n';
 import { checkServer } from './checkServer';
-
+import { ServerAddressProvider } from './ServerAddressProvider';
 import { ServerScreen } from './ServerScreen';
+import { saveServerAddress } from './serverAddressStore';
 
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
+const mockRouter = { canGoBack: jest.fn(() => false), back: jest.fn(), replace: jest.fn() };
+jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => mockRouter }));
+jest.mock('./serverAddressStore', () => ({
+  loadServerAddress: jest.fn(async () => null),
+  saveServerAddress: jest.fn(async () => {}),
+}));
 jest.mock('./checkServer', () => ({ checkServer: jest.fn() }));
 
 const mockedCheck = checkServer as jest.MockedFunction<typeof checkServer>;
@@ -24,7 +30,9 @@ function queryClient() {
 async function renderScreen() {
   await render(
     <QueryClientProvider client={queryClient()}>
-      <ServerScreen />
+      <ServerAddressProvider>
+        <ServerScreen />
+      </ServerAddressProvider>
     </QueryClientProvider>,
   );
 }
@@ -37,6 +45,8 @@ async function submit(address: string) {
 describe('ServerScreen', () => {
   beforeEach(async () => {
     mockedCheck.mockReset();
+    jest.mocked(saveServerAddress).mockClear();
+    mockRouter.replace.mockClear();
     await i18n.changeLanguage('en');
   });
 
@@ -48,6 +58,10 @@ describe('ServerScreen', () => {
 
     expect(await screen.findByText('Connected to http://10.0.2.2:8080.')).toBeTruthy();
     expect(mockedCheck).toHaveBeenCalledWith('10.0.2.2:8080');
+    expect(saveServerAddress).toHaveBeenCalledWith('http://10.0.2.2:8080');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Continue' }));
+    expect(mockRouter.replace).toHaveBeenCalledWith('/');
   });
 
   it('warns when the server is only partly working', async () => {
@@ -66,6 +80,8 @@ describe('ServerScreen', () => {
     await submit('10.0.2.2:9999');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/cannot be reached/);
+    expect(saveServerAddress).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
   });
 
   it('speaks French when the device does', async () => {
