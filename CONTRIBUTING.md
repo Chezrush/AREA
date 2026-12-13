@@ -71,7 +71,7 @@ Types : `feat`, `fix`, `docs`, `test`, `ci`, `refactor`, `perf`, `chore`, `build
 
 ## Intégration continue
 
-La CI s'exécutera avec GitHub Actions sur ce dépôt, et ses résultats apparaîtront comme checks dans les PR. La mise en place et le détail des jobs seront documentés dans `docs/`.
+CI runs with GitHub Actions on this repository and reports its results as checks on pull requests. Its jobs, and how to run them locally, are described in [`doc/ci.md`](doc/ci.md).
 
 Si un check échoue, **on corrige la cause**. On ne désactive jamais un test, on n'ajoute pas de `skip` et on ne coupe pas une règle de lint pour faire passer la CI. Si la cause est hors de portée de la PR, on le signale dans la PR et on ouvre une issue. **Une PR sans checks n'est pas une PR verte.**
 

@@ -73,9 +73,9 @@ Serveur, depuis `server/` :
 | `make lint` | golangci-lint (règles dans `server/.golangci.yml`) |
 | `make vuln` | govulncheck : vulnérabilités connues des dépendances |
 | `make generate` | Régénère le code depuis `api/openapi.yaml` (et depuis `proto/` dès qu'un contrat gRPC existe) |
-| `make check` | Tout ce que la CI vérifie, plus le contrôle du code généré |
+| `make check` | Lint, tests, vulnerabilities and generated-code check |
 
-La CI (`.github/workflows/server.yml`) lance les mêmes vérifications sur chaque pull request qui touche au serveur. Clients web et mobile : _à venir_.
+CI runs on every pull request and runs the checks of the areas that changed, plus a secret scan; `CI gate` sums them up. See [doc/ci.md](doc/ci.md).
 
 From the repository root, `make dev` starts the stack, `make check` runs every check, `make test` the tests and `make gen` the code generation.
 

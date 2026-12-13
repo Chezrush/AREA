@@ -25,7 +25,7 @@ Le serveur est découpé en microservices gRPC derrière une gateway HTTP ([ADR 
 6. **Compose** : ajouter le service dans `compose.yaml` sur le modèle d'`identity` (`<<: *go-service`, `build.args.SERVICE`, `env_file`, healthcheck). Ne pas publier de port : seul Traefik est exposé.
 6b. **Identity of the user**: a service reads it with `authtoken.User(ctx)`, never from a request field. Every gRPC method refuses a call without the token of the gateway: list the ones that need none in `service.Spec.AnonymousMethods`, with the reason. In `compose.yaml`, pass `<SERVICE>_GATEWAY_PUBLIC_KEY`: the service does not start without it.
 7. **Gateway** : si la gateway appelle le service, ajouter son adresse dans `GATEWAY_*` et l'enregistrer comme dépendance de `/health` dans `server/cmd/gateway/main.go`. Ouvrir la connexion avec l'option `signed`, qui ajoute le jeton interne à chaque appel.
-8. **CI** : ajouter le service à la matrice `images` de `.github/workflows/server.yml`.
+8. **CI** : ajouter le service à la matrice `images` de `.github/workflows/ci.yml`.
 9. **Vérifier** : `make check` dans `server/`, puis `docker compose up --build` : le service doit apparaître `healthy` dans `docker compose ps` et dans `GET /api/health`.
 
 ## Ajouter ou modifier un endpoint de l'API HTTP
