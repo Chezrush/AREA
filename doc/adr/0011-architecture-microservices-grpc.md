@@ -85,6 +85,13 @@ Choix associés :
 ## Suivi
 
 - Done: ADR 0010, River replaces Asynq as the work queue.
+- Done (#86): the signed internal token. A JWT signed with Ed25519 (RFC 8037), valid 60 seconds, in
+  the `authorization` gRPC metadata, written with the standard library: the header is a constant that
+  is compared byte for byte, so a token cannot choose its algorithm. Ed25519 rather than a shared
+  HMAC key, so that a service can verify a token but cannot forge one. A service refuses every method
+  without a token, except those listed in its `main.go`. Limits: a token names no audience, so a
+  service that received one could replay it to another for the rest of the 60 seconds; background
+  calls carry no token. Only the service mesh remains to be done.
 - Premier contrat `.proto` d'`identity` (T026, raph), puis jeton interne signé dans la gateway.
 - Révision de cet ADR si le coût des appels internes se révèle trop élevé pour le MVP : un retour à un
   monolithe modulaire pour `workflow` et `engine` serait alors documenté dans un nouvel ADR.

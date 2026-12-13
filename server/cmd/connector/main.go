@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 
+	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	"github.com/Chezrush/AREA/server/internal/connector"
 	"github.com/Chezrush/AREA/server/internal/connector/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
@@ -24,6 +25,17 @@ func main() {
 		Commit:     commit,
 		Migrations: migrations.FS,
 		Setup:      setup,
+		// The catalogue is the same for everyone. The others run in the
+		// background, where no request of a user gave a token (see the contract
+		// of ConnectorService).
+		AnonymousMethods: []string{
+			connectorv1.ConnectorService_GetCatalog_FullMethodName,
+			connectorv1.ConnectorService_Poll_FullMethodName,
+			connectorv1.ConnectorService_Execute_FullMethodName,
+			connectorv1.ConnectorService_IngestWebhook_FullMethodName,
+			connectorv1.ConnectorService_Subscribe_FullMethodName,
+			connectorv1.ConnectorService_Unsubscribe_FullMethodName,
+		},
 	})
 }
 

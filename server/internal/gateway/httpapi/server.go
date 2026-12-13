@@ -2,10 +2,12 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
 
+	"github.com/getkin/kin-openapi/openapi3"
 	sentryhttp "github.com/getsentry/sentry-go/http"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
@@ -61,12 +63,19 @@ func (s *Server) GetHealth(ctx context.Context, _ GetHealthRequestObject) (GetHe
 // panics au suivi des erreurs, en-têtes de sécurité, refus des corps non JSON, lecture du jeton
 // de session, nommage de la trace par route, routeur.
 //
-// Once a route is chosen, the request is validated against the contract before
-// it reaches its handler.
+// Once a route is chosen, its session is checked if the contract asks for one,
+// then the request is validated against the contract before it reaches its
+// handler. A request without a session is told nothing else about itself.
 func NewHandler(s *Server, logger *slog.Logger) (http.Handler, error) {
-	validate, err := requestValidator()
+	doc, err := openapi3.NewLoader().LoadFromData(api.OpenAPI)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("load the API contract: %w", err)
+	}
+	writeError := func(w http.ResponseWriter, r *http.Request, err error) {
+		if code := apperr.From(err).Code; code.HTTP() >= http.StatusInternalServerError && code != apperr.ServerNotImplemented {
+			logger.ErrorContext(r.Context(), "request failed", slog.Any("error", err))
+		}
+		apperr.WriteProblem(w, r, err)
 	}
 	mux := http.NewServeMux()
 
@@ -74,16 +83,11 @@ func NewHandler(s *Server, logger *slog.Logger) (http.Handler, error) {
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			apperr.WriteProblem(w, r, apperr.New(apperr.RequestInvalid, err.Error()))
 		},
-		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			if code := apperr.From(err).Code; code.HTTP() >= http.StatusInternalServerError && code != apperr.ServerNotImplemented {
-				logger.ErrorContext(r.Context(), "request failed", slog.Any("error", err))
-			}
-			apperr.WriteProblem(w, r, err)
-		},
+		ResponseErrorHandlerFunc: writeError,
 	})
 	HandlerWithOptions(strict, StdHTTPServerOptions{
-		BaseRouter:  mux,
-		Middlewares: []MiddlewareFunc{validate},
+		BaseRouter:  guardedMux{ServeMux: mux, guard: s.authenticator(doc, writeError)},
+		Middlewares: []MiddlewareFunc{requestValidator(doc)},
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
 			apperr.WriteProblem(w, r, apperr.New(apperr.RequestInvalid, err.Error()))
 		},

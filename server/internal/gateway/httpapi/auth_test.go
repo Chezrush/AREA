@@ -17,6 +17,7 @@ import (
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 )
 
 // fakeIdentity records the last request and answers err, or a created user.
@@ -27,6 +28,8 @@ type fakeIdentity struct {
 	err      error
 	// live holds the sessions that ValidateSession accepts.
 	live map[string]bool
+	// logoutUser is the user that the context of Logout carried.
+	logoutUser string
 }
 
 func (f *fakeIdentity) Register(_ context.Context, in *identityv1.RegisterRequest, _ ...grpc.CallOption) (*identityv1.RegisterResponse, error) {
@@ -186,7 +189,8 @@ func (f *fakeIdentity) ValidateSession(_ context.Context, in *identityv1.Validat
 	return &identityv1.ValidateSessionResponse{User: account()}, f.err
 }
 
-func (f *fakeIdentity) Logout(_ context.Context, in *identityv1.LogoutRequest, _ ...grpc.CallOption) (*identityv1.LogoutResponse, error) {
+func (f *fakeIdentity) Logout(ctx context.Context, in *identityv1.LogoutRequest, _ ...grpc.CallOption) (*identityv1.LogoutResponse, error) {
+	f.logoutUser, _ = authtoken.User(ctx)
 	delete(f.live, in.GetSessionToken())
 	return &identityv1.LogoutResponse{}, f.err
 }
@@ -288,6 +292,21 @@ func TestARequestWithoutASessionIsUnauthenticated(t *testing.T) {
 			assertProblem(t, call(t, identity, http.MethodGet, "/v1/auth/me", header), http.StatusUnauthorized, "auth.unauthenticated")
 		})
 	}
+}
+
+// The user in the context is what the client interceptor signs.
+func TestTheCallsOfASignedInRequestCarryItsUser(t *testing.T) {
+	identity := &fakeIdentity{live: map[string]bool{"live": true}}
+	call(t, identity, http.MethodPost, "/v1/auth/logout", map[string]string{"Authorization": "Bearer live"})
+	if identity.logoutUser != account().GetId() {
+		t.Fatalf("user of the call: %q", identity.logoutUser)
+	}
+}
+
+func TestAnUnreachableIdentityIsNotAnInvalidSession(t *testing.T) {
+	identity := &fakeIdentity{live: map[string]bool{"live": true}, err: status.Error(codes.Unavailable, "connection refused")}
+	res := call(t, identity, http.MethodGet, "/v1/workflows", map[string]string{"Authorization": "Bearer live"})
+	assertProblem(t, res, http.StatusServiceUnavailable, "server.unavailable")
 }
 
 func TestLoginRefusesAnUnknownSessionKindBeforeOpeningASession(t *testing.T) {

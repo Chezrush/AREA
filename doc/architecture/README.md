@@ -44,7 +44,7 @@ internal service run; apart from the gateway and `identity`, the services only a
 
 | Service | Responsibility | Data it owns | Status |
 |---|---|---|---|
-| `gateway` | Only public entry point: REST API, API reference, health, session check, later signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token); the other MVP routes answer `501` |
+| `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the other MVP routes answer `501` |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health only |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: the three modes, gRPC health only |
@@ -139,8 +139,11 @@ tables of `identity`, `connector` and `engine` are **built**; those of `workflow
   Mailpit and the observability tools are bound to `127.0.0.1`. (**Built**)
 - A service role cannot read or write another service's schema. (**Built**)
 - Traefik reads its routes from a file and has no access to the Docker socket. (**Built**)
-- A service accepts a user identity only from the short-lived token signed by the gateway.
-  (**Planned**)
+- A service accepts a user identity only from the token signed by the gateway: a JWT (Ed25519)
+  valid 60 seconds, in the `authorization` gRPC metadata. Only the gateway has the private key.
+  A service refuses every method called without it, except the ones it lists as anonymous.
+  (**Built**) Calls made outside a user request (polling, execution, hooks) name the user in the
+  request itself: only the private network protects those.
 - Outbound calls go through one filtered HTTP client, against server-side request forgery.
   (**Planned**)
 - TLS and per-IP rate limiting at the entry point. (**Planned**)

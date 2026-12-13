@@ -76,9 +76,24 @@ func TestABodyThatBreaksItsSchemaNeverReachesAHandler(t *testing.T) {
 	}
 }
 
+// session is the header of a request to a route that needs one, and signedIn an
+// identity that accepts it.
+var session = map[string]string{"Authorization": "Bearer live"}
+
+func signedIn() *fakeIdentity { return &fakeIdentity{live: map[string]bool{"live": true}} }
+
+// Neither a parameter that cannot be read nor a bad body is mentioned to a
+// request without a session.
+func TestTheSessionIsCheckedBeforeTheRequest(t *testing.T) {
+	for _, path := range []string{"/v1/runs/not-a-uuid", "/v1/workflows?limit=many"} {
+		assertProblem(t, call(t, &fakeIdentity{}, http.MethodGet, path, nil), http.StatusUnauthorized, "auth.unauthenticated")
+	}
+	assertProblem(t, post(t, &fakeIdentity{}, "/v1/workflows", `{}`, nil), http.StatusUnauthorized, "auth.unauthenticated")
+}
+
 func TestAnErrorOfANodePointsAtIt(t *testing.T) {
 	body := `{"name":"","graph":{"nodes":[{"id":"Not An Id","kind":"trigger"}],"edges":[]}}`
-	res := post(t, &fakeIdentity{}, "/v1/workflows", body, nil)
+	res := post(t, signedIn(), "/v1/workflows", body, session)
 	got := strings.Join(fieldErrors(t, res), ", ")
 	const want = "/graph/nodes/0/id validation.format, /name validation.required"
 	if got != want {
@@ -110,14 +125,14 @@ func TestARequestThatCannotBeReadIsA400(t *testing.T) {
 		"body over 1 MiB": {http.MethodPost, "/v1/auth/confirm", huge, nil},
 		"text after JSON": {http.MethodPost, "/v1/auth/confirm", `{"token":"tok"} trailing`, nil},
 		// The generated binding reads these two as UUIDs.
-		"UUID without dashes": {http.MethodGet, "/v1/runs/0198c0de000070008000000000000000", "", nil},
-		"UUID as a URN":       {http.MethodGet, "/v1/runs/urn:uuid:0198c0de-0000-7000-8000-000000000000", "", nil},
-		"limit too high":      {http.MethodGet, "/v1/workflows?limit=101", "", nil},
+		"UUID without dashes": {http.MethodGet, "/v1/runs/0198c0de000070008000000000000000", "", session},
+		"UUID as a URN":       {http.MethodGet, "/v1/runs/urn:uuid:0198c0de-0000-7000-8000-000000000000", "", session},
+		"limit too high":      {http.MethodGet, "/v1/workflows?limit=101", "", session},
 		"long header":         {http.MethodPost, "/v1/auth/register", registerBody, map[string]string{"Idempotency-Key": strings.Repeat("k", 256)}},
-		"long cursor":         {http.MethodGet, "/v1/connections?cursor=" + strings.Repeat("c", 513), "", nil},
+		"long cursor":         {http.MethodGet, "/v1/connections?cursor=" + strings.Repeat("c", 513), "", session},
 	} {
 		t.Run(name, func(t *testing.T) {
-			identity := &fakeIdentity{}
+			identity := signedIn()
 			var res response
 			if tt.method == http.MethodPost {
 				res = post(t, identity, tt.path, tt.body, tt.header)

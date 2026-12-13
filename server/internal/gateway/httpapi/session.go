@@ -7,8 +7,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/getkin/kin-openapi/openapi3"
+
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
 )
 
@@ -54,19 +57,58 @@ func setCookie(value string, expires time.Time, maxAge int) *string {
 	return &header
 }
 
-// session asks identity for the user of the session that the request carries.
-func (s *Server) session(ctx context.Context) (*identityv1.User, credential, error) {
+// guardedMux runs guard before anything that the generated code does for a
+// route. A generated middleware would run after the parameters are read, and a
+// request without a session would get their 400 instead of its 401.
+type guardedMux struct {
+	*http.ServeMux
+	guard MiddlewareFunc
+}
+
+// HandleFunc registers handler behind guard.
+func (m guardedMux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
+	m.Handle(pattern, m.guard(http.HandlerFunc(handler)))
+}
+
+type accountKey struct{}
+
+// authenticator returns the middleware that asks identity for the user of the
+// session, on every operation of the contract that does not say `security: []`.
+// The calls made for the request then carry that user. A public operation that
+// still needs the session, as the OAuth callback will, asks for it itself.
+func (s *Server) authenticator(doc *openapi3.T, refuse func(http.ResponseWriter, *http.Request, error)) MiddlewareFunc {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, _, _, operation := routeOperation(doc, r); operation.Security != nil && len(*operation.Security) == 0 {
+				next.ServeHTTP(w, r)
+				return
+			}
+			account, err := s.account(r.Context())
+			if err != nil {
+				refuse(w, r, err)
+				return
+			}
+			ctx := context.WithValue(r.Context(), accountKey{}, account)
+			next.ServeHTTP(w, r.WithContext(authtoken.WithUser(ctx, account.GetId())))
+		})
+	}
+}
+
+// account asks identity for the user of the session that the request carries.
+func (s *Server) account(ctx context.Context) (*identityv1.User, error) {
 	given, _ := ctx.Value(credentialKey{}).(credential)
 	// A header may hold any byte, a protobuf string only UTF-8. No token we give
 	// is anything else.
 	if given.token == "" || !utf8.ValidString(given.token) {
-		return nil, given, apperr.New(apperr.AuthUnauthenticated, "There is no session.")
+		return nil, apperr.New(apperr.AuthUnauthenticated, "There is no session.")
 	}
+	ctx, cancel := context.WithTimeout(ctx, s.identityTimeout)
+	defer cancel()
 	res, err := s.identity.ValidateSession(ctx, &identityv1.ValidateSessionRequest{SessionToken: given.token})
 	if err != nil {
-		return nil, given, err
+		return nil, err
 	}
-	return res.GetUser(), given, nil
+	return res.GetUser(), nil
 }
 
 // Login implements POST /v1/auth/login.
@@ -99,10 +141,7 @@ func (s *Server) Login(ctx context.Context, request LoginRequestObject) (LoginRe
 func (s *Server) Logout(ctx context.Context, _ LogoutRequestObject) (LogoutResponseObject, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.identityTimeout)
 	defer cancel()
-	_, given, err := s.session(ctx)
-	if err != nil {
-		return nil, err
-	}
+	given, _ := ctx.Value(credentialKey{}).(credential)
 	if _, err := s.identity.Logout(ctx, &identityv1.LogoutRequest{SessionToken: given.token}); err != nil {
 		return nil, err
 	}
@@ -116,12 +155,7 @@ func (s *Server) Logout(ctx context.Context, _ LogoutRequestObject) (LogoutRespo
 
 // GetMe implements GET /v1/auth/me.
 func (s *Server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponseObject, error) {
-	ctx, cancel := context.WithTimeout(ctx, s.identityTimeout)
-	defer cancel()
-	account, _, err := s.session(ctx)
-	if err != nil {
-		return nil, err
-	}
+	account, _ := ctx.Value(accountKey{}).(*identityv1.User)
 	user, err := userBody(account)
 	if err != nil {
 		return nil, err

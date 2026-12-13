@@ -15,7 +15,6 @@ import (
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 
-	"github.com/Chezrush/AREA/server/api"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
@@ -33,26 +32,27 @@ var requestFormats = openapi3.WithStringFormatValidators(map[string]openapi3.Str
 	"uuid":  openapi3.NewRegexpFormatValidator(openapi3.FormatOfStringForUUIDOfRFC9562),
 })
 
+// routeOperation is the operation of the contract that the router chose for r.
+// The pattern is "POST /v1/auth/login", generated from the same document.
+func routeOperation(doc *openapi3.T, r *http.Request) (method, path string, item *openapi3.PathItem, operation *openapi3.Operation) {
+	method, path, _ = strings.Cut(r.Pattern, " ")
+	item = doc.Paths.Value(path)
+	return method, path, item, item.GetOperation(method)
+}
+
 // requestValidator returns the middleware that refuses a request which does not
 // match the operation of the contract that the router chose for it.
-func requestValidator() (MiddlewareFunc, error) {
-	doc, err := openapi3.NewLoader().LoadFromData(api.OpenAPI)
-	if err != nil {
-		return nil, fmt.Errorf("load the API contract: %w", err)
-	}
+func requestValidator(doc *openapi3.T) MiddlewareFunc {
 	options := &openapi3filter.Options{
 		MultiError:              true,
 		SkipSettingDefaults:     true,
 		SchemaValidationOptions: []openapi3.SchemaValidationOption{requestFormats},
-		// The handlers check the session.
+		// The authenticator has checked the session.
 		AuthenticationFunc: openapi3filter.NoopAuthenticationFunc,
 	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			// The pattern is "POST /v1/auth/login", generated from the same document.
-			method, path, _ := strings.Cut(r.Pattern, " ")
-			item := doc.Paths.Value(path)
-			operation := item.GetOperation(method)
+			method, path, item, operation := routeOperation(doc, r)
 			params := map[string]string{}
 			for _, declared := range []openapi3.Parameters{item.Parameters, operation.Parameters} {
 				for _, p := range declared {
@@ -84,7 +84,7 @@ func requestValidator() (MiddlewareFunc, error) {
 			}
 			next.ServeHTTP(w, r)
 		})
-	}, nil
+	}
 }
 
 // refusal turns the error of the validator into the one of the contract: a

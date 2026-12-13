@@ -34,6 +34,15 @@ func main() {
 		Commit:     commit,
 		Migrations: migrations.FS,
 		Setup:      setup,
+		// gateway calls these before it knows the user: a session is named by
+		// its token.
+		AnonymousMethods: []string{
+			identityv1.IdentityService_Register_FullMethodName,
+			identityv1.IdentityService_ConfirmEmail_FullMethodName,
+			identityv1.IdentityService_Login_FullMethodName,
+			identityv1.IdentityService_ValidateSession_FullMethodName,
+			identityv1.IdentityService_Logout_FullMethodName,
+		},
 	})
 }
 
