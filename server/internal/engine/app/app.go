@@ -14,6 +14,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/engine/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/engine/hooks"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
+	"github.com/Chezrush/AREA/server/internal/engine/runs"
 	"github.com/Chezrush/AREA/server/internal/engine/scheduler"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
@@ -77,7 +78,7 @@ func setupAPI(ctx context.Context, rt service.Runtime, cfg Config) (service.Proc
 		pool.Close()
 		return service.Process{}, err
 	}
-	enginev1.RegisterEngineServiceServer(rt.GRPC, grpcapi.New(ingest.New(pool, q), hooks.New(pool, clock.System{}, cfg.PollInterval), rt.Logger))
+	enginev1.RegisterEngineServiceServer(rt.GRPC, grpcapi.New(ingest.New(pool, q), hooks.New(pool, clock.System{}, cfg.PollInterval), runs.New(pool), rt.Logger))
 	return service.Process{Close: pool.Close}, nil
 }
 

@@ -49,7 +49,7 @@ service does today.
 | `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the other MVP routes answer `501` |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health, schema and the `Validate` method (§ 4.1); no other method is implemented |
-| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, the scheduler queues the polls of due hooks. **Planned**: the poll and step jobs |
+| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks. **Planned**: the poll and step jobs |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE) and lazy token refresh; no provider yet |
 | web client | Builder and management screens | none | **Planned** (not on `main`) |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Planned** |
@@ -82,6 +82,9 @@ another service's schema. Only `connector` talks to third parties and decrypts t
 11. `engine scheduler` claims the due hooks every `ENGINE_SCHEDULER_TICK` (`FOR UPDATE SKIP LOCKED`),
     moves their next poll one interval ahead and enqueues one unique poll job each, in one transaction
     that calls no third party. No worker handles these jobs yet.
+12. `engine api` serves `ListRuns` and `GetRun` to a caller signed in through the gateway: the user's runs,
+    newest first, paginated by a cursor on creation time and id, and one run with its steps. Another
+    user's run is `NOT_FOUND`. The gateway does not call them yet.
 
 ### 4.1 Checks on a workflow graph
 

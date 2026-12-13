@@ -17,7 +17,9 @@ import (
 	"github.com/Chezrush/AREA/server/internal/engine/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/engine/hooks"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
+	"github.com/Chezrush/AREA/server/internal/engine/runs"
 	"github.com/Chezrush/AREA/server/internal/engine/store/storetest"
+	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/queue"
 	"github.com/Chezrush/AREA/server/internal/platform/queue/riverq"
@@ -30,7 +32,7 @@ func TestRecordEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := grpcapi.New(ingest.New(pool, q), hooks.New(pool, clock.System{}, time.Minute), slog.New(slog.DiscardHandler))
+	srv := grpcapi.New(ingest.New(pool, q), hooks.New(pool, clock.System{}, time.Minute), runs.New(pool), slog.New(slog.DiscardHandler))
 
 	hook := uuid.NewV7()
 	_, err = pool.Exec(ctx, `
@@ -80,7 +82,7 @@ VALUES ($1, gen_random_uuid(), 1, gen_random_uuid(), gen_random_uuid(), 'trigger
 func TestSetHook(t *testing.T) {
 	ctx := context.Background()
 	pool := storetest.NewPool(t)
-	srv := grpcapi.New(nil, hooks.New(pool, clock.System{}, time.Minute), slog.New(slog.DiscardHandler))
+	srv := grpcapi.New(nil, hooks.New(pool, clock.System{}, time.Minute), nil, slog.New(slog.DiscardHandler))
 
 	params, _ := structpb.NewStruct(map[string]any{"repo": "a/b"})
 	valid := func() *enginev1.SetHookRequest {
@@ -131,6 +133,87 @@ func TestSetHook(t *testing.T) {
 
 	pool.Close()
 	_, err = srv.SetHook(ctx, valid())
+	assertError(t, err, codes.Unavailable, "engine.unavailable")
+}
+
+func TestRunHistory(t *testing.T) {
+	ctx := context.Background()
+	pool := storetest.NewPool(t)
+	q, err := riverq.New(pool, queue.Config{Concurrency: 1, DefaultMaxAttempts: 3}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := grpcapi.New(ingest.New(pool, q), nil, runs.New(pool), slog.New(slog.DiscardHandler))
+
+	user, hook, workflow := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	_, err = pool.Exec(ctx, `
+INSERT INTO hooks (id, workflow_id, revision, user_id, workflow_version_id, trigger_node_id,
+                   provider_id, trigger_id, connection_id, enabled, poll_interval, next_poll_at)
+VALUES ($1, $2, 1, $3, gen_random_uuid(), 'trigger', 'github', 'new_issue', gen_random_uuid(),
+        true, interval '1 minute', now())`, hook.String(), workflow.String(), user.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	outputs, _ := structpb.NewStruct(map[string]any{"title": "Bug"})
+	var events []*enginev1.Event
+	for _, id := range []string{"1", "2", "3"} {
+		events = append(events, &enginev1.Event{ExternalId: id, OccurredAt: timestamppb.Now(), Outputs: outputs})
+	}
+	if _, err := srv.RecordEvents(ctx, &enginev1.RecordEventsRequest{HookId: hook.String(), Events: events}); err != nil {
+		t.Fatal(err)
+	}
+	mine := authtoken.WithUser(ctx, user.String())
+
+	first, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{Limit: 2})
+	if err != nil || len(first.GetRuns()) != 2 || first.GetNextCursor() == "" {
+		t.Fatalf("ListRuns(limit 2) = %v, %v", first, err)
+	}
+	r := first.GetRuns()[0]
+	if r.GetWorkflowId() != workflow.String() || r.GetStatus() != enginev1.RunStatus_RUN_STATUS_QUEUED ||
+		r.GetTriggerOutputs().AsMap()["title"] != "Bug" || r.GetCreatedAt() == nil || r.GetStartedAt() != nil {
+		t.Fatalf("run = %v", r)
+	}
+	rest, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{Cursor: first.GetNextCursor(), WorkflowId: workflow.String()})
+	if err != nil || len(rest.GetRuns()) != 1 || rest.GetNextCursor() != "" {
+		t.Fatalf("second page = %v, %v", rest, err)
+	}
+
+	got, err := srv.GetRun(mine, &enginev1.GetRunRequest{RunId: r.GetId()})
+	if err != nil || got.GetRun().GetId() != r.GetId() || len(got.GetRun().GetSteps()) != 0 {
+		t.Fatalf("GetRun() = %v, %v", got, err)
+	}
+
+	stranger := authtoken.WithUser(ctx, uuid.NewV7().String())
+	if others, err := srv.ListRuns(stranger, &enginev1.ListRunsRequest{}); err != nil || len(others.GetRuns()) != 0 {
+		t.Fatalf("another user's ListRuns() = %v, %v", others, err)
+	}
+
+	tests := []struct {
+		name   string
+		call   func() error
+		code   codes.Code
+		reason string
+	}{
+		{"another user's run", func() error { _, err := srv.GetRun(stranger, &enginev1.GetRunRequest{RunId: r.GetId()}); return err }, codes.NotFound, "run.not_found"},
+		{"bad run id", func() error { _, err := srv.GetRun(mine, &enginev1.GetRunRequest{RunId: "x"}); return err }, codes.NotFound, "run.not_found"},
+		{"limit too high", func() error { _, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{Limit: 101}); return err }, codes.InvalidArgument, "request.invalid"},
+		{"negative limit", func() error { _, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{Limit: -1}); return err }, codes.InvalidArgument, "request.invalid"},
+		{"bad cursor", func() error { _, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{Cursor: "x"}); return err }, codes.InvalidArgument, "request.invalid"},
+		{"bad workflow id", func() error { _, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{WorkflowId: "x"}); return err }, codes.InvalidArgument, "request.invalid"},
+		{"no user", func() error { _, err := srv.ListRuns(ctx, &enginev1.ListRunsRequest{}); return err }, codes.Unauthenticated, "auth.unauthenticated"},
+		{"user not a UUID", func() error {
+			_, err := srv.GetRun(authtoken.WithUser(ctx, "x"), &enginev1.GetRunRequest{RunId: r.GetId()})
+			return err
+		}, codes.Unauthenticated, "auth.unauthenticated"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) { assertError(t, tt.call(), tt.code, tt.reason) })
+	}
+
+	pool.Close()
+	_, err = srv.ListRuns(mine, &enginev1.ListRunsRequest{})
+	assertError(t, err, codes.Unavailable, "engine.unavailable")
+	_, err = srv.GetRun(mine, &enginev1.GetRunRequest{RunId: r.GetId()})
 	assertError(t, err, codes.Unavailable, "engine.unavailable")
 }
 
