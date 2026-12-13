@@ -1,0 +1,10 @@
+{
+  "name": "@area/openapi-gen",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pins openapi-typescript with the TypeScript 5 compiler API it needs, apart from the TypeScript 7 used to type check the packages.",
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

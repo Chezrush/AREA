@@ -28,7 +28,7 @@ else
       server/api/*) server=true images=true clients=true ;;
       server/*) server=true images=true ;;
       deploy/* | compose*.yaml | .env.example) images=true ;;
-      packages/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml | biome.json* | tsconfig*.json | .npmrc)
+      packages/* | tools/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml | biome.json* | tsconfig*.json | .npmrc)
         clients=true
         ;;
       web/* | .dockerignore) web=true ;;

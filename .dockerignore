@@ -8,8 +8,10 @@
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !web
+!packages/api-client
 web/node_modules
 web/dist
 web/.env
 web/.env.*
 web/*.tsbuildinfo
+packages/*/node_modules

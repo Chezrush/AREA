@@ -35,6 +35,7 @@ After adding a package with native code, run `pnpm android` again to rebuild. Th
 | Path | Content |
 | --- | --- |
 | `app/` | Screens: each file is a route, `_layout.tsx` defines the navigation |
+| `src/api/` | `createAreaApi`: the shared client from `packages/api-client` for the configured server |
 | `src/i18n/` | `en.json`, `fr.json` and the i18next setup; every visible text goes through `t()` |
 | `app.json` | Expo configuration (name, Android id, `area://` scheme, plugins) |
 | `assets/` | Icons and splash screen |
