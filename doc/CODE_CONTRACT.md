@@ -307,14 +307,19 @@ actions:
       type: object
       required: [artist_name]
       properties:
-        artist_name: { type: string, minLength: 1 }
+        artist_name: { type: string, label: { en: Artist, fr: Artiste }, minLength: 1 }
     outputs: { track_name: string, artist_name: string, track_url: string, played_at: datetime }
 reactions:
   - id: add_track_to_playlist
     description: { en: "Add a track to a playlist", fr: "Ajouter un titre à une playlist" }
     side_effect: true
     idempotency: none          # native | none (documented limit)
-    params: { type: object, required: [playlist_id, track_uri], properties: { playlist_id: { type: string }, track_uri: { type: string } } }
+    params:
+      type: object
+      required: [playlist_id, track_uri]
+      properties:
+        playlist_id: { type: string, label: { en: Playlist, fr: Playlist } }
+        track_uri: { type: string, label: { en: Track, fr: Titre } }
     outputs: { snapshot_id: string }
 ```
 

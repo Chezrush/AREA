@@ -38,7 +38,59 @@ Le serveur est découpé en microservices gRPC derrière une gateway HTTP ([ADR 
 
 ## Ajouter un Service
 
-_À rédiger : déclaration du service, mécanisme d'autorisation (OAuth 2.0 ou autre), variables d'environnement à ajouter dans `.env.example`, tests._
+A service (a *provider* in the code) is declared in `connector` by one manifest and one registration line ([ADR 0015](doc/adr/0015-provider-manifests.md)). Declaring it is enough for it to appear on `/about.json`; running its actions and reactions is not written yet.
+
+1. Create `server/internal/connector/providers/<id>/manifest.yaml`. Every text is given in `en` and `fr`, and every parameter has a `label`:
+
+   ```yaml
+   id: example
+   manifest_version: 1
+   name: { en: Example, fr: Exemple }
+   auth:
+     type: oauth2            # or: none, with no other key
+     authorize_url: https://example.com/oauth/authorize
+     token_url: https://example.com/oauth/token
+     pkce: true
+     scopes: [read]
+     client_id_env: EXAMPLE_CLIENT_ID
+     client_secret_env: EXAMPLE_CLIENT_SECRET
+   actions:
+     - id: new_item
+       description: { en: An item appears, fr: Un élément apparaît }
+       detection: poll       # poll | push | both
+       interval: { default: 60s, min: 30s }   # not for push
+       params:
+         type: object
+         required: [folder]
+         properties:
+           folder: { type: string, label: { en: Folder, fr: Dossier }, minLength: 1 }
+       outputs: { title: string, created_at: datetime }
+   reactions:
+     - id: add_note
+       description: { en: Add a note, fr: Ajouter une note }
+       side_effect: true
+       idempotency: none     # native | none; only with a side effect
+       params: { type: object, properties: {} }
+       outputs: { note_id: string }
+   ```
+
+2. Next to it, `<id>.go` embeds the file:
+
+   ```go
+   // Package example is the Example provider.
+   package example
+
+   import _ "embed"
+
+   // Manifest declares the provider.
+   //
+   //go:embed manifest.yaml
+   var Manifest []byte
+   ```
+
+3. Register it in `server/internal/connector/providers/all.go`: add `{Manifest: example.Manifest},` to the list.
+4. For `oauth2`, add the two variables named by `client_id_env` and `client_secret_env` to `server/cmd/connector/.env.example`, with a comment and an empty value. No check finds a missing one.
+5. `make test`: an invalid manifest fails with the provider, the component and the rule.
 
 ## Ajouter une Action
 
@@ -54,4 +106,6 @@ _À rédiger : interface commune (validation et exécution), enregistrement au d
 
 ## Vérifier l'ajout
 
-_À rédiger : où le nouvel élément apparaît (description des services, client web, client mobile), tests à lancer, mise à jour de la description OpenAPI si un endpoint change._
+Run `docker compose up --build`, then `curl http://localhost:8080/api/about.json`: the service is listed with its actions and reactions, and `catalog_version` has changed. No client is modified.
+
+_À rédiger : client web et client mobile._

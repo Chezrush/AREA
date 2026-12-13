@@ -3,9 +3,13 @@ package main
 
 import (
 	"context"
+	"log/slog"
 
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	"github.com/Chezrush/AREA/server/internal/connector"
+	"github.com/Chezrush/AREA/server/internal/connector/catalog"
+	"github.com/Chezrush/AREA/server/internal/connector/grpcapi"
+	"github.com/Chezrush/AREA/server/internal/connector/providers"
 	"github.com/Chezrush/AREA/server/internal/connector/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
 	"github.com/Chezrush/AREA/server/internal/platform/service"
@@ -48,5 +52,12 @@ func setup(_ context.Context, rt service.Runtime) (service.Process, error) {
 	if _, err := cfg.Envelope(); err != nil {
 		return service.Process{}, err
 	}
+	// An invalid manifest stops the service now, not at the first request.
+	built, err := catalog.Build(providers.All())
+	if err != nil {
+		return service.Process{}, err
+	}
+	rt.Logger.Info("catalogue loaded", slog.Int("providers", len(built.GetProviders())), slog.String("catalog_version", built.GetCatalogVersion()))
+	connectorv1.RegisterConnectorServiceServer(rt.GRPC, grpcapi.New(built))
 	return service.Process{}, nil
 }
