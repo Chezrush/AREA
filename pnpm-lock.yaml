@@ -300,6 +300,9 @@ importers:
       '@hookform/resolvers':
         specifier: 7.0.15
         version: 7.0.15(react-hook-form@7.93.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)
+      '@tanstack/react-query':
+        specifier: 5.108.7
+        version: 5.108.7(@types/react@19.3.3)(react@19.3.1)
       i18next:
         specifier: 27.2.11
         version: 27.2.11(typescript@7.0.2)
@@ -6978,6 +6981,13 @@ snapshots:
     dependencies:
       '@tanstack/query-core': 5.108.7
       react: 19.3.0
+    optionalDependencies:
+      '@types/react': 19.3.3
+
+  '@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1)':
+    dependencies:
+      '@tanstack/query-core': 5.108.7
+      react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.3
 

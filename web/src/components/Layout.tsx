@@ -1,23 +1,24 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation } from 'react-router';
+import { Alert } from '@/components/Alert';
+import { Button } from '@/components/Button';
 import { LanguageSelect } from '@/components/LanguageSelect';
 import styles from '@/components/Layout.module.css';
+import { useLogout } from '@/features/auth/accountActions';
+import { useSession } from '@/features/auth/useSession';
+import { errorMessage } from '@/i18n/errorMessage';
 
-/**
- * Page frame shared by every route: header with the main navigation and the language picker, then
- * the current page in `<main>`.
- */
+/** Frame of every page: the header, then the current page, whose heading gets focus. */
 export function Layout() {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const { data: user } = useSession();
+  const logout = useLogout();
   const mainRef = useRef<HTMLElement>(null);
   const previousPathname = useRef(pathname);
 
-  // A client-side navigation does not reload the page, so screen readers announce nothing.
-  // Moving focus to the new page's heading tells them the content changed.
-  // Comparing with the previous address skips the first load, where the browser already starts at
-  // the top of the page, even when StrictMode runs the effect twice in development.
+  // Screen readers do not announce a client-side navigation: focus tells them the page changed.
   useEffect(() => {
     if (previousPathname.current === pathname) return;
     previousPathname.current = pathname;
@@ -27,14 +28,39 @@ export function Layout() {
   return (
     <>
       <header className={styles.header}>
-        <nav aria-label={t('layout.nav.default')}>
+        <nav aria-label={t('layout.nav.default')} className={styles.group}>
           <Link to="/" className={styles.brand}>
             {t('layout.brand.default')}
           </Link>
+          {user === null && (
+            <>
+              <Link to="/login" className={styles.link}>
+                {t('login.title.default')}
+              </Link>
+              <Link to="/register" className={styles.link}>
+                {t('register.title.default')}
+              </Link>
+            </>
+          )}
         </nav>
-        <LanguageSelect />
+        <div className={styles.group}>
+          {user && (
+            <>
+              <span className={styles.email}>{user.email}</span>
+              <Button
+                isPending={logout.isPending}
+                pendingLabel={t('layout.logout.pending')}
+                onPress={() => logout.mutate()}
+              >
+                {t('layout.logout.default')}
+              </Button>
+            </>
+          )}
+          <LanguageSelect />
+        </div>
       </header>
       <main ref={mainRef} className={styles.main}>
+        {logout.isError && <Alert>{errorMessage(t, logout.error.message)}</Alert>}
         <Outlet />
       </main>
     </>

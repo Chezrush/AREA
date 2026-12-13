@@ -9,7 +9,14 @@
   border-bottom: 1px solid var(--color-text-muted);
 }
 
-/* On surface, primary is too light for text (4.17:1): the brand uses the text colour. */
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+/* On surface, primary is too light for text (4.17:1): the header uses the text colour. */
 .brand {
   color: var(--color-text);
   font-size: var(--font-size-lg);
@@ -19,6 +26,14 @@
 
 .brand:hover {
   text-decoration: underline;
+}
+
+.link {
+  color: var(--color-text);
+}
+
+.email {
+  overflow-wrap: anywhere;
 }
 
 .main {
