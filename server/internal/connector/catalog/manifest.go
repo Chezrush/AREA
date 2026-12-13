@@ -47,14 +47,22 @@ type manifest struct {
 }
 
 type auth struct {
-	Type            string   `yaml:"type"`
-	AuthorizeURL    string   `yaml:"authorize_url"`
-	TokenURL        string   `yaml:"token_url"`
-	PKCE            bool     `yaml:"pkce"`
-	Scopes          []string `yaml:"scopes"`
-	ClientIDEnv     string   `yaml:"client_id_env"`
-	ClientSecretEnv string   `yaml:"client_secret_env"`
+	Type            string            `yaml:"type"`
+	AuthorizeURL    string            `yaml:"authorize_url"`
+	TokenURL        string            `yaml:"token_url"`
+	PKCE            bool              `yaml:"pkce"`
+	Scopes          []string          `yaml:"scopes"`
+	AuthorizeParams map[string]string `yaml:"authorize_params"`
+	// ClientAuth is how the token endpoint takes the client credentials: header
+	// (the default) or body.
+	ClientAuth      string `yaml:"client_auth"`
+	ClientIDEnv     string `yaml:"client_id_env"`
+	ClientSecretEnv string `yaml:"client_secret_env"`
 }
+
+// flowParams are the parameters of the authorization URL that the flow sets: a
+// manifest cannot override them.
+var flowParams = []string{"client_id", "redirect_uri", "response_type", "scope", "state", "code_challenge", "code_challenge_method"}
 
 type action struct {
 	ID          string            `yaml:"id"`
@@ -158,7 +166,7 @@ func (t text) complete() bool { return t.En != "" && t.Fr != "" }
 func (a auth) validate() error {
 	switch a.Type {
 	case "none":
-		if a.AuthorizeURL != "" || a.TokenURL != "" || a.PKCE || len(a.Scopes) > 0 || a.ClientIDEnv != "" || a.ClientSecretEnv != "" {
+		if a.AuthorizeURL != "" || a.TokenURL != "" || a.PKCE || len(a.Scopes) > 0 || len(a.AuthorizeParams) > 0 || a.ClientAuth != "" || a.ClientIDEnv != "" || a.ClientSecretEnv != "" {
 			return errors.New("type none takes no other key")
 		}
 	case "oauth2":
@@ -169,6 +177,14 @@ func (a auth) validate() error {
 		}
 		if !envPattern.MatchString(a.ClientIDEnv) || !envPattern.MatchString(a.ClientSecretEnv) {
 			return errors.New("client_id_env and client_secret_env must name environment variables")
+		}
+		if a.ClientAuth != "" && a.ClientAuth != "header" && a.ClientAuth != "body" {
+			return fmt.Errorf("client_auth %q is not header or body", a.ClientAuth)
+		}
+		for name := range a.AuthorizeParams {
+			if slices.Contains(flowParams, name) {
+				return fmt.Errorf("authorize_params: %q is set by the flow", name)
+			}
 		}
 	default:
 		return fmt.Errorf("type %q is neither oauth2 nor none", a.Type)

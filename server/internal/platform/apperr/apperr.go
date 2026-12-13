@@ -35,6 +35,9 @@ const (
 	AuthRateLimited              Code = "auth.rate_limited"
 	ConnectionNotFound           Code = "connection.not_found"
 	ConnectionNeedsReauth        Code = "connection.needs_reauth"
+	ConnectionInvalidState       Code = "connection.invalid_state"
+	ConnectionConsentRefused     Code = "connection.consent_refused"
+	ConnectionExchangeFailed     Code = "connection.exchange_failed"
 	WorkflowNotFound             Code = "workflow.not_found"
 	WorkflowUnknownComponent     Code = "workflow.unknown_component"
 	WorkflowInvalidParam         Code = "workflow.invalid_param"
@@ -53,12 +56,13 @@ const (
 
 // Codes of one invalid value, carried by the errors of a request.validation_failed.
 const (
-	AuthEmailTaken     Code = "auth.email_taken"
-	ValidationRequired Code = "validation.required"
-	ValidationFormat   Code = "validation.format"
-	ValidationTooShort Code = "validation.too_short"
-	ValidationTooLong  Code = "validation.too_long"
-	ValidationInvalid  Code = "validation.invalid"
+	AuthEmailTaken           Code = "auth.email_taken"
+	ConnectionUnknownService Code = "connection.unknown_service"
+	ValidationRequired       Code = "validation.required"
+	ValidationFormat         Code = "validation.format"
+	ValidationTooShort       Code = "validation.too_short"
+	ValidationTooLong        Code = "validation.too_long"
+	ValidationInvalid        Code = "validation.invalid"
 )
 
 type mapping struct {
@@ -83,6 +87,9 @@ var table = map[Code]mapping{
 	AuthRateLimited:              {codes.ResourceExhausted, http.StatusTooManyRequests},
 	ConnectionNotFound:           {codes.NotFound, http.StatusNotFound},
 	ConnectionNeedsReauth:        {codes.FailedPrecondition, http.StatusConflict},
+	ConnectionInvalidState:       {codes.InvalidArgument, http.StatusBadRequest},
+	ConnectionConsentRefused:     {codes.InvalidArgument, http.StatusBadRequest},
+	ConnectionExchangeFailed:     {codes.FailedPrecondition, http.StatusBadGateway},
 	WorkflowNotFound:             {codes.NotFound, http.StatusNotFound},
 	WorkflowUnknownComponent:     {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	WorkflowInvalidParam:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
@@ -98,12 +105,13 @@ var table = map[Code]mapping{
 	IdempotencyInProgress:        {codes.Aborted, http.StatusConflict},
 	WebhookInvalidSignature:      {codes.Unauthenticated, http.StatusUnauthorized},
 
-	AuthEmailTaken:     {codes.InvalidArgument, http.StatusUnprocessableEntity},
-	ValidationRequired: {codes.InvalidArgument, http.StatusUnprocessableEntity},
-	ValidationFormat:   {codes.InvalidArgument, http.StatusUnprocessableEntity},
-	ValidationTooShort: {codes.InvalidArgument, http.StatusUnprocessableEntity},
-	ValidationTooLong:  {codes.InvalidArgument, http.StatusUnprocessableEntity},
-	ValidationInvalid:  {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	AuthEmailTaken:           {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ConnectionUnknownService: {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ValidationRequired:       {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ValidationFormat:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ValidationTooShort:       {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ValidationTooLong:        {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ValidationInvalid:        {codes.InvalidArgument, http.StatusUnprocessableEntity},
 }
 
 // internalCodes are spoken between services only. The public contract does not

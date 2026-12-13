@@ -29,3 +29,34 @@ SELECT connections.id, connections.status, connections.account_id, connection_to
 FROM connections
 JOIN connection_tokens ON connection_tokens.connection_id = connections.id
 WHERE connections.user_id = sqlc.arg(user_id) AND connections.provider_id = sqlc.arg(provider_id);
+
+-- name: LockTokens :one
+-- Holds the connection until the end of the transaction, so that two refreshes never run at once:
+-- a provider that rotates the refresh token would refuse the second one.
+SELECT connections.id, connections.status, connections.account_id, connection_tokens.key_id, connection_tokens.access_token,
+    connection_tokens.refresh_token, connection_tokens.expires_at
+FROM connections
+JOIN connection_tokens ON connection_tokens.connection_id = connections.id
+WHERE connections.user_id = sqlc.arg(user_id) AND connections.provider_id = sqlc.arg(provider_id)
+FOR NO KEY UPDATE;
+
+-- name: SaveRefreshedTokens :exec
+-- A provider that does not send a new refresh token keeps the current one valid.
+UPDATE connection_tokens
+SET key_id = sqlc.arg(key_id), access_token = sqlc.arg(access_token),
+    refresh_token = COALESCE(sqlc.narg(refresh_token), refresh_token), expires_at = sqlc.narg(expires_at),
+    updated_at = sqlc.arg(now)
+WHERE connection_id = sqlc.arg(connection_id);
+
+-- name: MarkNeedsReauth :exec
+UPDATE connections
+SET status = 'needs_reauth', updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id);
+
+-- name: ListConnections :many
+-- Oldest first: identifiers are UUIDv7, ordered by creation.
+SELECT *
+FROM connections
+WHERE user_id = sqlc.arg(user_id) AND (sqlc.narg(after)::uuid IS NULL OR id > sqlc.narg(after)::uuid)
+ORDER BY id
+LIMIT sqlc.arg(page_size);
