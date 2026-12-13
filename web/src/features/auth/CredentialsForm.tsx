@@ -16,7 +16,8 @@ const credentialsSchema = z.object({
   password: z.string().min(1, 'validation.required'),
 });
 
-type Credentials = z.infer<typeof credentialsSchema>;
+/** What the user typed. */
+export type Credentials = z.infer<typeof credentialsSchema>;
 
 /** Error codes of the API, for each field and for the whole form. */
 export interface CredentialsErrors {

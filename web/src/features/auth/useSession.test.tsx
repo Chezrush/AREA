@@ -2,23 +2,17 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { Providers } from '@/app/Providers';
 import { fetchMock } from '@/test/fetchMock';
+import { ada } from '@/test/fixtures';
 import { useSession } from './useSession';
-
-const user = {
-  id: '0193c1de-0000-7000-8000-000000000001',
-  email: 'ada@example.com',
-  emailConfirmed: true,
-  createdAt: '2026-12-13T10:00:00Z',
-};
 
 const renderSession = () => renderHook(() => useSession(), { wrapper: Providers }).result;
 
 describe('useSession', () => {
   it('gives the logged-in user', async () => {
-    fetchMock.mockImplementation(async () => Response.json(user));
+    fetchMock.mockImplementation(async () => Response.json(ada));
     const session = renderSession();
 
-    await waitFor(() => expect(session.current.data).toEqual(user));
+    await waitFor(() => expect(session.current.data).toEqual(ada));
   });
 
   it('gives null for a visitor, without asking again', async () => {
