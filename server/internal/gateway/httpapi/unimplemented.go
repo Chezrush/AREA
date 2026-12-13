@@ -18,16 +18,6 @@ func (s *Server) GetAbout(ctx context.Context, _ GetAboutRequestObject) (GetAbou
 	return nil, notImplemented()
 }
 
-// Register is not implemented yet.
-func (s *Server) Register(ctx context.Context, _ RegisterRequestObject) (RegisterResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// ConfirmEmail is not implemented yet.
-func (s *Server) ConfirmEmail(ctx context.Context, _ ConfirmEmailRequestObject) (ConfirmEmailResponseObject, error) {
-	return nil, notImplemented()
-}
-
 // Login is not implemented yet.
 func (s *Server) Login(ctx context.Context, _ LoginRequestObject) (LoginResponseObject, error) {
 	return nil, notImplemented()

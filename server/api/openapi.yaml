@@ -107,9 +107,17 @@ paths:
       description: |
         The account cannot log in before it is confirmed. Field codes: `auth.email_taken`,
         `validation.required`, `validation.format`, `validation.too_short`, `validation.too_long`.
+        An address whose account was never confirmed and whose link has expired is free again.
+        `server.unavailable` when the confirmation email cannot be sent: no usable account is kept,
+        so the request can be sent again.
       security: []
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+        - name: Accept-Language
+          in: header
+          required: false
+          description: Preferred languages. The confirmation email is in French or in English (default).
+          schema: { type: string, maxLength: 512 }
       requestBody:
         required: true
         content:

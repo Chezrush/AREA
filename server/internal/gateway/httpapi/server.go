@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	sentryhttp "github.com/getsentry/sentry-go/http"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -22,14 +23,16 @@ type HealthChecker interface {
 // Server implémente StrictServerInterface, l'interface générée depuis api/openapi.yaml : une
 // opération ajoutée au contrat sans être implémentée ici empêche la compilation.
 type Server struct {
-	health HealthChecker
+	health          HealthChecker
+	identity        Identity
+	identityTimeout time.Duration
 }
 
 var _ StrictServerInterface = (*Server)(nil)
 
-// NewServer crée l'implémentation de l'API.
-func NewServer(h HealthChecker) *Server {
-	return &Server{health: h}
+// NewServer crée l'implémentation de l'API. identityTimeout bounds each call to identity.
+func NewServer(h HealthChecker, identity Identity, identityTimeout time.Duration) *Server {
+	return &Server{health: h, identity: identity, identityTimeout: identityTimeout}
 }
 
 // GetHealth implémente GET /health.

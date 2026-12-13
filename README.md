@@ -92,7 +92,20 @@ Le serveur sert une description **OpenAPI** de son API HTTP, avec une interface 
 
 Les erreurs suivent le format `application/problem+json` (RFC 9457), et chaque réponse porte un en-tête `X-Request-ID` qui permet de retrouver la requête dans les journaux ([ADR 0012](doc/adr/0012-api-http-openapi-scalar.md)).
 
-The contract describes every MVP route: accounts, service connections, catalogue, workflows and runs. Only `/api/health` is implemented today; the other routes answer `501` with the code `server.not_implemented`.
+The contract describes every MVP route: accounts, service connections, catalogue, workflows and runs. Implemented today: `/api/health`, registration (`/api/v1/auth/register`) and email confirmation (`/api/v1/auth/confirm`); the other routes answer `501` with the code `server.not_implemented`.
+
+To create an account on a running stack:
+
+```bash
+curl -i http://localhost:8080/api/v1/auth/register -H 'Content-Type: application/json' \
+  -d '{"email":"ada@example.org","password":"a long enough password"}'
+```
+
+The confirmation email arrives in Mailpit (http://localhost:8025). Its link opens a page of the web client, which does not exist yet: copy the value after `#token=` and send it.
+
+```bash
+curl -i http://localhost:8080/api/v1/auth/confirm -H 'Content-Type: application/json' -d '{"token":"<token>"}'
+```
 
 ## Documentation
 

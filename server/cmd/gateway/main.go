@@ -18,6 +18,7 @@ import (
 
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/health"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
@@ -39,6 +40,7 @@ var (
 type Config struct {
 	HTTPAddr        string        `env:"HTTP_ADDR"        envDefault:":8080"`
 	IdentityAddr    string        `env:"IDENTITY_ADDR"    envDefault:"identity:50051"`
+	IdentityTimeout time.Duration `env:"IDENTITY_TIMEOUT" envDefault:"15s"`
 	HealthTimeout   time.Duration `env:"HEALTH_TIMEOUT"   envDefault:"2s"`
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
 	LogLevel        slog.Level    `env:"LOG_LEVEL"        envDefault:"info"`
@@ -94,7 +96,7 @@ func run(cfg Config) error {
 	)
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewHandler(httpapi.NewServer(checker), logger),
+		Handler:           httpapi.NewHandler(httpapi.NewServer(checker, identityv1.NewIdentityServiceClient(identityConn), cfg.IdentityTimeout), logger),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

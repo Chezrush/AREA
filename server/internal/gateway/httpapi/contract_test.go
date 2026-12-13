@@ -70,11 +70,18 @@ func serve(t *testing.T, router routers.Router, checker httpapi.HealthChecker, m
 // serveBody is serve with a JSON request body, sent when not empty.
 func serveBody(t *testing.T, router routers.Router, checker httpapi.HealthChecker, method, path, body string) response {
 	t.Helper()
-	h := httpapi.NewHandler(httpapi.NewServer(checker), slog.New(slog.DiscardHandler))
 	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	return serveRequest(t, router, httpapi.NewServer(checker, &fakeIdentity{}, time.Second), req)
+}
+
+// serveRequest sends req to a gateway on server and checks the response against the contract.
+func serveRequest(t *testing.T, router routers.Router, server *httpapi.Server, req *http.Request) response {
+	t.Helper()
+	method, path := req.Method, req.URL.Path
+	h := httpapi.NewHandler(server, slog.New(slog.DiscardHandler))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	res := response{status: rec.Code, header: rec.Header(), body: rec.Body.Bytes()}
@@ -148,7 +155,7 @@ func TestUnknownRouteIsProblemJSON(t *testing.T) {
 }
 
 // implemented lists the operations that have a real handler, and therefore their own tests.
-var implemented = map[string]bool{"getHealth": true}
+var implemented = map[string]bool{"getHealth": true, "register": true, "confirmEmail": true}
 
 // Every other operation of the contract must answer a documented 501, not crash.
 func TestUnimplementedOperationsMatchContract(t *testing.T) {
