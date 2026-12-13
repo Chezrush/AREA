@@ -63,6 +63,16 @@ const (
 	ValidationTooShort       Code = "validation.too_short"
 	ValidationTooLong        Code = "validation.too_long"
 	ValidationInvalid        Code = "validation.invalid"
+	WorkflowNoTrigger        Code = "workflow.no_trigger"
+	WorkflowSecondTrigger    Code = "workflow.second_trigger"
+	WorkflowSecondCondition  Code = "workflow.second_condition"
+	WorkflowMerge            Code = "workflow.merge"
+	WorkflowCycle            Code = "workflow.cycle"
+	WorkflowUnreachableNode  Code = "workflow.unreachable_node"
+	WorkflowInvalidEdge      Code = "workflow.invalid_edge"
+	WorkflowInvalidReference Code = "workflow.invalid_reference"
+	WorkflowInvalidNodeID    Code = "workflow.invalid_node_id"
+	TemplateSyntax           Code = "template.syntax"
 )
 
 type mapping struct {
@@ -112,6 +122,16 @@ var table = map[Code]mapping{
 	ValidationTooShort:       {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	ValidationTooLong:        {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	ValidationInvalid:        {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	WorkflowNoTrigger:        {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	WorkflowSecondTrigger:    {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	WorkflowSecondCondition:  {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	WorkflowMerge:            {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	WorkflowCycle:            {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	WorkflowUnreachableNode:  {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	WorkflowInvalidEdge:      {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	WorkflowInvalidReference: {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	WorkflowInvalidNodeID:    {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	TemplateSyntax:           {codes.InvalidArgument, http.StatusUnprocessableEntity},
 }
 
 // internalCodes are spoken between services only. The public contract does not
