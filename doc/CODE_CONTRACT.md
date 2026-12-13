@@ -1,6 +1,6 @@
 # AREA — Code Contract
 
-- **Version**: 1.2.0 — 2026-12-12 (shared `template` package in `internal/platform`)
+- **Version**: 1.2.1 — 2026-12-13 (web styling: CSS Modules)
 - **Status**: accepted by the team (decisions logged on 2026-12-09)
 - **Source of truth**: this English file. `CODE_CONTRACT.fr.md` is a translation; if they differ, English wins.
 - **Scope**: every line of code, configuration and documentation in this repository, whoever writes it (team member or automated coding agent).
@@ -200,7 +200,7 @@ Any dependency outside this table needs a written justification in the pull requ
 ## 11. Web
 
 - React 19.2+, Vite 8, `@vitejs/plugin-react` v6, React Router 8 (library mode).
-- **Components**: React Aria Components. **Styling**: CSS Modules or Tailwind v4, *decided by the web owner and recorded here*. Design tokens are CSS variables shared with mobile.
+- **Components**: React Aria Components. **Styling**: CSS Modules (chosen by the web owner in #30). Design tokens are CSS variables shared with mobile.
 - **Builder**: a list of steps, where the condition shows two sub-lists. A read-only graph view (`@xyflow/react`) may come later.
 - **Security**:
   - strict CSP served by the web container;

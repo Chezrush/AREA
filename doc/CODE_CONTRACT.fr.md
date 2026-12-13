@@ -1,8 +1,8 @@
-> **Traduction** de `CODE_CONTRACT.md` (version 1.2.0). En cas d'écart, la version anglaise fait foi.
+> **Traduction** de `CODE_CONTRACT.md` (version 1.2.1). En cas d'écart, la version anglaise fait foi.
 
 # AREA — Contrat de code
 
-- **Version** : 1.2.0 — 2026-12-12 (paquet partagé `template` dans `internal/platform`)
+- **Version** : 1.2.1 — 2026-12-13 (styles du web : CSS Modules)
 - **Statut** : accepté par l'équipe (décisions consignées le 2026-12-09)
 - **Référence** : `CODE_CONTRACT.md` (anglais). Ce fichier en est la traduction.
 - **Portée** : chaque ligne de code, de configuration et de documentation du dépôt, quel qu'en soit l'auteur (membre de l'équipe ou agent de code automatisé).
@@ -202,7 +202,7 @@ Toute dépendance absente de ce tableau doit être justifiée par écrit dans la
 ## 11. Web
 
 - React 19.2+, Vite 8, `@vitejs/plugin-react` v6, React Router 8 (mode bibliothèque).
-- **Composants** : React Aria Components. **Styles** : CSS Modules ou Tailwind v4, *choisis par le propriétaire du web et consignés ici*. Les jetons de design sont des variables CSS partagées avec le mobile.
+- **Composants** : React Aria Components. **Styles** : CSS Modules (choisis par le propriétaire du web dans #30). Les jetons de design sont des variables CSS partagées avec le mobile.
 - **Builder** : une liste d'étapes, où la condition affiche deux sous-listes. Une vue graphique en lecture seule (`@xyflow/react`) pourra venir plus tard.
 - **Sécurité** :
   - CSP stricte servie par le conteneur web ;

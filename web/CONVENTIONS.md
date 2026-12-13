@@ -8,6 +8,7 @@ Complements `doc/CODE_CONTRACT.md` (§ 4, 7, 10, 11, 13). If they disagree, the 
 |---|---|
 | `pnpm --filter web dev` | Vite dev server (API through Traefik on the same origin) |
 | `pnpm --filter web check` | `tsc --noEmit` + Biome + Vitest |
+| `pnpm --filter web format` | applies Biome formatting and safe fixes |
 | `pnpm --filter web e2e` | Playwright + axe |
 | `pnpm --filter api-client gen` | regenerates the API client from `server/api/openapi.yaml` |
 
@@ -29,4 +30,5 @@ web/src/
 - Every interactive element is reachable and usable with the keyboard; every input has a visible label.
 - Show translated error messages from the API `code`, never the raw `detail`.
 - Every exported function, hook, component and type has a TSDoc comment; inside a body, a comment gives a non-obvious reason, never a paraphrase of the code (contract §§ 4 and 10).
-- Styling choice (CSS Modules or Tailwind v4): to be recorded here by the web owner.
+- Styling: **CSS Modules**. A component's styles sit next to it in `Component.module.css`, with `Component.module.d.css.ts` listing its classes, so a wrong class name fails to compile.
+- Colours, text sizes, spacing and radii come from the tokens in `styles/tokens.css`; never a raw colour for text, background or border. Which colour may go on which background: `doc/ui/design-system.md`, shared with mobile.

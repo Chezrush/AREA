@@ -52,7 +52,7 @@ ci-dessous dit ce que chaque service fait aujourd'hui.
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC, schéma et méthode `Validate` (§ 4.1) ; aucune autre méthode n'est implémentée |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus, le worker les traite. **Prévu** : les tâches step |
 | `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, catalogue, schéma et chiffrement des jetons, connexion OAuth 2.0 (code d'autorisation, PKCE) et rafraîchissement des jetons à l'usage ; aucun fournisseur |
-| client web | Builder et écrans de gestion | aucune | **Prévu** (pas sur `main`) |
+| client web | Builder et écrans de gestion | aucune | **Construit** : base de l'application en anglais et en français, servie sur `/` ; aucun écran n'appelle encore l'API |
 | client mobile | Liste, active, désactive et montre l'historique. Ne construit jamais de workflow | aucune | **Prévu** |
 
 Deux règles valent pour tous les services. Un service n'importe jamais le paquet d'un autre et ne lit

@@ -1,4 +1,40 @@
 # Mobile client
 
-Expo application for Android. The project is not created yet: it comes with ticket MOB-1.
-Conventions: `CONVENTIONS.md`.
+AREA's Android app, built with **Expo** (React Native, TypeScript) and **Expo Router**. It lists workflows, enables or disables them and shows what they did. It never builds workflows: the builder is web only.
+
+Conventions: [`CONVENTIONS.md`](CONVENTIONS.md). Code rules: [`doc/CODE_CONTRACT.md`](../doc/CODE_CONTRACT.md).
+
+## Prerequisites
+
+- Node and **pnpm** at the versions pinned in `.mise.toml` (`mise install` at the repository root)
+- **Java 17**, with `JAVA_HOME` set
+- **Android SDK** with an emulator: `ANDROID_HOME` set, `emulator` and `adb` on the `PATH`
+
+## Commands
+
+Dependencies are installed once from the repository root (`pnpm install`): the workspace and the lockfile are shared. The other commands run from `mobile/`:
+
+| Command | Effect |
+| --- | --- |
+| `emulator -list-avds` | Lists the available emulators |
+| `emulator -avd <name> &` | Starts an emulator |
+| `pnpm android` | Builds the app, installs it on the emulator and starts Metro |
+| `pnpm start` | Starts Metro only, when the app is already installed |
+| `pnpm check` | Everything the CI runs on the mobile client: `typecheck`, `lint`, `test` |
+| `pnpm typecheck` | Type checks with `tsc` |
+| `pnpm lint` | Lints and checks formatting with Biome |
+| `pnpm format` | Fixes formatting and safe lint findings |
+| `pnpm test` | Runs the Jest tests |
+| `npx expo-doctor` | Checks the dependencies and the Expo configuration |
+| `npx expo install <package>` | Adds a package at a version compatible with the SDK |
+
+After adding a package with native code, run `pnpm android` again to rebuild. The `android/` folder is generated: never edit or commit it; native configuration goes through `app.json`.
+
+## Layout
+
+| Path | Content |
+| --- | --- |
+| `app/` | Screens: each file is a route, `_layout.tsx` defines the navigation |
+| `src/i18n/` | `en.json`, `fr.json` and the i18next setup; every visible text goes through `t()` |
+| `app.json` | Expo configuration (name, Android id, `area://` scheme, plugins) |
+| `assets/` | Icons and splash screen |
