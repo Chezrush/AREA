@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
  */
 export function usePageTitle(page: string): void {
   const { t } = useTranslation();
-  const title = t('layout.pageTitle.format', { page });
+  const title = t('layout.pageTitle.default', { page });
 
   useEffect(() => {
     document.title = title;

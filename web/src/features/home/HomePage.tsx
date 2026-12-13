@@ -4,12 +4,12 @@ import { usePageTitle } from '@/components/usePageTitle';
 /** Home page, at `/`. */
 export function HomePage() {
   const { t } = useTranslation();
-  usePageTitle(t('home.heading.text'));
+  usePageTitle(t('home.title.default'));
 
   return (
     <>
-      <h1 tabIndex={-1}>{t('home.heading.text')}</h1>
-      <p>{t('home.intro.text')}</p>
+      <h1 tabIndex={-1}>{t('home.title.default')}</h1>
+      <p>{t('home.welcome.default')}</p>
     </>
   );
 }

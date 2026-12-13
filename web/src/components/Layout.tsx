@@ -27,9 +27,9 @@ export function Layout() {
   return (
     <>
       <header className={styles.header}>
-        <nav aria-label={t('layout.nav.label')}>
+        <nav aria-label={t('layout.nav.default')}>
           <Link to="/" className={styles.brand}>
-            {t('layout.brand.text')}
+            {t('layout.brand.default')}
           </Link>
         </nav>
         <LanguageSelect />

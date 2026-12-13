@@ -19,7 +19,7 @@ export function LanguageSelect() {
   const { t, i18n } = useTranslation();
   const options = SUPPORTED_LANGUAGES.map((language: Language) => ({
     id: language,
-    name: i18n.getFixedT(language)('layout.language.nativeName'),
+    name: i18n.getFixedT(language)('layout.languageName.default'),
   }));
 
   return (
@@ -30,7 +30,7 @@ export function LanguageSelect() {
         if (typeof language === 'string') void i18n.changeLanguage(language);
       }}
     >
-      <Label>{t('layout.language.label')}</Label>
+      <Label>{t('layout.language.default')}</Label>
       <Button className={styles.trigger}>
         <SelectValue />
         <span aria-hidden="true">▾</span>

@@ -1,17 +1,18 @@
 {
   "layout": {
-    "brand": { "text": "AREA" },
-    "pageTitle": { "format": "{{page}} · AREA" },
-    "nav": { "label": "Main navigation" },
-    "language": { "label": "Language", "nativeName": "English" }
+    "brand": { "default": "AREA" },
+    "pageTitle": { "default": "{{page}} · AREA" },
+    "nav": { "default": "Main navigation" },
+    "language": { "default": "Language" },
+    "languageName": { "default": "English" }
   },
   "home": {
-    "heading": { "text": "Home" },
-    "intro": { "text": "Automate your services: one action triggers reactions." }
+    "title": { "default": "Home" },
+    "welcome": { "default": "Welcome to AREA" }
   },
   "notFound": {
-    "heading": { "text": "Page not found" },
-    "message": { "text": "This address does not match any page." },
-    "homeLink": { "text": "Back to home" }
+    "title": { "default": "Page not found" },
+    "message": { "default": "This address does not match any page." },
+    "homeLink": { "default": "Back to home" }
   }
 }

@@ -109,7 +109,8 @@ Both clients:
 ## 5. Translations
 
 - **Same keys** on both clients, in `en.json` and `fr.json` (`web/src/i18n/`, `mobile/src/i18n/`).
-- Keys follow `screen.element.state`: `home.heading.text`, `layout.language.label`.
+- Keys follow `screen.element.state`: `home.title.default`, `layout.language.default`. The normal state
+  is always `default`; the same key has the same text on both clients.
 - Language: the saved choice, then the device or browser language, then **English**.
 - No visible text outside the translation files. On web, Biome rejects text written in JSX
   (`web/biome/no-untranslated-text.grit`). The rule is meant to run on mobile too, where `<Text>` is JSX, but this is not tested yet.
