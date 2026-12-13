@@ -17,6 +17,9 @@ import (
 // Connector is the part of the connector service that the gateway calls.
 type Connector interface {
 	GetCatalog(ctx context.Context, in *connectorv1.GetCatalogRequest, opts ...grpc.CallOption) (*connectorv1.GetCatalogResponse, error)
+	ListConnections(ctx context.Context, in *connectorv1.ListConnectionsRequest, opts ...grpc.CallOption) (*connectorv1.ListConnectionsResponse, error)
+	StartConnection(ctx context.Context, in *connectorv1.StartConnectionRequest, opts ...grpc.CallOption) (*connectorv1.StartConnectionResponse, error)
+	CompleteConnection(ctx context.Context, in *connectorv1.CompleteConnectionRequest, opts ...grpc.CallOption) (*connectorv1.CompleteConnectionResponse, error)
 }
 
 // revalidated lets a client keep the catalogue, on condition that it asks with

@@ -47,11 +47,15 @@ type Config struct {
 	IdentityTimeout  time.Duration `env:"IDENTITY_TIMEOUT"  envDefault:"15s"`
 	ConnectorAddr    string        `env:"CONNECTOR_ADDR"    envDefault:"connector:50051"`
 	ConnectorTimeout time.Duration `env:"CONNECTOR_TIMEOUT" envDefault:"5s"`
-	HealthTimeout    time.Duration `env:"HEALTH_TIMEOUT"    envDefault:"2s"`
-	ShutdownTimeout  time.Duration `env:"SHUTDOWN_TIMEOUT"  envDefault:"10s"`
-	LogLevel         slog.Level    `env:"LOG_LEVEL"         envDefault:"info"`
-	Environment      string        `env:"ENVIRONMENT"       envDefault:"development"`
-	SentryDSN        string        `env:"SENTRY_DSN"`
+	// OAuthTimeout bounds the end of an authorization, which calls the provider.
+	OAuthTimeout time.Duration `env:"OAUTH_TIMEOUT" envDefault:"20s"`
+	// ServicesPageURL is the web page that the OAuth callback redirects to.
+	ServicesPageURL string        `env:"SERVICES_PAGE_URL" envDefault:"/services"`
+	HealthTimeout   time.Duration `env:"HEALTH_TIMEOUT"    envDefault:"2s"`
+	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT"  envDefault:"10s"`
+	LogLevel        slog.Level    `env:"LOG_LEVEL"         envDefault:"info"`
+	Environment     string        `env:"ENVIRONMENT"       envDefault:"development"`
+	SentryDSN       string        `env:"SENTRY_DSN"`
 	// TokenSigningKey signs the internal tokens: Ed25519 seed in base64. It is secret.
 	TokenSigningKey string `env:"TOKEN_SIGNING_KEY"`
 }
@@ -119,7 +123,8 @@ func run(cfg Config) error {
 	)
 	api := httpapi.NewServer(checker,
 		identityv1.NewIdentityServiceClient(identityConn), cfg.IdentityTimeout,
-		connectorv1.NewConnectorServiceClient(connectorConn), cfg.ConnectorTimeout)
+		connectorv1.NewConnectorServiceClient(connectorConn), cfg.ConnectorTimeout,
+		httpapi.OAuthSettings{ServicesPage: cfg.ServicesPageURL, Timeout: cfg.OAuthTimeout, Logger: logger})
 	handler, err := httpapi.NewHandler(api, logger)
 	if err != nil {
 		return err
