@@ -144,8 +144,14 @@ tables of `identity`, `connector` and `engine` are **built**; those of `workflow
   A service refuses every method called without it, except the ones it lists as anonymous.
   (**Built**) Calls made outside a user request (polling, execution, hooks) name the user in the
   request itself: only the private network protects those.
-- Outbound calls go through one filtered HTTP client, against server-side request forgery.
-  (**Planned**)
+- Calls to third parties go through one filtered HTTP client (`platform/egress`), against
+  server-side request forgery: it dials public addresses only, checked on the resolved address at
+  connection time, ignores the proxy variables, does not follow redirects, and bounds the duration
+  of an exchange and the size of a response, headers and body. No setting lifts the check, and the
+  linter forbids the default client of the standard library; a client built by hand is left to
+  review. (**Built**: the client; no code calls a third party yet,
+  and the first will be the OAuth flow.) Telemetry and error reports are not filtered: the operator
+  sets where they go, usually on the private network. (**Built**)
 - TLS and per-IP rate limiting at the entry point. (**Planned**)
 
 ## 9. Run and observe
