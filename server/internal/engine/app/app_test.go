@@ -20,11 +20,12 @@ func TestConfigValidate(t *testing.T) {
 		cfg     Config
 		wantErr bool
 	}{
-		{name: "defaults", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5}},
-		{name: "one worker", cfg: Config{WorkerConcurrency: 1, JobMaxAttempts: 1}},
-		{name: "zero concurrency", cfg: Config{WorkerConcurrency: 0, JobMaxAttempts: 5}, wantErr: true},
-		{name: "negative concurrency", cfg: Config{WorkerConcurrency: -1, JobMaxAttempts: 5}, wantErr: true},
-		{name: "zero attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 0}, wantErr: true},
+		{name: "defaults", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute}},
+		{name: "one worker", cfg: Config{WorkerConcurrency: 1, JobMaxAttempts: 1, PollInterval: time.Second}},
+		{name: "zero concurrency", cfg: Config{WorkerConcurrency: 0, JobMaxAttempts: 5, PollInterval: time.Minute}, wantErr: true},
+		{name: "negative concurrency", cfg: Config{WorkerConcurrency: -1, JobMaxAttempts: 5, PollInterval: time.Minute}, wantErr: true},
+		{name: "zero attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 0, PollInterval: time.Minute}, wantErr: true},
+		{name: "poll interval under 1s", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: 500 * time.Millisecond}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -15,8 +15,10 @@ import (
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	"github.com/Chezrush/AREA/server/internal/engine/grpcapi"
+	"github.com/Chezrush/AREA/server/internal/engine/hooks"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
 	"github.com/Chezrush/AREA/server/internal/engine/store/storetest"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/queue"
 	"github.com/Chezrush/AREA/server/internal/platform/queue/riverq"
 )
@@ -28,7 +30,7 @@ func TestRecordEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := grpcapi.New(ingest.New(pool, q), slog.New(slog.DiscardHandler))
+	srv := grpcapi.New(ingest.New(pool, q), hooks.New(pool, clock.System{}, time.Minute), slog.New(slog.DiscardHandler))
 
 	hook := uuid.NewV7()
 	_, err = pool.Exec(ctx, `
@@ -72,6 +74,57 @@ VALUES ($1, gen_random_uuid(), 1, gen_random_uuid(), gen_random_uuid(), 'trigger
 
 	pool.Close()
 	_, err = srv.RecordEvents(ctx, &enginev1.RecordEventsRequest{HookId: hook.String(), Events: []*enginev1.Event{ev}})
+	assertError(t, err, codes.Unavailable, "engine.unavailable")
+}
+
+func TestSetHook(t *testing.T) {
+	ctx := context.Background()
+	pool := storetest.NewPool(t)
+	srv := grpcapi.New(nil, hooks.New(pool, clock.System{}, time.Minute), slog.New(slog.DiscardHandler))
+
+	params, _ := structpb.NewStruct(map[string]any{"repo": "a/b"})
+	valid := func() *enginev1.SetHookRequest {
+		return &enginev1.SetHookRequest{
+			WorkflowId: uuid.NewV7().String(), Revision: 1, UserId: uuid.NewV7().String(),
+			WorkflowVersionId: uuid.NewV7().String(), Enabled: true, TriggerNodeId: "trigger",
+			ProviderId: "github", TriggerId: "new_issue", ConnectionId: uuid.NewV7().String(), Params: params,
+		}
+	}
+
+	req := valid()
+	first, err := srv.SetHook(ctx, req)
+	if err != nil || !first.GetApplied() || first.GetHookId() == "" {
+		t.Fatalf("SetHook() = %v, %v", first, err)
+	}
+	replay, err := srv.SetHook(ctx, req)
+	if err != nil || replay.GetApplied() || replay.GetHookId() != first.GetHookId() {
+		t.Fatalf("replayed SetHook() = %v, %v", replay, err)
+	}
+
+	tests := []struct {
+		name   string
+		change func(*enginev1.SetHookRequest)
+	}{
+		{"bad workflow id", func(r *enginev1.SetHookRequest) { r.WorkflowId = "nope" }},
+		{"nil user id", func(r *enginev1.SetHookRequest) { r.UserId = "00000000-0000-0000-0000-000000000000" }},
+		{"no version id", func(r *enginev1.SetHookRequest) { r.WorkflowVersionId = "" }},
+		{"bad connection id", func(r *enginev1.SetHookRequest) { r.ConnectionId = "x" }},
+		{"revision 0", func(r *enginev1.SetHookRequest) { r.Revision = 0 }},
+		{"no trigger node", func(r *enginev1.SetHookRequest) { r.TriggerNodeId = "" }},
+		{"no provider", func(r *enginev1.SetHookRequest) { r.ProviderId = "" }},
+		{"no trigger", func(r *enginev1.SetHookRequest) { r.TriggerId = "" }},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			r := valid()
+			tt.change(r)
+			_, err := srv.SetHook(ctx, r)
+			assertError(t, err, codes.InvalidArgument, "request.invalid")
+		})
+	}
+
+	pool.Close()
+	_, err = srv.SetHook(ctx, valid())
 	assertError(t, err, codes.Unavailable, "engine.unavailable")
 }
 

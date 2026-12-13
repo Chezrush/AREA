@@ -3,14 +3,18 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	"github.com/Chezrush/AREA/server/internal/engine/grpcapi"
+	"github.com/Chezrush/AREA/server/internal/engine/hooks"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
 	"github.com/Chezrush/AREA/server/internal/platform/queue"
 	"github.com/Chezrush/AREA/server/internal/platform/queue/riverq"
@@ -19,12 +23,16 @@ import (
 
 // Config is the engine configuration, read from ENGINE_* variables.
 type Config struct {
-	WorkerConcurrency int `env:"WORKER_CONCURRENCY"   envDefault:"10"`
-	JobMaxAttempts    int `env:"JOB_MAX_ATTEMPTS"     envDefault:"5"`
+	WorkerConcurrency int           `env:"WORKER_CONCURRENCY"   envDefault:"10"`
+	JobMaxAttempts    int           `env:"JOB_MAX_ATTEMPTS"     envDefault:"5"`
+	PollInterval      time.Duration `env:"POLL_INTERVAL"        envDefault:"1m"`
 }
 
 // Validate refuses a configuration the engine cannot run with.
 func (c Config) Validate() error {
+	if c.PollInterval < time.Second {
+		return errors.New("engine: POLL_INTERVAL must be at least 1s")
+	}
 	return queue.Config{Concurrency: c.WorkerConcurrency, DefaultMaxAttempts: c.JobMaxAttempts}.Validate()
 }
 
@@ -58,7 +66,7 @@ func setupAPI(ctx context.Context, rt service.Runtime, cfg Config) (service.Proc
 		pool.Close()
 		return service.Process{}, err
 	}
-	enginev1.RegisterEngineServiceServer(rt.GRPC, grpcapi.New(ingest.New(pool, q), rt.Logger))
+	enginev1.RegisterEngineServiceServer(rt.GRPC, grpcapi.New(ingest.New(pool, q), hooks.New(pool, clock.System{}, cfg.PollInterval), rt.Logger))
 	return service.Process{Close: pool.Close}, nil
 }
 
