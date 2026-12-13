@@ -25,6 +25,7 @@ flowchart TB
     gateway -->|gRPC| workflow
     gateway -->|gRPC| api["engine api"]
     gateway -->|gRPC| connector
+    workflow -->|gRPC GetCatalog| connector
     scheduler["engine scheduler"] -->|gRPC Poll| connector
     worker["engine worker"] -->|gRPC Execute| connector
     connector -->|HTTPS| providers["Third-party APIs"]
@@ -38,7 +39,8 @@ flowchart TB
 ```
 
 The diagram shows the target. Today Traefik, `gateway`, PostgreSQL, Redis, Mailpit and every
-internal service run; apart from the gateway and `identity`, the services only answer health checks.
+internal service run, but not every call of the diagram is made yet: the table below says what each
+service does today.
 
 ## 3. Services and responsibilities
 
@@ -46,7 +48,7 @@ internal service run; apart from the gateway and `identity`, the services only a
 |---|---|---|---|
 | `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the other MVP routes answer `501` |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
-| `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health and schema; no method is implemented |
+| `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health, schema and the `Validate` method (§ 4.1); no other method is implemented |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks. **Planned**: the poll and step jobs |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE) and lazy token refresh; no provider yet |
 | web client | Builder and management screens | none | **Planned** (not on `main`) |
@@ -83,6 +85,30 @@ another service's schema. Only `connector` talks to third parties and decrypts t
 12. `engine api` serves `ListRuns` and `GetRun` to a caller signed in through the gateway: the user's runs,
     newest first, paginated by a cursor on creation time and id, and one run with its steps. Another
     user's run is `NOT_FOUND`. The gateway does not call them yet.
+
+### 4.1 Checks on a workflow graph
+
+**Built**: the `Validate` method of `workflow`. No HTTP route calls it yet: creating and updating a
+workflow are **Planned**. It reads the catalogue from `connector`, checks the graph and stores nothing.
+Each violation gives a JSON Pointer in the HTTP body, a stable code and the node in cause; at most 20
+are returned. The rules are in `server/internal/workflow/validation/`, with their tests.
+
+| Rule | Code |
+|---|---|
+| Exactly one trigger | `workflow.no_trigger`, `workflow.second_trigger` |
+| At least one reaction, with no maximum | `validation.required` |
+| Node ids are unique; `trigger` is the id of the trigger node and of no other | `workflow.invalid_node_id` (`validation.format` for a malformed id) |
+| An edge joins two known nodes; one edge per node and branch; `true` or `false` out of a condition, `next` elsewhere; none into the trigger | `workflow.invalid_edge` |
+| Branches never merge, no cycle, every node is reached from the trigger | `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node` |
+| At most one condition, so none nested; either branch may be empty | `workflow.second_condition` |
+| The component is in the catalogue: an action for the trigger, a reaction otherwise | `workflow.unknown_component` |
+| Parameters follow the schema of the component: required, declared, type, `enum`, lengths, bounds, `pattern`, and the formats `email`, `uri`, `uuid`, `date` and `date-time` | `workflow.invalid_param` |
+| A reference names a key published by a node that always runs before; the trigger takes none; the value of a condition is exactly one reference | `workflow.invalid_reference`, `template.syntax` |
+| `exists` takes no value to compare to, the other operators need one | `validation.required`, `validation.invalid` |
+| No null character: PostgreSQL stores none | `validation.invalid` |
+
+A string that holds a reference is only known at run time: its `enum`, lengths, `pattern` and format are
+not checked on save. A numeric or boolean parameter takes no reference, since a reference gives text.
 
 ## 5. Life of a run (Planned)
 
@@ -194,7 +220,9 @@ export is off unless it is configured ([ADR 0013](../adr/0013-observabilite-otel
 - **Graph storage**: the schema stores each graph as `jsonb` in an immutable version. ADR 0003 still
   proposes `nodes` and `edges` tables, and contract § 9 allows `jsonb` only for node configuration
   and step outputs: both texts must be aligned, or the schema changed.
-- **Empty condition branch**: proposed as allowed (ADR 0003).
+- **Empty condition branch**: allowed by the checks on save, both branches included; ADR 0003, which
+  proposes it, is still to be accepted.
+- **`gt` and `lt` on a value that is not a number** (ADR 0003): nothing checks them on save.
 - **Missing value at run time**: fail the step, or substitute an empty string (ADR 0003).
 - **End state of a review that gets no answer** (ADR 0003).
 - **Key management for the final product**: the key comes from the environment for the MVP; a

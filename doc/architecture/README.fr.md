@@ -26,6 +26,7 @@ flowchart TB
     gateway -->|gRPC| workflow
     gateway -->|gRPC| api["engine api"]
     gateway -->|gRPC| connector
+    workflow -->|gRPC GetCatalog| connector
     scheduler["engine scheduler"] -->|gRPC Poll| connector
     worker["engine worker"] -->|gRPC Execute| connector
     connector -->|HTTPS| providers["API tierces"]
@@ -39,8 +40,8 @@ flowchart TB
 ```
 
 Le schéma montre la cible. Aujourd'hui, Traefik, `gateway`, PostgreSQL, Redis, Mailpit et tous les
-services internes tournent ; hormis la gateway et `identity`, les services ne répondent qu'aux contrôles
-de santé.
+services internes tournent, mais tous les appels du schéma ne sont pas encore faits : le tableau
+ci-dessous dit ce que chaque service fait aujourd'hui.
 
 ## 3. Services et responsabilités
 
@@ -48,7 +49,7 @@ de santé.
 |---|---|---|---|
 | `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), vérification de la session sur chaque route qui en demande une, jeton interne signé ; les autres routes du MVP répondent `501` |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
-| `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC et schéma ; aucune méthode n'est implémentée |
+| `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC, schéma et méthode `Validate` (§ 4.1) ; aucune autre méthode n'est implémentée |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus. **Prévu** : les tâches poll et step |
 | `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, catalogue, schéma et chiffrement des jetons, connexion OAuth 2.0 (code d'autorisation, PKCE) et rafraîchissement des jetons à l'usage ; aucun fournisseur |
 | client web | Builder et écrans de gestion | aucune | **Prévu** (pas sur `main`) |
@@ -87,6 +88,32 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
     l'utilisateur, du plus récent au plus ancien, paginés par un curseur sur la date de création et l'id,
     et un run avec ses étapes. Le run d'un autre utilisateur répond `NOT_FOUND`. La gateway ne les
     appelle pas encore.
+
+### 4.1 Contrôles sur le graphe d'un workflow
+
+**Construit** : la méthode `Validate` de `workflow`. Aucune route HTTP ne l'appelle encore : la création
+et la modification d'un workflow sont **prévues**. Elle lit le catalogue chez `connector`, contrôle le
+graphe et n'enregistre rien. Chaque violation donne un pointeur JSON dans le corps HTTP, un code stable
+et le nœud en cause ; 20 au plus sont renvoyées. Les règles sont dans
+`server/internal/workflow/validation/`, avec leurs tests.
+
+| Règle | Code |
+|---|---|
+| Exactement un déclencheur | `workflow.no_trigger`, `workflow.second_trigger` |
+| Au moins une réaction, sans maximum | `validation.required` |
+| Identifiants de nœud uniques ; `trigger` est celui du déclencheur et d'aucun autre nœud | `workflow.invalid_node_id` (`validation.format` pour un identifiant mal formé) |
+| Une arête relie deux nœuds connus ; une arête par nœud et par branche ; `true` ou `false` en sortie de condition, `next` ailleurs ; aucune vers le déclencheur | `workflow.invalid_edge` |
+| Les branches ne se rejoignent jamais, pas de cycle, chaque nœud est atteint depuis le déclencheur | `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node` |
+| Au plus une condition, donc aucune imbriquée ; chaque branche peut être vide | `workflow.second_condition` |
+| Le composant est au catalogue : une action pour le déclencheur, une réaction sinon | `workflow.unknown_component` |
+| Les paramètres suivent le schéma du composant : obligatoires, déclarés, type, `enum`, longueurs, bornes, `pattern`, et les formats `email`, `uri`, `uuid`, `date` et `date-time` | `workflow.invalid_param` |
+| Une référence nomme une clé publiée par un nœud qui s'exécute toujours avant ; le déclencheur n'en prend aucune ; la valeur d'une condition est exactement une référence | `workflow.invalid_reference`, `template.syntax` |
+| `exists` ne prend pas de valeur à comparer, les autres opérateurs en exigent une | `validation.required`, `validation.invalid` |
+| Aucun caractère nul : PostgreSQL n'en stocke pas | `validation.invalid` |
+
+Une chaîne qui contient une référence n'est connue qu'à l'exécution : son `enum`, ses longueurs, son
+`pattern` et son format ne sont pas contrôlés à l'enregistrement. Un paramètre numérique ou booléen ne
+prend pas de référence, car une référence donne du texte.
 
 ## 5. La vie d'un run (Prévu)
 
@@ -204,7 +231,9 @@ avec OpenTelemetry. L'export est désactivé sans configuration
   L'ADR 0003 propose toujours des tables `nodes` et `edges`, et le § 9 du contrat de code n'autorise
   `jsonb` que pour la configuration des nœuds et les sorties d'étapes : il faut aligner ces deux
   textes, ou changer le schéma.
-- **Branche de condition vide** : proposée comme autorisée (ADR 0003).
+- **Branche de condition vide** : autorisée par les contrôles à l'enregistrement, les deux branches
+  comprises ; l'ADR 0003, qui la propose, reste à accepter.
+- **`gt` et `lt` sur une valeur non numérique** (ADR 0003) : rien ne les contrôle à l'enregistrement.
 - **Valeur manquante à l'exécution** : faire échouer l'étape, ou substituer une chaîne vide (ADR 0003).
 - **État final d'une revue sans réponse** (ADR 0003).
 - **Gestion des clés pour le produit final** : la clé vient de l'environnement au MVP ; un service de
