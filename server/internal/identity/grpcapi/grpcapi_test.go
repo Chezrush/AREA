@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,9 +22,11 @@ import (
 )
 
 type accounts struct {
-	got  app.Registration
-	user app.User
-	err  error
+	got     app.Registration
+	given   []string // the values of the last session call
+	user    app.User
+	session app.Session
+	err     error
 }
 
 func (a *accounts) Register(_ context.Context, r app.Registration) (app.User, error) {
@@ -32,6 +35,21 @@ func (a *accounts) Register(_ context.Context, r app.Registration) (app.User, er
 }
 
 func (a *accounts) ConfirmEmail(context.Context, string) error { return a.err }
+
+func (a *accounts) Login(_ context.Context, email, password string) (app.Session, error) {
+	a.given = []string{email, password}
+	return a.session, a.err
+}
+
+func (a *accounts) ValidateSession(_ context.Context, token string) (app.Session, error) {
+	a.given = []string{token}
+	return a.session, a.err
+}
+
+func (a *accounts) Logout(_ context.Context, token string) error {
+	a.given = []string{token}
+	return a.err
+}
 
 func TestRegisterMapsTheRequestAndTheUser(t *testing.T) {
 	created := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
@@ -85,5 +103,37 @@ func TestErrorsCarryTheirReason(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "database is gone") {
 		t.Fatalf("the cause is not logged: %s", logs)
+	}
+}
+
+func TestSessionMethodsMapTheirValues(t *testing.T) {
+	expires := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	fake := &accounts{session: app.Session{
+		User: app.User{ID: uuid.NewV7(), Email: "ada@example.org", Confirmed: true}, Token: "secret", ExpiresAt: expires,
+	}}
+	server := grpcapi.New(fake, slog.New(slog.DiscardHandler))
+
+	login, err := server.Login(t.Context(), &identityv1.LoginRequest{Email: "ada@example.org", Password: "pw"})
+	if err != nil || login.GetSessionToken() != "secret" || !login.GetExpiresAt().AsTime().Equal(expires) ||
+		login.GetUser().GetId() != fake.session.User.ID.String() || !login.GetUser().GetEmailConfirmed() {
+		t.Fatalf("Login() = %v, %v", login, err)
+	}
+	if !slices.Equal(fake.given, []string{"ada@example.org", "pw"}) {
+		t.Fatalf("app received %d values", len(fake.given))
+	}
+
+	valid, err := server.ValidateSession(t.Context(), &identityv1.ValidateSessionRequest{SessionToken: "one"})
+	if err != nil || valid.GetUser().GetEmail() != "ada@example.org" || !valid.GetExpiresAt().AsTime().Equal(expires) || !slices.Equal(fake.given, []string{"one"}) {
+		t.Fatalf("ValidateSession() = %v, %v", valid, err)
+	}
+
+	if _, err := server.Logout(t.Context(), &identityv1.LogoutRequest{SessionToken: "two"}); err != nil || !slices.Equal(fake.given, []string{"two"}) {
+		t.Fatalf("Logout(): %v", err)
+	}
+
+	fake.err = apperr.New(apperr.AuthEmailNotConfirmed, "not confirmed")
+	_, err = server.Login(t.Context(), &identityv1.LoginRequest{})
+	if status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("Login() code = %v", status.Code(err))
 	}
 }

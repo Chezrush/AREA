@@ -25,6 +25,8 @@ type Config struct {
 	// ConfirmationURL is the client page that receives the token of the email.
 	ConfirmationURL string        `env:"CONFIRMATION_URL" envDefault:"http://localhost:8080/confirm-email"`
 	ConfirmationTTL time.Duration `env:"CONFIRMATION_TTL" envDefault:"24h"`
+	// SessionTTL is how long a session lasts. Using it does not extend it.
+	SessionTTL time.Duration `env:"SESSION_TTL" envDefault:"168h"`
 }
 
 // Validate refuses a configuration that registration cannot work with.
@@ -38,6 +40,9 @@ func (c Config) Validate() error {
 	}
 	if c.HashConcurrency <= 0 {
 		errs = append(errs, errors.New("IDENTITY_HASH_CONCURRENCY must be positive"))
+	}
+	if c.SessionTTL <= 0 {
+		errs = append(errs, errors.New("IDENTITY_SESSION_TTL must be positive"))
 	}
 	if c.ConfirmationTTL < minConfirmationTTL {
 		errs = append(errs, fmt.Errorf("IDENTITY_CONFIRMATION_TTL must be at least %s", minConfirmationTTL))

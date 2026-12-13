@@ -114,6 +114,48 @@ func (s *Store) ConfirmEmail(ctx context.Context, tokenHash []byte, now time.Tim
 	return nil
 }
 
+// CreateSession stores a session.
+func (s *Store) CreateSession(ctx context.Context, session app.NewSession) error {
+	err := s.queries.CreateSession(ctx, db.CreateSessionParams{
+		ID:        id(session.ID),
+		UserID:    id(session.UserID),
+		TokenHash: session.TokenHash,
+		ExpiresAt: timestamp(session.ExpiresAt),
+	})
+	if err != nil {
+		return fmt.Errorf("create session: %w", err)
+	}
+	return nil
+}
+
+// Session returns the live session of a token hash, without its token.
+func (s *Store) Session(ctx context.Context, tokenHash []byte, now time.Time) (app.Session, error) {
+	row, err := s.queries.GetSessionUser(ctx, db.GetSessionUserParams{TokenHash: tokenHash, Now: timestamp(now)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.Session{}, app.ErrNotFound
+	}
+	if err != nil {
+		return app.Session{}, fmt.Errorf("read session: %w", err)
+	}
+	return app.Session{
+		User: user(db.User{
+			ID:               row.ID,
+			Email:            row.Email,
+			EmailConfirmedAt: row.EmailConfirmedAt,
+			CreatedAt:        row.CreatedAt,
+		}),
+		ExpiresAt: row.ExpiresAt.Time.UTC(),
+	}, nil
+}
+
+// DeleteSession removes the session of a token hash, if there is one.
+func (s *Store) DeleteSession(ctx context.Context, tokenHash []byte) error {
+	if _, err := s.queries.DeleteSession(ctx, tokenHash); err != nil {
+		return fmt.Errorf("delete session: %w", err)
+	}
+	return nil
+}
+
 func id(u uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: u, Valid: true} }
 
 func timestamp(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }

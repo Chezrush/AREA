@@ -16,6 +16,31 @@ const (
 	maxPasswordLength = 128
 )
 
+// checkLogin returns one entry per value that no account can have. The password
+// has no minimum here: a short one is only wrong.
+func checkLogin(email, password string) []apperr.Field {
+	var fields []apperr.Field
+	add := func(pointer string, code apperr.Code, message string) {
+		fields = append(fields, apperr.Field{Pointer: pointer, Code: code, Message: message})
+	}
+	switch {
+	case email == "":
+		add("/email", apperr.ValidationRequired, "The email is required.")
+	case utf8.RuneCountInString(email) > maxEmailLength:
+		add("/email", apperr.ValidationTooLong, "The email has more than 254 characters.")
+	// PostgreSQL refuses a NUL byte in a text value.
+	case strings.ContainsRune(email, 0):
+		add("/email", apperr.ValidationFormat, "The email is not an email address.")
+	}
+	switch {
+	case password == "":
+		add("/password", apperr.ValidationRequired, "The password is required.")
+	case utf8.RuneCountInString(password) > maxPasswordLength:
+		add("/password", apperr.ValidationTooLong, "The password has more than 128 characters.")
+	}
+	return fields
+}
+
 // checkRegistration returns one entry per invalid value.
 func checkRegistration(email, password string) []apperr.Field {
 	var fields []apperr.Field
