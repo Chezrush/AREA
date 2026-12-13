@@ -35,3 +35,19 @@ RETURNING id;
 
 -- name: GetHookIDByWorkflow :one
 SELECT id FROM hooks WHERE workflow_id = $1;
+
+-- name: ClaimDueHooks :many
+-- SKIP LOCKED lets several schedulers share the due hooks without waiting on
+-- each other or taking the same one.
+WITH due AS (
+    SELECT id FROM hooks
+    WHERE enabled AND next_poll_at <= sqlc.arg(now)::timestamptz
+    ORDER BY next_poll_at
+    LIMIT sqlc.arg(batch)::int
+    FOR UPDATE SKIP LOCKED
+)
+UPDATE hooks AS h
+SET next_poll_at = sqlc.arg(now)::timestamptz + h.poll_interval
+FROM due
+WHERE h.id = due.id
+RETURNING h.id;

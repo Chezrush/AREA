@@ -11,6 +11,48 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const claimDueHooks = `-- name: ClaimDueHooks :many
+WITH due AS (
+    SELECT id FROM hooks
+    WHERE enabled AND next_poll_at <= $1::timestamptz
+    ORDER BY next_poll_at
+    LIMIT $2::int
+    FOR UPDATE SKIP LOCKED
+)
+UPDATE hooks AS h
+SET next_poll_at = $1::timestamptz + h.poll_interval
+FROM due
+WHERE h.id = due.id
+RETURNING h.id
+`
+
+type ClaimDueHooksParams struct {
+	Now   pgtype.Timestamptz
+	Batch int32
+}
+
+// SKIP LOCKED lets several schedulers share the due hooks without waiting on
+// each other or taking the same one.
+func (q *Queries) ClaimDueHooks(ctx context.Context, arg ClaimDueHooksParams) ([]pgtype.UUID, error) {
+	rows, err := q.db.Query(ctx, claimDueHooks, arg.Now, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []pgtype.UUID
+	for rows.Next() {
+		var id pgtype.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getHookIDByWorkflow = `-- name: GetHookIDByWorkflow :one
 SELECT id FROM hooks WHERE workflow_id = $1
 `

@@ -10,6 +10,7 @@ import (
 
 	"google.golang.org/grpc"
 
+	"github.com/Chezrush/AREA/server/internal/engine/store/storetest"
 	"github.com/Chezrush/AREA/server/internal/platform/pgtest"
 	"github.com/Chezrush/AREA/server/internal/platform/service"
 )
@@ -20,12 +21,15 @@ func TestConfigValidate(t *testing.T) {
 		cfg     Config
 		wantErr bool
 	}{
-		{name: "defaults", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute}},
-		{name: "one worker", cfg: Config{WorkerConcurrency: 1, JobMaxAttempts: 1, PollInterval: time.Second}},
-		{name: "zero concurrency", cfg: Config{WorkerConcurrency: 0, JobMaxAttempts: 5, PollInterval: time.Minute}, wantErr: true},
-		{name: "negative concurrency", cfg: Config{WorkerConcurrency: -1, JobMaxAttempts: 5, PollInterval: time.Minute}, wantErr: true},
-		{name: "zero attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 0, PollInterval: time.Minute}, wantErr: true},
-		{name: "poll interval under 1s", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: 500 * time.Millisecond}, wantErr: true},
+		{name: "defaults", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100}},
+		{name: "one worker", cfg: Config{WorkerConcurrency: 1, JobMaxAttempts: 1, PollInterval: time.Second, SchedulerTick: 100 * time.Millisecond, SchedulerBatch: 1}},
+		{name: "zero concurrency", cfg: Config{WorkerConcurrency: 0, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100}, wantErr: true},
+		{name: "negative concurrency", cfg: Config{WorkerConcurrency: -1, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100}, wantErr: true},
+		{name: "zero attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 0, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100}, wantErr: true},
+		{name: "tick under 100ms", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 10 * time.Millisecond, SchedulerBatch: 100}, wantErr: true},
+		{name: "zero batch", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 0}, wantErr: true},
+		{name: "batch too large", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 10001}, wantErr: true},
+		{name: "poll interval under 1s", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: 500 * time.Millisecond, SchedulerTick: 5 * time.Second, SchedulerBatch: 100}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -80,10 +84,39 @@ func TestSetupWorkerLogsConcurrencyAndStops(t *testing.T) {
 	}
 }
 
-func TestSetupSchedulerHasNoProcessYet(t *testing.T) {
-	proc, err := Setup(context.Background(), service.Runtime{Mode: "scheduler", EnvPrefix: "TEST_", Logger: slog.Default()})
-	if err != nil || proc.Run != nil {
-		t.Fatalf("Setup() = %+v, %v", proc, err)
+func TestSetupSchedulerRunsUntilCancelled(t *testing.T) {
+	url := storetest.NewPool(t).Config().ConnString()
+	var logs bytes.Buffer
+	rt := service.Runtime{Mode: "scheduler", EnvPrefix: "TEST_", DatabaseURL: url, Logger: slog.New(slog.NewTextHandler(&logs, nil))}
+
+	proc, err := Setup(context.Background(), rt)
+	if err != nil {
+		t.Fatalf("Setup() = %v", err)
+	}
+	defer proc.Close()
+	if !strings.Contains(logs.String(), "batch=100") {
+		t.Fatalf("startup log %q does not show the batch", logs.String())
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- proc.Run(ctx) }()
+	time.Sleep(100 * time.Millisecond)
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run() = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run() did not return once cancelled")
+	}
+	if strings.Contains(logs.String(), "tick failed") {
+		t.Fatalf("a tick failed: %s", logs.String())
+	}
+
+	if _, err := Setup(context.Background(), service.Runtime{Mode: "scheduler", EnvPrefix: "TEST_", Logger: slog.Default()}); err == nil {
+		t.Fatal("Setup() without DATABASE_URL = nil, want an error")
 	}
 }
 
