@@ -1,0 +1,317 @@
+syntax = "proto3";
+
+package area.workflow.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+// WorkflowService owns the workflows and their immutable versions, and checks a
+// graph before it is saved.
+//
+// Callers: gateway, engine (GetVersion only). Every method but GetVersion reads
+// the user from the signed internal token issued by gateway, never from the
+// request. engine reads versions in the background, without a token: GetVersion
+// takes user_id, asserted by the caller as in ConnectorService, and is the only
+// method that workflow lists as anonymous.
+//
+// workflow owns the desired state of each hook and sends it to engine with
+// EngineService.SetHook: after its own transaction committed, or before Delete
+// removes anything. When SetHook fails, the call fails with UNAVAILABLE and what
+// was already saved stays saved.
+//
+// Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
+// the stable code of the HTTP API and whose domain is "area.workflow".
+//
+//	gRPC code            reason
+//	INVALID_ARGUMENT     request.validation_failed, request.invalid
+//	UNAUTHENTICATED      auth.unauthenticated
+//	NOT_FOUND            workflow.not_found (also another user's workflow or version)
+//	FAILED_PRECONDITION  idempotency.key_reused
+//	ABORTED              idempotency.in_progress
+//	UNAVAILABLE          server.unavailable
+//	INTERNAL             server.internal
+//
+// request.validation_failed carries a google.rpc.BadRequest, as in
+// IdentityService, and a GraphViolations detail with the same entries in the
+// same order, which also names the node of each.
+service WorkflowService {
+  // Create checks the graph and saves a new workflow as version 1. A refused
+  // graph is not stored.
+  //
+  // With an idempotency key, repeating the call creates nothing and returns the
+  // first result. A key belongs to the user and is kept at least 24 hours. When
+  // SetHook fails, the call fails but the workflow stays saved: repeating it
+  // with the same key creates nothing and sends the hook again.
+  //
+  // Errors: INVALID_ARGUMENT (request.validation_failed),
+  // FAILED_PRECONDITION (same key, other request), ABORTED (first call with
+  // this key still running), UNAVAILABLE.
+  rpc Create(CreateRequest) returns (CreateResponse);
+
+  // Update checks the graph, then saves the name and the graph as the next
+  // version. Earlier versions are unchanged, so a run already created keeps its
+  // own.
+  //
+  // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+  rpc Update(UpdateRequest) returns (UpdateResponse);
+
+  // Get returns a workflow with the graph of its current version.
+  //
+  // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+  rpc Get(GetRequest) returns (GetResponse);
+
+  // GetVersion returns one immutable version by its identifier: the same
+  // identifier gives the same graph, whatever happened to the workflow since,
+  // until the workflow is deleted. gateway calls it too, for the version number
+  // and the node kinds that the HTTP API shows on a run.
+  //
+  // Errors: NOT_FOUND (unknown, deleted or another user's: retrying cannot
+  // succeed), INVALID_ARGUMENT, UNAVAILABLE.
+  rpc GetVersion(GetVersionRequest) returns (GetVersionResponse);
+
+  // List returns the caller's workflows, newest first, cursor-paginated.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
+  // UNAVAILABLE.
+  rpc List(ListRequest) returns (ListResponse);
+
+  // SetEnabled enables or disables a workflow without creating a version.
+  // Repeating the call is safe and sends the hook to engine again, which
+  // repairs a call that failed.
+  //
+  // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+  rpc SetEnabled(SetEnabledRequest) returns (SetEnabledResponse);
+
+  // Delete disables a workflow and its hook, then removes it with all its
+  // versions. A failed call deletes nothing but may leave the workflow disabled:
+  // repeating it completes the deletion. A concurrent change never enables the
+  // hook again. Afterwards GetVersion answers NOT_FOUND, also for the runs that
+  // engine keeps.
+  //
+  // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+  rpc Delete(DeleteRequest) returns (DeleteResponse);
+
+  // Validate runs the checks of Create on a graph and stores nothing. An
+  // invalid graph is a successful call that returns violations. The HTTP API
+  // has no route for it.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: no graph), UNAVAILABLE (the
+  // catalogue cannot be read).
+  rpc Validate(ValidateRequest) returns (ValidateResponse);
+}
+
+// NodeKind is what a node does.
+enum NodeKind {
+  NODE_KIND_UNSPECIFIED = 0;
+  NODE_KIND_TRIGGER = 1;
+  NODE_KIND_REACTION = 2;
+  NODE_KIND_CONDITION = 3;
+}
+
+// Operator is how a condition compares a value. The list is closed: nothing the
+// user writes is evaluated.
+enum Operator {
+  OPERATOR_UNSPECIFIED = 0;
+  OPERATOR_EQUALS = 1;
+  OPERATOR_CONTAINS = 2;
+  OPERATOR_GT = 3;
+  OPERATOR_LT = 4;
+  OPERATOR_EXISTS = 5;
+}
+
+// Branch is which way an edge leaves its node.
+enum Branch {
+  BRANCH_UNSPECIFIED = 0;
+  // Leaves any node but a condition.
+  BRANCH_NEXT = 1;
+  // Leaves a condition that holds.
+  BRANCH_TRUE = 2;
+  // Leaves a condition that does not hold.
+  BRANCH_FALSE = 3;
+}
+
+// Condition is the test of a condition node.
+message Condition {
+  // Exactly one reference, looked up and not rendered: when it has no value,
+  // OPERATOR_EXISTS is false and the other operators fail the step with
+  // template.missing_value.
+  string value = 1;
+  Operator operator = 2;
+  // Literal, unset with OPERATOR_EXISTS. An empty string is a value.
+  optional string compare_to = 3;
+}
+
+// Node is the trigger, a reaction or the condition of a graph.
+message Node {
+  // Chosen by the client, unique in the graph, ^[a-z0-9_]{1,32}$. "trigger" is
+  // the id of the trigger node and of no other; another node "2" is referenced
+  // as {{ node_2.<key> }}.
+  string id = 1;
+  NodeKind kind = 2;
+  // serviceId in the HTTP API. Empty on a condition node.
+  string provider_id = 3;
+  // Action or reaction of the provider, as in the catalogue: the trigger_id or
+  // reaction_id of ConnectorService. Empty on a condition node.
+  string component_id = 4;
+  // Values of the component parameters. Strings of a reaction may hold references
+  // to earlier nodes; the trigger has none. Unset on a condition node.
+  google.protobuf.Struct params = 5;
+  // Set only on a condition node.
+  Condition condition = 6;
+}
+
+// Edge links a node to the one that follows it.
+message Edge {
+  string from = 1;
+  string to = 2;
+  Branch branch = 3;
+}
+
+// Graph is one trigger followed by a linear chain, with at most one condition.
+// The two branches of a condition end the workflow without merging; an empty
+// branch has no edge. There is no maximum number of reactions.
+message Graph {
+  repeated Node nodes = 1;
+  repeated Edge edges = 2;
+}
+
+// Workflow is a workflow at its current version.
+message Workflow {
+  // UUIDv7, like every identifier of this service.
+  string id = 1;
+  string name = 2;
+  bool enabled = 3;
+  // Number of the current version, from 1, raised by each Update.
+  int32 version = 4;
+  // Identifier of the current version, for GetVersion.
+  string version_id = 5;
+  Graph graph = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp updated_at = 8;
+}
+
+// WorkflowVersion is one saved graph, never modified.
+message WorkflowVersion {
+  string id = 1;
+  string workflow_id = 2;
+  // Number within the workflow, from 1.
+  int32 version = 3;
+  // The graph exactly as saved.
+  Graph graph = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+// Violation is one broken rule.
+message Violation {
+  // JSON Pointer to the invalid value in the HTTP body:
+  // "/graph/nodes/2/params/title".
+  string field = 1;
+  // Stable code: a field code of createWorkflow in the HTTP API
+  // ("workflow.second_condition", "template.syntax") or a validation.* code.
+  string code = 2;
+  // English text for developers.
+  string message = 3;
+  // nodeId of the HTTP error: the node in cause, empty when the rule names none.
+  string node_id = 4;
+}
+
+// GraphViolations is the status detail of a refused Create or Update.
+message GraphViolations {
+  repeated Violation violations = 1;
+}
+
+// CreateRequest describes the workflow to save.
+message CreateRequest {
+  // 1 to 100 characters.
+  string name = 1;
+  Graph graph = 2;
+  // Optional: the Idempotency-Key of the HTTP request.
+  string idempotency_key = 3;
+}
+
+// CreateResponse is the workflow saved.
+message CreateResponse {
+  Workflow workflow = 1;
+}
+
+// UpdateRequest replaces the name and the graph of a workflow.
+message UpdateRequest {
+  string workflow_id = 1;
+  // 1 to 100 characters.
+  string name = 2;
+  Graph graph = 3;
+}
+
+// UpdateResponse is the workflow at its new version.
+message UpdateResponse {
+  Workflow workflow = 1;
+}
+
+// GetRequest names one workflow.
+message GetRequest {
+  string workflow_id = 1;
+}
+
+// GetResponse is the workflow.
+message GetResponse {
+  Workflow workflow = 1;
+}
+
+// GetVersionRequest names one version of a workflow of one user.
+message GetVersionRequest {
+  // Owner of the workflow, for example the user of the run.
+  string user_id = 1;
+  string version_id = 2;
+}
+
+// GetVersionResponse is the version.
+message GetVersionResponse {
+  WorkflowVersion version = 1;
+}
+
+// ListRequest paginates the caller's workflows.
+message ListRequest {
+  // Default 20, maximum 100.
+  int32 limit = 1;
+  // Opaque cursor from a previous response; empty for the first page.
+  string cursor = 2;
+}
+
+// ListResponse is one page of workflows.
+message ListResponse {
+  // At most limit, and fewer when needed to stay below gRPC's default message
+  // limit.
+  repeated Workflow workflows = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+}
+
+// SetEnabledRequest is the wanted state of a workflow.
+message SetEnabledRequest {
+  string workflow_id = 1;
+  bool enabled = 2;
+}
+
+// SetEnabledResponse is the workflow with its new state.
+message SetEnabledResponse {
+  Workflow workflow = 1;
+}
+
+// DeleteRequest names the workflow to delete.
+message DeleteRequest {
+  string workflow_id = 1;
+}
+
+// DeleteResponse is empty.
+message DeleteResponse {}
+
+// ValidateRequest carries the graph to check.
+message ValidateRequest {
+  Graph graph = 1;
+}
+
+// ValidateResponse lists the broken rules.
+message ValidateResponse {
+  // Empty when the graph is valid.
+  repeated Violation violations = 1;
+}
