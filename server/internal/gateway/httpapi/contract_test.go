@@ -155,7 +155,10 @@ func TestUnknownRouteIsProblemJSON(t *testing.T) {
 }
 
 // implemented lists the operations that have a real handler, and therefore their own tests.
-var implemented = map[string]bool{"getHealth": true, "register": true, "confirmEmail": true}
+var implemented = map[string]bool{
+	"getHealth": true, "register": true, "confirmEmail": true,
+	"login": true, "logout": true, "getMe": true,
+}
 
 // Every other operation of the contract must answer a documented 501, not crash.
 func TestUnimplementedOperationsMatchContract(t *testing.T) {

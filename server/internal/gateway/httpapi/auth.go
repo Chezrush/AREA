@@ -19,6 +19,9 @@ import (
 type Identity interface {
 	Register(ctx context.Context, in *identityv1.RegisterRequest, opts ...grpc.CallOption) (*identityv1.RegisterResponse, error)
 	ConfirmEmail(ctx context.Context, in *identityv1.ConfirmEmailRequest, opts ...grpc.CallOption) (*identityv1.ConfirmEmailResponse, error)
+	Login(ctx context.Context, in *identityv1.LoginRequest, opts ...grpc.CallOption) (*identityv1.LoginResponse, error)
+	ValidateSession(ctx context.Context, in *identityv1.ValidateSessionRequest, opts ...grpc.CallOption) (*identityv1.ValidateSessionResponse, error)
+	Logout(ctx context.Context, in *identityv1.LogoutRequest, opts ...grpc.CallOption) (*identityv1.LogoutResponse, error)
 }
 
 // The languages of the emails. The first one is the default.
