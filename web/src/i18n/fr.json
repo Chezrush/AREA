@@ -1,0 +1,18 @@
+{
+  "layout": {
+    "brand": { "default": "AREA" },
+    "pageTitle": { "default": "{{page}} · AREA" },
+    "nav": { "default": "Navigation principale" },
+    "language": { "default": "Langue" },
+    "languageName": { "default": "Français" }
+  },
+  "home": {
+    "title": { "default": "Accueil" },
+    "welcome": { "default": "Bienvenue sur AREA" }
+  },
+  "notFound": {
+    "title": { "default": "Page introuvable" },
+    "message": { "default": "Cette adresse ne correspond à aucune page." },
+    "homeLink": { "default": "Retour à l'accueil" }
+  }
+}

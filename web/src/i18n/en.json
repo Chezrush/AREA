@@ -1,0 +1,18 @@
+{
+  "layout": {
+    "brand": { "default": "AREA" },
+    "pageTitle": { "default": "{{page}} · AREA" },
+    "nav": { "default": "Main navigation" },
+    "language": { "default": "Language" },
+    "languageName": { "default": "English" }
+  },
+  "home": {
+    "title": { "default": "Home" },
+    "welcome": { "default": "Welcome to AREA" }
+  },
+  "notFound": {
+    "title": { "default": "Page not found" },
+    "message": { "default": "This address does not match any page." },
+    "homeLink": { "default": "Back to home" }
+  }
+}
