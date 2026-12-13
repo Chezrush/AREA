@@ -51,7 +51,7 @@ service does today.
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health, schema and the `Validate` method (§ 4.1); no other method is implemented |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks. **Planned**: the poll and step jobs |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE) and lazy token refresh; no provider yet |
-| web client | Builder and management screens | none | **Planned** (not on `main`) |
+| web client | Builder and management screens | none | **Built**: application shell in English and French, served on `/`; no screen calls the API yet |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Planned** |
 
 Two rules hold for all services. A service never imports another service's package and never reads
