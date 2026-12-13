@@ -84,7 +84,7 @@ entry below says where it is built.
 
 | Component | Props | Behaviour | Web | Mobile |
 |---|---|---|---|---|
-| `Layout` | none (wraps the current screen) | Header with the product name and the language picker. On web, focus moves to the new page's `h1` after each navigation | **Built**: `web/src/components/Layout.tsx` | **Planned** |
+| `Layout` | none (wraps the current screen) | Header with the product name, the language picker, and the login and registration links or the user's email and the logout button. On web, focus moves to the new page's `h1` after each navigation | **Built**: `web/src/components/Layout.tsx` | **Planned** |
 | `Button` | `label`, `onPress`, `loading`, `disabled` | Primary action, at least 48 dp; while loading it shows a spinner, ignores presses and is announced as busy | **Planned** | **Built**: `mobile/src/components/Button.tsx` |
 | `TextField` | `label`, `hint`, and the usual input props | Visible label above the field, also its accessible name; the hint is shown under it and read after the label | **Planned** | **Built**: `mobile/src/components/TextField.tsx` |
 | `LanguageSelect` | none | Lists EN and FR, each named in itself (`English`, `Français`); the selected one has a check mark; the choice is saved and applied at once | **Built**: `web/src/components/LanguageSelect.tsx` (React Aria `Select`) | **Planned** |
