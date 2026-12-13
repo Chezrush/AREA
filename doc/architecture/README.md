@@ -48,7 +48,7 @@ internal service run; apart from the gateway and `identity`, the services only a
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health only |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: the three modes, gRPC health only |
-| `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health only |
+| `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, schema and token encryption; no provider yet |
 | web client | Builder and management screens | none | **Planned** (not on `main`) |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Planned** |
 
@@ -65,8 +65,8 @@ another service's schema. Only `connector` talks to third parties and decrypts t
 5. A test validates real responses against the contract, so the code cannot drift from it.
 6. Traefik also sends `/hooks/*` to the gateway, path unchanged. No hook endpoint exists yet.
 7. At start-up, `db-init` creates one PostgreSQL role and schema per service, then
-   `<service> migrate` runs once with that role. `identity` and `engine` create tables; `connector` and
-   `workflow` have none yet.
+   `<service> migrate` runs once with that role. `identity`, `connector` and `engine` create tables;
+   `workflow` has none yet.
 
 8. `POST /api/v1/auth/register` makes `identity` check the values, store the account with an argon2id
    password hash and a confirmation token, then send the link by SMTP (Mailpit in development). If the
@@ -109,12 +109,12 @@ Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `exp
 ## 7. Persistence model
 
 One PostgreSQL 18 instance, one schema and one SQL role per service, no join across schemas. The
-tables of `identity` and `engine` are **built**; those of `connector` and `workflow` are **planned**.
+tables of `identity`, `connector` and `engine` are **built**; those of `workflow` are **planned**.
 
 | Schema | Main tables |
 |---|---|
 | `identity` | `users`, `email_confirmations`, `sessions` |
-| `connector` | `connections`, encrypted tokens, OAuth states |
+| `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states` |
 | `workflow` | `workflows`, `workflow_versions` (never updated) |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, job queue tables |
 
@@ -123,8 +123,14 @@ tables of `identity` and `engine` are **built**; those of `connector` and `workf
 - Email confirmation tokens and session tokens are stored as SHA-256 hashes only (**Built**): the
   columns hold 32 bytes. A session lasts `IDENTITY_SESSION_TTL` (7 days by default); using it does
   not extend it.
-- Third-party tokens are stored encrypted by the application (AES-256-GCM envelope), with the
-  key-encryption key outside the database.
+- Third-party tokens and PKCE verifiers are encrypted by the application (**Built**:
+  `platform/crypto`, AES-256-GCM envelope, one data key per value). The key-encryption key comes from
+  `CONNECTOR_TOKEN_KEY`, never from the database. `connector` refuses the public key of
+  `.env.example` only when `CONNECTOR_ENVIRONMENT` is set to something else than `development`, its
+  default: a deployment must set both. `key_id` records which key sealed a row. Changing the key is
+  not supported yet: rows sealed with the old one could no longer be read. No code writes tokens
+  until the OAuth flow exists (**Planned**).
+- An OAuth state is stored as a SHA-256 hash and is deleted when it is used.
 - Access uses `pgx` and `sqlc`; migrations use `goose`, with an `up` and a `down`.
 
 ## 8. Security boundaries
