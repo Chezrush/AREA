@@ -50,7 +50,7 @@ de santé.
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC seulement |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : les trois modes, santé gRPC seulement |
-| `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC seulement |
+| `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, schéma et chiffrement des jetons ; aucun fournisseur |
 | client web | Builder et écrans de gestion | aucune | **Prévu** (pas sur `main`) |
 | client mobile | Liste, active, désactive et montre l'historique. Ne construit jamais de workflow | aucune | **Prévu** |
 
@@ -68,8 +68,8 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
 6. Traefik envoie aussi `/hooks/*` à la gateway, chemin inchangé. Aucun point d'accès de hook
    n'existe encore.
 7. Au démarrage, `db-init` crée un rôle et un schéma PostgreSQL par service, puis
-   `<service> migrate` s'exécute une fois avec ce rôle. `identity` et `engine` créent des tables ; `connector` et
-   `workflow` n'en ont pas encore.
+   `<service> migrate` s'exécute une fois avec ce rôle. `identity`, `connector` et `engine` créent des tables ;
+   `workflow` n'en a pas encore.
 
 8. `POST /api/v1/auth/register` fait vérifier les valeurs par `identity`, qui enregistre le compte avec
    un hachage argon2id du mot de passe et un jeton de confirmation, puis envoie le lien par SMTP
@@ -114,13 +114,13 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
 ## 7. Modèle de persistance
 
 Une instance PostgreSQL 18, un schéma et un rôle SQL par service, aucune jointure entre schémas. Les
-tables d'`identity` et d'`engine` sont **construites** ; celles de `connector` et `workflow` sont
+tables d'`identity`, de `connector` et d'`engine` sont **construites** ; celles de `workflow` sont
 **prévues**.
 
 | Schéma | Tables principales |
 |---|---|
 | `identity` | `users`, `email_confirmations`, `sessions` |
-| `connector` | `connections`, jetons chiffrés, états OAuth |
+| `connector` | `connections`, `connection_tokens` (chiffrés), `oauth_states` |
 | `workflow` | `workflows`, `workflow_versions` (jamais modifiées) |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, tables de la file de tâches |
 
@@ -130,8 +130,14 @@ tables d'`identity` et d'`engine` sont **construites** ; celles de `connector` e
 - Les jetons de confirmation et de session ne sont stockés que sous forme de hachage SHA-256
   (**Construit**) : les colonnes contiennent 32 octets. Une session dure `IDENTITY_SESSION_TTL`
   (7 jours par défaut) ; s'en servir ne la prolonge pas.
-- Les jetons tiers sont chiffrés par l'application (enveloppe AES-256-GCM), la clé de chiffrement des
-  clés étant hors de la base.
+- Les jetons tiers et les vérificateurs PKCE sont chiffrés par l'application (**Construit** :
+  `platform/crypto`, enveloppe AES-256-GCM, une clé de données par valeur). La clé de chiffrement des
+  clés vient de `CONNECTOR_TOKEN_KEY`, jamais de la base. `connector` ne refuse la clé publique de
+  `.env.example` que si `CONNECTOR_ENVIRONMENT` vaut autre chose que `development`, sa valeur par
+  défaut : un déploiement doit définir les deux. `key_id` note la clé qui a chiffré la ligne. Changer de clé
+  n'est pas encore possible : les lignes chiffrées avec l'ancienne ne seraient plus lisibles. Aucun
+  code n'écrit de jeton tant que le flux OAuth n'existe pas (**Prévu**).
+- Un `state` OAuth est stocké sous forme de hachage SHA-256 et supprimé quand il sert.
 - Accès par `pgx` et `sqlc` ; migrations `goose`, avec un `up` et un `down`.
 
 ## 8. Frontières de sécurité

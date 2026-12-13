@@ -121,6 +121,7 @@ services:
     environment:
       <<: *otel-env
       CONNECTOR_DATABASE_URL: &connector-db "postgres://connector:${CONNECTOR_DB_PASSWORD:?set CONNECTOR_DB_PASSWORD in .env (see .env.example)}@postgres:5432/${POSTGRES_DB:-area}?sslmode=disable"
+      CONNECTOR_TOKEN_KEY: "${CONNECTOR_TOKEN_KEY:?set CONNECTOR_TOKEN_KEY in .env (see .env.example)}"
     env_file:
       - path: ./server/cmd/connector/.env
         required: false
