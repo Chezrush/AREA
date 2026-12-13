@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Corrigé
 
+- Mobile client, review of #131 (#56): TypeScript 7 as the code contract requires, excluded from Expo's version check; status bar icons stay dark on a phone in dark mode (`expo-system-ui`, explicit `dark` style); the app follows a change of the device language when it comes back to the foreground; free orientation (WCAG 1.3.4); app named AREA, version 0.1.0; `react-dom` pinned to Expo's React version; Expo 58.1.3 and Expo Router 58.1.0; web leftovers of the template removed.
 - An `Idempotency-Key` header that is not UTF-8 on `POST /api/v1/auth/register` answered `500` and logged an error; it is now a `400 request.invalid`.
 
 ### Ajouté

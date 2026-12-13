@@ -1,9 +1,10 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { getLocales } from 'expo-localization';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import en from './en.json';
 import fr from './fr.json';
-import { detectLanguage } from './index';
+import { detectLanguage, followDeviceLanguage, i18n } from './index';
 
 // The i18n module detects the language when it is imported, so the mock needs a value from the start.
 jest.mock('expo-localization', () => ({ getLocales: jest.fn(() => [{ languageCode: 'en' }]) }));
@@ -53,5 +54,36 @@ describe('detectLanguage', () => {
   it('falls back to English otherwise', () => {
     deviceLanguages('de', null);
     expect(detectLanguage()).toBe('en');
+  });
+});
+
+describe('followDeviceLanguage', () => {
+  let onChange: (state: AppStateStatus) => void = () => {};
+  const remove = jest.fn();
+
+  beforeEach(async () => {
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      onChange = listener;
+      return { remove };
+    });
+    deviceLanguages('en');
+    await i18n.changeLanguage('en');
+  });
+
+  it('switches to the new device language when the app becomes active', async () => {
+    const stop = followDeviceLanguage();
+    deviceLanguages('fr');
+    onChange('active');
+    await new Promise<void>((resolve) => setImmediate(() => resolve()));
+    expect(i18n.language).toBe('fr');
+    stop();
+    expect(remove).toHaveBeenCalled();
+  });
+
+  it('does nothing while the app is in the background', () => {
+    followDeviceLanguage();
+    deviceLanguages('fr');
+    onChange('background');
+    expect(i18n.language).toBe('en');
   });
 });
