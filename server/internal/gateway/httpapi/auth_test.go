@@ -57,7 +57,7 @@ func post(t *testing.T, identity *fakeIdentity, path, body string, header map[st
 	for name, value := range header {
 		req.Header.Set(name, value)
 	}
-	return serveRequest(t, loadContract(t), httpapi.NewServer(fakeChecker{}, identity, time.Second), req)
+	return serveRequest(t, loadContract(t), newServer(fakeChecker{}, identity), req)
 }
 
 func TestRegisterMatchesContract(t *testing.T) {
@@ -206,7 +206,7 @@ func call(t *testing.T, identity *fakeIdentity, method, path string, header map[
 	for name, value := range header {
 		req.Header.Set(name, value)
 	}
-	return serveRequest(t, loadContract(t), httpapi.NewServer(fakeChecker{}, identity, time.Second), req)
+	return serveRequest(t, loadContract(t), newServer(fakeChecker{}, identity), req)
 }
 
 func TestTheWebSessionLivesInTheCookie(t *testing.T) {

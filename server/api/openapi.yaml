@@ -777,8 +777,8 @@ components:
         format: { type: string }
         minLength: { type: integer, minimum: 0 }
         maxLength: { type: integer, minimum: 0 }
-        minimum: { type: number }
-        maximum: { type: number }
+        minimum: { type: number, format: double }
+        maximum: { type: number, format: double }
         pattern: { type: string }
     User:
       type: object

@@ -85,11 +85,13 @@ services:
       timeout: 5s
       retries: 3
       start_period: 5s
-    # The gateway does not wait for identity to be healthy: if identity is down, /health answers 503
-    # instead of nothing. It still does not start when identity-migrate fails, because identity is
+    # The gateway does not wait for these services to be healthy: if one is down, /health answers 503
+    # instead of nothing. It still does not start when their migration fails, because the service is
     # then never started.
     depends_on:
       identity:
+        condition: service_started
+      connector:
         condition: service_started
 
   identity:

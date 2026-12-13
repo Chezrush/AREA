@@ -25,16 +25,22 @@ type HealthChecker interface {
 // Server implémente StrictServerInterface, l'interface générée depuis api/openapi.yaml : une
 // opération ajoutée au contrat sans être implémentée ici empêche la compilation.
 type Server struct {
-	health          HealthChecker
-	identity        Identity
-	identityTimeout time.Duration
+	health           HealthChecker
+	identity         Identity
+	identityTimeout  time.Duration
+	connector        Connector
+	connectorTimeout time.Duration
 }
 
 var _ StrictServerInterface = (*Server)(nil)
 
-// NewServer crée l'implémentation de l'API. identityTimeout bounds each call to identity.
-func NewServer(h HealthChecker, identity Identity, identityTimeout time.Duration) *Server {
-	return &Server{health: h, identity: identity, identityTimeout: identityTimeout}
+// NewServer crée l'implémentation de l'API. identityTimeout and connectorTimeout
+// bound each call to the service they name.
+func NewServer(h HealthChecker, identity Identity, identityTimeout time.Duration, connector Connector, connectorTimeout time.Duration) *Server {
+	return &Server{
+		health: h, identity: identity, identityTimeout: identityTimeout,
+		connector: connector, connectorTimeout: connectorTimeout,
+	}
 }
 
 // GetHealth implémente GET /health.

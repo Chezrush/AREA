@@ -74,7 +74,7 @@ func serveBody(t *testing.T, router routers.Router, checker httpapi.HealthChecke
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	return serveRequest(t, router, httpapi.NewServer(checker, &fakeIdentity{}, time.Second), req)
+	return serveRequest(t, router, newServer(checker, &fakeIdentity{}), req)
 }
 
 // serveRequest sends req to a gateway on server and checks the response against the contract.
@@ -160,7 +160,7 @@ func TestUnknownRouteIsProblemJSON(t *testing.T) {
 // implemented lists the operations that have a real handler, and therefore their own tests.
 var implemented = map[string]bool{
 	"getHealth": true, "register": true, "confirmEmail": true,
-	"login": true, "logout": true, "getMe": true,
+	"login": true, "logout": true, "getMe": true, "getAbout": true,
 }
 
 // validBodies holds a request body that the contract accepts, per operation.
@@ -230,7 +230,7 @@ func serveSignedIn(t *testing.T, router routers.Router, method, path, body strin
 	}
 	req.Header.Set("Authorization", "Bearer live")
 	identity := &fakeIdentity{live: map[string]bool{"live": true}}
-	return serveRequest(t, router, httpapi.NewServer(fakeChecker{}, identity, time.Second), req)
+	return serveRequest(t, router, newServer(fakeChecker{}, identity), req)
 }
 
 func TestInvalidRequestIsProblemJSON(t *testing.T) {

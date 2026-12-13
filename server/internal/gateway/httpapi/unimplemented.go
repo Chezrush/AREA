@@ -13,11 +13,6 @@ func notImplemented() error {
 	return apperr.New(apperr.ServerNotImplemented, "")
 }
 
-// GetAbout is not implemented yet.
-func (s *Server) GetAbout(ctx context.Context, _ GetAboutRequestObject) (GetAboutResponseObject, error) {
-	return nil, notImplemented()
-}
-
 // ListConnections is not implemented yet.
 func (s *Server) ListConnections(ctx context.Context, _ ListConnectionsRequestObject) (ListConnectionsResponseObject, error) {
 	return nil, notImplemented()

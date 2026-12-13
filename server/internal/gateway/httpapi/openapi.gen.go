@@ -521,9 +521,9 @@ type ParamSchema struct {
 	// Label Field label, given by the server so that a new service needs no client change.
 	Label     *LocalizedText  `json:"label,omitempty"`
 	MaxLength *int            `json:"maxLength,omitempty"`
-	Maximum   *float32        `json:"maximum,omitempty"`
+	Maximum   *float64        `json:"maximum,omitempty"`
 	MinLength *int            `json:"minLength,omitempty"`
-	Minimum   *float32        `json:"minimum,omitempty"`
+	Minimum   *float64        `json:"minimum,omitempty"`
 	Pattern   *string         `json:"pattern,omitempty"`
 	Type      ParamSchemaType `json:"type"`
 }
