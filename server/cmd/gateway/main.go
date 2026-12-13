@@ -164,13 +164,14 @@ func run(cfg Config) error {
 // probe vérifie que la gateway répond en HTTP. Un 503 (service interne indisponible) compte comme
 // une réponse : le conteneur de la gateway est vivant, il ne doit pas être redémarré pour autant.
 func probe(addr string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+grpcx.LocalAddr(addr)+"/health", nil)
+	// Not platform/egress: the probe calls the gateway itself on loopback,
+	// which egress refuses (contract § 6).
+	client := &http.Client{Timeout: 3 * time.Second}
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+grpcx.LocalAddr(addr)+"/health", nil)
 	if err != nil {
 		return err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("healthcheck: %w", err)
 	}
