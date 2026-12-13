@@ -6,5 +6,30 @@
     "welcome": {
       "default": "Bienvenue sur AREA"
     }
+  },
+  "server": {
+    "title": {
+      "default": "Serveur"
+    },
+    "intro": {
+      "default": "Saisissez l'adresse du serveur AREA à utiliser."
+    },
+    "address": {
+      "label": "Adresse du serveur",
+      "hint": "Par exemple 192.168.1.20:8080. Sur l'émulateur Android, votre ordinateur est 10.0.2.2."
+    },
+    "check": {
+      "default": "Vérifier le serveur",
+      "loading": "Vérification…"
+    },
+    "result": {
+      "success": "Connecté à {{address}}.",
+      "degraded": "Connecté à {{address}}, mais certains de ses services sont en panne. Certaines fonctions peuvent ne pas marcher pour l'instant.",
+      "invalidAddress": "Cette adresse n'est pas valide. Utilisez une forme comme 192.168.1.20:8080 ou https://area.example.com.",
+      "unreachable": "Le serveur est injoignable. Vérifiez l'adresse, et que le téléphone et le serveur sont sur le même réseau.",
+      "timeout": "Le serveur a mis trop de temps à répondre. Vérifiez l'adresse, puis réessayez.",
+      "notArea": "Un serveur répond à cette adresse, mais ce n'est pas un serveur AREA.",
+      "incompatible": "Ce serveur AREA utilise une version que l'application ne gère pas. Mettez l'application à jour."
+    }
   }
 }

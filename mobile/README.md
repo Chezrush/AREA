@@ -36,6 +36,9 @@ After adding a package with native code, run `pnpm android` again to rebuild. Th
 | --- | --- |
 | `app/` | Screens: each file is a route, `_layout.tsx` defines the navigation |
 | `src/api/` | `createAreaApi`: the shared client from `packages/api-client` for the configured server |
+| `src/features/<feature>/` | One folder per feature: its screens, logic and tests. A route in `app/` only re-exports a screen, since Expo Router treats every file there, tests included, as a route |
+| `src/components/` | Shared accessible components (`Button`, `TextField`) |
+| `src/theme/tokens.ts` | Design tokens shared with the web client |
 | `src/i18n/` | `en.json`, `fr.json` and the i18next setup; every visible text goes through `t()` |
 | `app.json` | Expo configuration (name, Android id, `area://` scheme, plugins) |
 | `assets/` | Icons and splash screen |
