@@ -1,28 +1,29 @@
-import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { type ReactNode, useState } from 'react';
 import { I18nProvider } from 'react-aria-components';
 import { I18nextProvider, useTranslation } from 'react-i18next';
 import { i18n } from '@/i18n/i18n';
 
-/** Props of {@link Providers}. */
-export interface ProvidersProps {
-  /** The application, or the part of it under test. */
+interface ProvidersProps {
   children: ReactNode;
 }
 
-/**
- * Context shared by the whole application: translations, and the locale React Aria uses for its
- * own announcements. The data client (TanStack Query) joins here with CTR-6.
- */
+/** Context shared by the whole application: server data, translations and React Aria's locale. */
 export function Providers({ children }: ProvidersProps) {
+  const [queryClient] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }),
+  );
+
   return (
-    <I18nextProvider i18n={i18n}>
-      <AriaLocale>{children}</AriaLocale>
-    </I18nextProvider>
+    <QueryClientProvider client={queryClient}>
+      <I18nextProvider i18n={i18n}>
+        <AriaLocale>{children}</AriaLocale>
+      </I18nextProvider>
+    </QueryClientProvider>
   );
 }
 
-// React Aria translates its hidden labels (such as a popover's "Dismiss" button) from its own
-// locale, which defaults to the browser's: keep it on the language chosen in the interface.
+/** Keeps React Aria's hidden labels in the language of the interface, not the browser's. */
 function AriaLocale({ children }: ProvidersProps) {
   const { i18n: current } = useTranslation();
   return (
