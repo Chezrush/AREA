@@ -21,16 +21,18 @@ func TestConfigValidate(t *testing.T) {
 		cfg     Config
 		wantErr bool
 	}{
-		{name: "defaults", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second}},
-		{name: "one worker", cfg: Config{WorkerConcurrency: 1, JobMaxAttempts: 1, PollInterval: time.Second, SchedulerTick: 100 * time.Millisecond, SchedulerBatch: 1, ConnectorTimeout: time.Second}},
-		{name: "zero concurrency", cfg: Config{WorkerConcurrency: 0, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second}, wantErr: true},
-		{name: "negative concurrency", cfg: Config{WorkerConcurrency: -1, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second}, wantErr: true},
-		{name: "zero attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 0, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second}, wantErr: true},
-		{name: "tick under 100ms", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 10 * time.Millisecond, SchedulerBatch: 100, ConnectorTimeout: time.Second}, wantErr: true},
-		{name: "zero batch", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 0, ConnectorTimeout: time.Second}, wantErr: true},
-		{name: "batch too large", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 10001, ConnectorTimeout: time.Second}, wantErr: true},
-		{name: "no connector timeout", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100}, wantErr: true},
-		{name: "poll interval under 1s", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: 500 * time.Millisecond, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second}, wantErr: true},
+		{name: "defaults", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3}},
+		{name: "one worker", cfg: Config{WorkerConcurrency: 1, JobMaxAttempts: 1, PollInterval: time.Second, SchedulerTick: 100 * time.Millisecond, SchedulerBatch: 1, ConnectorTimeout: time.Second, PollConflictRetries: 3}},
+		{name: "zero concurrency", cfg: Config{WorkerConcurrency: 0, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3}, wantErr: true},
+		{name: "negative concurrency", cfg: Config{WorkerConcurrency: -1, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3}, wantErr: true},
+		{name: "zero attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 0, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3}, wantErr: true},
+		{name: "tick under 100ms", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 10 * time.Millisecond, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3}, wantErr: true},
+		{name: "zero batch", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 0, ConnectorTimeout: time.Second, PollConflictRetries: 3}, wantErr: true},
+		{name: "batch too large", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 10001, ConnectorTimeout: time.Second, PollConflictRetries: 3}, wantErr: true},
+		{name: "no connector timeout", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, PollConflictRetries: 3}, wantErr: true},
+		{name: "no conflict retry", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second}, wantErr: true},
+		{name: "too many conflict retries", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 11}, wantErr: true},
+		{name: "poll interval under 1s", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: 500 * time.Millisecond, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

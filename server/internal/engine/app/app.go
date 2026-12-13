@@ -29,13 +29,14 @@ import (
 
 // Config is the engine configuration, read from ENGINE_* variables.
 type Config struct {
-	WorkerConcurrency int           `env:"WORKER_CONCURRENCY"   envDefault:"10"`
-	JobMaxAttempts    int           `env:"JOB_MAX_ATTEMPTS"     envDefault:"5"`
-	PollInterval      time.Duration `env:"POLL_INTERVAL"        envDefault:"1m"`
-	SchedulerTick     time.Duration `env:"SCHEDULER_TICK"       envDefault:"5s"`
-	SchedulerBatch    int           `env:"SCHEDULER_BATCH"      envDefault:"100"`
-	ConnectorAddr     string        `env:"CONNECTOR_ADDR"       envDefault:"connector:50051"`
-	ConnectorTimeout  time.Duration `env:"CONNECTOR_TIMEOUT"    envDefault:"30s"`
+	WorkerConcurrency   int           `env:"WORKER_CONCURRENCY"   envDefault:"10"`
+	JobMaxAttempts      int           `env:"JOB_MAX_ATTEMPTS"     envDefault:"5"`
+	PollInterval        time.Duration `env:"POLL_INTERVAL"        envDefault:"1m"`
+	SchedulerTick       time.Duration `env:"SCHEDULER_TICK"       envDefault:"5s"`
+	SchedulerBatch      int           `env:"SCHEDULER_BATCH"      envDefault:"100"`
+	ConnectorAddr       string        `env:"CONNECTOR_ADDR"       envDefault:"connector:50051"`
+	ConnectorTimeout    time.Duration `env:"CONNECTOR_TIMEOUT"    envDefault:"30s"`
+	PollConflictRetries int           `env:"POLL_CONFLICT_RETRIES" envDefault:"3"`
 }
 
 // Validate refuses a configuration the engine cannot run with.
@@ -51,6 +52,9 @@ func (c Config) Validate() error {
 	}
 	if c.ConnectorTimeout <= 0 {
 		return errors.New("engine: CONNECTOR_TIMEOUT must be positive")
+	}
+	if c.PollConflictRetries < 1 || c.PollConflictRetries > 10 {
+		return errors.New("engine: POLL_CONFLICT_RETRIES must be between 1 and 10")
 	}
 	return queue.Config{Concurrency: c.WorkerConcurrency, DefaultMaxAttempts: c.JobMaxAttempts}.Validate()
 }
@@ -146,7 +150,7 @@ func setupWorker(ctx context.Context, rt service.Runtime, cfg Config) (service.P
 	connector := remote.NewGRPCConnector(connectorv1.NewConnectorServiceClient(conn), cfg.ConnectorTimeout)
 
 	ws := riverq.NewWorkers()
-	riverq.AddWorker(ws, poll.New(pool, connector, ingest.New(pool, enqueuer), clock.System{}, rt.Logger))
+	riverq.AddWorker(ws, poll.New(pool, connector, ingest.New(pool, enqueuer), clock.System{}, rt.Logger, cfg.PollConflictRetries))
 	q, err := riverq.New(pool, qcfg, ws)
 	if err != nil {
 		closeAll()

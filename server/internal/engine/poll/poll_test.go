@@ -41,7 +41,7 @@ func newEnv(t *testing.T) *env {
 	return &env{
 		pool:      pool,
 		connector: c,
-		worker:    poll.New(pool, c, ingest.New(pool, q), clock.NewFake(now), slog.New(slog.DiscardHandler)),
+		worker:    poll.New(pool, c, ingest.New(pool, q), clock.NewFake(now), slog.New(slog.DiscardHandler), 3),
 		user:      uuid.NewV7(),
 	}
 }

@@ -21,10 +21,6 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/queue"
 )
 
-// maxConflicts bounds how often one job polls again after another writer
-// moved the cursor.
-const maxConflicts = 3
-
 var errCursorMoved = errors.New("poll: cursor moved meanwhile")
 
 // Clock gives the current time.
@@ -45,11 +41,14 @@ type Worker struct {
 	ingest    *ingest.Ingest
 	clock     Clock
 	logger    *slog.Logger
+	// maxConflicts bounds how often one job polls again after another writer
+	// moved the cursor.
+	maxConflicts int
 }
 
-// New returns the poll worker.
-func New(database TxBeginner, c remote.Connector, in *ingest.Ingest, clk Clock, logger *slog.Logger) *Worker {
-	return &Worker{db: database, connector: c, ingest: in, clock: clk, logger: logger}
+// New returns the poll worker; maxConflicts is at least 1.
+func New(database TxBeginner, c remote.Connector, in *ingest.Ingest, clk Clock, logger *slog.Logger, maxConflicts int) *Worker {
+	return &Worker{db: database, connector: c, ingest: in, clock: clk, logger: logger, maxConflicts: max(maxConflicts, 1)}
 }
 
 // Work polls one hook. The scheduler gives the job one attempt: its next due
@@ -62,7 +61,7 @@ func (w *Worker) Work(ctx context.Context, job *queue.Job[jobs.PollArgs]) error 
 	}
 	for attempt := 1; ; attempt++ {
 		err := w.pollOnce(ctx, hookID)
-		if !errors.Is(err, errCursorMoved) || attempt == maxConflicts {
+		if !errors.Is(err, errCursorMoved) || attempt >= w.maxConflicts {
 			return err
 		}
 	}
