@@ -1,0 +1,60 @@
+# ADR 0015: Providers declared by manifests
+
+- **Status**: Proposed, accepted when the group approves the pull request that adds it
+- **Date**: 2026-12-13
+- **Deciders**: the group
+- **Milestone**: MVP
+- **Supersedes**: -
+- **Superseded by**: -
+
+## Context
+
+The subject asks for services, actions and reactions that the server declares and that the clients
+discover: no client hard-codes the catalogue, and adding a service must not touch the workflow engine.
+Code contract section 19 sets the target: one folder, one manifest and one registration line.
+
+The same declarations have several readers: the clients build their screens and forms from them
+(`/about.json`), `workflow` checks references against the published keys, `engine` reads the polling
+intervals and whether a reaction can be repeated, and `connector` needs the OAuth endpoints.
+
+## Options considered
+
+| Option | For | Against |
+| --- | --- | --- |
+| **A YAML manifest per provider, embedded in `connector`** | Declarations read and reviewed without Go; one place per provider; checked in CI and at start-up | A format to validate ourselves; a YAML library (`go.yaml.in/yaml/v3`); the manifest and the handlers can drift apart |
+| Declarations as Go structures | Checked by the compiler; no parsing | Declarations mixed with code; rules such as "both languages are present" still need a check at run time |
+| Rows in the database | Changed without a release | A new component needs a handler, so a release anyway; a migration for every change; nothing to review in one file |
+| JSON files | Standard library only | No comments, noisy to write by hand |
+
+## Decision
+
+Each provider is a folder `server/internal/connector/providers/<name>/` with a `manifest.yaml`,
+embedded in the binary, and one line in `providers/all.go`.
+
+`internal/connector/catalog` reads every registered manifest at start-up, format `manifest_version: 1`:
+
+- an unknown key, a missing translation, a parameter without label or an unknown type is an error, and
+  `connector` does not start;
+- a test builds the catalogue from the registered providers, so that such an error fails the CI first;
+- `catalog_version` is a SHA-256 digest of the catalogue that was built, and is the `ETag` of
+  `/about.json`;
+- secrets are never in a manifest: it names the environment variables that hold them.
+
+Parameters are a small subset of JSON Schema (`type`, `required`, `properties`, and per property
+`label`, `enum`, `format`, `minLength`, `maxLength`, `minimum`, `maximum`, `pattern`), the one the API
+contract publishes. `label` is not standard JSON Schema: it is required, so that a client can show a
+form for a new service in both languages without any change.
+
+## Consequences
+
+- Adding a provider changes `/about.json` with no client change and no engine change.
+- Changing the catalogue needs a release of `connector`.
+- The `ETag` follows the catalogue of `connector`, not the body that `gateway` builds from it. A release
+  that publishes a new field of the same catalogue must change the digest, or a client keeps the old
+  document until a manifest changes.
+- Nothing checks yet that each declared action or reaction has a handler. That check comes with the
+  first handlers.
+- `pattern` is checked with Go's RE2 syntax, while clients run it in JavaScript: a manifest must stay
+  within what both read.
+- An incompatible change of the format or of `/about.json` raises `manifest_version` or
+  `schema_version`.

@@ -19,6 +19,7 @@ import (
 	"google.golang.org/grpc"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
+	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/health"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
@@ -41,14 +42,16 @@ var (
 
 // Config est la configuration de la gateway, lue dans les variables GATEWAY_* (voir .env.example).
 type Config struct {
-	HTTPAddr        string        `env:"HTTP_ADDR"        envDefault:":8080"`
-	IdentityAddr    string        `env:"IDENTITY_ADDR"    envDefault:"identity:50051"`
-	IdentityTimeout time.Duration `env:"IDENTITY_TIMEOUT" envDefault:"15s"`
-	HealthTimeout   time.Duration `env:"HEALTH_TIMEOUT"   envDefault:"2s"`
-	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT" envDefault:"10s"`
-	LogLevel        slog.Level    `env:"LOG_LEVEL"        envDefault:"info"`
-	Environment     string        `env:"ENVIRONMENT"      envDefault:"development"`
-	SentryDSN       string        `env:"SENTRY_DSN"`
+	HTTPAddr         string        `env:"HTTP_ADDR"         envDefault:":8080"`
+	IdentityAddr     string        `env:"IDENTITY_ADDR"     envDefault:"identity:50051"`
+	IdentityTimeout  time.Duration `env:"IDENTITY_TIMEOUT"  envDefault:"15s"`
+	ConnectorAddr    string        `env:"CONNECTOR_ADDR"    envDefault:"connector:50051"`
+	ConnectorTimeout time.Duration `env:"CONNECTOR_TIMEOUT" envDefault:"5s"`
+	HealthTimeout    time.Duration `env:"HEALTH_TIMEOUT"    envDefault:"2s"`
+	ShutdownTimeout  time.Duration `env:"SHUTDOWN_TIMEOUT"  envDefault:"10s"`
+	LogLevel         slog.Level    `env:"LOG_LEVEL"         envDefault:"info"`
+	Environment      string        `env:"ENVIRONMENT"       envDefault:"development"`
+	SentryDSN        string        `env:"SENTRY_DSN"`
 	// TokenSigningKey signs the internal tokens: Ed25519 seed in base64. It is secret.
 	TokenSigningKey string `env:"TOKEN_SIGNING_KEY"`
 }
@@ -104,10 +107,20 @@ func run(cfg Config) error {
 	}
 	defer func() { _ = identityConn.Close() }()
 
+	connectorConn, err := grpcx.NewClient(cfg.ConnectorAddr, signed)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = connectorConn.Close() }()
+
 	checker := health.NewChecker(cfg.HealthTimeout,
 		health.Dependency{Name: "identity", Client: healthpb.NewHealthClient(identityConn)},
+		health.Dependency{Name: "connector", Client: healthpb.NewHealthClient(connectorConn)},
 	)
-	handler, err := httpapi.NewHandler(httpapi.NewServer(checker, identityv1.NewIdentityServiceClient(identityConn), cfg.IdentityTimeout), logger)
+	api := httpapi.NewServer(checker,
+		identityv1.NewIdentityServiceClient(identityConn), cfg.IdentityTimeout,
+		connectorv1.NewConnectorServiceClient(connectorConn), cfg.ConnectorTimeout)
+	handler, err := httpapi.NewHandler(api, logger)
 	if err != nil {
 		return err
 	}

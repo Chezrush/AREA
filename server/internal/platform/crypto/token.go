@@ -19,6 +19,12 @@ func NewToken() string {
 
 // HashToken is what the database keeps of a token: its SHA-256 digest.
 func HashToken(token string) []byte {
-	sum := sha256.Sum256([]byte(token))
+	return Digest([]byte(token))
+}
+
+// Digest is the SHA-256 of content, to tell two versions of it apart. It does
+// not protect a secret that can be guessed.
+func Digest(content []byte) []byte {
+	sum := sha256.Sum256(content)
 	return sum[:]
 }
