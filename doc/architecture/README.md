@@ -45,7 +45,7 @@ internal service run; apart from the gateway, the services only answer health ch
 | Service | Responsibility | Data it owns | Status |
 |---|---|---|---|
 | `gateway` | Only public entry point: REST API, API reference, health, later session check and signed internal token. No business logic | none | **Built**: health, API contract and reference; the other MVP routes answer `501` |
-| `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: gRPC health only |
+| `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: gRPC health and tables, no business method yet |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health only |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: the three modes, gRPC health only |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health only |
@@ -65,7 +65,8 @@ another service's schema. Only `connector` talks to third parties and decrypts t
 5. A test validates real responses against the contract, so the code cannot drift from it.
 6. Traefik also sends `/hooks/*` to the gateway, path unchanged. No hook endpoint exists yet.
 7. At start-up, `db-init` creates one PostgreSQL role and schema per service, then
-   `<service> migrate` runs once with that role. No service has a table yet.
+   `<service> migrate` runs once with that role. `identity` and `engine` create tables; `connector` and
+   `workflow` have none yet.
 
 ## 5. Life of a run (Planned)
 
@@ -95,23 +96,25 @@ Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `exp
 | A transient step error | Bounded retries with growing delays; a side effect is retried only if it is idempotent or carries the key `run_id:node_id` | **Planned** |
 | Retries exhausted | The run is kept with the failed jobs, to inspect and replay | **Planned** |
 | A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent | **Planned** |
-| The same event received twice | Rejected by a unique constraint | **Planned** (shown in the [persistence spike](../persistence/spike/)) |
+| The same event received twice | Rejected by a unique constraint | **Built** (`engine` event ingestion) |
 | A referenced value is missing | Proposed: the step fails with `missing_value` and no later reaction runs | **Open**, see § 10 |
 
-## 7. Persistence model (Planned)
+## 7. Persistence model
 
 One PostgreSQL 18 instance, one schema and one SQL role per service, no join across schemas. The
-PostgreSQL container runs today; no service creates tables yet.
+tables of `identity` and `engine` are **built**; those of `connector` and `workflow` are **planned**.
 
 | Schema | Main tables |
 |---|---|
 | `identity` | `users`, `email_confirmations`, `sessions` |
 | `connector` | `connections`, encrypted tokens, OAuth states |
 | `workflow` | `workflows`, `workflow_versions` (never updated) |
-| `engine` | `hook_state`, `hook_events`, `runs`, `run_steps`, job queue tables |
+| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, job queue tables |
 
 - Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
-- Deletes are hard deletes, for GDPR.
+- Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions.
+- Session and email confirmation tokens are to be stored as SHA-256 hashes only: the columns hold 32
+  bytes, and the code that hashes the tokens comes with registration and login (**Planned**).
 - Third-party tokens are stored encrypted by the application (AES-256-GCM envelope), with the
   key-encryption key outside the database.
 - Access uses `pgx` and `sqlc`; migrations use `goose`, with an `up` and a `down`.
