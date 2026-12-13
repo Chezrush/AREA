@@ -45,6 +45,7 @@ cmd/<service>/main.go   wiring by hand: config → logger/OTel → DB → store 
 
 - Use `platform/clock`, `platform/egress` and `platform/crypto`, never their standard-library equivalents directly.
 - Every gRPC client call carries a deadline from the context.
+- The user of a call comes from `authtoken.User(ctx)`, never from a request field, except for the background methods that a contract names. A new method is refused without the gateway token until `main.go` lists it as anonymous.
 - A handler that enqueues work does it **in the same transaction** as its data write, through `platform/queue`.
 - Map domain errors with `apperr`; never return a raw `err.Error()` to a client.
 - Every exported identifier and every package has a doc comment; inside a function, a comment gives a non-obvious reason, never a paraphrase of the code (contract §§ 4 and 6).

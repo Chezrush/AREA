@@ -173,22 +173,64 @@ var validBodies = map[string]string{
 
 const workflowBody = `{"name":"a","graph":{"nodes":[{"id":"trigger","kind":"trigger"}],"edges":[]}}`
 
-// Every other operation of the contract must answer a documented 501, not crash.
-func TestUnimplementedOperationsMatchContract(t *testing.T) {
-	router := loadContract(t)
+// public lists the operations that need no session. Adding one here is adding
+// it to the attack surface.
+var public = map[string]bool{
+	"getHealth": true, "getAbout": true, "register": true, "confirmEmail": true,
+	"login": true, "oauthCallback": true,
+}
+
+// eachOperation runs test once for every operation of the contract, with a URL
+// whose parameters are well formed.
+func eachOperation(t *testing.T, test func(t *testing.T, id, method, url string)) {
+	t.Helper()
 	params := regexp.MustCompile(`\{[^}]+\}`)
 	for path, item := range loadDocument(t).Paths.Map() {
 		for method, op := range item.Operations() {
-			if implemented[op.OperationID] {
-				continue
+			url := params.ReplaceAllString(path, "0198c0de-0000-7000-8000-000000000000")
+			if op.OperationID == "oauthCallback" {
+				url += "?state=a&code=b"
 			}
-			t.Run(op.OperationID, func(t *testing.T) {
-				url := params.ReplaceAllString(path, "0198c0de-0000-7000-8000-000000000000")
-				res := serveBody(t, router, fakeChecker{}, method, url, validBodies[op.OperationID])
-				assertProblem(t, res, http.StatusNotImplemented, "server.not_implemented")
-			})
+			t.Run(op.OperationID, func(t *testing.T) { test(t, op.OperationID, method, url) })
 		}
 	}
+}
+
+func TestOnlyThePublicOperationsWorkWithoutASession(t *testing.T) {
+	router := loadContract(t)
+	eachOperation(t, func(t *testing.T, id, method, url string) {
+		res := serveBody(t, router, fakeChecker{report: health.Report{OK: true}}, method, url, validBodies[id])
+		if !public[id] {
+			assertProblem(t, res, http.StatusUnauthorized, "auth.unauthenticated")
+			return
+		}
+		if res.status == http.StatusUnauthorized {
+			t.Fatalf("a public operation asks for a session: %s", res.body)
+		}
+	})
+}
+
+// Every other operation of the contract must answer a documented 501, not crash.
+func TestUnimplementedOperationsMatchContract(t *testing.T) {
+	router := loadContract(t)
+	eachOperation(t, func(t *testing.T, id, method, url string) {
+		if !implemented[id] {
+			res := serveSignedIn(t, router, method, url, validBodies[id])
+			assertProblem(t, res, http.StatusNotImplemented, "server.not_implemented")
+		}
+	})
+}
+
+// serveSignedIn is serveBody with a live session.
+func serveSignedIn(t *testing.T, router routers.Router, method, path, body string) response {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("Authorization", "Bearer live")
+	identity := &fakeIdentity{live: map[string]bool{"live": true}}
+	return serveRequest(t, router, httpapi.NewServer(fakeChecker{}, identity, time.Second), req)
 }
 
 func TestInvalidRequestIsProblemJSON(t *testing.T) {
@@ -200,7 +242,7 @@ func TestInvalidRequestIsProblemJSON(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			res := serveBody(t, router, fakeChecker{}, tt.method, tt.path, tt.body)
+			res := serveSignedIn(t, router, tt.method, tt.path, tt.body)
 			assertProblem(t, res, http.StatusBadRequest, "request.invalid")
 		})
 	}

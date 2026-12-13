@@ -46,7 +46,7 @@ de santé.
 
 | Service | Responsabilité | Données possédées | État |
 |---|---|---|---|
-| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, puis jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer) ; les autres routes du MVP répondent `501` |
+| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), vérification de la session sur chaque route qui en demande une, jeton interne signé ; les autres routes du MVP répondent `501` |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC seulement |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : les trois modes, santé gRPC seulement |
@@ -146,7 +146,11 @@ tables d'`identity`, de `connector` et d'`engine` sont **construites** ; celles 
   PostgreSQL, Redis, Mailpit et les outils d'observabilité sont liés à `127.0.0.1`. (**Construit**)
 - Le rôle d'un service ne peut ni lire ni écrire le schéma d'un autre. (**Construit**)
 - Traefik lit ses routes dans un fichier et n'accède pas au socket Docker. (**Construit**)
-- Un service n'accepte une identité d'utilisateur que du jeton court signé par la gateway. (**Prévu**)
+- Un service n'accepte une identité d'utilisateur que du jeton signé par la gateway : un JWT
+  (Ed25519) valable 60 secondes, dans les métadonnées gRPC `authorization`. Seule la gateway a la clé
+  privée. Un service refuse toute méthode appelée sans lui, sauf celles qu'il déclare anonymes.
+  (**Construit**) Les appels faits hors d'une requête d'utilisateur (polling, exécution, hooks)
+  nomment l'utilisateur dans la requête elle-même : seul le réseau privé les protège.
 - Les appels sortants passent par un seul client HTTP filtré, contre la falsification de requêtes côté
   serveur. (**Prévu**)
 - TLS et limite de débit par IP au point d'entrée. (**Prévu**)

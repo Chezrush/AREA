@@ -22,6 +22,8 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/reflection"
 
+	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
 	"github.com/Chezrush/AREA/server/internal/platform/errortracking"
 	"github.com/Chezrush/AREA/server/internal/platform/grpcx"
@@ -45,6 +47,8 @@ type Config struct {
 	SentryDSN       string        `env:"SENTRY_DSN"`
 	// DatabaseURL carries the role of this service only. It is secret.
 	DatabaseURL string `env:"DATABASE_URL"`
+	// GatewayPublicKey verifies the internal tokens: Ed25519, in base64.
+	GatewayPublicKey string `env:"GATEWAY_PUBLIC_KEY"`
 }
 
 // Spec describes one service binary.
@@ -56,6 +60,9 @@ type Spec struct {
 	Migrations fs.FS // nil while the service has no table
 	Version    string
 	Commit     string
+	// AnonymousMethods lists the gRPC methods callable without the token of
+	// gateway, by full name. Every other method requires it.
+	AnonymousMethods []string
 	// Setup prepares the mode before the gRPC server starts. Nil: the service only serves health.
 	Setup func(ctx context.Context, rt Runtime) (Process, error)
 }
@@ -142,7 +149,12 @@ func serve(stop <-chan struct{}, name, mode string, spec Spec, cfg Config) error
 	}
 	defer flushErrors()
 
-	srv := grpcx.NewServer(logger)
+	verifier, err := authtoken.NewVerifier(cfg.GatewayPublicKey, cfg.Environment, clock.System{})
+	if err != nil {
+		return fmt.Errorf("%s: %sGATEWAY_PUBLIC_KEY: %w", name, spec.EnvPrefix, err)
+	}
+	guard := authtoken.Guard{Verifier: verifier, Domain: "area." + spec.Name, Anonymous: spec.AnonymousMethods, Logger: logger}
+	srv := grpcx.NewServer(logger, guard.ServerOptions()...)
 	healthSrv := health.NewServer()
 	healthpb.RegisterHealthServer(srv, healthSrv)
 	if cfg.GRPCReflection {

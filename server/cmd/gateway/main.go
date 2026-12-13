@@ -16,11 +16,14 @@ import (
 	"syscall"
 	"time"
 
+	"google.golang.org/grpc"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/health"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
+	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
 	"github.com/Chezrush/AREA/server/internal/platform/errortracking"
 	"github.com/Chezrush/AREA/server/internal/platform/grpcx"
@@ -46,6 +49,8 @@ type Config struct {
 	LogLevel        slog.Level    `env:"LOG_LEVEL"        envDefault:"info"`
 	Environment     string        `env:"ENVIRONMENT"      envDefault:"development"`
 	SentryDSN       string        `env:"SENTRY_DSN"`
+	// TokenSigningKey signs the internal tokens: Ed25519 seed in base64. It is secret.
+	TokenSigningKey string `env:"TOKEN_SIGNING_KEY"`
 }
 
 func main() {
@@ -85,7 +90,15 @@ func run(cfg Config) error {
 	}
 	defer flushErrors()
 
-	identityConn, err := grpcx.NewClient(cfg.IdentityAddr)
+	issuer, err := authtoken.NewIssuer(cfg.TokenSigningKey, cfg.Environment, clock.System{})
+	if err != nil {
+		return fmt.Errorf("GATEWAY_TOKEN_SIGNING_KEY: %w", err)
+	}
+	// Every connection to a service carries this: it signs the user of the
+	// request into the call.
+	signed := grpc.WithChainUnaryInterceptor(issuer.UnaryClientInterceptor())
+
+	identityConn, err := grpcx.NewClient(cfg.IdentityAddr, signed)
 	if err != nil {
 		return err
 	}

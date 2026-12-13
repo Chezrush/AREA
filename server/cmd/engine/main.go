@@ -2,6 +2,7 @@
 package main
 
 import (
+	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	"github.com/Chezrush/AREA/server/internal/engine/app"
 	"github.com/Chezrush/AREA/server/internal/engine/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/service"
@@ -22,5 +23,10 @@ func main() {
 		Commit:     commit,
 		Setup:      app.Setup,
 		Migrations: migrations.FS,
+		// Calls between services, made outside any request of a user.
+		AnonymousMethods: []string{
+			enginev1.EngineService_SetHook_FullMethodName,
+			enginev1.EngineService_RecordEvents_FullMethodName,
+		},
 	})
 }
