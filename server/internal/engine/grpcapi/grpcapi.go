@@ -6,12 +6,18 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 	"uuid"
+
+	"google.golang.org/protobuf/types/known/structpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	"github.com/Chezrush/AREA/server/internal/engine/hooks"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
+	"github.com/Chezrush/AREA/server/internal/engine/runs"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 )
 
 const errorDomain = "area.engine"
@@ -21,12 +27,13 @@ type Server struct {
 	enginev1.UnimplementedEngineServiceServer
 	ingest *ingest.Ingest
 	hooks  *hooks.Store
+	runs   *runs.Store
 	logger *slog.Logger
 }
 
 // New returns the engine gRPC server.
-func New(in *ingest.Ingest, hk *hooks.Store, logger *slog.Logger) *Server {
-	return &Server{ingest: in, hooks: hk, logger: logger}
+func New(in *ingest.Ingest, hk *hooks.Store, rs *runs.Store, logger *slog.Logger) *Server {
+	return &Server{ingest: in, hooks: hk, runs: rs, logger: logger}
 }
 
 // SetHook stores the desired state of a workflow's hook.
@@ -126,6 +133,152 @@ func (s *Server) RecordEvents(ctx context.Context, req *enginev1.RecordEventsReq
 		resp.Results[i] = res
 	}
 	return resp, nil
+}
+
+// ListRuns lists the caller's runs, newest first.
+func (s *Server) ListRuns(ctx context.Context, req *enginev1.ListRunsRequest) (*enginev1.ListRunsResponse, error) {
+	user, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	f := runs.Filter{Limit: int(req.GetLimit()), Cursor: req.GetCursor()}
+	if f.Limit == 0 {
+		f.Limit = runs.DefaultLimit
+	}
+	if f.Limit < 1 || f.Limit > runs.MaxLimit {
+		return nil, apiError(apperr.RequestInvalid, "limit must be between 1 and 100")
+	}
+	if id := req.GetWorkflowId(); id != "" {
+		if f.WorkflowID, err = uuid.Parse(id); err != nil {
+			return nil, apiError(apperr.RequestInvalid, "workflow_id is not a UUID")
+		}
+	}
+
+	list, next, err := s.runs.List(ctx, user, f)
+	switch {
+	case errors.Is(err, runs.ErrInvalidCursor):
+		return nil, apiError(apperr.RequestInvalid, "cursor is invalid")
+	case err != nil:
+		s.logger.ErrorContext(ctx, "list runs failed", slog.Any("error", err))
+		return nil, apiError(apperr.EngineUnavailable, "runs not read, retry later")
+	}
+	resp := &enginev1.ListRunsResponse{Runs: make([]*enginev1.Run, len(list)), NextCursor: next}
+	for i, r := range list {
+		if resp.Runs[i], err = runProto(r); err != nil {
+			return nil, s.unreadable(ctx, r.ID, err)
+		}
+	}
+	return resp, nil
+}
+
+// GetRun returns one of the caller's runs with its steps.
+func (s *Server) GetRun(ctx context.Context, req *enginev1.GetRunRequest) (*enginev1.GetRunResponse, error) {
+	user, err := caller(ctx)
+	if err != nil {
+		return nil, err
+	}
+	runID, err := uuid.Parse(req.GetRunId())
+	if err != nil {
+		return nil, apiError(apperr.RunNotFound, "no such run")
+	}
+	r, err := s.runs.Get(ctx, user, runID)
+	switch {
+	case errors.Is(err, runs.ErrNotFound):
+		return nil, apiError(apperr.RunNotFound, "no such run")
+	case err != nil:
+		s.logger.ErrorContext(ctx, "get run failed", slog.String("run_id", runID.String()), slog.Any("error", err))
+		return nil, apiError(apperr.EngineUnavailable, "run not read, retry later")
+	}
+	pb, err := runProto(r)
+	if err != nil {
+		return nil, s.unreadable(ctx, r.ID, err)
+	}
+	return &enginev1.GetRunResponse{Run: pb}, nil
+}
+
+// caller is the user of the gateway token; the interceptor refuses a call
+// without one, so its absence is a bug.
+func caller(ctx context.Context) (uuid.UUID, error) {
+	id, ok := authtoken.User(ctx)
+	if !ok {
+		return uuid.UUID{}, apiError(apperr.AuthUnauthenticated, "no user")
+	}
+	u, err := uuid.Parse(id)
+	if err != nil {
+		return uuid.UUID{}, apiError(apperr.AuthUnauthenticated, "no user")
+	}
+	return u, nil
+}
+
+func (s *Server) unreadable(ctx context.Context, runID uuid.UUID, err error) error {
+	s.logger.ErrorContext(ctx, "run not readable", slog.String("run_id", runID.String()), slog.Any("error", err))
+	return apiError(apperr.ServerInternal, "run not readable")
+}
+
+var (
+	runStatuses = map[string]enginev1.RunStatus{
+		"queued":    enginev1.RunStatus_RUN_STATUS_QUEUED,
+		"running":   enginev1.RunStatus_RUN_STATUS_RUNNING,
+		"retrying":  enginev1.RunStatus_RUN_STATUS_RETRYING,
+		"suspended": enginev1.RunStatus_RUN_STATUS_SUSPENDED,
+		"succeeded": enginev1.RunStatus_RUN_STATUS_SUCCEEDED,
+		"failed":    enginev1.RunStatus_RUN_STATUS_FAILED,
+		"rejected":  enginev1.RunStatus_RUN_STATUS_REJECTED,
+		"expired":   enginev1.RunStatus_RUN_STATUS_EXPIRED,
+	}
+	stepStatuses = map[string]enginev1.StepStatus{
+		"running":   enginev1.StepStatus_STEP_STATUS_RUNNING,
+		"retrying":  enginev1.StepStatus_STEP_STATUS_RETRYING,
+		"succeeded": enginev1.StepStatus_STEP_STATUS_SUCCEEDED,
+		"failed":    enginev1.StepStatus_STEP_STATUS_FAILED,
+		"skipped":   enginev1.StepStatus_STEP_STATUS_SKIPPED,
+	}
+)
+
+func runProto(r runs.Run) (*enginev1.Run, error) {
+	outputs, err := structpb.NewStruct(r.TriggerOutputs)
+	if err != nil {
+		return nil, fmt.Errorf("trigger outputs: %w", err)
+	}
+	pb := &enginev1.Run{
+		Id:                r.ID.String(),
+		WorkflowId:        r.WorkflowID.String(),
+		WorkflowVersionId: r.WorkflowVersionID.String(),
+		Status:            runStatuses[r.Status],
+		CreatedAt:         timestamppb.New(r.CreatedAt),
+		StartedAt:         timestamp(r.StartedAt),
+		FinishedAt:        timestamp(r.FinishedAt),
+		TriggerOutputs:    outputs,
+		ErrorCode:         r.ErrorCode,
+	}
+	for _, st := range r.Steps {
+		inputs, err := structpb.NewStruct(st.Inputs)
+		if err != nil {
+			return nil, fmt.Errorf("inputs of %s: %w", st.NodeID, err)
+		}
+		out, err := structpb.NewStruct(st.Outputs)
+		if err != nil {
+			return nil, fmt.Errorf("outputs of %s: %w", st.NodeID, err)
+		}
+		pb.Steps = append(pb.Steps, &enginev1.Step{
+			NodeId:     st.NodeID,
+			Status:     stepStatuses[st.Status],
+			Attempt:    int32(st.Attempt), //nolint:gosec // G115: attempts are bounded by the queue
+			StartedAt:  timestamp(st.StartedAt),
+			FinishedAt: timestamp(st.FinishedAt),
+			Inputs:     inputs,
+			Outputs:    out,
+			ErrorCode:  st.ErrorCode,
+		})
+	}
+	return pb, nil
+}
+
+func timestamp(t *time.Time) *timestamppb.Timestamp {
+	if t == nil {
+		return nil
+	}
+	return timestamppb.New(*t)
 }
 
 // apiError is the gRPC error of this service for code.

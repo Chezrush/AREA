@@ -1,0 +1,204 @@
+// Package runs reads the run history of a user.
+package runs
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/Chezrush/AREA/server/internal/engine/store/db"
+)
+
+var (
+	// ErrNotFound means the user has no run with this id.
+	ErrNotFound = errors.New("runs: not found")
+	// ErrInvalidCursor means the cursor was not made by List.
+	ErrInvalidCursor = errors.New("runs: invalid cursor")
+)
+
+// Page bounds.
+const (
+	DefaultLimit = 20
+	MaxLimit     = 100
+)
+
+// Run is one execution of a workflow version.
+type Run struct {
+	ID                uuid.UUID
+	WorkflowID        uuid.UUID
+	WorkflowVersionID uuid.UUID
+	Status            string
+	TriggerOutputs    map[string]any
+	ErrorCode         string
+	CreatedAt         time.Time
+	StartedAt         *time.Time
+	FinishedAt        *time.Time
+	Steps             []Step // set by Get only
+}
+
+// Step is one node executed in a run.
+type Step struct {
+	NodeID     string
+	Status     string
+	Attempt    int
+	Inputs     map[string]any
+	Outputs    map[string]any
+	ErrorCode  string
+	StartedAt  *time.Time
+	FinishedAt *time.Time
+}
+
+// Filter selects one page of runs.
+type Filter struct {
+	WorkflowID uuid.UUID // zero: every workflow
+	Limit      int       // 1 to MaxLimit
+	Cursor     string    // from a previous page; empty for the first
+}
+
+// Store reads runs.
+type Store struct {
+	db db.DBTX
+}
+
+// New returns a Store.
+func New(database db.DBTX) *Store {
+	return &Store{db: database}
+}
+
+// List returns the user's runs, newest first, and the cursor of the next
+// page, empty on the last one.
+func (s *Store) List(ctx context.Context, userID uuid.UUID, f Filter) ([]Run, string, error) {
+	params := db.ListRunsParams{
+		UserID:     pgUUID(userID),
+		WorkflowID: pgtype.UUID{Bytes: f.WorkflowID, Valid: f.WorkflowID != uuid.UUID{}},
+		RowLimit:   int32(f.Limit + 1), //nolint:gosec // G115: the caller bounds Limit
+	}
+	if f.Cursor != "" {
+		c, err := decodeCursor(f.Cursor)
+		if err != nil {
+			return nil, "", err
+		}
+		params.AfterCreatedAt = pgtype.Timestamptz{Time: c.CreatedAt, Valid: true}
+		params.AfterID = pgUUID(c.ID)
+	}
+
+	rows, err := db.New(s.db).ListRuns(ctx, params)
+	if err != nil {
+		return nil, "", fmt.Errorf("runs: list: %w", err)
+	}
+	next := ""
+	if len(rows) > f.Limit {
+		rows = rows[:f.Limit]
+		last := rows[len(rows)-1]
+		next = encodeCursor(cursor{CreatedAt: last.CreatedAt.Time, ID: uuid.UUID(last.ID.Bytes)})
+	}
+
+	list := make([]Run, len(rows))
+	for i, r := range rows {
+		run, err := toRun(db.GetRunRow(r))
+		if err != nil {
+			return nil, "", err
+		}
+		list[i] = run
+	}
+	return list, next, nil
+}
+
+// Get returns one run of the user with its steps, in execution order. Another
+// user's run is ErrNotFound.
+func (s *Store) Get(ctx context.Context, userID, runID uuid.UUID) (Run, error) {
+	q := db.New(s.db)
+	row, err := q.GetRun(ctx, db.GetRunParams{ID: pgUUID(runID), UserID: pgUUID(userID)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Run{}, ErrNotFound
+	}
+	if err != nil {
+		return Run{}, fmt.Errorf("runs: get: %w", err)
+	}
+	run, err := toRun(row)
+	if err != nil {
+		return Run{}, err
+	}
+
+	steps, err := q.ListRunSteps(ctx, row.ID)
+	if err != nil {
+		return Run{}, fmt.Errorf("runs: steps: %w", err)
+	}
+	run.Steps = make([]Step, len(steps))
+	for i, st := range steps {
+		step := Step{
+			NodeID:     st.NodeID,
+			Status:     st.Status,
+			Attempt:    int(st.Attempt),
+			ErrorCode:  st.ErrorCode.String,
+			StartedAt:  optionalTime(st.StartedAt),
+			FinishedAt: optionalTime(st.FinishedAt),
+		}
+		if err := json.Unmarshal(st.Inputs, &step.Inputs); err != nil {
+			return Run{}, fmt.Errorf("runs: inputs of %s: %w", st.NodeID, err)
+		}
+		if err := json.Unmarshal(st.Outputs, &step.Outputs); err != nil {
+			return Run{}, fmt.Errorf("runs: outputs of %s: %w", st.NodeID, err)
+		}
+		run.Steps[i] = step
+	}
+	return run, nil
+}
+
+func toRun(r db.GetRunRow) (Run, error) {
+	run := Run{
+		ID:                uuid.UUID(r.ID.Bytes),
+		WorkflowID:        uuid.UUID(r.WorkflowID.Bytes),
+		WorkflowVersionID: uuid.UUID(r.WorkflowVersionID.Bytes),
+		Status:            r.Status,
+		ErrorCode:         r.ErrorCode.String,
+		CreatedAt:         r.CreatedAt.Time,
+		StartedAt:         optionalTime(r.StartedAt),
+		FinishedAt:        optionalTime(r.FinishedAt),
+	}
+	if err := json.Unmarshal(r.TriggerOutputs, &run.TriggerOutputs); err != nil {
+		return Run{}, fmt.Errorf("runs: trigger outputs of %s: %w", run.ID, err)
+	}
+	return run, nil
+}
+
+// cursor is the last run of a page. It is opaque to clients.
+type cursor struct {
+	CreatedAt time.Time `json:"t"`
+	ID        uuid.UUID `json:"id"`
+}
+
+func encodeCursor(c cursor) string {
+	raw, _ := json.Marshal(c) //nolint:errchkjson // a time and a UUID always marshal
+	return base64.RawURLEncoding.EncodeToString(raw)
+}
+
+func decodeCursor(s string) (cursor, error) {
+	raw, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil {
+		return cursor{}, ErrInvalidCursor
+	}
+	var c cursor
+	if err := json.Unmarshal(raw, &c); err != nil || c.CreatedAt.IsZero() || c.ID == (uuid.UUID{}) {
+		return cursor{}, ErrInvalidCursor
+	}
+	return c, nil
+}
+
+func optionalTime(t pgtype.Timestamptz) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	return &t.Time
+}
+
+func pgUUID(u uuid.UUID) pgtype.UUID {
+	return pgtype.UUID{Bytes: u, Valid: true}
+}
