@@ -4,7 +4,13 @@
     "pageTitle": { "default": "{{page}} · AREA" },
     "nav": { "default": "Navigation principale" },
     "language": { "default": "Langue" },
-    "languageName": { "default": "Français" }
+    "languageName": { "default": "Français" },
+    "logout": { "default": "Se déconnecter", "pending": "Déconnexion en cours…" }
+  },
+  "session": {
+    "loading": { "default": "Chargement…" },
+    "error": { "default": "Impossible de vérifier votre session" },
+    "retry": { "default": "Réessayer", "pending": "Nouvel essai en cours…" }
   },
   "home": {
     "title": { "default": "Accueil" },

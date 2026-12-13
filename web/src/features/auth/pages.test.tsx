@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { i18n } from '@/i18n/i18n';
@@ -81,16 +81,18 @@ describe('RegisterPage', () => {
 describe('ConfirmEmailPage', () => {
   it('removes the token from the address, then confirms on request only', async () => {
     const user = userEvent.setup();
-    const requests = answerAuth({ confirm: noContent });
+    const requests = answerAuth({ me: visitor, confirm: noContent });
+    const sent = () => requests.filter(({ method }) => method === 'POST');
     const router = renderAt('/confirm-email#token=a-token');
 
     await waitFor(() => expect(router.state.location.hash).toBe(''));
-    expect(requests).toHaveLength(0);
+    expect(sent()).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Confirm my account' }));
 
     expect(await heading('Account confirmed')).toHaveFocus();
-    expect(await requests[0]?.json()).toEqual({ token: 'a-token' });
-    expect(screen.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
+    expect(await sent()[0]?.json()).toEqual({ token: 'a-token' });
+    const page = within(screen.getByRole('main'));
+    expect(page.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
   });
 
   it('explains a link that was already used', async () => {

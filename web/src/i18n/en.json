@@ -4,7 +4,13 @@
     "pageTitle": { "default": "{{page}} · AREA" },
     "nav": { "default": "Main navigation" },
     "language": { "default": "Language" },
-    "languageName": { "default": "English" }
+    "languageName": { "default": "English" },
+    "logout": { "default": "Log out", "pending": "Logging out…" }
+  },
+  "session": {
+    "loading": { "default": "Loading…" },
+    "error": { "default": "We cannot check your session" },
+    "retry": { "default": "Try again", "pending": "Trying again…" }
   },
   "home": {
     "title": { "default": "Home" },

@@ -4,6 +4,7 @@ import { ConfirmEmailPage } from '@/features/auth/ConfirmEmailPage';
 import { GuestRoute } from '@/features/auth/GuestRoute';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
+import { RequireAuth } from '@/features/auth/RequireAuth';
 import { HomePage } from '@/features/home/HomePage';
 import { NotFoundPage } from '@/features/not-found/NotFoundPage';
 
@@ -12,7 +13,7 @@ export const routes: RouteObject[] = [
   {
     element: <Layout />,
     children: [
-      { index: true, element: <HomePage /> },
+      { element: <RequireAuth />, children: [{ index: true, element: <HomePage /> }] },
       {
         element: <GuestRoute />,
         children: [
