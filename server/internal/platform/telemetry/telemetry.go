@@ -1,10 +1,10 @@
-// Package telemetry configure OpenTelemetry (traces, métriques, journaux) pour un service.
+// Package telemetry sets up OpenTelemetry (traces, metrics, logs) for a service.
 //
-// L'export est activé seulement si OTEL_EXPORTER_OTLP_ENDPOINT est défini (par exemple
-// http://lgtm:4318 avec le profil Compose « observability »). Les exportateurs lisent eux-mêmes les
-// variables standard OTEL_* (point de collecte, en-têtes, délais). Sans point de collecte, les
-// fournisseurs restent ceux par défaut d'OpenTelemetry, qui ne font rien : le service tourne
-// normalement, sans rien exporter.
+// Export is on only when OTEL_EXPORTER_OTLP_ENDPOINT is set (for example
+// http://lgtm:4318 with the Compose "observability" profile); the exporters read
+// the standard OTEL_* variables themselves. Without it nothing is exported, but
+// spans still get identifiers, so that every log line of a request carries
+// trace_id and span_id (contract § 16).
 package telemetry
 
 import (
@@ -44,7 +44,9 @@ func Setup(ctx context.Context, service, version string) (Shutdown, error) {
 	// commencée par un autre service.
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
 	if !Enabled() {
-		return func() error { return nil }, nil
+		tp := sdktrace.NewTracerProvider()
+		otel.SetTracerProvider(tp)
+		return func() error { return tp.Shutdown(context.WithoutCancel(ctx)) }, nil
 	}
 
 	res, err := resource.New(ctx,

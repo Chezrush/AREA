@@ -2,112 +2,103 @@ package httpapi
 
 import (
 	"context"
-	"net/http"
+
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
-// errorResponse has the underlying type of every generated "default" response, so one value
-// converts to any of them.
-type errorResponse struct {
-	Body       Problem
-	Headers    ErrorResponseHeaders
-	StatusCode int
-}
-
-// notImplemented answers the operations of the contract that have no implementation yet. Each
-// method below is replaced by the real one when its service is built.
-func notImplemented(ctx context.Context) errorResponse {
-	return errorResponse{
-		Body:       newProblem(ctx, http.StatusNotImplemented, ""),
-		StatusCode: http.StatusNotImplemented,
-	}
+// notImplemented answers the operations of the contract that have no
+// implementation yet. Each method below is replaced by the real one when its
+// service is built.
+func notImplemented() error {
+	return apperr.New(apperr.ServerNotImplemented, "")
 }
 
 // GetAbout is not implemented yet.
 func (s *Server) GetAbout(ctx context.Context, _ GetAboutRequestObject) (GetAboutResponseObject, error) {
-	return GetAboutdefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // Register is not implemented yet.
 func (s *Server) Register(ctx context.Context, _ RegisterRequestObject) (RegisterResponseObject, error) {
-	return RegisterdefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // ConfirmEmail is not implemented yet.
 func (s *Server) ConfirmEmail(ctx context.Context, _ ConfirmEmailRequestObject) (ConfirmEmailResponseObject, error) {
-	return ConfirmEmaildefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // Login is not implemented yet.
 func (s *Server) Login(ctx context.Context, _ LoginRequestObject) (LoginResponseObject, error) {
-	return LogindefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // Logout is not implemented yet.
 func (s *Server) Logout(ctx context.Context, _ LogoutRequestObject) (LogoutResponseObject, error) {
-	return LogoutdefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // GetMe is not implemented yet.
 func (s *Server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponseObject, error) {
-	return GetMedefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // ListConnections is not implemented yet.
 func (s *Server) ListConnections(ctx context.Context, _ ListConnectionsRequestObject) (ListConnectionsResponseObject, error) {
-	return ListConnectionsdefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // StartConnection is not implemented yet.
 func (s *Server) StartConnection(ctx context.Context, _ StartConnectionRequestObject) (StartConnectionResponseObject, error) {
-	return StartConnectiondefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // DeleteConnection is not implemented yet.
 func (s *Server) DeleteConnection(ctx context.Context, _ DeleteConnectionRequestObject) (DeleteConnectionResponseObject, error) {
-	return DeleteConnectiondefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // OauthCallback is not implemented yet.
 func (s *Server) OauthCallback(ctx context.Context, _ OauthCallbackRequestObject) (OauthCallbackResponseObject, error) {
-	return OauthCallbackdefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // ListWorkflows is not implemented yet.
 func (s *Server) ListWorkflows(ctx context.Context, _ ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error) {
-	return ListWorkflowsdefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // CreateWorkflow is not implemented yet.
 func (s *Server) CreateWorkflow(ctx context.Context, _ CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error) {
-	return CreateWorkflowdefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // GetWorkflow is not implemented yet.
 func (s *Server) GetWorkflow(ctx context.Context, _ GetWorkflowRequestObject) (GetWorkflowResponseObject, error) {
-	return GetWorkflowdefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // UpdateWorkflow is not implemented yet.
 func (s *Server) UpdateWorkflow(ctx context.Context, _ UpdateWorkflowRequestObject) (UpdateWorkflowResponseObject, error) {
-	return UpdateWorkflowdefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // SetWorkflowEnabled is not implemented yet.
 func (s *Server) SetWorkflowEnabled(ctx context.Context, _ SetWorkflowEnabledRequestObject) (SetWorkflowEnabledResponseObject, error) {
-	return SetWorkflowEnableddefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // DeleteWorkflow is not implemented yet.
 func (s *Server) DeleteWorkflow(ctx context.Context, _ DeleteWorkflowRequestObject) (DeleteWorkflowResponseObject, error) {
-	return DeleteWorkflowdefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // ListRuns is not implemented yet.
 func (s *Server) ListRuns(ctx context.Context, _ ListRunsRequestObject) (ListRunsResponseObject, error) {
-	return ListRunsdefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }
 
 // GetRun is not implemented yet.
 func (s *Server) GetRun(ctx context.Context, _ GetRunRequestObject) (GetRunResponseObject, error) {
-	return GetRundefaultApplicationProblemPlusJSONResponse(notImplemented(ctx)), nil
+	return nil, notImplemented()
 }

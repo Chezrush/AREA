@@ -26,6 +26,7 @@ The root `Makefile` delegates the server targets to `server/Makefile`. That file
 | an environment variable | `config.go` of the service + `server/cmd/<service>/.env.example` (root `.env.example` for Compose and shared variables), prefixed with the service name (contract § 15) |
 | a provider | `internal/connector/providers/<name>/` + one line in `providers/all.go` (contract § 19) |
 | a queue job | handler in `internal/engine/jobs/`, enqueued through `platform/queue` only |
+| an error code | one constant and one line of the table in `internal/platform/apperr/` |
 
 ## Service skeleton
 

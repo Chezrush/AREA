@@ -10,6 +10,7 @@ import (
 
 	"github.com/Chezrush/AREA/server/api"
 	"github.com/Chezrush/AREA/server/internal/gateway/health"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
 )
 
@@ -60,17 +61,19 @@ func NewHandler(s *Server, logger *slog.Logger) http.Handler {
 
 	strict := NewStrictHandlerWithOptions(s, nil, StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			writeProblem(w, r, http.StatusBadRequest, err.Error())
+			apperr.WriteProblem(w, r, apperr.New(apperr.RequestInvalid, err.Error()))
 		},
 		ResponseErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			logger.ErrorContext(r.Context(), "erreur de traitement", slog.Any("error", err))
-			writeProblem(w, r, http.StatusInternalServerError, "")
+			if code := apperr.From(err).Code; code.HTTP() >= http.StatusInternalServerError && code != apperr.ServerNotImplemented {
+				logger.ErrorContext(r.Context(), "request failed", slog.Any("error", err))
+			}
+			apperr.WriteProblem(w, r, err)
 		},
 	})
 	HandlerWithOptions(strict, StdHTTPServerOptions{
 		BaseRouter: mux,
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			writeProblem(w, r, http.StatusBadRequest, err.Error())
+			apperr.WriteProblem(w, r, apperr.New(apperr.RequestInvalid, err.Error()))
 		},
 	})
 
@@ -80,7 +83,7 @@ func NewHandler(s *Server, logger *slog.Logger) http.Handler {
 	})
 	mux.HandleFunc("GET /docs", serveDocs)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		writeProblem(w, r, http.StatusNotFound, "No route matches "+r.Method+" "+r.URL.Path+".")
+		apperr.WriteProblem(w, r, apperr.New(apperr.RequestNotFound, "No route matches "+r.Method+" "+r.URL.Path+"."))
 	})
 
 	h := securityHeaders(routeName(mux))

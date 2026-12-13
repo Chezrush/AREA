@@ -7,12 +7,9 @@ import (
 	"log/slog"
 	"uuid"
 
-	"google.golang.org/genproto/googleapis/rpc/errdetails"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
-
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
 const errorDomain = "area.engine"
@@ -39,12 +36,12 @@ var statuses = map[ingest.Status]enginev1.EventStatus{
 func (s *Server) RecordEvents(ctx context.Context, req *enginev1.RecordEventsRequest) (*enginev1.RecordEventsResponse, error) {
 	hookID, err := uuid.Parse(req.GetHookId())
 	if err != nil {
-		return nil, apiError(codes.InvalidArgument, "hook.invalid_id", "hook_id is not a UUID")
+		return nil, apiError(apperr.HookInvalidID, "hook_id is not a UUID")
 	}
 	events := make([]ingest.Event, len(req.GetEvents()))
 	for i, e := range req.GetEvents() {
 		if e.GetOccurredAt() == nil {
-			return nil, apiError(codes.InvalidArgument, "event.invalid", "occurred_at is required")
+			return nil, apiError(apperr.EventInvalid, "occurred_at is required")
 		}
 		events[i] = ingest.Event{ExternalID: e.GetExternalId(), OccurredAt: e.GetOccurredAt().AsTime(), Outputs: e.GetOutputs().AsMap()}
 	}
@@ -52,12 +49,12 @@ func (s *Server) RecordEvents(ctx context.Context, req *enginev1.RecordEventsReq
 	results, err := s.ingest.Record(ctx, hookID, events)
 	switch {
 	case errors.Is(err, ingest.ErrHookNotFound):
-		return nil, apiError(codes.NotFound, "hook.not_found", "unknown hook")
+		return nil, apiError(apperr.HookNotFound, "unknown hook")
 	case errors.Is(err, ingest.ErrInvalidEvent):
-		return nil, apiError(codes.InvalidArgument, "event.invalid", "external_id is required")
+		return nil, apiError(apperr.EventInvalid, "external_id is required")
 	case err != nil:
 		s.logger.ErrorContext(ctx, "record events failed", slog.String("hook_id", hookID.String()), slog.Any("error", err))
-		return nil, apiError(codes.Unavailable, "engine.unavailable", "events not recorded, retry later")
+		return nil, apiError(apperr.EngineUnavailable, "events not recorded, retry later")
 	}
 
 	resp := &enginev1.RecordEventsResponse{Results: make([]*enginev1.EventResult, len(results))}
@@ -71,11 +68,7 @@ func (s *Server) RecordEvents(ctx context.Context, req *enginev1.RecordEventsReq
 	return resp, nil
 }
 
-// apiError is a gRPC status carrying the stable code as an ErrorInfo reason.
-func apiError(code codes.Code, reason, msg string) error {
-	st := status.New(code, msg)
-	if withInfo, err := st.WithDetails(&errdetails.ErrorInfo{Reason: reason, Domain: errorDomain}); err == nil {
-		st = withInfo
-	}
-	return st.Err()
+// apiError is the gRPC error of this service for code.
+func apiError(code apperr.Code, msg string) error {
+	return apperr.ToGRPC(errorDomain, apperr.New(code, msg))
 }
