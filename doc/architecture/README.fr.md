@@ -48,7 +48,7 @@ de santé.
 |---|---|---|---|
 | `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), vérification de la session sur chaque route qui en demande une, jeton interne signé ; les autres routes du MVP répondent `501` |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
-| `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC seulement |
+| `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC et schéma ; aucune méthode n'est implémentée |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, le scheduler met en file les polls des hooks dus. **Prévu** : les tâches poll et step |
 | `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, schéma et chiffrement des jetons ; aucun fournisseur |
 | client web | Builder et écrans de gestion | aucune | **Prévu** (pas sur `main`) |
@@ -68,8 +68,8 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
 6. Traefik envoie aussi `/hooks/*` à la gateway, chemin inchangé. Aucun point d'accès de hook
    n'existe encore.
 7. Au démarrage, `db-init` crée un rôle et un schéma PostgreSQL par service, puis
-   `<service> migrate` s'exécute une fois avec ce rôle. `identity`, `connector` et `engine` créent des tables ;
-   `workflow` n'en a pas encore.
+   `<service> migrate` s'exécute une fois avec ce rôle. `identity`, `connector`, `workflow` et `engine`
+   créent des tables.
 
 8. `POST /api/v1/auth/register` fait vérifier les valeurs par `identity`, qui enregistre le compte avec
    un hachage argon2id du mot de passe et un jeton de confirmation, puis envoie le lien par SMTP
@@ -120,8 +120,7 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
 ## 7. Modèle de persistance
 
 Une instance PostgreSQL 18, un schéma et un rôle SQL par service, aucune jointure entre schémas. Les
-tables d'`identity`, de `connector` et d'`engine` sont **construites** ; celles de `workflow` sont
-**prévues**.
+tables des quatre schémas sont **construites**.
 
 | Schéma | Tables principales |
 |---|---|
@@ -145,6 +144,13 @@ tables d'`identity`, de `connector` et d'`engine` sont **construites** ; celles 
   code n'écrit de jeton tant que le flux OAuth n'existe pas (**Prévu**).
 - Un `state` OAuth est stocké sous forme de hachage SHA-256 et supprimé quand il sert.
 - Accès par `pgx` et `sqlc` ; migrations `goose`, avec un `up` et un `down`.
+- Un workflow (`workflows`) porte son nom, son état activé, le numéro de sa version courante et une
+  `revision`, augmentée à chaque changement, pour ordonner ce que `SetHook` envoie à `engine`. Chaque
+  enregistrement ajoute une ligne à `workflow_versions` avec le graphe entier en `jsonb`
+  (**Construit** : schéma et requêtes ; aucune méthode ne les appelle encore).
+- Une version ne change jamais : un trigger refuse tout `UPDATE` de sa ligne, et le numéro de version
+  est unique dans son workflow. Il protège contre le code applicatif ; le rôle `workflow` possède la
+  table et pourrait retirer le trigger. Supprimer un workflow supprime toutes ses versions.
 
 ## 8. Frontières de sécurité
 
@@ -186,8 +192,10 @@ avec OpenTelemetry. L'export est désactivé sans configuration
 
 ## 10. Points ouverts
 
-- **Stockage du graphe** : l'ADR 0003 propose des tables `nodes` et `edges` ; le ticket prévu pour le
-  schéma `workflow` stocke le graphe en `jsonb` dans une version immuable. Il faut choisir.
+- **Stockage du graphe** : le schéma stocke chaque graphe en `jsonb` dans une version immuable.
+  L'ADR 0003 propose toujours des tables `nodes` et `edges`, et le § 9 du contrat de code n'autorise
+  `jsonb` que pour la configuration des nœuds et les sorties d'étapes : il faut aligner ces deux
+  textes, ou changer le schéma.
 - **Branche de condition vide** : proposée comme autorisée (ADR 0003).
 - **Valeur manquante à l'exécution** : faire échouer l'étape, ou substituer une chaîne vide (ADR 0003).
 - **État final d'une revue sans réponse** (ADR 0003).

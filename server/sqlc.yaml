@@ -37,3 +37,14 @@ sql:
         output_db_file_name: db.gen.go
         output_models_file_name: models.gen.go
         output_files_suffix: .gen
+  - engine: postgresql
+    schema: internal/workflow/store/migrations
+    queries: internal/workflow/store/queries
+    gen:
+      go:
+        package: db
+        out: internal/workflow/store/db
+        sql_package: pgx/v5
+        output_db_file_name: db.gen.go
+        output_models_file_name: models.gen.go
+        output_files_suffix: .gen

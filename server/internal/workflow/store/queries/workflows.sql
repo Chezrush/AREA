@@ -1,0 +1,59 @@
+-- name: CreateWorkflow :one
+-- Followed by CreateWorkflowVersion in the same transaction: the commit fails without it.
+INSERT INTO workflows (id, user_id, name, enabled, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(name), sqlc.arg(enabled), sqlc.arg(now), sqlc.arg(now))
+RETURNING *;
+
+-- name: UpdateWorkflow :one
+-- Takes the next version number. The row stays locked until the transaction ends, so two saves
+-- never take the same one. Followed by CreateWorkflowVersion in the same transaction.
+UPDATE workflows
+SET name = sqlc.arg(name), version = version + 1, revision = revision + 1, updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
+RETURNING *;
+
+-- name: CreateWorkflowVersion :one
+INSERT INTO workflow_versions (id, workflow_id, version, graph, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(workflow_id), sqlc.arg(version), sqlc.arg(graph), sqlc.arg(now))
+RETURNING *;
+
+-- name: SetWorkflowEnabled :one
+-- No new version. The revision is raised even when the state is the same, to send the hook again.
+UPDATE workflows
+SET enabled = sqlc.arg(enabled), revision = revision + 1, updated_at = sqlc.arg(now)
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
+RETURNING *;
+
+-- name: DeleteWorkflow :execrows
+-- Removes every version with it, only at the revision the caller disabled: a change committed
+-- since then would leave its hook enabled in engine, so nothing is deleted.
+DELETE FROM workflows
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id) AND revision = sqlc.arg(revision);
+
+-- name: GetWorkflow :one
+SELECT sqlc.embed(workflows), sqlc.embed(workflow_versions)
+FROM workflows
+JOIN workflow_versions
+    ON workflow_versions.workflow_id = workflows.id AND workflow_versions.version = workflows.version
+WHERE workflows.id = sqlc.arg(id) AND workflows.user_id = sqlc.arg(user_id);
+
+-- name: GetWorkflowVersion :one
+SELECT workflow_versions.*
+FROM workflow_versions
+JOIN workflows ON workflows.id = workflow_versions.workflow_id
+WHERE workflow_versions.id = sqlc.arg(id) AND workflows.user_id = sqlc.arg(user_id);
+
+-- name: ListWorkflows :many
+-- Newest first. The cursor is the (created_at, id) of the last workflow of the previous page;
+-- both are absent for the first page.
+SELECT sqlc.embed(workflows), sqlc.embed(workflow_versions)
+FROM workflows
+JOIN workflow_versions
+    ON workflow_versions.workflow_id = workflows.id AND workflow_versions.version = workflows.version
+WHERE workflows.user_id = sqlc.arg(user_id)
+    AND (
+        sqlc.narg(before_created_at)::timestamptz IS NULL
+        OR (workflows.created_at, workflows.id) < (sqlc.narg(before_created_at)::timestamptz, sqlc.narg(before_id)::uuid)
+    )
+ORDER BY workflows.created_at DESC, workflows.id DESC
+LIMIT sqlc.arg(page_size);
