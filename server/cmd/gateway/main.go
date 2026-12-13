@@ -94,9 +94,13 @@ func run(cfg Config) error {
 	checker := health.NewChecker(cfg.HealthTimeout,
 		health.Dependency{Name: "identity", Client: healthpb.NewHealthClient(identityConn)},
 	)
+	handler, err := httpapi.NewHandler(httpapi.NewServer(checker, identityv1.NewIdentityServiceClient(identityConn), cfg.IdentityTimeout), logger)
+	if err != nil {
+		return err
+	}
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewHandler(httpapi.NewServer(checker, identityv1.NewIdentityServiceClient(identityConn), cfg.IdentityTimeout), logger),
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       15 * time.Second,
 		WriteTimeout:      30 * time.Second,

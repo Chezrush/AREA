@@ -71,14 +71,6 @@ func (s *Server) session(ctx context.Context) (*identityv1.User, credential, err
 
 // Login implements POST /v1/auth/login.
 func (s *Server) Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error) {
-	// Checked before identity opens a session that could not be handed over.
-	if kind := request.Body.Session; !kind.Valid() {
-		code := apperr.ValidationInvalid
-		if kind == "" {
-			code = apperr.ValidationRequired
-		}
-		return nil, apperr.Invalid(apperr.Field{Pointer: "/session", Code: code, Message: "The session must be cookie or bearer."})
-	}
 	ctx, cancel := context.WithTimeout(ctx, s.identityTimeout)
 	defer cancel()
 	res, err := s.identity.Login(ctx, &identityv1.LoginRequest{Email: request.Body.Email, Password: request.Body.Password})

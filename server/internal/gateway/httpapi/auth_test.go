@@ -99,9 +99,9 @@ func TestRegisterPicksTheEmailLanguage(t *testing.T) {
 func TestAMalformedEmailReachesIdentity(t *testing.T) {
 	identity := &fakeIdentity{err: apperr.ToGRPC("area.identity", apperr.Invalid(
 		apperr.Field{Pointer: "/email", Code: apperr.ValidationFormat, Message: "not an address"}))}
-	res := post(t, identity, "/v1/auth/register", `{"email":"ada","password":"correct horse battery"}`, nil)
+	res := post(t, identity, "/v1/auth/register", `{"email":"ada.@example.org","password":"correct horse battery"}`, nil)
 	assertFieldError(t, res, "/email", "validation.format")
-	if identity.register.GetEmail() != "ada" {
+	if identity.register.GetEmail() != "ada.@example.org" {
 		t.Fatalf("identity received %q", identity.register.GetEmail())
 	}
 }

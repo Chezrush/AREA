@@ -81,7 +81,10 @@ func serveBody(t *testing.T, router routers.Router, checker httpapi.HealthChecke
 func serveRequest(t *testing.T, router routers.Router, server *httpapi.Server, req *http.Request) response {
 	t.Helper()
 	method, path := req.Method, req.URL.Path
-	h := httpapi.NewHandler(server, slog.New(slog.DiscardHandler))
+	h, err := httpapi.NewHandler(server, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
 	res := response{status: rec.Code, header: rec.Header(), body: rec.Body.Bytes()}
@@ -160,6 +163,16 @@ var implemented = map[string]bool{
 	"login": true, "logout": true, "getMe": true,
 }
 
+// validBodies holds a request body that the contract accepts, per operation.
+var validBodies = map[string]string{
+	"startConnection":    `{"serviceId":"github"}`,
+	"createWorkflow":     workflowBody,
+	"updateWorkflow":     workflowBody,
+	"setWorkflowEnabled": `{"enabled":true}`,
+}
+
+const workflowBody = `{"name":"a","graph":{"nodes":[{"id":"trigger","kind":"trigger"}],"edges":[]}}`
+
 // Every other operation of the contract must answer a documented 501, not crash.
 func TestUnimplementedOperationsMatchContract(t *testing.T) {
 	router := loadContract(t)
@@ -171,11 +184,7 @@ func TestUnimplementedOperationsMatchContract(t *testing.T) {
 			}
 			t.Run(op.OperationID, func(t *testing.T) {
 				url := params.ReplaceAllString(path, "0198c0de-0000-7000-8000-000000000000")
-				body := ""
-				if op.RequestBody != nil {
-					body = "{}"
-				}
-				res := serveBody(t, router, fakeChecker{}, method, url, body)
+				res := serveBody(t, router, fakeChecker{}, method, url, validBodies[op.OperationID])
 				assertProblem(t, res, http.StatusNotImplemented, "server.not_implemented")
 			})
 		}
