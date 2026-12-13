@@ -14,3 +14,14 @@ sql:
         output_db_file_name: db.gen.go
         output_models_file_name: models.gen.go
         output_files_suffix: .gen
+  - engine: postgresql
+    schema: internal/identity/store/migrations
+    queries: internal/identity/store/queries
+    gen:
+      go:
+        package: db
+        out: internal/identity/store/db
+        sql_package: pgx/v5
+        output_db_file_name: db.gen.go
+        output_models_file_name: models.gen.go
+        output_files_suffix: .gen
