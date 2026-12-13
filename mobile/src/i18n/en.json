@@ -1,0 +1,10 @@
+{
+  "home": {
+    "title": {
+      "default": "Home"
+    },
+    "welcome": {
+      "default": "Welcome to AREA"
+    }
+  }
+}

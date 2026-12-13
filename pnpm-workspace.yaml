@@ -5,3 +5,8 @@ packages:
 
 # A new release is installable only after 24 hours (code contract, section 10).
 minimumReleaseAge: 1440
+
+# Dependency install scripts run only when listed here as true (pnpm refuses unknown ones).
+allowBuilds:
+  # Jest's file watcher ships prebuilt binaries; its script only compiles a fallback we do not need.
+  '@parcel/watcher': false
