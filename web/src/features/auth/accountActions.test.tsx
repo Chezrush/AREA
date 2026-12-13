@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/app/ApiError';
 import { Providers } from '@/app/Providers';
 import { i18n } from '@/i18n/i18n';
-import { fetchMock } from '@/test/fetchMock';
+import { answerAuth, noContent, problem } from '@/test/fetchMock';
 import { ada } from '@/test/fixtures';
 import {
   credentialsErrors,
@@ -17,29 +17,13 @@ import { useSession } from './useSession';
 
 const credentials = { email: 'ada@example.com', password: 'a long password' };
 
-function answer(routes: Record<string, () => Response>) {
-  const requests: Request[] = [];
-  fetchMock.mockImplementation(async (input) => {
-    const request = input as Request;
-    requests.push(request.clone());
-    const route = routes[new URL(request.url).pathname.replace('/api/v1/auth/', '')];
-    if (!route) throw new Error(`unexpected call to ${request.url}`);
-    return route();
-  });
-  return requests;
-}
-
-const problem = (status: number, code: string, errors?: object[]) => () =>
-  Response.json({ type: 'about:blank', title: '', status, code, errors }, { status });
-const noContent = () => new Response(null, { status: 204 });
-
 function render<Result>(hook: () => Result) {
   return renderHook(hook, { wrapper: Providers }).result;
 }
 
 describe('useLogin', () => {
   it('asks for a cookie session and shows the user at once', async () => {
-    const requests = answer({
+    const requests = answerAuth({
       me: problem(401, 'auth.unauthenticated'),
       login: () => Response.json({ user: ada, expiresAt: '2027-01-13T10:00:00Z' }),
     });
@@ -53,7 +37,7 @@ describe('useLogin', () => {
   });
 
   it('gives the code of a refusal and leaves the visitor logged out', async () => {
-    answer({
+    answerAuth({
       me: problem(401, 'auth.unauthenticated'),
       login: problem(401, 'auth.invalid_credentials'),
     });
@@ -72,7 +56,7 @@ describe('useLogin', () => {
 describe('useRegister', () => {
   it('asks for the email in the language of the interface', async () => {
     await i18n.changeLanguage('fr');
-    const requests = answer({ register: () => Response.json(ada, { status: 201 }) });
+    const requests = answerAuth({ register: () => Response.json(ada, { status: 201 }) });
     const register = render(() => useRegister());
 
     await act(() => register.current.mutateAsync(credentials));
@@ -84,7 +68,7 @@ describe('useRegister', () => {
 
 describe('useConfirmEmail', () => {
   it('sends the token', async () => {
-    const requests = answer({ confirm: noContent });
+    const requests = answerAuth({ confirm: noContent });
     const confirm = render(() => useConfirmEmail());
 
     await act(() => confirm.current.mutateAsync('a-token'));
@@ -98,7 +82,7 @@ describe('useLogout', () => {
     ['the session is open', noContent],
     ['the session has already ended', problem(401, 'auth.unauthenticated')],
   ])('forgets the user and their data when %s', async (_case, logout) => {
-    answer({ me: () => Response.json(ada), logout });
+    answerAuth({ me: () => Response.json(ada), logout });
     let loads = 0;
     const hooks = renderHook(
       ({ showsData }) => ({
@@ -119,7 +103,7 @@ describe('useLogout', () => {
   });
 
   it('keeps the user logged in when the server cannot answer', async () => {
-    answer({ me: () => Response.json(ada), logout: () => new Response('', { status: 502 }) });
+    answerAuth({ me: () => Response.json(ada), logout: () => new Response('', { status: 502 }) });
     const hooks = render(() => ({ session: useSession(), logout: useLogout() }));
     await waitFor(() => expect(hooks.current.session.data).toEqual(ada));
 

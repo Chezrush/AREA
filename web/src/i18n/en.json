@@ -16,10 +16,24 @@
     "homeLink": { "default": "Back to home" }
   },
   "login": {
+    "title": { "default": "Log in" },
+    "noAccount": { "default": "No account yet?" },
     "submit": { "default": "Log in", "pending": "Logging in…" }
   },
   "register": {
+    "title": { "default": "Create an account" },
+    "hasAccount": { "default": "Already have an account?" },
     "submit": { "default": "Create my account", "pending": "Creating your account…" }
+  },
+  "emailSent": {
+    "title": { "default": "Check your email" },
+    "message": { "default": "We sent a link to {{email}}. Open it to confirm your account." },
+    "help": { "default": "Nothing after a few minutes? Look in your spam folder." }
+  },
+  "confirmEmail": {
+    "title": { "default": "Confirm your account", "done": "Account confirmed" },
+    "message": { "default": "One last step before you can log in.", "done": "You can now log in." },
+    "submit": { "default": "Confirm my account", "pending": "Confirming…" }
   },
   "fields": {
     "email": {
