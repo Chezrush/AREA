@@ -51,3 +51,19 @@ SET next_poll_at = sqlc.arg(now)::timestamptz + h.poll_interval
 FROM due
 WHERE h.id = due.id
 RETURNING h.id;
+
+-- name: GetHookForPoll :one
+SELECT enabled, user_id, connection_id, provider_id, trigger_id, params, cursor, cursor_version
+FROM hooks
+WHERE id = $1;
+
+-- name: AdvanceCursor :one
+-- Optimistic check: no row when the cursor moved or the hook was disabled
+-- since it was read. A full page asks the scheduler for the next one now.
+UPDATE hooks
+SET cursor         = sqlc.arg(cursor),
+    cursor_version = cursor_version + 1,
+    next_poll_at   = CASE WHEN sqlc.arg(has_more)::boolean THEN sqlc.arg(now)::timestamptz ELSE next_poll_at END,
+    updated_at     = sqlc.arg(now)::timestamptz
+WHERE id = sqlc.arg(id) AND cursor_version = sqlc.arg(cursor_version) AND enabled
+RETURNING user_id, workflow_id, workflow_version_id, trigger_node_id;

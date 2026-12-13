@@ -11,6 +11,51 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const advanceCursor = `-- name: AdvanceCursor :one
+UPDATE hooks
+SET cursor         = $1,
+    cursor_version = cursor_version + 1,
+    next_poll_at   = CASE WHEN $2::boolean THEN $3::timestamptz ELSE next_poll_at END,
+    updated_at     = $3::timestamptz
+WHERE id = $4 AND cursor_version = $5 AND enabled
+RETURNING user_id, workflow_id, workflow_version_id, trigger_node_id
+`
+
+type AdvanceCursorParams struct {
+	Cursor        []byte
+	HasMore       bool
+	Now           pgtype.Timestamptz
+	ID            pgtype.UUID
+	CursorVersion int64
+}
+
+type AdvanceCursorRow struct {
+	UserID            pgtype.UUID
+	WorkflowID        pgtype.UUID
+	WorkflowVersionID pgtype.UUID
+	TriggerNodeID     string
+}
+
+// Optimistic check: no row when the cursor moved or the hook was disabled
+// since it was read. A full page asks the scheduler for the next one now.
+func (q *Queries) AdvanceCursor(ctx context.Context, arg AdvanceCursorParams) (AdvanceCursorRow, error) {
+	row := q.db.QueryRow(ctx, advanceCursor,
+		arg.Cursor,
+		arg.HasMore,
+		arg.Now,
+		arg.ID,
+		arg.CursorVersion,
+	)
+	var i AdvanceCursorRow
+	err := row.Scan(
+		&i.UserID,
+		&i.WorkflowID,
+		&i.WorkflowVersionID,
+		&i.TriggerNodeID,
+	)
+	return i, err
+}
+
 const claimDueHooks = `-- name: ClaimDueHooks :many
 WITH due AS (
     SELECT id FROM hooks
@@ -51,6 +96,39 @@ func (q *Queries) ClaimDueHooks(ctx context.Context, arg ClaimDueHooksParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const getHookForPoll = `-- name: GetHookForPoll :one
+SELECT enabled, user_id, connection_id, provider_id, trigger_id, params, cursor, cursor_version
+FROM hooks
+WHERE id = $1
+`
+
+type GetHookForPollRow struct {
+	Enabled       bool
+	UserID        pgtype.UUID
+	ConnectionID  pgtype.UUID
+	ProviderID    string
+	TriggerID     string
+	Params        []byte
+	Cursor        []byte
+	CursorVersion int64
+}
+
+func (q *Queries) GetHookForPoll(ctx context.Context, id pgtype.UUID) (GetHookForPollRow, error) {
+	row := q.db.QueryRow(ctx, getHookForPoll, id)
+	var i GetHookForPollRow
+	err := row.Scan(
+		&i.Enabled,
+		&i.UserID,
+		&i.ConnectionID,
+		&i.ProviderID,
+		&i.TriggerID,
+		&i.Params,
+		&i.Cursor,
+		&i.CursorVersion,
+	)
+	return i, err
 }
 
 const getHookIDByWorkflow = `-- name: GetHookIDByWorkflow :one
