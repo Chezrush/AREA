@@ -49,7 +49,7 @@ service does today.
 | `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the other MVP routes answer `501` |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health, schema and the `Validate` method (§ 4.1); no other method is implemented |
-| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them. **Planned**: the step jobs |
+| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: condition nodes, retries with growing delays |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE) and lazy token refresh; no provider yet |
 | web client | Builder and management screens | none | **Built**: application shell in English and French, served on `/`; no screen calls the API yet |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Planned** |
@@ -87,7 +87,12 @@ another service's schema. Only `connector` talks to third parties and decrypts t
     user's run is `NOT_FOUND`. The gateway does not call them yet.
 13. `engine worker` polls a hook: it calls `Poll` on `connector` outside any transaction, then stores the
     new events, their runs and first steps with the next cursor in one transaction, unless the cursor moved
-    meanwhile (it then polls again). The first poll only sets the baseline. No worker runs the steps yet.
+    meanwhile (it then polls again). The first poll only sets the baseline.
+14. `engine worker` runs a step: it reads the run's graph from `workflow`, substitutes the references of
+    a reaction and calls `Execute` on `connector` with the key `run_id:node_id`, outside any transaction.
+    One transaction then stores the step and queues the next one, or finishes the run. A missing value or
+    a permanent error fails the step and the run; a transient error is retried, and fails them on the
+    last attempt. Condition nodes are not run yet: a run that reaches one fails.
 
 ### 4.1 Checks on a workflow graph
 
@@ -137,12 +142,12 @@ Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `exp
 | Failure | Behaviour | Status |
 |---|---|---|
 | An internal service is down | `/health` answers `503` and the gateway stays reachable | **Built** |
-| A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available | **Planned** |
+| A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available | **Built** (`engine` poll and step jobs) |
 | A transient step error | Bounded retries with growing delays; a side effect is retried only if it is idempotent or carries the key `run_id:node_id` | **Planned** |
 | Retries exhausted | The run is kept with the failed jobs, to inspect and replay | **Planned** |
-| A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent | **Planned** |
+| A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent | **Built** (`engine` poll and step jobs) |
 | The same event received twice | Rejected by a unique constraint | **Built** (`engine` event ingestion) |
-| A referenced value is missing | Proposed: the step fails with `missing_value` and no later reaction runs | **Open**, see § 10 |
+| A referenced value is missing | The step and the run fail with `template.missing_value` and no later reaction runs | **Built** as ADR 0003 proposes; the choice is still open, see § 10 |
 
 ## 7. Persistence model
 
