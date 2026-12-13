@@ -52,6 +52,8 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
      token_url: https://example.com/oauth/token
      pkce: true
      scopes: [read]
+     authorize_params: { access_type: offline }   # optional, added to the authorization URL
+     client_auth: header     # optional: header (default) or body, how the token endpoint takes the client secret
      client_id_env: EXAMPLE_CLIENT_ID
      client_secret_env: EXAMPLE_CLIENT_SECRET
    actions:

@@ -13,12 +13,13 @@ import (
 
 const consumeOAuthState = `-- name: ConsumeOAuthState :one
 DELETE FROM oauth_states
-WHERE state_hash = $1 AND expires_at > $2
+WHERE state_hash = $1 AND user_id = $2 AND expires_at > $3
 RETURNING id, user_id, provider_id, key_id, code_verifier
 `
 
 type ConsumeOAuthStateParams struct {
 	StateHash []byte
+	UserID    pgtype.UUID
 	Now       pgtype.Timestamptz
 }
 
@@ -31,8 +32,9 @@ type ConsumeOAuthStateRow struct {
 }
 
 // Deleting is what makes a state single use, even for two callbacks at the same moment.
+// Scoped by user: the callback of someone else neither completes nor cancels a flow.
 func (q *Queries) ConsumeOAuthState(ctx context.Context, arg ConsumeOAuthStateParams) (ConsumeOAuthStateRow, error) {
-	row := q.db.QueryRow(ctx, consumeOAuthState, arg.StateHash, arg.Now)
+	row := q.db.QueryRow(ctx, consumeOAuthState, arg.StateHash, arg.UserID, arg.Now)
 	var i ConsumeOAuthStateRow
 	err := row.Scan(
 		&i.ID,
@@ -72,5 +74,15 @@ func (q *Queries) CreateOAuthState(ctx context.Context, arg CreateOAuthStatePara
 		arg.CodeVerifier,
 		arg.ExpiresAt,
 	)
+	return err
+}
+
+const deleteExpiredOAuthStates = `-- name: DeleteExpiredOAuthStates :exec
+DELETE FROM oauth_states
+WHERE expires_at <= $1
+`
+
+func (q *Queries) DeleteExpiredOAuthStates(ctx context.Context, now pgtype.Timestamptz) error {
+	_, err := q.db.Exec(ctx, deleteExpiredOAuthStates, now)
 	return err
 }
