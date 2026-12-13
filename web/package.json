@@ -15,6 +15,7 @@
     "format": "biome check --write ."
   },
   "dependencies": {
+    "@area/api-client": "workspace:*",
     "@hookform/resolvers": "7.0.15",
     "i18next": "27.2.11",
     "react": "19.3.1",

@@ -21,15 +21,19 @@ func TestConfigValidate(t *testing.T) {
 		cfg     Config
 		wantErr bool
 	}{
-		{name: "defaults", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100}},
-		{name: "one worker", cfg: Config{WorkerConcurrency: 1, JobMaxAttempts: 1, PollInterval: time.Second, SchedulerTick: 100 * time.Millisecond, SchedulerBatch: 1}},
-		{name: "zero concurrency", cfg: Config{WorkerConcurrency: 0, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100}, wantErr: true},
-		{name: "negative concurrency", cfg: Config{WorkerConcurrency: -1, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100}, wantErr: true},
-		{name: "zero attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 0, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100}, wantErr: true},
-		{name: "tick under 100ms", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 10 * time.Millisecond, SchedulerBatch: 100}, wantErr: true},
-		{name: "zero batch", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 0}, wantErr: true},
-		{name: "batch too large", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 10001}, wantErr: true},
-		{name: "poll interval under 1s", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: 500 * time.Millisecond, SchedulerTick: 5 * time.Second, SchedulerBatch: 100}, wantErr: true},
+		{name: "defaults", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second}},
+		{name: "one worker", cfg: Config{WorkerConcurrency: 1, JobMaxAttempts: 1, PollInterval: time.Second, SchedulerTick: 100 * time.Millisecond, SchedulerBatch: 1, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second}},
+		{name: "zero concurrency", cfg: Config{WorkerConcurrency: 0, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second}, wantErr: true},
+		{name: "negative concurrency", cfg: Config{WorkerConcurrency: -1, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second}, wantErr: true},
+		{name: "zero attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 0, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second}, wantErr: true},
+		{name: "tick under 100ms", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 10 * time.Millisecond, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second}, wantErr: true},
+		{name: "zero batch", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 0, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second}, wantErr: true},
+		{name: "batch too large", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 10001, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second}, wantErr: true},
+		{name: "no connector timeout", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, PollConflictRetries: 3, WorkflowTimeout: time.Second}, wantErr: true},
+		{name: "no workflow timeout", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3}, wantErr: true},
+		{name: "no conflict retry", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, WorkflowTimeout: time.Second}, wantErr: true},
+		{name: "too many conflict retries", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 11, WorkflowTimeout: time.Second}, wantErr: true},
+		{name: "poll interval under 1s", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: 500 * time.Millisecond, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -57,7 +61,7 @@ func TestSetupWorkerRequiresDatabase(t *testing.T) {
 
 func TestSetupWorkerLogsConcurrencyAndStops(t *testing.T) {
 	t.Setenv("TEST_WORKER_CONCURRENCY", "7")
-	url := pgtest.NewPool(t).Config().ConnString()
+	url := storetest.NewPool(t).Config().ConnString()
 	var logs bytes.Buffer
 	rt := service.Runtime{Mode: "worker", EnvPrefix: "TEST_", DatabaseURL: url, ShutdownTimeout: time.Second, Logger: slog.New(slog.NewTextHandler(&logs, nil))}
 
@@ -66,13 +70,14 @@ func TestSetupWorkerLogsConcurrencyAndStops(t *testing.T) {
 		t.Fatalf("Setup() = %v", err)
 	}
 	defer proc.Close()
-	if !strings.Contains(logs.String(), "concurrency=7") {
+	if !strings.Contains(logs.String(), "concurrency=7") || !strings.Contains(logs.String(), "job_kinds=2") {
 		t.Fatalf("startup log %q does not show the concurrency", logs.String())
 	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- proc.Run(ctx) }()
+	time.Sleep(200 * time.Millisecond)
 	cancel()
 	select {
 	case err := <-done:

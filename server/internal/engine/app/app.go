@@ -10,14 +10,20 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
+	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/engine/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/engine/hooks"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
+	"github.com/Chezrush/AREA/server/internal/engine/poll"
+	"github.com/Chezrush/AREA/server/internal/engine/remote"
 	"github.com/Chezrush/AREA/server/internal/engine/runs"
 	"github.com/Chezrush/AREA/server/internal/engine/scheduler"
+	"github.com/Chezrush/AREA/server/internal/engine/step"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
+	"github.com/Chezrush/AREA/server/internal/platform/grpcx"
 	"github.com/Chezrush/AREA/server/internal/platform/queue"
 	"github.com/Chezrush/AREA/server/internal/platform/queue/riverq"
 	"github.com/Chezrush/AREA/server/internal/platform/service"
@@ -25,11 +31,16 @@ import (
 
 // Config is the engine configuration, read from ENGINE_* variables.
 type Config struct {
-	WorkerConcurrency int           `env:"WORKER_CONCURRENCY"   envDefault:"10"`
-	JobMaxAttempts    int           `env:"JOB_MAX_ATTEMPTS"     envDefault:"5"`
-	PollInterval      time.Duration `env:"POLL_INTERVAL"        envDefault:"1m"`
-	SchedulerTick     time.Duration `env:"SCHEDULER_TICK"       envDefault:"5s"`
-	SchedulerBatch    int           `env:"SCHEDULER_BATCH"      envDefault:"100"`
+	WorkerConcurrency   int           `env:"WORKER_CONCURRENCY"   envDefault:"10"`
+	JobMaxAttempts      int           `env:"JOB_MAX_ATTEMPTS"     envDefault:"5"`
+	PollInterval        time.Duration `env:"POLL_INTERVAL"        envDefault:"1m"`
+	SchedulerTick       time.Duration `env:"SCHEDULER_TICK"       envDefault:"5s"`
+	SchedulerBatch      int           `env:"SCHEDULER_BATCH"      envDefault:"100"`
+	ConnectorAddr       string        `env:"CONNECTOR_ADDR"       envDefault:"connector:50051"`
+	ConnectorTimeout    time.Duration `env:"CONNECTOR_TIMEOUT"    envDefault:"30s"`
+	PollConflictRetries int           `env:"POLL_CONFLICT_RETRIES" envDefault:"3"`
+	WorkflowAddr        string        `env:"WORKFLOW_ADDR"        envDefault:"workflow:50051"`
+	WorkflowTimeout     time.Duration `env:"WORKFLOW_TIMEOUT"     envDefault:"5s"`
 }
 
 // Validate refuses a configuration the engine cannot run with.
@@ -42,6 +53,15 @@ func (c Config) Validate() error {
 	}
 	if c.SchedulerBatch < 1 || c.SchedulerBatch > 10000 {
 		return errors.New("engine: SCHEDULER_BATCH must be between 1 and 10000")
+	}
+	if c.ConnectorTimeout <= 0 {
+		return errors.New("engine: CONNECTOR_TIMEOUT must be positive")
+	}
+	if c.WorkflowTimeout <= 0 {
+		return errors.New("engine: WORKFLOW_TIMEOUT must be positive")
+	}
+	if c.PollConflictRetries < 1 || c.PollConflictRetries > 10 {
+		return errors.New("engine: POLL_CONFLICT_RETRIES must be between 1 and 10")
 	}
 	return queue.Config{Concurrency: c.WorkerConcurrency, DefaultMaxAttempts: c.JobMaxAttempts}.Validate()
 }
@@ -117,27 +137,44 @@ func setupWorker(ctx context.Context, rt service.Runtime, cfg Config) (service.P
 	if err != nil {
 		return service.Process{}, err
 	}
-
-	ws := riverq.NewWorkers()
-	if ws.Len() == 0 {
-		// Temporary: the first job kinds arrive with the poll job (#68) and the step job (#91).
-		rt.Logger.WarnContext(ctx, "worker started without any job kind", slog.Int("concurrency", cfg.WorkerConcurrency))
-		return service.Process{Run: idle, Close: pool.Close}, nil
-	}
-
-	q, err := riverq.New(pool, queue.Config{Concurrency: cfg.WorkerConcurrency, DefaultMaxAttempts: cfg.JobMaxAttempts}, ws)
+	qcfg := queue.Config{Concurrency: cfg.WorkerConcurrency, DefaultMaxAttempts: cfg.JobMaxAttempts}
+	// The client that works jobs is built from its workers, so the jobs they
+	// enqueue (the steps of a run) go through an insert-only client.
+	enqueuer, err := riverq.New(pool, qcfg, nil)
 	if err != nil {
 		pool.Close()
 		return service.Process{}, err
 	}
-	rt.Logger.InfoContext(ctx, "worker started", slog.Int("concurrency", cfg.WorkerConcurrency))
+	conn, err := grpcx.NewClient(cfg.ConnectorAddr)
+	if err != nil {
+		pool.Close()
+		return service.Process{}, err
+	}
+	wconn, err := grpcx.NewClient(cfg.WorkflowAddr)
+	if err != nil {
+		_ = conn.Close()
+		pool.Close()
+		return service.Process{}, err
+	}
+	closeAll := func() {
+		_ = conn.Close()
+		_ = wconn.Close()
+		pool.Close()
+	}
+	connector := remote.NewGRPCConnector(connectorv1.NewConnectorServiceClient(conn), cfg.ConnectorTimeout)
+	workflows := remote.NewGRPCWorkflows(workflowv1.NewWorkflowServiceClient(wconn), cfg.WorkflowTimeout)
+
+	ws := riverq.NewWorkers()
+	riverq.AddWorker(ws, poll.New(pool, connector, ingest.New(pool, enqueuer), clock.System{}, rt.Logger, cfg.PollConflictRetries))
+	riverq.AddWorker(ws, step.New(pool, enqueuer, connector, workflows, clock.System{}, rt.Logger))
+	q, err := riverq.New(pool, qcfg, ws)
+	if err != nil {
+		closeAll()
+		return service.Process{}, err
+	}
+	rt.Logger.InfoContext(ctx, "worker started", slog.Int("concurrency", cfg.WorkerConcurrency), slog.Int("job_kinds", ws.Len()))
 	return service.Process{
 		Run:   func(ctx context.Context) error { return q.Run(ctx, rt.ShutdownTimeout) },
-		Close: pool.Close,
+		Close: closeAll,
 	}, nil
-}
-
-func idle(ctx context.Context) error {
-	<-ctx.Done()
-	return nil
 }

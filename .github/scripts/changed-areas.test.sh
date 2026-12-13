@@ -42,6 +42,7 @@ check "web image context" false false '["web"]' true .dockerignore
 check "mobile client" false false '["mobile"]' false mobile/app/index.tsx
 check "lockfile" false false '["web","mobile"]' true pnpm-lock.yaml
 check "shared package" false false '["web","mobile"]' true packages/api-client/README.md
+check "client generator" false false '["web","mobile"]' true tools/openapi-gen/package.json
 check "workflow" true true '["web","mobile"]' true .github/workflows/ci.yml
 check "detection script" true true '["web","mobile"]' true .github/scripts/changed-areas.sh
 check "issue template" false false '[]' false .github/ISSUE_TEMPLATE/bug.yml
@@ -52,6 +53,7 @@ check "quote in a file name" true true '[]' false 'server/a"b.go'
 
 touch packages/api-client/package.json
 check "shared package once it is one" false false '["web","mobile","packages/api-client"]' true packages/api-client/src/index.ts
+check "client generator reaches the client" false false '["web","mobile","packages/api-client"]' true tools/openapi-gen/package.json
 check "web client leaves the shared package alone" false false '["web"]' true web/index.html
 
 if ((failures > 0)); then

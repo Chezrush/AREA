@@ -50,7 +50,7 @@ ci-dessous dit ce que chaque service fait aujourd'hui.
 | `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), vérification de la session sur chaque route qui en demande une, jeton interne signé ; les autres routes du MVP répondent `501` |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC, schéma et méthode `Validate` (§ 4.1) ; aucune autre méthode n'est implémentée |
-| `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus. **Prévu** : les tâches poll et step |
+| `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus, le worker les traite et exécute les étapes. **Prévu** : nœuds condition, réessais à délais croissants |
 | `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, catalogue, schéma et chiffrement des jetons, connexion OAuth 2.0 (code d'autorisation, PKCE) et rafraîchissement des jetons à l'usage ; aucun fournisseur |
 | client web | Builder et écrans de gestion | aucune | **Construit** : base de l'application en anglais et en français, servie sur `/` ; aucun écran n'appelle encore l'API |
 | client mobile | Liste, active, désactive et montre l'historique. Ne construit jamais de workflow | aucune | **Prévu** |
@@ -88,6 +88,16 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
     l'utilisateur, du plus récent au plus ancien, paginés par un curseur sur la date de création et l'id,
     et un run avec ses étapes. Le run d'un autre utilisateur répond `NOT_FOUND`. La gateway ne les
     appelle pas encore.
+13. `engine worker` traite un poll : il appelle `Poll` sur `connector` hors de toute transaction, puis
+    enregistre les nouveaux événements, leurs runs et leurs premières étapes avec le curseur suivant dans
+    une seule transaction, sauf si le curseur a bougé entre-temps (il repolle alors). Le premier poll ne
+    pose que la base.
+14. `engine worker` exécute une étape : il lit le graphe du run auprès de `workflow`, remplace les
+    références d'une réaction et appelle `Execute` sur `connector` avec la clé `run_id:node_id`, hors de
+    toute transaction. Une transaction enregistre ensuite l'étape et met la suivante en file, ou termine le
+    run. Une valeur manquante ou une erreur définitive font échouer l'étape et le run ; une erreur
+    passagère est réessayée, et les fait échouer au dernier essai. Les nœuds condition ne sont pas encore
+    exécutés : un run qui en atteint un échoue.
 
 ### 4.1 Contrôles sur le graphe d'un workflow
 
@@ -141,12 +151,12 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
 | Panne | Comportement | État |
 |---|---|---|
 | Un service interne est arrêté | `/health` répond `503` et la gateway reste joignable | **Construit** |
-| Un tiers est lent ou en erreur | Chaque appel a un délai ; polling et étapes s'exécutent hors de la requête HTTP, l'API reste disponible | **Prévu** |
+| Un tiers est lent ou en erreur | Chaque appel a un délai ; polling et étapes s'exécutent hors de la requête HTTP, l'API reste disponible | **Construit** (tâches poll et step d'`engine`) |
 | Erreur passagère d'une étape | Réessais bornés à délais croissants ; un effet de bord n'est réessayé que s'il est idempotent ou porte la clé `run_id:node_id` | **Prévu** |
 | Réessais épuisés | Le run est gardé avec les tâches en échec, pour inspection et rejeu | **Prévu** |
-| Un worker s'arrête en pleine tâche | La tâche est redonnée : livraison au moins une fois, donc chaque traitement est idempotent | **Prévu** |
+| Un worker s'arrête en pleine tâche | La tâche est redonnée : livraison au moins une fois, donc chaque traitement est idempotent | **Construit** (tâches poll et step d'`engine`) |
 | Le même événement reçu deux fois | Refusé par une contrainte d'unicité | **Construit** (réception des événements d'`engine`) |
-| Une valeur référencée manque | Proposé : l'étape échoue avec `missing_value` et aucune réaction suivante ne s'exécute | **Ouvert**, voir § 10 |
+| Une valeur référencée manque | L'étape et le run échouent avec `template.missing_value` et aucune réaction suivante ne s'exécute | **Construit** comme le propose l'ADR 0003 ; le choix reste ouvert, voir § 10 |
 
 ## 7. Modèle de persistance
 
