@@ -7,6 +7,8 @@ import (
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
+
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
 // statusRecorder retient le statut HTTP écrit, pour le journal d'accès et la récupération.
@@ -74,7 +76,7 @@ func recoverPanic(logger *slog.Logger, rec *statusRecorder, r *http.Request) {
 	}
 	logger.ErrorContext(r.Context(), "panic dans une requête HTTP", slog.Any("panic", v))
 	if rec.status == 0 {
-		writeProblem(rec, r, http.StatusInternalServerError, "")
+		apperr.WriteProblem(rec, r, apperr.New(apperr.ServerInternal, ""))
 	}
 }
 

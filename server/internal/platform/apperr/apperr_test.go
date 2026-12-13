@@ -1,0 +1,161 @@
+package apperr_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/requestid"
+)
+
+func TestEveryCodeHasOneGRPCAndOneHTTPStatus(t *testing.T) {
+	tests := []struct {
+		code apperr.Code
+		grpc codes.Code
+		http int
+	}{
+		{"request.invalid", codes.InvalidArgument, 400},
+		{"request.not_found", codes.NotFound, 404},
+		{"request.validation_failed", codes.InvalidArgument, 422},
+		{"server.internal", codes.Internal, 500},
+		{"server.not_implemented", codes.Unimplemented, 501},
+		{"server.unavailable", codes.Unavailable, 503},
+		{"auth.unauthenticated", codes.Unauthenticated, 401},
+		{"auth.invalid_credentials", codes.Unauthenticated, 401},
+		{"auth.email_not_confirmed", codes.PermissionDenied, 403},
+		{"auth.invalid_confirmation_token", codes.InvalidArgument, 422},
+		{"auth.rate_limited", codes.ResourceExhausted, 429},
+		{"connection.not_found", codes.NotFound, 404},
+		{"connection.needs_reauth", codes.FailedPrecondition, 409},
+		{"workflow.not_found", codes.NotFound, 404},
+		{"workflow.unknown_component", codes.InvalidArgument, 422},
+		{"workflow.invalid_param", codes.InvalidArgument, 422},
+		{"run.not_found", codes.NotFound, 404},
+		{"hook.not_found", codes.NotFound, 404},
+		{"hook.invalid_id", codes.InvalidArgument, 400},
+		{"event.invalid", codes.InvalidArgument, 400},
+		{"engine.unavailable", codes.Unavailable, 503},
+		{"provider.rejected", codes.FailedPrecondition, 422},
+		{"provider.rate_limited", codes.ResourceExhausted, 429},
+		{"provider.unavailable", codes.Unavailable, 503},
+		{"idempotency.key_reused", codes.FailedPrecondition, 409},
+		{"idempotency.in_progress", codes.Aborted, 409},
+		{"webhook.invalid_signature", codes.Unauthenticated, 401},
+		{"nobody.listed_it", codes.Internal, 500},
+	}
+	for _, tt := range tests {
+		t.Run(string(tt.code), func(t *testing.T) {
+			if got := tt.code.GRPC(); got != tt.grpc {
+				t.Errorf("GRPC() = %v, want %v", got, tt.grpc)
+			}
+			if got := tt.code.HTTP(); got != tt.http {
+				t.Errorf("HTTP() = %d, want %d", got, tt.http)
+			}
+		})
+	}
+}
+
+func TestErrorKeepsItsCause(t *testing.T) {
+	cause := errors.New("connection refused")
+	err := apperr.Wrap(apperr.EngineUnavailable, cause, "events not recorded")
+	if !errors.Is(err, cause) {
+		t.Fatal("the cause is lost")
+	}
+	if got, want := err.Error(), "engine.unavailable: events not recorded: connection refused"; got != want {
+		t.Fatalf("Error() = %q, want %q", got, want)
+	}
+}
+
+func TestToGRPCSendsTheCodeAndNotTheCause(t *testing.T) {
+	err := fmt.Errorf("load: %w", apperr.Wrap(apperr.HookNotFound, errors.New("secret cause"), "unknown hook"))
+	st, ok := status.FromError(apperr.ToGRPC("area.engine", err))
+	if !ok || st.Code() != codes.NotFound || st.Message() != "unknown hook" {
+		t.Fatalf("status = %v %q", st.Code(), st.Message())
+	}
+	info, ok := st.Details()[0].(*errdetails.ErrorInfo)
+	if !ok || info.GetReason() != "hook.not_found" || info.GetDomain() != "area.engine" {
+		t.Fatalf("details = %v", st.Details())
+	}
+}
+
+func TestToGRPCOfNoErrorIsNil(t *testing.T) {
+	if err := apperr.ToGRPC("area.engine", nil); err != nil {
+		t.Fatalf("ToGRPC(nil) = %v", err)
+	}
+}
+
+func TestFrom(t *testing.T) {
+	sent := apperr.ToGRPC("area.connector", apperr.New(apperr.ConnectionNeedsReauth, "token revoked"))
+	tests := []struct {
+		name    string
+		err     error
+		code    apperr.Code
+		message string
+	}{
+		{"error of another service", fmt.Errorf("execute: %w", sent), apperr.ConnectionNeedsReauth, "token revoked"},
+		{"unreachable service", status.Error(codes.Unavailable, "dial tcp 10.0.0.3"), apperr.ServerUnavailable, ""},
+		{"status without a code", status.Error(codes.NotFound, "row 12"), apperr.ServerInternal, ""},
+		{"method not served", status.Error(codes.Unimplemented, "unknown method"), apperr.ServerNotImplemented, ""},
+		{"deadline", context.DeadlineExceeded, apperr.ServerUnavailable, ""},
+		{"any other error", errors.New("boom"), apperr.ServerInternal, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := apperr.From(tt.err)
+			if got.Code != tt.code || got.Message != tt.message {
+				t.Fatalf("From() = %q %q, want %q %q", got.Code, got.Message, tt.code, tt.message)
+			}
+		})
+	}
+}
+
+func TestWriteProblem(t *testing.T) {
+	tests := []struct {
+		name   string
+		err    error
+		status int
+		code   apperr.Code
+		detail string
+	}{
+		{"client error", apperr.New(apperr.RunNotFound, "no such run"), 404, apperr.RunNotFound, "no such run"},
+		{"server error", apperr.Wrap(apperr.ServerInternal, errors.New("secret cause"), "secret message"), 500, apperr.ServerInternal, ""},
+		{"internal code", apperr.New(apperr.HookNotFound, "secret hook"), 500, apperr.ServerInternal, ""},
+		{"internal code of another service", apperr.ToGRPC("area.engine", apperr.New(apperr.EngineUnavailable, "secret state")), 503, apperr.ServerUnavailable, ""},
+		{"unlisted code", apperr.New("nobody.listed_it", "secret message"), 500, apperr.ServerInternal, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequestWithContext(requestid.WithID(t.Context(), "req-1"), http.MethodGet, "/v1/runs/1", nil)
+			apperr.WriteProblem(rec, req, tt.err)
+
+			if rec.Code != tt.status || rec.Header().Get("Content-Type") != "application/problem+json" {
+				t.Fatalf("status %d, Content-Type %q", rec.Code, rec.Header().Get("Content-Type"))
+			}
+			if strings.Contains(rec.Body.String(), "secret") {
+				t.Fatalf("the body leaks the cause: %s", rec.Body)
+			}
+			var got apperr.Problem
+			if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+				t.Fatal(err)
+			}
+			want := apperr.Problem{
+				Type: "about:blank", Title: http.StatusText(tt.status), Status: tt.status, Code: tt.code,
+				Detail: tt.detail, Instance: "/v1/runs/1", RequestID: "req-1",
+			}
+			if got != want {
+				t.Fatalf("problem = %+v, want %+v", got, want)
+			}
+		})
+	}
+}
