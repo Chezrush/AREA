@@ -75,7 +75,7 @@ type accountKey struct{}
 // authenticator returns the middleware that asks identity for the user of the
 // session, on every operation of the contract that does not say `security: []`.
 // The calls made for the request then carry that user. A public operation that
-// still needs the session, as the OAuth callback will, asks for it itself.
+// still needs the session, as the OAuth callback does, asks for it itself.
 func (s *Server) authenticator(doc *openapi3.T, refuse func(http.ResponseWriter, *http.Request, error)) MiddlewareFunc {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

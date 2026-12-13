@@ -12,6 +12,18 @@ http:
       middlewares: [strip-api]
       service: gateway
 
+    # The callback carries an OAuth code and state in its URL: the access log of Traefik would keep
+    # them (code contract, section 16). The gateway logs the request without its query.
+    oauth-callback:
+      entryPoints: [web]
+      rule: Path(`/api/v1/oauth/callback`)
+      # Traefik prefers the longest rule: without this, the api router would take the request.
+      priority: 100
+      middlewares: [strip-api]
+      service: gateway
+      observability:
+        accessLogs: false
+
     hooks:
       entryPoints: [web]
       rule: Path(`/hooks`) || PathPrefix(`/hooks/`)

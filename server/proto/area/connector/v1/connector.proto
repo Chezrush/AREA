@@ -9,8 +9,12 @@ import "google/protobuf/timestamp.proto";
 // ConnectorService is the only way to reach third parties: it owns the
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
-// Callers: gateway (GetCatalog, IngestWebhook), workflow (GetCatalog), engine
+// Callers: gateway (GetCatalog, ListConnections, StartConnection,
+// CompleteConnection, IngestWebhook), workflow (GetCatalog), engine
 // (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
+//
+// ListConnections, StartConnection and CompleteConnection act for the user that
+// the gateway token names: no request carries a user_id.
 //
 // Poll, Execute, Subscribe and Unsubscribe run in the background, without a
 // gateway token: user_id is asserted by the calling service, and connector
@@ -24,9 +28,13 @@ import "google/protobuf/timestamp.proto";
 // the stable code of the HTTP API and whose domain is "area.connector".
 //
 //	gRPC code            reason
-//	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid
+//	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid,
+//	                     request.validation_failed, connection.invalid_state,
+//	                     connection.consent_refused
+//	UNAUTHENTICATED      auth.unauthenticated, webhook.invalid_signature
 //	NOT_FOUND            connection.not_found (also another user's connection)
-//	FAILED_PRECONDITION  connection.needs_reauth, provider.rejected, idempotency.key_reused
+//	FAILED_PRECONDITION  connection.needs_reauth, connection.exchange_failed, provider.rejected,
+//	                     idempotency.key_reused
 //	RESOURCE_EXHAUSTED   provider.rate_limited, with a google.rpc.RetryInfo
 //	UNAVAILABLE          provider.unavailable, server.unavailable
 //	DEADLINE_EXCEEDED    no detail: the caller's deadline passed
@@ -42,6 +50,32 @@ service ConnectorService {
   // declared by the manifests loaded at start-up. gateway serves it as
   // /about.json.
   rpc GetCatalog(GetCatalogRequest) returns (GetCatalogResponse);
+
+  // ListConnections returns the services that the user has connected, oldest
+  // first. It never returns a token.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: unreadable cursor),
+  // UNAUTHENTICATED.
+  rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
+
+  // StartConnection begins an OAuth 2.0 authorization code flow and returns
+  // where to send the browser. The state is bound to the user, is used once and
+  // expires.
+  //
+  // Errors: INVALID_ARGUMENT (request.validation_failed with the field code
+  // connection.unknown_service: unknown provider or one without OAuth),
+  // UNAUTHENTICATED, UNAVAILABLE (provider.unavailable: the server has no client
+  // registration at this provider).
+  rpc StartConnection(StartConnectionRequest) returns (StartConnectionResponse);
+
+  // CompleteConnection ends the flow with what the provider sent to the redirect
+  // URI: it exchanges the code and stores the tokens, encrypted. Authorizing a
+  // provider again replaces the connection and keeps its id.
+  //
+  // Errors: INVALID_ARGUMENT (connection.invalid_state: unknown, used, expired
+  // or another user's state; connection.consent_refused), UNAUTHENTICATED,
+  // FAILED_PRECONDITION (connection.exchange_failed).
+  rpc CompleteConnection(CompleteConnectionRequest) returns (CompleteConnectionResponse);
 
   // Poll asks a provider for the occurrences of a trigger since a cursor. It
   // changes nothing: the same cursor can be polled again, and the caller drops
@@ -300,3 +334,60 @@ message UnsubscribeRequest {
 
 // UnsubscribeResponse is empty.
 message UnsubscribeResponse {}
+
+// ConnectionStatus tells whether a connection can still be used.
+enum ConnectionStatus {
+  CONNECTION_STATUS_UNSPECIFIED = 0;
+  CONNECTION_STATUS_CONNECTED = 1;
+  // The provider no longer accepts the tokens: the user has to authorize again.
+  CONNECTION_STATUS_NEEDS_REAUTH = 2;
+}
+
+// Connection is a third-party account that a user has connected.
+message Connection {
+  string id = 1;
+  string provider_id = 2;
+  ConnectionStatus status = 3;
+  // Name of the third-party account; empty when the provider gives none.
+  string account_label = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+// ListConnectionsRequest asks for one page.
+message ListConnectionsRequest {
+  // Size of the page, 1 to 100; 0 means 20.
+  int32 limit = 1;
+  // next_cursor of the previous page; empty for the first one. Opaque.
+  string cursor = 2;
+}
+
+// ListConnectionsResponse is one page of connections.
+message ListConnectionsResponse {
+  repeated Connection connections = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+}
+
+// StartConnectionRequest names the provider to authorize.
+message StartConnectionRequest {
+  string provider_id = 1;
+}
+
+// StartConnectionResponse says where to send the browser.
+message StartConnectionResponse {
+  string authorization_url = 1;
+}
+
+// CompleteConnectionRequest is the query of the redirect URI.
+message CompleteConnectionRequest {
+  string state = 1;
+  // Set when the user granted access.
+  string code = 2;
+  // Set when the provider refused, for example access_denied.
+  string error = 3;
+}
+
+// CompleteConnectionResponse names the provider that was connected.
+message CompleteConnectionResponse {
+  string provider_id = 1;
+}

@@ -91,8 +91,9 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
    ```
 
 3. Register it in `server/internal/connector/providers/all.go`: add `{Manifest: example.Manifest},` to the list.
-4. For `oauth2`, add the two variables named by `client_id_env` and `client_secret_env` to `server/cmd/connector/.env.example`, with a comment and an empty value. No check finds a missing one.
-5. `make test`: an invalid manifest fails with the provider, the component and the rule.
+4. For `oauth2`, add the two variables named by `client_id_env` and `client_secret_env` to `server/cmd/connector/.env.example`, with a comment and an empty value. No check finds a missing one. At the provider, register the product with the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL`. A new authorization replaces both tokens: a provider that gives a refresh token only on first consent needs a parameter that forces it again (Google: `{ access_type: offline, prompt: consent }`). Without both variables the service is listed but cannot be connected.
+5. For `oauth2`, to show the name of the connected account, write `func Account(ctx context.Context, client *http.Client, accessToken string) (catalog.Account, error)` in the package and register `{Manifest: example.Manifest, Account: example.Account}`. The client adds no credential: the function sets the `Authorization` header itself. The flow needs no other code.
+6. `make test`: an invalid manifest fails with the provider, the component and the rule.
 
 ## Ajouter une Action
 
