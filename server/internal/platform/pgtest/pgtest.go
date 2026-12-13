@@ -5,6 +5,7 @@ package pgtest
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -24,9 +25,8 @@ var (
 	seq      atomic.Int64
 )
 
-// NewPool creates an empty database and returns a pool on it, closed when the
-// test ends.
-func NewPool(t testing.TB) *pgxpool.Pool {
+// NewURL creates an empty database and returns its connection URL.
+func NewURL(t testing.TB) string {
 	t.Helper()
 	ctx := context.Background()
 	once.Do(func() {
@@ -51,12 +51,19 @@ func NewPool(t testing.TB) *pgxpool.Pool {
 		t.Fatalf("pgtest: create database: %v", err)
 	}
 
-	cfg, err := pgxpool.ParseConfig(adminURL)
+	u, err := url.Parse(adminURL)
 	if err != nil {
 		t.Fatalf("pgtest: %v", err)
 	}
-	cfg.ConnConfig.Database = name
-	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	u.Path = "/" + name
+	return u.String()
+}
+
+// NewPool creates an empty database and returns a pool on it, closed when the
+// test ends.
+func NewPool(t testing.TB) *pgxpool.Pool {
+	t.Helper()
+	pool, err := pgxpool.New(context.Background(), NewURL(t))
 	if err != nil {
 		t.Fatalf("pgtest: %v", err)
 	}
