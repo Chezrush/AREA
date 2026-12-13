@@ -60,3 +60,63 @@ describe('createApiClient', () => {
     expect(error).toEqual(problem);
   });
 });
+
+describe('bearer session', () => {
+  /** The Authorization header of the n-th request the fetch double received. */
+  function sentAuthorization(fetch: ReturnType<typeof fakeFetch>, call = 0) {
+    const request = fetch.mock.calls[call]?.[0];
+    if (!(request instanceof Request)) {
+      throw new Error(`no request number ${call}`);
+    }
+    return request.headers.get('Authorization');
+  }
+
+  it('sends the token of getToken as a bearer token', async () => {
+    const fetch = fakeFetch(200, {});
+    const api = createApiClient({ baseUrl, fetch, getToken: () => 'secret-token' });
+
+    await api.GET('/v1/auth/me');
+
+    expect(sentAuthorization(fetch)).toBe('Bearer secret-token');
+  });
+
+  it('waits for an asynchronous getToken, as secure storage is', async () => {
+    const fetch = fakeFetch(200, {});
+    const api = createApiClient({ baseUrl, fetch, getToken: async () => 'stored-token' });
+
+    await api.GET('/v1/auth/me');
+
+    expect(sentAuthorization(fetch)).toBe('Bearer stored-token');
+  });
+
+  it('sends no Authorization header while signed out', async () => {
+    const fetch = fakeFetch(200, {});
+    const api = createApiClient({ baseUrl, fetch, getToken: () => null });
+
+    await api.GET('/v1/auth/me');
+
+    expect(sentAuthorization(fetch)).toBeNull();
+  });
+
+  it('sends no Authorization header without getToken, as on the web', async () => {
+    const fetch = fakeFetch(200, {});
+    const api = createApiClient({ baseUrl, fetch });
+
+    await api.GET('/v1/auth/me');
+
+    expect(sentAuthorization(fetch)).toBeNull();
+  });
+
+  it('reads the token again on each request, so a login applies at once', async () => {
+    const fetch = fakeFetch(200, {});
+    let token: string | null = null;
+    const api = createApiClient({ baseUrl, fetch, getToken: () => token });
+
+    await api.GET('/v1/auth/me');
+    token = 'new-token';
+    await api.GET('/v1/auth/me');
+
+    expect(sentAuthorization(fetch, 1)).toBe('Bearer new-token');
+    expect(sentAuthorization(fetch)).toBeNull();
+  });
+});

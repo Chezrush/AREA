@@ -12,6 +12,12 @@ const api = createApiClient({ baseUrl: 'http://10.0.2.2:8080/api' });
 const { data, error } = await api.GET('/about.json');
 ```
 
+**Session.** The web client's session is an `HttpOnly` cookie the browser sends by itself: it passes no option. The mobile client passes `getToken`, which may be asynchronous (secure storage); every request then carries `Authorization: Bearer <token>`, or no header while it returns `null`. The token is read on each request, so a login or a logout applies without a new client.
+
+```ts
+const api = createApiClient({ baseUrl, getToken: () => SecureStore.getItemAsync('session') });
+```
+
 `data` is set on a documented success, `error` on a documented failure (a `Problem` with its stable `code`, or the body the contract gives for that status).
 
 ## Commands
