@@ -25,10 +25,12 @@ type Session struct {
 }
 
 type User struct {
-	ID               pgtype.UUID
-	Email            string
-	PasswordHash     string
-	EmailConfirmedAt pgtype.Timestamptz
-	CreatedAt        pgtype.Timestamptz
-	UpdatedAt        pgtype.Timestamptz
+	ID                      pgtype.UUID
+	Email                   string
+	PasswordHash            string
+	EmailConfirmedAt        pgtype.Timestamptz
+	CreatedAt               pgtype.Timestamptz
+	UpdatedAt               pgtype.Timestamptz
+	RegistrationKey         pgtype.Text
+	RegistrationCompletedAt pgtype.Timestamptz
 }

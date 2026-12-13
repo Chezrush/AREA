@@ -1,0 +1,10 @@
+Confirm your AREA account
+Hello,
+
+An AREA account was created with this email address. Open this link to confirm it:
+
+{{.Link}}
+
+The link works once and expires after {{.Hours}} hours.
+
+If you did not create this account, do not open the link: ignore this message and the account stays unusable.

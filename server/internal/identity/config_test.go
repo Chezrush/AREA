@@ -1,0 +1,39 @@
+package identity_test
+
+import (
+	"testing"
+
+	"github.com/Chezrush/AREA/server/internal/identity"
+	"github.com/Chezrush/AREA/server/internal/platform/config"
+)
+
+func TestDefaultsAreValid(t *testing.T) {
+	cfg, err := config.Load[identity.Config]("IDENTITY_")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("defaults: %v", err)
+	}
+}
+
+func TestInvalidValuesAreRefused(t *testing.T) {
+	for name, value := range map[string]string{
+		"IDENTITY_SMTP_FROM":        "nobody",
+		"IDENTITY_SMTP_TIMEOUT":     "0s",
+		"IDENTITY_HASH_CONCURRENCY": "0",
+		"IDENTITY_CONFIRMATION_TTL": "23h",
+		"IDENTITY_CONFIRMATION_URL": "javascript:alert(1)",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(name, value)
+			cfg, err := config.Load[identity.Config]("IDENTITY_")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cfg.Validate() == nil {
+				t.Fatalf("%s=%q was accepted", name, value)
+			}
+		})
+	}
+}

@@ -102,6 +102,9 @@ services:
     depends_on:
       identity-migrate:
         condition: service_completed_successfully
+      # Registration sends the confirmation email; the other methods work without it.
+      mailpit:
+        condition: service_started
 
   identity-migrate:
     <<: *migrate

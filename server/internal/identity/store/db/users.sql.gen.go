@@ -11,20 +11,44 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const completeRegistration = `-- name: CompleteRegistration :exec
+UPDATE users
+SET registration_completed_at = $1, updated_at = $1
+WHERE id = $2
+`
+
+type CompleteRegistrationParams struct {
+	Now pgtype.Timestamptz
+	ID  pgtype.UUID
+}
+
+func (q *Queries) CompleteRegistration(ctx context.Context, arg CompleteRegistrationParams) error {
+	_, err := q.db.Exec(ctx, completeRegistration, arg.Now, arg.ID)
+	return err
+}
+
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (id, email, password_hash)
-VALUES ($1, $2, $3)
-RETURNING id, email, password_hash, email_confirmed_at, created_at, updated_at
+INSERT INTO users (id, email, password_hash, registration_key, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $5)
+RETURNING id, email, password_hash, email_confirmed_at, created_at, updated_at, registration_key, registration_completed_at
 `
 
 type CreateUserParams struct {
-	ID           pgtype.UUID
-	Email        string
-	PasswordHash string
+	ID              pgtype.UUID
+	Email           string
+	PasswordHash    string
+	RegistrationKey pgtype.Text
+	Now             pgtype.Timestamptz
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, error) {
-	row := q.db.QueryRow(ctx, createUser, arg.ID, arg.Email, arg.PasswordHash)
+	row := q.db.QueryRow(ctx, createUser,
+		arg.ID,
+		arg.Email,
+		arg.PasswordHash,
+		arg.RegistrationKey,
+		arg.Now,
+	)
 	var i User
 	err := row.Scan(
 		&i.ID,
@@ -33,12 +57,63 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.EmailConfirmedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RegistrationKey,
+		&i.RegistrationCompletedAt,
+	)
+	return i, err
+}
+
+const deleteUnconfirmedUser = `-- name: DeleteUnconfirmedUser :exec
+DELETE FROM users
+WHERE id = $1 AND email_confirmed_at IS NULL
+`
+
+// The condition protects an account confirmed since it was read.
+func (q *Queries) DeleteUnconfirmedUser(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUnconfirmedUser, id)
+	return err
+}
+
+const getAccountByEmail = `-- name: GetAccountByEmail :one
+SELECT users.id, users.email, users.password_hash, users.email_confirmed_at, users.created_at, users.updated_at, users.registration_key, users.registration_completed_at,
+       EXISTS (
+           SELECT 1 FROM email_confirmations
+           WHERE email_confirmations.user_id = users.id AND email_confirmations.expires_at > $1
+       ) AS confirmation_pending
+FROM users
+WHERE lower(users.email) = lower($2)
+`
+
+type GetAccountByEmailParams struct {
+	Now   pgtype.Timestamptz
+	Email string
+}
+
+type GetAccountByEmailRow struct {
+	User                User
+	ConfirmationPending bool
+}
+
+// The account of an address, and whether a confirmation link can still confirm it.
+func (q *Queries) GetAccountByEmail(ctx context.Context, arg GetAccountByEmailParams) (GetAccountByEmailRow, error) {
+	row := q.db.QueryRow(ctx, getAccountByEmail, arg.Now, arg.Email)
+	var i GetAccountByEmailRow
+	err := row.Scan(
+		&i.User.ID,
+		&i.User.Email,
+		&i.User.PasswordHash,
+		&i.User.EmailConfirmedAt,
+		&i.User.CreatedAt,
+		&i.User.UpdatedAt,
+		&i.User.RegistrationKey,
+		&i.User.RegistrationCompletedAt,
+		&i.ConfirmationPending,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, email_confirmed_at, created_at, updated_at FROM users
+SELECT id, email, password_hash, email_confirmed_at, created_at, updated_at, registration_key, registration_completed_at FROM users
 WHERE lower(email) = lower($1)
 `
 
@@ -52,6 +127,8 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.EmailConfirmedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RegistrationKey,
+		&i.RegistrationCompletedAt,
 	)
 	return i, err
 }
