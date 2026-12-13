@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Corrigé
+
+- An `Idempotency-Key` header that is not UTF-8 on `POST /api/v1/auth/register` answered `500` and logged an error; it is now a `400 request.invalid`.
+
 ### Ajouté
 
 - Local registration with email confirmation (#73): `POST /api/v1/auth/register` and `POST /api/v1/auth/confirm`. Passwords are stored as argon2id hashes (new `platform/crypto`) and confirmation tokens as SHA-256 digests; the email is in English or French from `Accept-Language`, and nothing is created if it cannot be sent. A registration is replayable with `Idempotency-Key`, and an address whose account was never confirmed is free again once its link has expired. `apperr` now carries one error per invalid field. New variables: `IDENTITY_SMTP_*`, `IDENTITY_CONFIRMATION_URL`, `IDENTITY_CONFIRMATION_TTL`, `GATEWAY_IDENTITY_TIMEOUT`.

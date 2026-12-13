@@ -124,6 +124,15 @@ func TestRegisterErrorsMatchContract(t *testing.T) {
 	}
 }
 
+func TestAnIdempotencyKeyThatIsNotUTF8IsRefused(t *testing.T) {
+	identity := &fakeIdentity{}
+	res := post(t, identity, "/v1/auth/register", registerBody, map[string]string{"Idempotency-Key": "\xff"})
+	assertProblem(t, res, http.StatusBadRequest, "request.invalid")
+	if identity.register != nil {
+		t.Fatal("identity was called")
+	}
+}
+
 func TestConfirmEmailMatchesContract(t *testing.T) {
 	identity := &fakeIdentity{}
 	res := post(t, identity, "/v1/auth/confirm", `{"token":"tok-123"}`, nil)
