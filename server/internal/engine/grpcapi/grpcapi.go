@@ -60,7 +60,6 @@ func desiredHook(req *enginev1.SetHookRequest) (hooks.Desired, error) {
 		{"workflow_id", req.GetWorkflowId(), &d.WorkflowID},
 		{"user_id", req.GetUserId(), &d.UserID},
 		{"workflow_version_id", req.GetWorkflowVersionId(), &d.WorkflowVersionID},
-		{"connection_id", req.GetConnectionId(), &d.ConnectionID},
 	}
 	for _, id := range ids {
 		u, err := uuid.Parse(id.value)
@@ -68,6 +67,13 @@ func desiredHook(req *enginev1.SetHookRequest) (hooks.Desired, error) {
 			return d, fmt.Errorf("%s is not a UUID", id.name)
 		}
 		*id.dst = u
+	}
+	if c := req.GetConnectionId(); c != "" {
+		u, err := uuid.Parse(c)
+		if err != nil || u == (uuid.UUID{}) {
+			return d, errors.New("connection_id is not a UUID")
+		}
+		d.ConnectionID = u
 	}
 	if d.Revision < 1 {
 		return d, errors.New("revision must be at least 1")

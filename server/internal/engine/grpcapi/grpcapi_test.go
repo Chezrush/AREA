@@ -101,6 +101,12 @@ func TestSetHook(t *testing.T) {
 		t.Fatalf("replayed SetHook() = %v, %v", replay, err)
 	}
 
+	noConnection := valid()
+	noConnection.ConnectionId = ""
+	if resp, err := srv.SetHook(ctx, noConnection); err != nil || !resp.GetApplied() {
+		t.Fatalf("SetHook() without connection = %v, %v", resp, err)
+	}
+
 	tests := []struct {
 		name   string
 		change func(*enginev1.SetHookRequest)

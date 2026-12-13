@@ -1,8 +1,11 @@
 package scheduler_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -166,5 +169,45 @@ func TestTickChangesNothingWhenEnqueueFails(t *testing.T) {
 	}
 	if at := nextPoll(ctx, t, pool, id); !at.Equal(now) {
 		t.Fatalf("next_poll_at = %v, want it unchanged", at)
+	}
+}
+
+func TestRunTicksUntilCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	pool := storetest.NewPool(t)
+	for range 3 {
+		insertHook(ctx, t, pool, true, now)
+	}
+	s := scheduler.New(pool, newQueue(t, pool), clock.NewFake(now), 2)
+
+	done := make(chan error, 1)
+	go func() { done <- s.Run(ctx, 10*time.Millisecond, slog.New(slog.DiscardHandler)) }()
+	deadline := time.Now().Add(5 * time.Second)
+	for len(pollJobs(ctx, t, pool)) < 3 {
+		if time.Now().After(deadline) {
+			t.Fatalf("poll jobs = %v, want 3", pollJobs(ctx, t, pool))
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatalf("Run() = %v", err)
+	}
+}
+
+func TestRunLogsFailedTicksAndGoesOn(t *testing.T) {
+	pool := storetest.NewPool(t)
+	q := newQueue(t, pool)
+	pool.Close()
+	var logs bytes.Buffer
+	s := scheduler.New(pool, q, clock.NewFake(now), 100)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	if err := s.Run(ctx, 10*time.Millisecond, slog.New(slog.NewTextHandler(&logs, nil))); err != nil {
+		t.Fatalf("Run() = %v", err)
+	}
+	if n := strings.Count(logs.String(), "scheduler tick failed"); n < 2 {
+		t.Fatalf("%d failed ticks logged, want the loop to go on: %s", n, logs.String())
 	}
 }

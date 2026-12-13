@@ -31,7 +31,7 @@ type Desired struct {
 	TriggerNodeID     string
 	ProviderID        string
 	TriggerID         string
-	ConnectionID      uuid.UUID
+	ConnectionID      uuid.UUID // zero: none
 	Params            map[string]any
 }
 
@@ -70,7 +70,7 @@ func (s *Store) Set(ctx context.Context, d Desired) (id uuid.UUID, applied bool,
 		TriggerNodeID:     d.TriggerNodeID,
 		ProviderID:        d.ProviderID,
 		TriggerID:         d.TriggerID,
-		ConnectionID:      pgUUID(d.ConnectionID),
+		ConnectionID:      pgtype.UUID{Bytes: d.ConnectionID, Valid: d.ConnectionID != uuid.UUID{}},
 		Params:            rawParams,
 		Enabled:           d.Enabled,
 		PollInterval:      pgtype.Interval{Microseconds: s.pollInterval.Microseconds(), Valid: true},

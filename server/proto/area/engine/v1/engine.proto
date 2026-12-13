@@ -23,7 +23,8 @@ service EngineService {
   // trigger, connection or params), resets the cursor: the next poll sets a
   // new baseline and replays no past event.
   //
-  // Errors: INVALID_ARGUMENT (missing identifier, revision below 1).
+  // Errors: INVALID_ARGUMENT (missing identifier, revision below 1),
+  // UNAVAILABLE (database down).
   rpc SetHook(SetHookRequest) returns (SetHookResponse);
 
   // RecordEvents stores events pushed for one hook (webhook path only; it
@@ -59,6 +60,8 @@ message SetHookRequest {
   string trigger_node_id = 6;
   string provider_id = 7;
   string trigger_id = 8;
+  // Empty: connector uses the user's connection to the provider, or none for
+  // a provider without authentication.
   string connection_id = 9;
   // Parameters of the trigger, as validated by workflow.
   google.protobuf.Struct params = 10;

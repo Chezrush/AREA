@@ -5,6 +5,7 @@ sql:
     # Engine migrations only: River's tables are reached through River, never through sqlc.
     schema:
       - internal/engine/store/migrations/20261211181000_engine_init.sql
+      - internal/engine/store/migrations/20261213200000_hooks_optional_connection.sql
     queries: internal/engine/store/queries
     gen:
       go:

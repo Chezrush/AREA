@@ -128,6 +128,7 @@ func TestSet(t *testing.T) {
 			func(d *hooks.Desired) { d.Params = map[string]any{"repo": "a/c"} },
 			func(d *hooks.Desired) { d.TriggerID = "new_pr" },
 			func(d *hooks.Desired) { d.ConnectionID = uuid.NewV7() },
+			func(d *hooks.Desired) { d.ConnectionID = uuid.UUID{} },
 		}
 		for i, change := range changes {
 			setCursor(ctx, t, pool, id)
@@ -142,6 +143,22 @@ func TestSet(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestSetWithoutConnection(t *testing.T) {
+	ctx := context.Background()
+	pool := storetest.NewPool(t)
+	d := desired()
+	d.ConnectionID = uuid.UUID{}
+
+	id, _, err := hooks.New(pool, clock.System{}, time.Minute).Set(ctx, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var isNull bool
+	if err := pool.QueryRow(ctx, `SELECT connection_id IS NULL FROM hooks WHERE id = $1`, id.String()).Scan(&isNull); err != nil || !isNull {
+		t.Fatalf("connection_id IS NULL = %v, %v", isNull, err)
+	}
 }
 
 func TestSetConcurrentRevisions(t *testing.T) {
@@ -172,5 +189,22 @@ func TestSetConcurrentRevisions(t *testing.T) {
 	}
 	if s := load(ctx, t, pool, ids[0]); s.revision != 20 {
 		t.Fatalf("revision = %d, want 20", s.revision)
+	}
+}
+
+func TestSetFailsWhenTheDatabaseIsDown(t *testing.T) {
+	pool := storetest.NewPool(t)
+	store := hooks.New(pool, clock.System{}, time.Minute)
+	pool.Close()
+	if _, _, err := store.Set(context.Background(), desired()); err == nil {
+		t.Fatal("Set() = nil, want an error")
+	}
+}
+
+func TestSetRefusesParamsThatAreNotJSON(t *testing.T) {
+	d := desired()
+	d.Params = map[string]any{"f": func() {}}
+	if _, _, err := hooks.New(nil, clock.System{}, time.Minute).Set(context.Background(), d); err == nil {
+		t.Fatal("Set() = nil, want an error")
 	}
 }
