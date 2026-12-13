@@ -225,7 +225,9 @@ type SetHookRequest struct {
 	TriggerNodeId string `protobuf:"bytes,6,opt,name=trigger_node_id,json=triggerNodeId,proto3" json:"trigger_node_id,omitempty"`
 	ProviderId    string `protobuf:"bytes,7,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
 	TriggerId     string `protobuf:"bytes,8,opt,name=trigger_id,json=triggerId,proto3" json:"trigger_id,omitempty"`
-	ConnectionId  string `protobuf:"bytes,9,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
+	// Empty: connector uses the user's connection to the provider, or none for
+	// a provider without authentication.
+	ConnectionId string `protobuf:"bytes,9,opt,name=connection_id,json=connectionId,proto3" json:"connection_id,omitempty"`
 	// Parameters of the trigger, as validated by workflow.
 	Params        *structpb.Struct `protobuf:"bytes,10,opt,name=params,proto3" json:"params,omitempty"`
 	unknownFields protoimpl.UnknownFields
