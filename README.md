@@ -92,7 +92,7 @@ Le serveur sert une description **OpenAPI** de son API HTTP, avec une interface 
 
 Les erreurs suivent le format `application/problem+json` (RFC 9457), et chaque réponse porte un en-tête `X-Request-ID` qui permet de retrouver la requête dans les journaux ([ADR 0012](doc/adr/0012-api-http-openapi-scalar.md)).
 
-The contract describes every MVP route: accounts, service connections, catalogue, workflows and runs. Implemented today: `/api/health`, the catalogue (`/api/about.json`), registration (`/api/v1/auth/register`), email confirmation (`/api/v1/auth/confirm`), login (`/api/v1/auth/login`), logout (`/api/v1/auth/logout`) and the current user (`/api/v1/auth/me`); every route that needs a session answers `401` without one, and the other routes answer `501` with the code `server.not_implemented`. The gateway checks every request against the contract before a service sees it: a request that cannot be read, or a parameter out of bounds, is a `400`, and a body that breaks its schema is a `422` with one entry per invalid field.
+The contract describes every MVP route: accounts, service connections, catalogue, workflows and runs. Implemented today: `/api/health`, the catalogue (`/api/about.json`), registration (`/api/v1/auth/register`), email confirmation (`/api/v1/auth/confirm`), login (`/api/v1/auth/login`), logout (`/api/v1/auth/logout`), the current user (`/api/v1/auth/me`) and the connection of services (`GET` and `POST /api/v1/connections`, `/api/v1/oauth/callback`); every route that needs a session answers `401` without one, and the other routes answer `501` with the code `server.not_implemented`. The gateway checks every request against the contract before a service sees it: a request that cannot be read, or a parameter out of bounds, is a `400`, and a body that breaks its schema is a `422` with one entry per invalid field.
 
 To create an account on a running stack:
 
@@ -115,6 +115,8 @@ curl -i http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/js
 curl -i http://localhost:8080/api/v1/auth/me -H 'Authorization: Bearer <token>'
 curl -i -X POST http://localhost:8080/api/v1/auth/logout -H 'Authorization: Bearer <token>'
 ```
+
+A service is connected from a browser that holds the session cookie: `POST /api/v1/connections` with `{"serviceId":"<id>"}` answers the `authorizationUrl` to open, and the provider sends the browser back to `/api/v1/oauth/callback`. No provider is registered yet, so every `serviceId` is refused for now. Each provider will need its client id and secret in `server/cmd/connector/.env`, and the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL` registered on its side.
 
 ## Documentation
 

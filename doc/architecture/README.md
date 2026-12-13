@@ -48,7 +48,7 @@ internal service run; apart from the gateway and `identity`, the services only a
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health and schema; no method is implemented |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: the three modes, gRPC health only |
-| `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, schema and token encryption; no provider yet |
+| `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE) and lazy token refresh; no provider yet |
 | web client | Builder and management screens | none | **Planned** (not on `main`) |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Planned** |
 
@@ -128,9 +128,13 @@ tables of all four schemas are **built**.
   `CONNECTOR_TOKEN_KEY`, never from the database. `connector` refuses the public key of
   `.env.example` only when `CONNECTOR_ENVIRONMENT` is set to something else than `development`, its
   default: a deployment must set both. `key_id` records which key sealed a row. Changing the key is
-  not supported yet: rows sealed with the old one could no longer be read. No code writes tokens
-  until the OAuth flow exists (**Planned**).
-- An OAuth state is stored as a SHA-256 hash and is deleted when it is used.
+  not supported yet: rows sealed with the old one could no longer be read.
+- An OAuth state is stored as a SHA-256 hash, is bound to the user who started the flow, expires
+  and is deleted when it is used. (**Built**)
+- An access token is refreshed when it is used and about to expire, with the connection locked so
+  that two calls never refresh it at once. A provider that answers `invalid_grant` puts the
+  connection in `needs_reauth`; an outage leaves it connected. (**Built**; running actions and
+  reactions, which will use the tokens, is **Planned**)
 - Access uses `pgx` and `sqlc`; migrations use `goose`, with an `up` and a `down`.
 - A workflow (`workflows`) holds its name, its enabled state, the number of its current version and a
   `revision`, raised by every change, to order what `SetHook` sends to `engine`. Each save adds a row
