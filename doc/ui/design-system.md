@@ -88,6 +88,9 @@ entry below says where it is built.
 | `Button` | `label`, `onPress`, `loading`, `disabled` | Primary action, at least 48 dp; while loading it shows a spinner, ignores presses and is announced as busy | **Planned** | **Built**: `mobile/src/components/Button.tsx` |
 | `TextField` | `label`, `hint`, and the usual input props | Visible label above the field, also its accessible name; the hint is shown under it and read after the label | **Planned** | **Built**: `mobile/src/components/TextField.tsx` |
 | `LanguageSelect` | none | Lists EN and FR, each named in itself (`English`, `Français`); the selected one has a check mark; the choice is saved and applied at once | **Built**: `web/src/components/LanguageSelect.tsx` (React Aria `Select`) | **Planned** |
+| `TextField` | `label`, `description`, `error`, and the usual field props (`type`, `autoComplete`, `value`…) | Visible label, help above the input, error below it. The help and the error are read out with the field. Invalid: icon, text and thicker border | **Built**: `web/src/components/TextField.tsx` (React Aria `TextField`) | **Planned** |
+| `Button` | `children`, `pendingLabel`, `isPending`, `onPress`, `type` | Primary button. Pending: shows `pendingLabel`, ignores presses and keeps focus | **Built**: `web/src/components/Button.tsx` (React Aria `Button`) | **Planned** |
+| `Alert` | `children` | Error about a whole form or page, with an icon; screen readers read it out when it appears | **Built**: `web/src/components/Alert.tsx` | **Planned** |
 
 To add a component, add a row here in the same pull request, with its props and the states it shows
 (focused, disabled, error, loading, selected).
