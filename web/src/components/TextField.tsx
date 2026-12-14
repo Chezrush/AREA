@@ -18,7 +18,7 @@ interface TextFieldProps
   label: string;
   description?: string | undefined;
   error?: string | undefined;
-  inputRef?: Ref<HTMLInputElement>;
+  inputRef?: Ref<HTMLInputElement | HTMLTextAreaElement>;
   isMultiline?: boolean;
 }
 
@@ -45,9 +45,9 @@ export function TextField({
         </Text>
       )}
       {isMultiline ? (
-        <TextArea className={styles.input} rows={3} />
+        <TextArea ref={inputRef as Ref<HTMLTextAreaElement>} className={styles.input} rows={3} />
       ) : (
-        <Input ref={inputRef} className={styles.input} />
+        <Input ref={inputRef as Ref<HTMLInputElement>} className={styles.input} />
       )}
       <FieldError className={styles.error}>
         <span aria-hidden="true">⚠ </span>

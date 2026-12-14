@@ -93,6 +93,7 @@
     "message": { "default": "One last step before you can log in.", "done": "You can now log in." },
     "submit": { "default": "Confirm my account", "pending": "Confirming…" }
   },
+  "select": { "required": { "default": "Required" }, "empty": { "default": "No value" } },
   "fields": {
     "email": {
       "default": "Email",

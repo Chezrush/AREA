@@ -100,6 +100,7 @@
     },
     "submit": { "default": "Confirmer mon compte", "pending": "Confirmation en cours…" }
   },
+  "select": { "required": { "default": "Obligatoire" }, "empty": { "default": "Aucune valeur" } },
   "fields": {
     "email": {
       "default": "E-mail",
