@@ -230,7 +230,7 @@ Toute dépendance absente de ce tableau doit être justifiée par écrit dans la
 - Pas de seuil de couverture global. Une couverture d'**au moins 80 %** est exigée sur les paquets critiques : validation des workflows, substitution des `{{ }}`, déduplication des événements, `platform/crypto` et `platform/egress`.
 - Les tests des dépôts de données utilisent un vrai PostgreSQL (`testcontainers-go`).
 - Chaque fournisseur fournit un **faux serveur** pour les tests. La CI n'appelle jamais un vrai service tiers.
-- Le test de bout en bout du workflow du MVP tourne en CI, avec Compose et les faux fournisseurs.
+- Le test de bout en bout du workflow du MVP tourne en CI, avec les faux fournisseurs (`server/internal/e2e`). Il démarre les vrais services dans un seul processus plutôt que par Compose : `platform/egress` refuse toute adresse privée, donc un fournisseur simulé dans Compose serait injoignable sans affaiblir cette protection.
 - Chaque test crée ses propres données ; les tests ne partagent jamais une base.
 
 ## 14. CI, images et chaîne d'approvisionnement
