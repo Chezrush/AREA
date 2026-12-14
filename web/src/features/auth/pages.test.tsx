@@ -42,11 +42,11 @@ describe('LoginPage', () => {
     expect(router.state.location.pathname).toBe('/login');
   });
 
-  it('sends a user who is already logged in to the home page', async () => {
+  it('sends a user who is already logged in to their workflows', async () => {
     answerAuth({ me: () => Response.json(ada) });
     renderAt('/login');
 
-    expect(await heading('Home')).toBeInTheDocument();
+    expect(await heading('My workflows')).toBeInTheDocument();
   });
 });
 

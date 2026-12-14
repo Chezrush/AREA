@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Alert } from '@/components/Alert';
 import { Button } from '@/components/Button';
+import { focusOnMount } from '@/components/focusOnMount';
 import { usePageTitle } from '@/components/usePageTitle';
 import { useConfirmEmail } from '@/features/auth/accountActions';
-import { focusOnMount } from '@/features/auth/focusOnMount';
 import { errorMessage } from '@/i18n/errorMessage';
 
 /** Page opened by the link of the confirmation email, at `/confirm-email#token=…`. */

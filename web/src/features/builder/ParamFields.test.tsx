@@ -9,13 +9,15 @@ import { ParamFields } from './ParamFields';
 const schema = {
   type: 'object' as const,
   // The server sorts the properties by name: the order of the required ones is the one to keep.
-  required: ['room', 'message'],
+  required: ['room', 'message', 'tone'],
   properties: {
     level: { type: 'string' as const, enum: ['low', 'high'] },
     message: { type: 'string' as const, maxLength: 2000 },
     room: { type: 'string' as const, label: { en: 'Room', fr: 'Pièce' }, maxLength: 40 },
     urgent: { type: 'boolean' as const, label: { en: 'Urgent', fr: 'Urgent' } },
+    tone: { type: 'string' as const, enum: ['calm', 'loud'] },
     volume: { type: 'integer' as const, label: { en: 'Volume', fr: 'Volume' } },
+    year: { type: 'integer' as const, minimum: 0 },
   },
 };
 
@@ -27,6 +29,7 @@ function Example() {
     <ParamFields
       schema={schema}
       values={params}
+      errorOf={(name) => (name === 'tone' || name === 'room' ? `Wrong ${name}` : undefined)}
       onChange={(name, value) => setParams({ ...params, [name]: value })}
     />
   );
@@ -61,9 +64,44 @@ describe('ParamFields', () => {
       'true',
       'true',
       null,
+      null,
     ]);
     expect(fields[0]).toHaveAccessibleName('Room');
     expect(fields[1]).toHaveAccessibleName('message');
+  });
+
+  it('says that a list is required, and lets an optional one go back to no value', async () => {
+    const user = userEvent.setup();
+    render(<Example />);
+    const optional = screen.getByRole('button', { name: /level \(optional\)/ });
+    expect(screen.getByRole('button', { name: /tone/ })).toHaveAccessibleDescription(/Required/);
+    expect(optional).not.toHaveAccessibleDescription();
+
+    await user.click(optional);
+    await user.click(screen.getByRole('option', { name: 'high' }));
+    await user.click(optional);
+    await user.click(screen.getByRole('option', { name: 'No value' }));
+
+    expect(values).toEqual({ level: '' });
+    expect(optional).toHaveTextContent('Choose a value');
+  });
+
+  it('shows the error of a field, and links it to this field only', () => {
+    render(<Example />);
+
+    const room = screen.getByRole('textbox', { name: 'Room' });
+    expect(room).toBeInvalid();
+    expect(room).toHaveAccessibleDescription(/Wrong room/);
+    expect(screen.getByRole('button', { name: /tone/ })).toHaveAccessibleDescription(/Wrong tone/);
+    expect(screen.getByRole('textbox', { name: 'message' })).not.toBeInvalid();
+  });
+
+  it('asks for a keyboard of numbers only when no minus sign is needed', () => {
+    render(<Example />);
+
+    const keyboard = (name: string) => screen.getByRole('textbox', { name }).inputMode;
+    expect(keyboard('Volume (optional)')).toBe('text');
+    expect(keyboard('year (optional)')).toBe('numeric');
   });
 
   it('uses the labels of the server in the language of the interface', async () => {

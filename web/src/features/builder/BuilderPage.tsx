@@ -1,9 +1,7 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RetryAlert } from '@/components/RetryAlert';
 import { usePageTitle } from '@/components/usePageTitle';
-import { EMPTY_DRAFT } from '@/features/builder/draft';
-import { WorkflowSteps } from '@/features/builder/WorkflowSteps';
+import { BuilderForm } from '@/features/builder/BuilderForm';
 import { useCatalog } from '@/features/services/useCatalog';
 import { errorMessage } from '@/i18n/errorMessage';
 
@@ -11,7 +9,6 @@ import { errorMessage } from '@/i18n/errorMessage';
 export function BuilderPage() {
   const { t } = useTranslation();
   const catalog = useCatalog();
-  const [draft, setDraft] = useState(EMPTY_DRAFT);
   usePageTitle(t('builder.title.default'));
 
   return (
@@ -24,7 +21,7 @@ export function BuilderPage() {
           {errorMessage(t, catalog.error.message)}
         </RetryAlert>
       )}
-      {catalog.data && <WorkflowSteps services={catalog.data} draft={draft} onChange={setDraft} />}
+      {catalog.data && <BuilderForm services={catalog.data} />}
     </>
   );
 }

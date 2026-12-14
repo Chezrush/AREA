@@ -228,7 +228,7 @@ Any dependency outside this table needs a written justification in the pull requ
 - No global coverage threshold. Coverage of **at least 80 %** is required on the critical packages: workflow validation, `{{ }}` substitution, event deduplication, `platform/crypto` and `platform/egress`.
 - Repository tests use a real PostgreSQL (`testcontainers-go`).
 - Every provider ships a **fake server** for tests. CI never calls a real third party.
-- The end-to-end MVP workflow test runs in CI with Compose and the fake providers.
+- The end-to-end MVP workflow test runs in CI with the fake providers (`server/internal/e2e`). It starts the real services in one process rather than through Compose: `platform/egress` refuses every private address, so a provider faked inside Compose could not be reached without weakening that protection.
 - Each test creates its own data; tests never share a database.
 
 ## 14. CI, images and supply chain

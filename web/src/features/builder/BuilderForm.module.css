@@ -1,0 +1,13 @@
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* A long word must not widen the grid beyond the page. */
+.form > * {
+  min-width: 0;
+}
+
+.name {
+  max-width: 28rem;
+}

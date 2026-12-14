@@ -1,0 +1,12 @@
+.workflows {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A long name must not widen the list beyond the page. */
+.workflows > li {
+  min-width: 0;
+}

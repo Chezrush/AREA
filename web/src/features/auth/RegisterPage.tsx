@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
+import { focusOnMount } from '@/components/focusOnMount';
 import { usePageTitle } from '@/components/usePageTitle';
 import { credentialsErrors, useRegister } from '@/features/auth/accountActions';
-import { focusOnMount } from '@/features/auth/focusOnMount';
 import { RegisterForm } from '@/features/auth/RegisterForm';
 
 /** Registration page, at `/register`. Once the account exists, it says to open the email. */

@@ -6,6 +6,17 @@
   box-sizing: border-box;
 }
 
+/* The header stays at the top: what gets focus must not scroll under it (WCAG 2.4.11). */
+html {
+  scroll-padding-block: 6rem 1rem;
+}
+
+@media (max-width: 40rem) {
+  html {
+    scroll-padding-top: 9rem;
+  }
+}
+
 body {
   margin: 0;
   background: var(--color-background);

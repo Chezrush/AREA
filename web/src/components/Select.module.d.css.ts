@@ -8,5 +8,7 @@ declare const styles: {
   readonly list: string;
   readonly group: string;
   readonly option: string;
+  readonly error: string;
+  readonly hidden: string;
 };
 export default styles;

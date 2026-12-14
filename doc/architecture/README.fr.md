@@ -180,10 +180,10 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
 | Panne | Comportement | État |
 |---|---|---|
 | Un service interne est arrêté | `/health` répond `503` et la gateway reste joignable | **Construit** |
-| Un tiers est lent ou en erreur | Chaque appel a un délai ; polling et étapes s'exécutent hors de la requête HTTP, l'API reste disponible | **Construit** (tâches poll et step d'`engine`) |
+| Un tiers est lent ou en erreur | Chaque appel a un délai ; polling et étapes s'exécutent hors de la requête HTTP, l'API reste disponible | **Construit** (tâches poll et step d'`engine`) ; un test de bout en bout arrête le worker pendant qu'une étape attend sa prochaine tentative et que de nouvelles issues sont ouvertes, puis le relance : chaque run se termine, chaque réaction une seule fois (`server/internal/e2e`) |
 | Erreur passagère d'une étape | Réessais bornés à délais croissants ; un effet de bord n'est réessayé que s'il est idempotent ou porte la clé `run_id:node_id` | **Construit** (tâche step d'`engine` ; la clé part à chaque essai) |
 | Réessais épuisés | L'étape et le run passent en `failed` avec la cause, chaque essai reste dans l'historique ; le rejeu est **Prévu** | **Construit** en partie |
-| Un worker s'arrête en pleine tâche | La tâche est redonnée : livraison au moins une fois, donc chaque traitement est idempotent | **Construit** (tâches poll et step d'`engine`) |
+| Un worker s'arrête en pleine tâche | La tâche est redonnée : livraison au moins une fois, donc chaque traitement est idempotent | **Construit** (tâches poll et step d'`engine`) ; un test de bout en bout arrête le worker pendant qu'une étape attend sa prochaine tentative et que de nouvelles issues sont ouvertes, puis le relance : chaque run se termine, chaque réaction une seule fois (`server/internal/e2e`) |
 | Le même événement reçu deux fois | Refusé par une contrainte d'unicité | **Construit** (réception des événements d'`engine`) |
 | Une valeur référencée manque | L'étape et le run échouent avec `template.missing_value` et aucune réaction suivante ne s'exécute | **Construit** comme le propose l'ADR 0003 ; le choix reste ouvert, voir § 10 |
 

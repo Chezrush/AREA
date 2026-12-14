@@ -5,6 +5,9 @@
     "nav": { "default": "Main navigation" },
     "language": { "default": "Language" },
     "languageName": { "default": "English" },
+    "skip": { "default": "Skip to content" },
+    "account": { "default": "Account" },
+    "signedInAs": { "default": "Logged in as {{email}}" },
     "logout": { "default": "Log out", "pending": "Logging out…" }
   },
   "session": {
@@ -12,10 +15,36 @@
     "error": { "default": "We cannot check your session" },
     "retry": { "default": "Try again", "pending": "Trying again…" }
   },
-  "home": {
-    "title": { "default": "Home" },
-    "welcome": { "default": "Welcome to AREA" }
+  "workflows": {
+    "title": { "default": "My workflows" },
+    "state": { "enabled": "Enabled", "disabled": "Disabled" },
+    "toggle": { "label": "Enable {{name}}" },
+    "empty": { "default": "You have no workflows yet. Create the first one." },
+    "loading": { "default": "Loading your workflows…" },
+    "history": { "label": "History: {{name}}" },
+    "toggleFailed": { "default": "{{name}} could not be changed. {{reason}}" },
+    "saved": { "default": "The workflow \"{{name}}\" is saved and enabled." }
   },
+  "runs": {
+    "title": { "default": "History", "named": "History: {{name}}" },
+    "back": { "default": "Back to my workflows" },
+    "intro": { "default": "The latest run comes first. This page updates by itself." },
+    "empty": { "default": "This workflow has not run yet. This page updates by itself." },
+    "loading": { "default": "Loading the history…" },
+    "status": {
+      "queued": "Waiting to start",
+      "running": "Running",
+      "retrying": "Retrying after an error",
+      "suspended": "Waiting for a review",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "rejected": "Rejected by a reviewer",
+      "expired": "Expired without a review"
+    },
+    "step": { "trigger": "Trigger", "condition": "Condition", "reaction": "Reaction" },
+    "attempts": { "default": "{{number}} attempts" }
+  },
+  "list": { "more": { "default": "Show more", "pending": "Loading…" } },
   "services": {
     "title": { "default": "Services" },
     "intro": { "default": "What AREA can watch and do for you, service by service." },
@@ -43,29 +72,57 @@
   "builder": {
     "title": { "default": "New workflow" },
     "intro": { "default": "Choose what starts the workflow, then what it does, step by step." },
+    "name": { "label": "Workflow name" },
+    "save": {
+      "default": "Save",
+      "pending": "Saving…",
+      "noReaction": "A workflow needs at least one reaction. Add one."
+    },
     "trigger": {
       "default": "Trigger",
       "label": "When this happens",
       "placeholder": "Choose an action"
     },
     "reaction": {
-      "default": "Reaction {{position}}",
+      "main": "Reaction {{position}}",
+      "yes": "If yes: reaction {{position}}",
+      "no": "If no: reaction {{position}}",
       "label": "Do this",
       "placeholder": "Choose a reaction"
     },
+    "condition": {
+      "default": "Condition",
+      "add": "Add a condition",
+      "remove": "Remove the condition",
+      "value": "If this data",
+      "placeholder": "Choose the data to test",
+      "noValue": "Choose the trigger first",
+      "operator": "Comparison",
+      "compareTo": "Value to compare to"
+    },
+    "operator": {
+      "equals": "is equal to",
+      "contains": "contains",
+      "gt": "is greater than",
+      "lt": "is less than",
+      "exists": "exists"
+    },
+    "branch": { "yes": "If yes", "no": "If no" },
     "param": { "optional": "{{label}} (optional)", "placeholder": "Choose a value" },
     "add": {
       "default": "Add a reaction",
-      "first": "Add a reaction after the trigger",
-      "after": "Add a reaction after reaction {{position}}"
+      "first": "Add a reaction first: {{step}}",
+      "after": "Add a reaction after: {{step}}"
     },
-    "up": { "default": "Move up", "label": "Move up: reaction {{position}}" },
-    "down": { "default": "Move down", "label": "Move down: reaction {{position}}" },
-    "remove": { "default": "Remove", "label": "Remove: reaction {{position}}" },
+    "up": { "default": "Move up", "label": "Move up: {{step}}" },
+    "down": { "default": "Move down", "label": "Move down: {{step}}" },
+    "remove": { "default": "Remove", "label": "Remove: {{step}}" },
     "announce": {
-      "added": "Reaction added at position {{position}}.",
-      "moved": "Reaction moved to position {{position}}.",
-      "removed": "Reaction {{position}} removed."
+      "added": "Step added: {{step}}.",
+      "moved": "Step moved: {{step}}.",
+      "removed": "Step removed: {{step}}.",
+      "conditionAdded": "Condition added, with two empty branches.",
+      "conditionRemoved": "Condition removed. The reactions of its branches are now at the end of the workflow."
     }
   },
   "notFound": {
@@ -93,6 +150,7 @@
     "message": { "default": "One last step before you can log in.", "done": "You can now log in." },
     "submit": { "default": "Confirm my account", "pending": "Confirming…" }
   },
+  "select": { "required": { "default": "Required" }, "empty": { "default": "No value" } },
   "fields": {
     "email": {
       "default": "Email",
@@ -115,15 +173,36 @@
       "unauthenticated": "Your session has ended. Log in again."
     },
     "connection": {
+      "not_found": "This service is not connected. Connect it on the Services page.",
+      "needs_reauth": "The service does not accept the access any more. Connect it again on the Services page.",
       "consent_refused": "You refused the access, so the service is not connected. Connect it again to change your mind.",
       "invalid_state": "This authorization has expired or was already used. Connect the service again.",
       "exchange_failed": "The service did not give access. Try to connect it again."
     },
     "provider": {
+      "rejected": "The service refused the request. Check the values of this step and what your account may do there.",
+      "rate_limited": "The service received too many requests. Wait before the next run.",
       "unavailable": "This service cannot be reached right now. Try again later."
+    },
+    "run": { "not_found": "This run cannot be shown any more." },
+    "engine": {
+      "unavailable": "AREA could not run this step. Try again later."
     },
     "catalogue": {
       "unsupported_version": "This page does not support the version of the catalogue sent by the server. Reload it. If the problem stays, AREA must be updated."
+    },
+    "workflow": {
+      "not_found": "This workflow does not exist, or not any more.",
+      "unknown_component": "This service or this action does not exist any more. Choose another one.",
+      "invalid_param": "This value is not valid for this field. Correct it.",
+      "invalid_reference": "This data does not exist, or comes from a step that does not run before this one. Choose or write another one."
+    },
+    "template": {
+      "missing_value": "A piece of data used by this step was empty.",
+      "syntax": "A piece of data is not written correctly. Use this form: {{example}}."
+    },
+    "idempotency": {
+      "in_progress": "The first attempt to save is still running. Try again in a moment."
     },
     "validation": {
       "required": "Fill in this field.",

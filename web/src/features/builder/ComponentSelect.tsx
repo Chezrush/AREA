@@ -8,6 +8,7 @@ interface ComponentSelectProps {
   services: Schema<'Service'>[];
   label: string;
   placeholder: string;
+  error: string | undefined;
   value: ComponentRef | null;
   onChange: (component: ComponentRef) => void;
 }
@@ -18,6 +19,7 @@ export function ComponentSelect({
   services,
   label,
   placeholder,
+  error,
   value,
   onChange,
 }: ComponentSelectProps) {
@@ -35,8 +37,10 @@ export function ComponentSelect({
 
   return (
     <Select
+      isRequired
       label={label}
       placeholder={placeholder}
+      error={error}
       groups={groups}
       value={value && `${value.serviceId}/${value.componentId}`}
       onChange={(id) => {

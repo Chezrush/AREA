@@ -27,29 +27,24 @@ GitHub: new issue
 Use <http://127.0.0.1:8080> throughout, not `localhost`: the session cookie belongs to one address.
 
 1. Register on `/register`, open the message in Mailpit (<http://localhost:8025>), confirm, log in.
-2. In the browser console, connect each service: run this with `'github'`, accept, then again with
-   `'discord'` and pick the channel that receives the messages.
-
-```js
-fetch('/api/v1/connections',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({serviceId:'github'})}).then(r=>r.json()).then(j=>location.assign(j.authorizationUrl))
-```
+2. On `/services`, connect GitHub and accept, then connect Discord and pick the channel that receives
+   the messages.
 
 ## Create the workflow
 
-The web client has no builder yet: the workflow is created through the API. Replace
-`OWNER/REPOSITORY`, then run in the console. The answer has the status `201`.
+Open `/workflows/new` and fill in the steps below, with your own repository in place of
+`OWNER/REPOSITORY`. Remove "Reaction 1" first: every reaction of this workflow is in a branch.
 
-```js
-(async()=>{const r=(id,serviceId,componentId,params)=>({id,kind:'reaction',serviceId,componentId,params});
-const res=await fetch('/api/v1/workflows',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Demo MVP',graph:{nodes:[
-{id:'trigger',kind:'trigger',serviceId:'github',componentId:'new_issue',params:{repository:'OWNER/REPOSITORY'}},
-{id:'check',kind:'condition',condition:{value:'{{ trigger.title }}',operator:'contains',compareTo:'bug'}},
-r('alert','discord','send_message',{mention_here:true,message:'Bug: {{ trigger.title }} {{ trigger.url }}'}),
-r('reply','github','comment_issue',{repository:'{{ trigger.repository }}',issue_number:'{{ trigger.issue_number }}',body:'Bug received, the team is notified.'}),
-r('info','discord','send_message',{message:'New issue: {{ trigger.title }} {{ trigger.url }}'})],
-edges:[{from:'trigger',to:'check',branch:'next'},{from:'check',to:'alert',branch:'true'},{from:'alert',to:'reply',branch:'next'},{from:'check',to:'info',branch:'false'}]}})});
-console.log(res.status,await res.json())})()
-```
+| Step | What to choose | Fields |
+| --- | --- | --- |
+| Workflow name | | `Demo MVP` |
+| Trigger | GitHub: An issue is opened in a repository | Repository: `OWNER/REPOSITORY` |
+| Condition ("Add a condition") | Trigger · title, contains | Value to compare to: `bug` |
+| If yes: reaction 1 | Discord: Send a message to the connected channel | Message: `Bug: {{ trigger.title }} {{ trigger.url }}`, and tick "Ping @here" |
+| If yes: reaction 2 | GitHub: Comment on an issue | Repository: `{{ trigger.repository }}`, issue number: `{{ trigger.issue_number }}`, comment: `Bug received, the team is notified.` |
+| If no: reaction 1 | Discord: Send a message to the connected channel | Message: `New issue: {{ trigger.title }} {{ trigger.url }}` |
+
+Press "Save": the list of workflows opens and says that the workflow is saved and enabled.
 
 ## Run it
 
@@ -60,11 +55,8 @@ Wait 30 seconds: the first poll only records the issues that already exist. Then
 | `bug: the demo` | a Discord message with `@here`, then the comment on the issue |
 | `question` | a plain Discord message, no comment |
 
-The steps of the last runs, as recorded by `engine` (the API does not serve the history yet):
-
-```bash
-docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select node_id, status, finished_at from engine.run_steps order by created_at desc limit 8"'
-```
+On `/workflows`, open "History" next to the workflow. The page updates by itself: each issue adds a
+run, which opens on its steps and on the branch that the condition took.
 
 ## If nothing happens
 
