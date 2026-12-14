@@ -30,3 +30,8 @@ a {
   outline: var(--focus-ring);
   outline-offset: 2px;
 }
+
+/* Page headings get focus from the code only, for screen readers: there is nothing to operate. */
+h1:focus-visible {
+  outline: none;
+}

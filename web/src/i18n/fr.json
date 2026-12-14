@@ -4,7 +4,13 @@
     "pageTitle": { "default": "{{page}} · AREA" },
     "nav": { "default": "Navigation principale" },
     "language": { "default": "Langue" },
-    "languageName": { "default": "Français" }
+    "languageName": { "default": "Français" },
+    "logout": { "default": "Se déconnecter", "pending": "Déconnexion en cours…" }
+  },
+  "session": {
+    "loading": { "default": "Chargement…" },
+    "error": { "default": "Impossible de vérifier votre session" },
+    "retry": { "default": "Réessayer", "pending": "Nouvel essai en cours…" }
   },
   "home": {
     "title": { "default": "Accueil" },
@@ -14,5 +20,67 @@
     "title": { "default": "Page introuvable" },
     "message": { "default": "Cette adresse ne correspond à aucune page." },
     "homeLink": { "default": "Retour à l'accueil" }
+  },
+  "login": {
+    "title": { "default": "Se connecter" },
+    "noAccount": { "default": "Pas encore de compte ?" },
+    "submit": { "default": "Se connecter", "pending": "Connexion en cours…" }
+  },
+  "register": {
+    "title": { "default": "Créer un compte" },
+    "hasAccount": { "default": "Vous avez déjà un compte ?" },
+    "submit": { "default": "Créer mon compte", "pending": "Création du compte…" }
+  },
+  "emailSent": {
+    "title": { "default": "Vérifiez vos e-mails" },
+    "message": {
+      "default": "Nous avons envoyé un lien à {{email}}. Ouvrez-le pour confirmer votre compte."
+    },
+    "help": { "default": "Rien après quelques minutes ? Regardez dans vos courriers indésirables." }
+  },
+  "confirmEmail": {
+    "title": { "default": "Confirmez votre compte", "done": "Compte confirmé" },
+    "message": {
+      "default": "Dernière étape avant de pouvoir vous connecter.",
+      "done": "Vous pouvez maintenant vous connecter."
+    },
+    "submit": { "default": "Confirmer mon compte", "pending": "Confirmation en cours…" }
+  },
+  "fields": {
+    "email": {
+      "default": "E-mail",
+      "format": "Saisissez une adresse du type nom@exemple.com."
+    },
+    "password": {
+      "default": "Mot de passe",
+      "hint": "12 caractères minimum",
+      "too_short": "Utilisez au moins 12 caractères.",
+      "too_long": "Utilisez 128 caractères au maximum."
+    }
+  },
+  "errors": {
+    "auth": {
+      "email_taken": "Un compte utilise déjà cet e-mail. Connectez-vous ou utilisez une autre adresse.",
+      "invalid_credentials": "L'e-mail ou le mot de passe est incorrect.",
+      "email_not_confirmed": "Votre compte n'est pas encore confirmé. Ouvrez le lien reçu par e-mail. S'il a expiré, inscrivez-vous de nouveau avec la même adresse.",
+      "invalid_confirmation_token": "Ce lien n'est pas valide, a expiré ou a déjà servi. Essayez de vous connecter. Si cela échoue, inscrivez-vous de nouveau.",
+      "rate_limited": "Trop de tentatives. Patientez un moment avant de réessayer.",
+      "unauthenticated": "Votre session est terminée. Reconnectez-vous."
+    },
+    "validation": {
+      "required": "Remplissez ce champ.",
+      "format": "Cette valeur n'a pas le format attendu.",
+      "too_short": "Cette valeur est trop courte.",
+      "too_long": "Cette valeur est trop longue.",
+      "invalid": "Cette valeur n'est pas autorisée."
+    },
+    "request": {
+      "invalid": "La demande n'a pas pu être lue. Rechargez la page et réessayez.",
+      "validation_failed": "Certaines valeurs ne sont pas valides. Corrigez-les et réessayez."
+    },
+    "server": {
+      "unavailable": "Le service est indisponible pour le moment. Réessayez dans un instant."
+    },
+    "unknown": { "default": "Une erreur est survenue. Réessayez dans un instant." }
   }
 }

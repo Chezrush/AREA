@@ -4,7 +4,13 @@
     "pageTitle": { "default": "{{page}} · AREA" },
     "nav": { "default": "Main navigation" },
     "language": { "default": "Language" },
-    "languageName": { "default": "English" }
+    "languageName": { "default": "English" },
+    "logout": { "default": "Log out", "pending": "Logging out…" }
+  },
+  "session": {
+    "loading": { "default": "Loading…" },
+    "error": { "default": "We cannot check your session" },
+    "retry": { "default": "Try again", "pending": "Trying again…" }
   },
   "home": {
     "title": { "default": "Home" },
@@ -14,5 +20,60 @@
     "title": { "default": "Page not found" },
     "message": { "default": "This address does not match any page." },
     "homeLink": { "default": "Back to home" }
+  },
+  "login": {
+    "title": { "default": "Log in" },
+    "noAccount": { "default": "No account yet?" },
+    "submit": { "default": "Log in", "pending": "Logging in…" }
+  },
+  "register": {
+    "title": { "default": "Create an account" },
+    "hasAccount": { "default": "Already have an account?" },
+    "submit": { "default": "Create my account", "pending": "Creating your account…" }
+  },
+  "emailSent": {
+    "title": { "default": "Check your email" },
+    "message": { "default": "We sent a link to {{email}}. Open it to confirm your account." },
+    "help": { "default": "Nothing after a few minutes? Look in your spam folder." }
+  },
+  "confirmEmail": {
+    "title": { "default": "Confirm your account", "done": "Account confirmed" },
+    "message": { "default": "One last step before you can log in.", "done": "You can now log in." },
+    "submit": { "default": "Confirm my account", "pending": "Confirming…" }
+  },
+  "fields": {
+    "email": {
+      "default": "Email",
+      "format": "Enter an address like name@example.com."
+    },
+    "password": {
+      "default": "Password",
+      "hint": "At least 12 characters",
+      "too_short": "Use at least 12 characters.",
+      "too_long": "Use 128 characters at most."
+    }
+  },
+  "errors": {
+    "auth": {
+      "email_taken": "An account already uses this email. Log in, or use another address.",
+      "invalid_credentials": "The email or the password is wrong.",
+      "email_not_confirmed": "Your account is not confirmed yet. Open the link we sent you by email. If it has expired, register again with the same address.",
+      "invalid_confirmation_token": "This link is not valid, has expired or was already used. Try to log in. If you cannot, register again.",
+      "rate_limited": "Too many attempts. Wait a moment before you try again.",
+      "unauthenticated": "Your session has ended. Log in again."
+    },
+    "validation": {
+      "required": "Fill in this field.",
+      "format": "This value does not have the expected format.",
+      "too_short": "This value is too short.",
+      "too_long": "This value is too long.",
+      "invalid": "This value is not allowed."
+    },
+    "request": {
+      "invalid": "The request could not be read. Reload the page and try again.",
+      "validation_failed": "Some values are not valid. Correct them and try again."
+    },
+    "server": { "unavailable": "The service is not available right now. Try again in a moment." },
+    "unknown": { "default": "Something went wrong. Try again in a moment." }
   }
 }

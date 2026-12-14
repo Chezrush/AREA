@@ -1,7 +1,9 @@
-// Class names of Layout.module.css, so a typo in a className fails to compile.
 declare const styles: {
   readonly brand: string;
+  readonly email: string;
+  readonly group: string;
   readonly header: string;
+  readonly link: string;
   readonly main: string;
 };
 export default styles;
