@@ -158,6 +158,7 @@ type Field struct {
 	Pointer string // JSON Pointer in the HTTP body: "/email"
 	Code    Code
 	Message string // English text for developers
+	NodeID  string // node of a workflow graph in cause, empty when none
 }
 
 // Invalid is the error of a request with invalid values.

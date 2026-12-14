@@ -26,6 +26,8 @@ type FieldError struct {
 	Field   string `json:"field"`
 	Code    Code   `json:"code"`
 	Message string `json:"message"`
+	// NodeID names the node of a workflow graph in cause.
+	NodeID string `json:"nodeId,omitempty"`
 }
 
 // NewProblem describes err to a client. A 5xx carries no detail: nothing about
@@ -47,7 +49,7 @@ func NewProblem(ctx context.Context, err error) Problem {
 	if !internal && p.Status < http.StatusInternalServerError {
 		p.Detail = e.Message
 		for _, f := range e.Fields {
-			p.Errors = append(p.Errors, FieldError{Field: f.Pointer, Code: f.Code.listed(), Message: f.Message})
+			p.Errors = append(p.Errors, FieldError{Field: f.Pointer, Code: f.Code.listed(), Message: f.Message, NodeID: f.NodeID})
 		}
 	}
 	return p
