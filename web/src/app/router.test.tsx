@@ -144,7 +144,8 @@ describe('header', () => {
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(account).toHaveFocus();
+    // React Aria gives the focus back on the next frame.
+    await waitFor(() => expect(account).toHaveFocus());
   });
 
   it('logs out, and does not keep the page for the next user', async () => {
@@ -171,6 +172,7 @@ describe('header', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/not available right now/);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(await accountButton()).toHaveFocus();
+    const account = await accountButton();
+    await waitFor(() => expect(account).toHaveFocus());
   });
 });
