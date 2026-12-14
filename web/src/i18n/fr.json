@@ -55,6 +55,7 @@
       "label": "Faire ceci",
       "placeholder": "Choisir une réaction"
     },
+    "param": { "optional": "{{label}} (facultatif)", "placeholder": "Choisir une valeur" },
     "add": {
       "default": "Ajouter une réaction",
       "first": "Ajouter une réaction après le déclencheur",

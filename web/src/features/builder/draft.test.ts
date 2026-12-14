@@ -1,24 +1,39 @@
 import { describe, expect, it } from 'vitest';
 import {
-  chooseReaction,
-  chooseTrigger,
+  chooseComponent,
   EMPTY_DRAFT,
   insertReaction,
   moveReaction,
   removeReaction,
+  setParam,
 } from './draft';
 
 const ids = (draft: typeof EMPTY_DRAFT) => draft.reactions.map(({ id }) => id);
 const three = insertReaction(insertReaction(EMPTY_DRAFT, 1), 2);
 
-describe('draft', () => {
-  it('picks the trigger and what a reaction does', () => {
-    const issue = { serviceId: 'github', componentId: 'new_issue' };
-    const message = { serviceId: 'discord', componentId: 'send_message' };
-    const draft = chooseReaction(chooseTrigger(three, issue), '2', message);
+const issue = { serviceId: 'github', componentId: 'new_issue' };
+const message = { serviceId: 'discord', componentId: 'send_message' };
 
-    expect(draft.trigger).toEqual(issue);
+describe('draft', () => {
+  it('picks what the trigger and a reaction do', () => {
+    const draft = chooseComponent(chooseComponent(three, 'trigger', issue), '2', message);
+
+    expect(draft.trigger.component).toEqual(issue);
     expect(draft.reactions.map(({ component }) => component)).toEqual([null, message, null]);
+  });
+
+  it('forgets the values of a step only when it does something else', () => {
+    const typed = setParam(chooseComponent(three, '1', message), '1', 'message', 'Hello');
+
+    expect(typed.reactions[0]?.params).toEqual({ message: 'Hello' });
+    expect(chooseComponent(typed, '1', message).reactions[0]?.params).toEqual({ message: 'Hello' });
+    expect(chooseComponent(typed, '1', issue).reactions[0]?.params).toEqual({});
+  });
+
+  it('moves a reaction with its values', () => {
+    const moved = moveReaction(setParam(three, '3', 'message', 'Hello'), '3', 0);
+
+    expect(moved.reactions[0]).toMatchObject({ id: '3', params: { message: 'Hello' } });
   });
 
   it('inserts a reaction anywhere, with no maximum', () => {

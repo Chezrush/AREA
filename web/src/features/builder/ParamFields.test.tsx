@@ -1,0 +1,77 @@
+import { act, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { describe, expect, it } from 'vitest';
+import type { Params } from '@/features/builder/draft';
+import { i18n } from '@/i18n/i18n';
+import { ParamFields } from './ParamFields';
+
+const schema = {
+  type: 'object' as const,
+  // The server sorts the properties by name: the order of the required ones is the one to keep.
+  required: ['room', 'message'],
+  properties: {
+    level: { type: 'string' as const, enum: ['low', 'high'] },
+    message: { type: 'string' as const, maxLength: 2000 },
+    room: { type: 'string' as const, label: { en: 'Room', fr: 'Pièce' }, maxLength: 40 },
+    urgent: { type: 'boolean' as const, label: { en: 'Urgent', fr: 'Urgent' } },
+    volume: { type: 'integer' as const, label: { en: 'Volume', fr: 'Volume' } },
+  },
+};
+
+let values: Params;
+function Example() {
+  const [params, setParams] = useState<Params>({});
+  values = params;
+  return (
+    <ParamFields
+      schema={schema}
+      values={params}
+      onChange={(name, value) => setParams({ ...params, [name]: value })}
+    />
+  );
+}
+
+describe('ParamFields', () => {
+  it('gives each declared type its field, and gets its value', async () => {
+    const user = userEvent.setup();
+    render(<Example />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Room' }), 'Kitchen');
+    await user.type(screen.getByRole('textbox', { name: 'message' }), 'Line 1{Enter}Line 2');
+    await user.type(screen.getByRole('textbox', { name: 'Volume (optional)' }), '11');
+    await user.click(screen.getByRole('checkbox', { name: 'Urgent' }));
+    await user.click(screen.getByRole('button', { name: /level \(optional\)/ }));
+    await user.click(screen.getByRole('option', { name: 'high' }));
+
+    expect(values).toEqual({
+      room: 'Kitchen',
+      message: 'Line 1\nLine 2',
+      volume: '11',
+      urgent: true,
+      level: 'high',
+    });
+  });
+
+  it('puts the required fields first, in the order of the catalogue', () => {
+    render(<Example />);
+
+    const fields = screen.getAllByRole('textbox');
+    expect(fields.map((field) => field.getAttribute('aria-required'))).toEqual([
+      'true',
+      'true',
+      null,
+    ]);
+    expect(fields[0]).toHaveAccessibleName('Room');
+    expect(fields[1]).toHaveAccessibleName('message');
+  });
+
+  it('uses the labels of the server in the language of the interface', async () => {
+    render(<Example />);
+
+    await act(() => i18n.changeLanguage('fr'));
+
+    expect(screen.getByRole('textbox', { name: 'Pièce' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Volume (facultatif)' })).toBeInTheDocument();
+  });
+});
