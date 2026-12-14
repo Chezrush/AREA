@@ -52,8 +52,7 @@ form for a new service in both languages without any change.
 - The `ETag` follows the catalogue of `connector`, not the body that `gateway` builds from it. A release
   that publishes a new field of the same catalogue must change the digest, or a client keeps the old
   document until a manifest changes.
-- Nothing checks yet that each declared action or reaction has a handler. That check comes with the
-  first handlers.
+- A test of `providers` checks that each declared action or reaction has a handler.
 - `pattern` is checked with Go's RE2 syntax, while clients run it in JavaScript: a manifest must stay
   within what both read.
 - An incompatible change of the format or of `/about.json` raises `manifest_version` or

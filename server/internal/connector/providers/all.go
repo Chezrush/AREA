@@ -3,9 +3,14 @@
 // (HOWTOCONTRIBUTE.md).
 package providers
 
-import "github.com/Chezrush/AREA/server/internal/connector/catalog"
+import (
+	"github.com/Chezrush/AREA/server/internal/connector/catalog"
+	"github.com/Chezrush/AREA/server/internal/connector/providers/github"
+)
 
 // All lists every provider of the product: adding one adds one line here.
 func All() []catalog.Module {
-	return []catalog.Module{}
+	return []catalog.Module{
+		{Manifest: github.Manifest, Account: github.Account, Actions: map[string]catalog.Poll{"new_issue": github.NewIssue}, Reactions: map[string]catalog.Execute{"comment_issue": github.CommentIssue}},
+	}
 }
