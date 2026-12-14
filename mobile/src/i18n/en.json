@@ -5,19 +5,6 @@
     },
     "welcome": {
       "default": "Welcome to AREA"
-    },
-    "server": {
-      "default": "Server: {{address}}"
-    },
-    "changeServer": {
-      "default": "Change the server"
-    },
-    "signedInAs": {
-      "default": "Logged in as {{email}}"
-    },
-    "logout": {
-      "default": "Log out",
-      "pending": "Logging out…"
     }
   },
   "server": {
@@ -112,6 +99,85 @@
     },
     "unknown": {
       "default": "Something went wrong. Try again in a moment."
+    }
+  },
+  "workflows": {
+    "title": {
+      "default": "My workflows"
+    },
+    "state": {
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    },
+    "toggle": {
+      "label": "Enable {{name}}"
+    },
+    "empty": {
+      "default": "You have no workflows yet. Create them in the web app, then pull down here to refresh."
+    },
+    "loading": {
+      "default": "Loading your workflows…"
+    },
+    "more": {
+      "default": "Show more",
+      "pending": "Loading…"
+    },
+    "retry": {
+      "default": "Try again"
+    },
+    "toggleFailed": {
+      "default": "{{name}} could not be changed. {{reason}}"
+    }
+  },
+  "settings": {
+    "title": {
+      "default": "Settings"
+    },
+    "open": {
+      "default": "Settings"
+    },
+    "signedInAs": {
+      "default": "Logged in as {{email}}"
+    },
+    "server": {
+      "default": "Server: {{address}}"
+    },
+    "changeServer": {
+      "default": "Change the server"
+    },
+    "logout": {
+      "default": "Log out",
+      "pending": "Logging out…"
+    }
+  },
+  "runs": {
+    "title": {
+      "default": "History"
+    },
+    "empty": {
+      "default": "This workflow has not run yet."
+    },
+    "loading": {
+      "default": "Loading the history…"
+    },
+    "status": {
+      "queued": "Waiting to start",
+      "running": "Running",
+      "retrying": "Retrying after an error",
+      "suspended": "Waiting for a review",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "rejected": "Rejected by a reviewer",
+      "expired": "Expired without a review"
+    },
+    "startedAt": {
+      "default": "Started {{date}}"
+    },
+    "failedAt": {
+      "default": "Failed at: {{node}}"
+    },
+    "summary": {
+      "default": "{{status}}, {{date}}"
     }
   }
 }
