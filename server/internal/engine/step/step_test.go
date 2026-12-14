@@ -28,6 +28,9 @@ import (
 
 const maxAttempts = 3
 
+// retry waits 10s, then 15s (20s capped), between the three attempts.
+var retry = step.Retry{MaxAttempts: maxAttempts, Delay: 10 * time.Second, Factor: 2, MaxDelay: 15 * time.Second}
+
 var now = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 
 type env struct {
@@ -48,7 +51,7 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	e := &env{pool: pool, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, user: uuid.NewV7(), logs: &bytes.Buffer{}}
-	e.worker = step.New(pool, q, e.connector, e.workflows, clock.NewFake(now), slog.New(slog.NewTextHandler(e.logs, nil)))
+	e.worker = step.New(pool, q, e.connector, e.workflows, retry, clock.NewFake(now), slog.New(slog.NewTextHandler(e.logs, nil)))
 	return e
 }
 
@@ -121,7 +124,7 @@ func (e *env) drain(ctx context.Context, t *testing.T) {
 }
 
 func (e *env) work(ctx context.Context, runID, nodeID string, attempt int) error {
-	return e.worker.Work(ctx, &queue.Job[jobs.StepArgs]{Attempt: attempt, MaxAttempts: maxAttempts, Args: jobs.StepArgs{RunID: runID, NodeID: nodeID}})
+	return e.worker.Work(ctx, &queue.Job[jobs.StepArgs]{Attempt: 1, MaxAttempts: 5, Args: jobs.StepArgs{RunID: runID, NodeID: nodeID, Attempt: attempt}})
 }
 
 type runState struct {
@@ -294,30 +297,125 @@ func TestFinalFailures(t *testing.T) {
 	}
 }
 
-func TestTransientErrorIsRetriedThenFails(t *testing.T) {
+// scheduled is the retry job of node waiting in the queue.
+func (e *env) scheduled(ctx context.Context, t *testing.T, node string) (jobs.StepArgs, time.Time) {
+	t.Helper()
+	var raw []byte
+	var at time.Time
+	err := e.pool.QueryRow(ctx, `SELECT args, scheduled_at FROM river_job
+WHERE kind = 'engine.step' AND state = 'scheduled' AND args->>'node_id' = $1 ORDER BY id DESC LIMIT 1`, node).Scan(&raw, &at)
+	if err != nil {
+		t.Fatalf("no retry job for %s: %v", node, err)
+	}
+	var args jobs.StepArgs
+	if err := json.Unmarshal(raw, &args); err != nil {
+		t.Fatal(err)
+	}
+	return args, at
+}
+
+func (e *env) attempt(ctx context.Context, t *testing.T, runID uuid.UUID, node string) (status string, attempt int, code string) {
+	t.Helper()
+	var c *string
+	err := e.pool.QueryRow(ctx, `SELECT status, attempt, error_code FROM run_steps WHERE run_id = $1 AND node_id = $2`, runID.String(), node).Scan(&status, &attempt, &c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c != nil {
+		code = *c
+	}
+	return status, attempt, code
+}
+
+func TestTransientErrorIsRetriedWithGrowingDelaysThenFails(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 	e.connector.ExecuteFunc = func(remote.ExecuteRequest) (map[string]any, error) {
 		return nil, remotetest.Error(apperr.ProviderUnavailable)
 	}
 	runID := e.start(ctx, t, map[string]any{}, reaction("a", "send_message", map[string]any{}))
-	if err := e.work(ctx, runID.String(), "t", 1); err != nil {
+	if err := e.work(ctx, runID.String(), "t", 0); err != nil {
 		t.Fatal(err)
 	}
 
+	waits := []time.Duration{10 * time.Second, 15 * time.Second}
 	for attempt := 1; attempt < maxAttempts; attempt++ {
-		if err := e.work(ctx, runID.String(), "a", attempt); err == nil || queue.IsCancel(err) {
-			t.Fatalf("attempt %d: Work() = %v, want an error to retry", attempt, err)
+		if err := e.work(ctx, runID.String(), "a", attempt); err != nil {
+			t.Fatalf("attempt %d: %v", attempt, err)
 		}
-		if s := e.state(ctx, t, runID); s.status != "running" || s.finished {
-			t.Fatalf("after attempt %d: %+v", attempt, s)
+		if status, got, code := e.attempt(ctx, t, runID, "a"); status != "retrying" || got != attempt || code != "provider.unavailable" {
+			t.Fatalf("after attempt %d: step %s, attempt %d, code %q", attempt, status, got, code)
+		}
+		if s := e.state(ctx, t, runID); s.status != "retrying" || s.finished {
+			t.Fatalf("after attempt %d: run %+v", attempt, s)
+		}
+		args, at := e.scheduled(ctx, t, "a")
+		if args.Attempt != attempt+1 || !at.Equal(now.Add(waits[attempt-1])) {
+			t.Fatalf("after attempt %d: next job %+v at %v, want attempt %d in %v", attempt, args, at, attempt+1, waits[attempt-1])
+		}
+		// The same attempt delivered again calls nothing.
+		if err := e.work(ctx, runID.String(), "a", attempt); err != nil {
+			t.Fatal(err)
+		}
+		if n := len(e.connector.Effects()); n != attempt {
+			t.Fatalf("after attempt %d: %d calls", attempt, n)
 		}
 	}
 	if err := e.work(ctx, runID.String(), "a", maxAttempts); err != nil {
 		t.Fatalf("last attempt: %v", err)
 	}
-	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != "provider.unavailable" {
+	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != "provider.unavailable" || !s.finished {
 		t.Fatalf("run = %+v", s)
+	}
+	if status, got, code := e.attempt(ctx, t, runID, "a"); status != "failed" || got != maxAttempts || code != "provider.unavailable" {
+		t.Fatalf("step %s, attempt %d, code %q", status, got, code)
+	}
+	// Each attempt reached connector with the same key.
+	effects := e.connector.Effects()
+	if len(effects) != maxAttempts {
+		t.Fatalf("%d calls, want %d", len(effects), maxAttempts)
+	}
+	for _, eff := range effects {
+		if eff.IdempotencyKey != runID.String()+":a" {
+			t.Fatalf("key %q", eff.IdempotencyKey)
+		}
+	}
+}
+
+func TestRetrySucceedsAndOldAttemptsDoNothing(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	calls := 0
+	e.connector.ExecuteFunc = func(remote.ExecuteRequest) (map[string]any, error) {
+		calls++
+		if calls == 1 {
+			return nil, remotetest.RateLimited(time.Minute)
+		}
+		return map[string]any{"message_id": "m"}, nil
+	}
+	runID := e.start(ctx, t, map[string]any{}, reaction("a", "send_message", map[string]any{}))
+	if err := e.work(ctx, runID.String(), "t", 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.work(ctx, runID.String(), "a", 0); err != nil {
+		t.Fatal(err)
+	}
+	// The provider asked for a minute: longer than the policy's 10s.
+	if args, at := e.scheduled(ctx, t, "a"); args.Attempt != 2 || !at.Equal(now.Add(time.Minute)) {
+		t.Fatalf("next job %+v at %v", args, at)
+	}
+	if err := e.work(ctx, runID.String(), "a", 2); err != nil {
+		t.Fatal(err)
+	}
+	if s := e.state(ctx, t, runID); s.status != "succeeded" || s.steps["a"].status != "succeeded" {
+		t.Fatalf("run = %+v", s)
+	}
+	// The first attempt delivered again, after the second one won.
+	if err := e.work(ctx, runID.String(), "a", 1); err != nil {
+		t.Fatal(err)
+	}
+	if calls != 2 {
+		t.Fatalf("%d calls to connector, want 2", calls)
 	}
 }
 
@@ -331,7 +429,7 @@ func TestShutdownFailsNothing(t *testing.T) {
 
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
-	if err := e.worker.Work(cancelled, &queue.Job[jobs.StepArgs]{Attempt: maxAttempts, MaxAttempts: maxAttempts, Args: jobs.StepArgs{RunID: runID.String(), NodeID: "a"}}); err == nil {
+	if err := e.worker.Work(cancelled, &queue.Job[jobs.StepArgs]{Attempt: 1, MaxAttempts: 5, Args: jobs.StepArgs{RunID: runID.String(), NodeID: "a", Attempt: maxAttempts}}); err == nil {
 		t.Fatal("Work() = nil with a cancelled context")
 	}
 	if s := e.state(ctx, t, runID); s.status != "running" || s.steps["a"].status != "" {

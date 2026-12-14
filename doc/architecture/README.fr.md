@@ -50,7 +50,7 @@ ci-dessous dit ce que chaque service fait aujourd'hui.
 | `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), vérification de la session sur chaque route qui en demande une, jeton interne signé ; les routes des workflows ; les routes de l'historique des runs |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : créer, modifier, lire, lister, activer, désactiver et supprimer des workflows, une version immuable par enregistrement, contrôles à l'enregistrement (§ 4.1) et envoi du hook de chaque changement à `engine` (§ 4.2) |
-| `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus, le worker les traite et exécute les étapes. **Prévu** : réessais à délais croissants |
+| `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus, le worker les traite et exécute les étapes. **Prévu** : rejouer un run en échec |
 | `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, catalogue, schéma et chiffrement des jetons, connexion OAuth 2.0 (code d'autorisation, PKCE) et rafraîchissement des jetons à l'usage ; aucun fournisseur |
 | client web | Builder et écrans de gestion | aucune | **Construit** : base de l'application en anglais et en français, servie sur `/` ; aucun écran n'appelle encore l'API |
 | client mobile | Liste, active, désactive et montre l'historique. Ne construit jamais de workflow | aucune | **Prévu** |
@@ -101,6 +101,11 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
     littéral (`equals`, `contains`, `gt` et `lt` sur des nombres finis, `exists`) et suit l'arête `true` ou
     `false`. Une branche vide termine le run en `succeeded` ; une valeur manquante ou un texte comparé comme
     un nombre le font échouer.
+16. Une erreur passagère d'une étape est réessayée par l'engine lui-même, sans broker : l'essai raté est
+    enregistré dans `run_steps` (`retrying`, numéro d'essai, cause), le run passe en `retrying`, et l'essai
+    suivant est une nouvelle tâche planifiée après un délai croissant (`ENGINE_STEP_MAX_ATTEMPTS`,
+    `ENGINE_STEP_RETRY_DELAY`, `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), plus long si le
+    fournisseur l'a demandé. Chaque essai envoie la même clé `run_id:node_id`.
 
 ### 4.1 Contrôles sur le graphe d'un workflow
 
@@ -176,8 +181,8 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
 |---|---|---|
 | Un service interne est arrêté | `/health` répond `503` et la gateway reste joignable | **Construit** |
 | Un tiers est lent ou en erreur | Chaque appel a un délai ; polling et étapes s'exécutent hors de la requête HTTP, l'API reste disponible | **Construit** (tâches poll et step d'`engine`) |
-| Erreur passagère d'une étape | Réessais bornés à délais croissants ; un effet de bord n'est réessayé que s'il est idempotent ou porte la clé `run_id:node_id` | **Prévu** |
-| Réessais épuisés | Le run est gardé avec les tâches en échec, pour inspection et rejeu | **Prévu** |
+| Erreur passagère d'une étape | Réessais bornés à délais croissants ; un effet de bord n'est réessayé que s'il est idempotent ou porte la clé `run_id:node_id` | **Construit** (tâche step d'`engine` ; la clé part à chaque essai) |
+| Réessais épuisés | L'étape et le run passent en `failed` avec la cause, chaque essai reste dans l'historique ; le rejeu est **Prévu** | **Construit** en partie |
 | Un worker s'arrête en pleine tâche | La tâche est redonnée : livraison au moins une fois, donc chaque traitement est idempotent | **Construit** (tâches poll et step d'`engine`) |
 | Le même événement reçu deux fois | Refusé par une contrainte d'unicité | **Construit** (réception des événements d'`engine`) |
 | Une valeur référencée manque | L'étape et le run échouent avec `template.missing_value` et aucune réaction suivante ne s'exécute | **Construit** comme le propose l'ADR 0003 ; le choix reste ouvert, voir § 10 |

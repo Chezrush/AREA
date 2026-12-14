@@ -63,22 +63,27 @@ func (q *Queries) GetRunForStep(ctx context.Context, id pgtype.UUID) (GetRunForS
 	return i, err
 }
 
-const getStepStatus = `-- name: GetStepStatus :one
-SELECT status
+const getStep = `-- name: GetStep :one
+SELECT status, attempt
 FROM run_steps
 WHERE run_id = $1 AND node_id = $2
 `
 
-type GetStepStatusParams struct {
+type GetStepParams struct {
 	RunID  pgtype.UUID
 	NodeID string
 }
 
-func (q *Queries) GetStepStatus(ctx context.Context, arg GetStepStatusParams) (string, error) {
-	row := q.db.QueryRow(ctx, getStepStatus, arg.RunID, arg.NodeID)
-	var status string
-	err := row.Scan(&status)
-	return status, err
+type GetStepRow struct {
+	Status  string
+	Attempt int32
+}
+
+func (q *Queries) GetStep(ctx context.Context, arg GetStepParams) (GetStepRow, error) {
+	row := q.db.QueryRow(ctx, getStep, arg.RunID, arg.NodeID)
+	var i GetStepRow
+	err := row.Scan(&i.Status, &i.Attempt)
+	return i, err
 }
 
 const listStepOutputs = `-- name: ListStepOutputs :many
@@ -111,6 +116,22 @@ func (q *Queries) ListStepOutputs(ctx context.Context, runID pgtype.UUID) ([]Lis
 		return nil, err
 	}
 	return items, nil
+}
+
+const markRunRetrying = `-- name: MarkRunRetrying :exec
+UPDATE runs
+SET status = 'retrying', started_at = COALESCE(started_at, $1)
+WHERE id = $2 AND status IN ('queued', 'running')
+`
+
+type MarkRunRetryingParams struct {
+	Now pgtype.Timestamptz
+	ID  pgtype.UUID
+}
+
+func (q *Queries) MarkRunRetrying(ctx context.Context, arg MarkRunRetryingParams) error {
+	_, err := q.db.Exec(ctx, markRunRetrying, arg.Now, arg.ID)
+	return err
 }
 
 const saveStep = `-- name: SaveStep :exec

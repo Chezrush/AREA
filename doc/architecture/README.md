@@ -49,7 +49,7 @@ service does today.
 | `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the workflow routes; the run history routes |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: create, update, read, list, enable, disable and delete workflows, one immutable version per save, checks on save (§ 4.1), and the hook of each change sent to `engine` (§ 4.2) |
-| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: retries with growing delays |
+| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: replaying a failed run |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE), lazy token refresh, `Poll` and `Execute` with idempotency keys; no provider yet |
 | web client | Builder and management screens | none | **Built**: application shell in English and French, served on `/`; no screen calls the API yet |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Planned** |
@@ -97,6 +97,11 @@ another service's schema. Only `connector` talks to third parties and decrypts t
 15. `engine worker` decides a condition: it looks its one reference up, compares the value with the
     literal (`equals`, `contains`, `gt`, `lt` on finite numbers, `exists`) and follows the `true` or `false`
     edge. An empty branch ends the run `succeeded`; a missing value or a text compared as a number fails it.
+16. A transient step error is retried by the engine itself, with no broker: the failed attempt is stored
+    in `run_steps` (`retrying`, attempt number, cause), the run is `retrying`, and the next attempt is a new
+    job scheduled after a growing delay (`ENGINE_STEP_MAX_ATTEMPTS`, `ENGINE_STEP_RETRY_DELAY`,
+    `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), longer if the provider asked for it. Every
+    attempt sends the same key `run_id:node_id`.
 
 ### 4.1 Checks on a workflow graph
 
@@ -168,8 +173,8 @@ Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `exp
 |---|---|---|
 | An internal service is down | `/health` answers `503` and the gateway stays reachable | **Built** |
 | A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available | **Built** (`engine` poll and step jobs) |
-| A transient step error | Bounded retries with growing delays; a side effect is retried only if it is idempotent or carries the key `run_id:node_id` | **Planned** |
-| Retries exhausted | The run is kept with the failed jobs, to inspect and replay | **Planned** |
+| A transient step error | Bounded retries with growing delays; a side effect is retried only if it is idempotent or carries the key `run_id:node_id` | **Built** (`engine` step job; the key is sent on every attempt) |
+| Retries exhausted | The step and the run are `failed` with the cause and every attempt in their history; replaying them is **Planned** | **Built** in part |
 | A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent | **Built** (`engine` poll and step jobs) |
 | The same event received twice | Rejected by a unique constraint | **Built** (`engine` event ingestion) |
 | A referenced value is missing | The step and the run fail with `template.missing_value` and no later reaction runs | **Built** as ADR 0003 proposes; the choice is still open, see § 10 |

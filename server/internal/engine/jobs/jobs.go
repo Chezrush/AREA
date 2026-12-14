@@ -1,11 +1,14 @@
 // Package jobs declares the engine's job kinds.
 package jobs
 
-// StepArgs executes one node of a run. Jobs are unique by (run, node), the
-// idempotency key of the step.
+// StepArgs executes one attempt of one node of a run. Jobs are unique by
+// (run, node, attempt).
 type StepArgs struct {
 	RunID  string `json:"run_id"`
 	NodeID string `json:"node_id"`
+	// Attempt is the step's attempt, from 1; zero is the first. Each retry is
+	// a new job, so it is part of the uniqueness key.
+	Attempt int `json:"attempt,omitempty"`
 }
 
 // Kind names the handler.
