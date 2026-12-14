@@ -101,7 +101,7 @@ leads to the end-to-end workflow come first, then the criteria of SYS-OBS and EN
 | Updated plan and analysis of changes | This document | |
 | Progress on a third of the catalogue points (6 of 18) | Partial progress, **no feature complete** | SEC-AUTH: registration with email confirmation, login, logout; no rate limit. ENG-ASYNC: runs executed by a separate worker from a PostgreSQL queue. ENG-RETRY: a reaction runs once per idempotency key (tests of `connector`); retries are not finished. Nothing yet for the five others |
 | Tests and CI on each contribution | Done | Lint, tests and build on every pull request ([`../ci.md`](../ci.md)) |
-| Served OpenAPI description | Partial | Served at `/api/openapi.yaml` with the MVP routes; the run history answers `501` |
+| Served OpenAPI description | Partial | Served at `/api/openapi.yaml` with the MVP routes; deleting a connection answers `501` |
 
 What changed since 11 December, and what it costs:
 

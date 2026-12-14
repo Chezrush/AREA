@@ -167,6 +167,8 @@ func (s *Server) ListRuns(ctx context.Context, req *enginev1.ListRunsRequest) (*
 		if resp.Runs[i], err = runProto(r); err != nil {
 			return nil, s.unreadable(ctx, r.ID, err)
 		}
+		// GetRun gives them: see the proto.
+		resp.Runs[i].TriggerOutputs = nil
 	}
 	return resp, nil
 }
@@ -250,6 +252,7 @@ func runProto(r runs.Run) (*enginev1.Run, error) {
 		FinishedAt:        timestamp(r.FinishedAt),
 		TriggerOutputs:    outputs,
 		ErrorCode:         r.ErrorCode,
+		FailedNodeId:      r.FailedNodeID,
 	}
 	for _, st := range r.Steps {
 		inputs, err := structpb.NewStruct(st.Inputs)

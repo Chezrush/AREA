@@ -89,7 +89,7 @@ func connectionsCall(t *testing.T, connections *fakeConnections, method, path, b
 		req.Header.Set("Cookie", "__Host-area_session=live")
 	}
 	identity := &fakeIdentity{live: map[string]bool{"live": true}}
-	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{fakeConnections: connections}, time.Second, &fakeWorkflows{}, time.Second, oauthSettings)
+	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{fakeConnections: connections}, time.Second, &fakeWorkflows{}, time.Second, &fakeRuns{}, time.Second, oauthSettings)
 	return serveRequest(t, loadContract(t), server, req)
 }
 
@@ -187,7 +187,7 @@ func TestOAuthCallbackSecretsAreNotRecorded(t *testing.T) {
 	connector := fakeConnector{fakeConnections: &fakeConnections{err: apperr.ToGRPC("area.connector", apperr.New(apperr.ServerInternal, ""))}}
 	settings := oauthSettings
 	settings.Logger = logger
-	handler, err := httpapi.NewHandler(httpapi.NewServer(fakeChecker{}, identity, time.Second, connector, time.Second, &fakeWorkflows{}, time.Second, settings), logger)
+	handler, err := httpapi.NewHandler(httpapi.NewServer(fakeChecker{}, identity, time.Second, connector, time.Second, &fakeWorkflows{}, time.Second, &fakeRuns{}, time.Second, settings), logger)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -170,7 +170,7 @@ VALUES ($1, $2, 1, $3, gen_random_uuid(), 'trigger', 'github', 'new_issue', gen_
 	}
 	r := first.GetRuns()[0]
 	if r.GetWorkflowId() != workflow.String() || r.GetStatus() != enginev1.RunStatus_RUN_STATUS_QUEUED ||
-		r.GetTriggerOutputs().AsMap()["title"] != "Bug" || r.GetCreatedAt() == nil || r.GetStartedAt() != nil {
+		r.GetTriggerOutputs() != nil || r.GetCreatedAt() == nil || r.GetStartedAt() != nil {
 		t.Fatalf("run = %v", r)
 	}
 	rest, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{Cursor: first.GetNextCursor(), WorkflowId: workflow.String()})
@@ -179,8 +179,40 @@ VALUES ($1, $2, 1, $3, gen_random_uuid(), 'trigger', 'github', 'new_issue', gen_
 	}
 
 	got, err := srv.GetRun(mine, &enginev1.GetRunRequest{RunId: r.GetId()})
-	if err != nil || got.GetRun().GetId() != r.GetId() || len(got.GetRun().GetSteps()) != 0 {
+	if err != nil || got.GetRun().GetId() != r.GetId() || len(got.GetRun().GetSteps()) != 0 ||
+		got.GetRun().GetTriggerOutputs().AsMap()["title"] != "Bug" {
 		t.Fatalf("GetRun() = %v, %v", got, err)
+	}
+
+	_, err = pool.Exec(ctx, `
+INSERT INTO run_steps (id, run_id, node_id, status, attempt, created_at)
+VALUES (gen_random_uuid(), $1, 'trigger', 'succeeded', 1, now()),
+       (gen_random_uuid(), $1, '2', 'failed', 3, now() + interval '1 second')`, r.GetId())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = pool.Exec(ctx, `
+INSERT INTO run_steps (id, run_id, node_id, status, attempt)
+VALUES (gen_random_uuid(), $1, '2', 'retrying', 1)`, first.GetRuns()[1].GetId())
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{})
+	if err != nil || len(listed.GetRuns()) != 3 {
+		t.Fatalf("ListRuns() = %v, %v", listed, err)
+	}
+	for _, run := range listed.GetRuns() {
+		want := ""
+		if run.GetId() == r.GetId() {
+			want = "2"
+		}
+		if run.GetFailedNodeId() != want {
+			t.Errorf("run %s: failed node %q, want %q", run.GetId(), run.GetFailedNodeId(), want)
+		}
+	}
+	got, err = srv.GetRun(mine, &enginev1.GetRunRequest{RunId: r.GetId()})
+	if err != nil || got.GetRun().GetFailedNodeId() != "2" || len(got.GetRun().GetSteps()) != 2 {
+		t.Fatalf("GetRun() of a failed run = %v, %v", got, err)
 	}
 
 	stranger := authtoken.WithUser(ctx, uuid.NewV7().String())

@@ -166,11 +166,15 @@ message Run {
   google.protobuf.Timestamp created_at = 5;
   google.protobuf.Timestamp started_at = 6;
   google.protobuf.Timestamp finished_at = 7;
-  // Outputs of the trigger event.
+  // Outputs of the trigger event. Empty in ListRuns, filled by GetRun: a whole
+  // page of them could exceed the gRPC message limit.
   google.protobuf.Struct trigger_outputs = 8;
   string error_code = 9;
   // Empty in ListRuns, filled by GetRun.
   repeated Step steps = 10;
+  // Node whose step failed; empty when none did. Filled by ListRuns, which
+  // carries no steps, and by GetRun.
+  string failed_node_id = 11;
 }
 
 // ListRunsRequest filters and paginates the caller's runs.
