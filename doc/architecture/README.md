@@ -49,7 +49,7 @@ service does today.
 | `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the other MVP routes answer `501` |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health, schema and the `Validate` method (§ 4.1); no other method is implemented |
-| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: condition nodes, retries with growing delays |
+| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: retries with growing delays |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE) and lazy token refresh; no provider yet |
 | web client | Builder and management screens | none | **Built**: application shell in English and French, served on `/`; no screen calls the API yet |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Planned** |
@@ -92,7 +92,10 @@ another service's schema. Only `connector` talks to third parties and decrypts t
     a reaction and calls `Execute` on `connector` with the key `run_id:node_id`, outside any transaction.
     One transaction then stores the step and queues the next one, or finishes the run. A missing value or
     a permanent error fails the step and the run; a transient error is retried, and fails them on the
-    last attempt. Condition nodes are not run yet: a run that reaches one fails.
+    last attempt.
+15. `engine worker` decides a condition: it looks its one reference up, compares the value with the
+    literal (`equals`, `contains`, `gt`, `lt` on finite numbers, `exists`) and follows the `true` or `false`
+    edge. An empty branch ends the run `succeeded`; a missing value or a text compared as a number fails it.
 
 ### 4.1 Checks on a workflow graph
 
@@ -228,9 +231,10 @@ export is off unless it is configured ([ADR 0013](../adr/0013-observabilite-otel
 - **Graph storage**: the schema stores each graph as `jsonb` in an immutable version. ADR 0003 still
   proposes `nodes` and `edges` tables, and contract § 9 allows `jsonb` only for node configuration
   and step outputs: both texts must be aligned, or the schema changed.
-- **Empty condition branch**: allowed by the checks on save, both branches included; ADR 0003, which
-  proposes it, is still to be accepted.
-- **`gt` and `lt` on a value that is not a number** (ADR 0003): nothing checks them on save.
+- **Empty condition branch**: allowed by the checks on save, both branches included, and the engine ends
+  such a run `succeeded`; ADR 0003, which proposes it, is still to be accepted.
+- **`gt` and `lt` on a value that is not a number** (ADR 0003): nothing checks them on save; at run time
+  the step fails with `condition.not_a_number`.
 - **Missing value at run time**: fail the step, or substitute an empty string (ADR 0003).
 - **End state of a review that gets no answer** (ADR 0003).
 - **Key management for the final product**: the key comes from the environment for the MVP; a
