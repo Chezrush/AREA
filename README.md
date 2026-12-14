@@ -56,7 +56,7 @@ docker compose --profile observability up --build
 | --- | --- |
 | Serveur d'application (API) | http://localhost:8080/api |
 | Client web | http://localhost:8080 |
-| APK Android installable | _à venir_ |
+| APK Android installable | `make apk` (with the stack running), then http://localhost:8080/download/area.apk |
 | Tableau de bord Traefik | http://localhost:8081 |
 | Mailpit (development mail) | http://localhost:8025 |
 | Grafana (profil `observability`, admin / admin) | http://localhost:3000 |
