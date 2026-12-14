@@ -4,5 +4,7 @@ declare const styles: {
   readonly text: string;
   readonly name: string;
   readonly trigger: string;
+  readonly controls: string;
+  readonly history: string;
 };
 export default styles;

@@ -25,3 +25,16 @@
 .trigger {
   margin: var(--space-1) 0 0;
 }
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-6);
+}
+
+.history {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+}

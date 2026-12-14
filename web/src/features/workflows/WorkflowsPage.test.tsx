@@ -37,6 +37,10 @@ describe('WorkflowsPage', () => {
     expect(first?.getByText('Weather · It starts to rain')).toBeInTheDocument();
     expect(first?.getByText('Enabled')).toBeInTheDocument();
     expect(second?.getByText('Disabled')).toBeInTheDocument();
+    expect(first?.getByRole('link', { name: 'History: Rainy days' })).toHaveAttribute(
+      'href',
+      '/workflows/w1/runs',
+    );
 
     await act(() => i18n.changeLanguage('fr'));
     expect(screen.getByRole('switch', { name: 'Activer Rainy days' })).toBeInTheDocument();

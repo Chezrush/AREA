@@ -18,10 +18,30 @@
     "toggle": { "label": "Enable {{name}}" },
     "empty": { "default": "You have no workflows yet. Create the first one." },
     "loading": { "default": "Loading your workflows…" },
-    "more": { "default": "Show more", "pending": "Loading…" },
+    "history": { "label": "History: {{name}}" },
     "toggleFailed": { "default": "{{name}} could not be changed. {{reason}}" },
     "saved": { "default": "The workflow \"{{name}}\" is saved and enabled." }
   },
+  "runs": {
+    "title": { "default": "History", "named": "History: {{name}}" },
+    "back": { "default": "Back to my workflows" },
+    "intro": { "default": "The latest run comes first. This page updates by itself." },
+    "empty": { "default": "This workflow has not run yet. This page updates by itself." },
+    "loading": { "default": "Loading the history…" },
+    "status": {
+      "queued": "Waiting to start",
+      "running": "Running",
+      "retrying": "Retrying after an error",
+      "suspended": "Waiting for a review",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "rejected": "Rejected by a reviewer",
+      "expired": "Expired without a review"
+    },
+    "step": { "trigger": "Trigger", "condition": "Condition", "reaction": "Reaction" },
+    "attempts": { "default": "{{number}} attempts" }
+  },
+  "list": { "more": { "default": "Show more", "pending": "Loading…" } },
   "services": {
     "title": { "default": "Services" },
     "intro": { "default": "What AREA can watch and do for you, service by service." },
@@ -150,22 +170,32 @@
       "unauthenticated": "Your session has ended. Log in again."
     },
     "connection": {
+      "not_found": "This service is not connected. Connect it on the Services page.",
+      "needs_reauth": "The service does not accept the access any more. Connect it again on the Services page.",
       "consent_refused": "You refused the access, so the service is not connected. Connect it again to change your mind.",
       "invalid_state": "This authorization has expired or was already used. Connect the service again.",
       "exchange_failed": "The service did not give access. Try to connect it again."
     },
     "provider": {
+      "rejected": "The service refused the request. Check the values of this step and what your account may do there.",
+      "rate_limited": "The service received too many requests. Wait before the next run.",
       "unavailable": "This service cannot be reached right now. Try again later."
+    },
+    "run": { "not_found": "This run cannot be shown any more." },
+    "engine": {
+      "unavailable": "AREA could not run this step. Try again later."
     },
     "catalogue": {
       "unsupported_version": "This page does not support the version of the catalogue sent by the server. Reload it. If the problem stays, AREA must be updated."
     },
     "workflow": {
+      "not_found": "This workflow does not exist, or not any more.",
       "unknown_component": "This service or this action does not exist any more. Choose another one.",
       "invalid_param": "This value is not valid for this field. Correct it.",
       "invalid_reference": "This data does not exist, or comes from a step that does not run before this one. Choose or write another one."
     },
     "template": {
+      "missing_value": "A piece of data used by this step was empty.",
       "syntax": "A piece of data is not written correctly. Use this form: {{example}}."
     },
     "idempotency": {
