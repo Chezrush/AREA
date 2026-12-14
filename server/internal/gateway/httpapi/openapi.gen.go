@@ -744,6 +744,9 @@ type TooManyRequests = Problem
 // Unauthorized RFC 9457 Problem Details.
 type Unauthorized = Problem
 
+// Unavailable RFC 9457 Problem Details.
+type Unavailable = Problem
+
 // ValidationFailed RFC 9457 Problem Details.
 type ValidationFailed = Problem
 
@@ -1746,6 +1749,15 @@ type UnauthorizedApplicationProblemPlusJSONResponse struct {
 	Body Problem
 
 	Headers UnauthorizedResponseHeaders
+}
+
+type UnavailableResponseHeaders struct {
+	XRequestID *string
+}
+type UnavailableApplicationProblemPlusJSONResponse struct {
+	Body Problem
+
+	Headers UnavailableResponseHeaders
 }
 
 type ValidationFailedResponseHeaders struct {
@@ -2851,6 +2863,31 @@ func (response StartConnection422ApplicationProblemPlusJSONResponse) VisitStartC
 		}
 	}
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartConnection503ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response StartConnection503ApplicationProblemPlusJSONResponse) VisitStartConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }

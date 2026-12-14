@@ -280,6 +280,7 @@ paths:
         The client sends the browser to `authorizationUrl`. The provider then calls
         `/v1/oauth/callback`. A user has at most one connection per service: authorizing again
         replaces it. Field code: `connection.unknown_service`.
+        `503 provider.unavailable` when the server is not registered at the service.
       requestBody:
         required: true
         content:
@@ -306,6 +307,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
         default: { $ref: "#/components/responses/Error" }
 
   /v1/connections/{connectionId}:
@@ -645,6 +647,13 @@ components:
         Retry-After:
           description: Seconds to wait before the next attempt.
           schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    Unavailable:
+      description: A service that the request needs cannot answer.
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }

@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
-	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/getkin/kin-openapi/routers/gorillamux"
 
@@ -22,9 +21,10 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
 )
 
-// Test de conformité : chaque réponse réelle de la gateway est validée contre api/openapi.yaml
-// (statut, en-têtes, Content-Type, schéma du corps). Le test échoue si l'implémentation et la
-// description divergent.
+// Conformance test: each real response of the gateway is validated against api/openapi.yaml
+// (status, headers, Content-Type, body schema), and the test fails when the implementation and the
+// description diverge. The checks and one case per response of the contract are in
+// conformance_test.go.
 
 type fakeChecker struct{ report health.Report }
 
@@ -87,7 +87,10 @@ func serveRequest(t *testing.T, router routers.Router, server *httpapi.Server, r
 	}
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
-	res := response{status: rec.Code, header: rec.Header(), body: rec.Body.Bytes()}
+	// Result holds the headers as they were sent, not those set after the status.
+	sent := rec.Result()
+	defer func() { _ = sent.Body.Close() }()
+	res := response{status: sent.StatusCode, header: sent.Header, body: rec.Body.Bytes()}
 
 	if res.header.Get(requestid.Header) == "" {
 		t.Errorf("%s %s : en-tête %s absent", method, path, requestid.Header)
@@ -97,15 +100,8 @@ func serveRequest(t *testing.T, router routers.Router, server *httpapi.Server, r
 	if err != nil {
 		return res // route hors contrat (404, /docs...) : vérifiée par le test qui l'appelle
 	}
-	input := &openapi3filter.ResponseValidationInput{
-		RequestValidationInput: &openapi3filter.RequestValidationInput{Request: req, PathParams: params, Route: route},
-		Status:                 res.status,
-		Header:                 res.header,
-		Options:                &openapi3filter.Options{IncludeResponseStatus: true},
-	}
-	input.SetBodyBytes(res.body)
-	if err := openapi3filter.ValidateResponse(t.Context(), input); err != nil {
-		t.Errorf("%s %s : réponse non conforme au contrat : %v", method, path, err)
+	for _, divergence := range divergences(t.Context(), req, route, params, res) {
+		t.Errorf("%s %s: the response diverges from the contract: %s", method, path, divergence)
 	}
 	return res
 }
