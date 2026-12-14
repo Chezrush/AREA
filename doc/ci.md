@@ -20,6 +20,7 @@ when they do not apply. A push to `main` counts every area as changed.
 | `Images Docker et Compose (<service>)` | server or deployment | Validates `compose.yaml` with every profile and `compose.prod.yaml`, tests `deploy.sh`, builds each service image and scans it |
 | `TypeScript (<package>)` | that package | Generated code up to date, Biome, `tsc`, tests, build |
 | `Vulnerabilities (pnpm audit)` | a TypeScript package | `pnpm audit`, fails from the `high` severity |
+| `Web pages (axe, EN and FR)` | web | Opens the main pages of the production build in Chromium, with a simulated API, in English then in French; fails on a `serious` or `critical` axe violation |
 | `Web Docker image` | web, once `web/Dockerfile` exists | Builds the web image and scans it |
 | `Secret scan (gitleaks)` | always | Scans the history of the branch and its content |
 | `CI gate` | always | Fails if any job above failed or was cancelled |
@@ -142,4 +143,4 @@ Not pinned that far: `make proto` and `make sqlc` pull their images by tag (`ser
   section 6 but `server/.golangci.yml` does not enable.
 - The check of environment variables against the `.env.example` files (section 15).
 - Coverage threshold of the critical packages and the end-to-end Compose test (section 13).
-- Playwright and axe tests of the web client (section 11), and the Android APK build.
+- The main journey of the web client against the real server (#37), and the Android APK build.

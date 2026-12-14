@@ -57,6 +57,7 @@
     {
       "includes": [
         "web/vite.config.ts",
+        "web/playwright.config.ts",
         "web/src/**/*.module.d.css.ts"
       ],
       "linter": {
