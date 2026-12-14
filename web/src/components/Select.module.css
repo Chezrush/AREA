@@ -1,25 +1,40 @@
 .select {
   display: flex;
+}
+
+.inline {
   align-items: center;
   gap: var(--space-2);
+}
+
+.stacked {
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.stacked .label {
+  font-weight: 700;
 }
 
 .trigger {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  justify-content: space-between;
   min-height: var(--target-min);
-  padding: 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--color-text-muted);
   border-radius: var(--radius-sm);
   background: var(--color-background);
   color: var(--color-text);
   font: inherit;
+  text-align: start;
   cursor: pointer;
 }
 
 .popover {
   min-width: var(--trigger-width);
+  overflow: auto;
   border: 1px solid var(--color-text-muted);
   border-radius: var(--radius-sm);
   background: var(--color-background);
@@ -30,6 +45,11 @@
   margin: 0;
   padding: var(--space-1);
   outline: none;
+}
+
+.group {
+  padding: var(--space-2) var(--space-3) 0;
+  font-weight: 700;
 }
 
 .option {
@@ -49,7 +69,7 @@
   background: var(--color-surface);
 }
 
-/* The selected language is marked by a check mark, not by colour alone (WCAG 1.4.1). Screen readers
+/* The selected option is marked by a check mark, not by colour alone (WCAG 1.4.1). Screen readers
    already hear "selected", so the mark has an empty alternative text. */
 .option[data-selected]::after {
   content: "✓" / "";

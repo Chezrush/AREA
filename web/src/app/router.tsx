@@ -5,6 +5,7 @@ import { GuestRoute } from '@/features/auth/GuestRoute';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { RequireAuth } from '@/features/auth/RequireAuth';
+import { BuilderPage } from '@/features/builder/BuilderPage';
 import { HomePage } from '@/features/home/HomePage';
 import { NotFoundPage } from '@/features/not-found/NotFoundPage';
 import { ServicesPage } from '@/features/services/ServicesPage';
@@ -19,6 +20,7 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           { path: 'services', element: <ServicesPage /> },
+          { path: 'workflows/new', element: <BuilderPage /> },
         ],
       },
       {

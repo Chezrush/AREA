@@ -40,6 +40,35 @@
     },
     "empty": { "default": "Aucun service n'est disponible pour le moment." }
   },
+  "builder": {
+    "title": { "default": "Nouveau workflow" },
+    "intro": {
+      "default": "Choisissez ce qui déclenche le workflow, puis ce qu'il fait, étape par étape."
+    },
+    "trigger": {
+      "default": "Déclencheur",
+      "label": "Quand ceci arrive",
+      "placeholder": "Choisir une action"
+    },
+    "reaction": {
+      "default": "Réaction {{position}}",
+      "label": "Faire ceci",
+      "placeholder": "Choisir une réaction"
+    },
+    "add": {
+      "default": "Ajouter une réaction",
+      "first": "Ajouter une réaction après le déclencheur",
+      "after": "Ajouter une réaction après la réaction {{position}}"
+    },
+    "up": { "default": "Monter", "label": "Monter : réaction {{position}}" },
+    "down": { "default": "Descendre", "label": "Descendre : réaction {{position}}" },
+    "remove": { "default": "Retirer", "label": "Retirer : réaction {{position}}" },
+    "announce": {
+      "added": "Réaction ajoutée en position {{position}}.",
+      "moved": "Réaction déplacée en position {{position}}.",
+      "removed": "Réaction {{position}} retirée."
+    }
+  },
   "notFound": {
     "title": { "default": "Page introuvable" },
     "message": { "default": "Cette adresse ne correspond à aucune page." },
