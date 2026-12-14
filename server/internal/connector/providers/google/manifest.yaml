@@ -1,0 +1,42 @@
+# Gmail and Google Calendar APIs (doc/providers/google.md).
+id: google
+manifest_version: 1
+name: { en: Google, fr: Google }
+description: { en: "Follow your Gmail inbox and fill your calendar", fr: "Suivre votre boîte Gmail et remplir votre agenda" }
+auth:
+  type: oauth2
+  authorize_url: https://accounts.google.com/o/oauth2/v2/auth
+  token_url: https://oauth2.googleapis.com/token
+  pkce: true
+  # Headers of the emails only, never their content; events of the calendars
+  # that the user owns only.
+  scopes: [https://www.googleapis.com/auth/gmail.metadata, https://www.googleapis.com/auth/calendar.events.owned]
+  # Google gives a refresh token for offline access, and again at a new
+  # authorization only when consent is asked again.
+  authorize_params: { access_type: offline, prompt: consent }
+  client_auth: body
+  client_id_env: GOOGLE_CLIENT_ID
+  client_secret_env: GOOGLE_CLIENT_SECRET
+actions:
+  - id: new_email
+    description: { en: "I receive a new email", fr: "Je reçois un nouvel email" }
+    detection: poll
+    interval: { default: 60s, min: 30s }
+    params: { type: object, properties: {} }
+    outputs: { message_id: string, from: string, subject: string, received_at: datetime }
+reactions:
+  - id: create_event
+    description: { en: "Create an event in my calendar", fr: "Créer un événement dans mon agenda" }
+    side_effect: true
+    # The id of the event comes from the idempotency key: Google refuses a
+    # second event of the same id.
+    idempotency: native
+    params:
+      type: object
+      required: [title, start]
+      properties:
+        title: { type: string, label: { en: Title, fr: Titre }, minLength: 1, maxLength: 1024 }
+        start: { type: string, format: date-time, label: { en: "Start (2026-12-31T09:00:00+01:00)", fr: "Début (2026-12-31T09:00:00+01:00)" } }
+        duration_minutes: { type: integer, label: { en: "Duration in minutes (30 if empty)", fr: "Durée en minutes (30 si vide)" }, minimum: 1, maximum: 1440 }
+        description: { type: string, label: { en: Description, fr: Description }, maxLength: 8000 }
+    outputs: { event_id: string, url: string }
