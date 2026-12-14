@@ -20,6 +20,8 @@ type fakeProviders struct {
 	mu       sync.Mutex
 	issues   []map[string]any // newest first
 	requests []string
+	// discordDown answers 503 to every message, recorded as "REFUSED POST ...".
+	discordDown bool
 }
 
 func newFakeProviders(t *testing.T) *fakeProviders {
@@ -70,6 +72,9 @@ func (f *fakeProviders) serve(w http.ResponseWriter, r *http.Request) {
 		})
 	case path == "/api/v10/users/@me":
 		answer(http.StatusOK, map[string]any{"id": "77", "username": "ada"})
+	case path == "/api/webhooks/123/webhook-token" && r.Method == http.MethodPost && f.discordDown:
+		f.requests[len(f.requests)-1] = "REFUSED " + f.requests[len(f.requests)-1]
+		answer(http.StatusServiceUnavailable, map[string]any{"message": "Service Unavailable"})
 	case path == "/api/webhooks/123/webhook-token" && r.Method == http.MethodPost:
 		answer(http.StatusOK, map[string]any{"id": "900", "channel_id": "800"})
 	default:
@@ -92,6 +97,13 @@ func (f *fakeProviders) client(t *testing.T) *http.Client {
 		Transport:     redirected{to: target, next: server.Client().Transport},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
+}
+
+// setDiscordDown makes Discord refuse the messages, or accept them again.
+func (f *fakeProviders) setDiscordDown(down bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.discordDown = down
 }
 
 // received returns the requests that start with prefix.

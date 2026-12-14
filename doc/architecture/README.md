@@ -172,10 +172,10 @@ Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `exp
 | Failure | Behaviour | Status |
 |---|---|---|
 | An internal service is down | `/health` answers `503` and the gateway stays reachable | **Built** |
-| A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available | **Built** (`engine` poll and step jobs) |
+| A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
 | A transient step error | Bounded retries with growing delays; a side effect is retried only if it is idempotent or carries the key `run_id:node_id` | **Built** (`engine` step job; the key is sent on every attempt) |
 | Retries exhausted | The step and the run are `failed` with the cause and every attempt in their history; replaying them is **Planned** | **Built** in part |
-| A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent | **Built** (`engine` poll and step jobs) |
+| A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
 | The same event received twice | Rejected by a unique constraint | **Built** (`engine` event ingestion) |
 | A referenced value is missing | The step and the run fail with `template.missing_value` and no later reaction runs | **Built** as ADR 0003 proposes; the choice is still open, see § 10 |
 
