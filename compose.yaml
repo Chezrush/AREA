@@ -119,6 +119,8 @@ services:
         condition: service_started
       connector:
         condition: service_started
+      workflow:
+        condition: service_started
 
   identity:
     <<: *go-service

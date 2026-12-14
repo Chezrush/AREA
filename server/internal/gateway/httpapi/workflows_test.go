@@ -1,0 +1,301 @@
+package httpapi_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/testing/protocmp"
+	"google.golang.org/protobuf/types/known/structpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/google/go-cmp/cmp"
+
+	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
+	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+)
+
+const workflowID = "0198c0de-0000-7000-8000-00000000000a"
+
+// fakeWorkflows records the last request and the user that came with it.
+type fakeWorkflows struct {
+	request proto.Message
+	user    string
+	err     error
+	// graph is that of the workflow answered; nil answers storedGraph.
+	graph *workflowv1.Graph
+}
+
+func (f *fakeWorkflows) record(ctx context.Context, in proto.Message) error {
+	f.request, f.user = in, userOf(ctx)
+	return f.err
+}
+
+func (f *fakeWorkflows) workflow() *workflowv1.Workflow {
+	graph := f.graph
+	if graph == nil {
+		graph = storedGraph()
+	}
+	at := timestamppb.New(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
+	return &workflowv1.Workflow{Id: workflowID, Name: "a", Enabled: true, Version: 2, Graph: graph, CreatedAt: at, UpdatedAt: at}
+}
+
+func (f *fakeWorkflows) Create(ctx context.Context, in *workflowv1.CreateRequest, _ ...grpc.CallOption) (*workflowv1.CreateResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.CreateResponse{Workflow: f.workflow()}, nil
+}
+
+func (f *fakeWorkflows) Update(ctx context.Context, in *workflowv1.UpdateRequest, _ ...grpc.CallOption) (*workflowv1.UpdateResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.UpdateResponse{Workflow: f.workflow()}, nil
+}
+
+func (f *fakeWorkflows) Get(ctx context.Context, in *workflowv1.GetRequest, _ ...grpc.CallOption) (*workflowv1.GetResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.GetResponse{Workflow: f.workflow()}, nil
+}
+
+func (f *fakeWorkflows) List(ctx context.Context, in *workflowv1.ListRequest, _ ...grpc.CallOption) (*workflowv1.ListResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.ListResponse{Workflows: []*workflowv1.Workflow{f.workflow()}, NextCursor: "next"}, nil
+}
+
+func (f *fakeWorkflows) SetEnabled(ctx context.Context, in *workflowv1.SetEnabledRequest, _ ...grpc.CallOption) (*workflowv1.SetEnabledResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.SetEnabledResponse{Workflow: f.workflow()}, nil
+}
+
+func (f *fakeWorkflows) Delete(ctx context.Context, in *workflowv1.DeleteRequest, _ ...grpc.CallOption) (*workflowv1.DeleteResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.DeleteResponse{}, nil
+}
+
+// storedGraph has every kind of node, branch and value. graphJSON is the same
+// graph in the HTTP API.
+func storedGraph() *workflowv1.Graph {
+	params, err := structpb.NewStruct(map[string]any{"title": "{{ trigger.title }}", "count": 2, "silent": false})
+	if err != nil {
+		panic(err)
+	}
+	empty := ""
+	return &workflowv1.Graph{
+		Nodes: []*workflowv1.Node{
+			{Id: "trigger", Kind: workflowv1.NodeKind_NODE_KIND_TRIGGER, ProviderId: "github", ComponentId: "new_issue", Params: &structpb.Struct{}},
+			{Id: "c", Kind: workflowv1.NodeKind_NODE_KIND_CONDITION, Condition: &workflowv1.Condition{
+				Value: "{{ trigger.title }}", Operator: workflowv1.Operator_OPERATOR_EQUALS, CompareTo: &empty,
+			}},
+			{Id: "d", Kind: workflowv1.NodeKind_NODE_KIND_CONDITION, Condition: &workflowv1.Condition{
+				Value: "{{ trigger.title }}", Operator: workflowv1.Operator_OPERATOR_EXISTS,
+			}},
+			{Id: "2", Kind: workflowv1.NodeKind_NODE_KIND_REACTION, ProviderId: "discord", ComponentId: "send", Params: params},
+		},
+		Edges: []*workflowv1.Edge{
+			{From: "trigger", To: "c", Branch: workflowv1.Branch_BRANCH_NEXT},
+			{From: "c", To: "d", Branch: workflowv1.Branch_BRANCH_TRUE},
+			{From: "c", To: "2", Branch: workflowv1.Branch_BRANCH_FALSE},
+		},
+	}
+}
+
+const graphJSON = `{"nodes":[
+	{"id":"trigger","kind":"trigger","serviceId":"github","componentId":"new_issue","params":{}},
+	{"id":"c","kind":"condition","condition":{"value":"{{ trigger.title }}","operator":"equals","compareTo":""}},
+	{"id":"d","kind":"condition","condition":{"value":"{{ trigger.title }}","operator":"exists"}},
+	{"id":"2","kind":"reaction","serviceId":"discord","componentId":"send","params":{"title":"{{ trigger.title }}","count":2,"silent":false}}
+],"edges":[
+	{"from":"trigger","to":"c","branch":"next"},
+	{"from":"c","to":"d","branch":"true"},
+	{"from":"c","to":"2","branch":"false"}
+]}`
+
+// workflowsCall sends a request with a live session.
+func workflowsCall(t *testing.T, workflows *fakeWorkflows, method, path, body string, headers ...string) response {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("Authorization", "Bearer live")
+	for i := 0; i+1 < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	identity := &fakeIdentity{live: map[string]bool{"live": true}}
+	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{}, time.Second, workflows, time.Second, oauthSettings)
+	return serveRequest(t, loadContract(t), server, req)
+}
+
+func wantRequest(t *testing.T, workflows *fakeWorkflows, want proto.Message) {
+	t.Helper()
+	if diff := cmp.Diff(want, workflows.request, protocmp.Transform()); diff != "" {
+		t.Errorf("request to workflow (-want +got):\n%s", diff)
+	}
+	if workflows.user != userOfLiveSession {
+		t.Errorf("user = %q, want that of the session", workflows.user)
+	}
+}
+
+// wantGraph checks that the graph of an HTTP workflow is graphJSON.
+func wantGraph(t *testing.T, body []byte) {
+	t.Helper()
+	var got struct {
+		ID    string `json:"id"`
+		Graph any    `json:"graph"`
+	}
+	var want any
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(graphJSON), &want); err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff(want, got.Graph); diff != "" || got.ID != workflowID {
+		t.Errorf("workflow %q, graph (-want +got):\n%s", got.ID, diff)
+	}
+}
+
+func TestCreateWorkflow(t *testing.T) {
+	workflows := &fakeWorkflows{}
+	res := workflowsCall(t, workflows, http.MethodPost, "/v1/workflows", `{"name":"a","graph":`+graphJSON+`}`, "Idempotency-Key", "key-1")
+	if res.status != http.StatusCreated || res.header.Get("Location") != "workflows/"+workflowID {
+		t.Fatalf("status %d, Location %q: %s", res.status, res.header.Get("Location"), res.body)
+	}
+	wantRequest(t, workflows, &workflowv1.CreateRequest{Name: "a", Graph: storedGraph(), IdempotencyKey: "key-1"})
+	wantGraph(t, res.body)
+}
+
+func TestReadAndChangeAWorkflow(t *testing.T) {
+	const path = "/v1/workflows/" + workflowID
+	for _, tc := range []struct {
+		method, body string
+		want         proto.Message
+	}{
+		{http.MethodGet, "", &workflowv1.GetRequest{WorkflowId: workflowID}},
+		{http.MethodPut, `{"name":"b","graph":` + graphJSON + `}`, &workflowv1.UpdateRequest{WorkflowId: workflowID, Name: "b", Graph: storedGraph()}},
+		{http.MethodPatch, `{"enabled":false}`, &workflowv1.SetEnabledRequest{WorkflowId: workflowID}},
+	} {
+		t.Run(tc.method, func(t *testing.T) {
+			workflows := &fakeWorkflows{}
+			res := workflowsCall(t, workflows, tc.method, path, tc.body)
+			if res.status != http.StatusOK {
+				t.Fatalf("status %d: %s", res.status, res.body)
+			}
+			wantRequest(t, workflows, tc.want)
+			wantGraph(t, res.body)
+		})
+	}
+
+	workflows := &fakeWorkflows{}
+	if res := workflowsCall(t, workflows, http.MethodDelete, path, ""); res.status != http.StatusNoContent {
+		t.Fatalf("status %d: %s", res.status, res.body)
+	}
+	wantRequest(t, workflows, &workflowv1.DeleteRequest{WorkflowId: workflowID})
+}
+
+func TestListWorkflows(t *testing.T) {
+	workflows := &fakeWorkflows{}
+	res := workflowsCall(t, workflows, http.MethodGet, "/v1/workflows?limit=2&cursor=c", "")
+	var page httpapi.WorkflowPage
+	if err := json.Unmarshal(res.body, &page); err != nil || res.status != http.StatusOK {
+		t.Fatalf("status %d: %s", res.status, res.body)
+	}
+	if len(page.Items) != 1 || page.NextCursor == nil || *page.NextCursor != "next" {
+		t.Errorf("page = %s", res.body)
+	}
+	wantRequest(t, workflows, &workflowv1.ListRequest{Limit: 2, Cursor: "c"})
+}
+
+// Another user's workflow, or none, is not found on every route that names one.
+func TestUnknownWorkflowIsNotFound(t *testing.T) {
+	notFound := apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowNotFound, "No such workflow."))
+	for method, body := range map[string]string{
+		http.MethodGet: "", http.MethodDelete: "", http.MethodPatch: `{"enabled":true}`,
+		http.MethodPut: `{"name":"a","graph":` + graphJSON + `}`,
+	} {
+		res := workflowsCall(t, &fakeWorkflows{err: notFound}, method, "/v1/workflows/"+workflowID, body)
+		assertProblem(t, res, http.StatusNotFound, "workflow.not_found")
+	}
+}
+
+// refusedGraph is the error of workflow for a second condition.
+func refusedGraph(t *testing.T) error {
+	t.Helper()
+	violations := []*workflowv1.Violation{
+		{Field: "/graph/nodes/2", Code: "workflow.second_condition", Message: "A workflow has at most one condition.", NodeId: "d"},
+		{Field: "/name", Code: "validation.invalid", Message: "The name holds a null character."},
+	}
+	st := status.Convert(apperr.ToGRPC("area.workflow", apperr.Invalid(
+		apperr.Field{Pointer: "/graph/nodes/2", Code: apperr.WorkflowSecondCondition},
+		apperr.Field{Pointer: "/name", Code: apperr.ValidationInvalid},
+	)))
+	st, err := st.WithDetails(&workflowv1.GraphViolations{Violations: violations})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return st.Err()
+}
+
+func TestRefusedGraphNamesItsNode(t *testing.T) {
+	body := `{"name":"a","graph":` + graphJSON + `}`
+	for method, path := range map[string]string{http.MethodPost: "/v1/workflows", http.MethodPut: "/v1/workflows/" + workflowID} {
+		res := workflowsCall(t, &fakeWorkflows{err: refusedGraph(t)}, method, path, body)
+		assertProblem(t, res, http.StatusUnprocessableEntity, "request.validation_failed")
+		var problem struct {
+			Errors []map[string]string `json:"errors"`
+		}
+		if err := json.Unmarshal(res.body, &problem); err != nil {
+			t.Fatal(err)
+		}
+		want := []map[string]string{
+			{"field": "/graph/nodes/2", "code": "workflow.second_condition", "message": "A workflow has at most one condition.", "nodeId": "d"},
+			{"field": "/name", "code": "validation.invalid", "message": "The name holds a null character."},
+		}
+		if diff := cmp.Diff(want, problem.Errors); diff != "" {
+			t.Errorf("%s errors (-want +got):\n%s", method, diff)
+		}
+	}
+}
+
+func TestWorkflowUnavailable(t *testing.T) {
+	workflows := &fakeWorkflows{err: status.Error(codes.Unavailable, "down")}
+	res := workflowsCall(t, workflows, http.MethodPatch, "/v1/workflows/"+workflowID, `{"enabled":true}`)
+	assertProblem(t, res, http.StatusServiceUnavailable, "server.unavailable")
+}
+
+// A null character reaches workflow, which names the field; invalid UTF-8 is
+// replaced by the JSON decoder and never breaks the call.
+func TestOddStringsReachWorkflow(t *testing.T) {
+	workflows := &fakeWorkflows{}
+	res := workflowsCall(t, workflows, http.MethodPost, "/v1/workflows", "{\"name\":\"a\\u0000\xff\",\"graph\":"+graphJSON+"}")
+	if res.status != http.StatusCreated {
+		t.Fatalf("status %d: %s", res.status, res.body)
+	}
+	if got := workflows.request.(*workflowv1.CreateRequest).GetName(); got != "a\x00�" {
+		t.Errorf("name = %q", got)
+	}
+}
+
+func TestIdempotencyKeyThatIsNotUTF8IsRefusedOnCreation(t *testing.T) {
+	res := workflowsCall(t, &fakeWorkflows{}, http.MethodPost, "/v1/workflows", `{"name":"a","graph":`+graphJSON+`}`, "Idempotency-Key", "\xff")
+	assertProblem(t, res, http.StatusBadRequest, "request.invalid")
+}
