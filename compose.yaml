@@ -76,6 +76,9 @@ services:
       context: .
       dockerfile: web/Dockerfile
     restart: unless-stopped
+    volumes:
+      # The APK built by mobile-builder (make apk), served on /download/area.apk.
+      - apk:/usr/share/nginx/html/download:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
       interval: 10s
@@ -257,6 +260,17 @@ services:
       engine-migrate:
         condition: service_completed_successfully
 
+  # Builds the Android APK and copies it to the apk volume, which web serves. Long (Android SDK and
+  # Gradle), so it only runs on demand: `make apk`.
+  mobile-builder:
+    profiles: [apk]
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: mobile/Dockerfile
+    volumes:
+      - apk:/out
+
   postgres:
     image: postgres:18-alpine
     restart: unless-stopped
@@ -374,6 +388,7 @@ services:
       retries: 5
 
 volumes:
+  apk:
   postgres-data:
   redis-data:
   lgtm-data:

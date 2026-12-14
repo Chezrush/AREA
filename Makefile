@@ -5,6 +5,7 @@
 #   make check   lint, tests, vulnerabilities and generated-code check
 #   make test    tests only
 #   make gen     regenerate the code from the contracts
+#   make apk     build the Android APK, then served by web on /download/area.apk
 
 JS_PACKAGES := $(wildcard web/package.json mobile/package.json packages/*/package.json)
 
@@ -31,6 +32,11 @@ ifneq ($(JS_PACKAGES),)
 	pnpm -r --if-present run gen
 endif
 
-migrate migration apk:
-	@echo "make $@ is not available yet: it comes with the first database migrations and the mobile client." >&2
+apk:
+	docker compose --profile apk build mobile-builder
+	docker compose --profile apk run --rm mobile-builder
+	@echo "APK ready: http://localhost:8080/download/area.apk (served by the web container)"
+
+migrate migration:
+	@echo "make $@ is not available yet: it comes with the first database migrations." >&2
 	@exit 1
