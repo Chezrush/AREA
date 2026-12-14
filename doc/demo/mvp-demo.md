@@ -33,7 +33,8 @@ Use <http://127.0.0.1:8080> throughout, not `localhost`: the session cookie belo
 ## Create the workflow
 
 Open `/workflows/new` and fill in the steps below, with your own repository in place of
-`OWNER/REPOSITORY`. Remove "Reaction 1" first: every reaction of this workflow is in a branch.
+`OWNER/REPOSITORY`. Remove "Reaction 1" first: every reaction of this workflow is in a branch. Under a
+text field, "Insert data" writes the `{{ … }}` references for you.
 
 | Step | What to choose | Fields |
 | --- | --- | --- |

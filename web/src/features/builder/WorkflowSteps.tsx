@@ -32,6 +32,7 @@ export function WorkflowSteps({ services, draft, errorOf, onChange }: WorkflowSt
             <StepForm
               kind="actions"
               services={services}
+              draft={draft}
               step={trigger}
               errorOf={errorOf}
               label={t('builder.trigger.label')}

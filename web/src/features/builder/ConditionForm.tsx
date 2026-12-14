@@ -2,10 +2,9 @@ import type { Schema } from '@area/api-client';
 import { useTranslation } from 'react-i18next';
 import { Select } from '@/components/Select';
 import { TextField } from '@/components/TextField';
-import { outputsOf } from '@/features/builder/catalogue';
-import { type Condition, type Draft, stepsBefore, updateCondition } from '@/features/builder/draft';
+import { type Condition, type Draft, updateCondition } from '@/features/builder/draft';
+import { outputGroups } from '@/features/builder/outputGroups';
 import type { ErrorOf } from '@/features/builder/saveErrors';
-import { reactionName } from '@/features/builder/stepName';
 
 const OPERATORS = ['equals', 'contains', 'gt', 'lt', 'exists'] as const;
 
@@ -26,16 +25,7 @@ export function ConditionForm({
   onChange,
 }: ConditionFormProps) {
   const { t } = useTranslation();
-  const groups = stepsBefore(draft, condition.id)
-    .map((step, index) => ({
-      id: step.id,
-      name: index === 0 ? t('builder.trigger.default') : reactionName(t, 'main', index - 1),
-      options: outputsOf(services, step).map(({ key, reference }) => ({
-        id: reference,
-        name: key,
-      })),
-    }))
-    .filter(({ options }) => options.length > 0);
+  const groups = outputGroups(t, services, draft, condition.id);
   // The step that published the value may have changed since the user picked it.
   const isOffered = groups.some(({ options }) => options.some(({ id }) => id === condition.value));
 

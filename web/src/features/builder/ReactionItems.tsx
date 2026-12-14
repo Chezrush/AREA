@@ -82,6 +82,7 @@ export function ReactionItems({
           <StepForm
             kind="reactions"
             services={services}
+            draft={draft}
             step={reaction}
             errorOf={errorOf}
             label={t('builder.reaction.label')}

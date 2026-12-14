@@ -115,6 +115,7 @@
     },
     "branch": { "yes": "Si oui", "no": "Si non" },
     "param": { "optional": "{{label}} (facultatif)", "placeholder": "Choisir une valeur" },
+    "reference": { "default": "Insérer une donnée", "label": "Insérer une donnée : {{field}}" },
     "add": {
       "default": "Ajouter une réaction",
       "first": "Ajouter une réaction au début : {{step}}",
