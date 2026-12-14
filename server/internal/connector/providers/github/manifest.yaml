@@ -1,0 +1,43 @@
+# An OAuth App of GitHub (doc/providers/github.md). Its tokens do not expire by
+# default: a revoked one is only found when GitHub refuses it.
+id: github
+manifest_version: 1
+name: { en: GitHub, fr: GitHub }
+description: { en: "Follow the issues of a repository and answer them", fr: "Suivre les issues d'un dépôt et y répondre" }
+auth:
+  type: oauth2
+  authorize_url: https://github.com/login/oauth/authorize
+  token_url: https://github.com/login/oauth/access_token
+  pkce: true
+  # The narrowest scope that allows commenting: public repositories only.
+  scopes: [public_repo]
+  client_auth: body
+  client_id_env: GITHUB_CLIENT_ID
+  client_secret_env: GITHUB_CLIENT_SECRET
+actions:
+  - id: new_issue
+    description: { en: "An issue is opened in a repository", fr: "Une issue est ouverte dans un dépôt" }
+    detection: poll
+    interval: { default: 60s, min: 30s }
+    params:
+      type: object
+      required: [repository]
+      properties:
+        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$' }
+    # issue_number is text so that a reaction can take it from a reference.
+    outputs: { repository: string, issue_number: string, title: string, body: string, author: string, url: string, created_at: datetime }
+reactions:
+  - id: comment_issue
+    description: { en: "Comment on an issue", fr: "Commenter une issue" }
+    side_effect: true
+    # GitHub has no idempotency key for comments: retrying after an answer that
+    # was lost comments twice.
+    idempotency: none
+    params:
+      type: object
+      required: [repository, issue_number, body]
+      properties:
+        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$' }
+        issue_number: { type: string, label: { en: "Issue number", fr: "Numéro de l'issue" }, pattern: '^[1-9][0-9]{0,9}$' }
+        body: { type: string, label: { en: "Comment", fr: "Commentaire" }, minLength: 1, maxLength: 65536 }
+    outputs: { comment_id: string, url: string }
