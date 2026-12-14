@@ -46,6 +46,9 @@ type Tokens struct {
 	Access []byte
 	// Refresh is nil when the provider gave none.
 	Refresh []byte
+	// Secret is what catalog.Module.Secret kept; nil without it. A refresh
+	// leaves it unchanged.
+	Secret []byte
 	// ExpiresAt is zero for a token that does not expire.
 	ExpiresAt time.Time
 }
@@ -54,7 +57,9 @@ type Tokens struct {
 type Stored struct {
 	ConnectionID uuid.UUID
 	Status       Status
-	Tokens       Tokens
+	// AccountID is empty when the provider names no account.
+	AccountID string
+	Tokens    Tokens
 }
 
 // Update is what a refresh changes. The zero value changes nothing.
@@ -117,6 +122,7 @@ type provider struct {
 	pkce       bool
 	params     map[string]string
 	account    func(context.Context, *http.Client, string) (catalog.Account, error)
+	secret     func(func(string) any) (string, error)
 	configured bool
 }
 
@@ -157,6 +163,7 @@ func New(store Store, envelope *crypto.Envelope, client *http.Client, clk clock,
 			pkce:       d.PKCE,
 			params:     d.AuthorizeParams,
 			account:    d.Account,
+			secret:     d.Secret,
 			configured: clientID != "" && clientSecret != "",
 		}
 		if !p.configured {

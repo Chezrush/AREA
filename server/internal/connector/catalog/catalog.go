@@ -45,6 +45,14 @@ type Module struct {
 	// calls the provider with client, which adds no credential by itself. Nil:
 	// the connection names no account.
 	Account func(ctx context.Context, client *http.Client, accessToken string) (Account, error)
+	// Secret reads from the answer of the token endpoint a secret that the
+	// handlers need, such as a webhook URL; extra returns one of its fields.
+	// connector stores it encrypted. Nil: nothing is kept.
+	Secret func(extra func(string) any) (string, error)
+	// Actions holds the handler of each action of the manifest, by action id.
+	Actions map[string]Poll
+	// Reactions holds the handler of each reaction, by reaction id.
+	Reactions map[string]Execute
 }
 
 // Account is a user account at a provider.
@@ -71,6 +79,7 @@ type OAuth struct {
 	ClientIDEnv     string
 	ClientSecretEnv string
 	Account         func(ctx context.Context, client *http.Client, accessToken string) (Account, error)
+	Secret          func(extra func(string) any) (string, error)
 }
 
 // OAuthProviders returns the OAuth declaration of every module whose provider
@@ -95,6 +104,7 @@ func OAuthProviders(modules []Module) (map[string]OAuth, error) {
 			ClientIDEnv:       m.Auth.ClientIDEnv,
 			ClientSecretEnv:   m.Auth.ClientSecretEnv,
 			Account:           module.Account,
+			Secret:            module.Secret,
 		}
 	}
 	return declared, nil

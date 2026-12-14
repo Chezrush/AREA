@@ -75,6 +75,10 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if err != nil {
 		return service.Process{}, err
 	}
+	// A component without handler stops the service now, not at its first run.
+	if _, err := catalog.Registry(providers.All()); err != nil {
+		return service.Process{}, err
+	}
 	client, err := egress.New(egress.Config{Timeout: cfg.ProviderTimeout, MaxResponseBytes: cfg.ProviderMaxResponseBytes})
 	if err != nil {
 		return service.Process{}, err
