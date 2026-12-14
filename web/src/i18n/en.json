@@ -5,6 +5,9 @@
     "nav": { "default": "Main navigation" },
     "language": { "default": "Language" },
     "languageName": { "default": "English" },
+    "skip": { "default": "Skip to content" },
+    "account": { "default": "Account" },
+    "signedInAs": { "default": "Logged in as {{email}}" },
     "logout": { "default": "Log out", "pending": "Logging out…" }
   },
   "session": {

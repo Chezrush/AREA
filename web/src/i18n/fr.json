@@ -5,6 +5,9 @@
     "nav": { "default": "Navigation principale" },
     "language": { "default": "Langue" },
     "languageName": { "default": "Français" },
+    "skip": { "default": "Aller au contenu" },
+    "account": { "default": "Compte" },
+    "signedInAs": { "default": "Connecté en tant que {{email}}" },
     "logout": { "default": "Se déconnecter", "pending": "Déconnexion en cours…" }
   },
   "session": {

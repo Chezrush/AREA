@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
+import { AccountMenu } from '@/components/AccountMenu';
 import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
 import { LanguageSelect } from '@/components/LanguageSelect';
 import styles from '@/components/Layout.module.css';
 import { useLogout } from '@/features/auth/accountActions';
@@ -27,14 +27,21 @@ export function Layout() {
 
   return (
     <>
+      <a href="#main" className={styles.skip}>
+        {t('layout.skip.default')}
+      </a>
       <header className={styles.header}>
-        <nav aria-label={t('layout.nav.default')} className={styles.group}>
-          <Link to="/" className={styles.brand}>
-            {t('layout.brand.default')}
-          </Link>
+        <Link to="/" className={styles.brand}>
+          {t('layout.brand.default')}
+        </Link>
+        <nav aria-label={t('layout.nav.default')} className={styles.nav}>
           {user && (
             <>
-              <NavLink end to="/workflows" className={styles.link ?? ''}>
+              <NavLink
+                to="/workflows"
+                aria-current={pathname === '/workflows' ? 'page' : 'true'}
+                className={styles.link ?? ''}
+              >
                 {t('workflows.title.default')}
               </NavLink>
               <NavLink to="/services" className={styles.link ?? ''}>
@@ -44,32 +51,20 @@ export function Layout() {
           )}
           {user === null && (
             <>
-              <Link to="/login" className={styles.link}>
+              <NavLink to="/login" className={styles.link ?? ''}>
                 {t('login.title.default')}
-              </Link>
-              <Link to="/register" className={styles.link}>
+              </NavLink>
+              <NavLink to="/register" className={styles.link ?? ''}>
                 {t('register.title.default')}
-              </Link>
+              </NavLink>
             </>
           )}
         </nav>
-        <div className={styles.group}>
-          {user && (
-            <>
-              <span className={styles.email}>{user.email}</span>
-              <Button
-                isPending={logout.isPending}
-                pendingLabel={t('layout.logout.pending')}
-                onPress={() => logout.mutate()}
-              >
-                {t('layout.logout.default')}
-              </Button>
-            </>
-          )}
-          <LanguageSelect />
+        <div className={styles.account}>
+          {user ? <AccountMenu email={user.email} logout={logout} /> : <LanguageSelect />}
         </div>
       </header>
-      <main ref={mainRef} className={styles.main}>
+      <main id="main" ref={mainRef} tabIndex={-1} className={styles.main}>
         {logout.isError && <Alert>{errorMessage(t, logout.error.message)}</Alert>}
         <Outlet />
       </main>
