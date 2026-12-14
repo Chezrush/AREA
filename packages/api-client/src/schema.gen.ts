@@ -244,7 +244,11 @@ export interface paths {
          *     `workflow.no_trigger`, `workflow.second_trigger`, `workflow.second_condition`,
          *     `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node`, `workflow.invalid_edge`,
          *     `workflow.unknown_component`, `workflow.invalid_param`, `workflow.invalid_reference`,
-         *     `workflow.invalid_node_id` (duplicate, or `trigger` misused), `template.syntax`.
+         *     `workflow.invalid_node_id` (duplicate, or `trigger` misused), `template.syntax`, and the
+         *     `validation.*` codes (`/name` with a null character, a missing condition...).
+         *
+         *     A new workflow is enabled. `503 server.unavailable` can leave it saved while the engine that
+         *     watches its trigger was not told: repeat the request with the same `Idempotency-Key`.
          */
         post: operations["createWorkflow"];
         delete?: never;
@@ -270,20 +274,23 @@ export interface paths {
         /**
          * Save a new version of a workflow
          * @description Same checks and codes as the creation, plus `workflow.not_found`. Earlier versions are kept
-         *     unchanged for the runs that used them.
+         *     unchanged for the runs that used them. `503 server.unavailable` can leave the new version
+         *     saved while the engine was not told: repeat the request.
          */
         put: operations["updateWorkflow"];
         post?: never;
         /**
          * Delete a workflow
-         * @description Codes: `auth.unauthenticated`, `workflow.not_found`.
+         * @description Codes: `auth.unauthenticated`, `workflow.not_found`. `503 server.unavailable` deletes nothing
+         *     but may leave the workflow disabled: repeat the request.
          */
         delete: operations["deleteWorkflow"];
         options?: never;
         head?: never;
         /**
          * Enable or disable a workflow, without creating a version
-         * @description Codes: `auth.unauthenticated`, `workflow.not_found`.
+         * @description Codes: `auth.unauthenticated`, `workflow.not_found`. `503 server.unavailable` can leave the
+         *     new state saved while the engine was not told: repeat the request.
          */
         patch: operations["setWorkflowEnabled"];
         trace?: never;

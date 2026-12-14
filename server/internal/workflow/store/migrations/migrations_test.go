@@ -68,6 +68,7 @@ ALTER ROLE workflow SET search_path = workflow`); err != nil {
 	}
 	want := []string{
 		"workflow.goose_db_version",
+		"workflow.idempotency_keys",
 		"workflow.refuse_workflow_version_change()",
 		"workflow.workflow_versions",
 		"workflow.workflows",

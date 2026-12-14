@@ -1,0 +1,48 @@
+# Spotify Web API (doc/providers/spotify.md).
+id: spotify
+manifest_version: 1
+name: { en: Spotify, fr: Spotify }
+description: { en: "Follow your liked songs and fill your playlists", fr: "Suivre vos titres likés et remplir vos playlists" }
+auth:
+  type: oauth2
+  authorize_url: https://accounts.spotify.com/authorize
+  token_url: https://accounts.spotify.com/api/token
+  # The flow for a server that keeps a client secret. Spotify documents that a
+  # token obtained with PKCE is refreshed without the secret, which connector
+  # does not do.
+  pkce: false
+  # A playlist is public or private, and each kind has its own scope.
+  scopes: [user-library-read, user-read-currently-playing, playlist-modify-private, playlist-modify-public]
+  client_id_env: SPOTIFY_CLIENT_ID
+  client_secret_env: SPOTIFY_CLIENT_SECRET
+actions:
+  - id: saved_track
+    description: { en: "I save a track to my liked songs", fr: "J'ajoute un titre à mes titres likés" }
+    detection: poll
+    interval: { default: 60s, min: 30s }
+    params: { type: object, properties: {} }
+    outputs: { track_uri: string, track_name: string, artist_name: string, track_url: string, added_at: datetime }
+  - id: playing_track
+    description: { en: "I start listening to a track", fr: "Je lance l'écoute d'un titre" }
+    detection: poll
+    interval: { default: 10s, min: 5s }
+    params:
+      type: object
+      required: [track]
+      properties:
+        track: { type: string, label: { en: "Track (link, URI or id)", fr: "Titre (lien, URI ou identifiant)" }, pattern: '^(spotify:track:|https://open\.spotify\.com/(intl-[a-z]{2}(-[A-Za-z]{2})?/)?track/)?[A-Za-z0-9]{1,64}(\?[A-Za-z0-9=&_\-]*)?$' }
+    outputs: { title: string, artists: string, url: string, track_uri: string }
+reactions:
+  - id: add_to_playlist
+    description: { en: "Add a track to a playlist", fr: "Ajouter un titre à une playlist" }
+    side_effect: true
+    # Spotify has no idempotency key: a retry after a lost answer adds the track
+    # twice.
+    idempotency: none
+    params:
+      type: object
+      required: [playlist, track_uri]
+      properties:
+        playlist: { type: string, label: { en: "Playlist (link, URI or id)", fr: "Playlist (lien, URI ou identifiant)" }, pattern: '^(spotify:playlist:|https://open\.spotify\.com/(intl-[a-z]{2}(-[A-Za-z]{2})?/)?playlist/)?[A-Za-z0-9]{1,64}(\?[A-Za-z0-9=&_\-]*)?$' }
+        track_uri: { type: string, label: { en: "Track URI", fr: "URI du titre" }, pattern: '^spotify:track:[A-Za-z0-9]{1,64}$' }
+    outputs: { snapshot_id: string }
