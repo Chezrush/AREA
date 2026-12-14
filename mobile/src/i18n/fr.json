@@ -5,19 +5,6 @@
     },
     "welcome": {
       "default": "Bienvenue sur AREA"
-    },
-    "server": {
-      "default": "Serveur : {{address}}"
-    },
-    "changeServer": {
-      "default": "Changer de serveur"
-    },
-    "signedInAs": {
-      "default": "Connecté en tant que {{email}}"
-    },
-    "logout": {
-      "default": "Se déconnecter",
-      "pending": "Déconnexion…"
     }
   },
   "server": {
@@ -112,6 +99,85 @@
     },
     "unknown": {
       "default": "Une erreur est survenue. Réessayez dans un instant."
+    }
+  },
+  "workflows": {
+    "title": {
+      "default": "Mes workflows"
+    },
+    "state": {
+      "enabled": "Activé",
+      "disabled": "Désactivé"
+    },
+    "toggle": {
+      "label": "Activer {{name}}"
+    },
+    "empty": {
+      "default": "Vous n'avez pas encore de workflow. Créez-les dans l'application web, puis tirez vers le bas ici pour actualiser."
+    },
+    "loading": {
+      "default": "Chargement de vos workflows…"
+    },
+    "more": {
+      "default": "Afficher plus",
+      "pending": "Chargement…"
+    },
+    "retry": {
+      "default": "Réessayer"
+    },
+    "toggleFailed": {
+      "default": "{{name}} n'a pas pu être modifié. {{reason}}"
+    }
+  },
+  "settings": {
+    "title": {
+      "default": "Réglages"
+    },
+    "open": {
+      "default": "Réglages"
+    },
+    "signedInAs": {
+      "default": "Connecté en tant que {{email}}"
+    },
+    "server": {
+      "default": "Serveur : {{address}}"
+    },
+    "changeServer": {
+      "default": "Changer de serveur"
+    },
+    "logout": {
+      "default": "Se déconnecter",
+      "pending": "Déconnexion…"
+    }
+  },
+  "runs": {
+    "title": {
+      "default": "Historique"
+    },
+    "empty": {
+      "default": "Ce workflow ne s'est pas encore exécuté."
+    },
+    "loading": {
+      "default": "Chargement de l'historique…"
+    },
+    "status": {
+      "queued": "En attente de démarrage",
+      "running": "En cours",
+      "retrying": "Nouvel essai après une erreur",
+      "suspended": "En attente d'une validation",
+      "succeeded": "Réussi",
+      "failed": "Échoué",
+      "rejected": "Refusé par un validateur",
+      "expired": "Expiré sans validation"
+    },
+    "startedAt": {
+      "default": "Lancé {{date}}"
+    },
+    "failedAt": {
+      "default": "Échec à : {{node}}"
+    },
+    "summary": {
+      "default": "{{status}}, {{date}}"
     }
   }
 }

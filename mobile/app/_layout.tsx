@@ -4,12 +4,15 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { ServerAddressProvider, useServerAddress } from '@/features/server/ServerAddressProvider';
+import { retryApiCall } from '@/features/workflows/workflowsApi';
 import { followDeviceLanguage } from '@/i18n';
 
 /** Root of the app: the data client, the server address, the navigator and the status bar. */
 export default function RootLayout() {
   useEffect(followDeviceLanguage, []);
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: retryApiCall } } }),
+  );
 
   return (
     <QueryClientProvider client={queryClient}>
@@ -43,6 +46,8 @@ function RootStack() {
         redirectTo={hasServer ? 'login' : 'server'}
       >
         <Stack.Screen name="index" />
+        <Stack.Screen name="settings" />
+        <Stack.Screen name="workflows/[id]" />
       </Stack.Protected>
       <Stack.Protected
         guard={hasServer && !session.signedIn}
