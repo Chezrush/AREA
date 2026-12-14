@@ -35,6 +35,7 @@ type Server struct {
 	workflowTimeout  time.Duration
 	runs             Runs
 	runsTimeout      time.Duration
+	auth             AuthLimits
 }
 
 var _ StrictServerInterface = (*Server)(nil)
@@ -42,12 +43,14 @@ var _ StrictServerInterface = (*Server)(nil)
 // NewServer returns the implementation of the API. identityTimeout,
 // connectorTimeout and workflowTimeout bound each call to the service they name, except the end of an authorization,
 // which oauth bounds. runsTimeout bounds a whole request about runs, which asks engine and workflow.
-func NewServer(h HealthChecker, identity Identity, identityTimeout time.Duration, connector Connector, connectorTimeout time.Duration, workflows Workflows, workflowTimeout time.Duration, runs Runs, runsTimeout time.Duration, oauth OAuthSettings) *Server {
+// auth limits the attempts to register and to log in.
+func NewServer(h HealthChecker, identity Identity, identityTimeout time.Duration, connector Connector, connectorTimeout time.Duration, workflows Workflows, workflowTimeout time.Duration, runs Runs, runsTimeout time.Duration, oauth OAuthSettings, auth AuthLimits) *Server {
 	return &Server{
 		health: h, identity: identity, identityTimeout: identityTimeout,
 		connector: connector, connectorTimeout: connectorTimeout, oauth: oauth,
 		workflows: workflows, workflowTimeout: workflowTimeout,
 		runs: runs, runsTimeout: runsTimeout,
+		auth: auth,
 	}
 }
 
@@ -76,6 +79,7 @@ func (s *Server) GetHealth(ctx context.Context, _ GetHealthRequestObject) (GetHe
 // requête, journal d'accès, récupération des panics (réponse problem+json), signalement des
 // panics au suivi des erreurs, en-têtes de sécurité, refus des corps non JSON, lecture du jeton
 // de session, nommage de la trace par route, routeur.
+// The address of the caller is read before the route is chosen.
 //
 // Once a route is chosen, its session is checked if the contract asks for one,
 // then the request is validated against the contract before it reaches its
@@ -116,7 +120,7 @@ func NewHandler(s *Server, logger *slog.Logger) (http.Handler, error) {
 		apperr.WriteProblem(w, r, apperr.New(apperr.RequestNotFound, "No route matches "+r.Method+" "+r.URL.Path+"."))
 	})
 
-	h := securityHeaders(requireJSON(sessionCredential(routeName(mux))))
+	h := securityHeaders(requireJSON(sessionCredential(clientAddress(s.auth.TrustedProxyHops, routeName(mux)))))
 	h = sentryhttp.New(sentryhttp.Options{Repanic: true}).Handle(h)
 	h = recovery(logger, h)
 	h = accessLog(logger, h)

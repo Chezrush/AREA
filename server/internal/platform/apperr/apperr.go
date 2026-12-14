@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"time"
 
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
@@ -151,6 +152,9 @@ type Error struct {
 	Cause   error
 	// Fields details a request.validation_failed. They reach the client.
 	Fields []Field
+	// RetryAfter, when positive, is how long the client should wait. It
+	// becomes the Retry-After header of the HTTP answer.
+	RetryAfter time.Duration
 }
 
 // Field is one invalid value of a request.

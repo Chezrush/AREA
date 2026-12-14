@@ -122,7 +122,7 @@ The confirmation email arrives in Mailpit (http://localhost:8025). Open its link
 curl -i http://localhost:8080/api/v1/auth/confirm -H 'Content-Type: application/json' -d '{"token":"<token>"}'
 ```
 
-Then log in. With `"session":"bearer"` the answer holds a `token`, to send back in `Authorization: Bearer`; with `"session":"cookie"` it is set in an `HttpOnly` cookie instead. A session lasts seven days.
+Then log in. Repeated attempts are refused with `429` and a `Retry-After` header: after 5 failed logins for one account from one address, or 20 from one address, within 15 minutes; after 50 failed logins for one account from all addresses within an hour; after 3 registrations from one address or for one email address within an hour. The limits are the `GATEWAY_*_LIMIT` and `GATEWAY_*_WINDOW` variables of [`server/cmd/gateway/.env.example`](server/cmd/gateway/.env.example). With `"session":"bearer"` the answer holds a `token`, to send back in `Authorization: Bearer`; with `"session":"cookie"` it is set in an `HttpOnly` cookie instead. A session lasts seven days.
 
 ```bash
 curl -i http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
