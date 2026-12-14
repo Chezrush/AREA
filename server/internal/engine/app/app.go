@@ -16,6 +16,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/engine/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/engine/hooks"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
+	"github.com/Chezrush/AREA/server/internal/engine/metrics"
 	"github.com/Chezrush/AREA/server/internal/engine/poll"
 	"github.com/Chezrush/AREA/server/internal/engine/remote"
 	"github.com/Chezrush/AREA/server/internal/engine/runs"
@@ -45,6 +46,7 @@ type Config struct {
 	StepRetryDelay      time.Duration `env:"STEP_RETRY_DELAY"     envDefault:"30s"`
 	StepRetryFactor     float64       `env:"STEP_RETRY_FACTOR"    envDefault:"2"`
 	StepRetryMaxDelay   time.Duration `env:"STEP_RETRY_MAX_DELAY" envDefault:"10m"`
+	MetricsAddr         string        `env:"METRICS_ADDR"         envDefault:":9464"`
 }
 
 // Validate refuses a configuration the engine cannot run with.
@@ -75,6 +77,9 @@ func (c Config) Validate() error {
 	}
 	if c.PollConflictRetries < 1 || c.PollConflictRetries > 10 {
 		return errors.New("engine: POLL_CONFLICT_RETRIES must be between 1 and 10")
+	}
+	if c.MetricsAddr == "" {
+		return errors.New("engine: METRICS_ADDR is required")
 	}
 	return queue.Config{Concurrency: c.WorkerConcurrency, DefaultMaxAttempts: c.JobMaxAttempts}.Validate()
 }
@@ -169,7 +174,16 @@ func setupWorker(ctx context.Context, rt service.Runtime, cfg Config) (service.P
 		pool.Close()
 		return service.Process{}, err
 	}
+	runs := metrics.New()
+	metricsSrv, err := metrics.Listen(ctx, cfg.MetricsAddr, runs.Handler(), rt.Logger)
+	if err != nil {
+		_ = conn.Close()
+		_ = wconn.Close()
+		pool.Close()
+		return service.Process{}, err
+	}
 	closeAll := func() {
+		_ = metricsSrv.Close()
 		_ = conn.Close()
 		_ = wconn.Close()
 		pool.Close()
@@ -184,15 +198,38 @@ func setupWorker(ctx context.Context, rt service.Runtime, cfg Config) (service.P
 		Delay:       cfg.StepRetryDelay,
 		Factor:      cfg.StepRetryFactor,
 		MaxDelay:    cfg.StepRetryMaxDelay,
-	}, clock.System{}, rt.Logger))
+	}, clock.System{}, runs, rt.Logger))
 	q, err := riverq.New(pool, qcfg, ws)
 	if err != nil {
 		closeAll()
 		return service.Process{}, err
 	}
-	rt.Logger.InfoContext(ctx, "worker started", slog.Int("concurrency", cfg.WorkerConcurrency), slog.Int("job_kinds", ws.Len()))
+	rt.Logger.InfoContext(ctx, "worker started", slog.Int("concurrency", cfg.WorkerConcurrency), slog.Int("job_kinds", ws.Len()),
+		slog.String("metrics_addr", metricsSrv.Addr()))
 	return service.Process{
-		Run:   func(ctx context.Context) error { return q.Run(ctx, rt.ShutdownTimeout) },
+		Run: func(ctx context.Context) error {
+			return runTogether(ctx,
+				func(ctx context.Context) error { return q.Run(ctx, rt.ShutdownTimeout) },
+				func(ctx context.Context) error { return metricsSrv.Run(ctx, rt.ShutdownTimeout) },
+			)
+		},
 		Close: closeAll,
 	}, nil
+}
+
+// runTogether runs each function until ctx is done or one of them returns,
+// then stops the others and returns every error.
+func runTogether(ctx context.Context, fns ...func(context.Context) error) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	errs := make(chan error, len(fns))
+	for _, fn := range fns {
+		go func() { errs <- fn(ctx) }()
+	}
+	var all []error
+	for range fns {
+		all = append(all, <-errs)
+		cancel()
+	}
+	return errors.Join(all...)
 }

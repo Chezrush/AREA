@@ -106,6 +106,11 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
     suivant est une nouvelle tâche planifiée après un délai croissant (`ENGINE_STEP_MAX_ATTEMPTS`,
     `ENGINE_STEP_RETRY_DELAY`, `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), plus long si le
     fournisseur l'a demandé. Chaque essai envoie la même clé `run_id:node_id`.
+17. `engine worker` compte chaque run qui se termine, une fois sa fin validée en base, et sert les compteurs
+    sur `GET /metrics` au format Prometheus (`ENGINE_METRICS_ADDR`) : `area_runs_total{status}` et
+    `area_run_duration_seconds{status}`, de la création du run à sa fin. Chaque réplique du worker compte
+    ses propres runs. Le taux d'échec vaut
+    `rate(area_runs_total{status="failed"}[5m]) / rate(area_runs_total[5m])`.
 
 ### 4.1 Contrôles sur le graphe d'un workflow
 
@@ -275,6 +280,7 @@ tables des quatre schémas sont **construites**.
 cp .env.example .env
 make dev                                                   # ou : docker compose up --build
 curl -i http://localhost:8080/api/health
+curl http://localhost:9464/metrics                         # métriques des runs d'engine-worker
 docker compose --profile observability up --build          # ajoute Grafana (LGTM) et GlitchTip
 make check                                                 # lint, tests, vulnérabilités, code généré
 ```
