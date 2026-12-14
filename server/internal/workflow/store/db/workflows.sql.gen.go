@@ -11,6 +11,40 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const createIdempotencyKey = `-- name: CreateIdempotencyKey :execrows
+INSERT INTO idempotency_keys (id, user_id, key, request_digest, workflow_id, version_id, created_at)
+VALUES ($1, $2, $3, $4, $5,
+    $6, $7)
+ON CONFLICT ON CONSTRAINT uq_idempotency_keys_user_id_key DO NOTHING
+`
+
+type CreateIdempotencyKeyParams struct {
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	Key           string
+	RequestDigest []byte
+	WorkflowID    pgtype.UUID
+	VersionID     pgtype.UUID
+	Now           pgtype.Timestamptz
+}
+
+// No row when the user has already used the key.
+func (q *Queries) CreateIdempotencyKey(ctx context.Context, arg CreateIdempotencyKeyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createIdempotencyKey,
+		arg.ID,
+		arg.UserID,
+		arg.Key,
+		arg.RequestDigest,
+		arg.WorkflowID,
+		arg.VersionID,
+		arg.Now,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const createWorkflow = `-- name: CreateWorkflow :one
 INSERT INTO workflows (id, user_id, name, enabled, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $5)
@@ -100,6 +134,30 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, arg DeleteWorkflowParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const getIdempotencyKey = `-- name: GetIdempotencyKey :one
+SELECT id, user_id, key, request_digest, workflow_id, version_id, created_at FROM idempotency_keys WHERE user_id = $1 AND key = $2
+`
+
+type GetIdempotencyKeyParams struct {
+	UserID pgtype.UUID
+	Key    string
+}
+
+func (q *Queries) GetIdempotencyKey(ctx context.Context, arg GetIdempotencyKeyParams) (IdempotencyKey, error) {
+	row := q.db.QueryRow(ctx, getIdempotencyKey, arg.UserID, arg.Key)
+	var i IdempotencyKey
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Key,
+		&i.RequestDigest,
+		&i.WorkflowID,
+		&i.VersionID,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const getWorkflow = `-- name: GetWorkflow :one
@@ -231,6 +289,18 @@ func (q *Queries) ListWorkflows(ctx context.Context, arg ListWorkflowsParams) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockIdempotencyKey = `-- name: LockIdempotencyKey :one
+SELECT pg_try_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// False while another transaction creates with this key. Released at the end of the transaction.
+func (q *Queries) LockIdempotencyKey(ctx context.Context, ownerAndKey string) (bool, error) {
+	row := q.db.QueryRow(ctx, lockIdempotencyKey, ownerAndKey)
+	var pg_try_advisory_xact_lock bool
+	err := row.Scan(&pg_try_advisory_xact_lock)
+	return pg_try_advisory_xact_lock, err
 }
 
 const setWorkflowEnabled = `-- name: SetWorkflowEnabled :one
