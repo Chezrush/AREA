@@ -47,22 +47,26 @@ paths:
     get:
       operationId: getHealth
       tags: [System]
-      summary: Health of the gateway and of the internal services
+      summary: Health of the gateway, of the internal services and of the database
       description: |
-        Calls the gRPC health service of each internal service in parallel, with a deadline per
-        service. Answers `200` when all of them serve and `503` otherwise, with the same body shape.
+        Calls the gRPC health service of each internal service in parallel, under one deadline that
+        keeps the answer within one second. Each service with a database also says whether it reaches
+        it, and these answers make up the `database` entry. Answers `200` when every entry is `ok` and
+        `503` otherwise, with the same body shape.
       security: []
       responses:
         "200":
-          description: Every internal service is serving.
+          description: Every internal service is serving and reaches the database.
           headers:
             X-Request-ID: { $ref: "#/components/headers/RequestID" }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/HealthReport" }
-              example: { status: ok, checks: { identity: { status: ok, latencyMs: 2 } } }
+              example:
+                status: ok
+                checks: { identity: { status: ok, latencyMs: 2 }, database: { status: ok, latencyMs: 3 } }
         "503":
-          description: At least one internal service is unreachable or not serving.
+          description: At least one internal service is unreachable or not serving, or the database is not reached.
           headers:
             X-Request-ID: { $ref: "#/components/headers/RequestID" }
           content:
@@ -70,7 +74,9 @@ paths:
               schema: { $ref: "#/components/schemas/HealthReport" }
               example:
                 status: fail
-                checks: { identity: { status: fail, latencyMs: 2000, error: DeadlineExceeded } }
+                checks:
+                  identity: { status: ok, latencyMs: 2 }
+                  database: { status: fail, latencyMs: 12, error: NOT_SERVING }
         default: { $ref: "#/components/responses/Error" }
 
   /about.json:
@@ -274,6 +280,7 @@ paths:
         The client sends the browser to `authorizationUrl`. The provider then calls
         `/v1/oauth/callback`. A user has at most one connection per service: authorizing again
         replaces it. Field code: `connection.unknown_service`.
+        `503 provider.unavailable` when the server is not registered at the service.
       requestBody:
         required: true
         content:
@@ -300,6 +307,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
         default: { $ref: "#/components/responses/Error" }
 
   /v1/connections/{connectionId}:
@@ -642,6 +650,13 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
+    Unavailable:
+      description: A service that the request needs cannot answer.
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
     Error:
       description: Unexpected error, or operation not implemented yet.
       headers:
@@ -696,7 +711,7 @@ components:
         latencyMs: { type: integer, minimum: 0 }
         error:
           type: string
-          description: Cause of the failure, a gRPC code or a health status (`NOT_SERVING`).
+          description: Cause of the failure, a gRPC code or a health status (`NOT_SERVING`, `UNKNOWN`).
     HealthReport:
       type: object
       required: [status, checks]
@@ -705,7 +720,7 @@ components:
         status: { $ref: "#/components/schemas/HealthStatus" }
         checks:
           type: object
-          description: One result per internal service, indexed by its name.
+          description: One result per internal service, indexed by its name, and one named `database`.
           additionalProperties: { $ref: "#/components/schemas/HealthCheck" }
     CatalogId:
       type: string

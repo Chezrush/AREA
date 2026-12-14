@@ -6,6 +6,7 @@
 - **Responsable de l'investigation** : Chezrush (`doc/plan/questions-architecture.md`)
 - **Remplace** : —
 - **Remplacé par** : —
+- **Updated**: 2026-12-14, completed by [ADR 0010](0010-work-queue-river.md); what is built is in the last section
 
 ## Pourquoi cette décision mérite un ADR
 
@@ -85,3 +86,42 @@ ENG-ASYNC change ce constat **pour l'exécution**, pas pour la détection :
 
 - Contrainte d'unicité démontrée dans le spike de persistance : `doc/persistence/spike/`.
 - À faire : rejeu d'un lot d'événements, puis restauration et rejeu (tâches dans `doc/plan/taches.md`).
+
+## Update of 2026-12-14: what is built
+
+The status stays proposed: the repository records no acceptance by the group.
+
+The revision announced above is done: [ADR 0010](0010-work-queue-river.md) puts the queue (River) in
+PostgreSQL. It completes this ADR without changing how events are detected, and no separate broker was
+added.
+
+**Built** in `server/internal/engine`:
+
+- **Identification**: `hook_events` is unique on `(hook_id, external_id)`, and an event without an id is
+  refused. The id is the GitHub issue id, the Spotify track and date of the like, or, for a track being
+  played, a counter kept in the cursor. No connector hashes fields.
+- **One transaction** stores a new event, its run and the first step job, and moves the cursor
+  (`ingest/ingest.go`, `poll/poll.go`). A cursor moved by someone else meanwhile is detected by
+  `cursor_version`, and the poll starts again.
+- **Planning**: the `engine scheduler` process claims due hooks with `FOR UPDATE SKIP LOCKED` and queues
+  one unique poll job per hook, with one attempt. `engine worker` then calls `connector`, outside any
+  transaction and with a deadline (`ENGINE_CONNECTOR_TIMEOUT`).
+- **First poll**: it only records where the source stands. Enabling a workflow again, or changing its
+  trigger, resets the cursor, so what happened in between is not replayed.
+- **Tests**: `TestSameEventTwentyTimesConcurrentlyCreatesOneRun` (ingest),
+  `TestTwoSchedulersNeverClaimTheSameHook` (scheduler), `TestFirstPollOnlySetsTheBaseline` (poll).
+
+**Not built, or different from the proposal**
+
+- **One interval for every hook** (`ENGINE_POLL_INTERVAL`, one minute). The manifests declare one per
+  action (10 s for a track being played) and it is validated, but `engine` does not apply it: a track
+  that starts and ends between two polls is missed.
+- **Webhooks** (option B) are not implemented: see [ADR 0017](0017-service-identity-and-webhooks.md).
+- **No purge** of `hook_events`. Runs refer to them and a finished run cannot be deleted, so a purge
+  needs the retention role of the contract (section 9) first.
+- **No backoff on a rate limit**: a failed poll waits for the next interval, whatever delay the provider
+  asked for.
+- **Restore**: replay after a restore is not tested.
+- **Hard stop of a worker during a poll** (read from the code, not tested): the job stays "running" and
+  holds the unique key of its hook until River rescues it, after one hour by default, which the code
+  does not change. That hook is not polled meanwhile.

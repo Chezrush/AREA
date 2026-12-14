@@ -60,8 +60,21 @@ another service's schema. Only `connector` talks to third parties and decrypts t
 ## 4. What happens today (Built)
 
 1. Traefik listens on port 8080 (`HTTP_PORT`) and sends `/api/*` to the gateway, removing `/api`.
-2. `GET /api/health` makes the gateway call the gRPC health service of `identity`, with a 2 s
-   deadline. It answers `200` when every dependency is serving and `503` otherwise.
+2. `GET /api/health` makes the gateway call, in parallel, the gRPC health service of `identity`,
+   `connector`, `workflow`, `engine` (`api` mode), `engine-scheduler` and `engine-worker`. It answers
+   `200` when every entry is `ok` and `503` otherwise, with one entry per service and one named
+   `database`:
+   - The whole check has one deadline, `GATEWAY_HEALTH_TIMEOUT` (800 ms by default, never above
+     900 ms), so the answer comes within one second even when a dependency hangs.
+   - The gateway has no database credentials. Each service pings PostgreSQL with its own role, on a
+     connection kept for this, when it is asked about the gRPC health service name `database`.
+     `database` fails when one serving service cannot reach it, or when no service can say.
+   - The empty health service name, which the Docker health checks probe, does not depend on the
+     database: an outage does not mark the containers unhealthy.
+   - A failing entry carries a gRPC code or a health status, never an error message. The cause of a
+     database failure is in the logs of the service.
+
+   To see it fail: `docker compose stop postgres`, then `curl -i http://localhost:8080/api/health`.
 3. `GET /api/openapi.yaml` serves the contract and `GET /api/docs` its browsable reference (Scalar).
 4. Every response carries `X-Request-ID`. Errors use `application/problem+json` (RFC 9457).
 5. A test validates real responses against the contract, so the code cannot drift from it.
@@ -102,6 +115,11 @@ another service's schema. Only `connector` talks to third parties and decrypts t
     job scheduled after a growing delay (`ENGINE_STEP_MAX_ATTEMPTS`, `ENGINE_STEP_RETRY_DELAY`,
     `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), longer if the provider asked for it. Every
     attempt sends the same key `run_id:node_id`.
+17. `engine worker` counts each run that ends, once its end is committed, and serves the counts on
+    `GET /metrics` in the Prometheus format (`ENGINE_METRICS_ADDR`): `area_runs_total{status}` and
+    `area_run_duration_seconds{status}`, from the creation of the run to its end. Each worker replica
+    counts its own runs. The failure rate is
+    `rate(area_runs_total{status="failed"}[5m]) / rate(area_runs_total[5m])`.
 
 ### 4.1 Checks on a workflow graph
 
@@ -172,6 +190,7 @@ Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `exp
 | Failure | Behaviour | Status |
 |---|---|---|
 | An internal service is down | `/health` answers `503` and the gateway stays reachable | **Built** |
+| The database is down or unreachable | `/health` answers `503` with `database` failing; the services stay up and reconnect when it returns | **Built** |
 | A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
 | A transient step error | Bounded retries with growing delays; a side effect is retried only if it is idempotent or carries the key `run_id:node_id` | **Built** (`engine` step job; the key is sent on every attempt) |
 | Retries exhausted | The step and the run are `failed` with the cause and every attempt in their history; replaying them is **Planned** | **Built** in part |
@@ -245,7 +264,26 @@ tables of all four schemas are **built**.
   review. (**Built**: the client; no code calls a third party yet,
   and the first will be the OAuth flow.) Telemetry and error reports are not filtered: the operator
   sets where they go, usually on the private network. (**Built**)
-- TLS and per-IP rate limiting at the entry point. (**Planned**)
+- Login and registration attempts are limited by the gateway, with counters in Redis that every
+  replica shares and that expire with their window: by default 5 failed logins per email and IP
+  address and 20 per IP address in 15 minutes, 50 per email from all addresses in an hour, 3
+  registrations per email and per IP address in an hour. Redis is capped at 128 MB and evicts the
+  least recently used counters first. Past a limit the answer is `429` with `Retry-After`, the same whether the account exists or
+  not. Each attempt is logged with its IP address and outcome, without the password or the email
+  address. The client address comes from `X-Forwarded-For`, counted from the right over the proxies
+  of the deployment (`GATEWAY_TRUSTED_PROXY_HOPS`). (**Built**)
+  Known limits:
+  - without Redis attempts pass and an error is logged;
+  - someone using several addresses can fill the limit of an email and delay the login of its owner
+    until the window ends;
+  - behind Cloudflare the counted address is one of Cloudflare's until the proxy of the host trusts
+    its ranges: check `client_ip` in the logs after deploying, and raise the IP limits in
+    `env/gateway.env` if needed;
+  - `AREA_PROXY_HOPS=3` without that change on the host puts everyone in one bucket;
+  - IPv6 addresses are counted per /64, and one /48 holds 65,536 of them;
+  - another container on the shared `proxy` network can forge `X-Forwarded-For`.
+- TLS is left to the proxy of the host, which the labels of `compose.prod.yaml` ask for. (**Built**:
+  the configuration)
 
 ## 9. Run and observe
 
@@ -255,6 +293,7 @@ tables of all four schemas are **built**.
 cp .env.example .env
 make dev                                                   # or: docker compose up --build
 curl -i http://localhost:8080/api/health
+curl http://localhost:9464/metrics                         # run metrics of engine-worker
 docker compose --profile observability up --build          # adds Grafana (LGTM) and GlitchTip
 make check                                                 # lint, tests, vulnerabilities, generated code
 ```

@@ -456,7 +456,7 @@ type Graph struct {
 
 // HealthCheck defines model for HealthCheck.
 type HealthCheck struct {
-	// Error Cause of the failure, a gRPC code or a health status (`NOT_SERVING`).
+	// Error Cause of the failure, a gRPC code or a health status (`NOT_SERVING`, `UNKNOWN`).
 	Error     *string      `json:"error,omitempty"`
 	LatencyMs int          `json:"latencyMs"`
 	Status    HealthStatus `json:"status"`
@@ -464,7 +464,7 @@ type HealthCheck struct {
 
 // HealthReport defines model for HealthReport.
 type HealthReport struct {
-	// Checks One result per internal service, indexed by its name.
+	// Checks One result per internal service, indexed by its name, and one named `database`.
 	Checks map[string]HealthCheck `json:"checks"`
 	Status HealthStatus           `json:"status"`
 }
@@ -744,6 +744,9 @@ type TooManyRequests = Problem
 // Unauthorized RFC 9457 Problem Details.
 type Unauthorized = Problem
 
+// Unavailable RFC 9457 Problem Details.
+type Unavailable = Problem
+
 // ValidationFailed RFC 9457 Problem Details.
 type ValidationFailed = Problem
 
@@ -888,7 +891,7 @@ type ServerInterface interface {
 	// GetAbout Services, actions and reactions offered by the server
 	// (GET /about.json)
 	GetAbout(w http.ResponseWriter, r *http.Request, params GetAboutParams)
-	// GetHealth Health of the gateway and of the internal services
+	// GetHealth Health of the gateway, of the internal services and of the database
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
 	// ConfirmEmail Confirm an account with the token received by email
@@ -1746,6 +1749,15 @@ type UnauthorizedApplicationProblemPlusJSONResponse struct {
 	Body Problem
 
 	Headers UnauthorizedResponseHeaders
+}
+
+type UnavailableResponseHeaders struct {
+	XRequestID *string
+}
+type UnavailableApplicationProblemPlusJSONResponse struct {
+	Body Problem
+
+	Headers UnavailableResponseHeaders
 }
 
 type ValidationFailedResponseHeaders struct {
@@ -2851,6 +2863,31 @@ func (response StartConnection422ApplicationProblemPlusJSONResponse) VisitStartC
 		}
 	}
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartConnection503ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response StartConnection503ApplicationProblemPlusJSONResponse) VisitStartConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4258,7 +4295,7 @@ type StrictServerInterface interface {
 	// GetAbout Services, actions and reactions offered by the server
 	// (GET /about.json)
 	GetAbout(ctx context.Context, request GetAboutRequestObject) (GetAboutResponseObject, error)
-	// GetHealth Health of the gateway and of the internal services
+	// GetHealth Health of the gateway, of the internal services and of the database
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
 	// ConfirmEmail Confirm an account with the token received by email

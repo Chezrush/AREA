@@ -40,6 +40,29 @@ Docker labels, has an external network `proxy`, an entry point `websecure` and a
    `https://<host name>/api/v1/oauth/callback` as a redirect URI at each provider. The other optional
    variables of a service go in `env/<service>.env`.
 
+## Client addresses
+
+Login and registration are limited per client address, which the gateway reads from
+`X-Forwarded-For`. By default it expects two proxies, the one of the host and `edge`
+(`AREA_PROXY_HOPS=2`), and the proxy of the host must not trust the header of just anyone, which is
+the default of Traefik. Behind the Cloudflare proxy, the address seen this way is that of a
+Cloudflare server, shared by many users: list the Cloudflare ranges in
+`forwardedHeaders.trustedIPs` of the `websecure` entry point of the host, then set
+`AREA_PROXY_HOPS=3` in `.env`.
+
+After deploying, check the `client_ip` of the `authentication attempt` lines of the gateway: it is
+the address that is counted.
+
+Known limits:
+
+- Behind Cloudflare, the counted address is one of Cloudflare's until the proxy of the host trusts
+  its ranges, so many users share one limit. Meanwhile, raise `GATEWAY_LOGIN_IP_LIMIT` and
+  `GATEWAY_REGISTER_IP_LIMIT` in `env/gateway.env` if needed.
+- `AREA_PROXY_HOPS=3` without that change on the host puts everyone in one bucket: the header then
+  holds fewer addresses than expected, and the gateway counts the address of `edge`.
+- IPv6 addresses are counted per /64, and one /48 holds 65,536 of them.
+- Another container on the shared `proxy` network can reach `edge` and forge `X-Forwarded-For`.
+
 ## Deploy
 
 From a clone that has the commit, once its `images` run is green:
@@ -49,7 +72,8 @@ DEPLOY_HOST=<VPS address> deploy/ssh/deploy.sh staging "$(git rev-parse origin/m
 ```
 
 The script sends the Compose files of that commit, pulls the images, starts the stack and waits for
-the health checks and for `/api/health`. It exits with an error otherwise. When the pull fails, the
+the health checks and for `/api/health`, which it asks up to five times, 3 s apart. It exits with an
+error otherwise. When the pull fails, the
 running release and its files are left as they were. Running it twice with the same commit changes
 nothing. Run one deployment of an environment at a time.
 

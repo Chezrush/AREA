@@ -6,6 +6,7 @@
 - **Jalon** : Plan
 - **Remplace** : —
 - **Remplacé par** : —
+- **Updated**: 2026-12-14, what was built (last section); the decision does not change
 
 ## Pourquoi cette décision mérite un ADR
 
@@ -63,3 +64,32 @@ du JavaScript.
 
 - `doc/web/choix-techno-web.md` (matrice pondérée, sensibilité, limites).
 - `doc/web/spikes/{react,vue,svelte}/README.md` : chaque mesure a sa commande de reproduction.
+
+## Update of 2026-12-14: what was built
+
+The decision stands and the status stays accepted.
+
+**Built** in `web/`:
+
+- React 19, Vite 8, TypeScript, react-i18next, in English and French (`web/src/i18n/`). A lint plugin
+  refuses untranslated text in a component (`web/biome/no-untranslated-text.grit`).
+- React Router, TanStack Query, React Aria Components, react-hook-form with zod, CSS Modules. The API
+  client is generated from the OpenAPI contract in `packages/api-client`, which `mobile` uses too.
+- `gateway` sets the session cookie `__Host-area_session`, `HttpOnly`, `Secure`, `SameSite=Lax`
+  (`server/internal/gateway/httpapi/session.go`). The API is on the same origin under `/api`, so `fetch`
+  sends the cookie by default: the code does not set `credentials: 'include'`. `localStorage` only holds
+  the chosen language.
+- The CSP is served by the web container (`web/nginx/security-headers.conf`): no inline script, and two
+  style hashes for React Aria, checked by `web/src/test/csp.test.tsx`. The lint rule is Biome's
+  `noDangerouslySetInnerHtml`.
+
+**What differs from the consequences above**
+
+- **The builder is a list of steps, not a canvas** (contract section 11), and `@xyflow/react` is not a
+  dependency. A read-only graph view may come later. The builder ecosystem, a main argument of the
+  comparison (weight 20 of 100), has therefore not been used.
+- The choice still holds without it: removing that criterion from the matrix of
+  [the comparison](../web/choix-techno-web.md) (section 5) gives React 370, Vue 360 and Svelte 310 out
+  of 400. The margin over Vue is small, and comes from the code shared with `mobile`.
+- **On 14 December, `main` runs no axe or end-to-end test on `web/`** (#83), although the contract
+  (section 11) asks for Playwright and axe. The "0 violation" above is the result of the spike, not of the product.

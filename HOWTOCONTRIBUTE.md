@@ -24,7 +24,7 @@ Le serveur est découpé en microservices gRPC derrière une gateway HTTP ([ADR 
 5. **Données** : un schéma PostgreSQL et un rôle SQL propres au service, des requêtes sqlc et des migrations goose embarquées. Jamais de lecture dans le schéma d'un autre service : on l'appelle en gRPC.
 6. **Compose** : ajouter le service dans `compose.yaml` sur le modèle d'`identity` (`<<: *go-service`, `build.args.SERVICE`, `env_file`, healthcheck). Ne pas publier de port : seul Traefik est exposé.
 6b. **Identity of the user**: a service reads it with `authtoken.User(ctx)`, never from a request field. Every gRPC method refuses a call without the token of the gateway: list the ones that need none in `service.Spec.AnonymousMethods`, with the reason. In `compose.yaml`, pass `<SERVICE>_GATEWAY_PUBLIC_KEY`: the service does not start without it.
-7. **Gateway** : si la gateway appelle le service, ajouter son adresse dans `GATEWAY_*` et l'enregistrer comme dépendance de `/health` dans `server/cmd/gateway/main.go`. Ouvrir la connexion avec l'option `signed`, qui ajoute le jeton interne à chaque appel.
+7. **Gateway** : si la gateway appelle le service, ajouter son adresse dans `GATEWAY_*` et l'enregistrer comme dépendance de `/health` dans `server/cmd/gateway/main.go` (set `Database: true` if the service has a database). Ouvrir la connexion avec l'option `signed`, qui ajoute le jeton interne à chaque appel.
 8. **CI** : ajouter le service à la matrice `images` de `.github/workflows/ci.yml`.
 9. **Vérifier** : `make check` dans `server/`, puis `docker compose up --build` : le service doit apparaître `healthy` dans `docker compose ps` et dans `GET /api/health`.
 
@@ -120,3 +120,36 @@ _À rédiger : interface commune (validation et exécution), enregistrement au d
 Run `docker compose up --build`, then `curl http://localhost:8080/api/about.json`: the service is listed with its actions and reactions, and `catalog_version` has changed. No client is modified.
 
 _À rédiger : client web et client mobile._
+
+## Release a version
+
+A release is a `vX.Y.Z` tag on a commit of `main`. Before 1.0.0 the minor number carries the milestones (`v0.1.0` is the MVP, code contract section 5). The tag starts [`release.yml`](.github/workflows/release.yml), which gives the images of that commit the version tag, without building them again, and creates the GitHub Release.
+
+1. In a pull request, rename `## [Non publié]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` and add an empty `## [Non publié]` above it. The section becomes the body of the release as it is, so a link to a file of the repository must be a full URL. Check what will be published:
+
+   ```sh
+   bash .github/scripts/release-notes.sh vX.Y.Z
+   ```
+
+2. Merge it, then wait until the `images` run of the merge commit is green.
+3. Tag that commit and push the tag:
+
+   ```sh
+   git switch main && git pull --ff-only
+   git tag vX.Y.Z <commit SHA>
+   git push origin vX.Y.Z
+   ```
+
+4. Follow the `release` run in the Actions tab, then check the release page.
+
+When the run fails:
+
+| Failed job | Cause | What to do |
+| --- | --- | --- |
+| `CHANGELOG section of the tag` | No section for the tag, or no entry in it. Nothing was published. | Delete the tag (`git push --delete origin vX.Y.Z`, `git tag -d vX.Y.Z`), fix `CHANGELOG.md` through a pull request, tag the new commit. |
+| `Images` | The tagged commit has no image: its `images` run on `main` failed, or it is not a commit of `main`. No release was created, but some services may already have the version tag. | Re-run the failed `images` run of `main`, then the failed jobs of the `release` run. A tag outside `main` is deleted and set again on `main`. |
+| `GitHub Release` | GitHub refused the release. The images have the version tag. | Read the error, then re-run the failed jobs. |
+
+Never move or reuse the tag of a published release: publish a new patch version.
+
+**Not automated yet:** the tag does not deploy to production, although the code contract asks for it (#105). To deploy a release by hand, follow [`doc/deployment.md`](doc/deployment.md) with `production` and the commit of the tag (`git rev-list -n 1 vX.Y.Z`).

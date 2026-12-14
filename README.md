@@ -123,7 +123,7 @@ The confirmation email arrives in Mailpit (http://localhost:8025). Open its link
 curl -i http://localhost:8080/api/v1/auth/confirm -H 'Content-Type: application/json' -d '{"token":"<token>"}'
 ```
 
-Then log in. With `"session":"bearer"` the answer holds a `token`, to send back in `Authorization: Bearer`; with `"session":"cookie"` it is set in an `HttpOnly` cookie instead. A session lasts seven days.
+Then log in. Repeated attempts are refused with `429` and a `Retry-After` header: after 5 failed logins for one account from one address, or 20 from one address, within 15 minutes; after 50 failed logins for one account from all addresses within an hour; after 3 registrations from one address or for one email address within an hour. The limits are the `GATEWAY_*_LIMIT` and `GATEWAY_*_WINDOW` variables of [`server/cmd/gateway/.env.example`](server/cmd/gateway/.env.example). With `"session":"bearer"` the answer holds a `token`, to send back in `Authorization: Bearer`; with `"session":"cookie"` it is set in an `HttpOnly` cookie instead. A session lasts seven days.
 
 ```bash
 curl -i http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
@@ -132,7 +132,7 @@ curl -i http://localhost:8080/api/v1/auth/me -H 'Authorization: Bearer <token>'
 curl -i -X POST http://localhost:8080/api/v1/auth/logout -H 'Authorization: Bearer <token>'
 ```
 
-A service is connected from a browser that holds the session cookie: `POST /api/v1/connections` with `{"serviceId":"<id>"}` answers the `authorizationUrl` to open, and the provider sends the browser back to `/api/v1/oauth/callback`. The registered providers are [Discord](doc/providers/discord.md), [GitHub](doc/providers/github.md) and [Spotify](doc/providers/spotify.md). Each one needs its client id and secret in `server/cmd/connector/.env`, and the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL` registered on its side.
+A service is connected from a browser that holds the session cookie: `POST /api/v1/connections` with `{"serviceId":"<id>"}` answers the `authorizationUrl` to open, and the provider sends the browser back to `/api/v1/oauth/callback`. The registered providers are [Discord](doc/providers/discord.md), [GitHub](doc/providers/github.md), [Google](doc/providers/google.md) and [Spotify](doc/providers/spotify.md). Each one needs its client id and secret in `server/cmd/connector/.env`, and the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL` registered on its side.
 
 The [MVP demo](doc/demo/mvp-demo.md) walks through a whole workflow: a GitHub issue, a condition and two reactions.
 

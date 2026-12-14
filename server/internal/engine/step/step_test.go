@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -39,8 +40,33 @@ type env struct {
 	connector *remotetest.Connector
 	workflows *remotetest.Workflows
 	worker    *step.Worker
+	runs      *recorder
 	user      uuid.UUID
 	logs      *bytes.Buffer
+}
+
+// ended is one run counted by the worker.
+type ended struct {
+	status string
+	lasted time.Duration
+}
+
+// recorder keeps the runs the worker counts, as the metrics would.
+type recorder struct {
+	mu   sync.Mutex
+	runs []ended
+}
+
+func (r *recorder) RunFinished(status string, d time.Duration) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.runs = append(r.runs, ended{status: status, lasted: d})
+}
+
+func (r *recorder) ended() []ended {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]ended(nil), r.runs...)
 }
 
 func newEnv(t *testing.T) *env {
@@ -50,8 +76,8 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{pool: pool, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, user: uuid.NewV7(), logs: &bytes.Buffer{}}
-	e.worker = step.New(pool, q, e.connector, e.workflows, retry, clock.NewFake(now), slog.New(slog.NewTextHandler(e.logs, nil)))
+	e := &env{pool: pool, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, runs: &recorder{}, user: uuid.NewV7(), logs: &bytes.Buffer{}}
+	e.worker = step.New(pool, q, e.connector, e.workflows, retry, clock.NewFake(now), e.runs, slog.New(slog.NewTextHandler(e.logs, nil)))
 	return e
 }
 
@@ -262,6 +288,30 @@ ALTER TABLE runs ENABLE TRIGGER trg_runs_refuse_finished_change`); err != nil {
 	}
 }
 
+// A run counts once, with its status and the time since it was created, when
+// its end is committed; a step delivered again does not count it twice.
+func TestEndedRunsAreCountedOnce(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	ok := e.start(ctx, t, map[string]any{"title": "Bug"}, reaction("a", "send_message", map[string]any{"text": "{{ trigger.title }}"}))
+	failed := e.start(ctx, t, map[string]any{"title": "Bug"}, reaction("b", "send_message", map[string]any{"text": "{{ trigger.nope }}"}))
+	if _, err := e.pool.Exec(ctx, `UPDATE runs SET created_at = $1`, now.Add(-90*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	e.drain(ctx, t)
+	if err := e.work(ctx, ok.String(), "a", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.work(ctx, failed.String(), "b", 1); err != nil {
+		t.Fatal(err)
+	}
+
+	want := []ended{{"succeeded", 90 * time.Second}, {"failed", 90 * time.Second}}
+	if got := e.runs.ended(); len(got) != len(want) || got[0] != want[0] || got[1] != want[1] {
+		t.Fatalf("counted %v, want %v", got, want)
+	}
+}
+
 func TestFinalFailures(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -360,12 +410,18 @@ func TestTransientErrorIsRetriedWithGrowingDelaysThenFails(t *testing.T) {
 		if n := len(e.connector.Effects()); n != attempt {
 			t.Fatalf("after attempt %d: %d calls", attempt, n)
 		}
+		if got := e.runs.ended(); len(got) != 0 {
+			t.Fatalf("after attempt %d: counted %v, want no run while it retries", attempt, got)
+		}
 	}
 	if err := e.work(ctx, runID.String(), "a", maxAttempts); err != nil {
 		t.Fatalf("last attempt: %v", err)
 	}
 	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != "provider.unavailable" || !s.finished {
 		t.Fatalf("run = %+v", s)
+	}
+	if got := e.runs.ended(); len(got) != 1 || got[0].status != "failed" {
+		t.Fatalf("counted %v, want the failed run once", got)
 	}
 	if status, got, code := e.attempt(ctx, t, runID, "a"); status != "failed" || got != maxAttempts || code != "provider.unavailable" {
 		t.Fatalf("step %s, attempt %d, code %q", status, got, code)

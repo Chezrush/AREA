@@ -44,6 +44,8 @@ jobs:
         run: bash .github/scripts/changed-areas.test.sh
       - name: Test the published image lookup
         run: bash .github/scripts/image-exists.test.sh
+      - name: Test the release notes extraction
+        run: bash .github/scripts/release-notes.test.sh
       - name: Detect
         id: areas
         env:

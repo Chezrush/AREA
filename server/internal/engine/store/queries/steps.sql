@@ -33,14 +33,16 @@ UPDATE runs
 SET status = 'running', started_at = COALESCE(started_at, @now)
 WHERE id = @id AND status IN ('queued', 'retrying');
 
--- name: FinishRun :exec
--- A finished run is immutable: its trigger refuses any later change.
+-- name: FinishRun :one
+-- A finished run is immutable: its trigger refuses any later change. No row
+-- means the run had already finished.
 UPDATE runs
 SET status      = @status,
     error_code  = sqlc.narg(error_code),
     started_at  = COALESCE(started_at, @now),
     finished_at = @now
-WHERE id = @id AND status NOT IN ('succeeded', 'failed', 'rejected', 'expired');
+WHERE id = @id AND status NOT IN ('succeeded', 'failed', 'rejected', 'expired')
+RETURNING created_at;
 
 -- name: MarkRunRetrying :exec
 UPDATE runs

@@ -162,7 +162,7 @@ func workflowsCall(t *testing.T, workflows *fakeWorkflows, method, path, body st
 		req.Header.Set(headers[i], headers[i+1])
 	}
 	identity := &fakeIdentity{live: map[string]bool{"live": true}}
-	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{}, time.Second, workflows, time.Second, &fakeRuns{}, time.Second, oauthSettings)
+	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{}, time.Second, workflows, time.Second, &fakeRuns{}, time.Second, oauthSettings, noLimits())
 	return serveRequest(t, loadContract(t), server, req)
 }
 

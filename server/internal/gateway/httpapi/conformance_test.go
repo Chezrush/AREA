@@ -1,0 +1,652 @@
+package httpapi_test
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"mime"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/getkin/kin-openapi/routers"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/structpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
+	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
+	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
+	"github.com/Chezrush/AREA/server/internal/gateway/health"
+	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
+	"github.com/Chezrush/AREA/server/internal/gateway/ratelimit"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+)
+
+// transportHeaders are set on every response by the middlewares of the gateway. The contract does
+// not describe them, so they are accepted with these exact values and no other.
+var transportHeaders = map[string]string{
+	"Cache-Control":          "no-store",
+	"Referrer-Policy":        "no-referrer",
+	"X-Content-Type-Options": "nosniff",
+	"X-Frame-Options":        "DENY",
+}
+
+// commonCodes are the codes that info.description of the contract gives to every operation, each
+// with its status.
+var commonCodes = map[string]int{
+	"request.invalid":        http.StatusBadRequest,
+	"request.not_found":      http.StatusNotFound,
+	"server.internal":        http.StatusInternalServerError,
+	"server.not_implemented": http.StatusNotImplemented,
+	"server.unavailable":     http.StatusServiceUnavailable,
+}
+
+// operationCodes lists, per status that an operation declares, the codes that its problem may carry
+// besides the common ones. The contract names them in prose only.
+var operationCodes = map[string]map[int][]string{
+	"register": {
+		409: {"idempotency.key_reused", "idempotency.in_progress"},
+		422: {"request.validation_failed"},
+		429: {"auth.rate_limited"},
+	},
+	"confirmEmail": {422: {"request.validation_failed", "auth.invalid_confirmation_token"}},
+	"login": {
+		401: {"auth.invalid_credentials"},
+		403: {"auth.email_not_confirmed"},
+		422: {"request.validation_failed"},
+		429: {"auth.rate_limited"},
+	},
+	"logout":          {401: {"auth.unauthenticated"}},
+	"getMe":           {401: {"auth.unauthenticated"}},
+	"listConnections": {401: {"auth.unauthenticated"}},
+	"startConnection": {
+		401: {"auth.unauthenticated"},
+		422: {"request.validation_failed"},
+		503: {"provider.unavailable"},
+	},
+	"deleteConnection": {401: {"auth.unauthenticated"}, 404: {"connection.not_found"}},
+	"listWorkflows":    {401: {"auth.unauthenticated"}},
+	"createWorkflow": {
+		401: {"auth.unauthenticated"},
+		409: {"idempotency.key_reused", "idempotency.in_progress"},
+		422: {"request.validation_failed"},
+	},
+	"getWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
+	"updateWorkflow": {
+		401: {"auth.unauthenticated"},
+		404: {"workflow.not_found"},
+		422: {"request.validation_failed"},
+	},
+	"setWorkflowEnabled": {
+		401: {"auth.unauthenticated"},
+		404: {"workflow.not_found"},
+		422: {"request.validation_failed"},
+	},
+	"deleteWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
+	"listRuns":       {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
+	"getRun":         {401: {"auth.unauthenticated"}, 404: {"run.not_found"}},
+}
+
+// responseFormats checks the formats of the contract that kin-openapi ignores by default.
+var responseFormats = openapi3.WithStringFormatValidators(map[string]openapi3.StringFormatValidator{
+	"email": openapi3.NewRegexpFormatValidator(`^[^@\s]+@[^@\s]+$`),
+	"uuid":  openapi3.NewRegexpFormatValidator(openapi3.FormatOfStringForUUIDOfRFC9562),
+	"uri": openapi3.NewCallbackValidator(func(value string) error {
+		parsed, err := url.Parse(value)
+		if err == nil && !parsed.IsAbs() {
+			err = errors.New("the URI is not absolute")
+		}
+		return err
+	}),
+	"uri-reference": openapi3.NewCallbackValidator(func(value string) error {
+		_, err := url.Parse(value)
+		return err
+	}),
+})
+
+// divergences lists what res holds that the contract does not describe for the operation of route.
+// kin-openapi alone is not enough: it lets any status fall under `default`, ignores the headers
+// that are not declared, accepts any body where no content is declared and skips a 304 entirely.
+func divergences(ctx context.Context, req *http.Request, route *routers.Route, params map[string]string, res response) []string {
+	var found []string
+	report := func(format string, args ...any) { found = append(found, fmt.Sprintf(format, args...)) }
+
+	input := &openapi3filter.ResponseValidationInput{
+		RequestValidationInput: &openapi3filter.RequestValidationInput{Request: req, PathParams: params, Route: route},
+		Status:                 res.status,
+		Header:                 res.header,
+		Options: &openapi3filter.Options{
+			IncludeResponseStatus:   true,
+			SchemaValidationOptions: []openapi3.SchemaValidationOption{responseFormats},
+		},
+	}
+	input.SetBodyBytes(res.body)
+	if err := openapi3filter.ValidateResponse(ctx, input); err != nil {
+		report("%v", err)
+	}
+
+	var problem struct {
+		Status int    `json:"status"`
+		Code   string `json:"code"`
+	}
+	media, _, _ := mime.ParseMediaType(res.header.Get("Content-Type"))
+	isProblem := media == "application/problem+json"
+	if isProblem {
+		if err := json.Unmarshal(res.body, &problem); err != nil {
+			report("unreadable problem: %v", err)
+		} else if problem.Status != res.status {
+			report("the problem says status %d on a %d", problem.Status, res.status)
+		}
+	}
+
+	operation := route.Operation
+	ref := operation.Responses.Status(res.status)
+	// A status that is not listed may only use `default` with a common code. A listed one carries a
+	// common code or one of its own.
+	common, known := commonCodes[problem.Code]
+	described := known && common == res.status ||
+		ref != nil && slices.Contains(operationCodes[operation.OperationID][res.status], problem.Code)
+	if (ref == nil || isProblem) && !described {
+		report("status %d with code %q is not described for %s", res.status, problem.Code, operation.OperationID)
+	}
+	if ref == nil {
+		ref = operation.Responses.Default()
+	}
+	if ref == nil {
+		return found
+	}
+
+	declared := map[string]bool{}
+	for name, header := range ref.Value.Headers {
+		name = http.CanonicalHeaderKey(name)
+		declared[name] = true
+		if header.Value.Required && res.header.Get(name) == "" {
+			report("required header %s is missing", name)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(res.header)) {
+		values := res.header[name]
+		want := transportHeaders[name]
+		// The catalogue may be kept by a client that revalidates it with its ETag.
+		revalidated := res.status == http.StatusOK || res.status == http.StatusNotModified
+		if name == "Cache-Control" && route.Operation.OperationID == "getAbout" && revalidated {
+			want = "no-cache"
+		}
+		switch {
+		case declared[name]:
+		case name == "Content-Type" && len(ref.Value.Content) > 0:
+		case want != "" && len(values) == 1 && values[0] == want:
+		default:
+			report("header %s: %q is not described", name, values)
+		}
+	}
+	if len(ref.Value.Content) == 0 && len(res.body) > 0 {
+		report("a %d is described without a body, got %q", res.status, res.body)
+	}
+	return found
+}
+
+// fakes are the internal services behind the gateway of one case.
+type fakes struct {
+	health    httpapi.HealthChecker
+	identity  httpapi.Identity
+	connector fakeConnector
+	workflows *fakeWorkflows
+	runs      *fakeRuns
+	limits    httpapi.AuthLimits
+}
+
+// workingFakes answers every operation with a success, with as many optional fields as possible so
+// that the schemas are checked on them too.
+func workingFakes(t *testing.T) *fakes {
+	t.Helper()
+	return &fakes{
+		health: fakeChecker{health.Report{OK: true, Checks: map[string]health.Result{"identity": {OK: true}, health.DatabaseName: {OK: true}}}},
+		identity: &fakeIdentity{
+			live: map[string]bool{"live": true},
+		},
+		connector: fakeConnector{fakeConnections: &fakeConnections{}, catalog: someCatalog(t)},
+		workflows: &fakeWorkflows{versions: map[string]*workflowv1.WorkflowVersion{"current": {Version: 2, Graph: storedGraph()}}},
+		runs:      &fakeRuns{runs: []*enginev1.Run{runWithEveryField(t)}, next: "after"},
+		limits:    noLimits(),
+	}
+}
+
+func runWithEveryField(t *testing.T) *enginev1.Run {
+	t.Helper()
+	result, err := structpb.NewStruct(map[string]any{"result": true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := aRun("current")
+	at := timestamppb.New(run.GetCreatedAt().AsTime())
+	run.Status, run.FailedNodeId, run.ErrorCode = enginev1.RunStatus_RUN_STATUS_FAILED, "2", "provider.rejected"
+	run.Steps = []*enginev1.Step{
+		{NodeId: "trigger", Status: enginev1.StepStatus_STEP_STATUS_SUCCEEDED, Attempt: 1, StartedAt: at, FinishedAt: at},
+		{NodeId: "c", Status: enginev1.StepStatus_STEP_STATUS_SUCCEEDED, Attempt: 1, Outputs: result},
+		{NodeId: "2", Status: enginev1.StepStatus_STEP_STATUS_FAILED, Attempt: 3, ErrorCode: "provider.rejected", Inputs: result},
+	}
+	return run
+}
+
+// brokenLogout accepts the session and then fails to close it.
+type brokenLogout struct{ httpapi.Identity }
+
+func (brokenLogout) Logout(context.Context, *identityv1.LogoutRequest, ...grpc.CallOption) (*identityv1.LogoutResponse, error) {
+	return nil, status.Error(codes.Unavailable, "down")
+}
+
+// unreadableUser answers a session with a user whose id is not a UUID.
+type unreadableUser struct{ httpapi.Identity }
+
+func (unreadableUser) ValidateSession(context.Context, *identityv1.ValidateSessionRequest, ...grpc.CallOption) (*identityv1.ValidateSessionResponse, error) {
+	return &identityv1.ValidateSessionResponse{User: &identityv1.User{Id: "not-a-uuid"}}, nil
+}
+
+type panickingChecker struct{}
+
+func (panickingChecker) Check(context.Context) health.Report { panic("broken check") }
+
+// fullLimiter refuses every attempt: the caller has used all of its own.
+type fullLimiter struct{ httpapi.Limiter }
+
+func (fullLimiter) Take(context.Context, ...ratelimit.Rule) (time.Duration, error) {
+	return time.Minute, nil
+}
+
+// The arrangements below make one dependency of a case refuse or fail.
+
+func tooManyAttempts(f *fakes) { f.limits.Limiter = fullLimiter{} }
+
+func identityAnswers(code apperr.Code) func(*fakes) {
+	return func(f *fakes) {
+		f.identity = &fakeIdentity{err: apperr.ToGRPC("area.identity", apperr.New(code, "refused"))}
+	}
+}
+
+func connectorAnswers(err error) func(*fakes) {
+	return func(f *fakes) { f.connector = fakeConnector{fakeConnections: &fakeConnections{err: err}, err: err} }
+}
+
+func workflowAnswers(err error) func(*fakes) {
+	return func(f *fakes) { f.workflows = &fakeWorkflows{err: err} }
+}
+
+func engineAnswers(err error) func(*fakes) {
+	return func(f *fakes) { f.runs = &fakeRuns{err: err} }
+}
+
+// contractCase is one request and the response that the gateway must give to it.
+type contractCase struct {
+	operation string
+	status    int
+	// code is that of the problem, empty on a success.
+	code apperr.Code
+	// query and body replace the ones of a valid request when set.
+	query, body string
+	// badID puts an unreadable identifier in the path.
+	badID     bool
+	anonymous bool
+	header    map[string]string
+	arrange   func(*fakes)
+	// sends names a header that the response must carry, although the contract does not require it.
+	sends string
+}
+
+// requestBodies holds a valid body for the operations that validBodies leaves out.
+var requestBodies = map[string]string{
+	"register":     registerBody,
+	"confirmEmail": `{"token":"tok-123"}`,
+	"login":        loginBody("cookie"),
+}
+
+// unreachable lists the responses that the contract declares and that no request can obtain yet.
+var unreachable = map[string][]string{
+	// Not implemented: it answers 501 once the session and the request are accepted.
+	"deleteConnection": {"204", "404"},
+}
+
+// contractCases returns every case. An operation needs one per status that it declares, and one for
+// its `default` response, or TestEveryResponseOfTheContractHasACase fails.
+func contractCases(t *testing.T) []contractCase {
+	t.Helper()
+	down := status.Error(codes.Unavailable, "down")
+	noWorkflow := apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowNotFound, "No such workflow."))
+	keyReused := apperr.ToGRPC("area.workflow", apperr.New(apperr.IdempotencyKeyReused, "reused"))
+	unauthenticated := func(operation string) contractCase {
+		return contractCase{operation: operation, status: 401, code: apperr.AuthUnauthenticated, anonymous: true}
+	}
+	return []contractCase{
+		{operation: "getHealth", status: 200},
+		{operation: "getHealth", status: 503, arrange: func(f *fakes) {
+			f.health = fakeChecker{health.Report{Checks: map[string]health.Result{
+				"identity": {OK: true}, health.DatabaseName: {Err: "NOT_SERVING"},
+			}}}
+		}},
+		{operation: "getHealth", status: 500, code: apperr.ServerInternal, arrange: func(f *fakes) { f.health = panickingChecker{} }},
+
+		{operation: "getAbout", status: 200},
+		{operation: "getAbout", status: 304, header: map[string]string{"If-None-Match": `"abc"`}},
+		{operation: "getAbout", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
+
+		{operation: "register", status: 201},
+		{operation: "register", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "register", status: 409, code: apperr.IdempotencyKeyReused, arrange: identityAnswers(apperr.IdempotencyKeyReused)},
+		{operation: "register", status: 409, code: apperr.IdempotencyInProgress, arrange: identityAnswers(apperr.IdempotencyInProgress)},
+		{operation: "register", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "register", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "register", status: 503, code: apperr.ServerUnavailable, arrange: identityAnswers(apperr.ServerUnavailable)},
+
+		{operation: "confirmEmail", status: 204},
+		{operation: "confirmEmail", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "confirmEmail", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "confirmEmail", status: 422, code: apperr.AuthInvalidConfirmationToken, arrange: identityAnswers(apperr.AuthInvalidConfirmationToken)},
+		{operation: "confirmEmail", status: 503, code: apperr.ServerUnavailable, arrange: identityAnswers(apperr.ServerUnavailable)},
+
+		{operation: "login", status: 200},
+		{operation: "login", status: 200, body: loginBody("bearer")},
+		{operation: "login", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "login", status: 401, code: apperr.AuthInvalidCredentials, arrange: identityAnswers(apperr.AuthInvalidCredentials)},
+		{operation: "login", status: 403, code: apperr.AuthEmailNotConfirmed, arrange: identityAnswers(apperr.AuthEmailNotConfirmed)},
+		{operation: "login", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "login", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "login", status: 503, code: apperr.ServerUnavailable, arrange: identityAnswers(apperr.ServerUnavailable)},
+
+		{operation: "logout", status: 204},
+		{operation: "logout", status: 204, anonymous: true, header: map[string]string{"Cookie": "__Host-area_session=live"}},
+		unauthenticated("logout"),
+		{operation: "logout", status: 503, code: apperr.ServerUnavailable, arrange: func(f *fakes) { f.identity = brokenLogout{f.identity} }},
+
+		{operation: "getMe", status: 200},
+		unauthenticated("getMe"),
+		{operation: "getMe", status: 500, code: apperr.ServerInternal, arrange: func(f *fakes) { f.identity = unreadableUser{f.identity} }},
+
+		{operation: "listConnections", status: 200},
+		{operation: "listConnections", status: 400, code: apperr.RequestInvalid, query: "limit=many"},
+		unauthenticated("listConnections"),
+		{operation: "listConnections", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
+
+		{operation: "startConnection", status: 200},
+		{operation: "startConnection", status: 400, code: apperr.RequestInvalid, body: "{"},
+		unauthenticated("startConnection"),
+		{operation: "startConnection", status: 422, code: apperr.RequestValidationFailed, arrange: connectorAnswers(apperr.ToGRPC("area.connector",
+			apperr.Invalid(apperr.Field{Pointer: "/serviceId", Code: apperr.ConnectionUnknownService})))},
+		{operation: "startConnection", status: 503, code: apperr.ProviderUnavailable, arrange: connectorAnswers(apperr.ToGRPC("area.connector",
+			apperr.New(apperr.ProviderUnavailable, "not registered")))},
+		{operation: "startConnection", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
+		{operation: "startConnection", status: 500, code: apperr.ServerInternal, arrange: connectorAnswers(status.Error(codes.Internal, "broken"))},
+
+		{operation: "deleteConnection", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("deleteConnection"),
+		{operation: "deleteConnection", status: 501, code: apperr.ServerNotImplemented},
+
+		{operation: "oauthCallback", status: 303},
+		{operation: "oauthCallback", status: 303, anonymous: true},
+		{operation: "oauthCallback", status: 303, arrange: connectorAnswers(down)},
+		{operation: "oauthCallback", status: 400, code: apperr.RequestInvalid, query: "state=a&state=b"},
+
+		{operation: "listWorkflows", status: 200},
+		{operation: "listWorkflows", status: 400, code: apperr.RequestInvalid, query: "limit=many"},
+		unauthenticated("listWorkflows"),
+		{operation: "listWorkflows", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "createWorkflow", status: 201},
+		{operation: "createWorkflow", status: 400, code: apperr.RequestInvalid, body: "{"},
+		unauthenticated("createWorkflow"),
+		{operation: "createWorkflow", status: 409, code: apperr.IdempotencyKeyReused, arrange: workflowAnswers(keyReused)},
+		{operation: "createWorkflow", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
+		{operation: "createWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "getWorkflow", status: 200},
+		{operation: "getWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("getWorkflow"),
+		{operation: "getWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "getWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "updateWorkflow", status: 200},
+		{operation: "updateWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("updateWorkflow"),
+		{operation: "updateWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "updateWorkflow", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
+		{operation: "updateWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "setWorkflowEnabled", status: 200},
+		{operation: "setWorkflowEnabled", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("setWorkflowEnabled"),
+		{operation: "setWorkflowEnabled", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "setWorkflowEnabled", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "setWorkflowEnabled", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "deleteWorkflow", status: 204},
+		{operation: "deleteWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("deleteWorkflow"),
+		{operation: "deleteWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "deleteWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "listRuns", status: 200},
+		{operation: "listRuns", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("listRuns"),
+		{operation: "listRuns", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "listRuns", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.EngineUnavailable, "retry later")))},
+
+		{operation: "getRun", status: 200},
+		{operation: "getRun", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("getRun"),
+		{operation: "getRun", status: 404, code: apperr.RunNotFound, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.RunNotFound, "no such run")))},
+		{operation: "getRun", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+	}
+}
+
+// route is where the contract puts an operation.
+type route struct {
+	method, path string
+	operation    *openapi3.Operation
+}
+
+func operations(t *testing.T) map[string]route {
+	t.Helper()
+	all := map[string]route{}
+	for path, item := range loadDocument(t).Paths.Map() {
+		for method, operation := range item.Operations() {
+			all[operation.OperationID] = route{method, path, operation}
+		}
+	}
+	return all
+}
+
+var pathParameter = regexp.MustCompile(`\{[^}]+\}`)
+
+// request builds the request of c for the route of its operation.
+func (c contractCase) request(t *testing.T, to route) *http.Request {
+	t.Helper()
+	id := workflowID
+	if c.badID {
+		id = "not-a-uuid"
+	}
+	url := pathParameter.ReplaceAllString(to.path, id)
+	query := c.query
+	if query == "" && c.operation == "oauthCallback" {
+		query = "state=a&code=b"
+	}
+	if query != "" {
+		url += "?" + query
+	}
+	body := cmp.Or(c.body, validBodies[c.operation], requestBodies[c.operation])
+	req := httptest.NewRequestWithContext(t.Context(), to.method, url, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if !c.anonymous {
+		req.Header.Set("Authorization", "Bearer live")
+	}
+	for name, value := range c.header {
+		req.Header.Set(name, value)
+	}
+	return req
+}
+
+// Each response of the gateway is checked against the contract by serveRequest.
+func TestResponsesMatchContract(t *testing.T) {
+	router := loadContract(t)
+	routes := operations(t)
+	for _, c := range contractCases(t) {
+		t.Run(fmt.Sprintf("%s %d %s", c.operation, c.status, c.code), func(t *testing.T) {
+			to, known := routes[c.operation]
+			if !known {
+				t.Fatalf("the contract has no operation %q", c.operation)
+			}
+			f := workingFakes(t)
+			if c.arrange != nil {
+				c.arrange(f)
+			}
+			server := httpapi.NewServer(f.health, f.identity, time.Second, f.connector, time.Second, f.workflows, time.Second, f.runs, time.Second, oauthSettings, f.limits)
+			req := c.request(t, to)
+			// serveRequest skips a request that matches no route of the contract.
+			if found, _, err := router.FindRoute(req); err != nil || found.Operation.OperationID != c.operation {
+				t.Fatalf("%s %s is not %s: %v", req.Method, req.URL, c.operation, err)
+			}
+			res := serveRequest(t, router, server, req)
+			if res.status != c.status {
+				t.Fatalf("status %d, want %d: %s", res.status, c.status, res.body)
+			}
+			if c.code != "" {
+				assertProblem(t, res, c.status, string(c.code))
+			}
+			if c.sends != "" && res.header.Get(c.sends) == "" {
+				t.Errorf("no %s header", c.sends)
+			}
+		})
+	}
+}
+
+// A route or a status added to the contract cannot go unchecked.
+func TestEveryResponseOfTheContractHasACase(t *testing.T) {
+	routes := operations(t)
+	covered := map[string]map[string]bool{}
+	for _, c := range contractCases(t) {
+		to, known := routes[c.operation]
+		if !known {
+			t.Errorf("case of the unknown operation %q", c.operation)
+			continue
+		}
+		response := strconv.Itoa(c.status)
+		if to.operation.Responses.Status(c.status) == nil {
+			response = "default"
+		}
+		if covered[c.operation] == nil {
+			covered[c.operation] = map[string]bool{}
+		}
+		covered[c.operation][response] = true
+	}
+	for _, id := range slices.Sorted(maps.Keys(routes)) {
+		for _, response := range slices.Sorted(maps.Keys(routes[id].operation.Responses.Map())) {
+			switch excluded := slices.Contains(unreachable[id], response); {
+			case !covered[id][response] && !excluded:
+				t.Errorf("%s: no case for its %s response", id, response)
+			case covered[id][response] && excluded:
+				t.Errorf("%s: its %s response has a case, remove it from unreachable", id, response)
+			}
+		}
+	}
+}
+
+// A code cannot stay listed for a response that left the contract.
+func TestEveryListedCodeHasADeclaredResponse(t *testing.T) {
+	routes := operations(t)
+	for id, byStatus := range operationCodes {
+		for code := range byStatus {
+			if to, known := routes[id]; !known || to.operation.Responses.Status(code) == nil {
+				t.Errorf("operationCodes: the contract declares no %d response for %q", code, id)
+			}
+		}
+	}
+}
+
+// The check itself must refuse what the contract does not describe.
+func TestADivergenceFromTheContractIsReported(t *testing.T) {
+	router := loadContract(t)
+	routes := operations(t)
+	const me = `{"id":"0198c0de-0000-7000-8000-000000000000","email":"ada@example.org","emailConfirmed":true,"createdAt":"2026-12-13T12:00:00Z"}`
+	problem := func(status int, code string) string {
+		return fmt.Sprintf(`{"type":"about:blank","title":"t","status":%d,"code":%q}`, status, code)
+	}
+	// reply is a response as the gateway would write it, with the headers given on top.
+	reply := func(status int, contentType, body string, headers ...string) response {
+		header := http.Header{}
+		for name, value := range transportHeaders {
+			header.Set(name, value)
+		}
+		header.Set("X-Request-ID", "r")
+		if contentType != "" {
+			header.Set("Content-Type", contentType)
+		}
+		for i := 0; i+1 < len(headers); i += 2 {
+			header.Set(headers[i], headers[i+1])
+		}
+		return response{status: status, header: header, body: []byte(body)}
+	}
+	const jsonType, problemType = "application/json", "application/problem+json"
+
+	for name, tt := range map[string]struct {
+		operation string
+		res       response
+		described bool
+	}{
+		"described success":            {"getMe", reply(200, jsonType, me), true},
+		"described error":              {"getMe", reply(401, problemType, problem(401, "auth.unauthenticated")), true},
+		"common error under default":   {"getMe", reply(503, problemType, problem(503, "server.unavailable")), true},
+		"status not listed":            {"getMe", reply(404, problemType, problem(404, "workflow.not_found")), false},
+		"common code, another status":  {"getMe", reply(418, problemType, problem(418, "server.internal")), false},
+		"success status not listed":    {"getMe", reply(202, jsonType, me), false},
+		"problem with another status":  {"getMe", reply(401, problemType, problem(403, "auth.unauthenticated")), false},
+		"header not declared":          {"getMe", reply(200, jsonType, me, "X-Debug", "1"), false},
+		"transport header changed":     {"getMe", reply(200, jsonType, me, "Cache-Control", "public"), false},
+		"property not declared":        {"getMe", reply(200, jsonType, strings.Replace(me, "{", `{"password":"x",`, 1)), false},
+		"property missing":             {"getMe", reply(200, jsonType, `{}`), false},
+		"format not respected":         {"getMe", reply(200, jsonType, strings.Replace(me, "ada@example.org", "ada", 1)), false},
+		"content type not declared":    {"getMe", reply(200, "text/plain", me), false},
+		"body where none is described": {"deleteWorkflow", reply(204, "", `{}`), false},
+		"304 without its ETag":         {"getAbout", reply(304, "", "", "Cache-Control", "no-cache"), false},
+		"304 on an operation without":  {"getMe", reply(304, "", ""), false},
+		"code of the operation":        {"startConnection", reply(503, problemType, problem(503, "provider.unavailable")), true},
+		"code on a status not listed":  {"startConnection", reply(429, problemType, problem(429, "provider.unavailable")), false},
+		"code of another operation":    {"getMe", reply(503, problemType, problem(503, "provider.unavailable")), false},
+		"common code not found":        {"getMe", reply(404, problemType, problem(404, "request.not_found")), true},
+
+		"listed status, another code":   {"getMe", reply(401, problemType, problem(401, "workflow.not_found")), false},
+		"listed status, code elsewhere": {"register", reply(422, problemType, problem(422, "idempotency.key_reused")), false},
+		"problem with a parameter":      {"getMe", reply(401, problemType+"; charset=utf-8", problem(401, "workflow.not_found")), false},
+
+		"absolute URI":             {"startConnection", reply(200, jsonType, `{"authorizationUrl":"https://provider.example/a"}`), true},
+		"URI that is not absolute": {"startConnection", reply(200, jsonType, `{"authorizationUrl":"/authorize"}`), false},
+		"unreadable URI reference": {"getMe", reply(401, problemType, strings.Replace(problem(401, "auth.unauthenticated"), "{", `{"instance":"%zz",`, 1)), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			req := contractCase{operation: tt.operation}.request(t, routes[tt.operation])
+			found, params, err := router.FindRoute(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := divergences(t.Context(), req, found, params, tt.res)
+			if (len(got) == 0) != tt.described {
+				t.Errorf("divergences %q, described = %v", got, tt.described)
+			}
+		})
+	}
+}

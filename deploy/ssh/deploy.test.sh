@@ -35,8 +35,14 @@ cat >"$bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 echo "docker $*" >>"$FAKE_LOG"
 [[ -n ${FAKE_DOCKER_FAILS:-} && " $* " == *" $FAKE_DOCKER_FAILS "* ]] && exit 1
+# The health check, the only exec, fails its first FAKE_HEALTH_FAILURES calls.
+if [[ " $* " == *" exec "* ]] && (($(grep -c " exec " "$FAKE_LOG") <= ${FAKE_HEALTH_FAILURES:-0})); then
+  exit 1
+fi
 exit 0
 FAKE
+# The pauses between two health checks take no time here.
+printf '#!/usr/bin/env bash\n' >"$bin/sleep"
 chmod +x "$bin"/*
 
 failed=0
@@ -59,6 +65,7 @@ check() {
   [[ $got == "$want" ]] || fail "$name: exit $got, want $want"
 }
 live() { cat "$FAKE_ROOT/staging/compose.yaml"; }
+health_checks() { grep -c " exec " "$FAKE_LOG"; }
 
 export DEPLOY_HOST=host.example
 reset
@@ -84,7 +91,12 @@ FAKE_DOCKER_FAILS=pull check "failed pull" 1 staging "$sha"
 reset
 FAKE_DOCKER_FAILS=up check "unhealthy service" 1 staging "$sha"
 reset
+FAKE_HEALTH_FAILURES=1 check "health endpoint answers late" 0 staging "$sha"
+[[ $(health_checks) == 2 ]] || fail "health endpoint answers late: $(health_checks) checks, want 2"
+
+reset
 FAKE_DOCKER_FAILS=exec check "health endpoint down" 1 staging "$sha"
+[[ $(health_checks) == 5 ]] || fail "health endpoint down: $(health_checks) checks, want 5"
 
 reset
 rm "$FAKE_ROOT/staging/.env"

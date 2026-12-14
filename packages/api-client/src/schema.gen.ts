@@ -12,9 +12,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Health of the gateway and of the internal services
-         * @description Calls the gRPC health service of each internal service in parallel, with a deadline per
-         *     service. Answers `200` when all of them serve and `503` otherwise, with the same body shape.
+         * Health of the gateway, of the internal services and of the database
+         * @description Calls the gRPC health service of each internal service in parallel, under one deadline that
+         *     keeps the answer within one second. Each service with a database also says whether it reaches
+         *     it, and these answers make up the `database` entry. Answers `200` when every entry is `ok` and
+         *     `503` otherwise, with the same body shape.
          */
         get: operations["getHealth"];
         put?: never;
@@ -173,6 +175,7 @@ export interface paths {
          * @description The client sends the browser to `authorizationUrl`. The provider then calls
          *     `/v1/oauth/callback`. A user has at most one connection per service: authorizing again
          *     replaces it. Field code: `connection.unknown_service`.
+         *     `503 provider.unavailable` when the server is not registered at the service.
          */
         post: operations["startConnection"];
         delete?: never;
@@ -387,12 +390,12 @@ export interface components {
         HealthCheck: {
             status: components["schemas"]["HealthStatus"];
             latencyMs: number;
-            /** @description Cause of the failure, a gRPC code or a health status (`NOT_SERVING`). */
+            /** @description Cause of the failure, a gRPC code or a health status (`NOT_SERVING`, `UNKNOWN`). */
             error?: string;
         };
         HealthReport: {
             status: components["schemas"]["HealthStatus"];
-            /** @description One result per internal service, indexed by its name. */
+            /** @description One result per internal service, indexed by its name, and one named `database`. */
             checks: {
                 [key: string]: components["schemas"]["HealthCheck"];
             };
@@ -668,6 +671,16 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description A service that the request needs cannot answer. */
+        Unavailable: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestID"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Unexpected error, or operation not implemented yet. */
         Error: {
             headers: {
@@ -719,7 +732,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Every internal service is serving. */
+            /** @description Every internal service is serving and reaches the database. */
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];
@@ -733,6 +746,10 @@ export interface operations {
                      *         "identity": {
                      *           "status": "ok",
                      *           "latencyMs": 2
+                     *         },
+                     *         "database": {
+                     *           "status": "ok",
+                     *           "latencyMs": 3
                      *         }
                      *       }
                      *     }
@@ -740,7 +757,7 @@ export interface operations {
                     "application/json": components["schemas"]["HealthReport"];
                 };
             };
-            /** @description At least one internal service is unreachable or not serving. */
+            /** @description At least one internal service is unreachable or not serving, or the database is not reached. */
             503: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];
@@ -752,9 +769,13 @@ export interface operations {
                      *       "status": "fail",
                      *       "checks": {
                      *         "identity": {
+                     *           "status": "ok",
+                     *           "latencyMs": 2
+                     *         },
+                     *         "database": {
                      *           "status": "fail",
-                     *           "latencyMs": 2000,
-                     *           "error": "DeadlineExceeded"
+                     *           "latencyMs": 12,
+                     *           "error": "NOT_SERVING"
                      *         }
                      *       }
                      *     }
@@ -1014,6 +1035,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["Unavailable"];
             default: components["responses"]["Error"];
         };
     };

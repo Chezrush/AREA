@@ -68,6 +68,8 @@ services:
     environment:
       GATEWAY_ENVIRONMENT: ${AREA_ENVIRONMENT}
       GATEWAY_SERVICES_PAGE_URL: /services
+      # The proxy of the host, then edge. 3 behind a CDN that the host proxy trusts.
+      GATEWAY_TRUSTED_PROXY_HOPS: ${AREA_PROXY_HOPS:-2}
     env_file: !override
       - path: ./env/gateway.env
         required: false

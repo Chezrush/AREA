@@ -34,7 +34,7 @@ func newServer(checker httpapi.HealthChecker, identity httpapi.Identity) *httpap
 		fakeConnections: &fakeConnections{},
 		catalog:         &connectorv1.GetCatalogResponse{SchemaVersion: 1, CatalogVersion: "v1"},
 	}
-	return httpapi.NewServer(checker, identity, time.Second, empty, time.Second, &fakeWorkflows{}, time.Second, &fakeRuns{}, time.Second, oauthSettings)
+	return httpapi.NewServer(checker, identity, time.Second, empty, time.Second, &fakeWorkflows{}, time.Second, &fakeRuns{}, time.Second, oauthSettings, noLimits())
 }
 
 func someCatalog(t *testing.T) *connectorv1.GetCatalogResponse {
@@ -72,7 +72,7 @@ func about(t *testing.T, connector fakeConnector, ifNoneMatch string) response {
 	if ifNoneMatch != "" {
 		req.Header.Set("If-None-Match", ifNoneMatch)
 	}
-	server := httpapi.NewServer(fakeChecker{}, &fakeIdentity{}, time.Second, connector, time.Second, &fakeWorkflows{}, time.Second, &fakeRuns{}, time.Second, oauthSettings)
+	server := httpapi.NewServer(fakeChecker{}, &fakeIdentity{}, time.Second, connector, time.Second, &fakeWorkflows{}, time.Second, &fakeRuns{}, time.Second, oauthSettings, noLimits())
 	return serveRequest(t, loadContract(t), server, req)
 }
 
