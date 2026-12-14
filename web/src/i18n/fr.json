@@ -45,29 +45,58 @@
     "intro": {
       "default": "Choisissez ce qui déclenche le workflow, puis ce qu'il fait, étape par étape."
     },
+    "name": { "label": "Nom du workflow" },
+    "save": {
+      "default": "Enregistrer",
+      "pending": "Enregistrement…",
+      "success": "Le workflow « {{name}} » est enregistré et activé.",
+      "noReaction": "Un workflow a besoin d'au moins une réaction. Ajoutez-en une."
+    },
     "trigger": {
       "default": "Déclencheur",
       "label": "Quand ceci arrive",
       "placeholder": "Choisir une action"
     },
     "reaction": {
-      "default": "Réaction {{position}}",
+      "main": "Réaction {{position}}",
+      "yes": "Si oui : réaction {{position}}",
+      "no": "Si non : réaction {{position}}",
       "label": "Faire ceci",
       "placeholder": "Choisir une réaction"
     },
+    "condition": {
+      "default": "Condition",
+      "add": "Ajouter une condition",
+      "remove": "Retirer la condition",
+      "value": "Si cette donnée",
+      "placeholder": "Choisir la donnée à tester",
+      "noValue": "Choisissez d'abord le déclencheur",
+      "operator": "Comparaison",
+      "compareTo": "Valeur à comparer"
+    },
+    "operator": {
+      "equals": "est égale à",
+      "contains": "contient",
+      "gt": "est plus grande que",
+      "lt": "est plus petite que",
+      "exists": "existe"
+    },
+    "branch": { "yes": "Si oui", "no": "Si non" },
     "param": { "optional": "{{label}} (facultatif)", "placeholder": "Choisir une valeur" },
     "add": {
       "default": "Ajouter une réaction",
-      "first": "Ajouter une réaction après le déclencheur",
-      "after": "Ajouter une réaction après la réaction {{position}}"
+      "first": "Ajouter une réaction au début : {{step}}",
+      "after": "Ajouter une réaction après : {{step}}"
     },
-    "up": { "default": "Monter", "label": "Monter : réaction {{position}}" },
-    "down": { "default": "Descendre", "label": "Descendre : réaction {{position}}" },
-    "remove": { "default": "Retirer", "label": "Retirer : réaction {{position}}" },
+    "up": { "default": "Monter", "label": "Monter : {{step}}" },
+    "down": { "default": "Descendre", "label": "Descendre : {{step}}" },
+    "remove": { "default": "Retirer", "label": "Retirer : {{step}}" },
     "announce": {
-      "added": "Réaction ajoutée en position {{position}}.",
-      "moved": "Réaction déplacée en position {{position}}.",
-      "removed": "Réaction {{position}} retirée."
+      "added": "Étape ajoutée : {{step}}.",
+      "moved": "Étape déplacée : {{step}}.",
+      "removed": "Étape retirée : {{step}}.",
+      "conditionAdded": "Condition ajoutée, avec deux branches vides.",
+      "conditionRemoved": "Condition retirée. Les réactions de ses branches sont maintenant à la fin du workflow."
     }
   },
   "notFound": {
@@ -100,6 +129,7 @@
     },
     "submit": { "default": "Confirmer mon compte", "pending": "Confirmation en cours…" }
   },
+  "select": { "required": { "default": "Obligatoire" }, "empty": { "default": "Aucune valeur" } },
   "fields": {
     "email": {
       "default": "E-mail",
@@ -131,6 +161,17 @@
     },
     "catalogue": {
       "unsupported_version": "Cette page ne prend pas en charge la version du catalogue envoyée par le serveur. Rechargez-la. Si le problème persiste, AREA doit être mis à jour."
+    },
+    "workflow": {
+      "unknown_component": "Ce service ou cette action n'existe plus. Choisissez-en un autre.",
+      "invalid_param": "Cette valeur n'est pas valide pour ce champ. Corrigez-la.",
+      "invalid_reference": "Cette donnée n'existe pas, ou vient d'une étape qui ne s'exécute pas avant celle-ci. Choisissez ou écrivez-en une autre."
+    },
+    "template": {
+      "syntax": "Une donnée est mal écrite. Utilisez cette forme : {{example}}."
+    },
+    "idempotency": {
+      "in_progress": "Le premier enregistrement est encore en cours. Réessayez dans un instant."
     },
     "validation": {
       "required": "Remplissez ce champ.",

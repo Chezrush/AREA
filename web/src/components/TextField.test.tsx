@@ -46,4 +46,11 @@ describe('TextField', () => {
     expect(input).toHaveAttribute('autocomplete', 'email');
     expect(inputRef.current).toBe(input);
   });
+
+  it('gives its input element with several lines too', () => {
+    const inputRef = createRef<HTMLInputElement | HTMLTextAreaElement>();
+    render(<TextField label="Message" isMultiline inputRef={inputRef} />);
+
+    expect(inputRef.current).toBe(screen.getByRole('textbox', { name: 'Message' }));
+  });
 });
