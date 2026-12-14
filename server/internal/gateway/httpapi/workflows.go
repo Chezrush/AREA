@@ -1,0 +1,294 @@
+package httpapi
+
+import (
+	"context"
+	"fmt"
+	"unicode/utf8"
+	"uuid"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/structpb"
+
+	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/requestid"
+)
+
+// Workflows is what the gateway asks the workflow service.
+type Workflows interface {
+	Create(ctx context.Context, in *workflowv1.CreateRequest, opts ...grpc.CallOption) (*workflowv1.CreateResponse, error)
+	Update(ctx context.Context, in *workflowv1.UpdateRequest, opts ...grpc.CallOption) (*workflowv1.UpdateResponse, error)
+	Get(ctx context.Context, in *workflowv1.GetRequest, opts ...grpc.CallOption) (*workflowv1.GetResponse, error)
+	List(ctx context.Context, in *workflowv1.ListRequest, opts ...grpc.CallOption) (*workflowv1.ListResponse, error)
+	SetEnabled(ctx context.Context, in *workflowv1.SetEnabledRequest, opts ...grpc.CallOption) (*workflowv1.SetEnabledResponse, error)
+	Delete(ctx context.Context, in *workflowv1.DeleteRequest, opts ...grpc.CallOption) (*workflowv1.DeleteResponse, error)
+}
+
+// maxGraphBytes keeps a request below gRPC's default message limit of 4 MiB: a
+// body of 1 MiB can grow past it once encoded.
+const maxGraphBytes = 3 << 20
+
+var (
+	nodeKinds = map[NodeKind]workflowv1.NodeKind{
+		NodeKindTrigger:   workflowv1.NodeKind_NODE_KIND_TRIGGER,
+		NodeKindReaction:  workflowv1.NodeKind_NODE_KIND_REACTION,
+		NodeKindCondition: workflowv1.NodeKind_NODE_KIND_CONDITION,
+	}
+	operators = map[ConditionOperator]workflowv1.Operator{
+		ConditionOperatorEquals:   workflowv1.Operator_OPERATOR_EQUALS,
+		ConditionOperatorContains: workflowv1.Operator_OPERATOR_CONTAINS,
+		ConditionOperatorGt:       workflowv1.Operator_OPERATOR_GT,
+		ConditionOperatorLt:       workflowv1.Operator_OPERATOR_LT,
+		ConditionOperatorExists:   workflowv1.Operator_OPERATOR_EXISTS,
+	}
+	branches = map[EdgeBranch]workflowv1.Branch{
+		EdgeBranchNext:  workflowv1.Branch_BRANCH_NEXT,
+		EdgeBranchTrue:  workflowv1.Branch_BRANCH_TRUE,
+		EdgeBranchFalse: workflowv1.Branch_BRANCH_FALSE,
+	}
+)
+
+// ListWorkflows implements GET /v1/workflows.
+func (s *Server) ListWorkflows(ctx context.Context, request ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
+	defer cancel()
+	ask := &workflowv1.ListRequest{}
+	if limit := request.Params.Limit; limit != nil {
+		ask.Limit = int32(*limit) //nolint:gosec // G115: the contract bounds it to 100
+	}
+	if cursor := request.Params.Cursor; cursor != nil {
+		if !utf8.ValidString(*cursor) {
+			return nil, apperr.New(apperr.RequestInvalid, "The cursor is unreadable.")
+		}
+		ask.Cursor = *cursor
+	}
+	res, err := s.workflows.List(ctx, ask)
+	if err != nil {
+		return nil, err
+	}
+	page := WorkflowPage{Items: []Workflow{}}
+	for _, w := range res.GetWorkflows() {
+		item, err := workflowBodyOf(w)
+		if err != nil {
+			return nil, err
+		}
+		page.Items = append(page.Items, item)
+	}
+	if next := res.GetNextCursor(); next != "" {
+		page.NextCursor = &next
+	}
+	id := requestid.FromContext(ctx)
+	return ListWorkflows200JSONResponse{Body: page, Headers: ListWorkflows200ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// CreateWorkflow implements POST /v1/workflows.
+func (s *Server) CreateWorkflow(ctx context.Context, request CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error) {
+	graph, err := graphProto(request.Body.Graph)
+	if err != nil {
+		return nil, err
+	}
+	ask := &workflowv1.CreateRequest{Name: request.Body.Name, Graph: graph}
+	if key := request.Params.IdempotencyKey; key != nil {
+		// A header may hold any byte, a protobuf string only UTF-8.
+		if !utf8.ValidString(*key) {
+			return nil, apperr.New(apperr.RequestInvalid, "The Idempotency-Key header is not UTF-8.")
+		}
+		ask.IdempotencyKey = *key
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
+	defer cancel()
+	res, err := s.workflows.Create(ctx, ask)
+	if err != nil {
+		return nil, graphRefusal(err)
+	}
+	body, err := workflowBodyOf(res.GetWorkflow())
+	if err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	// Relative to /v1/workflows, so it holds behind any prefix.
+	headers := CreateWorkflow201ResponseHeaders{XRequestID: &id, Location: "workflows/" + res.GetWorkflow().GetId()}
+	return CreateWorkflow201JSONResponse{Body: body, Headers: headers}, nil
+}
+
+// GetWorkflow implements GET /v1/workflows/{workflowId}.
+func (s *Server) GetWorkflow(ctx context.Context, request GetWorkflowRequestObject) (GetWorkflowResponseObject, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
+	defer cancel()
+	res, err := s.workflows.Get(ctx, &workflowv1.GetRequest{WorkflowId: uuid.UUID(request.WorkflowId).String()})
+	if err != nil {
+		return nil, err
+	}
+	body, err := workflowBodyOf(res.GetWorkflow())
+	if err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	return GetWorkflow200JSONResponse{Body: body, Headers: GetWorkflow200ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// UpdateWorkflow implements PUT /v1/workflows/{workflowId}.
+func (s *Server) UpdateWorkflow(ctx context.Context, request UpdateWorkflowRequestObject) (UpdateWorkflowResponseObject, error) {
+	graph, err := graphProto(request.Body.Graph)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
+	defer cancel()
+	res, err := s.workflows.Update(ctx, &workflowv1.UpdateRequest{
+		WorkflowId: uuid.UUID(request.WorkflowId).String(), Name: request.Body.Name, Graph: graph,
+	})
+	if err != nil {
+		return nil, graphRefusal(err)
+	}
+	body, err := workflowBodyOf(res.GetWorkflow())
+	if err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	return UpdateWorkflow200JSONResponse{Body: body, Headers: UpdateWorkflow200ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// SetWorkflowEnabled implements PATCH /v1/workflows/{workflowId}.
+func (s *Server) SetWorkflowEnabled(ctx context.Context, request SetWorkflowEnabledRequestObject) (SetWorkflowEnabledResponseObject, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
+	defer cancel()
+	res, err := s.workflows.SetEnabled(ctx, &workflowv1.SetEnabledRequest{
+		WorkflowId: uuid.UUID(request.WorkflowId).String(), Enabled: request.Body.Enabled,
+	})
+	if err != nil {
+		return nil, err
+	}
+	body, err := workflowBodyOf(res.GetWorkflow())
+	if err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	return SetWorkflowEnabled200JSONResponse{Body: body, Headers: SetWorkflowEnabled200ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// DeleteWorkflow implements DELETE /v1/workflows/{workflowId}.
+func (s *Server) DeleteWorkflow(ctx context.Context, request DeleteWorkflowRequestObject) (DeleteWorkflowResponseObject, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
+	defer cancel()
+	if _, err := s.workflows.Delete(ctx, &workflowv1.DeleteRequest{WorkflowId: uuid.UUID(request.WorkflowId).String()}); err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	return DeleteWorkflow204Response{Headers: DeleteWorkflow204ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// graphRefusal names the node of each invalid field of a refused graph. Any
+// other error is returned as it is.
+func graphRefusal(err error) error {
+	for _, detail := range status.Convert(err).Details() {
+		refused, ok := detail.(*workflowv1.GraphViolations)
+		if !ok {
+			continue
+		}
+		var fields []apperr.Field
+		for _, v := range refused.GetViolations() {
+			fields = append(fields, apperr.Field{Pointer: v.GetField(), Code: apperr.Code(v.GetCode()), Message: v.GetMessage(), NodeID: v.GetNodeId()})
+		}
+		return apperr.Invalid(fields...)
+	}
+	return err
+}
+
+// graphProto translates a graph that the contract has accepted.
+func graphProto(body Graph) (*workflowv1.Graph, error) {
+	graph := &workflowv1.Graph{}
+	for _, n := range body.Nodes {
+		node := &workflowv1.Node{Id: n.Id, Kind: nodeKinds[n.Kind]}
+		if n.ServiceId != nil {
+			node.ProviderId = *n.ServiceId
+		}
+		if n.ComponentId != nil {
+			node.ComponentId = *n.ComponentId
+		}
+		if n.Params != nil {
+			params, err := structpb.NewStruct(*n.Params)
+			if err != nil {
+				return nil, apperr.Wrap(apperr.RequestInvalid, err, "The parameters of a node cannot be read.")
+			}
+			node.Params = params
+		}
+		if c := n.Condition; c != nil {
+			// compareTo keeps its presence: an empty string is a value.
+			node.Condition = &workflowv1.Condition{Value: c.Value, Operator: operators[c.Operator], CompareTo: c.CompareTo}
+		}
+		graph.Nodes = append(graph.Nodes, node)
+	}
+	for _, e := range body.Edges {
+		graph.Edges = append(graph.Edges, &workflowv1.Edge{From: e.From, To: e.To, Branch: branches[e.Branch]})
+	}
+	if proto.Size(graph) > maxGraphBytes {
+		return nil, apperr.New(apperr.RequestInvalid, "The graph is too large.")
+	}
+	return graph, nil
+}
+
+func workflowBodyOf(w *workflowv1.Workflow) (Workflow, error) {
+	id, err := uuid.Parse(w.GetId())
+	if err != nil {
+		return Workflow{}, fmt.Errorf("workflow sent the workflow id %q: %w", w.GetId(), err)
+	}
+	graph, err := graphBody(w.GetGraph())
+	if err != nil {
+		return Workflow{}, fmt.Errorf("workflow %s: %w", w.GetId(), err)
+	}
+	return Workflow{
+		Id: [16]byte(id), Name: w.GetName(), Enabled: w.GetEnabled(), Version: int(w.GetVersion()), Graph: graph,
+		CreatedAt: w.GetCreatedAt().AsTime(), UpdatedAt: w.GetUpdatedAt().AsTime(),
+	}, nil
+}
+
+func graphBody(graph *workflowv1.Graph) (Graph, error) {
+	body := Graph{Nodes: []Node{}, Edges: []Edge{}}
+	for _, n := range graph.GetNodes() {
+		kind, ok := keyOf(nodeKinds, n.GetKind())
+		if !ok {
+			return Graph{}, fmt.Errorf("node %q of unknown kind %v", n.GetId(), n.GetKind())
+		}
+		node := Node{Id: n.GetId(), Kind: kind}
+		if provider := n.GetProviderId(); provider != "" {
+			node.ServiceId = &provider
+		}
+		if component := n.GetComponentId(); component != "" {
+			node.ComponentId = &component
+		}
+		if n.GetParams() != nil {
+			params := n.GetParams().AsMap()
+			node.Params = &params
+		}
+		if c := n.GetCondition(); c != nil {
+			operator, ok := keyOf(operators, c.GetOperator())
+			if !ok {
+				return Graph{}, fmt.Errorf("node %q with the unknown operator %v", n.GetId(), c.GetOperator())
+			}
+			node.Condition = &Condition{Value: c.GetValue(), Operator: operator, CompareTo: c.CompareTo}
+		}
+		body.Nodes = append(body.Nodes, node)
+	}
+	for _, e := range graph.GetEdges() {
+		branch, ok := keyOf(branches, e.GetBranch())
+		if !ok {
+			return Graph{}, fmt.Errorf("edge %s -> %s on the unknown branch %v", e.GetFrom(), e.GetTo(), e.GetBranch())
+		}
+		body.Edges = append(body.Edges, Edge{From: e.GetFrom(), To: e.GetTo(), Branch: branch})
+	}
+	return body, nil
+}
+
+// keyOf reads a translation table backwards.
+func keyOf[K, V comparable](table map[K]V, value V) (K, bool) {
+	for k, v := range table {
+		if v == value {
+			return k, true
+		}
+	}
+	var none K
+	return none, false
+}

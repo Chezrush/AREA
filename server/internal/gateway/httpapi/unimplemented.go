@@ -18,36 +18,6 @@ func (s *Server) DeleteConnection(ctx context.Context, _ DeleteConnectionRequest
 	return nil, notImplemented()
 }
 
-// ListWorkflows is not implemented yet.
-func (s *Server) ListWorkflows(ctx context.Context, _ ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// CreateWorkflow is not implemented yet.
-func (s *Server) CreateWorkflow(ctx context.Context, _ CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// GetWorkflow is not implemented yet.
-func (s *Server) GetWorkflow(ctx context.Context, _ GetWorkflowRequestObject) (GetWorkflowResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// UpdateWorkflow is not implemented yet.
-func (s *Server) UpdateWorkflow(ctx context.Context, _ UpdateWorkflowRequestObject) (UpdateWorkflowResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// SetWorkflowEnabled is not implemented yet.
-func (s *Server) SetWorkflowEnabled(ctx context.Context, _ SetWorkflowEnabledRequestObject) (SetWorkflowEnabledResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// DeleteWorkflow is not implemented yet.
-func (s *Server) DeleteWorkflow(ctx context.Context, _ DeleteWorkflowRequestObject) (DeleteWorkflowResponseObject, error) {
-	return nil, notImplemented()
-}
-
 // ListRuns is not implemented yet.
 func (s *Server) ListRuns(ctx context.Context, _ ListRunsRequestObject) (ListRunsResponseObject, error) {
 	return nil, notImplemented()
