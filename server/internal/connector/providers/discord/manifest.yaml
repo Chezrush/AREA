@@ -1,0 +1,31 @@
+# The user picks one channel when connecting: Discord then creates an incoming
+# webhook there. No bot joins the server and no message is read
+# (doc/providers/discord.md).
+id: discord
+manifest_version: 1
+name: { en: Discord, fr: Discord }
+description: { en: "Post messages in a Discord channel", fr: "Publier des messages dans un salon Discord" }
+auth:
+  type: oauth2
+  authorize_url: https://discord.com/oauth2/authorize
+  token_url: https://discord.com/api/oauth2/token
+  pkce: true
+  # webhook.incoming creates the webhook, identify names the connected account.
+  scopes: [identify, webhook.incoming]
+  client_id_env: DISCORD_CLIENT_ID
+  client_secret_env: DISCORD_CLIENT_SECRET
+reactions:
+  - id: send_message
+    description: { en: "Send a message to the connected channel", fr: "Envoyer un message dans le salon connecté" }
+    side_effect: true
+    # Discord cannot deduplicate a webhook message: retrying after an answer that
+    # was lost posts it twice.
+    idempotency: none
+    params:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, label: { en: Message, fr: Message }, minLength: 1, maxLength: 2000 }
+        # Left out, it is none.
+        mention: { type: string, label: { en: "Ping (none or here)", fr: "Notifier (none ou here)" }, enum: [none, here] }
+    outputs: { message_id: string, channel_id: string }
