@@ -1,6 +1,7 @@
 import type { Schema } from '@area/api-client';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 import { Alert } from '@/components/Alert';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
@@ -23,17 +24,13 @@ interface BuilderFormProps {
 export function BuilderForm({ services }: BuilderFormProps) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
-  const { mutate, error, variables: sent, isPending, isSuccess } = useSaveWorkflow(services);
+  const { mutate, error, variables: sent, isPending } = useSaveWorkflow(services);
   const form = useRef<HTMLDivElement>(null);
-  const saved = useRef<HTMLParagraphElement>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     if (error) form.current?.querySelector<HTMLElement>(FIELD_IN_ERROR)?.focus();
   }, [error]);
-
-  useEffect(() => {
-    if (isSuccess) saved.current?.focus();
-  }, [isSuccess]);
 
   const errors = error && sent && locateErrors(error.fields, toGraph(sent, services));
   const errorOf: ErrorOf = (field) => {
@@ -42,13 +39,14 @@ export function BuilderForm({ services }: BuilderFormProps) {
     return errorMessage(t, code);
   };
 
+  function save() {
+    mutate(draft, {
+      onSuccess: ({ name }) => navigate('/workflows', { state: { saved: name } }),
+    });
+  }
+
   return (
     <div ref={form} className={styles.form}>
-      {isSuccess && (
-        <p ref={saved} tabIndex={-1} className={styles.saved}>
-          {t('builder.save.success', { name: sent.name.trim() })}
-        </p>
-      )}
       <div className={styles.name}>
         <TextField
           isRequired
@@ -73,11 +71,7 @@ export function BuilderForm({ services }: BuilderFormProps) {
         </Alert>
       )}
       <div>
-        <Button
-          isPending={isPending}
-          pendingLabel={t('builder.save.pending')}
-          onPress={() => mutate(draft, { onSuccess: () => setDraft(EMPTY_DRAFT) })}
-        >
+        <Button isPending={isPending} pendingLabel={t('builder.save.pending')} onPress={save}>
           {t('builder.save.default')}
         </Button>
       </div>

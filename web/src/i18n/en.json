@@ -12,9 +12,15 @@
     "error": { "default": "We cannot check your session" },
     "retry": { "default": "Try again", "pending": "Trying again…" }
   },
-  "home": {
-    "title": { "default": "Home" },
-    "welcome": { "default": "Welcome to AREA" }
+  "workflows": {
+    "title": { "default": "My workflows" },
+    "state": { "enabled": "Enabled", "disabled": "Disabled" },
+    "toggle": { "label": "Enable {{name}}" },
+    "empty": { "default": "You have no workflows yet. Create the first one." },
+    "loading": { "default": "Loading your workflows…" },
+    "more": { "default": "Show more", "pending": "Loading…" },
+    "toggleFailed": { "default": "{{name}} could not be changed. {{reason}}" },
+    "saved": { "default": "The workflow \"{{name}}\" is saved and enabled." }
   },
   "services": {
     "title": { "default": "Services" },
@@ -47,7 +53,6 @@
     "save": {
       "default": "Save",
       "pending": "Saving…",
-      "success": "The workflow \"{{name}}\" is saved and enabled.",
       "noReaction": "A workflow needs at least one reaction. Add one."
     },
     "trigger": {

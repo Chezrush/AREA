@@ -1,4 +1,4 @@
-import { createBrowserRouter, type RouteObject } from 'react-router';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { Layout } from '@/components/Layout';
 import { ConfirmEmailPage } from '@/features/auth/ConfirmEmailPage';
 import { GuestRoute } from '@/features/auth/GuestRoute';
@@ -6,9 +6,9 @@ import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { RequireAuth } from '@/features/auth/RequireAuth';
 import { BuilderPage } from '@/features/builder/BuilderPage';
-import { HomePage } from '@/features/home/HomePage';
 import { NotFoundPage } from '@/features/not-found/NotFoundPage';
 import { ServicesPage } from '@/features/services/ServicesPage';
+import { WorkflowsPage } from '@/features/workflows/WorkflowsPage';
 
 /** Route tree of the web client. Exported so tests can mount it in a memory router. */
 export const routes: RouteObject[] = [
@@ -18,8 +18,9 @@ export const routes: RouteObject[] = [
       {
         element: <RequireAuth />,
         children: [
-          { index: true, element: <HomePage /> },
+          { index: true, element: <Navigate to="/workflows" replace /> },
           { path: 'services', element: <ServicesPage /> },
+          { path: 'workflows', element: <WorkflowsPage /> },
           { path: 'workflows/new', element: <BuilderPage /> },
         ],
       },

@@ -44,7 +44,7 @@ Open `/workflows/new` and fill in the steps below, with your own repository in p
 | If yes: reaction 2 | GitHub: Comment on an issue | Repository: `{{ trigger.repository }}`, issue number: `{{ trigger.issue_number }}`, comment: `Bug received, the team is notified.` |
 | If no: reaction 1 | Discord: Send a message to the connected channel | Message: `New issue: {{ trigger.title }} {{ trigger.url }}` |
 
-Press "Save": the page says that the workflow is saved and enabled.
+Press "Save": the list of workflows opens and says that the workflow is saved and enabled.
 
 ## Run it
 

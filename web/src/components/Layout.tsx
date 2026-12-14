@@ -33,9 +33,14 @@ export function Layout() {
             {t('layout.brand.default')}
           </Link>
           {user && (
-            <NavLink to="/services" className={styles.link ?? ''}>
-              {t('services.title.default')}
-            </NavLink>
+            <>
+              <NavLink end to="/workflows" className={styles.link ?? ''}>
+                {t('workflows.title.default')}
+              </NavLink>
+              <NavLink to="/services" className={styles.link ?? ''}>
+                {t('services.title.default')}
+              </NavLink>
+            </>
           )}
           {user === null && (
             <>

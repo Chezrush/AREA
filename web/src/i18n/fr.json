@@ -12,9 +12,15 @@
     "error": { "default": "Impossible de vérifier votre session" },
     "retry": { "default": "Réessayer", "pending": "Nouvel essai en cours…" }
   },
-  "home": {
-    "title": { "default": "Accueil" },
-    "welcome": { "default": "Bienvenue sur AREA" }
+  "workflows": {
+    "title": { "default": "Mes workflows" },
+    "state": { "enabled": "Activé", "disabled": "Désactivé" },
+    "toggle": { "label": "Activer {{name}}" },
+    "empty": { "default": "Vous n'avez pas encore de workflow. Créez le premier." },
+    "loading": { "default": "Chargement de vos workflows…" },
+    "more": { "default": "Afficher plus", "pending": "Chargement…" },
+    "toggleFailed": { "default": "{{name}} n'a pas pu être modifié. {{reason}}" },
+    "saved": { "default": "Le workflow « {{name}} » est enregistré et activé." }
   },
   "services": {
     "title": { "default": "Services" },
@@ -49,7 +55,6 @@
     "save": {
       "default": "Enregistrer",
       "pending": "Enregistrement…",
-      "success": "Le workflow « {{name}} » est enregistré et activé.",
       "noReaction": "Un workflow a besoin d'au moins une réaction. Ajoutez-en une."
     },
     "trigger": {

@@ -131,8 +131,12 @@ describe('BuilderPage', () => {
     expect(kept.getByRole('button', { name: /Light the lamp/ })).toBeInTheDocument();
   });
 
-  it('saves the workflow, says so and starts a new one', async () => {
-    const requests = answerApi({ ...routes, 'POST /v1/workflows': created });
+  it('saves the workflow, then says so in the list of workflows', async () => {
+    const requests = answerApi({
+      ...routes,
+      'POST /v1/workflows': created,
+      'GET /v1/workflows': () => Response.json({ items: [] }),
+    });
     const user = await openBuilder();
     await user.type(screen.getByRole('textbox', { name: 'Workflow name' }), 'Rainy days');
     await choose(user, 'Trigger', 'It starts to rain');
@@ -140,12 +144,9 @@ describe('BuilderPage', () => {
     await user.type(screen.getByRole('textbox', { name: 'Colour' }), 'blue');
     await user.click(button('Save'));
 
-    expect(
-      await screen.findByText('The workflow "Rainy days" is saved and enabled.'),
-    ).toHaveFocus();
-    expect(screen.getByRole('textbox', { name: 'Workflow name' })).toHaveValue('');
-    expect(screen.getByText('Choose an action')).toBeInTheDocument();
-    expect(await requests.at(-1)?.json()).toEqual({
+    expect(await screen.findByRole('heading', { name: 'My workflows' })).toHaveFocus();
+    expect(screen.getByText('The workflow "Rainy days" is saved and enabled.')).toBeInTheDocument();
+    expect(await requests.find(({ method }) => method === 'POST')?.json()).toEqual({
       name: 'Rainy days',
       graph: {
         nodes: [

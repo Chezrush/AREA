@@ -28,13 +28,13 @@ function answerWithSession(isLoggedIn: boolean) {
 }
 
 describe('routing', () => {
-  it('shows the home page to a logged-in user', async () => {
+  it('opens the workflows of a logged-in user', async () => {
     answerAuth({ me: loggedIn });
     renderAt('/');
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading…');
-    expect(await heading('Home')).toBeInTheDocument();
-    expect(document.title).toBe('Home · AREA');
+    expect(await heading('My workflows')).toBeInTheDocument();
+    expect(document.title).toBe('My workflows · AREA');
   });
 
   it('shows the not-found page on an unknown address, even to a visitor', async () => {
@@ -53,7 +53,7 @@ describe('routing', () => {
 
     await user.click(screen.getByRole('link', { name: 'Back to home' }));
 
-    expect(await heading('Home')).toHaveFocus();
+    expect(await heading('My workflows')).toHaveFocus();
   });
 });
 
@@ -61,14 +61,14 @@ describe('protected pages', () => {
   it('asks a visitor to log in, then comes back to the page', async () => {
     const user = userEvent.setup();
     answerWithSession(false);
-    const router = renderAt('/?tab=recent');
+    const router = renderAt('/workflows?tab=recent');
 
     expect(await heading('Log in')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Email'), ada.email);
     await user.type(screen.getByLabelText('Password'), 'a long password{Enter}');
 
-    const home = await heading('Home');
-    await waitFor(() => expect(home).toHaveFocus());
+    const workflows = await heading('My workflows');
+    await waitFor(() => expect(workflows).toHaveFocus());
     expect(router.state.location.search).toBe('?tab=recent');
     expect(await screen.findByText(ada.email)).toBeInTheDocument();
   });
@@ -83,7 +83,7 @@ describe('protected pages', () => {
     answerAuth({ me: loggedIn });
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await heading('Home')).toBeInTheDocument();
+    expect(await heading('My workflows')).toBeInTheDocument();
   });
 });
 
