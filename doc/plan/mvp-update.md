@@ -99,7 +99,7 @@ leads to the end-to-end workflow come first, then the criteria of SYS-OBS and EN
 | End-to-end workflow: one trigger, two reactions, one condition | Done | [MVP demo](../demo/mvp-demo.md): a GitHub issue, a condition, a Discord message and an issue comment, built in the web builder. The branch where the condition holds was observed with the real providers on 14 December, with a workflow created through the API. `server/internal/e2e` runs both branches in CI against fake providers |
 | First architecture documentation | Written | [`../architecture/`](../architecture/README.md) |
 | Updated plan and analysis of changes | This document | |
-| Progress on a third of the catalogue points (6 of 18) | Partial progress, **no feature complete** | SEC-AUTH: registration with email confirmation, login, logout; no rate limit. ENG-ASYNC: runs executed by a separate worker from a PostgreSQL queue; a test stops the worker, queues work and restarts it without losing any. ENG-RETRY: a failed step is retried with growing, configurable delays, and a reaction runs once per idempotency key; no dead letter store, so nothing can be replayed. Nothing yet for the five others |
+| Progress on a third of the catalogue points (6 of 18) | Partial progress, **no feature complete** | SEC-AUTH: registration with email confirmation, login, logout, and a limit on registration and login attempts. ENG-ASYNC: runs executed by a separate worker from a PostgreSQL queue; a test stops the worker, queues work and restarts it without losing any. ENG-RETRY: a failed step is retried with growing, configurable delays, and a reaction runs once per idempotency key; no dead letter store, so nothing can be replayed. Nothing yet for the five others |
 | Tests and CI on each contribution | Done | Lint, tests and build on every pull request ([`../ci.md`](../ci.md)) |
 | Served OpenAPI description | Partial | Served at `/api/openapi.yaml` with the MVP routes; deleting a connection answers `501` |
 
@@ -107,7 +107,7 @@ What changed since 11 December, and what it costs:
 
 | Planned | On `main` | Cost |
 |---|---|---|
-| Four providers: GitHub, Discord, Google, Spotify | Three: Google is not started | No login through an external identity provider (OIDC), which the common base requires |
+| Four providers: GitHub, Discord, Google, Spotify | Four; Google is tested against a fake server only, not with real credentials | No login through an external identity provider (OIDC), which the common base requires |
 | Web: disconnect a service | Connecting only: the server answers `501` to a disconnection | A user cannot withdraw the access of a service from the product |
 | Web: edit and delete a workflow | Create, enable, disable and run history | A mistake in a workflow means disabling it and creating another one |
 | Accessibility of the web client | Component tests and contrasts of the design tokens; automated checks of the main pages come with #83, the full audit (#38) with the final product | Not tested with a screen reader |
