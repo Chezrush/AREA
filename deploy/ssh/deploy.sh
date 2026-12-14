@@ -53,12 +53,18 @@ if ! compose up --detach --no-build --wait --wait-timeout 180 --remove-orphans; 
   compose ps --all >&2
   exit 1
 fi
-# Container health does not say that the product answers: /health reports every internal service.
-if ! compose exec -T web wget -q -O /dev/null http://edge/api/health; then
-  echo "/api/health does not answer 200" >&2
-  compose ps --all >&2
-  exit 1
-fi
+# Container health does not say that the product answers: /health reports every internal service and
+# the database. Its deadline is short and the first connections of a new stack are cold: try again.
+attempt=1
+until compose exec -T web wget -q -O /dev/null http://edge/api/health; do
+  if ((attempt == 5)); then
+    echo "/api/health does not answer 200" >&2
+    compose ps --all >&2
+    exit 1
+  fi
+  ((attempt += 1))
+  sleep 3
+done
 REMOTE
 
 echo "$environment runs $sha"

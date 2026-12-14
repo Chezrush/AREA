@@ -89,6 +89,10 @@ func LocalAddr(listen string) string {
 	return net.JoinHostPort(host, port)
 }
 
+// DatabaseHealthService is the name under which the health service of a process with a database says
+// whether it reaches it. The empty name stays the liveness of the process.
+const DatabaseHealthService = "database"
+
 const healthMethodPrefix = "/grpc.health.v1.Health/"
 
 // unaryLogging journalise chaque appel. Les vérifications de santé, très fréquentes, sont

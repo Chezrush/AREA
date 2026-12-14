@@ -156,7 +156,6 @@ func serve(stop <-chan struct{}, name, mode string, spec Spec, cfg Config) error
 	guard := authtoken.Guard{Verifier: verifier, Domain: "area." + spec.Name, Anonymous: spec.AnonymousMethods, Logger: logger}
 	srv := grpcx.NewServer(logger, guard.ServerOptions()...)
 	healthSrv := health.NewServer()
-	healthpb.RegisterHealthServer(srv, healthSrv)
 	if cfg.GRPCReflection {
 		// Lets grpcurl or Postman discover the methods. Development only.
 		reflection.Register(srv)
@@ -172,6 +171,14 @@ func serve(stop <-chan struct{}, name, mode string, spec Spec, cfg Config) error
 	if proc.Close != nil {
 		defer proc.Close()
 	}
+	checks := healthServer{Server: healthSrv, logger: logger}
+	if cfg.DatabaseURL != "" {
+		if checks.database, err = healthPool(ctx, cfg.DatabaseURL); err != nil {
+			return fmt.Errorf("%s: database health check: %w", name, err)
+		}
+		defer checks.database.Close()
+	}
+	healthpb.RegisterHealthServer(srv, checks)
 
 	lis, err := (&net.ListenConfig{}).Listen(ctx, "tcp", cfg.GRPCAddr)
 	if err != nil {

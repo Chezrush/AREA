@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func TestProbe(t *testing.T) {
@@ -32,5 +33,16 @@ func TestProbeWithoutGateway(t *testing.T) {
 	server.Close()
 	if probe(addr) == nil {
 		t.Error("a gateway that does not listen is healthy")
+	}
+}
+
+func TestConfigRefusesAHealthTimeoutThatCannotWork(t *testing.T) {
+	for timeout, valid := range map[time.Duration]bool{
+		-time.Second: false, 0: false, time.Millisecond: true, time.Minute: true,
+	} {
+		err := Config{HealthTimeout: timeout}.validate()
+		if (err == nil) != valid {
+			t.Errorf("validate() with %s = %v, want valid %t", timeout, err, valid)
+		}
 	}
 }

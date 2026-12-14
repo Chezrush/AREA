@@ -126,6 +126,10 @@ services:
         condition: service_started
       engine-api:
         condition: service_started
+      engine-scheduler:
+        condition: service_started
+      engine-worker:
+        condition: service_started
 
   identity:
     <<: *go-service
