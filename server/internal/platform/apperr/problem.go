@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"time"
 
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
 )
@@ -59,6 +61,10 @@ func NewProblem(ctx context.Context, err error) Problem {
 func WriteProblem(w http.ResponseWriter, r *http.Request, err error) {
 	p := NewProblem(r.Context(), err)
 	p.Instance = r.URL.Path
+	if wait := From(err).RetryAfter; wait > 0 {
+		// Whole seconds, rounded up: a client that waits this long is not refused again.
+		w.Header().Set("Retry-After", strconv.FormatInt(int64((wait+time.Second-1)/time.Second), 10))
+	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(p.Status)
 	_ = json.NewEncoder(w).Encode(p)

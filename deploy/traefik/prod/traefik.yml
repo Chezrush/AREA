@@ -5,6 +5,10 @@
 entryPoints:
   web:
     address: ":80"
+    # Keep the X-Forwarded-For of the host proxy, which holds the address of the client: the gateway
+    # limits attempts per address. No port is published, so only containers reach this entry point.
+    forwardedHeaders:
+      trustedIPs: ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"]
   # Ping only, for the health check of the container.
   traefik:
     address: "127.0.0.1:8080"

@@ -64,7 +64,7 @@ func runsCall(t *testing.T, workflows *fakeWorkflows, runs *fakeRuns, path strin
 	t.Helper()
 	req := signedInRequest(t, path)
 	identity := &fakeIdentity{live: map[string]bool{"live": true}}
-	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{}, time.Second, workflows, time.Second, runs, time.Second, oauthSettings)
+	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{}, time.Second, workflows, time.Second, runs, time.Second, oauthSettings, noLimits())
 	return serveRequest(t, loadContract(t), server, req)
 }
 

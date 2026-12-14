@@ -259,7 +259,26 @@ tables of all four schemas are **built**.
   review. (**Built**: the client; no code calls a third party yet,
   and the first will be the OAuth flow.) Telemetry and error reports are not filtered: the operator
   sets where they go, usually on the private network. (**Built**)
-- TLS and per-IP rate limiting at the entry point. (**Planned**)
+- Login and registration attempts are limited by the gateway, with counters in Redis that every
+  replica shares and that expire with their window: by default 5 failed logins per email and IP
+  address and 20 per IP address in 15 minutes, 50 per email from all addresses in an hour, 3
+  registrations per email and per IP address in an hour. Redis is capped at 128 MB and evicts the
+  least recently used counters first. Past a limit the answer is `429` with `Retry-After`, the same whether the account exists or
+  not. Each attempt is logged with its IP address and outcome, without the password or the email
+  address. The client address comes from `X-Forwarded-For`, counted from the right over the proxies
+  of the deployment (`GATEWAY_TRUSTED_PROXY_HOPS`). (**Built**)
+  Known limits:
+  - without Redis attempts pass and an error is logged;
+  - someone using several addresses can fill the limit of an email and delay the login of its owner
+    until the window ends;
+  - behind Cloudflare the counted address is one of Cloudflare's until the proxy of the host trusts
+    its ranges: check `client_ip` in the logs after deploying, and raise the IP limits in
+    `env/gateway.env` if needed;
+  - `AREA_PROXY_HOPS=3` without that change on the host puts everyone in one bucket;
+  - IPv6 addresses are counted per /64, and one /48 holds 65,536 of them;
+  - another container on the shared `proxy` network can forge `X-Forwarded-For`.
+- TLS is left to the proxy of the host, which the labels of `compose.prod.yaml` ask for. (**Built**:
+  the configuration)
 
 ## 9. Run and observe
 

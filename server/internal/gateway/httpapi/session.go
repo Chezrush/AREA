@@ -113,9 +113,14 @@ func (s *Server) account(ctx context.Context) (*identityv1.User, error) {
 
 // Login implements POST /v1/auth/login.
 func (s *Server) Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error) {
-	ctx, cancel := context.WithTimeout(ctx, s.identityTimeout)
+	attempt, err := s.auth.allow(ctx, operationLogin, s.auth.Login, request.Body.Email)
+	if err != nil {
+		return nil, err
+	}
+	callCtx, cancel := context.WithTimeout(ctx, s.identityTimeout)
 	defer cancel()
-	res, err := s.identity.Login(ctx, &identityv1.LoginRequest{Email: request.Body.Email, Password: request.Body.Password})
+	res, err := s.identity.Login(callCtx, &identityv1.LoginRequest{Email: request.Body.Email, Password: request.Body.Password})
+	attempt.done(ctx, err, userAttrs(res.GetUser())...)
 	if err != nil {
 		return nil, err
 	}

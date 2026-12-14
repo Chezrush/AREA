@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"unicode/utf8"
 	"uuid"
 
@@ -54,9 +55,14 @@ func (s *Server) Register(ctx context.Context, request RegisterRequestObject) (R
 		}
 		req.IdempotencyKey = *key
 	}
-	ctx, cancel := context.WithTimeout(ctx, s.identityTimeout)
+	attempt, err := s.auth.allow(ctx, operationRegister, s.auth.Register, req.Email)
+	if err != nil {
+		return nil, err
+	}
+	callCtx, cancel := context.WithTimeout(ctx, s.identityTimeout)
 	defer cancel()
-	res, err := s.identity.Register(ctx, req)
+	res, err := s.identity.Register(callCtx, req)
+	attempt.done(ctx, err, userAttrs(res.GetUser())...)
 	if err != nil {
 		return nil, err
 	}
@@ -77,6 +83,14 @@ func (s *Server) ConfirmEmail(ctx context.Context, request ConfirmEmailRequestOb
 	}
 	id := requestid.FromContext(ctx)
 	return ConfirmEmail204Response{Headers: ConfirmEmail204ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// userAttrs names the account of a successful attempt in its log line.
+func userAttrs(u *identityv1.User) []slog.Attr {
+	if u.GetId() == "" {
+		return nil
+	}
+	return []slog.Attr{slog.String("user_id", u.GetId())}
 }
 
 func userBody(u *identityv1.User) (User, error) {

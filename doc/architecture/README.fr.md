@@ -246,7 +246,26 @@ tables des quatre schémas sont **construites**.
   le client ; aucun code n'appelle encore de tiers, le premier sera le flux OAuth.) La télémétrie et
   les rapports d'erreur ne sont pas filtrés : leur destination est réglée par l'opérateur,
   d'ordinaire sur le réseau privé. (**Construit**)
-- TLS et limite de débit par IP au point d'entrée. (**Prévu**)
+- La gateway limite les tentatives de connexion et d'inscription, avec des compteurs dans Redis
+  partagés par ses réplicas et qui expirent avec leur fenêtre : par défaut 5 connexions échouées par
+  adresse e-mail et adresse IP et 20 par adresse IP en 15 minutes, 50 par adresse e-mail toutes
+  adresses IP confondues en une heure, 3 inscriptions par adresse e-mail et par adresse IP en une
+  heure. Redis est plafonné à 128 Mo et évince d'abord les compteurs les moins utilisés. Au-delà, la réponse est `429` avec `Retry-After`, que le compte
+  existe ou non. Chaque tentative est journalisée avec son adresse IP et son résultat, sans le mot de
+  passe ni l'adresse e-mail. L'adresse du client vient de `X-Forwarded-For`, comptée depuis la droite
+  sur les proxys du déploiement (`GATEWAY_TRUSTED_PROXY_HOPS`). (**Construit**)
+  Limites connues :
+  - sans Redis, les tentatives passent et une erreur est journalisée ;
+  - quelqu'un qui dispose de plusieurs adresses peut remplir la limite d'une adresse e-mail et
+    retarder la connexion de son propriétaire jusqu'à la fin de la fenêtre ;
+  - derrière Cloudflare, l'adresse comptée est une adresse de Cloudflare tant que le proxy de l'hôte
+    ne fait pas confiance à ses plages : vérifier `client_ip` dans les journaux après un déploiement,
+    et relever les limites par IP dans `env/gateway.env` si besoin ;
+  - `AREA_PROXY_HOPS=3` sans ce changement sur l'hôte met tout le monde dans le même compteur ;
+  - les adresses IPv6 sont comptées par /64, et un /48 en contient 65 536 ;
+  - un autre conteneur du réseau partagé `proxy` peut falsifier `X-Forwarded-For`.
+- TLS est confié au proxy de l'hôte, que les labels de `compose.prod.yaml` demandent. (**Construit** :
+  la configuration)
 
 ## 9. Lancer et observer
 
