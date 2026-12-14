@@ -7,13 +7,20 @@ import { RegisterPage } from '@/features/auth/RegisterPage';
 import { RequireAuth } from '@/features/auth/RequireAuth';
 import { HomePage } from '@/features/home/HomePage';
 import { NotFoundPage } from '@/features/not-found/NotFoundPage';
+import { ServicesPage } from '@/features/services/ServicesPage';
 
 /** Route tree of the web client. Exported so tests can mount it in a memory router. */
 export const routes: RouteObject[] = [
   {
     element: <Layout />,
     children: [
-      { element: <RequireAuth />, children: [{ index: true, element: <HomePage /> }] },
+      {
+        element: <RequireAuth />,
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: 'services', element: <ServicesPage /> },
+        ],
+      },
       {
         element: <GuestRoute />,
         children: [

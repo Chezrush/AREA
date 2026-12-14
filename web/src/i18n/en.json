@@ -16,6 +16,30 @@
     "title": { "default": "Home" },
     "welcome": { "default": "Welcome to AREA" }
   },
+  "services": {
+    "title": { "default": "Services" },
+    "intro": { "default": "What AREA can watch and do for you, service by service." },
+    "actions": { "default": "Actions that start a workflow" },
+    "reactions": { "default": "Reactions a workflow can run" },
+    "status": {
+      "connected": "Connected",
+      "needs_reauth": "To reconnect",
+      "not_connected": "Not connected",
+      "not_needed": "No account needed"
+    },
+    "account": { "default": "account {{account}}" },
+    "connect": {
+      "not_connected": "Connect {{service}}",
+      "needs_reauth": "Reconnect {{service}}",
+      "connected": "Change the {{service}} account",
+      "pending": "Opening {{service}}…"
+    },
+    "connected": { "default": "{{service}} is connected." },
+    "connections": {
+      "error": "We cannot tell which services you have connected. Try again in a moment."
+    },
+    "empty": { "default": "No service is available yet." }
+  },
   "notFound": {
     "title": { "default": "Page not found" },
     "message": { "default": "This address does not match any page." },
@@ -61,6 +85,17 @@
       "invalid_confirmation_token": "This link is not valid, has expired or was already used. Try to log in. If you cannot, register again.",
       "rate_limited": "Too many attempts. Wait a moment before you try again.",
       "unauthenticated": "Your session has ended. Log in again."
+    },
+    "connection": {
+      "consent_refused": "You refused the access, so the service is not connected. Connect it again to change your mind.",
+      "invalid_state": "This authorization has expired or was already used. Connect the service again.",
+      "exchange_failed": "The service did not give access. Try to connect it again."
+    },
+    "provider": {
+      "unavailable": "This service cannot be reached right now. Try again later."
+    },
+    "catalogue": {
+      "unsupported_version": "This page does not support the version of the catalogue sent by the server. Reload it. If the problem stays, AREA must be updated."
     },
     "validation": {
       "required": "Fill in this field.",
