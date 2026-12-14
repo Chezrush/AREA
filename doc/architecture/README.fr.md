@@ -49,7 +49,7 @@ ci-dessous dit ce que chaque service fait aujourd'hui.
 |---|---|---|---|
 | `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), vérification de la session sur chaque route qui en demande une, jeton interne signé ; les autres routes du MVP répondent `501` |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
-| `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC, schéma et méthode `Validate` (§ 4.1) ; aucune autre méthode n'est implémentée |
+| `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : créer, modifier, lire, lister, activer, désactiver et supprimer des workflows, une version immuable par enregistrement, contrôles à l'enregistrement (§ 4.1) et envoi du hook de chaque changement à `engine` (§ 4.2) |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus, le worker les traite et exécute les étapes. **Prévu** : réessais à délais croissants |
 | `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, catalogue, schéma et chiffrement des jetons, connexion OAuth 2.0 (code d'autorisation, PKCE) et rafraîchissement des jetons à l'usage ; aucun fournisseur |
 | client web | Builder et écrans de gestion | aucune | **Construit** : base de l'application en anglais et en français, servie sur `/` ; aucun écran n'appelle encore l'API |
@@ -104,9 +104,8 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
 
 ### 4.1 Contrôles sur le graphe d'un workflow
 
-**Construit** : la méthode `Validate` de `workflow`. Aucune route HTTP ne l'appelle encore : la création
-et la modification d'un workflow sont **prévues**. Elle lit le catalogue chez `connector`, contrôle le
-graphe et n'enregistre rien. Chaque violation donne un pointeur JSON dans le corps HTTP, un code stable
+**Construit** : la création et la modification d'un workflow lancent ces contrôles, tout comme la méthode
+`Validate` de `workflow`, qui n'enregistre rien. Ils lisent le catalogue chez `connector`. Chaque violation donne un pointeur JSON dans le corps HTTP, un code stable
 et le nœud en cause ; 20 au plus sont renvoyées. Les règles sont dans
 `server/internal/workflow/validation/`, avec leurs tests.
 
@@ -127,6 +126,28 @@ et le nœud en cause ; 20 au plus sont renvoyées. Les règles sont dans
 Une chaîne qui contient une référence n'est connue qu'à l'exécution : son `enum`, ses longueurs, son
 `pattern` et son format ne sont pas contrôlés à l'enregistrement. Un paramètre numérique ou booléen ne
 prend pas de référence, car une référence donne du texte.
+
+### 4.2 Enregistrer un workflow et prévenir le moteur
+
+**Construit**. `workflow` détient l'état voulu de chaque hook. Il valide d'abord sa propre transaction,
+puis envoie l'état complet à `engine` avec `SetHook` et une `revision` augmentée à chaque changement : un
+état arrivé en retard est ignoré. Un nouveau workflow est activé. L'appel à `engine` continue si le client
+raccroche, dans la limite de `WORKFLOW_ENGINE_TIMEOUT`.
+
+Quand `engine` ne peut pas être prévenu, la requête échoue en `503 server.unavailable` et ce qui a été
+enregistré le reste. Répéter la requête renvoie l'état :
+
+| Requête | Après un `503` | En la répétant |
+|---|---|---|
+| `POST /v1/workflows` | le workflow est enregistré | avec la même `Idempotency-Key`, rien n'est créé et le hook est envoyé ; sans clé, un second workflow est créé |
+| `PUT` | la nouvelle version est enregistrée | ajoute une version de plus et envoie le hook |
+| `PATCH` | le nouvel état est enregistré | envoie le hook |
+| `DELETE` | rien n'est supprimé, le workflow est désactivé | envoie le hook, puis supprime le workflow |
+
+**Limite** : rien ne renvoie un état en arrière-plan. Tant que la requête n'est pas répétée, `engine`
+surveille toujours l'état précédent : un workflow affiché désactivé peut encore s'exécuter. Un workflow
+n'est supprimé qu'après acceptation de son hook désactivé par `engine`. Les clés d'idempotence sont
+gardées sans expiration : aucune purge n'existe encore.
 
 ## 5. La vie d'un run (Prévu)
 
@@ -170,7 +191,7 @@ tables des quatre schémas sont **construites**.
 |---|---|
 | `identity` | `users`, `email_confirmations`, `sessions` |
 | `connector` | `connections`, `connection_tokens` (chiffrés), `oauth_states` |
-| `workflow` | `workflows`, `workflow_versions` (jamais modifiées) |
+| `workflow` | `workflows`, `workflow_versions` (jamais modifiées), `idempotency_keys` |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, tables de la file de tâches |
 
 - Les clés sont des UUIDv7 créés par l'application. Les énumérations sont des `text` avec `CHECK`.
@@ -195,7 +216,7 @@ tables des quatre schémas sont **construites**.
 - Un workflow (`workflows`) porte son nom, son état activé, le numéro de sa version courante et une
   `revision`, augmentée à chaque changement, pour ordonner ce que `SetHook` envoie à `engine`. Chaque
   enregistrement ajoute une ligne à `workflow_versions` avec le graphe entier en `jsonb`
-  (**Construit** : schéma et requêtes ; aucune méthode ne les appelle encore).
+  dans une même transaction (**Construit**).
 - Une version ne change jamais : un trigger refuse tout `UPDATE` de sa ligne, et le numéro de version
   est unique dans son workflow. Il protège contre le code applicatif ; le rôle `workflow` possède la
   table et pourrait retirer le trigger. Supprimer un workflow supprime toutes ses versions.

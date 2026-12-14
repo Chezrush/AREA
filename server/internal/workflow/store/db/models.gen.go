@@ -8,6 +8,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type IdempotencyKey struct {
+	ID            pgtype.UUID
+	UserID        pgtype.UUID
+	Key           string
+	RequestDigest []byte
+	WorkflowID    pgtype.UUID
+	VersionID     pgtype.UUID
+	CreatedAt     pgtype.Timestamptz
+}
+
 type Workflow struct {
 	ID        pgtype.UUID
 	UserID    pgtype.UUID
