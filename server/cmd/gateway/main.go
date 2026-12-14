@@ -55,17 +55,29 @@ type Config struct {
 	EngineAddr      string        `env:"ENGINE_ADDR"       envDefault:"engine-api:50051"`
 	// EngineTimeout bounds a request about runs, which also asks workflow.
 	EngineTimeout time.Duration `env:"ENGINE_TIMEOUT" envDefault:"5s"`
+	// The other modes of engine serve nothing to the gateway but their health.
+	EngineSchedulerAddr string `env:"ENGINE_SCHEDULER_ADDR" envDefault:"engine-scheduler:50051"`
+	EngineWorkerAddr    string `env:"ENGINE_WORKER_ADDR"    envDefault:"engine-worker:50051"`
 	// OAuthTimeout bounds the end of an authorization, which calls the provider.
 	OAuthTimeout time.Duration `env:"OAUTH_TIMEOUT" envDefault:"20s"`
 	// ServicesPageURL is the web page that the OAuth callback redirects to.
-	ServicesPageURL string        `env:"SERVICES_PAGE_URL" envDefault:"/services"`
-	HealthTimeout   time.Duration `env:"HEALTH_TIMEOUT"    envDefault:"2s"`
+	ServicesPageURL string `env:"SERVICES_PAGE_URL" envDefault:"/services"`
+	// HealthTimeout bounds the whole check behind GET /health, at most health.MaxTimeout.
+	HealthTimeout   time.Duration `env:"HEALTH_TIMEOUT"    envDefault:"800ms"`
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT"  envDefault:"10s"`
 	LogLevel        slog.Level    `env:"LOG_LEVEL"         envDefault:"info"`
 	Environment     string        `env:"ENVIRONMENT"       envDefault:"development"`
 	SentryDSN       string        `env:"SENTRY_DSN"`
 	// TokenSigningKey signs the internal tokens: Ed25519 seed in base64. It is secret.
 	TokenSigningKey string `env:"TOKEN_SIGNING_KEY"`
+}
+
+// validate refuses a configuration the gateway cannot work with.
+func (c Config) validate() error {
+	if c.HealthTimeout <= 0 {
+		return fmt.Errorf("GATEWAY_HEALTH_TIMEOUT must be above zero, got %s", c.HealthTimeout)
+	}
+	return nil
 }
 
 func main() {
@@ -91,6 +103,9 @@ func main() {
 }
 
 func run(cfg Config) error {
+	if err := cfg.validate(); err != nil {
+		return err
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -137,11 +152,28 @@ func run(cfg Config) error {
 	}
 	defer func() { _ = engineConn.Close() }()
 
+	schedulerConn, err := grpcx.NewClient(cfg.EngineSchedulerAddr)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = schedulerConn.Close() }()
+
+	workerConn, err := grpcx.NewClient(cfg.EngineWorkerAddr)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = workerConn.Close() }()
+
+	if cfg.HealthTimeout > health.MaxTimeout {
+		logger.Warn("GATEWAY_HEALTH_TIMEOUT lowered", slog.Duration("asked", cfg.HealthTimeout), slog.Duration("used", health.MaxTimeout))
+	}
 	checker := health.NewChecker(cfg.HealthTimeout,
-		health.Dependency{Name: "identity", Client: healthpb.NewHealthClient(identityConn)},
-		health.Dependency{Name: "connector", Client: healthpb.NewHealthClient(connectorConn)},
-		health.Dependency{Name: "workflow", Client: healthpb.NewHealthClient(workflowConn)},
-		health.Dependency{Name: "engine", Client: healthpb.NewHealthClient(engineConn)},
+		health.Dependency{Name: "identity", Client: healthpb.NewHealthClient(identityConn), Database: true},
+		health.Dependency{Name: "connector", Client: healthpb.NewHealthClient(connectorConn), Database: true},
+		health.Dependency{Name: "workflow", Client: healthpb.NewHealthClient(workflowConn), Database: true},
+		health.Dependency{Name: "engine", Client: healthpb.NewHealthClient(engineConn), Database: true},
+		health.Dependency{Name: "engine-scheduler", Client: healthpb.NewHealthClient(schedulerConn), Database: true},
+		health.Dependency{Name: "engine-worker", Client: healthpb.NewHealthClient(workerConn), Database: true},
 	)
 	api := httpapi.NewServer(checker,
 		identityv1.NewIdentityServiceClient(identityConn), cfg.IdentityTimeout,

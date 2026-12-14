@@ -49,7 +49,8 @@ DEPLOY_HOST=<VPS address> deploy/ssh/deploy.sh staging "$(git rev-parse origin/m
 ```
 
 The script sends the Compose files of that commit, pulls the images, starts the stack and waits for
-the health checks and for `/api/health`. It exits with an error otherwise. When the pull fails, the
+the health checks and for `/api/health`, which it asks up to five times, 3 s apart. It exits with an
+error otherwise. When the pull fails, the
 running release and its files are left as they were. Running it twice with the same commit changes
 nothing. Run one deployment of an environment at a time.
 

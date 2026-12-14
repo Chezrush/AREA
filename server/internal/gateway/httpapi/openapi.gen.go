@@ -456,7 +456,7 @@ type Graph struct {
 
 // HealthCheck defines model for HealthCheck.
 type HealthCheck struct {
-	// Error Cause of the failure, a gRPC code or a health status (`NOT_SERVING`).
+	// Error Cause of the failure, a gRPC code or a health status (`NOT_SERVING`, `UNKNOWN`).
 	Error     *string      `json:"error,omitempty"`
 	LatencyMs int          `json:"latencyMs"`
 	Status    HealthStatus `json:"status"`
@@ -464,7 +464,7 @@ type HealthCheck struct {
 
 // HealthReport defines model for HealthReport.
 type HealthReport struct {
-	// Checks One result per internal service, indexed by its name.
+	// Checks One result per internal service, indexed by its name, and one named `database`.
 	Checks map[string]HealthCheck `json:"checks"`
 	Status HealthStatus           `json:"status"`
 }
@@ -888,7 +888,7 @@ type ServerInterface interface {
 	// GetAbout Services, actions and reactions offered by the server
 	// (GET /about.json)
 	GetAbout(w http.ResponseWriter, r *http.Request, params GetAboutParams)
-	// GetHealth Health of the gateway and of the internal services
+	// GetHealth Health of the gateway, of the internal services and of the database
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
 	// ConfirmEmail Confirm an account with the token received by email
@@ -4258,7 +4258,7 @@ type StrictServerInterface interface {
 	// GetAbout Services, actions and reactions offered by the server
 	// (GET /about.json)
 	GetAbout(ctx context.Context, request GetAboutRequestObject) (GetAboutResponseObject, error)
-	// GetHealth Health of the gateway and of the internal services
+	// GetHealth Health of the gateway, of the internal services and of the database
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
 	// ConfirmEmail Confirm an account with the token received by email
