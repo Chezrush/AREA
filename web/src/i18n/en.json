@@ -109,6 +109,7 @@
     },
     "branch": { "yes": "If yes", "no": "If no" },
     "param": { "optional": "{{label}} (optional)", "placeholder": "Choose a value" },
+    "reference": { "default": "Insert data", "label": "Insert data: {{field}}" },
     "add": {
       "default": "Add a reaction",
       "first": "Add a reaction first: {{step}}",

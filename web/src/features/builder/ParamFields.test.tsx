@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
@@ -21,6 +21,10 @@ const schema = {
   },
 };
 
+const references = [
+  { id: 'trigger', name: 'Trigger', options: [{ id: '{{ trigger.city }}', name: 'city' }] },
+];
+
 let values: Params;
 function Example() {
   const [params, setParams] = useState<Params>({});
@@ -29,6 +33,7 @@ function Example() {
     <ParamFields
       schema={schema}
       values={params}
+      references={references}
       errorOf={(name) => (name === 'tone' || name === 'room' ? `Wrong ${name}` : undefined)}
       onChange={(name, value) => setParams({ ...params, [name]: value })}
     />
@@ -102,6 +107,35 @@ describe('ParamFields', () => {
     const keyboard = (name: string) => screen.getByRole('textbox', { name }).inputMode;
     expect(keyboard('Volume (optional)')).toBe('text');
     expect(keyboard('year (optional)')).toBe('numeric');
+  });
+
+  it('inserts a reference where the cursor is, then lets the user go on writing', async () => {
+    const user = userEvent.setup();
+    render(<Example />);
+    const message = screen.getByRole('textbox', { name: 'message' });
+
+    await user.type(message, 'Rain in !');
+    await user.keyboard('{ArrowLeft}');
+    screen.getByRole('button', { name: 'Insert data: message' }).focus();
+    await user.keyboard('{Enter}');
+    const step = within(screen.getByRole('menu')).getByRole('group', { name: 'Trigger' });
+    expect(within(step).getByRole('menuitem', { name: 'city' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(values).toEqual({ message: 'Rain in {{ trigger.city }}!' });
+    await waitFor(() => expect(message).toHaveFocus());
+    await user.keyboard(' now');
+    expect(values).toEqual({ message: 'Rain in {{ trigger.city }} now!' });
+  });
+
+  it('offers a reference only where the server takes one: in a text', () => {
+    render(<Example />);
+
+    const pickers = screen.getAllByRole('button', { name: /Insert data/ });
+    expect(pickers.map((picker) => picker.getAttribute('aria-label'))).toEqual([
+      'Insert data: Room',
+      'Insert data: message',
+    ]);
   });
 
   it('uses the labels of the server in the language of the interface', async () => {
