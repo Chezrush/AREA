@@ -88,6 +88,8 @@ entry below says where it is built.
 | `LanguageSelect` | none | Lists EN and FR, each named in itself (`English`, `Français`); the selected one has a check mark; the choice is saved and applied at once | **Built**: `web/src/components/LanguageSelect.tsx` (on `Select`) | **Planned** |
 | `Select` | `label`, `value`, `onChange`, `options` or `groups`, `placeholder`, `error`, `isRequired`, `canBeEmpty` (adds a "no value" choice), `isInline` (label beside the list) | Drop-down list with a visible label. Groups have a title, and the choice is shown as `group · option`; the selected option has a check mark | **Built**: `web/src/components/Select.tsx` (React Aria `Select`) | **Planned** |
 | `Checkbox` | `children`, `isSelected`, `onChange` | Box to tick with its label, for a yes or no value. Ticked: a check mark, not the colour alone | **Built**: `web/src/components/Checkbox.tsx` (React Aria `Checkbox`) | **Planned** |
+| `Switch` | `label`, `children`, `isSelected`, `isPending`, `onChange` | Turns something on or off. `label` says what, `children` gives the state in text, so the state is never colour alone. While pending it ignores presses and keeps focus | **Built**: `web/src/components/Switch.tsx` (React Aria `Switch`) | No shared component: the list screen uses the React Native `Switch` |
+| `ButtonLink` | `to`, `children` | Link to the main action of a page, drawn as a primary button | **Built**: `web/src/components/ButtonLink.tsx` | **Planned** |
 | `TextField` | `label`, `description`, `error`, `isMultiline` (web only for now), and the usual field props (`type`, `autoComplete`, `value`…) | Visible label, help above the input, error below it. The help and the error are read out with the field. Invalid: icon, text and thicker border | **Built**: `web/src/components/TextField.tsx` (React Aria `TextField`) | **Built**: `mobile/src/components/TextField.tsx` (`TextInput`; the error and the help are its accessibility hint) |
 | `Button` | `children`, `variant` (web only for now), `pendingLabel`, `isPending`, `onPress`, `type` | `primary` (default) or `secondary`, for an action that matters less. Pending: shows `pendingLabel`, ignores presses and keeps focus | **Built**: `web/src/components/Button.tsx` (React Aria `Button`) | **Built**: `mobile/src/components/Button.tsx` (`Pressable`, at least 48 dp; pending also shows a spinner and is announced as busy) |
 | `Alert` | `children` | Error about a whole form or page, with an icon; screen readers read it out when it appears | **Built**: `web/src/components/Alert.tsx` | **Built**: `mobile/src/components/Alert.tsx` (`alert` role and a polite live region) |
@@ -115,7 +117,7 @@ Both clients:
 ## 5. Translations
 
 - **Same keys** on both clients, in `en.json` and `fr.json` (`web/src/i18n/`, `mobile/src/i18n/`).
-- Keys follow `screen.element.state`: `home.title.default`, `layout.language.default`. The normal state
+- Keys follow `screen.element.state`: `workflows.title.default`, `layout.language.default`. The normal state
   is always `default`; the same key has the same text on both clients.
 - Language: the saved choice, then the device or browser language, then **English**.
 - No visible text outside the translation files. On web, Biome rejects text written in JSX

@@ -18,6 +18,13 @@
   color: var(--color-primary);
 }
 
+.link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.link:hover,
 .button[data-hovered] {
   text-decoration: underline;
 }

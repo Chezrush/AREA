@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { about } from '@/test/fixtures';
 
 /** Stands for the server in every test. Each test says what it answers. */
 export const fetchMock = vi.fn<typeof fetch>();
@@ -22,13 +23,17 @@ export function answerApi(routes: Routes): Request[] {
   return requests;
 }
 
-/** Answers each `/v1/auth/<route>`, and gives the list of the requests received. */
+/**
+ * Answers each `/v1/auth/<route>`, and gives the list of the requests received. The page that opens
+ * after the login finds no workflow.
+ */
 export function answerAuth(routes: Routes): Request[] {
-  return answerApi(
-    Object.fromEntries(
-      Object.entries(routes).map(([route, answer]) => [`/v1/auth/${route}`, answer]),
-    ),
-  );
+  const auth = Object.entries(routes).map(([route, answer]) => [`/v1/auth/${route}`, answer]);
+  return answerApi({
+    '/v1/workflows': () => Response.json({ items: [] }),
+    '/about.json': about([]),
+    ...Object.fromEntries(auth),
+  });
 }
 
 /** Answer of the API that refuses a request. */
