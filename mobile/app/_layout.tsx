@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
+import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { ServerAddressProvider, useServerAddress } from '@/features/server/ServerAddressProvider';
 import { followDeviceLanguage } from '@/i18n';
 
@@ -13,7 +14,9 @@ export default function RootLayout() {
   return (
     <QueryClientProvider client={queryClient}>
       <ServerAddressProvider>
-        <RootStack />
+        <SessionProvider>
+          <RootStack />
+        </SessionProvider>
       </ServerAddressProvider>
       {/* The app only has a light theme: "auto" would draw white icons on the white header in dark mode. */}
       <StatusBar style="dark" />
@@ -21,17 +24,32 @@ export default function RootLayout() {
   );
 }
 
-/** Every screen needs a server: until one is saved, the server screen is the only one. */
+/**
+ * Every screen needs a server, then a session: server screen first, then login or registration,
+ * then the app. The server screen stays reachable to change the address.
+ */
 function RootStack() {
-  const { address, ready } = useServerAddress();
-  if (!ready) {
+  const server = useServerAddress();
+  const session = useSession();
+  if (!server.ready || !session.ready) {
     return null;
   }
+  const hasServer = server.address !== null;
 
   return (
     <Stack>
-      <Stack.Protected guard={address !== null} redirectTo="server">
+      <Stack.Protected
+        guard={hasServer && session.signedIn}
+        redirectTo={hasServer ? 'login' : 'server'}
+      >
         <Stack.Screen name="index" />
+      </Stack.Protected>
+      <Stack.Protected
+        guard={hasServer && !session.signedIn}
+        redirectTo={hasServer ? 'index' : 'server'}
+      >
+        <Stack.Screen name="login" />
+        <Stack.Screen name="register" />
       </Stack.Protected>
       <Stack.Screen name="server" />
     </Stack>

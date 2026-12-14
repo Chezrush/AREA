@@ -4,10 +4,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Alert } from '@/components/Alert';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
 import { tokens } from '@/theme/tokens';
-import { checkServer, type ServerCheck, type ServerCheckFailure } from './checkServer';
+import { checkServer, type ServerCheckFailure } from './checkServer';
 import { useServerAddress } from './ServerAddressProvider';
 
 const failureKeys = {
@@ -45,7 +46,7 @@ export function ServerScreen() {
       <Text style={styles.intro}>{t('server.intro.default')}</Text>
       <TextField
         label={t('server.address.label')}
-        hint={t('server.address.hint')}
+        description={t('server.address.hint')}
         value={address}
         onChangeText={setAddress}
         onSubmitEditing={submit}
@@ -54,34 +55,29 @@ export function ServerScreen() {
         autoCorrect={false}
         returnKeyType="go"
       />
-      <Button
-        label={t(check.isPending ? 'server.check.loading' : 'server.check.default')}
-        onPress={submit}
-        loading={check.isPending}
-      />
-      {check.data ? <Result result={check.data} /> : null}
-      {check.data?.ok ? <Button label={t('server.continue.default')} onPress={leave} /> : null}
+      <Button onPress={submit} isPending={check.isPending} pendingLabel={t('server.check.loading')}>
+        {t('server.check.default')}
+      </Button>
+      {check.data && !check.data.ok ? <Alert>{t(failureKeys[check.data.reason])}</Alert> : null}
+      {check.data?.ok ? (
+        <>
+          <Connected address={check.data.address} degraded={check.data.degraded} />
+          <Button onPress={leave}>{t('server.continue.default')}</Button>
+        </>
+      ) : null}
     </ScrollView>
   );
 }
 
-/** Outcome of the check, announced by screen readers as soon as it appears. */
-function Result({ result }: { result: ServerCheck }) {
+/** Confirms the saved server, with a warning when it is degraded; read out when it appears. */
+function Connected({ address, degraded }: { address: string; degraded: boolean }) {
   const { t } = useTranslation();
-  const message = result.ok
-    ? t(result.degraded ? 'server.result.degraded' : 'server.result.success', {
-        address: result.address,
-      })
-    : t(failureKeys[result.reason]);
 
   return (
-    <View
-      accessible
-      accessibilityLiveRegion="polite"
-      accessibilityRole={result.ok ? 'text' : 'alert'}
-      style={[styles.result, result.ok && !result.degraded ? styles.success : styles.problem]}
-    >
-      <Text style={styles.resultText}>{message}</Text>
+    <View accessible accessibilityLiveRegion="polite" style={styles.connected}>
+      <Text style={styles.connectedText}>
+        {t(degraded ? 'server.result.degraded' : 'server.result.success', { address })}
+      </Text>
     </View>
   );
 }
@@ -94,14 +90,12 @@ const styles = StyleSheet.create({
     backgroundColor: tokens.colorBackground,
   },
   intro: { color: tokens.colorText, fontSize: tokens.fontSizeMd },
-  result: {
+  connected: {
     padding: tokens.space3,
     borderWidth: 2,
+    borderColor: tokens.colorTextMuted,
     borderRadius: tokens.radiusSm,
     backgroundColor: tokens.colorBackground,
   },
-  // Colour only marks the frame; the message itself says what happened.
-  success: { borderColor: tokens.colorTextMuted },
-  problem: { borderColor: tokens.colorAccent },
-  resultText: { color: tokens.colorText, fontSize: tokens.fontSizeMd },
+  connectedText: { color: tokens.colorText, fontSize: tokens.fontSizeMd },
 });
