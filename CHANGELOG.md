@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Documentation
 
+- ADRs (#110): ADR 0005, 0006, 0010 and 0011 record what the MVP built and what is still missing; new ADR 0017 (proposed) covers the identity of services in background calls and incoming webhooks.
 - MVP demo script (#107) in `doc/demo/mvp-demo.md`, and the state of the MVP on 14 December in the plan update. The README no longer says that no provider is registered.
 
 ### Corrigé
