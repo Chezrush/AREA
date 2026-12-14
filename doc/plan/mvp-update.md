@@ -1,7 +1,8 @@
 # MVP: updated plan and analysis of changes
 
 - **Status**: Proposed, to be validated by the group in review
-- **Date**: 2026-12-11, three days before the MVP commit (Monday 14 December, 23:42)
+- **Date**: 2026-12-11, three days before the MVP commit (Monday 14 December, 23:42); section 8 added on
+  14 December
 - **Compares with**: the plan presented on 1 December ([`taches.md`](taches.md))
 
 ## 1. Summary
@@ -17,6 +18,7 @@
   tickets is 9 person-days.
 - **Decision of 11 December**: the plan and the scope do not change; every MVP ticket is still to be
   done (section 5).
+- **14 December**: the end-to-end workflow runs on `main`; the state at the MVP commit is in section 8.
 
 ## 2. The restart
 
@@ -88,3 +90,28 @@ leads to the end-to-end workflow come first, then the criteria of SYS-OBS and EN
   split into sub-tickets.
 - Longest chain: the "Blocked by" lines of the tickets, followed back from the end-to-end test.
 - Capacity: four members, four calendar days, one person-day each. It is an upper bound.
+
+## 8. State on 14 December
+
+| Requirement of the milestone | State | What can be shown |
+|---|---|---|
+| Reproducible deployment | Done locally | `docker compose up --build` starts Traefik, the web client, `gateway`, `identity`, `connector`, `workflow`, the three `engine` processes, PostgreSQL, Redis and Mailpit. No deployment to a server |
+| End-to-end workflow: one trigger, two reactions, one condition | Done, through the API | [MVP demo](../demo/mvp-demo.md): a GitHub issue, a condition, a Discord message and an issue comment. The branch where the condition holds was observed on 14 December |
+| First architecture documentation | Written | [`../architecture/`](../architecture/README.md) |
+| Updated plan and analysis of changes | This document | |
+| Progress on a third of the catalogue points (6 of 18) | Partial progress, **no feature complete** | SEC-AUTH: registration with email confirmation, login, logout; no rate limit. ENG-ASYNC: runs executed by a separate worker from a PostgreSQL queue. ENG-RETRY: a reaction runs once per idempotency key (tests of `connector`); retries are not finished. Nothing yet for the five others |
+| Tests and CI on each contribution | Done | Lint, tests and build on every pull request ([`../ci.md`](../ci.md)) |
+| Served OpenAPI description | Partial | Served at `/api/openapi.yaml` with the MVP routes; the run history answers `501` |
+
+What changed since 11 December, and what it costs:
+
+| Planned | On `main` | Cost |
+|---|---|---|
+| Four providers: GitHub, Discord, Google, Spotify | Three: Google is not started | No login through an external identity provider (OIDC), which the common base requires |
+| Web builder | Registration and login pages only | A workflow is created through the API |
+| Mobile list of workflows | Server address screen only | Nothing to show of a workflow on the phone |
+| Deployment from GitHub Actions to a server | Not started | The demo runs on a developer machine |
+
+As section 5 accepted, part of the MVP is not on `main`; the chain of the end-to-end workflow, taken
+first, is.
+

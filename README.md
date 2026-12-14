@@ -103,7 +103,7 @@ Le serveur sert une description **OpenAPI** de son API HTTP, avec une interface 
 | Description OpenAPI | http://localhost:8080/api/openapi.yaml (source : [`server/api/openapi.yaml`](server/api/openapi.yaml)) |
 | Interface navigable de l'API (Scalar) | http://localhost:8080/api/docs |
 | État du serveur et de ses services | http://localhost:8080/api/health |
-| Description des services (`about.json`) | http://localhost:8080/api/about.json (public, with an `ETag`; no provider is registered yet) |
+| Description des services (`about.json`) | http://localhost:8080/api/about.json (public, with an `ETag`; lists Discord, GitHub and Spotify) |
 
 Les erreurs suivent le format `application/problem+json` (RFC 9457), et chaque réponse porte un en-tête `X-Request-ID` qui permet de retrouver la requête dans les journaux ([ADR 0012](doc/adr/0012-api-http-openapi-scalar.md)).
 
@@ -131,7 +131,9 @@ curl -i http://localhost:8080/api/v1/auth/me -H 'Authorization: Bearer <token>'
 curl -i -X POST http://localhost:8080/api/v1/auth/logout -H 'Authorization: Bearer <token>'
 ```
 
-A service is connected from a browser that holds the session cookie: `POST /api/v1/connections` with `{"serviceId":"<id>"}` answers the `authorizationUrl` to open, and the provider sends the browser back to `/api/v1/oauth/callback`. No provider is registered yet, so every `serviceId` is refused for now. Each provider will need its client id and secret in `server/cmd/connector/.env`, and the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL` registered on its side.
+A service is connected from a browser that holds the session cookie: `POST /api/v1/connections` with `{"serviceId":"<id>"}` answers the `authorizationUrl` to open, and the provider sends the browser back to `/api/v1/oauth/callback`. The registered providers are [Discord](doc/providers/discord.md), [GitHub](doc/providers/github.md) and [Spotify](doc/providers/spotify.md). Each one needs its client id and secret in `server/cmd/connector/.env`, and the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL` registered on its side.
+
+The [MVP demo](doc/demo/mvp-demo.md) walks through a whole workflow: a GitHub issue, a condition and two reactions.
 
 ## Documentation
 
