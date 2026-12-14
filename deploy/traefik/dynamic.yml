@@ -1,5 +1,8 @@
 # Routes de Traefik. Rechargées à chaud quand le fichier change.
 #
+# Used in development and in deployments (compose.prod.yaml). This file is a Go template: a deployment
+# sets the two host names, because it shares a network with other products (ADR 0008).
+#
 #   /api/*  → gateway (le préfixe /api est retiré : /api/health → /health)
 #   /hooks  → gateway (incoming webhooks, path unchanged)
 #   /       → web client (any address outside /api and /hooks)
@@ -47,9 +50,9 @@ http:
     gateway:
       loadBalancer:
         servers:
-          - url: http://gateway:8080
+          - url: http://{{ default "gateway" (env "AREA_GATEWAY_HOST") }}:8080
 
     web:
       loadBalancer:
         servers:
-          - url: http://web:8080
+          - url: http://{{ default "web" (env "AREA_WEB_HOST") }}:8080

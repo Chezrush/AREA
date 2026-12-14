@@ -17,7 +17,7 @@ when they do not apply. A push to `main` counts every area as changed.
 | `Code généré à jour` | server | Regenerates from OpenAPI, proto and SQL; fails if the result differs from what is committed |
 | `Protobuf (buf lint, buf breaking)` | server | `buf lint`, and `buf breaking` against the base branch |
 | `Vulnérabilités (govulncheck)` | server | govulncheck |
-| `Images Docker et Compose (<service>)` | server or deployment | Validates `compose.yaml` with every profile, builds each service image and scans it |
+| `Images Docker et Compose (<service>)` | server or deployment | Validates `compose.yaml` with every profile and `compose.prod.yaml`, tests `deploy.sh`, builds each service image and scans it |
 | `TypeScript (<package>)` | that package | Generated code up to date, Biome, `tsc`, tests, build |
 | `Vulnerabilities (pnpm audit)` | a TypeScript package | `pnpm audit`, fails from the `high` severity |
 | `Web Docker image` | web, once `web/Dockerfile` exists | Builds the web image and scans it |

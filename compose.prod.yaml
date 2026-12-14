@@ -1,0 +1,181 @@
+# Deployment of one environment (staging or production) on a host that already runs a shared Traefik
+# (ADR 0008, doc/deployment.md). It is used on top of compose.yaml, by deploy/ssh/deploy.sh:
+#
+#   docker compose --env-file .env --env-file release.env -f compose.yaml -f compose.prod.yaml up -d
+#
+# Nothing is built and no port is published. Only `edge` joins the network of the shared Traefik.
+
+name: area-${AREA_ENVIRONMENT:?set AREA_ENVIRONMENT to staging or production}
+
+# `!reset` is written in every service: Compose 2.26, the version of the host, loses it when it comes
+# through a YAML anchor.
+services:
+  # The development proxy publishes ports and a dashboard without authentication: `edge` replaces it.
+  traefik:
+    profiles: [local]
+
+  edge:
+    image: traefik:v3.8
+    restart: unless-stopped
+    command: ["--configFile=/etc/traefik/traefik.yml"]
+    environment:
+      # Names that exist only in this project: the shared network may hold other "gateway" or "web".
+      AREA_GATEWAY_HOST: area-${AREA_ENVIRONMENT}-gateway
+      AREA_WEB_HOST: area-${AREA_ENVIRONMENT}-web
+    volumes:
+      - ./deploy/traefik/prod/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./deploy/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
+    networks: [default, proxy]
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.routers.area-${AREA_ENVIRONMENT}.rule=Host(`${AREA_HOST:?set AREA_HOST}`)
+      - traefik.http.routers.area-${AREA_ENVIRONMENT}.entrypoints=websecure
+      - traefik.http.routers.area-${AREA_ENVIRONMENT}.tls.certresolver=le
+      - traefik.http.routers.area-${AREA_ENVIRONMENT}.service=area-${AREA_ENVIRONMENT}
+      # The callback carries an OAuth code in its URL: kept out of the access log of the host proxy.
+      - traefik.http.routers.area-${AREA_ENVIRONMENT}-oauth.rule=Host(`${AREA_HOST}`) && Path(`/api/v1/oauth/callback`)
+      - traefik.http.routers.area-${AREA_ENVIRONMENT}-oauth.entrypoints=websecure
+      - traefik.http.routers.area-${AREA_ENVIRONMENT}-oauth.tls.certresolver=le
+      - traefik.http.routers.area-${AREA_ENVIRONMENT}-oauth.service=area-${AREA_ENVIRONMENT}
+      - traefik.http.routers.area-${AREA_ENVIRONMENT}-oauth.observability.accesslogs=false
+      - traefik.http.services.area-${AREA_ENVIRONMENT}.loadbalancer.server.port=80
+      # A change of the proxy configuration recreates the container, which mounts single files.
+      - area.proxy-config=${AREA_PROXY_CONFIG:-}
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    depends_on:
+      gateway:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+
+  web:
+    image: ghcr.io/chezrush/area-web:${AREA_SHA}
+    build: !reset null
+    develop: !reset null
+    networks:
+      default:
+        aliases: ["area-${AREA_ENVIRONMENT}-web"]
+
+  gateway:
+    image: ghcr.io/chezrush/area-gateway:${AREA_SHA:?set AREA_SHA to the commit to deploy}
+    build: !reset null
+    develop: !reset null
+    environment:
+      GATEWAY_ENVIRONMENT: ${AREA_ENVIRONMENT}
+      GATEWAY_SERVICES_PAGE_URL: /services
+    env_file: !override
+      - path: ./env/gateway.env
+        required: false
+    networks:
+      default:
+        aliases: ["area-${AREA_ENVIRONMENT}-gateway"]
+
+  identity:
+    image: ghcr.io/chezrush/area-identity:${AREA_SHA}
+    build: !reset null
+    develop: !reset null
+    environment:
+      IDENTITY_ENVIRONMENT: ${AREA_ENVIRONMENT}
+      IDENTITY_SMTP_ADDR: smtp.resend.com:587
+      IDENTITY_SMTP_USERNAME: resend
+      IDENTITY_SMTP_PASSWORD: ${RESEND_API_KEY:?set RESEND_API_KEY in .env}
+      IDENTITY_SMTP_FROM: ${MAIL_FROM:?set MAIL_FROM in .env}
+      IDENTITY_CONFIRMATION_URL: https://${AREA_HOST}/confirm-email
+    env_file: !override
+      - path: ./env/identity.env
+        required: false
+    depends_on: !override
+      identity-migrate:
+        condition: service_completed_successfully
+
+  identity-migrate:
+    image: ghcr.io/chezrush/area-identity:${AREA_SHA}
+    build: !reset null
+    develop: !reset null
+
+  connector:
+    image: ghcr.io/chezrush/area-connector:${AREA_SHA}
+    build: !reset null
+    develop: !reset null
+    environment:
+      CONNECTOR_ENVIRONMENT: ${AREA_ENVIRONMENT}
+      CONNECTOR_OAUTH_REDIRECT_URL: https://${AREA_HOST}/api/v1/oauth/callback
+    env_file: !override
+      - path: ./env/connector.env
+        required: false
+
+  connector-migrate:
+    image: ghcr.io/chezrush/area-connector:${AREA_SHA}
+    build: !reset null
+    develop: !reset null
+
+  workflow:
+    image: ghcr.io/chezrush/area-workflow:${AREA_SHA}
+    build: !reset null
+    develop: !reset null
+    environment:
+      WORKFLOW_ENVIRONMENT: ${AREA_ENVIRONMENT}
+    env_file: !override
+      - path: ./env/workflow.env
+        required: false
+
+  workflow-migrate:
+    image: ghcr.io/chezrush/area-workflow:${AREA_SHA}
+    build: !reset null
+    develop: !reset null
+
+  engine-api:
+    image: ghcr.io/chezrush/area-engine:${AREA_SHA}
+    build: !reset null
+    develop: !reset null
+    environment:
+      ENGINE_ENVIRONMENT: ${AREA_ENVIRONMENT}
+    env_file: !override
+      - path: ./env/engine.env
+        required: false
+
+  engine-scheduler:
+    image: ghcr.io/chezrush/area-engine:${AREA_SHA}
+    build: !reset null
+    develop: !reset null
+    environment:
+      ENGINE_ENVIRONMENT: ${AREA_ENVIRONMENT}
+    env_file: !override
+      - path: ./env/engine.env
+        required: false
+
+  engine-worker:
+    image: ghcr.io/chezrush/area-engine:${AREA_SHA}
+    build: !reset null
+    develop: !reset null
+    environment:
+      ENGINE_ENVIRONMENT: ${AREA_ENVIRONMENT}
+    env_file: !override
+      - path: ./env/engine.env
+        required: false
+
+  engine-migrate:
+    image: ghcr.io/chezrush/area-engine:${AREA_SHA}
+    build: !reset null
+    develop: !reset null
+
+  # The database and the cache are only reached from the private network.
+  postgres:
+    ports: !reset []
+
+  redis:
+    ports: !reset []
+
+  # Development mail server: a deployment sends real messages.
+  mailpit:
+    profiles: [local]
+
+networks:
+  # Created and owned by the shared Traefik of the host.
+  proxy:
+    external: true

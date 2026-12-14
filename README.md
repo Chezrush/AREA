@@ -143,6 +143,7 @@ Toute la documentation est en français. Elle sera rangée dans `docs/` au fil d
 | --- | --- |
 | [`doc/architecture/`](doc/architecture/README.md) | Architecture overview (English, with a French translation) |
 | [`doc/adr/`](doc/adr/README.md) | Journal des décisions d'architecture |
+| [`doc/deployment.md`](doc/deployment.md) | Staging and production on a server: preparation, deployment, rollback (English) |
 | [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) | Ajouter un service, une Action, une REAction ou un type de nœud |
 
 D'autres rubriques s'ajouteront au fil du projet :
