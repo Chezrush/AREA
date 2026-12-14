@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Outlet, useLocation } from 'react-router';
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
+import { RetryAlert } from '@/components/RetryAlert';
 import { usePageTitle } from '@/components/usePageTitle';
 import { useSession } from '@/features/auth/useSession';
 
@@ -40,16 +39,9 @@ function SessionError({ isRetrying, onRetry }: SessionErrorProps) {
   return (
     <>
       <h1 tabIndex={-1}>{t('session.error.default')}</h1>
-      <Alert>{t('errors.server.unavailable')}</Alert>
-      <p>
-        <Button
-          isPending={isRetrying}
-          pendingLabel={t('session.retry.pending')}
-          onPress={() => onRetry()}
-        >
-          {t('session.retry.default')}
-        </Button>
-      </p>
+      <RetryAlert isRetrying={isRetrying} onRetry={onRetry}>
+        {t('errors.server.unavailable')}
+      </RetryAlert>
     </>
   );
 }

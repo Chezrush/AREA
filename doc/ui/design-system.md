@@ -89,6 +89,7 @@ entry below says where it is built.
 | `TextField` | `label`, `description`, `error`, and the usual field props (`type`, `autoComplete`, `value`…) | Visible label, help above the input, error below it. The help and the error are read out with the field. Invalid: icon, text and thicker border | **Built**: `web/src/components/TextField.tsx` (React Aria `TextField`) | **Built**: `mobile/src/components/TextField.tsx` (`TextInput`; the error and the help are its accessibility hint) |
 | `Button` | `children`, `pendingLabel`, `isPending`, `onPress`, `type` | Primary button. Pending: shows `pendingLabel`, ignores presses and keeps focus | **Built**: `web/src/components/Button.tsx` (React Aria `Button`) | **Built**: `mobile/src/components/Button.tsx` (`Pressable`, at least 48 dp; pending also shows a spinner and is announced as busy) |
 | `Alert` | `children` | Error about a whole form or page, with an icon; screen readers read it out when it appears | **Built**: `web/src/components/Alert.tsx` | **Built**: `mobile/src/components/Alert.tsx` (`alert` role and a polite live region) |
+| `RetryAlert` | `children`, `isRetrying`, `onRetry` | `Alert` about something that could not be loaded, followed by a button to try again | **Built**: `web/src/components/RetryAlert.tsx` | **Planned** |
 
 To add a component, add a row here in the same pull request, with its props and the states it shows
 (focused, disabled, error, loading, selected).

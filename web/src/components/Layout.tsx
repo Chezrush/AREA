@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Outlet, useLocation } from 'react-router';
+import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Alert } from '@/components/Alert';
 import { Button } from '@/components/Button';
 import { LanguageSelect } from '@/components/LanguageSelect';
@@ -32,6 +32,11 @@ export function Layout() {
           <Link to="/" className={styles.brand}>
             {t('layout.brand.default')}
           </Link>
+          {user && (
+            <NavLink to="/services" className={styles.link ?? ''}>
+              {t('services.title.default')}
+            </NavLink>
+          )}
           {user === null && (
             <>
               <Link to="/login" className={styles.link}>
