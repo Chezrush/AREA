@@ -117,6 +117,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - Outils de travail pour Claude Code : consignes du projet (`CLAUDE.md`), skills `/issue`, `verif-jalon` et `a11y-area`, hook qui bloque les push sur `main` et les push forcés (#1).
 - Organisation du suivi : labels `type:*` et `area:*`, milestones `Plan`, `MVP` et `Final Product`, modèles d'issue et de pull request (#2).
 - Fichiers de base du dépôt : `README.md`, `HOWTOCONTRIBUTE.md` (squelette), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `CHANGELOG.md`, `LICENSE` (MIT), `.env.example` (#3).
+- Google service (#18): connect a Google account, start a workflow when an email reaches the inbox (headers only, never the content) and create an event in the calendar, once per step even when it is retried (`doc/providers/google.md`). Needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; while Google has not verified the application, only declared test users can connect.
 
 ### Modifié
 
