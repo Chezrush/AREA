@@ -175,6 +175,7 @@ export interface paths {
          * @description The client sends the browser to `authorizationUrl`. The provider then calls
          *     `/v1/oauth/callback`. A user has at most one connection per service: authorizing again
          *     replaces it. Field code: `connection.unknown_service`.
+         *     `503 provider.unavailable` when the server is not registered at the service.
          */
         post: operations["startConnection"];
         delete?: never;
@@ -670,6 +671,16 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description A service that the request needs cannot answer. */
+        Unavailable: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestID"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description Unexpected error, or operation not implemented yet. */
         Error: {
             headers: {
@@ -1024,6 +1035,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["Unavailable"];
             default: components["responses"]["Error"];
         };
     };
