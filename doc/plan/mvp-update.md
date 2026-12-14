@@ -95,11 +95,11 @@ leads to the end-to-end workflow come first, then the criteria of SYS-OBS and EN
 
 | Requirement of the milestone | State | What can be shown |
 |---|---|---|
-| Reproducible deployment | Done locally | `docker compose up --build` starts Traefik, the web client, `gateway`, `identity`, `connector`, `workflow`, the three `engine` processes, PostgreSQL, Redis and Mailpit. No deployment to a server |
-| End-to-end workflow: one trigger, two reactions, one condition | Done, through the API | [MVP demo](../demo/mvp-demo.md): a GitHub issue, a condition, a Discord message and an issue comment. The branch where the condition holds was observed on 14 December |
+| Reproducible deployment | Done locally | `docker compose up --build` starts Traefik, the web client, `gateway`, `identity`, `connector`, `workflow`, the three `engine` processes, PostgreSQL, Redis and Mailpit; `make apk` builds the Android APK. The images of `main` are published, and a script deploys them over SSH ([deployment](../deployment.md)); it is run by hand |
+| End-to-end workflow: one trigger, two reactions, one condition | Done | [MVP demo](../demo/mvp-demo.md): a GitHub issue, a condition, a Discord message and an issue comment, built in the web builder. The branch where the condition holds was observed with the real providers on 14 December, with a workflow created through the API. `server/internal/e2e` runs both branches in CI against fake providers |
 | First architecture documentation | Written | [`../architecture/`](../architecture/README.md) |
 | Updated plan and analysis of changes | This document | |
-| Progress on a third of the catalogue points (6 of 18) | Partial progress, **no feature complete** | SEC-AUTH: registration with email confirmation, login, logout; no rate limit. ENG-ASYNC: runs executed by a separate worker from a PostgreSQL queue. ENG-RETRY: a reaction runs once per idempotency key (tests of `connector`); retries are not finished. Nothing yet for the five others |
+| Progress on a third of the catalogue points (6 of 18) | Partial progress, **no feature complete** | SEC-AUTH: registration with email confirmation, login, logout; no rate limit. ENG-ASYNC: runs executed by a separate worker from a PostgreSQL queue; a test stops the worker, queues work and restarts it without losing any. ENG-RETRY: a failed step is retried with growing, configurable delays, and a reaction runs once per idempotency key; no dead letter store, so nothing can be replayed. Nothing yet for the five others |
 | Tests and CI on each contribution | Done | Lint, tests and build on every pull request ([`../ci.md`](../ci.md)) |
 | Served OpenAPI description | Partial | Served at `/api/openapi.yaml` with the MVP routes; deleting a connection answers `501` |
 
@@ -108,9 +108,10 @@ What changed since 11 December, and what it costs:
 | Planned | On `main` | Cost |
 |---|---|---|
 | Four providers: GitHub, Discord, Google, Spotify | Three: Google is not started | No login through an external identity provider (OIDC), which the common base requires |
-| Web builder | Registration and login pages only | A workflow is created through the API |
-| Mobile list of workflows | Server address screen only | Nothing to show of a workflow on the phone |
-| Deployment from GitHub Actions to a server | Not started | The demo runs on a developer machine |
+| Web: disconnect a service | Connecting only: the server answers `501` to a disconnection | A user cannot withdraw the access of a service from the product |
+| Web: edit and delete a workflow | Create, enable, disable and run history | A mistake in a workflow means disabling it and creating another one |
+| Accessibility of the web client | Component tests and contrasts of the design tokens; automated checks of the main pages come with #83, the full audit (#38) with the final product | Not tested with a screen reader |
+| Deployment from GitHub Actions to a server | Images published, deployment script run by hand | No automatic staging or production |
 
 As section 5 accepted, part of the MVP is not on `main`; the chain of the end-to-end workflow, taken
 first, is.
