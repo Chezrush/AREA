@@ -7,10 +7,10 @@ export const ada = {
 };
 
 const text = (en: string, fr = en) => ({ en, fr });
-const component = (id: string, description: object) => ({
+const component = (id: string, description: object, properties = {}) => ({
   id,
   description,
-  params: { type: 'object', properties: {} },
+  params: { type: 'object', required: Object.keys(properties), properties },
   outputs: {},
 });
 
@@ -29,7 +29,11 @@ export const lamp = {
   name: text('Lamp', 'Lampe'),
   auth: { type: 'oauth2' },
   actions: [],
-  reactions: [component('light', text('Light the lamp', 'Allumer la lampe'))],
+  reactions: [
+    component('light', text('Light the lamp', 'Allumer la lampe'), {
+      colour: { type: 'string', label: text('Colour', 'Couleur') },
+    }),
+  ],
 };
 
 /** Answer of `/about.json` that declares these services. */

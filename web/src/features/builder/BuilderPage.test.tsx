@@ -75,6 +75,19 @@ describe('BuilderPage', () => {
     expect(screen.getByRole('heading', { name: 'Trigger' })).toHaveFocus();
   });
 
+  it('asks for the parameters of a step, and keeps their values when it moves', async () => {
+    const user = await openBuilder();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+
+    await choose(user, 'Reaction 1', 'Light the lamp');
+    await user.type(screen.getByRole('textbox', { name: 'Colour' }), 'blue');
+    await user.click(button('Add a reaction after reaction 1'));
+    await user.click(button('Move down: reaction 1'));
+
+    const moved = within(screen.getByRole('region', { name: 'Reaction 2' }));
+    expect(moved.getByRole('textbox', { name: 'Colour' })).toHaveValue('blue');
+  });
+
   it('accepts five reactions', async () => {
     const user = await openBuilder();
     for (const position of [1, 2, 3, 4]) {

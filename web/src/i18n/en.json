@@ -53,6 +53,7 @@
       "label": "Do this",
       "placeholder": "Choose a reaction"
     },
+    "param": { "optional": "{{label}} (optional)", "placeholder": "Choose a value" },
     "add": {
       "default": "Add a reaction",
       "first": "Add a reaction after the trigger",
