@@ -42,7 +42,7 @@ func (f *fakeConnections) Complete(_ context.Context, userID uuid.UUID, _, _, _ 
 }
 
 func server(connections *fakeConnections) *grpcapi.Server {
-	return grpcapi.New(&connectorv1.GetCatalogResponse{}, connections, slog.New(slog.DiscardHandler))
+	return grpcapi.New(&connectorv1.GetCatalogResponse{}, connections, nil, slog.New(slog.DiscardHandler))
 }
 
 func TestTheUserIsTheOneOfTheToken(t *testing.T) {

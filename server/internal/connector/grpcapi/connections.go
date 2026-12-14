@@ -6,10 +6,14 @@ import (
 	"log/slog"
 	"uuid"
 
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	"github.com/Chezrush/AREA/server/internal/connector/app"
+	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 )
@@ -93,5 +97,17 @@ func (s *Server) apiError(ctx context.Context, operation string, err error) erro
 	if !errors.As(err, &known) {
 		s.logger.ErrorContext(ctx, operation+" failed", slog.Any("error", err))
 	}
-	return apperr.ToGRPC(errorDomain, err)
+	converted := apperr.ToGRPC(errorDomain, err)
+	if known == nil || known.Code != apperr.ProviderRateLimited {
+		return converted
+	}
+	// The contract gives the delay with every rate limit; zero when the provider
+	// named none.
+	var limited catalog.RateLimited
+	errors.As(err, &limited)
+	detailed, detailErr := status.Convert(converted).WithDetails(&errdetails.RetryInfo{RetryDelay: durationpb.New(limited.RetryAfter)})
+	if detailErr != nil {
+		return converted
+	}
+	return detailed.Err()
 }
