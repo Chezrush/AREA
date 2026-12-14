@@ -1,0 +1,56 @@
+# Releases a vX.Y.Z tag (HOWTOCONTRIBUTE.md, "Release a version"), in this order: the CHANGELOG.md
+# section of the tag must exist, then the images of the tagged commit get the version tag, then the
+# GitHub Release is created with that section. A failure stops what follows.
+#
+# The Epitech mirror receives this file too: run only in the source repository.
+name: release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # Nothing is published before this job passes.
+  notes:
+    name: CHANGELOG section of the tag
+    if: github.repository == 'Chezrush/AREA'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Extract the section
+        run: bash .github/scripts/release-notes.sh "$GITHUB_REF_NAME"
+
+  images:
+    name: Images
+    needs: notes
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/images.yml
+
+  release:
+    name: GitHub Release
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash .github/scripts/release-notes.sh "$GITHUB_REF_NAME" >"$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md"
