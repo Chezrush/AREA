@@ -1,6 +1,7 @@
 package step_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -36,6 +37,7 @@ type env struct {
 	workflows *remotetest.Workflows
 	worker    *step.Worker
 	user      uuid.UUID
+	logs      *bytes.Buffer
 }
 
 func newEnv(t *testing.T) *env {
@@ -45,8 +47,8 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{pool: pool, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, user: uuid.NewV7()}
-	e.worker = step.New(pool, q, e.connector, e.workflows, clock.NewFake(now), slog.New(slog.DiscardHandler))
+	e := &env{pool: pool, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, user: uuid.NewV7(), logs: &bytes.Buffer{}}
+	e.worker = step.New(pool, q, e.connector, e.workflows, clock.NewFake(now), slog.New(slog.NewTextHandler(e.logs, nil)))
 	return e
 }
 
