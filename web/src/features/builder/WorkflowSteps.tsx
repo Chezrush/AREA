@@ -3,17 +3,17 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/Button';
 import { AddReaction } from '@/features/builder/AddReaction';
-import { ComponentSelect } from '@/features/builder/ComponentSelect';
 import {
-  chooseReaction,
-  chooseTrigger,
+  chooseComponent,
   type Draft,
   insertReaction,
   moveReaction,
-  type Reaction,
   removeReaction,
+  type Step,
+  setParam,
 } from '@/features/builder/draft';
 import { StepCard } from '@/features/builder/StepCard';
+import { StepForm } from '@/features/builder/StepForm';
 import styles from '@/features/builder/WorkflowSteps.module.css';
 
 interface WorkflowStepsProps {
@@ -47,13 +47,13 @@ export function WorkflowSteps({ services, draft, onChange }: WorkflowStepsProps)
     apply(insertReaction(draft, index), message, `step-${draft.nextId}`);
   }
 
-  function move({ id }: Reaction, index: number, button: 'up' | 'down') {
+  function move({ id }: Step, index: number, button: 'up' | 'down') {
     const other = button === 'up' ? 'down' : 'up';
     const message = t('builder.announce.moved', { position: index + 1 });
     apply(moveReaction(draft, id, index), message, `${button}-${id}`, `${other}-${id}`);
   }
 
-  function remove({ id }: Reaction, index: number) {
+  function remove({ id }: Step, index: number) {
     const neighbour = reactions[index + 1] ?? reactions[index - 1];
     const message = t('builder.announce.removed', { position: index + 1 });
     apply(removeReaction(draft, id), message, `step-${neighbour?.id ?? 'trigger'}`);
@@ -64,13 +64,14 @@ export function WorkflowSteps({ services, draft, onChange }: WorkflowStepsProps)
       <ol className={styles.steps}>
         <li className={styles.step}>
           <StepCard id="trigger" title={t('builder.trigger.default')}>
-            <ComponentSelect
+            <StepForm
               kind="actions"
               services={services}
+              step={draft.trigger}
               label={t('builder.trigger.label')}
               placeholder={t('builder.trigger.placeholder')}
-              value={draft.trigger}
-              onChange={(component) => onChange(chooseTrigger(draft, component))}
+              onChoose={(component) => onChange(chooseComponent(draft, 'trigger', component))}
+              onParam={(name, value) => onChange(setParam(draft, 'trigger', name, value))}
             />
           </StepCard>
           <AddReaction index={0} isLast={reactions.length === 0} onPress={() => add(0)} />
@@ -115,13 +116,14 @@ export function WorkflowSteps({ services, draft, onChange }: WorkflowStepsProps)
                   </>
                 }
               >
-                <ComponentSelect
+                <StepForm
                   kind="reactions"
                   services={services}
+                  step={reaction}
                   label={t('builder.reaction.label')}
                   placeholder={t('builder.reaction.placeholder')}
-                  value={reaction.component}
-                  onChange={(component) => onChange(chooseReaction(draft, reaction.id, component))}
+                  onChoose={(component) => onChange(chooseComponent(draft, reaction.id, component))}
+                  onParam={(name, value) => onChange(setParam(draft, reaction.id, name, value))}
                 />
               </StepCard>
               <AddReaction index={position} isLast={isLast} onPress={() => add(position)} />
