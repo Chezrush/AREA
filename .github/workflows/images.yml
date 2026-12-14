@@ -1,6 +1,6 @@
 # Publishes every service image to GHCR, once per commit, tagged with the full commit SHA
 # (doc/adr/0008-image-publication-and-deployment.md). A vX.Y.Z tag adds its name to the image already built for the
-# tagged commit; it never rebuilds it.
+# tagged commit; it never rebuilds it. On a tag it is called by release.yml, after the CHANGELOG check.
 #
 # The Epitech mirror receives this file too: run only in the source repository.
 name: images
@@ -8,13 +8,14 @@ name: images
 on:
   push:
     branches: [main]
-    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  # A vX.Y.Z tag, once release.yml has found its CHANGELOG section.
+  workflow_call:
 
 permissions:
   contents: read
 
-# The push of main and the push of a tag on the same commit must not build it twice: the second run
-# waits for the first, then finds the image.
+# The run of main and the release of a tag on the same commit must not overlap: the second one waits
+# for the first, then finds the image.
 concurrency:
   group: images-${{ github.sha }}
   cancel-in-progress: false

@@ -52,9 +52,10 @@ A new job must be added to the `needs` list of `CI gate`, or its failure does no
 
 ## Image publication
 
-[`images.yml`](../.github/workflows/images.yml) runs on every push to `main` and on every `vX.Y.Z`
-tag, in `Chezrush/AREA` only ([ADR 0008](adr/0008-image-publication-and-deployment.md)). For each of
-`gateway`, `identity`, `connector`, `workflow`, `engine` and `web`, it:
+[`images.yml`](../.github/workflows/images.yml) runs on every push to `main`, and is called by
+[`release.yml`](../.github/workflows/release.yml) on every `vX.Y.Z` tag, in `Chezrush/AREA` only
+([ADR 0008](adr/0008-image-publication-and-deployment.md)). For each of `gateway`, `identity`,
+`connector`, `workflow`, `engine` and `web`, it:
 
 1. looks for `ghcr.io/chezrush/area-<service>:<commit SHA>`; if it exists, nothing is built;
 2. on `main` only, builds the image and scans it (see below); a tag on a commit that has no image fails;
@@ -64,6 +65,14 @@ tag, in `Chezrush/AREA` only ([ADR 0008](adr/0008-image-publication-and-deployme
 It is not a required check: it runs after the merge. A red run means that the commit has no image
 for the failed service and cannot be deployed. Packages are private: pulling needs
 `docker login ghcr.io` with a token that has `read:packages`.
+
+## Releases
+
+[`release.yml`](../.github/workflows/release.yml) runs on every `vX.Y.Z` tag, in `Chezrush/AREA`
+only. It checks that `CHANGELOG.md` has a section for the tag
+([`release-notes.sh`](../.github/scripts/release-notes.sh)), then calls `images.yml`, then creates the
+GitHub Release with that section, using the workflow token. Each step needs the previous one. The
+procedure is in [`HOWTOCONTRIBUTE.md`](../HOWTOCONTRIBUTE.md#release-a-version).
 
 ## Image scan
 
@@ -126,7 +135,7 @@ Do not scan your working folder with `gitleaks dir`: it would read your local `.
 
 ## Pinned versions
 
-The actions that `ci.yml` and `images.yml` call are pinned by commit SHA, with the version in a
+The actions that `ci.yml`, `images.yml` and `release.yml` call are pinned by commit SHA, with the version in a
 comment, and the gitleaks image, the buf image of the `Protobuf` job and the Trivy image of
 `scan-image.sh` by tag and digest. No bot updates these pins
 yet: update them by hand, SHA and comment together, and keep the buf version of `server/Makefile` in
