@@ -50,7 +50,7 @@ service does today.
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: create, update, read, list, enable, disable and delete workflows, one immutable version per save, checks on save (§ 4.1), and the hook of each change sent to `engine` (§ 4.2) |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: retries with growing delays |
-| `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE) and lazy token refresh; no provider yet |
+| `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE), lazy token refresh, `Poll` and `Execute` with idempotency keys; no provider yet |
 | web client | Builder and management screens | none | **Built**: application shell in English and French, served on `/`; no screen calls the API yet |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Planned** |
 
@@ -181,7 +181,7 @@ tables of all four schemas are **built**.
 | Schema | Main tables |
 |---|---|
 | `identity` | `users`, `email_confirmations`, `sessions` |
-| `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states` |
+| `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys` |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, job queue tables |
 
@@ -190,7 +190,8 @@ tables of all four schemas are **built**.
 - Email confirmation tokens and session tokens are stored as SHA-256 hashes only (**Built**): the
   columns hold 32 bytes. A session lasts `IDENTITY_SESSION_TTL` (7 days by default); using it does
   not extend it.
-- Third-party tokens and PKCE verifiers are encrypted by the application (**Built**:
+- Third-party tokens, the other secrets of a connection (such as a webhook URL) and PKCE verifiers
+  are encrypted by the application (**Built**:
   `platform/crypto`, AES-256-GCM envelope, one data key per value). The key-encryption key comes from
   `CONNECTOR_TOKEN_KEY`, never from the database. `connector` refuses the public key of
   `.env.example` only when `CONNECTOR_ENVIRONMENT` is set to something else than `development`, its
@@ -200,8 +201,17 @@ tables of all four schemas are **built**.
   and is deleted when it is used. (**Built**)
 - An access token is refreshed when it is used and about to expire, with the connection locked so
   that two calls never refresh it at once. A provider that answers `invalid_grant` puts the
-  connection in `needs_reauth`; an outage leaves it connected. (**Built**; running actions and
-  reactions, which will use the tokens, is **Planned**)
+  connection in `needs_reauth`, as does a provider that refuses the token during a poll or a
+  reaction; an outage leaves it connected. (**Built**)
+- `connector` keeps the outputs of a reaction under its idempotency key for
+  `CONNECTOR_EXECUTION_RETENTION` (72 h): a repeated call returns them without reaching the provider,
+  and the same key with another user or request is refused. While the call runs, a lease
+  (`CONNECTOR_EXECUTION_LEASE`, 1 min) holds the key, so that a crash does not block it forever. A
+  reaction is stopped after half of the lease. (**Built**)
+- The cursor that `Poll` returns is bound to the third-party account, the action and its parameters:
+  when one of them changes, the next poll only sets a new baseline. A batch is capped by
+  `CONNECTOR_POLL_BATCH_EVENTS` and `CONNECTOR_POLL_BATCH_BYTES`; an event that could never be sent
+  (larger than the byte cap, or without id or time) is dropped with a warning. (**Built**)
 - Access uses `pgx` and `sqlc`; migrations use `goose`, with an `up` and a `down`.
 - A workflow (`workflows`) holds its name, its enabled state, the number of its current version and a
   `revision`, raised by every change, to order what `SetHook` sends to `engine`. Each save adds a row
