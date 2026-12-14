@@ -11,9 +11,12 @@ type Config struct {
 	// ConnectorAddr is where the catalogue is read.
 	ConnectorAddr    string        `env:"CONNECTOR_ADDR"    envDefault:"connector:50051"`
 	ConnectorTimeout time.Duration `env:"CONNECTOR_TIMEOUT" envDefault:"5s"`
+	// EngineAddr is where the hooks are sent.
+	EngineAddr    string        `env:"ENGINE_ADDR"    envDefault:"engine-api:50051"`
+	EngineTimeout time.Duration `env:"ENGINE_TIMEOUT" envDefault:"5s"`
 }
 
-// Validate refuses a configuration that no call to connector can work with.
+// Validate refuses a configuration that no call to another service can work with.
 func (c Config) Validate() error {
 	var errs []error
 	if c.ConnectorAddr == "" {
@@ -21,6 +24,12 @@ func (c Config) Validate() error {
 	}
 	if c.ConnectorTimeout <= 0 {
 		errs = append(errs, errors.New("WORKFLOW_CONNECTOR_TIMEOUT must be positive"))
+	}
+	if c.EngineAddr == "" {
+		errs = append(errs, errors.New("WORKFLOW_ENGINE_ADDR must be set"))
+	}
+	if c.EngineTimeout <= 0 {
+		errs = append(errs, errors.New("WORKFLOW_ENGINE_TIMEOUT must be positive"))
 	}
 	return errors.Join(errs...)
 }

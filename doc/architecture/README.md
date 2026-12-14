@@ -48,7 +48,7 @@ service does today.
 |---|---|---|---|
 | `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the other MVP routes answer `501` |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
-| `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: gRPC health, schema and the `Validate` method (§ 4.1); no other method is implemented |
+| `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: create, update, read, list, enable, disable and delete workflows, one immutable version per save, checks on save (§ 4.1), and the hook of each change sent to `engine` (§ 4.2) |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: retries with growing delays |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE) and lazy token refresh; no provider yet |
 | web client | Builder and management screens | none | **Built**: application shell in English and French, served on `/`; no screen calls the API yet |
@@ -99,8 +99,8 @@ another service's schema. Only `connector` talks to third parties and decrypts t
 
 ### 4.1 Checks on a workflow graph
 
-**Built**: the `Validate` method of `workflow`. No HTTP route calls it yet: creating and updating a
-workflow are **Planned**. It reads the catalogue from `connector`, checks the graph and stores nothing.
+**Built**: creating and updating a workflow run these checks, and so does the `Validate` method of
+`workflow`, which stores nothing. They read the catalogue from `connector`.
 Each violation gives a JSON Pointer in the HTTP body, a stable code and the node in cause; at most 20
 are returned. The rules are in `server/internal/workflow/validation/`, with their tests.
 
@@ -120,6 +120,27 @@ are returned. The rules are in `server/internal/workflow/validation/`, with thei
 
 A string that holds a reference is only known at run time: its `enum`, lengths, `pattern` and format are
 not checked on save. A numeric or boolean parameter takes no reference, since a reference gives text.
+
+### 4.2 Saving a workflow and telling the engine
+
+**Built**. `workflow` owns the desired state of each hook. It first commits its own transaction, then
+sends the whole state to `engine` with `SetHook` and a `revision` raised by every change, so a state
+that arrives late is ignored. A new workflow is enabled. The call to `engine` keeps running when the
+client hangs up, within `WORKFLOW_ENGINE_TIMEOUT`.
+
+When `engine` cannot be told, the request fails with `503 server.unavailable` and what was saved
+stays saved. Repeating the request sends the state again:
+
+| Request | After a `503` | Repeating it |
+|---|---|---|
+| `POST /v1/workflows` | the workflow is stored | with the same `Idempotency-Key`, creates nothing and sends the hook; without a key, creates a second workflow |
+| `PUT` | the new version is stored | adds one more version and sends the hook |
+| `PATCH` | the new state is stored | sends the hook |
+| `DELETE` | nothing is removed, the workflow is disabled | sends the hook, then removes the workflow |
+
+**Limit**: nothing resends a state in the background. Until the request is repeated, `engine` keeps
+watching the previous state, so a workflow shown as disabled can still run. A workflow is removed only
+after `engine` accepted its disabled hook. Idempotency keys are kept without expiry: no purge exists yet.
 
 ## 5. Life of a run (Planned)
 
@@ -161,7 +182,7 @@ tables of all four schemas are **built**.
 |---|---|
 | `identity` | `users`, `email_confirmations`, `sessions` |
 | `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states` |
-| `workflow` | `workflows`, `workflow_versions` (never updated) |
+| `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys` |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, job queue tables |
 
 - Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
@@ -184,8 +205,7 @@ tables of all four schemas are **built**.
 - Access uses `pgx` and `sqlc`; migrations use `goose`, with an `up` and a `down`.
 - A workflow (`workflows`) holds its name, its enabled state, the number of its current version and a
   `revision`, raised by every change, to order what `SetHook` sends to `engine`. Each save adds a row
-  to `workflow_versions` with the whole graph as `jsonb` (**Built**: schema and queries; no method
-  calls them yet).
+  to `workflow_versions` with the whole graph as `jsonb`, in one transaction (**Built**).
 - A version never changes: a trigger refuses any `UPDATE` of its row, and the version number is unique
   within its workflow. It protects against application code; the `workflow` role owns the table and
   could remove the trigger. Deleting a workflow removes all its versions.
