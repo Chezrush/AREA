@@ -8,8 +8,12 @@ import {
   ListBoxSection,
   Popover,
   SelectValue,
+  Text,
 } from 'react-aria-components';
+import { useTranslation } from 'react-i18next';
 import styles from '@/components/Select.module.css';
+
+const NO_VALUE = 'select:no-value';
 
 /** A choice of a {@link Select}. */
 export interface SelectOption {
@@ -34,6 +38,9 @@ interface SelectProps {
   groups?: SelectGroup[];
   placeholder?: string;
   isInline?: boolean;
+  isRequired?: boolean;
+  /** Adds a choice that gives back an empty value. */
+  canBeEmpty?: boolean;
 }
 
 /** Drop-down list with its label. With groups, the choice is shown as `group · option`. */
@@ -45,13 +52,17 @@ export function Select({
   groups = [],
   placeholder,
   isInline = false,
+  isRequired = false,
+  canBeEmpty = false,
 }: SelectProps) {
+  const { t } = useTranslation();
+
   return (
     <AriaSelect
       className={`${styles.select} ${isInline ? styles.inline : styles.stacked}`}
       value={value}
       onChange={(id) => {
-        if (typeof id === 'string') onChange(id);
+        if (typeof id === 'string') onChange(id === NO_VALUE ? '' : id);
       }}
       {...(placeholder && { placeholder })}
     >
@@ -64,8 +75,15 @@ export function Select({
         </SelectValue>
         <span aria-hidden="true">▾</span>
       </Button>
+      {/* A button cannot carry aria-required: the description says it instead. */}
+      {isRequired && (
+        <Text slot="description" className={styles.hidden}>
+          {t('select.required.default')}
+        </Text>
+      )}
       <Popover className={styles.popover}>
         <ListBox className={styles.list}>
+          {canBeEmpty && renderOption({ id: NO_VALUE, name: t('select.empty.default') })}
           {options.map((option) => renderOption(option))}
           {groups.map((group) => (
             <ListBoxSection key={group.id} id={group.id}>

@@ -7,11 +7,11 @@ export const ada = {
 };
 
 const text = (en: string, fr = en) => ({ en, fr });
-const component = (id: string, description: object, properties = {}) => ({
+const component = (id: string, description: object, properties = {}, outputs = {}) => ({
   id,
   description,
   params: { type: 'object', required: Object.keys(properties), properties },
-  outputs: {},
+  outputs,
 });
 
 /** Service that no provider of the product has: a page can only know it from the server. */
@@ -20,7 +20,14 @@ export const weather = {
   name: text('Weather', 'Météo'),
   description: text('Follow the sky', 'Suivre le ciel'),
   auth: { type: 'none' },
-  actions: [component('rain', text('It starts to rain', 'Il commence à pleuvoir'))],
+  actions: [
+    component(
+      'rain',
+      text('It starts to rain', 'Il commence à pleuvoir'),
+      {},
+      { city: { type: 'string', sample: 'Paris' } },
+    ),
+  ],
   reactions: [],
 };
 /** Second invented service, which needs an account. */

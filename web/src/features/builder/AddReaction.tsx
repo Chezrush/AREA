@@ -1,25 +1,23 @@
-import { Button } from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
+import { AddButton } from '@/features/builder/AddButton';
 import styles from '@/features/builder/AddReaction.module.css';
 
 interface AddReactionProps {
-  /** Number of reactions before this place: 0 right after the trigger. */
-  index: number;
+  /** Says where the reaction goes. It must contain the visible text of the last button. */
+  label: string;
   isLast: boolean;
   onPress: () => void;
 }
 
 /** Line below a step, with the button that adds a reaction there. */
-export function AddReaction({ index, isLast, onPress }: AddReactionProps) {
+export function AddReaction({ label, isLast, onPress }: AddReactionProps) {
   const { t } = useTranslation();
-  const label = index === 0 ? t('builder.add.first') : t('builder.add.after', { position: index });
 
   return (
-    <div className={styles.line}>
-      <Button aria-label={label} className={styles.add} onPress={onPress}>
-        <span aria-hidden="true">+</span>
+    <div className={`${styles.line} ${isLast ? '' : styles.linked}`}>
+      <AddButton label={label} onPress={onPress}>
         {isLast && t('builder.add.default')}
-      </Button>
+      </AddButton>
     </div>
   );
 }

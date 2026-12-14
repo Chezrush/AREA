@@ -35,6 +35,7 @@ export function ComponentSelect({
 
   return (
     <Select
+      isRequired
       label={label}
       placeholder={placeholder}
       groups={groups}

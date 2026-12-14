@@ -51,23 +51,45 @@
       "placeholder": "Choisir une action"
     },
     "reaction": {
-      "default": "Réaction {{position}}",
+      "main": "Réaction {{position}}",
+      "yes": "Si oui : réaction {{position}}",
+      "no": "Si non : réaction {{position}}",
       "label": "Faire ceci",
       "placeholder": "Choisir une réaction"
     },
+    "condition": {
+      "default": "Condition",
+      "add": "Ajouter une condition",
+      "remove": "Retirer la condition",
+      "value": "Si cette donnée",
+      "placeholder": "Choisir la donnée à tester",
+      "noValue": "Choisissez d'abord le déclencheur",
+      "operator": "Comparaison",
+      "compareTo": "Valeur à comparer"
+    },
+    "operator": {
+      "equals": "est égale à",
+      "contains": "contient",
+      "gt": "est plus grande que",
+      "lt": "est plus petite que",
+      "exists": "existe"
+    },
+    "branch": { "yes": "Si oui", "no": "Si non" },
     "param": { "optional": "{{label}} (facultatif)", "placeholder": "Choisir une valeur" },
     "add": {
       "default": "Ajouter une réaction",
-      "first": "Ajouter une réaction après le déclencheur",
-      "after": "Ajouter une réaction après la réaction {{position}}"
+      "first": "Ajouter une réaction au début : {{step}}",
+      "after": "Ajouter une réaction après : {{step}}"
     },
-    "up": { "default": "Monter", "label": "Monter : réaction {{position}}" },
-    "down": { "default": "Descendre", "label": "Descendre : réaction {{position}}" },
-    "remove": { "default": "Retirer", "label": "Retirer : réaction {{position}}" },
+    "up": { "default": "Monter", "label": "Monter : {{step}}" },
+    "down": { "default": "Descendre", "label": "Descendre : {{step}}" },
+    "remove": { "default": "Retirer", "label": "Retirer : {{step}}" },
     "announce": {
-      "added": "Réaction ajoutée en position {{position}}.",
-      "moved": "Réaction déplacée en position {{position}}.",
-      "removed": "Réaction {{position}} retirée."
+      "added": "Étape ajoutée : {{step}}.",
+      "moved": "Étape déplacée : {{step}}.",
+      "removed": "Étape retirée : {{step}}.",
+      "conditionAdded": "Condition ajoutée, avec deux branches vides.",
+      "conditionRemoved": "Condition retirée. Les réactions de ses branches sont maintenant à la fin du workflow."
     }
   },
   "notFound": {
@@ -100,6 +122,7 @@
     },
     "submit": { "default": "Confirmer mon compte", "pending": "Confirmation en cours…" }
   },
+  "select": { "required": { "default": "Obligatoire" }, "empty": { "default": "Aucune valeur" } },
   "fields": {
     "email": {
       "default": "E-mail",

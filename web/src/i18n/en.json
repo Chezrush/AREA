@@ -49,23 +49,45 @@
       "placeholder": "Choose an action"
     },
     "reaction": {
-      "default": "Reaction {{position}}",
+      "main": "Reaction {{position}}",
+      "yes": "If yes: reaction {{position}}",
+      "no": "If no: reaction {{position}}",
       "label": "Do this",
       "placeholder": "Choose a reaction"
     },
+    "condition": {
+      "default": "Condition",
+      "add": "Add a condition",
+      "remove": "Remove the condition",
+      "value": "If this data",
+      "placeholder": "Choose the data to test",
+      "noValue": "Choose the trigger first",
+      "operator": "Comparison",
+      "compareTo": "Value to compare to"
+    },
+    "operator": {
+      "equals": "is equal to",
+      "contains": "contains",
+      "gt": "is greater than",
+      "lt": "is less than",
+      "exists": "exists"
+    },
+    "branch": { "yes": "If yes", "no": "If no" },
     "param": { "optional": "{{label}} (optional)", "placeholder": "Choose a value" },
     "add": {
       "default": "Add a reaction",
-      "first": "Add a reaction after the trigger",
-      "after": "Add a reaction after reaction {{position}}"
+      "first": "Add a reaction first: {{step}}",
+      "after": "Add a reaction after: {{step}}"
     },
-    "up": { "default": "Move up", "label": "Move up: reaction {{position}}" },
-    "down": { "default": "Move down", "label": "Move down: reaction {{position}}" },
-    "remove": { "default": "Remove", "label": "Remove: reaction {{position}}" },
+    "up": { "default": "Move up", "label": "Move up: {{step}}" },
+    "down": { "default": "Move down", "label": "Move down: {{step}}" },
+    "remove": { "default": "Remove", "label": "Remove: {{step}}" },
     "announce": {
-      "added": "Reaction added at position {{position}}.",
-      "moved": "Reaction moved to position {{position}}.",
-      "removed": "Reaction {{position}} removed."
+      "added": "Step added: {{step}}.",
+      "moved": "Step moved: {{step}}.",
+      "removed": "Step removed: {{step}}.",
+      "conditionAdded": "Condition added, with two empty branches.",
+      "conditionRemoved": "Condition removed. The reactions of its branches are now at the end of the workflow."
     }
   },
   "notFound": {
@@ -93,6 +115,7 @@
     "message": { "default": "One last step before you can log in.", "done": "You can now log in." },
     "submit": { "default": "Confirm my account", "pending": "Confirming…" }
   },
+  "select": { "required": { "default": "Required" }, "empty": { "default": "No value" } },
   "fields": {
     "email": {
       "default": "Email",

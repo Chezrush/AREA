@@ -1,5 +1,5 @@
 declare const styles: {
   readonly line: string;
-  readonly add: string;
+  readonly linked: string;
 };
 export default styles;

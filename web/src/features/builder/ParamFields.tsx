@@ -69,6 +69,8 @@ function ParamField({ name, param, isRequired, value, onChange }: ParamFieldProp
         options={param.enum.map((choice) => ({ id: choice, name: choice }))}
         value={text || null}
         onChange={onChange}
+        isRequired={isRequired}
+        canBeEmpty={!isRequired}
       />
     );
   }
@@ -78,10 +80,14 @@ function ParamField({ name, param, isRequired, value, onChange }: ParamFieldProp
       value={text}
       onChange={onChange}
       isRequired={isRequired}
-      inputMode={INPUT_MODES[param.type]}
+      inputMode={inputModeOf(param)}
       isMultiline={param.type === 'string' && (param.maxLength ?? 0) > ONE_LINE}
     />
   );
 }
 
-const INPUT_MODES = { string: 'text', integer: 'numeric', number: 'decimal' } as const;
+/** Keyboard of a phone for a parameter. On iOS, those for numbers have no minus sign. */
+function inputModeOf({ type, minimum = -1 }: Schema<'ParamSchema'>) {
+  if (type === 'string' || minimum < 0) return 'text';
+  return type === 'integer' ? 'numeric' : 'decimal';
+}

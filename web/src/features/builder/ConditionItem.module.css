@@ -1,0 +1,58 @@
+.fork {
+  width: 2px;
+  height: var(--space-4);
+  background: var(--color-text-muted);
+}
+
+.branches {
+  display: grid;
+  gap: var(--space-4);
+  width: 100%;
+}
+
+.yes,
+.no {
+  position: relative;
+  min-width: 0;
+  padding-top: var(--space-4);
+}
+
+/* Line from the condition down to the branch. */
+.yes::before,
+.no::before {
+  position: absolute;
+  top: 0;
+  left: calc(50% - 1px);
+  height: var(--space-4);
+  border-left: 2px solid var(--color-text-muted);
+  content: "";
+}
+
+.title {
+  width: fit-content;
+  margin: 0 auto;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: var(--font-size-md);
+}
+
+/* Side by side, the line also goes across, from the middle of one branch to the other. */
+@media (min-width: 48rem) {
+  .branches {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .yes::before {
+    right: calc(var(--space-4) / -2);
+    border-top: 2px solid var(--color-text-muted);
+  }
+
+  .no::before {
+    right: calc(50% - 1px);
+    left: calc(var(--space-4) / -2);
+    border-top: 2px solid var(--color-text-muted);
+    border-right: 2px solid var(--color-text-muted);
+    border-left: 0;
+  }
+}
