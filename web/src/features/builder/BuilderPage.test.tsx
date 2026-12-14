@@ -1,0 +1,96 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { answerApi, problem } from '@/test/fetchMock';
+import { about, ada, lamp, weather } from '@/test/fixtures';
+import { renderAt } from '@/test/renderAt';
+
+const me = { '/v1/auth/me': () => Response.json(ada) };
+const steps = () => screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent);
+const choices = () =>
+  screen.getAllByRole('button', { name: /Do this/ }).map((button) => button.textContent);
+const button = (name: string) => screen.getByRole('button', { name });
+
+async function openBuilder() {
+  renderAt('/workflows/new');
+  await screen.findByRole('heading', { level: 2, name: 'Trigger' });
+  return userEvent.setup();
+}
+
+async function choose(user: ReturnType<typeof userEvent.setup>, step: string, option: string) {
+  const card = within(screen.getByRole('region', { name: step }));
+  await user.click(card.getByRole('button', { name: /When this happens|Do this/ }));
+  await user.click(screen.getByRole('option', { name: option }));
+}
+
+describe('BuilderPage', () => {
+  beforeEach(() => {
+    answerApi({ ...me, '/about.json': about([weather, lamp]) });
+  });
+
+  it('starts with a trigger and one reaction, both to be chosen', async () => {
+    await openBuilder();
+
+    expect(steps()).toEqual(['Trigger', 'Reaction 1']);
+    expect(screen.getByText('Choose an action')).toBeInTheDocument();
+    expect(screen.getByText('Choose a reaction')).toBeInTheDocument();
+    expect(document.title).toBe('New workflow · AREA');
+  });
+
+  it('offers the actions and the reactions of the catalogue, under their service', async () => {
+    const user = await openBuilder();
+
+    await choose(user, 'Trigger', 'It starts to rain');
+    await choose(user, 'Reaction 1', 'Light the lamp');
+
+    expect(button('Weather · It starts to rain When this happens')).toBeInTheDocument();
+    expect(button('Lamp · Light the lamp Do this')).toBeInTheDocument();
+  });
+
+  it('adds, moves and removes reactions with the keyboard, and keeps focus on them', async () => {
+    const user = await openBuilder();
+    await choose(user, 'Reaction 1', 'Light the lamp');
+
+    button('Add a reaction after the trigger').focus();
+    await user.keyboard('{Enter}');
+    expect(steps()).toEqual(['Trigger', 'Reaction 1', 'Reaction 2']);
+    expect(choices()).toEqual(['Choose a reaction▾', 'Lamp · Light the lamp▾']);
+    expect(screen.getByRole('heading', { name: 'Reaction 1' })).toHaveFocus();
+    expect(screen.getByText('Reaction added at position 1.')).toBeInTheDocument();
+
+    button('Move up: reaction 2').focus();
+    await user.keyboard('{Enter}');
+    expect(choices()).toEqual(['Lamp · Light the lamp▾', 'Choose a reaction▾']);
+    // The step is now the first one: it has no "Move up" button any more.
+    expect(button('Move down: reaction 1')).toHaveFocus();
+    expect(screen.getByText('Reaction moved to position 1.')).toBeInTheDocument();
+
+    button('Remove: reaction 1').focus();
+    await user.keyboard('{Enter}');
+    expect(choices()).toEqual(['Choose a reaction▾']);
+    expect(screen.getByRole('heading', { name: 'Reaction 1' })).toHaveFocus();
+
+    await user.keyboard('{Tab}{Tab}{Enter}');
+    expect(steps()).toEqual(['Trigger']);
+    expect(screen.getByRole('heading', { name: 'Trigger' })).toHaveFocus();
+  });
+
+  it('accepts five reactions', async () => {
+    const user = await openBuilder();
+    for (const position of [1, 2, 3, 4]) {
+      await user.click(button(`Add a reaction after reaction ${position}`));
+    }
+
+    expect(steps()).toHaveLength(6);
+  });
+
+  it('explains that the catalogue cannot be loaded', async () => {
+    answerApi({ ...me, '/about.json': problem(503, 'server.unavailable') });
+    renderAt('/workflows/new');
+
+    expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
+      /not available right now/,
+    );
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument();
+  });
+});

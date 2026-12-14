@@ -1,7 +1,8 @@
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components';
 import styles from '@/components/Button.module.css';
 
-interface ButtonProps extends Pick<AriaButtonProps, 'isPending' | 'onPress' | 'type'> {
+interface ButtonProps
+  extends Pick<AriaButtonProps, 'aria-label' | 'id' | 'isPending' | 'onPress' | 'type'> {
   children: string;
   pendingLabel?: string;
   variant?: 'primary' | 'secondary';

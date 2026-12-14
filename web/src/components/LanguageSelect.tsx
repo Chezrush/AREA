@@ -1,15 +1,6 @@
-import {
-  Button,
-  Label,
-  ListBox,
-  ListBoxItem,
-  Popover,
-  Select,
-  SelectValue,
-} from 'react-aria-components';
 import { useTranslation } from 'react-i18next';
-import styles from '@/components/LanguageSelect.module.css';
-import { type Language, SUPPORTED_LANGUAGES } from '@/i18n/i18n';
+import { Select } from '@/components/Select';
+import { SUPPORTED_LANGUAGES } from '@/i18n/i18n';
 
 /**
  * Language picker of the header. Each language is named in itself (`Français`, `English`), so a
@@ -17,38 +8,19 @@ import { type Language, SUPPORTED_LANGUAGES } from '@/i18n/i18n';
  */
 export function LanguageSelect() {
   const { t, i18n } = useTranslation();
-  const options = SUPPORTED_LANGUAGES.map((language: Language) => ({
+  const options = SUPPORTED_LANGUAGES.map((language) => ({
     id: language,
     name: i18n.getFixedT(language)('layout.languageName.default'),
+    lang: language,
   }));
 
   return (
     <Select
-      className={styles.select}
+      isInline
+      label={t('layout.language.default')}
+      options={options}
       value={i18n.resolvedLanguage ?? null}
-      onChange={(language) => {
-        if (typeof language === 'string') void i18n.changeLanguage(language);
-      }}
-    >
-      <Label>{t('layout.language.default')}</Label>
-      <Button className={styles.trigger}>
-        <SelectValue />
-        <span aria-hidden="true">▾</span>
-      </Button>
-      <Popover className={styles.popover}>
-        <ListBox items={options} className={styles.list}>
-          {(option) => (
-            <ListBoxItem
-              className={styles.option}
-              id={option.id}
-              lang={option.id}
-              textValue={option.name}
-            >
-              {option.name}
-            </ListBoxItem>
-          )}
-        </ListBox>
-      </Popover>
-    </Select>
+      onChange={(language) => void i18n.changeLanguage(language)}
+    />
   );
 }

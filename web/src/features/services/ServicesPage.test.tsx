@@ -4,36 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { leaveTo } from '@/app/leaveTo';
 import { i18n } from '@/i18n/i18n';
 import { answerApi, problem } from '@/test/fetchMock';
-import { ada } from '@/test/fixtures';
+import { about, ada, lamp, weather } from '@/test/fixtures';
 import { renderAt } from '@/test/renderAt';
 
 // jsdom cannot leave the page.
 vi.mock('@/app/leaveTo');
 
-const text = (en: string, fr = en) => ({ en, fr });
-const component = (id: string, description: object) => ({
-  id,
-  description,
-  params: { type: 'object', properties: {} },
-  outputs: {},
-});
-
-// Services that no provider of the product has: the page can only know them from the server.
-const weather = {
-  id: 'weather',
-  name: text('Weather', 'Météo'),
-  description: text('Follow the sky', 'Suivre le ciel'),
-  auth: { type: 'none' },
-  actions: [component('rain', text('It starts to rain', 'Il commence à pleuvoir'))],
-  reactions: [],
-};
-const lamp = {
-  id: 'lamp',
-  name: text('Lamp', 'Lampe'),
-  auth: { type: 'oauth2' },
-  actions: [],
-  reactions: [component('light', text('Light the lamp', 'Allumer la lampe'))],
-};
 const connected = {
   id: '0193c1de-0000-7000-8000-000000000002',
   serviceId: 'lamp',
@@ -42,9 +18,6 @@ const connected = {
   createdAt: '2026-12-14T10:00:00Z',
 };
 
-const about = (services: object[], schema_version = 1) => ({
-  '/about.json': () => Response.json({ schema_version, catalog_version: 'v1', services }),
-});
 const connections = (...items: object[]) => ({
   '/v1/connections': () => Response.json({ items }),
 });
@@ -57,7 +30,7 @@ const card = async (name: string) => {
 
 describe('ServicesPage', () => {
   it('shows every service the server declares, with its actions and reactions', async () => {
-    answerApi({ ...loggedIn, ...about([weather, lamp]), ...connections() });
+    answerApi({ ...loggedIn, '/about.json': about([weather, lamp]), ...connections() });
     renderAt('/services');
 
     const first = await card('Weather');
@@ -70,7 +43,7 @@ describe('ServicesPage', () => {
   });
 
   it('uses the texts of the server in the language of the interface', async () => {
-    answerApi({ ...loggedIn, ...about([weather]), ...connections() });
+    answerApi({ ...loggedIn, '/about.json': about([weather]), ...connections() });
     renderAt('/services');
     await card('Weather');
 
@@ -84,14 +57,14 @@ describe('ServicesPage', () => {
     ['Connected · account ada-lamp', [connected]],
     ['To reconnect · account ada-lamp', [{ ...connected, status: 'needs_reauth' }]],
   ])('writes the connection as "%s"', async (status, items) => {
-    answerApi({ ...loggedIn, ...about([lamp]), ...connections(...items) });
+    answerApi({ ...loggedIn, '/about.json': about([lamp]), ...connections(...items) });
     renderAt('/services');
 
     expect(await (await card('Lamp')).findByText(status)).toBeInTheDocument();
   });
 
   it('says when the catalogue is empty', async () => {
-    answerApi({ ...loggedIn, ...about([]), ...connections() });
+    answerApi({ ...loggedIn, '/about.json': about([]), ...connections() });
     renderAt('/services');
 
     expect(await screen.findByText('No service is available yet.')).toHaveAttribute(
@@ -109,7 +82,7 @@ describe('ServicesPage', () => {
     expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
       /not available right now/,
     );
-    answerApi({ ...loggedIn, ...about([lamp]), ...connections() });
+    answerApi({ ...loggedIn, '/about.json': about([lamp]), ...connections() });
     await user.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect((await card('Lamp')).getByText('Not connected')).toBeInTheDocument();
@@ -117,7 +90,7 @@ describe('ServicesPage', () => {
   });
 
   it('refuses a version of the catalogue that it cannot read', async () => {
-    answerApi({ ...loggedIn, ...about([lamp], 2), ...connections() });
+    answerApi({ ...loggedIn, '/about.json': about([lamp], 2), ...connections() });
     renderAt('/services');
 
     expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
@@ -128,7 +101,7 @@ describe('ServicesPage', () => {
 
   it('keeps the catalogue, without a status, when the connections cannot be read', async () => {
     const down = problem(503, 'server.unavailable');
-    answerApi({ ...loggedIn, ...about([lamp]), '/v1/connections': down });
+    answerApi({ ...loggedIn, '/about.json': about([lamp]), '/v1/connections': down });
     renderAt('/services');
 
     expect(await screen.findByRole('alert', {}, { timeout: 3000 })).toHaveTextContent(
@@ -139,7 +112,7 @@ describe('ServicesPage', () => {
 
   it('is in the navigation of a logged-in user', async () => {
     const user = userEvent.setup();
-    answerApi({ ...loggedIn, ...about([lamp]), ...connections() });
+    answerApi({ ...loggedIn, '/about.json': about([lamp]), ...connections() });
     renderAt('/');
 
     await user.click(await screen.findByRole('link', { name: 'Services' }));
@@ -159,7 +132,12 @@ describe('connecting a service', () => {
 
   it('sends the user to the service', async () => {
     const user = userEvent.setup();
-    const requests = answerApi({ ...loggedIn, ...about([lamp]), ...connections(), ...start });
+    const requests = answerApi({
+      ...loggedIn,
+      '/about.json': about([lamp]),
+      ...connections(),
+      ...start,
+    });
     renderAt('/services');
 
     await user.click(await screen.findByRole('button', { name: 'Connect Lamp' }));
@@ -173,14 +151,18 @@ describe('connecting a service', () => {
     ['Change the Lamp account', 'connected'],
     ['Reconnect Lamp', 'needs_reauth'],
   ])('offers "%s" when the connection is %s', async (name, status) => {
-    answerApi({ ...loggedIn, ...about([lamp]), ...connections({ ...connected, status }) });
+    answerApi({
+      ...loggedIn,
+      '/about.json': about([lamp]),
+      ...connections({ ...connected, status }),
+    });
     renderAt('/services');
 
     expect(await screen.findByRole('button', { name })).toBeInTheDocument();
   });
 
   it('offers nothing for a service that needs no account', async () => {
-    answerApi({ ...loggedIn, ...about([weather]), ...connections() });
+    answerApi({ ...loggedIn, '/about.json': about([weather]), ...connections() });
     renderAt('/services');
 
     expect((await card('Weather')).queryByRole('button')).not.toBeInTheDocument();
@@ -191,7 +173,7 @@ describe('connecting a service', () => {
     ['the address is not https', () => Response.json({ authorizationUrl: 'javascript:alert(1)' })],
   ])('stays on the page and says why when %s', async (_case, answer) => {
     const user = userEvent.setup();
-    const routes = { ...loggedIn, ...about([lamp]), ...connections() };
+    const routes = { ...loggedIn, '/about.json': about([lamp]), ...connections() };
     answerApi({ ...routes, 'POST /v1/connections': answer });
     renderAt('/services');
 
@@ -204,7 +186,7 @@ describe('connecting a service', () => {
 
 describe('coming back from a service', () => {
   it('says that the service is connected, then cleans the address', async () => {
-    answerApi({ ...loggedIn, ...about([lamp]), ...connections(connected) });
+    answerApi({ ...loggedIn, '/about.json': about([lamp]), ...connections(connected) });
     const router = renderAt('/services?connected=lamp');
 
     expect(await screen.findByText('Lamp is connected.')).toBeInTheDocument();
@@ -212,7 +194,7 @@ describe('coming back from a service', () => {
   });
 
   it('does not believe an address that the connections contradict', async () => {
-    answerApi({ ...loggedIn, ...about([lamp]), ...connections() });
+    answerApi({ ...loggedIn, '/about.json': about([lamp]), ...connections() });
     renderAt('/services?connected=lamp');
 
     expect(await screen.findByText('Not connected')).toBeInTheDocument();
@@ -225,7 +207,7 @@ describe('coming back from a service', () => {
     ['connection.exchange_failed', /did not give access/],
     ['not a code', /Something went wrong/],
   ])('explains %s', async (code, message) => {
-    answerApi({ ...loggedIn, ...about([lamp]), ...connections() });
+    answerApi({ ...loggedIn, '/about.json': about([lamp]), ...connections() });
     const router = renderAt(`/services?error=${encodeURIComponent(code)}`);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
