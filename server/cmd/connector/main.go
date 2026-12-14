@@ -76,7 +76,8 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		return service.Process{}, err
 	}
 	// A component without handler stops the service now, not at its first run.
-	if _, err := catalog.Registry(providers.All()); err != nil {
+	handlers, err := catalog.Registry(providers.All())
+	if err != nil {
 		return service.Process{}, err
 	}
 	client, err := egress.New(egress.Config{Timeout: cfg.ProviderTimeout, MaxResponseBytes: cfg.ProviderMaxResponseBytes})
@@ -90,12 +91,19 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if err != nil {
 		return service.Process{}, fmt.Errorf("connector: %w", err)
 	}
-	connections := app.New(store.New(pool, cfg.ProviderTimeout), envelope, client, clock.System{}, declared, os.Getenv, app.Settings{
+	data := store.New(pool, cfg.ProviderTimeout)
+	connections := app.New(data, envelope, client, clock.System{}, declared, os.Getenv, app.Settings{
 		RedirectURL:     cfg.OAuthRedirectURL,
 		StateTTL:        cfg.OAuthStateTTL,
 		RefreshMargin:   cfg.TokenRefreshMargin,
 		ProviderTimeout: cfg.ProviderTimeout,
 	}, rt.Logger)
-	connectorv1.RegisterConnectorServiceServer(rt.GRPC, grpcapi.New(built, connections, rt.Logger))
+	runner := app.NewRunner(connections, data, handlers, app.RunSettings{
+		BatchEvents: cfg.PollBatchEvents,
+		BatchBytes:  cfg.PollBatchBytes,
+		Lease:       cfg.ExecutionLease,
+		Retention:   cfg.ExecutionRetention,
+	})
+	connectorv1.RegisterConnectorServiceServer(rt.GRPC, grpcapi.New(built, connections, runner, rt.Logger))
 	return service.Process{Close: pool.Close}, nil
 }
