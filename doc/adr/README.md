@@ -22,6 +22,7 @@ Format : `NNNN-titre-court.md`, numérotation croissante.
 | [0013](0013-observabilite-otel-grafana-glitchtip.md) | Observabilité : OpenTelemetry, Grafana (LGTM) et GlitchTip | Proposé | 2026-12-05 | — |
 | [0014](0014-technology-stack.md) | Final technology stack | Proposé | 2026-12-11 | — |
 | [0015](0015-provider-manifests.md) | Providers declared by manifests | Proposé | 2026-12-13 | — |
+| [0017](0017-service-identity-and-webhooks.md) | Service identity for background calls, and incoming webhooks | Proposé | 2026-12-14 | — |
 
 ## À venir (jalon Plan)
 

@@ -6,6 +6,7 @@
 - **Milestone**: MVP
 - **Supersedes**: partially [ADR 0011](0011-architecture-microservices-grpc.md): only its "work queue" choice (Asynq on Redis). The rest of ADR 0011 stands.
 - **Superseded by**: -
+- **Updated**: 2026-12-14, result of the verification (last section); the decision does not change
 
 ## Context
 
@@ -67,3 +68,32 @@ work, stop the worker, restart it, observe that nothing is lost and nothing runs
 automated test in FND-4, and this ADR is updated with the result.
 
 Revisit if a non-Go consumer appears, or if PostgreSQL load from the queue shows up in the metrics.
+
+## Update of 2026-12-14: result of the check
+
+**The check announced above is now a test**, `TestAStoppedWorkerLosesNoWork`
+(`server/internal/e2e/worker_test.go`). It runs `connector`, `workflow` and `engine` on a real
+PostgreSQL with River and fake providers, stops the worker while a step waits for its next attempt,
+opens new issues, then starts it again. It expects every run to succeed, with one message and one
+comment per issue. CI runs it with the server tests; locally it needs Go and Docker:
+
+```sh
+cd server && go test -race -count=1 -run TestAStoppedWorkerLosesNoWork ./internal/e2e
+```
+
+**Built**: `internal/platform/queue` (River in `riverq`, an in-memory double in `memq`), River migrations
+committed as goose files, and two job kinds, `engine.step` (unique by run, node and attempt) and
+`engine.poll` (unique by hook). Workers are registered through the implementation, not through the
+interface. There are two levels of retry: River replays a job after an internal error
+(`ENGINE_JOB_MAX_ATTEMPTS`), and `engine` queues a new attempt after a transient provider error
+(`ENGINE_STEP_MAX_ATTEMPTS`).
+
+**Limits**
+
+- The test stops the worker **cleanly**. A killed worker leaves its jobs "running" until River rescues
+  them, after one hour by default, which the code does not change.
+- Delivery is at least once. A crash after a provider accepted a reaction and before `connector` stored
+  the result can repeat it: GitHub, Discord and Spotify declare `idempotency: none`.
+- A job that River discards after its last attempt leaves its run unfinished: nothing reconciles it.
+- The queue metrics (depth, job latency) are not exported yet, so the load on PostgreSQL is not measured.
+- No service connects to Redis yet: it runs in Compose, for the caches and counters to come.

@@ -4,6 +4,7 @@
 - **Date** : 2026-12-05
 - **Décideurs** : val (Chezrush), à confirmer en séance avec raph, gab et jerem
 - **Jalon** : MVP
+- **Updated**: 2026-12-14, state of the services and of the follow-up (last section); the decision does not change
 - **Remplace** : —
 - **Remplacé par** : [ADR 0010](0010-work-queue-river.md), partially (work queue only)
 
@@ -26,6 +27,8 @@ de l'API, et chaque membre doit pouvoir défendre une frontière d'architecture 
 ## Décision
 
 **Une gateway HTTP écrite à la main, devant des microservices gRPC découpés par domaine.**
+
+The "État" column is that of 5 December; the current state is in the last section.
 
 | Service | Rôle | Propriétaire | État |
 |---|---|---|---|
@@ -95,3 +98,34 @@ Choix associés :
 - Premier contrat `.proto` d'`identity` (T026, raph), puis jeton interne signé dans la gateway.
 - Révision de cet ADR si le coût des appels internes se révèle trop élevé pour le MVP : un retour à un
   monolithe modulaire pour `workflow` et `engine` serait alors documenté dans un nouvel ADR.
+
+## Update of 2026-12-14: state of the split
+
+The decision stands. The status stays proposed, although the code contract, marked as accepted by the
+team, lists the same services (section 1) and [ADR 0014](0014-technology-stack.md), proposed, would
+accept this one.
+
+| Service | Built | Missing |
+|---|---|---|
+| `gateway` | REST API for accounts, connections, catalogue, workflows and runs; signs the internal token | Removing a connection (answers `501`); rate limiting; webhook route |
+| `identity` | Registration, email confirmation, login, sessions | OIDC; account deletion and export |
+| `connector` | Catalogue, OAuth 2.0 connections, encrypted tokens, polls and reactions for GitHub, Discord and Spotify | Webhooks |
+| `workflow` | Storage, immutable versions, checks on save, hooks sent to `engine` | AI-PROMPT |
+| `engine` | Three processes from one image (`api`, `scheduler`, `worker`): hooks, runs, condition, retries, history | Replaying a failed run; AI-REVIEW |
+
+`compose.yaml` starts them behind Traefik with the web client on `/`, and `compose.prod.yaml` deploys
+them ([ADR 0008](0008-image-publication-and-deployment.md)).
+
+**What the split has cost or left open**
+
+- `workflow` and `engine` are kept in step by a call, not by a transaction. If `SetHook` fails, the
+  request answers `503` and nothing resends the hook until the request is repeated
+  ([architecture](../architecture/README.md)).
+- `/health` asks `engine-api` only for `engine`: a stopped scheduler or worker does not show there.
+- There is no Kubernetes manifest, hence no Ingress and no service mesh yet. Trust for background calls
+  is the subject of [ADR 0017](0017-service-identity-and-webhooks.md).
+- The revision foreseen above (merging `workflow` and `engine`) has not been triggered: the cost of
+  internal calls has not been measured.
+
+Since the follow-up above was written, the `identity` contract and the signing of the internal token in
+`gateway` are done.
