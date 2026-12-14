@@ -57,3 +57,17 @@ WHERE workflows.user_id = sqlc.arg(user_id)
     )
 ORDER BY workflows.created_at DESC, workflows.id DESC
 LIMIT sqlc.arg(page_size);
+
+-- name: LockIdempotencyKey :one
+-- False while another transaction creates with this key. Released at the end of the transaction.
+SELECT pg_try_advisory_xact_lock(hashtextextended(sqlc.arg(owner_and_key)::text, 0));
+
+-- name: CreateIdempotencyKey :execrows
+-- No row when the user has already used the key.
+INSERT INTO idempotency_keys (id, user_id, key, request_digest, workflow_id, version_id, created_at)
+VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(key), sqlc.arg(request_digest), sqlc.arg(workflow_id),
+    sqlc.arg(version_id), sqlc.arg(now))
+ON CONFLICT ON CONSTRAINT uq_idempotency_keys_user_id_key DO NOTHING;
+
+-- name: GetIdempotencyKey :one
+SELECT * FROM idempotency_keys WHERE user_id = sqlc.arg(user_id) AND key = sqlc.arg(key);
