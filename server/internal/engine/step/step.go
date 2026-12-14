@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/Chezrush/AREA/server/internal/engine/condition"
 	"github.com/Chezrush/AREA/server/internal/engine/jobs"
 	"github.com/Chezrush/AREA/server/internal/engine/remote"
 	"github.com/Chezrush/AREA/server/internal/engine/store/db"
@@ -26,7 +27,7 @@ import (
 const (
 	// CodeNodeNotFound means the run's version has no such node.
 	CodeNodeNotFound = "step.node_not_found"
-	// CodeUnsupportedNode means the engine cannot run this kind of node yet.
+	// CodeUnsupportedNode means a kind of node the engine does not know.
 	CodeUnsupportedNode = "step.unsupported_node"
 )
 
@@ -61,6 +62,8 @@ type result struct {
 	inputs   map[string]any
 	outputs  map[string]any
 	failCode string
+	// branch is the edge to follow: Next, or True or False after a condition.
+	branch remote.Branch
 }
 
 // Work executes one step. A finished step or run makes it a no-op, so a job
@@ -155,8 +158,29 @@ func (w *Worker) run(ctx context.Context, q *db.Queries, runID uuid.UUID, run db
 			return result{inputs: params}, &remoteError{err: err}
 		}
 		return result{inputs: params, outputs: outputs}, nil
+	case remote.Condition:
+		if node.Test == nil {
+			return result{inputs: map[string]any{}, failCode: condition.CodeInvalid}, nil
+		}
+		scope, err := w.scope(ctx, q, runID, trigger)
+		if err != nil {
+			return result{}, err
+		}
+		holds, in, err := condition.Evaluate(*node.Test, scope)
+		inputs := map[string]any{"compare_to": in.CompareTo}
+		if in.Present {
+			inputs["value"] = in.Value
+		}
+		var cerr *condition.Error
+		if errors.As(err, &cerr) {
+			return result{inputs: inputs, failCode: cerr.Code}, nil
+		}
+		branch := remote.False
+		if holds {
+			branch = remote.True
+		}
+		return result{inputs: inputs, outputs: map[string]any{"result": holds}, branch: branch}, nil
 	default:
-		// Conditions arrive with ENG-7 (#93).
 		return result{inputs: map[string]any{}, failCode: CodeUnsupportedNode}, nil
 	}
 }
@@ -234,7 +258,7 @@ func (w *Worker) save(ctx context.Context, runID uuid.UUID, job *queue.Job[jobs.
 		return fmt.Errorf("step: save step: %w", err)
 	}
 
-	switch next, ok := nextNode(v, job.Args.NodeID); {
+	switch next, ok := nextNode(v, job.Args.NodeID, res.branch); {
 	case res.failCode != "":
 		err = q.FinishRun(ctx, db.FinishRunParams{Status: "failed", ErrorCode: pgtype.Text{String: res.failCode, Valid: true}, Now: now, ID: pgUUID(runID)})
 	case ok:
@@ -262,10 +286,14 @@ func findNode(v remote.Version, id string) (remote.Node, bool) {
 	return remote.Node{}, false
 }
 
-// nextNode follows the one plain edge leaving id; none ends the run.
-func nextNode(v remote.Version, id string) (string, bool) {
+// nextNode follows the edge leaving id on branch; none ends the run, as an
+// empty condition branch does.
+func nextNode(v remote.Version, id string, branch remote.Branch) (string, bool) {
+	if branch == 0 {
+		branch = remote.Next
+	}
 	for _, e := range v.Edges {
-		if e.From == id && e.Branch == remote.Next {
+		if e.From == id && e.Branch == branch {
 			return e.To, true
 		}
 	}

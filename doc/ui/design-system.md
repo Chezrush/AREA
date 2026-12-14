@@ -84,7 +84,7 @@ entry below says where it is built.
 
 | Component | Props | Behaviour | Web | Mobile |
 |---|---|---|---|---|
-| `Layout` | none (wraps the current screen) | Header with the product name and the language picker. On web, focus moves to the new page's `h1` after each navigation | **Built**: `web/src/components/Layout.tsx` | **Planned** |
+| `Layout` | none (wraps the current screen) | Header with the product name, the language picker, and the login and registration links or the user's email and the logout button. On web, focus moves to the new page's `h1` after each navigation | **Built**: `web/src/components/Layout.tsx` | **Planned** |
 | `LanguageSelect` | none | Lists EN and FR, each named in itself (`English`, `Français`); the selected one has a check mark; the choice is saved and applied at once | **Built**: `web/src/components/LanguageSelect.tsx` (React Aria `Select`) | **Planned** |
 | `TextField` | `label`, `description`, `error`, and the usual field props (`type`, `autoComplete`, `value`…) | Visible label, help above the input, error below it. The help and the error are read out with the field. Invalid: icon, text and thicker border | **Built**: `web/src/components/TextField.tsx` (React Aria `TextField`) | **Built**: `mobile/src/components/TextField.tsx` (`TextInput`; the error and the help are its accessibility hint) |
 | `Button` | `children`, `pendingLabel`, `isPending`, `onPress`, `type` | Primary button. Pending: shows `pendingLabel`, ignores presses and keeps focus | **Built**: `web/src/components/Button.tsx` (React Aria `Button`) | **Built**: `mobile/src/components/Button.tsx` (`Pressable`, at least 48 dp; pending also shows a spinner and is announced as busy) |

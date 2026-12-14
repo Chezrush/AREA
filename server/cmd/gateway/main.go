@@ -21,6 +21,7 @@ import (
 
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
+	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/health"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
 	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
@@ -47,6 +48,9 @@ type Config struct {
 	IdentityTimeout  time.Duration `env:"IDENTITY_TIMEOUT"  envDefault:"15s"`
 	ConnectorAddr    string        `env:"CONNECTOR_ADDR"    envDefault:"connector:50051"`
 	ConnectorTimeout time.Duration `env:"CONNECTOR_TIMEOUT" envDefault:"5s"`
+	WorkflowAddr     string        `env:"WORKFLOW_ADDR"     envDefault:"workflow:50051"`
+	// WorkflowTimeout covers the checks of a graph and the call to engine that workflow makes.
+	WorkflowTimeout time.Duration `env:"WORKFLOW_TIMEOUT" envDefault:"15s"`
 	// OAuthTimeout bounds the end of an authorization, which calls the provider.
 	OAuthTimeout time.Duration `env:"OAUTH_TIMEOUT" envDefault:"20s"`
 	// ServicesPageURL is the web page that the OAuth callback redirects to.
@@ -117,13 +121,21 @@ func run(cfg Config) error {
 	}
 	defer func() { _ = connectorConn.Close() }()
 
+	workflowConn, err := grpcx.NewClient(cfg.WorkflowAddr, signed)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = workflowConn.Close() }()
+
 	checker := health.NewChecker(cfg.HealthTimeout,
 		health.Dependency{Name: "identity", Client: healthpb.NewHealthClient(identityConn)},
 		health.Dependency{Name: "connector", Client: healthpb.NewHealthClient(connectorConn)},
+		health.Dependency{Name: "workflow", Client: healthpb.NewHealthClient(workflowConn)},
 	)
 	api := httpapi.NewServer(checker,
 		identityv1.NewIdentityServiceClient(identityConn), cfg.IdentityTimeout,
 		connectorv1.NewConnectorServiceClient(connectorConn), cfg.ConnectorTimeout,
+		workflowv1.NewWorkflowServiceClient(workflowConn), cfg.WorkflowTimeout,
 		httpapi.OAuthSettings{ServicesPage: cfg.ServicesPageURL, Timeout: cfg.OAuthTimeout, Logger: logger})
 	handler, err := httpapi.NewHandler(api, logger)
 	if err != nil {

@@ -4,7 +4,13 @@
     "pageTitle": { "default": "{{page}} · AREA" },
     "nav": { "default": "Navigation principale" },
     "language": { "default": "Langue" },
-    "languageName": { "default": "Français" }
+    "languageName": { "default": "Français" },
+    "logout": { "default": "Se déconnecter", "pending": "Déconnexion en cours…" }
+  },
+  "session": {
+    "loading": { "default": "Chargement…" },
+    "error": { "default": "Impossible de vérifier votre session" },
+    "retry": { "default": "Réessayer", "pending": "Nouvel essai en cours…" }
   },
   "home": {
     "title": { "default": "Accueil" },
@@ -16,10 +22,29 @@
     "homeLink": { "default": "Retour à l'accueil" }
   },
   "login": {
+    "title": { "default": "Se connecter" },
+    "noAccount": { "default": "Pas encore de compte ?" },
     "submit": { "default": "Se connecter", "pending": "Connexion en cours…" }
   },
   "register": {
+    "title": { "default": "Créer un compte" },
+    "hasAccount": { "default": "Vous avez déjà un compte ?" },
     "submit": { "default": "Créer mon compte", "pending": "Création du compte…" }
+  },
+  "emailSent": {
+    "title": { "default": "Vérifiez vos e-mails" },
+    "message": {
+      "default": "Nous avons envoyé un lien à {{email}}. Ouvrez-le pour confirmer votre compte."
+    },
+    "help": { "default": "Rien après quelques minutes ? Regardez dans vos courriers indésirables." }
+  },
+  "confirmEmail": {
+    "title": { "default": "Confirmez votre compte", "done": "Compte confirmé" },
+    "message": {
+      "default": "Dernière étape avant de pouvoir vous connecter.",
+      "done": "Vous pouvez maintenant vous connecter."
+    },
+    "submit": { "default": "Confirmer mon compte", "pending": "Confirmation en cours…" }
   },
   "fields": {
     "email": {

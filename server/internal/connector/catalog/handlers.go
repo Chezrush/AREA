@@ -1,0 +1,60 @@
+package catalog
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+)
+
+// Call is what connector gives to the handler of a component.
+type Call struct {
+	// Client reaches the provider. It adds no credential by itself.
+	Client *http.Client
+	// AccessToken is a usable token of the connection; empty for a provider
+	// without authentication.
+	AccessToken string
+	// Secret is what Module.Secret kept when the user connected; empty without it.
+	Secret string
+	// Params are already validated against the manifest.
+	Params map[string]any
+}
+
+// Event is one occurrence of an action.
+type Event struct {
+	// ExternalID identifies the occurrence at the provider.
+	ExternalID string
+	OccurredAt time.Time
+	// Outputs holds the keys that the manifest declares.
+	Outputs map[string]any
+}
+
+// Batch is the answer of one poll.
+type Batch struct {
+	// Events are the new occurrences, oldest first.
+	Events []Event
+	// Cursor is where the next poll resumes; never empty.
+	Cursor []byte
+	// HasMore says that more events are waiting.
+	HasMore bool
+}
+
+// Poll returns the occurrences since cursor. With an empty cursor, and with a
+// cursor that the provider no longer accepts, it returns no event and a new
+// baseline. connector binds the cursor to the account, the action and the
+// params: a handler only keeps what the provider needs.
+type Poll func(ctx context.Context, call Call, cursor []byte) (Batch, error)
+
+// Execute runs a reaction and returns the keys that the manifest declares.
+// idempotencyKey is given to a provider that can deduplicate with it.
+type Execute func(ctx context.Context, call Call, idempotencyKey string) (map[string]any, error)
+
+// ErrTokenRejected is returned by a handler when the provider no longer accepts
+// the access token: the user has to authorize again. Other failures are apperr
+// errors.
+var ErrTokenRejected = errors.New("the provider refuses the access token")
+
+// RateLimited is returned by a handler when the provider asks to wait.
+type RateLimited struct{ RetryAfter time.Duration }
+
+func (e RateLimited) Error() string { return "the provider limits the requests" }

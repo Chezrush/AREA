@@ -1,6 +1,7 @@
 package step_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Chezrush/AREA/server/internal/engine/condition"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
 	"github.com/Chezrush/AREA/server/internal/engine/jobs"
 	"github.com/Chezrush/AREA/server/internal/engine/remote"
@@ -35,6 +37,7 @@ type env struct {
 	workflows *remotetest.Workflows
 	worker    *step.Worker
 	user      uuid.UUID
+	logs      *bytes.Buffer
 }
 
 func newEnv(t *testing.T) *env {
@@ -44,8 +47,8 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{pool: pool, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, user: uuid.NewV7()}
-	e.worker = step.New(pool, q, e.connector, e.workflows, clock.NewFake(now), slog.New(slog.DiscardHandler))
+	e := &env{pool: pool, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, user: uuid.NewV7(), logs: &bytes.Buffer{}}
+	e.worker = step.New(pool, q, e.connector, e.workflows, clock.NewFake(now), slog.New(slog.NewTextHandler(e.logs, nil)))
 	return e
 }
 
@@ -57,14 +60,21 @@ func reaction(id, component string, params map[string]any) remote.Node {
 // event with trigger outputs; it returns the new run.
 func (e *env) start(ctx context.Context, t *testing.T, trigger map[string]any, nodes ...remote.Node) uuid.UUID {
 	t.Helper()
-	v := remote.Version{ID: uuid.NewV7(), WorkflowID: uuid.NewV7(), Number: 1,
-		Nodes: []remote.Node{{ID: "t", Kind: remote.Trigger, ProviderID: "github", ComponentID: "new_issue"}}}
+	var edges []remote.Edge
 	prev := "t"
 	for _, n := range nodes {
-		v.Nodes = append(v.Nodes, n)
-		v.Edges = append(v.Edges, remote.Edge{From: prev, To: n.ID, Branch: remote.Next})
+		edges = append(edges, remote.Edge{From: prev, To: n.ID, Branch: remote.Next})
 		prev = n.ID
 	}
+	return e.startGraph(ctx, t, trigger, nodes, edges)
+}
+
+// startGraph is start with the edges given: the trigger is node "t".
+func (e *env) startGraph(ctx context.Context, t *testing.T, trigger map[string]any, nodes []remote.Node, edges []remote.Edge) uuid.UUID {
+	t.Helper()
+	v := remote.Version{ID: uuid.NewV7(), WorkflowID: uuid.NewV7(), Number: 1,
+		Nodes: append([]remote.Node{{ID: "t", Kind: remote.Trigger, ProviderID: "github", ComponentID: "new_issue"}}, nodes...),
+		Edges: edges}
 	e.workflows.Add(e.user, v)
 
 	hookID := uuid.NewV7()
@@ -333,11 +343,17 @@ func TestRunsThatCannotGoOn(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 
-	condition := remote.Node{ID: "c", Kind: remote.Condition}
-	runID := e.start(ctx, t, map[string]any{}, condition)
+	unknown := remote.Node{ID: "u", Kind: remote.NodeKind(99)}
+	runID := e.start(ctx, t, map[string]any{}, unknown)
 	e.drain(ctx, t)
 	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != step.CodeUnsupportedNode {
-		t.Errorf("condition: %+v", s)
+		t.Errorf("unknown kind: %+v", s)
+	}
+
+	runID = e.start(ctx, t, map[string]any{}, remote.Node{ID: "c", Kind: remote.Condition})
+	e.drain(ctx, t)
+	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != condition.CodeInvalid {
+		t.Errorf("condition without a test: %+v", s)
 	}
 
 	runID = e.start(ctx, t, map[string]any{})
@@ -376,5 +392,107 @@ func TestNothingToRun(t *testing.T) {
 	}
 	if err := e.work(ctx, "nope", "t", 1); !queue.IsCancel(err) {
 		t.Errorf("bad run id: %v, want a cancelled job", err)
+	}
+}
+
+// conditional is t -> c, then c TRUE -> yes and c FALSE -> no (when withNo).
+func (e *env) conditional(ctx context.Context, t *testing.T, labels any, test remote.Test, withNo bool) uuid.UUID {
+	t.Helper()
+	nodes := []remote.Node{
+		{ID: "c", Kind: remote.Condition, Test: &test},
+		reaction("yes", "send_message", map[string]any{"text": "bug {{ trigger.title }}"}),
+	}
+	edges := []remote.Edge{
+		{From: "t", To: "c", Branch: remote.Next},
+		{From: "c", To: "yes", Branch: remote.True},
+	}
+	if withNo {
+		nodes = append(nodes, reaction("no", "send_message", map[string]any{"text": "other"}))
+		edges = append(edges, remote.Edge{From: "c", To: "no", Branch: remote.False})
+	}
+	trigger := map[string]any{"title": "Crash"}
+	if labels != nil {
+		trigger["labels"] = labels
+	}
+	return e.startGraph(ctx, t, trigger, nodes, edges)
+}
+
+func lit(s string) *string { return &s }
+
+func TestConditionTakesOneBranch(t *testing.T) {
+	tests := []struct {
+		name   string
+		labels any
+		test   remote.Test
+		ran    string
+	}{
+		{"holds", "bug,ui", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Contains, CompareTo: lit("bug")}, "yes"},
+		{"does not hold", "feature", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Contains, CompareTo: lit("bug")}, "no"},
+		{"exists on a missing value", nil, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Exists}, "no"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			e := newEnv(t)
+			runID := e.conditional(ctx, t, tt.labels, tt.test, true)
+			e.drain(ctx, t)
+
+			s := e.state(ctx, t, runID)
+			if s.status != "succeeded" || len(s.steps) != 3 || s.steps[tt.ran].status != "succeeded" {
+				t.Fatalf("run = %+v, want %s run", s, tt.ran)
+			}
+			effects := e.connector.Effects()
+			if len(effects) != 1 || effects[0].IdempotencyKey != runID.String()+":"+tt.ran {
+				t.Fatalf("effects = %+v, want only %s", effects, tt.ran)
+			}
+			c := s.steps["c"]
+			if c.outputs["result"] != (tt.ran == "yes") || c.inputs["compare_to"] != *orEmpty(tt.test.CompareTo) {
+				t.Fatalf("condition step = %+v", c)
+			}
+		})
+	}
+}
+
+func orEmpty(s *string) *string {
+	if s == nil {
+		return lit("")
+	}
+	return s
+}
+
+func TestEmptyBranchSucceeds(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	runID := e.conditional(ctx, t, "feature", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Equals, CompareTo: lit("bug")}, false)
+	e.drain(ctx, t)
+	if s := e.state(ctx, t, runID); s.status != "succeeded" || !s.finished || len(s.steps) != 2 {
+		t.Fatalf("run = %+v", s)
+	}
+	if n := len(e.connector.Effects()); n != 0 {
+		t.Fatalf("%d effects, want none", n)
+	}
+}
+
+func TestUndecidableConditionFailsTheRun(t *testing.T) {
+	tests := []struct {
+		name   string
+		labels any
+		test   remote.Test
+		code   string
+	}{
+		{"not a number", "many", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.GreaterThan, CompareTo: lit("3")}, condition.CodeNotANumber},
+		{"missing value", nil, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Equals, CompareTo: lit("bug")}, "template.missing_value"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx := context.Background()
+			e := newEnv(t)
+			runID := e.conditional(ctx, t, tt.labels, tt.test, true)
+			e.drain(ctx, t)
+			s := e.state(ctx, t, runID)
+			if s.status != "failed" || s.code != tt.code || s.steps["c"].status != "failed" || len(e.connector.Effects()) != 0 {
+				t.Fatalf("run = %+v, want failed with %s and no effect", s, tt.code)
+			}
+		})
 	}
 }

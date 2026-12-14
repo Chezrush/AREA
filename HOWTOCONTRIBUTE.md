@@ -38,7 +38,7 @@ Le serveur est découpé en microservices gRPC derrière une gateway HTTP ([ADR 
 
 ## Ajouter un Service
 
-A service (a *provider* in the code) is declared in `connector` by one manifest and one registration line ([ADR 0015](doc/adr/0015-provider-manifests.md)). Declaring it is enough for it to appear on `/about.json`; running its actions and reactions is not written yet.
+A service (a *provider* in the code) is declared in `connector` by one manifest and one registration line ([ADR 0015](doc/adr/0015-provider-manifests.md)). The manifest describes it on `/about.json`; each action and each reaction also needs its handler, or `connector` does not start.
 
 1. Create `server/internal/connector/providers/<id>/manifest.yaml`. Every text is given in `en` and `fr`, and every parameter has a `label`:
 
@@ -90,9 +90,17 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
    var Manifest []byte
    ```
 
-3. Register it in `server/internal/connector/providers/all.go`: add `{Manifest: example.Manifest},` to the list.
+3. Register it in `server/internal/connector/providers/all.go`, with one handler per component, by id:
+
+   ```go
+   {Manifest: example.Manifest,
+       Actions:   map[string]catalog.Poll{"new_item": example.NewItem},
+       Reactions: map[string]catalog.Execute{"add_note": example.AddNote}},
+   ```
+
+   The signatures and their rules are in `server/internal/connector/catalog/handlers.go`. A handler reaches the provider with `call.Client` and sets the credential itself; `call.Params` are already checked against the manifest. It returns `catalog.ErrTokenRejected` when the access token is refused, `catalog.RateLimited` when the provider asks to wait, and an `apperr` error otherwise (`provider.rejected`, `provider.unavailable`); it never puts a token, a secret or an answer of the provider in the message. `connector` binds the cursor of a poll to the account and the parameters, caps the batch, and calls a reaction once per idempotency key. A handler leaves out an output key that the provider did not give. It is only called with a usable access token, even when it needs nothing but the secret: a refresh that fails for now is retried by `engine`.
 4. For `oauth2`, add the two variables named by `client_id_env` and `client_secret_env` to `server/cmd/connector/.env.example`, with a comment and an empty value. No check finds a missing one. At the provider, register the product with the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL`. A new authorization replaces both tokens: a provider that gives a refresh token only on first consent needs a parameter that forces it again (Google: `{ access_type: offline, prompt: consent }`). Without both variables the service is listed but cannot be connected.
-5. For `oauth2`, to show the name of the connected account, write `func Account(ctx context.Context, client *http.Client, accessToken string) (catalog.Account, error)` in the package and register `{Manifest: example.Manifest, Account: example.Account}`. The client adds no credential: the function sets the `Authorization` header itself. The flow needs no other code.
+5. For `oauth2`, to show the name of the connected account (required when the provider has actions), write `func Account(ctx context.Context, client *http.Client, accessToken string) (catalog.Account, error)` in the package and register `{Manifest: example.Manifest, Account: example.Account}`. The client adds no credential: the function sets the `Authorization` header itself. The flow needs no other code. If the handlers need a secret of the answer of the token endpoint, such as a webhook URL, register `Secret` too: `connector` stores it encrypted and gives it back as `call.Secret`.
 6. `make test`: an invalid manifest fails with the provider, the component and the rule.
 
 ## Ajouter une Action

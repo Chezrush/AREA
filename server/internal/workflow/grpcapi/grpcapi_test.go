@@ -25,7 +25,7 @@ func (f fakeValidator) Validate(context.Context, *workflowv1.Graph) ([]*workflow
 }
 
 func server(v fakeValidator) *grpcapi.Server {
-	return grpcapi.New(v, slog.New(slog.DiscardHandler))
+	return grpcapi.New(nil, v, slog.New(slog.DiscardHandler))
 }
 
 func reason(t *testing.T, err error) (codes.Code, string, string) {

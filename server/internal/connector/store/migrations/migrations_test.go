@@ -62,7 +62,7 @@ ALTER ROLE connector SET search_path = connector`); err != nil {
 	if err := migrate.Up(ctx, u.String(), migrations.FS, slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
-	want := []string{"connector.connection_tokens", "connector.connections", "connector.goose_db_version", "connector.oauth_states"}
+	want := []string{"connector.connection_tokens", "connector.connections", "connector.executions", "connector.goose_db_version", "connector.oauth_states"}
 	if got := tables(ctx, t, admin); !slices.Equal(got, want) {
 		t.Fatalf("tables after up = %v, want %v", got, want)
 	}
