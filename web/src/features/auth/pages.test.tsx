@@ -91,8 +91,8 @@ describe('ConfirmEmailPage', () => {
 
     expect(await heading('Account confirmed')).toHaveFocus();
     expect(await sent()[0]?.json()).toEqual({ token: 'a-token' });
-    const page = within(screen.getByRole('main'));
-    expect(page.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
+    const main = within(screen.getByRole('main'));
+    expect(main.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
   });
 
   it('explains a link that was already used', async () => {
