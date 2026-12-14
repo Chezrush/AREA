@@ -179,6 +179,16 @@ jobs:
           persist-credentials: false
       - name: Validate compose.yaml, every profile included
         run: docker compose --env-file .env.example --profile '*' config --quiet
+      - name: Validate the deployment files
+        env:
+          AREA_ENVIRONMENT: staging
+          AREA_SHA: ${{ github.sha }}
+          AREA_HOST: area.example
+          RESEND_API_KEY: not-a-key
+          MAIL_FROM: no-reply@area.example
+        run: |
+          docker compose --env-file .env.example -f compose.yaml -f compose.prod.yaml config --quiet
+          bash deploy/ssh/deploy.test.sh
       - name: Build the ${{ matrix.service }} image
         env:
           SERVICE: ${{ matrix.service }}

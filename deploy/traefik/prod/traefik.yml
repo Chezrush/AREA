@@ -1,0 +1,24 @@
+# Static configuration of the Traefik of a deployment (compose.prod.yaml). It sits behind the Traefik
+# of the host, which terminates TLS. Unlike the development file, it has no dashboard: other products
+# share the network of this proxy.
+
+entryPoints:
+  web:
+    address: ":80"
+  # Ping only, for the health check of the container.
+  traefik:
+    address: "127.0.0.1:8080"
+
+providers:
+  file:
+    filename: /etc/traefik/dynamic.yml
+
+ping:
+  entryPoint: traefik
+
+log:
+  level: INFO
+  format: json
+
+accessLog:
+  format: json

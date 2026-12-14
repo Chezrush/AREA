@@ -43,8 +43,14 @@ Staging and production both run on it.
 - Each image is **scanned with Trivy**, on the pull request and again before it is pushed; a `HIGH`
   or `CRITICAL` finding blocks. The scanner is pinned by digest and reads an archive, without the
   Docker socket (Trivy was the target of a supply chain attack in March 2026, CVE-2026-33634).
-- Deployment is **a script over SSH** that starts the images of one commit SHA: staging on `main`,
-  production on a `vX.Y.Z` tag (#101, #105).
+- Deployment is **a script over SSH** ([`deploy.sh`](../../deploy/ssh/deploy.sh)) that starts the
+  images of one commit SHA, with the Compose files of that commit: staging on `main`, production on a
+  `vX.Y.Z` tag (#101, #105).
+- [`compose.prod.yaml`](../../compose.prod.yaml) is applied **on top of** `compose.yaml`, so that a
+  new service or variable is described once. The host already has a Traefik that terminates TLS: the
+  product publishes no port, and only its own proxy joins the shared network. That proxy reaches the
+  gateway and the web client by names of its environment, because another product of the host may
+  have a `gateway` or a `web` on the same network.
 
 ## Consequences
 
@@ -53,7 +59,9 @@ Staging and production both run on it.
   is a new commit that updates the dependency or the base image; without a published fix, the
   finding is accepted in `.trivyignore` with its reason in `doc/security/accepted-findings.md`.
 - The Android APK is not one of these images: `mobile-builder` builds it locally. How a deployed web
-  client gets it is still open (#101).
+  client gets it is still open: a deployed instance answers 404 on `/download/area.apk`.
+- Staging and production are two Compose projects with their own volumes and secrets on one host:
+  they do not share data, but they share its memory and its disk.
 - The web image upgrades its base packages at build time, because the nginx base image lags behind
   its own fixes. Two builds of one commit could differ, which is why a commit is built only once.
 - A scanner compares version numbers: moving to another release branch can hide a finding without
