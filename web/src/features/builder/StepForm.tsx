@@ -1,5 +1,6 @@
 import type { Schema } from '@area/api-client';
 import { ComponentSelect } from '@/features/builder/ComponentSelect';
+import { componentOf } from '@/features/builder/catalogue';
 import type { ComponentRef, Step } from '@/features/builder/draft';
 import { ParamFields } from '@/features/builder/ParamFields';
 
@@ -15,9 +16,7 @@ interface StepFormProps {
 
 /** What a step does, then the parameters that its component declares. */
 export function StepForm({ kind, services, step, onChoose, onParam, ...select }: StepFormProps) {
-  const component = services
-    .find(({ id }) => id === step.component?.serviceId)
-    ?.[kind].find(({ id }) => id === step.component?.componentId);
+  const component = componentOf(services, step);
 
   return (
     <>

@@ -51,21 +51,21 @@ describe('BuilderPage', () => {
     const user = await openBuilder();
     await choose(user, 'Reaction 1', 'Light the lamp');
 
-    button('Add a reaction after the trigger').focus();
+    button('Add a reaction after: Trigger').focus();
     await user.keyboard('{Enter}');
     expect(steps()).toEqual(['Trigger', 'Reaction 1', 'Reaction 2']);
     expect(choices()).toEqual(['Choose a reaction▾', 'Lamp · Light the lamp▾']);
     expect(screen.getByRole('heading', { name: 'Reaction 1' })).toHaveFocus();
-    expect(screen.getByText('Reaction added at position 1.')).toBeInTheDocument();
+    expect(screen.getByText('Step added: Reaction 1.')).toBeInTheDocument();
 
-    button('Move up: reaction 2').focus();
+    button('Move up: Reaction 2').focus();
     await user.keyboard('{Enter}');
     expect(choices()).toEqual(['Lamp · Light the lamp▾', 'Choose a reaction▾']);
     // The step is now the first one: it has no "Move up" button any more.
-    expect(button('Move down: reaction 1')).toHaveFocus();
-    expect(screen.getByText('Reaction moved to position 1.')).toBeInTheDocument();
+    expect(button('Move down: Reaction 1')).toHaveFocus();
+    expect(screen.getByText('Step moved: Reaction 1.')).toBeInTheDocument();
 
-    button('Remove: reaction 1').focus();
+    button('Remove: Reaction 1').focus();
     await user.keyboard('{Enter}');
     expect(choices()).toEqual(['Choose a reaction▾']);
     expect(screen.getByRole('heading', { name: 'Reaction 1' })).toHaveFocus();
@@ -81,17 +81,54 @@ describe('BuilderPage', () => {
 
     await choose(user, 'Reaction 1', 'Light the lamp');
     await user.type(screen.getByRole('textbox', { name: 'Colour' }), 'blue');
-    await user.click(button('Add a reaction after reaction 1'));
-    await user.click(button('Move down: reaction 1'));
+    await user.click(button('Add a reaction after: Reaction 1'));
+    await user.click(button('Move down: Reaction 1'));
 
     const moved = within(screen.getByRole('region', { name: 'Reaction 2' }));
     expect(moved.getByRole('textbox', { name: 'Colour' })).toHaveValue('blue');
   });
 
+  it('tests data of an earlier step, and asks for a value only when the comparison needs one', async () => {
+    const user = await openBuilder();
+    await user.click(button('Add a condition'));
+    expect(screen.getByRole('heading', { name: 'Condition' })).toHaveFocus();
+    expect(screen.queryByRole('button', { name: 'Add a condition' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Choose the trigger first/ })).toBeInTheDocument();
+
+    await choose(user, 'Trigger', 'It starts to rain');
+    await user.click(screen.getByRole('button', { name: /Choose the data to test/ }));
+    await user.click(screen.getByRole('option', { name: 'city' }));
+    expect(screen.getByRole('button', { name: /Trigger · city/ })).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Value to compare to' }), 'Paris');
+
+    await user.click(screen.getByRole('button', { name: /Comparison/ }));
+    await user.click(screen.getByRole('option', { name: 'exists' }));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('fills the branches with the keyboard, and keeps their reactions without the condition', async () => {
+    const user = await openBuilder();
+    await user.click(button('Add a condition'));
+
+    button('Add a reaction first: If no').focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('heading', { name: 'If no: reaction 1' })).toHaveFocus();
+    expect(
+      within(screen.getByRole('region', { name: 'If yes' })).queryByRole('listitem'),
+    ).toBeNull();
+    await choose(user, 'If no: reaction 1', 'Light the lamp');
+
+    button('Remove the condition').focus();
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('heading', { name: 'Reaction 1' })).toHaveFocus();
+    const kept = within(screen.getByRole('region', { name: 'Reaction 2' }));
+    expect(kept.getByRole('button', { name: /Light the lamp/ })).toBeInTheDocument();
+  });
+
   it('accepts five reactions', async () => {
     const user = await openBuilder();
     for (const position of [1, 2, 3, 4]) {
-      await user.click(button(`Add a reaction after reaction ${position}`));
+      await user.click(button(`Add a reaction after: Reaction ${position}`));
     }
 
     expect(steps()).toHaveLength(6);

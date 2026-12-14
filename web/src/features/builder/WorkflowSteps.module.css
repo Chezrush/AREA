@@ -19,6 +19,12 @@
   align-items: center;
 }
 
+.end {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-2);
+}
+
 /* Read by screen readers only. */
 .hidden {
   position: absolute;
