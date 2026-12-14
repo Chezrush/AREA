@@ -1,10 +1,14 @@
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveTo } from '@/app/leaveTo';
 import { i18n } from '@/i18n/i18n';
 import { answerApi, problem } from '@/test/fetchMock';
 import { ada } from '@/test/fixtures';
 import { renderAt } from '@/test/renderAt';
+
+// jsdom cannot leave the page.
+vi.mock('@/app/leaveTo');
 
 const text = (en: string, fr = en) => ({ en, fr });
 const component = (id: string, description: object) => ({
@@ -142,5 +146,89 @@ describe('ServicesPage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Services' })).toHaveFocus();
     expect(screen.getByRole('link', { name: 'Services' })).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+describe('connecting a service', () => {
+  const provider = 'https://lamp.example/authorize?state=abc';
+  const start = { 'POST /v1/connections': () => Response.json({ authorizationUrl: provider }) };
+
+  beforeEach(() => {
+    vi.mocked(leaveTo).mockReset();
+  });
+
+  it('sends the user to the service', async () => {
+    const user = userEvent.setup();
+    const requests = answerApi({ ...loggedIn, ...about([lamp]), ...connections(), ...start });
+    renderAt('/services');
+
+    await user.click(await screen.findByRole('button', { name: 'Connect Lamp' }));
+
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledExactlyOnceWith(provider));
+    const sent = requests.find(({ method }) => method === 'POST');
+    expect(await sent?.json()).toEqual({ serviceId: 'lamp' });
+  });
+
+  it.each([
+    ['Change the Lamp account', 'connected'],
+    ['Reconnect Lamp', 'needs_reauth'],
+  ])('offers "%s" when the connection is %s', async (name, status) => {
+    answerApi({ ...loggedIn, ...about([lamp]), ...connections({ ...connected, status }) });
+    renderAt('/services');
+
+    expect(await screen.findByRole('button', { name })).toBeInTheDocument();
+  });
+
+  it('offers nothing for a service that needs no account', async () => {
+    answerApi({ ...loggedIn, ...about([weather]), ...connections() });
+    renderAt('/services');
+
+    expect((await card('Weather')).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['the server refuses', problem(503, 'provider.unavailable')],
+    ['the address is not https', () => Response.json({ authorizationUrl: 'javascript:alert(1)' })],
+  ])('stays on the page and says why when %s', async (_case, answer) => {
+    const user = userEvent.setup();
+    const routes = { ...loggedIn, ...about([lamp]), ...connections() };
+    answerApi({ ...routes, 'POST /v1/connections': answer });
+    renderAt('/services');
+
+    await user.click(await screen.findByRole('button', { name: 'Connect Lamp' }));
+
+    expect(await (await card('Lamp')).findByRole('alert')).toHaveTextContent(/cannot be reached/);
+    expect(leaveTo).not.toHaveBeenCalled();
+  });
+});
+
+describe('coming back from a service', () => {
+  it('says that the service is connected, then cleans the address', async () => {
+    answerApi({ ...loggedIn, ...about([lamp]), ...connections(connected) });
+    const router = renderAt('/services?connected=lamp');
+
+    expect(await screen.findByText('Lamp is connected.')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('');
+  });
+
+  it('does not believe an address that the connections contradict', async () => {
+    answerApi({ ...loggedIn, ...about([lamp]), ...connections() });
+    renderAt('/services?connected=lamp');
+
+    expect(await screen.findByText('Not connected')).toBeInTheDocument();
+    expect(screen.queryByText('Lamp is connected.')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['connection.consent_refused', /You refused the access/],
+    ['connection.invalid_state', /has expired or was already used/],
+    ['connection.exchange_failed', /did not give access/],
+    ['not a code', /Something went wrong/],
+  ])('explains %s', async (code, message) => {
+    answerApi({ ...loggedIn, ...about([lamp]), ...connections() });
+    const router = renderAt(`/services?error=${encodeURIComponent(code)}`);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(router.state.location.search).toBe('');
   });
 });

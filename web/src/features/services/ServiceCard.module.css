@@ -14,12 +14,6 @@
   margin: 0 0 var(--space-2);
 }
 
-.status {
-  margin: 0 0 var(--space-4);
-  font-weight: 700;
-  overflow-wrap: anywhere;
-}
-
 .subtitle {
   margin: var(--space-4) 0 var(--space-1);
   font-size: var(--font-size-md);

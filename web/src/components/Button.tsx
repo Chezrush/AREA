@@ -4,12 +4,13 @@ import styles from '@/components/Button.module.css';
 interface ButtonProps extends Pick<AriaButtonProps, 'isPending' | 'onPress' | 'type'> {
   children: string;
   pendingLabel?: string;
+  variant?: 'primary' | 'secondary';
 }
 
-/** Primary button. While pending it ignores presses but keeps keyboard focus. */
-export function Button({ children, pendingLabel, ...button }: ButtonProps) {
+/** Button, primary by default. While pending it ignores presses but keeps keyboard focus. */
+export function Button({ children, pendingLabel, variant = 'primary', ...button }: ButtonProps) {
   return (
-    <AriaButton {...button} className={styles.button}>
+    <AriaButton {...button} className={`${styles.button} ${styles[variant]}`}>
       {({ isPending }) => (isPending && pendingLabel) || children}
     </AriaButton>
   );

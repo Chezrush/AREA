@@ -3,11 +3,19 @@
   padding: 0 var(--space-6);
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-sm);
-  background: var(--color-primary);
-  color: var(--color-on-primary);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
+}
+
+.primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.secondary {
+  background: var(--color-background);
+  color: var(--color-primary);
 }
 
 .button[data-hovered] {

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { RetryAlert } from '@/components/RetryAlert';
 import { usePageTitle } from '@/components/usePageTitle';
+import { ConnectionResult } from '@/features/services/ConnectionResult';
 import { ServiceCard } from '@/features/services/ServiceCard';
 import styles from '@/features/services/ServicesPage.module.css';
 import { useCatalog } from '@/features/services/useCatalog';
@@ -18,6 +19,7 @@ export function ServicesPage() {
     <>
       <h1 tabIndex={-1}>{t('services.title.default')}</h1>
       <p>{t('services.intro.default')}</p>
+      <ConnectionResult services={catalog.data} connections={connections.data} />
       {catalog.isPending && <p role="status">{t('session.loading.default')}</p>}
       {catalog.isError && (
         <RetryAlert isRetrying={catalog.isFetching} onRetry={catalog.refetch}>
