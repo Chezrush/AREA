@@ -5,12 +5,6 @@
     },
     "welcome": {
       "default": "Bienvenue sur AREA"
-    },
-    "server": {
-      "default": "Serveur : {{address}}"
-    },
-    "changeServer": {
-      "default": "Changer de serveur"
     }
   },
   "server": {
@@ -39,6 +33,151 @@
     },
     "continue": {
       "default": "Continuer"
+    }
+  },
+  "login": {
+    "submit": {
+      "default": "Se connecter",
+      "pending": "Connexion en cours…"
+    },
+    "title": {
+      "default": "Se connecter"
+    },
+    "toRegister": {
+      "default": "Créer un compte"
+    }
+  },
+  "register": {
+    "submit": {
+      "default": "Créer mon compte",
+      "pending": "Création du compte…"
+    },
+    "title": {
+      "default": "Créer un compte"
+    },
+    "toLogin": {
+      "default": "J'ai déjà un compte"
+    },
+    "done": {
+      "default": "Compte créé. Ouvrez le lien envoyé à {{email}} pour le confirmer, puis connectez-vous."
+    }
+  },
+  "fields": {
+    "email": {
+      "default": "E-mail",
+      "format": "Saisissez une adresse du type nom@exemple.com."
+    },
+    "password": {
+      "default": "Mot de passe",
+      "hint": "12 caractères minimum",
+      "too_short": "Utilisez au moins 12 caractères.",
+      "too_long": "Utilisez 128 caractères au maximum."
+    }
+  },
+  "errors": {
+    "auth": {
+      "email_taken": "Un compte utilise déjà cet e-mail. Connectez-vous ou utilisez une autre adresse.",
+      "invalid_credentials": "L'e-mail ou le mot de passe est incorrect.",
+      "email_not_confirmed": "Votre compte n'est pas encore confirmé. Ouvrez le lien reçu par e-mail. S'il a expiré, inscrivez-vous de nouveau avec la même adresse.",
+      "invalid_confirmation_token": "Ce lien n'est pas valide, a expiré ou a déjà servi. Essayez de vous connecter. Si cela échoue, inscrivez-vous de nouveau.",
+      "rate_limited": "Trop de tentatives. Patientez un moment avant de réessayer.",
+      "unauthenticated": "Votre session est terminée. Reconnectez-vous."
+    },
+    "validation": {
+      "required": "Remplissez ce champ.",
+      "format": "Cette valeur n'a pas le format attendu.",
+      "too_short": "Cette valeur est trop courte.",
+      "too_long": "Cette valeur est trop longue.",
+      "invalid": "Cette valeur n'est pas autorisée."
+    },
+    "request": {
+      "invalid": "La demande n'a pas pu être lue. Rechargez la page et réessayez.",
+      "validation_failed": "Certaines valeurs ne sont pas valides. Corrigez-les et réessayez."
+    },
+    "server": {
+      "unavailable": "Le service est indisponible pour le moment. Réessayez dans un instant."
+    },
+    "unknown": {
+      "default": "Une erreur est survenue. Réessayez dans un instant."
+    }
+  },
+  "workflows": {
+    "title": {
+      "default": "Mes workflows"
+    },
+    "state": {
+      "enabled": "Activé",
+      "disabled": "Désactivé"
+    },
+    "toggle": {
+      "label": "Activer {{name}}"
+    },
+    "empty": {
+      "default": "Vous n'avez pas encore de workflow. Créez-les dans l'application web, puis tirez vers le bas ici pour actualiser."
+    },
+    "loading": {
+      "default": "Chargement de vos workflows…"
+    },
+    "more": {
+      "default": "Afficher plus",
+      "pending": "Chargement…"
+    },
+    "retry": {
+      "default": "Réessayer"
+    },
+    "toggleFailed": {
+      "default": "{{name}} n'a pas pu être modifié. {{reason}}"
+    }
+  },
+  "settings": {
+    "title": {
+      "default": "Réglages"
+    },
+    "open": {
+      "default": "Réglages"
+    },
+    "signedInAs": {
+      "default": "Connecté en tant que {{email}}"
+    },
+    "server": {
+      "default": "Serveur : {{address}}"
+    },
+    "changeServer": {
+      "default": "Changer de serveur"
+    },
+    "logout": {
+      "default": "Se déconnecter",
+      "pending": "Déconnexion…"
+    }
+  },
+  "runs": {
+    "title": {
+      "default": "Historique"
+    },
+    "empty": {
+      "default": "Ce workflow ne s'est pas encore exécuté."
+    },
+    "loading": {
+      "default": "Chargement de l'historique…"
+    },
+    "status": {
+      "queued": "En attente de démarrage",
+      "running": "En cours",
+      "retrying": "Nouvel essai après une erreur",
+      "suspended": "En attente d'une validation",
+      "succeeded": "Réussi",
+      "failed": "Échoué",
+      "rejected": "Refusé par un validateur",
+      "expired": "Expiré sans validation"
+    },
+    "startedAt": {
+      "default": "Lancé {{date}}"
+    },
+    "failedAt": {
+      "default": "Échec à : {{node}}"
+    },
+    "summary": {
+      "default": "{{status}}, {{date}}"
     }
   }
 }

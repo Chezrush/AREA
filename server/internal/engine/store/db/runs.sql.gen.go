@@ -13,9 +13,11 @@ import (
 
 const getRun = `-- name: GetRun :one
 SELECT id, workflow_id, workflow_version_id, status, trigger_outputs, error_code,
-       created_at, started_at, finished_at
+       created_at, started_at, finished_at,
+       COALESCE((SELECT s.node_id FROM run_steps s
+                 WHERE s.run_id = runs.id AND s.status = 'failed' LIMIT 1), '')::text AS failed_node_id
 FROM runs
-WHERE id = $1 AND user_id = $2
+WHERE runs.id = $1 AND runs.user_id = $2
 `
 
 type GetRunParams struct {
@@ -33,6 +35,7 @@ type GetRunRow struct {
 	CreatedAt         pgtype.Timestamptz
 	StartedAt         pgtype.Timestamptz
 	FinishedAt        pgtype.Timestamptz
+	FailedNodeID      string
 }
 
 func (q *Queries) GetRun(ctx context.Context, arg GetRunParams) (GetRunRow, error) {
@@ -48,6 +51,7 @@ func (q *Queries) GetRun(ctx context.Context, arg GetRunParams) (GetRunRow, erro
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.FailedNodeID,
 	)
 	return i, err
 }
@@ -101,13 +105,15 @@ func (q *Queries) ListRunSteps(ctx context.Context, runID pgtype.UUID) ([]ListRu
 
 const listRuns = `-- name: ListRuns :many
 SELECT id, workflow_id, workflow_version_id, status, trigger_outputs, error_code,
-       created_at, started_at, finished_at
+       created_at, started_at, finished_at,
+       COALESCE((SELECT s.node_id FROM run_steps s
+                 WHERE s.run_id = runs.id AND s.status = 'failed' LIMIT 1), '')::text AS failed_node_id
 FROM runs
 WHERE user_id = $1
   AND ($2::uuid IS NULL OR workflow_id = $2::uuid)
   AND ($3::timestamptz IS NULL
-       OR (created_at, id) < ($3::timestamptz, $4::uuid))
-ORDER BY created_at DESC, id DESC
+       OR (runs.created_at, runs.id) < ($3::timestamptz, $4::uuid))
+ORDER BY runs.created_at DESC, runs.id DESC
 LIMIT $5
 `
 
@@ -129,6 +135,7 @@ type ListRunsRow struct {
 	CreatedAt         pgtype.Timestamptz
 	StartedAt         pgtype.Timestamptz
 	FinishedAt        pgtype.Timestamptz
+	FailedNodeID      string
 }
 
 // Keyset pagination: rows strictly after the cursor (created_at, id), newest
@@ -158,6 +165,7 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]ListRunsR
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.FailedNodeID,
 		); err != nil {
 			return nil, err
 		}

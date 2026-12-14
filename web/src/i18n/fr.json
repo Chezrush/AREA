@@ -16,6 +16,30 @@
     "title": { "default": "Accueil" },
     "welcome": { "default": "Bienvenue sur AREA" }
   },
+  "services": {
+    "title": { "default": "Services" },
+    "intro": { "default": "Ce qu'AREA peut surveiller et faire pour vous, service par service." },
+    "actions": { "default": "Actions qui déclenchent un workflow" },
+    "reactions": { "default": "Réactions qu'un workflow peut exécuter" },
+    "status": {
+      "connected": "Connecté",
+      "needs_reauth": "À reconnecter",
+      "not_connected": "Non connecté",
+      "not_needed": "Aucun compte nécessaire"
+    },
+    "account": { "default": "compte {{account}}" },
+    "connect": {
+      "not_connected": "Connecter {{service}}",
+      "needs_reauth": "Reconnecter {{service}}",
+      "connected": "Changer de compte {{service}}",
+      "pending": "Ouverture de {{service}}…"
+    },
+    "connected": { "default": "{{service}} est connecté." },
+    "connections": {
+      "error": "Impossible de savoir quels services vous avez connectés. Réessayez dans un instant."
+    },
+    "empty": { "default": "Aucun service n'est disponible pour le moment." }
+  },
   "notFound": {
     "title": { "default": "Page introuvable" },
     "message": { "default": "Cette adresse ne correspond à aucune page." },
@@ -66,6 +90,17 @@
       "invalid_confirmation_token": "Ce lien n'est pas valide, a expiré ou a déjà servi. Essayez de vous connecter. Si cela échoue, inscrivez-vous de nouveau.",
       "rate_limited": "Trop de tentatives. Patientez un moment avant de réessayer.",
       "unauthenticated": "Votre session est terminée. Reconnectez-vous."
+    },
+    "connection": {
+      "consent_refused": "Vous avez refusé l'accès : le service n'est pas connecté. Connectez-le de nouveau si vous changez d'avis.",
+      "invalid_state": "Cette autorisation a expiré ou a déjà servi. Connectez de nouveau le service.",
+      "exchange_failed": "Le service n'a pas donné l'accès. Essayez de le connecter de nouveau."
+    },
+    "provider": {
+      "unavailable": "Ce service est injoignable pour le moment. Réessayez plus tard."
+    },
+    "catalogue": {
+      "unsupported_version": "Cette page ne prend pas en charge la version du catalogue envoyée par le serveur. Rechargez-la. Si le problème persiste, AREA doit être mis à jour."
     },
     "validation": {
       "required": "Remplissez ce champ.",

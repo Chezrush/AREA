@@ -726,11 +726,15 @@ type Run struct {
 	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	StartedAt         *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
 	FinishedAt        *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=finished_at,json=finishedAt,proto3" json:"finished_at,omitempty"`
-	// Outputs of the trigger event.
+	// Outputs of the trigger event. Empty in ListRuns, filled by GetRun: a whole
+	// page of them could exceed the gRPC message limit.
 	TriggerOutputs *structpb.Struct `protobuf:"bytes,8,opt,name=trigger_outputs,json=triggerOutputs,proto3" json:"trigger_outputs,omitempty"`
 	ErrorCode      string           `protobuf:"bytes,9,opt,name=error_code,json=errorCode,proto3" json:"error_code,omitempty"`
 	// Empty in ListRuns, filled by GetRun.
-	Steps         []*Step `protobuf:"bytes,10,rep,name=steps,proto3" json:"steps,omitempty"`
+	Steps []*Step `protobuf:"bytes,10,rep,name=steps,proto3" json:"steps,omitempty"`
+	// Node whose step failed; empty when none did. Filled by ListRuns, which
+	// carries no steps, and by GetRun.
+	FailedNodeId  string `protobuf:"bytes,11,opt,name=failed_node_id,json=failedNodeId,proto3" json:"failed_node_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -833,6 +837,13 @@ func (x *Run) GetSteps() []*Step {
 		return x.Steps
 	}
 	return nil
+}
+
+func (x *Run) GetFailedNodeId() string {
+	if x != nil {
+		return x.FailedNodeId
+	}
+	return ""
 }
 
 // ListRunsRequest filters and paginates the caller's runs.
@@ -1093,7 +1104,7 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\x06inputs\x18\x06 \x01(\v2\x17.google.protobuf.StructR\x06inputs\x121\n" +
 	"\aoutputs\x18\a \x01(\v2\x17.google.protobuf.StructR\aoutputs\x12\x1d\n" +
 	"\n" +
-	"error_code\x18\b \x01(\tR\terrorCode\"\xd9\x03\n" +
+	"error_code\x18\b \x01(\tR\terrorCode\"\xff\x03\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
@@ -1110,7 +1121,8 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\n" +
 	"error_code\x18\t \x01(\tR\terrorCode\x12*\n" +
 	"\x05steps\x18\n" +
-	" \x03(\v2\x14.area.engine.v1.StepR\x05steps\"`\n" +
+	" \x03(\v2\x14.area.engine.v1.StepR\x05steps\x12$\n" +
+	"\x0efailed_node_id\x18\v \x01(\tR\ffailedNodeId\"`\n" +
 	"\x0fListRunsRequest\x12\x1f\n" +
 	"\vworkflow_id\x18\x01 \x01(\tR\n" +
 	"workflowId\x12\x14\n" +

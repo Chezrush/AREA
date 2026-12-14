@@ -20,6 +20,7 @@ import (
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
+	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/health"
@@ -51,6 +52,9 @@ type Config struct {
 	WorkflowAddr     string        `env:"WORKFLOW_ADDR"     envDefault:"workflow:50051"`
 	// WorkflowTimeout covers the checks of a graph and the call to engine that workflow makes.
 	WorkflowTimeout time.Duration `env:"WORKFLOW_TIMEOUT" envDefault:"15s"`
+	EngineAddr      string        `env:"ENGINE_ADDR"       envDefault:"engine-api:50051"`
+	// EngineTimeout bounds a request about runs, which also asks workflow.
+	EngineTimeout time.Duration `env:"ENGINE_TIMEOUT" envDefault:"5s"`
 	// OAuthTimeout bounds the end of an authorization, which calls the provider.
 	OAuthTimeout time.Duration `env:"OAUTH_TIMEOUT" envDefault:"20s"`
 	// ServicesPageURL is the web page that the OAuth callback redirects to.
@@ -127,15 +131,23 @@ func run(cfg Config) error {
 	}
 	defer func() { _ = workflowConn.Close() }()
 
+	engineConn, err := grpcx.NewClient(cfg.EngineAddr, signed)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = engineConn.Close() }()
+
 	checker := health.NewChecker(cfg.HealthTimeout,
 		health.Dependency{Name: "identity", Client: healthpb.NewHealthClient(identityConn)},
 		health.Dependency{Name: "connector", Client: healthpb.NewHealthClient(connectorConn)},
 		health.Dependency{Name: "workflow", Client: healthpb.NewHealthClient(workflowConn)},
+		health.Dependency{Name: "engine", Client: healthpb.NewHealthClient(engineConn)},
 	)
 	api := httpapi.NewServer(checker,
 		identityv1.NewIdentityServiceClient(identityConn), cfg.IdentityTimeout,
 		connectorv1.NewConnectorServiceClient(connectorConn), cfg.ConnectorTimeout,
 		workflowv1.NewWorkflowServiceClient(workflowConn), cfg.WorkflowTimeout,
+		enginev1.NewEngineServiceClient(engineConn), cfg.EngineTimeout,
 		httpapi.OAuthSettings{ServicesPage: cfg.ServicesPageURL, Timeout: cfg.OAuthTimeout, Logger: logger})
 	handler, err := httpapi.NewHandler(api, logger)
 	if err != nil {

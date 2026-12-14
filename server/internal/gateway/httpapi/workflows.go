@@ -24,6 +24,7 @@ type Workflows interface {
 	List(ctx context.Context, in *workflowv1.ListRequest, opts ...grpc.CallOption) (*workflowv1.ListResponse, error)
 	SetEnabled(ctx context.Context, in *workflowv1.SetEnabledRequest, opts ...grpc.CallOption) (*workflowv1.SetEnabledResponse, error)
 	Delete(ctx context.Context, in *workflowv1.DeleteRequest, opts ...grpc.CallOption) (*workflowv1.DeleteResponse, error)
+	GetVersion(ctx context.Context, in *workflowv1.GetVersionRequest, opts ...grpc.CallOption) (*workflowv1.GetVersionResponse, error)
 }
 
 // maxGraphBytes keeps a request below gRPC's default message limit of 4 MiB: a

@@ -33,6 +33,19 @@ type fakeWorkflows struct {
 	err     error
 	// graph is that of the workflow answered; nil answers storedGraph.
 	graph *workflowv1.Graph
+	// versions answers GetVersion, which records who asked for which.
+	versions     map[string]*workflowv1.WorkflowVersion
+	versionsRead []string
+	versionUser  string
+	versionErr   error
+}
+
+func (f *fakeWorkflows) GetVersion(ctx context.Context, in *workflowv1.GetVersionRequest, _ ...grpc.CallOption) (*workflowv1.GetVersionResponse, error) {
+	f.versionsRead, f.versionUser = append(f.versionsRead, in.GetVersionId()), in.GetUserId()
+	if f.versionErr != nil {
+		return nil, f.versionErr
+	}
+	return &workflowv1.GetVersionResponse{Version: f.versions[in.GetVersionId()]}, nil
 }
 
 func (f *fakeWorkflows) record(ctx context.Context, in proto.Message) error {
@@ -46,7 +59,7 @@ func (f *fakeWorkflows) workflow() *workflowv1.Workflow {
 		graph = storedGraph()
 	}
 	at := timestamppb.New(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
-	return &workflowv1.Workflow{Id: workflowID, Name: "a", Enabled: true, Version: 2, Graph: graph, CreatedAt: at, UpdatedAt: at}
+	return &workflowv1.Workflow{Id: workflowID, Name: "a", Enabled: true, Version: 2, VersionId: "current", Graph: graph, CreatedAt: at, UpdatedAt: at}
 }
 
 func (f *fakeWorkflows) Create(ctx context.Context, in *workflowv1.CreateRequest, _ ...grpc.CallOption) (*workflowv1.CreateResponse, error) {
@@ -129,6 +142,14 @@ const graphJSON = `{"nodes":[
 	{"from":"c","to":"2","branch":"false"}
 ]}`
 
+// signedInRequest is a GET with a live session.
+func signedInRequest(t *testing.T, path string) *http.Request {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+	req.Header.Set("Authorization", "Bearer live")
+	return req
+}
+
 // workflowsCall sends a request with a live session.
 func workflowsCall(t *testing.T, workflows *fakeWorkflows, method, path, body string, headers ...string) response {
 	t.Helper()
@@ -141,7 +162,7 @@ func workflowsCall(t *testing.T, workflows *fakeWorkflows, method, path, body st
 		req.Header.Set(headers[i], headers[i+1])
 	}
 	identity := &fakeIdentity{live: map[string]bool{"live": true}}
-	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{}, time.Second, workflows, time.Second, oauthSettings)
+	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{}, time.Second, workflows, time.Second, &fakeRuns{}, time.Second, oauthSettings)
 	return serveRequest(t, loadContract(t), server, req)
 }
 

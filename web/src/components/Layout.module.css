@@ -32,6 +32,10 @@
   color: var(--color-text);
 }
 
+.link[aria-current="page"] {
+  font-weight: 700;
+}
+
 .email {
   overflow-wrap: anywhere;
 }

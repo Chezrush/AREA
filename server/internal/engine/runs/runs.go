@@ -37,6 +37,7 @@ type Run struct {
 	Status            string
 	TriggerOutputs    map[string]any
 	ErrorCode         string
+	FailedNodeID      string // empty when no step failed
 	CreatedAt         time.Time
 	StartedAt         *time.Time
 	FinishedAt        *time.Time
@@ -159,6 +160,7 @@ func toRun(r db.GetRunRow) (Run, error) {
 		WorkflowVersionID: uuid.UUID(r.WorkflowVersionID.Bytes),
 		Status:            r.Status,
 		ErrorCode:         r.ErrorCode.String,
+		FailedNodeID:      r.FailedNodeID,
 		CreatedAt:         r.CreatedAt.Time,
 		StartedAt:         optionalTime(r.StartedAt),
 		FinishedAt:        optionalTime(r.FinishedAt),

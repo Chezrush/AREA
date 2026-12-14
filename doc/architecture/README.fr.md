@@ -47,7 +47,7 @@ ci-dessous dit ce que chaque service fait aujourd'hui.
 
 | Service | Responsabilité | Données possédées | État |
 |---|---|---|---|
-| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), vérification de la session sur chaque route qui en demande une, jeton interne signé ; les routes des workflows ; les routes de l'historique des runs répondent `501` |
+| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), vérification de la session sur chaque route qui en demande une, jeton interne signé ; les routes des workflows ; les routes de l'historique des runs |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : créer, modifier, lire, lister, activer, désactiver et supprimer des workflows, une version immuable par enregistrement, contrôles à l'enregistrement (§ 4.1) et envoi du hook de chaque changement à `engine` (§ 4.2) |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus, le worker les traite et exécute les étapes. **Prévu** : rejouer un run en échec |
@@ -86,8 +86,8 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
     transaction qui n'appelle aucun tiers. Aucun worker ne traite encore ces tâches.
 12. `engine api` sert `ListRuns` et `GetRun` à un appelant connecté par la gateway : les runs de
     l'utilisateur, du plus récent au plus ancien, paginés par un curseur sur la date de création et l'id,
-    et un run avec ses étapes. Le run d'un autre utilisateur répond `NOT_FOUND`. La gateway ne les
-    appelle pas encore.
+    et un run avec ses étapes. Le run d'un autre utilisateur répond `NOT_FOUND`. La gateway sert les
+    deux en HTTP, et lit auprès de `workflow` le numéro de version et les nœuds qu'`engine` n'envoie pas.
 13. `engine worker` traite un poll : il appelle `Poll` sur `connector` hors de toute transaction, puis
     enregistre les nouveaux événements, leurs runs et leurs premières étapes avec le curseur suivant dans
     une seule transaction, sauf si le curseur a bougé entre-temps (il repolle alors). Le premier poll ne

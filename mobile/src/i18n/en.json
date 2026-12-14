@@ -5,12 +5,6 @@
     },
     "welcome": {
       "default": "Welcome to AREA"
-    },
-    "server": {
-      "default": "Server: {{address}}"
-    },
-    "changeServer": {
-      "default": "Change the server"
     }
   },
   "server": {
@@ -39,6 +33,151 @@
     },
     "continue": {
       "default": "Continue"
+    }
+  },
+  "login": {
+    "submit": {
+      "default": "Log in",
+      "pending": "Logging in…"
+    },
+    "title": {
+      "default": "Log in"
+    },
+    "toRegister": {
+      "default": "Create an account"
+    }
+  },
+  "register": {
+    "submit": {
+      "default": "Create my account",
+      "pending": "Creating your account…"
+    },
+    "title": {
+      "default": "Create an account"
+    },
+    "toLogin": {
+      "default": "I already have an account"
+    },
+    "done": {
+      "default": "Account created. Open the link we sent to {{email}} to confirm it, then log in."
+    }
+  },
+  "fields": {
+    "email": {
+      "default": "Email",
+      "format": "Enter an address like name@example.com."
+    },
+    "password": {
+      "default": "Password",
+      "hint": "At least 12 characters",
+      "too_short": "Use at least 12 characters.",
+      "too_long": "Use 128 characters at most."
+    }
+  },
+  "errors": {
+    "auth": {
+      "email_taken": "An account already uses this email. Log in, or use another address.",
+      "invalid_credentials": "The email or the password is wrong.",
+      "email_not_confirmed": "Your account is not confirmed yet. Open the link we sent you by email. If it has expired, register again with the same address.",
+      "invalid_confirmation_token": "This link is not valid, has expired or was already used. Try to log in. If you cannot, register again.",
+      "rate_limited": "Too many attempts. Wait a moment before you try again.",
+      "unauthenticated": "Your session has ended. Log in again."
+    },
+    "validation": {
+      "required": "Fill in this field.",
+      "format": "This value does not have the expected format.",
+      "too_short": "This value is too short.",
+      "too_long": "This value is too long.",
+      "invalid": "This value is not allowed."
+    },
+    "request": {
+      "invalid": "The request could not be read. Reload the page and try again.",
+      "validation_failed": "Some values are not valid. Correct them and try again."
+    },
+    "server": {
+      "unavailable": "The service is not available right now. Try again in a moment."
+    },
+    "unknown": {
+      "default": "Something went wrong. Try again in a moment."
+    }
+  },
+  "workflows": {
+    "title": {
+      "default": "My workflows"
+    },
+    "state": {
+      "enabled": "Enabled",
+      "disabled": "Disabled"
+    },
+    "toggle": {
+      "label": "Enable {{name}}"
+    },
+    "empty": {
+      "default": "You have no workflows yet. Create them in the web app, then pull down here to refresh."
+    },
+    "loading": {
+      "default": "Loading your workflows…"
+    },
+    "more": {
+      "default": "Show more",
+      "pending": "Loading…"
+    },
+    "retry": {
+      "default": "Try again"
+    },
+    "toggleFailed": {
+      "default": "{{name}} could not be changed. {{reason}}"
+    }
+  },
+  "settings": {
+    "title": {
+      "default": "Settings"
+    },
+    "open": {
+      "default": "Settings"
+    },
+    "signedInAs": {
+      "default": "Logged in as {{email}}"
+    },
+    "server": {
+      "default": "Server: {{address}}"
+    },
+    "changeServer": {
+      "default": "Change the server"
+    },
+    "logout": {
+      "default": "Log out",
+      "pending": "Logging out…"
+    }
+  },
+  "runs": {
+    "title": {
+      "default": "History"
+    },
+    "empty": {
+      "default": "This workflow has not run yet."
+    },
+    "loading": {
+      "default": "Loading the history…"
+    },
+    "status": {
+      "queued": "Waiting to start",
+      "running": "Running",
+      "retrying": "Retrying after an error",
+      "suspended": "Waiting for a review",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "rejected": "Rejected by a reviewer",
+      "expired": "Expired without a review"
+    },
+    "startedAt": {
+      "default": "Started {{date}}"
+    },
+    "failedAt": {
+      "default": "Failed at: {{node}}"
+    },
+    "summary": {
+      "default": "{{status}}, {{date}}"
     }
   }
 }
