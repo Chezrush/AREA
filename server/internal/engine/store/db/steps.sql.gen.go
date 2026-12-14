@@ -11,13 +11,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const finishRun = `-- name: FinishRun :exec
+const finishRun = `-- name: FinishRun :one
 UPDATE runs
 SET status      = $1,
     error_code  = $2,
     started_at  = COALESCE(started_at, $3),
     finished_at = $3
 WHERE id = $4 AND status NOT IN ('succeeded', 'failed', 'rejected', 'expired')
+RETURNING created_at
 `
 
 type FinishRunParams struct {
@@ -27,15 +28,18 @@ type FinishRunParams struct {
 	ID        pgtype.UUID
 }
 
-// A finished run is immutable: its trigger refuses any later change.
-func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) error {
-	_, err := q.db.Exec(ctx, finishRun,
+// A finished run is immutable: its trigger refuses any later change. No row
+// means the run had already finished.
+func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (pgtype.Timestamptz, error) {
+	row := q.db.QueryRow(ctx, finishRun,
 		arg.Status,
 		arg.ErrorCode,
 		arg.Now,
 		arg.ID,
 	)
-	return err
+	var created_at pgtype.Timestamptz
+	err := row.Scan(&created_at)
+	return created_at, err
 }
 
 const getRunForStep = `-- name: GetRunForStep :one

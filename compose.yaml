@@ -262,6 +262,9 @@ services:
     env_file:
       - path: ./server/cmd/engine/.env
         required: false
+    # Run metrics in the Prometheus format, on GET /metrics (ENGINE_METRICS_ADDR).
+    ports:
+      - "127.0.0.1:${ENGINE_METRICS_PORT:-9464}:9464"
     healthcheck: *grpc-healthcheck
     depends_on:
       engine-migrate:

@@ -115,6 +115,11 @@ another service's schema. Only `connector` talks to third parties and decrypts t
     job scheduled after a growing delay (`ENGINE_STEP_MAX_ATTEMPTS`, `ENGINE_STEP_RETRY_DELAY`,
     `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), longer if the provider asked for it. Every
     attempt sends the same key `run_id:node_id`.
+17. `engine worker` counts each run that ends, once its end is committed, and serves the counts on
+    `GET /metrics` in the Prometheus format (`ENGINE_METRICS_ADDR`): `area_runs_total{status}` and
+    `area_run_duration_seconds{status}`, from the creation of the run to its end. Each worker replica
+    counts its own runs. The failure rate is
+    `rate(area_runs_total{status="failed"}[5m]) / rate(area_runs_total[5m])`.
 
 ### 4.1 Checks on a workflow graph
 
@@ -288,6 +293,7 @@ tables of all four schemas are **built**.
 cp .env.example .env
 make dev                                                   # or: docker compose up --build
 curl -i http://localhost:8080/api/health
+curl http://localhost:9464/metrics                         # run metrics of engine-worker
 docker compose --profile observability up --build          # adds Grafana (LGTM) and GlitchTip
 make check                                                 # lint, tests, vulnerabilities, generated code
 ```

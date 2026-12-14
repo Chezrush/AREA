@@ -3,7 +3,10 @@ package app
 import (
 	"bytes"
 	"context"
+	"io"
 	"log/slog"
+	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -21,24 +24,25 @@ func TestConfigValidate(t *testing.T) {
 		cfg     Config
 		wantErr bool
 	}{
-		{name: "defaults", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}},
-		{name: "one worker", cfg: Config{WorkerConcurrency: 1, JobMaxAttempts: 1, PollInterval: time.Second, SchedulerTick: 100 * time.Millisecond, SchedulerBatch: 1, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}},
-		{name: "zero concurrency", cfg: Config{WorkerConcurrency: 0, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "negative concurrency", cfg: Config{WorkerConcurrency: -1, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "zero attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 0, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "tick under 100ms", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 10 * time.Millisecond, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "zero batch", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 0, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "batch too large", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 10001, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "no connector timeout", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "no workflow timeout", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "no conflict retry", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "too many conflict retries", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 11, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "zero step attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 0, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "too many step attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 21, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "no retry delay", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "max delay under delay", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Minute, StepRetryFactor: 2, StepRetryMaxDelay: time.Second}, wantErr: true},
-		{name: "shrinking delays", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 0.5, StepRetryMaxDelay: time.Minute}, wantErr: true},
-		{name: "poll interval under 1s", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: 500 * time.Millisecond, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
+		{name: "defaults", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}},
+		{name: "one worker", cfg: Config{WorkerConcurrency: 1, JobMaxAttempts: 1, PollInterval: time.Second, SchedulerTick: 100 * time.Millisecond, SchedulerBatch: 1, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}},
+		{name: "zero concurrency", cfg: Config{WorkerConcurrency: 0, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "negative concurrency", cfg: Config{WorkerConcurrency: -1, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "zero attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 0, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "tick under 100ms", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 10 * time.Millisecond, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "zero batch", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 0, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "batch too large", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 10001, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "no connector timeout", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "no workflow timeout", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "no conflict retry", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "too many conflict retries", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 11, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "zero step attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 0, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "too many step attempts", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 21, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "no retry delay", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "max delay under delay", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Minute, StepRetryFactor: 2, StepRetryMaxDelay: time.Second, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "shrinking delays", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 0.5, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
+		{name: "no metrics address", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: time.Minute, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute}, wantErr: true},
+		{name: "poll interval under 1s", cfg: Config{WorkerConcurrency: 10, JobMaxAttempts: 5, PollInterval: 500 * time.Millisecond, SchedulerTick: 5 * time.Second, SchedulerBatch: 100, ConnectorTimeout: time.Second, PollConflictRetries: 3, WorkflowTimeout: time.Second, StepMaxAttempts: 3, StepRetryDelay: time.Second, StepRetryFactor: 2, StepRetryMaxDelay: time.Minute, MetricsAddr: ":9464"}, wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -66,6 +70,7 @@ func TestSetupWorkerRequiresDatabase(t *testing.T) {
 
 func TestSetupWorkerLogsConcurrencyAndStops(t *testing.T) {
 	t.Setenv("TEST_WORKER_CONCURRENCY", "7")
+	t.Setenv("TEST_METRICS_ADDR", "127.0.0.1:0")
 	url := storetest.NewPool(t).Config().ConnString()
 	var logs bytes.Buffer
 	rt := service.Runtime{Mode: "worker", EnvPrefix: "TEST_", DatabaseURL: url, ShutdownTimeout: time.Second, Logger: slog.New(slog.NewTextHandler(&logs, nil))}
@@ -79,10 +84,20 @@ func TestSetupWorkerLogsConcurrencyAndStops(t *testing.T) {
 		t.Fatalf("startup log %q does not show the concurrency", logs.String())
 	}
 
+	addr := regexp.MustCompile(`metrics_addr=(\S+)`).FindStringSubmatch(logs.String())
+	if addr == nil {
+		t.Fatalf("startup log %q does not show the metrics address", logs.String())
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- proc.Run(ctx) }()
-	time.Sleep(200 * time.Millisecond)
+	body := scrape(t, "http://"+addr[1]+"/metrics")
+	for _, want := range []string{`area_runs_total{status="failed"} 0`, `area_runs_total{status="succeeded"} 0`, `area_run_duration_seconds_count{status="failed"} 0`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("/metrics misses %q:\n%s", want, body)
+		}
+	}
 	cancel()
 	select {
 	case err := <-done:
@@ -92,6 +107,33 @@ func TestSetupWorkerLogsConcurrencyAndStops(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("Run() did not return once cancelled")
 	}
+}
+
+// scrape reads url, retrying while the server starts.
+func scrape(t *testing.T, url string) string {
+	t.Helper()
+	client := &http.Client{Timeout: time.Second}
+	for range 50 {
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := client.Do(req)
+		if err == nil {
+			body, readErr := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("GET %s = %d", url, resp.StatusCode)
+			}
+			return string(body)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatalf("GET %s never answered", url)
+	return ""
 }
 
 func TestSetupSchedulerRunsUntilCancelled(t *testing.T) {

@@ -275,6 +275,7 @@ func startEngine(t *testing.T, lis net.Listener, connectorAddr, workflowAddr str
 	t.Setenv("ENGINE_CONNECTOR_ADDR", connectorAddr)
 	t.Setenv("ENGINE_CONNECTOR_TIMEOUT", callTimeout.String())
 	t.Setenv("ENGINE_WORKFLOW_ADDR", workflowAddr)
+	t.Setenv("ENGINE_METRICS_ADDR", "127.0.0.1:0")
 	for name, value := range env {
 		t.Setenv(name, value)
 	}
