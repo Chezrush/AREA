@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { answerAuth, noContent, problem } from '@/test/fetchMock';
@@ -10,6 +10,8 @@ const loggedIn = () => Response.json(ada);
 const unavailable = () => new Response('Bad Gateway', { status: 502 });
 const heading = (name: string, timeout = 1000) =>
   screen.findByRole('heading', { level: 1, name }, { timeout });
+
+const accountButton = () => screen.findByRole('button', { name: 'Account' });
 
 /** Server that remembers who is logged in, as the real one does. */
 function answerWithSession(isLoggedIn: boolean) {
@@ -49,7 +51,7 @@ describe('routing', () => {
     const user = userEvent.setup();
     answerAuth({ me: loggedIn });
     renderAt('/does-not-exist');
-    await screen.findByText(ada.email);
+    await accountButton();
 
     await user.click(screen.getByRole('link', { name: 'Back to home' }));
 
@@ -70,7 +72,7 @@ describe('protected pages', () => {
     const workflows = await heading('My workflows');
     await waitFor(() => expect(workflows).toHaveFocus());
     expect(router.state.location.search).toBe('?tab=recent');
-    expect(await screen.findByText(ada.email)).toBeInTheDocument();
+    expect(await accountButton()).toBeInTheDocument();
   });
 
   it('does not take the user for a visitor when the server is down, and can retry', async () => {
@@ -95,7 +97,54 @@ describe('header', () => {
     const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }));
     expect(await nav.findByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
     expect(nav.getByRole('link', { name: 'Create an account' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Language/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument();
+  });
+
+  it('starts with a link that skips the header', async () => {
+    const user = userEvent.setup();
+    answerAuth({ me: visitor });
+    renderAt('/login');
+    await heading('Log in');
+
+    act(() => (document.activeElement as HTMLElement).blur());
+    await user.tab();
+
+    const skip = screen.getByRole('link', { name: 'Skip to content' });
+    expect(skip).toHaveFocus();
+    expect(skip).toHaveAttribute('href', `#${screen.getByRole('main').id}`);
+  });
+
+  it('marks the current section, and tells it apart from the current page', async () => {
+    answerAuth({ me: loggedIn });
+    renderAt('/workflows/new');
+
+    const section = await screen.findByRole('link', { name: 'My workflows' });
+    expect(section).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('link', { name: 'Services' })).not.toHaveAttribute('aria-current');
+
+    await userEvent.setup().click(section);
+    expect(section).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('opens the account panel with the keyboard, changes the language and gives focus back', async () => {
+    const user = userEvent.setup();
+    answerAuth({ me: loggedIn });
+    renderAt('/workflows');
+    const account = await accountButton();
+
+    account.focus();
+    await user.keyboard('{Enter}');
+    const panel = screen.getByRole('dialog', { name: 'Account' });
+    expect(within(panel).getByText(`Logged in as ${ada.email}`)).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: /Language/ }));
+    await user.click(screen.getByRole('option', { name: 'Français' }));
+    expect(within(panel).getByRole('button', { name: 'Se déconnecter' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(account).toHaveFocus();
   });
 
   it('logs out, and does not keep the page for the next user', async () => {
@@ -103,11 +152,12 @@ describe('header', () => {
     answerWithSession(true);
     const router = renderAt('/');
 
-    await user.click(await screen.findByRole('button', { name: 'Log out' }));
+    await user.click(await accountButton());
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
 
     const login = await heading('Log in');
     await waitFor(() => expect(login).toHaveFocus());
-    expect(screen.queryByText(ada.email)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument();
     await waitFor(() => expect(router.state.location.state).toBeNull());
   });
 
@@ -116,9 +166,11 @@ describe('header', () => {
     answerAuth({ me: loggedIn, logout: unavailable });
     renderAt('/');
 
-    await user.click(await screen.findByRole('button', { name: 'Log out' }));
+    await user.click(await accountButton());
+    await user.click(screen.getByRole('button', { name: 'Log out' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/not available right now/);
-    expect(screen.getByText(ada.email)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await accountButton()).toHaveFocus();
   });
 });
