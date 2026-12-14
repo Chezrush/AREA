@@ -11,6 +11,7 @@ import {
 } from '@/features/builder/draft';
 import { StepCard } from '@/features/builder/StepCard';
 import { StepForm } from '@/features/builder/StepForm';
+import type { ErrorOf } from '@/features/builder/saveErrors';
 import { reactionName } from '@/features/builder/stepName';
 import type { DraftEditor } from '@/features/builder/useDraftEditor';
 import styles from '@/features/builder/WorkflowSteps.module.css';
@@ -20,11 +21,19 @@ interface ReactionItemsProps {
   draft: Draft;
   list: ListName;
   editor: DraftEditor;
+  errorOf: ErrorOf;
   onChange: (draft: Draft) => void;
 }
 
 /** Items of a list of reactions, each followed by the button that adds one after it. */
-export function ReactionItems({ services, draft, list, editor, onChange }: ReactionItemsProps) {
+export function ReactionItems({
+  services,
+  draft,
+  list,
+  editor,
+  errorOf,
+  onChange,
+}: ReactionItemsProps) {
   const { t } = useTranslation();
   const reactions = reactionsOf(draft, list);
 
@@ -74,6 +83,7 @@ export function ReactionItems({ services, draft, list, editor, onChange }: React
             kind="reactions"
             services={services}
             step={reaction}
+            errorOf={errorOf}
             label={t('builder.reaction.label')}
             placeholder={t('builder.reaction.placeholder')}
             onChoose={(component) => onChange(chooseComponent(draft, id, component))}

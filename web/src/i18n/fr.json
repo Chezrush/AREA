@@ -45,6 +45,13 @@
     "intro": {
       "default": "Choisissez ce qui déclenche le workflow, puis ce qu'il fait, étape par étape."
     },
+    "name": { "label": "Nom du workflow" },
+    "save": {
+      "default": "Enregistrer",
+      "pending": "Enregistrement…",
+      "success": "Le workflow « {{name}} » est enregistré et activé.",
+      "noReaction": "Un workflow a besoin d'au moins une réaction. Ajoutez-en une."
+    },
     "trigger": {
       "default": "Déclencheur",
       "label": "Quand ceci arrive",
@@ -154,6 +161,17 @@
     },
     "catalogue": {
       "unsupported_version": "Cette page ne prend pas en charge la version du catalogue envoyée par le serveur. Rechargez-la. Si le problème persiste, AREA doit être mis à jour."
+    },
+    "workflow": {
+      "unknown_component": "Ce service ou cette action n'existe plus. Choisissez-en un autre.",
+      "invalid_param": "Cette valeur n'est pas valide pour ce champ. Corrigez-la.",
+      "invalid_reference": "Cette donnée n'existe pas, ou vient d'une étape qui ne s'exécute pas avant celle-ci. Choisissez ou écrivez-en une autre."
+    },
+    "template": {
+      "syntax": "Une donnée est mal écrite. Utilisez cette forme : {{example}}."
+    },
+    "idempotency": {
+      "in_progress": "Le premier enregistrement est encore en cours. Réessayez dans un instant."
     },
     "validation": {
       "required": "Remplissez ce champ.",

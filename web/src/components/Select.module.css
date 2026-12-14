@@ -33,6 +33,15 @@
   cursor: pointer;
 }
 
+.select[data-invalid] .trigger {
+  border: 2px solid var(--color-primary);
+}
+
+.error {
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+}
+
 .popover {
   min-width: var(--trigger-width);
   overflow: auto;

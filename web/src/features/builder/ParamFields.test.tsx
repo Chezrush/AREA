@@ -29,6 +29,7 @@ function Example() {
     <ParamFields
       schema={schema}
       values={params}
+      errorOf={(name) => (name === 'tone' || name === 'room' ? `Wrong ${name}` : undefined)}
       onChange={(name, value) => setParams({ ...params, [name]: value })}
     />
   );
@@ -73,7 +74,7 @@ describe('ParamFields', () => {
     const user = userEvent.setup();
     render(<Example />);
     const optional = screen.getByRole('button', { name: /level \(optional\)/ });
-    expect(screen.getByRole('button', { name: /tone/ })).toHaveAccessibleDescription('Required');
+    expect(screen.getByRole('button', { name: /tone/ })).toHaveAccessibleDescription(/Required/);
     expect(optional).not.toHaveAccessibleDescription();
 
     await user.click(optional);
@@ -83,6 +84,16 @@ describe('ParamFields', () => {
 
     expect(values).toEqual({ level: '' });
     expect(optional).toHaveTextContent('Choose a value');
+  });
+
+  it('shows the error of a field, and links it to this field only', () => {
+    render(<Example />);
+
+    const room = screen.getByRole('textbox', { name: 'Room' });
+    expect(room).toBeInvalid();
+    expect(room).toHaveAccessibleDescription(/Wrong room/);
+    expect(screen.getByRole('button', { name: /tone/ })).toHaveAccessibleDescription(/Wrong tone/);
+    expect(screen.getByRole('textbox', { name: 'message' })).not.toBeInvalid();
   });
 
   it('asks for a keyboard of numbers only when no minus sign is needed', () => {

@@ -1,11 +1,17 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerApi, problem } from '@/test/fetchMock';
 import { about, ada, lamp, weather } from '@/test/fixtures';
 import { renderAt } from '@/test/renderAt';
 
 const me = { '/v1/auth/me': () => Response.json(ada) };
+const routes = { ...me, '/about.json': about([weather, lamp]) };
+const created = () => Response.json({ id: 'w1', name: 'Rainy days' }, { status: 201 });
+const keysOf = (requests: Request[]) =>
+  requests
+    .filter(({ method }) => method === 'POST')
+    .map(({ headers }) => headers.get('Idempotency-Key'));
 const steps = () => screen.getAllByRole('heading', { level: 2 }).map((title) => title.textContent);
 const choices = () =>
   screen.getAllByRole('button', { name: /Do this/ }).map((button) => button.textContent);
@@ -25,7 +31,7 @@ async function choose(user: ReturnType<typeof userEvent.setup>, step: string, op
 
 describe('BuilderPage', () => {
   beforeEach(() => {
-    answerApi({ ...me, '/about.json': about([weather, lamp]) });
+    answerApi(routes);
   });
 
   it('starts with a trigger and one reaction, both to be chosen', async () => {
@@ -77,7 +83,7 @@ describe('BuilderPage', () => {
 
   it('asks for the parameters of a step, and keeps their values when it moves', async () => {
     const user = await openBuilder();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Colour' })).not.toBeInTheDocument();
 
     await choose(user, 'Reaction 1', 'Light the lamp');
     await user.type(screen.getByRole('textbox', { name: 'Colour' }), 'blue');
@@ -103,7 +109,7 @@ describe('BuilderPage', () => {
 
     await user.click(screen.getByRole('button', { name: /Comparison/ }));
     await user.click(screen.getByRole('option', { name: 'exists' }));
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Value to compare to' })).not.toBeInTheDocument();
   });
 
   it('fills the branches with the keyboard, and keeps their reactions without the condition', async () => {
@@ -123,6 +129,94 @@ describe('BuilderPage', () => {
     expect(screen.getByRole('heading', { name: 'Reaction 1' })).toHaveFocus();
     const kept = within(screen.getByRole('region', { name: 'Reaction 2' }));
     expect(kept.getByRole('button', { name: /Light the lamp/ })).toBeInTheDocument();
+  });
+
+  it('saves the workflow, says so and starts a new one', async () => {
+    const requests = answerApi({ ...routes, 'POST /v1/workflows': created });
+    const user = await openBuilder();
+    await user.type(screen.getByRole('textbox', { name: 'Workflow name' }), 'Rainy days');
+    await choose(user, 'Trigger', 'It starts to rain');
+    await choose(user, 'Reaction 1', 'Light the lamp');
+    await user.type(screen.getByRole('textbox', { name: 'Colour' }), 'blue');
+    await user.click(button('Save'));
+
+    expect(
+      await screen.findByText('The workflow "Rainy days" is saved and enabled.'),
+    ).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Workflow name' })).toHaveValue('');
+    expect(screen.getByText('Choose an action')).toBeInTheDocument();
+    expect(await requests.at(-1)?.json()).toEqual({
+      name: 'Rainy days',
+      graph: {
+        nodes: [
+          { id: 'trigger', kind: 'trigger', serviceId: 'weather', componentId: 'rain', params: {} },
+          {
+            id: '1',
+            kind: 'reaction',
+            serviceId: 'lamp',
+            componentId: 'light',
+            params: { colour: 'blue' },
+          },
+        ],
+        edges: [{ from: 'trigger', to: '1', branch: 'next' }],
+      },
+    });
+  });
+
+  it('puts each error of the server under its field, until its value changes', async () => {
+    answerApi({
+      ...routes,
+      'POST /v1/workflows': problem(422, 'request.validation_failed', [
+        { field: '/name', code: 'validation.required', message: '' },
+        { field: '/graph/nodes/0/serviceId', code: 'validation.required', message: '' },
+        { field: '/graph/nodes/0/componentId', code: 'validation.required', message: '' },
+        { field: '/graph/nodes/1/params/colour', code: 'template.syntax', message: '' },
+        { field: '/graph/nodes', code: 'validation.required', message: '' },
+      ]),
+    });
+    const user = await openBuilder();
+    await choose(user, 'Reaction 1', 'Light the lamp');
+    await user.type(screen.getByRole('textbox', { name: 'Colour' }), '{{{{ x');
+    await user.click(button('Save'));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/needs at least one reaction/);
+    const name = screen.getByRole('textbox', { name: 'Workflow name' });
+    expect(name).toHaveFocus();
+    expect(name).toHaveAccessibleDescription(/Fill in this field/);
+    expect(button('Choose an action When this happens')).toHaveAccessibleDescription(
+      /Fill in this field/,
+    );
+    const colour = screen.getByRole('textbox', { name: 'Colour' });
+    expect(colour).toHaveAccessibleDescription(/Use this form: \{\{ trigger\.title \}\}/);
+
+    await user.type(name, 'Rainy days');
+    expect(name).not.toBeInvalid();
+    expect(colour).toBeInvalid();
+  });
+
+  it('keeps the draft and the same key when the server cannot be reached', async () => {
+    const requests = answerApi({
+      ...routes,
+      'POST /v1/workflows': problem(503, 'server.unavailable'),
+    });
+    const user = await openBuilder();
+    const name = screen.getByRole('textbox', { name: 'Workflow name' });
+    await user.type(name, 'Rainy days');
+
+    await user.click(button('Save'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/not available right now/);
+    await user.click(button('Save'));
+    await vi.waitFor(() => expect(keysOf(requests)).toHaveLength(2));
+    await screen.findByRole('alert');
+    expect(name).toHaveValue('Rainy days');
+    await user.type(name, '!');
+    await user.click(button('Save'));
+    await vi.waitFor(() => expect(keysOf(requests)).toHaveLength(3));
+
+    const [first, again, changed] = keysOf(requests);
+    expect(first).toBeTruthy();
+    expect(again).toBe(first);
+    expect(changed).not.toBe(first);
   });
 
   it('accepts five reactions', async () => {

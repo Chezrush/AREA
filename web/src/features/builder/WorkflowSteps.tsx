@@ -7,17 +7,19 @@ import { chooseComponent, type Draft, setParam } from '@/features/builder/draft'
 import { ReactionItems } from '@/features/builder/ReactionItems';
 import { StepCard } from '@/features/builder/StepCard';
 import { StepForm } from '@/features/builder/StepForm';
+import type { ErrorOf } from '@/features/builder/saveErrors';
 import { useDraftEditor } from '@/features/builder/useDraftEditor';
 import styles from '@/features/builder/WorkflowSteps.module.css';
 
 interface WorkflowStepsProps {
   services: Schema<'Service'>[];
   draft: Draft;
+  errorOf: ErrorOf;
   onChange: (draft: Draft) => void;
 }
 
 /** Steps of a workflow, from the trigger to the last reaction, drawn as a flow. */
-export function WorkflowSteps({ services, draft, onChange }: WorkflowStepsProps) {
+export function WorkflowSteps({ services, draft, errorOf, onChange }: WorkflowStepsProps) {
   const { t } = useTranslation();
   const editor = useDraftEditor(draft, onChange);
   const { trigger, reactions, condition } = draft;
@@ -31,6 +33,7 @@ export function WorkflowSteps({ services, draft, onChange }: WorkflowStepsProps)
               kind="actions"
               services={services}
               step={trigger}
+              errorOf={errorOf}
               label={t('builder.trigger.label')}
               placeholder={t('builder.trigger.placeholder')}
               onChoose={(component) => onChange(chooseComponent(draft, 'trigger', component))}
@@ -48,6 +51,7 @@ export function WorkflowSteps({ services, draft, onChange }: WorkflowStepsProps)
           draft={draft}
           list="main"
           editor={editor}
+          errorOf={errorOf}
           onChange={onChange}
         />
         {condition && (
@@ -56,6 +60,7 @@ export function WorkflowSteps({ services, draft, onChange }: WorkflowStepsProps)
             draft={draft}
             condition={condition}
             editor={editor}
+            errorOf={errorOf}
             onChange={onChange}
           />
         )}
