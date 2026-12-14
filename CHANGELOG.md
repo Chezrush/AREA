@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Documentation
+
+- MVP demo script (#107) in `doc/demo/mvp-demo.md`, and the state of the MVP on 14 December in the plan update. The README no longer says that no provider is registered.
+
 ### Corrigé
 
 - Mobile client, review of #131 (#56): TypeScript 7 as the code contract requires, excluded from Expo's version check; status bar icons stay dark on a phone in dark mode (`expo-system-ui`, explicit `dark` style); the app follows a change of the device language when it comes back to the foreground; free orientation (WCAG 1.3.4); app named AREA, version 0.1.0; `react-dom` pinned to Expo's React version; Expo 58.1.3 and Expo Router 58.1.0; web leftovers of the template removed.
