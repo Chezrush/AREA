@@ -13,3 +13,27 @@ func TestEveryRegisteredManifestIsValid(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A component without handler would be shown to users and fail at run time.
+func TestEveryDeclaredComponentHasAHandler(t *testing.T) {
+	for _, module := range providers.All() {
+		built, err := catalog.Build([]catalog.Module{module})
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := built.GetProviders()[0]
+		for _, a := range p.GetActions() {
+			if module.Actions[a.GetId()] == nil {
+				t.Errorf("%s: action %q has no handler", p.GetId(), a.GetId())
+			}
+		}
+		for _, r := range p.GetReactions() {
+			if module.Reactions[r.GetId()] == nil {
+				t.Errorf("%s: reaction %q has no handler", p.GetId(), r.GetId())
+			}
+		}
+		if len(module.Actions) != len(p.GetActions()) || len(module.Reactions) != len(p.GetReactions()) {
+			t.Errorf("%s: a handler has no declaration in the manifest", p.GetId())
+		}
+	}
+}

@@ -3,9 +3,14 @@
 // (HOWTOCONTRIBUTE.md).
 package providers
 
-import "github.com/Chezrush/AREA/server/internal/connector/catalog"
+import (
+	"github.com/Chezrush/AREA/server/internal/connector/catalog"
+	"github.com/Chezrush/AREA/server/internal/connector/providers/spotify"
+)
 
 // All lists every provider of the product: adding one adds one line here.
 func All() []catalog.Module {
-	return []catalog.Module{}
+	return []catalog.Module{
+		{Manifest: spotify.Manifest, Account: spotify.Account, Actions: map[string]catalog.Poll{"saved_track": spotify.SavedTracks, "playing_track": spotify.PlayingTrack}, Reactions: map[string]catalog.Execute{"add_to_playlist": spotify.AddToPlaylist}},
+	}
 }
