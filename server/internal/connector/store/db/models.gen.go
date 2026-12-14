@@ -27,6 +27,7 @@ type ConnectionToken struct {
 	RefreshToken []byte
 	ExpiresAt    pgtype.Timestamptz
 	UpdatedAt    pgtype.Timestamptz
+	Secret       []byte
 }
 
 type OauthState struct {

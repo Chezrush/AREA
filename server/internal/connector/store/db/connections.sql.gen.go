@@ -13,7 +13,7 @@ import (
 
 const getTokens = `-- name: GetTokens :one
 SELECT connections.id, connections.status, connections.account_id, connection_tokens.key_id, connection_tokens.access_token,
-    connection_tokens.refresh_token, connection_tokens.expires_at
+    connection_tokens.refresh_token, connection_tokens.expires_at, connection_tokens.secret
 FROM connections
 JOIN connection_tokens ON connection_tokens.connection_id = connections.id
 WHERE connections.user_id = $1 AND connections.provider_id = $2
@@ -32,6 +32,7 @@ type GetTokensRow struct {
 	AccessToken  []byte
 	RefreshToken []byte
 	ExpiresAt    pgtype.Timestamptz
+	Secret       []byte
 }
 
 // Scoped by user: a connection is never read for someone else.
@@ -46,6 +47,7 @@ func (q *Queries) GetTokens(ctx context.Context, arg GetTokensParams) (GetTokens
 		&i.AccessToken,
 		&i.RefreshToken,
 		&i.ExpiresAt,
+		&i.Secret,
 	)
 	return i, err
 }
@@ -97,7 +99,7 @@ func (q *Queries) ListConnections(ctx context.Context, arg ListConnectionsParams
 
 const lockTokens = `-- name: LockTokens :one
 SELECT connections.id, connections.status, connections.account_id, connection_tokens.key_id, connection_tokens.access_token,
-    connection_tokens.refresh_token, connection_tokens.expires_at
+    connection_tokens.refresh_token, connection_tokens.expires_at, connection_tokens.secret
 FROM connections
 JOIN connection_tokens ON connection_tokens.connection_id = connections.id
 WHERE connections.user_id = $1 AND connections.provider_id = $2
@@ -117,6 +119,7 @@ type LockTokensRow struct {
 	AccessToken  []byte
 	RefreshToken []byte
 	ExpiresAt    pgtype.Timestamptz
+	Secret       []byte
 }
 
 // Holds the connection until the end of the transaction, so that two refreshes never run at once:
@@ -132,6 +135,7 @@ func (q *Queries) LockTokens(ctx context.Context, arg LockTokensParams) (LockTok
 		&i.AccessToken,
 		&i.RefreshToken,
 		&i.ExpiresAt,
+		&i.Secret,
 	)
 	return i, err
 }
@@ -183,14 +187,14 @@ func (q *Queries) SaveRefreshedTokens(ctx context.Context, arg SaveRefreshedToke
 }
 
 const saveTokens = `-- name: SaveTokens :exec
-INSERT INTO connection_tokens (connection_id, key_id, access_token, refresh_token, expires_at, updated_at)
+INSERT INTO connection_tokens (connection_id, key_id, access_token, refresh_token, secret, expires_at, updated_at)
 VALUES (
     $1, $2, $3, $4,
-    $5, $6
+    $5, $6, $7
 )
 ON CONFLICT (connection_id) DO UPDATE
 SET key_id = excluded.key_id, access_token = excluded.access_token, refresh_token = excluded.refresh_token,
-    expires_at = excluded.expires_at, updated_at = excluded.updated_at
+    secret = excluded.secret, expires_at = excluded.expires_at, updated_at = excluded.updated_at
 `
 
 type SaveTokensParams struct {
@@ -198,6 +202,7 @@ type SaveTokensParams struct {
 	KeyID        string
 	AccessToken  []byte
 	RefreshToken []byte
+	Secret       []byte
 	ExpiresAt    pgtype.Timestamptz
 	Now          pgtype.Timestamptz
 }
@@ -210,6 +215,7 @@ func (q *Queries) SaveTokens(ctx context.Context, arg SaveTokensParams) error {
 		arg.KeyID,
 		arg.AccessToken,
 		arg.RefreshToken,
+		arg.Secret,
 		arg.ExpiresAt,
 		arg.Now,
 	)

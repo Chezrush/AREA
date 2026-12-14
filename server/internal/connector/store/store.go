@@ -96,6 +96,7 @@ func (s *Store) SaveConnection(ctx context.Context, connection app.Connection, n
 			KeyID:        tokens.KeyID,
 			AccessToken:  tokens.Access,
 			RefreshToken: tokens.Refresh,
+			Secret:       tokens.Secret,
 			ExpiresAt:    optionalTimestamp(tokens.ExpiresAt),
 			Now:          timestamp(now),
 		})
@@ -211,7 +212,8 @@ func stored(row db.LockTokensRow) app.Stored {
 	s := app.Stored{
 		ConnectionID: row.ID.Bytes,
 		Status:       app.Status(row.Status),
-		Tokens:       app.Tokens{KeyID: row.KeyID, Access: row.AccessToken, Refresh: row.RefreshToken},
+		AccountID:    row.AccountID.String,
+		Tokens:       app.Tokens{KeyID: row.KeyID, Access: row.AccessToken, Refresh: row.RefreshToken, Secret: row.Secret},
 	}
 	if row.ExpiresAt.Valid {
 		s.Tokens.ExpiresAt = row.ExpiresAt.Time.UTC()
