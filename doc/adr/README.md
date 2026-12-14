@@ -15,6 +15,7 @@ Format : `NNNN-titre-court.md`, numérotation croissante.
 | [0004](0004-persistance-postgresql.md) | Persistance : PostgreSQL, jetons tiers chiffrés côté application | Proposé | 2026-12-01 | — |
 | [0005](0005-client-web.md) | Client web : React + Vite (SPA) | Accepté | 2026-12-08 | — |
 | [0006](0006-hooks-detection-deduplication.md) | Hooks : détection, planification et déduplication | Proposé | 2026-12-01 | — |
+| [0008](0008-image-publication-and-deployment.md) | Image publication and deployment | Proposé | 2026-12-14 | — |
 | [0010](0010-work-queue-river.md) | Work queue: River | Accepté | 2026-12-10 | — |
 | [0011](0011-architecture-microservices-grpc.md) | Architecture du serveur : gateway HTTP et microservices gRPC | Partiellement remplacé | 2026-12-05 | [0010](0010-work-queue-river.md) (file de tâches) |
 | [0012](0012-api-http-openapi-scalar.md) | API HTTP : net/http, OpenAPI écrit d'abord, documentation Scalar | Proposé | 2026-12-05 | — |
@@ -27,7 +28,6 @@ Format : `NNNN-titre-court.md`, numérotation croissante.
 Numéros réservés par le découpage en tâches (`doc/plan/taches.md`) :
 
 - **0007** Stockage des jetons tiers et rotation de clé.
-- **0008** CI/CD et déploiement automatique.
 - **0009** Stockage unique des exécutions (partagé par SYS-OBS, AI-REVIEW et ENG-RETRY).
 - **Méthode de gestion de projet** et outils.
-- **CI/CD** sur `Chezrush/AREA` et resynchronisation du miroir Epitech.
+- Resynchronisation du miroir Epitech.

@@ -48,6 +48,7 @@ check "detection script" true true '["web","mobile"]' true .github/scripts/chang
 check "issue template" false false '[]' false .github/ISSUE_TEMPLATE/bug.yml
 check "several areas" true true '["mobile"]' false mobile/app.json server/go.mod
 check "ignore rules" true true '["web","mobile"]' true .gitignore
+check "accepted image findings" true true '["web","mobile"]' true .trivyignore
 # git would quote this path without -z, and no rule would match it.
 check "quote in a file name" true true '[]' false 'server/a"b.go'
 

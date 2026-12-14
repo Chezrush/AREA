@@ -17,6 +17,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Ajouté
 
+- Image publication (#94): `images.yml` builds the six service images once per commit of `main`, scans them with Trivy (fails on `HIGH` or `CRITICAL`, on pull requests too) and pushes them to GHCR tagged with the commit SHA; a `vX.Y.Z` tag adds its name to the image already built. Decision in ADR 0008.
 - Step retries (#98): a step that fails with a transient error is retried by the engine, with no broker. The failed attempt is stored in `run_steps` with its number and cause, the run is `retrying`, and the next attempt is a new job scheduled after a growing delay, longer if the provider asked for it; every attempt sends the same key `run_id:node_id`. After the last attempt the step and the run are `failed` with the cause. New variables `ENGINE_STEP_MAX_ATTEMPTS`, `ENGINE_STEP_RETRY_DELAY`, `ENGINE_STEP_RETRY_FACTOR` and `ENGINE_STEP_RETRY_MAX_DELAY`.
 - Installable Android APK (#62): `make apk` builds a release APK in Docker (`mobile/Dockerfile`: Android SDK, `expo prebuild`, Gradle; arm64-v8a and x86_64; no Expo account) through the `mobile-builder` Compose service, on demand (`apk` profile), and copies it to the `apk` volume; the web container serves it on `/download/area.apk`. The APK is signed with the debug key Expo generates: installable on any device, not publishable on a store.
 - Workflow builder on the web, first part (#74): the page `/workflows/new` chooses a trigger, then adds, moves and removes reactions, with no maximum, among the actions and reactions of the catalogue. The steps are a list drawn as a flow (cards joined by lines, a "+" on each line). Everything works with the keyboard: each change is announced to screen readers and focus stays on the step concerned. A step keeps its id when it moves, and the id of a removed step is never reused. The parameters, the condition and the saving come next; the page is not in the navigation yet. New shared component `Select`, which `LanguageSelect` now uses.
@@ -128,5 +129,6 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Sécurité
 
+- Web image (#94): 33 `HIGH` or `CRITICAL` findings in the nginx base image, all with a published fix. The image now takes nginx 1.30.9 from the signed nginx.org repository, upgrades its packages and drops four unused nginx modules.
 - Upgrade `golang.org/x/net` to v0.64.0 to fix GO-2026-7051 (excessive CPU consumption in IDNA processing).
 - `db-init` no longer passes the role passwords as `psql` arguments, where any user of the host could read them in the process list: they go through the environment and `\getenv` (#128).

@@ -24,6 +24,8 @@ else
       .github/workflows/* | .github/scripts/* | .mise.toml) everything=true ;;
       # The generated-code checks and Biome read it.
       .gitignore) everything=true ;;
+      # The image scans read it.
+      .trivyignore) everything=true ;;
       # The clients are generated from the API contract.
       server/api/*) server=true images=true clients=true ;;
       server/*) server=true images=true ;;
