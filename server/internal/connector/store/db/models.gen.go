@@ -30,6 +30,18 @@ type ConnectionToken struct {
 	Secret       []byte
 }
 
+type Execution struct {
+	ID             pgtype.UUID
+	IdempotencyKey string
+	UserID         pgtype.UUID
+	RequestHash    []byte
+	Outputs        []byte
+	LeaseID        pgtype.UUID
+	LeaseUntil     pgtype.Timestamptz
+	ExpiresAt      pgtype.Timestamptz
+	CreatedAt      pgtype.Timestamptz
+}
+
 type OauthState struct {
 	ID           pgtype.UUID
 	StateHash    []byte

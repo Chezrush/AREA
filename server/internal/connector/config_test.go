@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Chezrush/AREA/server/internal/connector"
 )
@@ -40,6 +41,29 @@ func TestExampleKeyIsOnlyForDevelopment(t *testing.T) {
 	for _, environment := range []string{"staging", "production"} {
 		if _, err := (connector.Config{TokenKey: key, Environment: environment}).Envelope(); err == nil {
 			t.Fatalf("%s: the public key was accepted", environment)
+		}
+	}
+}
+
+func TestTheLimitsOfPollsAndReactions(t *testing.T) {
+	valid := connector.Config{
+		OAuthRedirectURL: "http://localhost:8080/api/v1/oauth/callback", OAuthStateTTL: time.Minute,
+		ProviderTimeout: 8 * time.Second, ProviderMaxResponseBytes: 1, PollBatchEvents: 100, PollBatchBytes: 1 << 20,
+		ExecutionLease: time.Minute, ExecutionRetention: time.Hour,
+	}
+	if err := valid.Validate(); err != nil {
+		t.Fatalf("Validate(): %v", err)
+	}
+	for variable, change := range map[string]func(*connector.Config){
+		"CONNECTOR_POLL_BATCH_EVENTS":   func(c *connector.Config) { c.PollBatchEvents = 1001 },
+		"CONNECTOR_POLL_BATCH_BYTES":    func(c *connector.Config) { c.PollBatchBytes = 4 << 20 },
+		"CONNECTOR_EXECUTION_LEASE":     func(c *connector.Config) { c.ExecutionLease = 31 * time.Second },
+		"CONNECTOR_EXECUTION_RETENTION": func(c *connector.Config) { c.ExecutionRetention = time.Minute },
+	} {
+		config := valid
+		change(&config)
+		if err := config.Validate(); err == nil || !strings.HasPrefix(err.Error(), variable) {
+			t.Errorf("Validate() = %v, want an error about %s", err, variable)
 		}
 	}
 }

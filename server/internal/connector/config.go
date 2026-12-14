@@ -28,7 +28,21 @@ type Config struct {
 	// ProviderTimeout bounds one call to a provider.
 	ProviderTimeout          time.Duration `env:"PROVIDER_TIMEOUT"            envDefault:"8s"`
 	ProviderMaxResponseBytes int64         `env:"PROVIDER_MAX_RESPONSE_BYTES" envDefault:"5242880"`
+	// PollBatchEvents and PollBatchBytes cap the events of one poll.
+	PollBatchEvents int `env:"POLL_BATCH_EVENTS" envDefault:"100"`
+	PollBatchBytes  int `env:"POLL_BATCH_BYTES"  envDefault:"1048576"`
+	// ExecutionLease is how long a running reaction holds its idempotency key.
+	ExecutionLease time.Duration `env:"EXECUTION_LEASE" envDefault:"1m"`
+	// ExecutionRetention is how long the outputs of a reaction are kept.
+	ExecutionRetention time.Duration `env:"EXECUTION_RETENTION" envDefault:"72h"`
 }
+
+// maxBatchBytes stays below the message limit of gRPC, 4 MiB, with room for
+// what surrounds the events, which maxBatchEvents bounds.
+const (
+	maxBatchBytes  = 3 << 20
+	maxBatchEvents = 1000
+)
 
 // Validate refuses a configuration that the authorization flow cannot work with.
 func (c Config) Validate() error {
@@ -47,6 +61,20 @@ func (c Config) Validate() error {
 	}
 	if c.ProviderMaxResponseBytes <= 0 {
 		errs = append(errs, errors.New("CONNECTOR_PROVIDER_MAX_RESPONSE_BYTES must be positive"))
+	}
+	if c.PollBatchEvents <= 0 || c.PollBatchEvents > maxBatchEvents {
+		errs = append(errs, fmt.Errorf("CONNECTOR_POLL_BATCH_EVENTS must be between 1 and %d", maxBatchEvents))
+	}
+	if c.PollBatchBytes <= 0 || c.PollBatchBytes > maxBatchBytes {
+		errs = append(errs, fmt.Errorf("CONNECTOR_POLL_BATCH_BYTES must be between 1 and %d", maxBatchBytes))
+	}
+	// Half of the lease bounds a reaction, which may refresh a token and then
+	// call the provider.
+	if c.ExecutionLease < 4*c.ProviderTimeout {
+		errs = append(errs, errors.New("CONNECTOR_EXECUTION_LEASE must be at least four times CONNECTOR_PROVIDER_TIMEOUT"))
+	}
+	if c.ExecutionRetention <= c.ExecutionLease {
+		errs = append(errs, errors.New("CONNECTOR_EXECUTION_RETENTION must be longer than CONNECTOR_EXECUTION_LEASE"))
 	}
 	return errors.Join(errs...)
 }
