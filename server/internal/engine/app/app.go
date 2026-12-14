@@ -41,6 +41,10 @@ type Config struct {
 	PollConflictRetries int           `env:"POLL_CONFLICT_RETRIES" envDefault:"3"`
 	WorkflowAddr        string        `env:"WORKFLOW_ADDR"        envDefault:"workflow:50051"`
 	WorkflowTimeout     time.Duration `env:"WORKFLOW_TIMEOUT"     envDefault:"5s"`
+	StepMaxAttempts     int           `env:"STEP_MAX_ATTEMPTS"    envDefault:"3"`
+	StepRetryDelay      time.Duration `env:"STEP_RETRY_DELAY"     envDefault:"30s"`
+	StepRetryFactor     float64       `env:"STEP_RETRY_FACTOR"    envDefault:"2"`
+	StepRetryMaxDelay   time.Duration `env:"STEP_RETRY_MAX_DELAY" envDefault:"10m"`
 }
 
 // Validate refuses a configuration the engine cannot run with.
@@ -56,6 +60,15 @@ func (c Config) Validate() error {
 	}
 	if c.ConnectorTimeout <= 0 {
 		return errors.New("engine: CONNECTOR_TIMEOUT must be positive")
+	}
+	if c.StepMaxAttempts < 1 || c.StepMaxAttempts > 20 {
+		return errors.New("engine: STEP_MAX_ATTEMPTS must be between 1 and 20")
+	}
+	if c.StepRetryDelay <= 0 || c.StepRetryMaxDelay < c.StepRetryDelay {
+		return errors.New("engine: STEP_RETRY_DELAY must be positive and at most STEP_RETRY_MAX_DELAY")
+	}
+	if c.StepRetryFactor < 1 || c.StepRetryFactor > 10 {
+		return errors.New("engine: STEP_RETRY_FACTOR must be between 1 and 10")
 	}
 	if c.WorkflowTimeout <= 0 {
 		return errors.New("engine: WORKFLOW_TIMEOUT must be positive")
@@ -166,7 +179,12 @@ func setupWorker(ctx context.Context, rt service.Runtime, cfg Config) (service.P
 
 	ws := riverq.NewWorkers()
 	riverq.AddWorker(ws, poll.New(pool, connector, ingest.New(pool, enqueuer), clock.System{}, rt.Logger, cfg.PollConflictRetries))
-	riverq.AddWorker(ws, step.New(pool, enqueuer, connector, workflows, clock.System{}, rt.Logger))
+	riverq.AddWorker(ws, step.New(pool, enqueuer, connector, workflows, step.Retry{
+		MaxAttempts: cfg.StepMaxAttempts,
+		Delay:       cfg.StepRetryDelay,
+		Factor:      cfg.StepRetryFactor,
+		MaxDelay:    cfg.StepRetryMaxDelay,
+	}, clock.System{}, rt.Logger))
 	q, err := riverq.New(pool, qcfg, ws)
 	if err != nil {
 		closeAll()

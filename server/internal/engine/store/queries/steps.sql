@@ -3,8 +3,8 @@ SELECT status, user_id, workflow_version_id, trigger_outputs
 FROM runs
 WHERE id = $1;
 
--- name: GetStepStatus :one
-SELECT status
+-- name: GetStep :one
+SELECT status, attempt
 FROM run_steps
 WHERE run_id = $1 AND node_id = $2;
 
@@ -41,3 +41,8 @@ SET status      = @status,
     started_at  = COALESCE(started_at, @now),
     finished_at = @now
 WHERE id = @id AND status NOT IN ('succeeded', 'failed', 'rejected', 'expired');
+
+-- name: MarkRunRetrying :exec
+UPDATE runs
+SET status = 'retrying', started_at = COALESCE(started_at, @now)
+WHERE id = @id AND status IN ('queued', 'running');

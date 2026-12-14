@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"time"
 	"uuid"
 
@@ -42,19 +43,36 @@ type TxBeginner interface {
 	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
+// Retry is the policy for transient failures: how many attempts a step gets
+// and how long it waits between two of them.
+type Retry struct {
+	MaxAttempts int           // at least 1
+	Delay       time.Duration // before the second attempt
+	Factor      float64       // growth of each next delay, at least 1
+	MaxDelay    time.Duration // cap on a computed delay
+}
+
+// delay is the wait after attempt n failed. A provider that asks for a longer
+// wait (rate limit) gets it.
+func (r Retry) delay(n int, asked time.Duration) time.Duration {
+	d := min(float64(r.Delay)*math.Pow(r.Factor, float64(n-1)), float64(r.MaxDelay))
+	return max(time.Duration(d), asked)
+}
+
 // Worker handles engine.step jobs.
 type Worker struct {
 	db        TxBeginner
 	q         queue.Enqueuer
 	connector remote.Connector
 	workflows remote.Workflows
+	retry     Retry
 	clock     Clock
 	logger    *slog.Logger
 }
 
-// New returns the step worker. q only enqueues the next steps.
-func New(database TxBeginner, q queue.Enqueuer, c remote.Connector, w remote.Workflows, clk Clock, logger *slog.Logger) *Worker {
-	return &Worker{db: database, q: q, connector: c, workflows: w, clock: clk, logger: logger}
+// New returns the step worker. q only enqueues the next steps and retries.
+func New(database TxBeginner, q queue.Enqueuer, c remote.Connector, w remote.Workflows, retry Retry, clk Clock, logger *slog.Logger) *Worker {
+	return &Worker{db: database, q: q, connector: c, workflows: w, retry: retry, clock: clk, logger: logger}
 }
 
 // result is what one node produced, or why it failed for good.
@@ -66,13 +84,14 @@ type result struct {
 	branch remote.Branch
 }
 
-// Work executes one step. A finished step or run makes it a no-op, so a job
-// delivered twice changes nothing.
+// Work executes one attempt of a step. A finished step or run, or an attempt
+// already recorded, makes it a no-op, so a job delivered twice changes nothing.
 func (w *Worker) Work(ctx context.Context, job *queue.Job[jobs.StepArgs]) error {
 	runID, err := uuid.Parse(job.Args.RunID)
 	if err != nil {
 		return queue.Cancel(fmt.Errorf("step: run id: %w", err))
 	}
+	nodeID, attempt := job.Args.NodeID, max(job.Args.Attempt, 1)
 	q := db.New(w.db)
 	run, err := q.GetRunForStep(ctx, pgUUID(runID))
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && finished(run.Status)) {
@@ -81,8 +100,8 @@ func (w *Worker) Work(ctx context.Context, job *queue.Job[jobs.StepArgs]) error 
 	if err != nil {
 		return fmt.Errorf("step: load run: %w", err)
 	}
-	status, err := q.GetStepStatus(ctx, db.GetStepStatusParams{RunID: pgUUID(runID), NodeID: job.Args.NodeID})
-	if err == nil && status != "running" && status != "retrying" {
+	st, err := q.GetStep(ctx, db.GetStepParams{RunID: pgUUID(runID), NodeID: nodeID})
+	if err == nil && (st.Status != "retrying" || int(st.Attempt) >= attempt) {
 		return nil
 	}
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -92,27 +111,50 @@ func (w *Worker) Work(ctx context.Context, job *queue.Job[jobs.StepArgs]) error 
 	started := w.clock.Now()
 	version, err := w.workflows.GetVersion(ctx, uuid.UUID(run.UserID.Bytes), uuid.UUID(run.WorkflowVersionID.Bytes))
 	if err != nil {
-		if retry := w.retry(ctx, job, err); retry != nil {
-			return retry
-		}
-		return w.save(ctx, runID, job, started, result{failCode: codeOf(err)}, remote.Version{})
+		return w.failed(ctx, runID, nodeID, attempt, started, result{}, remote.Version{}, err)
 	}
-
-	res, err := w.run(ctx, q, runID, run, version, job.Args.NodeID)
+	res, err := w.run(ctx, q, runID, run, version, nodeID)
 	var rerr *remoteError
 	if errors.As(err, &rerr) {
-		if retry := w.retry(ctx, job, rerr.err); retry != nil {
-			return retry
-		}
-		res = result{inputs: res.inputs, failCode: codeOf(rerr.err)}
-	} else if err != nil {
+		return w.failed(ctx, runID, nodeID, attempt, started, res, version, rerr.err)
+	}
+	if err != nil {
 		return err
 	}
 	if res.failCode != "" {
 		w.logger.WarnContext(ctx, "step failed", slog.String("run_id", runID.String()),
-			slog.String("node_id", job.Args.NodeID), slog.String("code", res.failCode))
+			slog.String("node_id", nodeID), slog.String("code", res.failCode))
 	}
-	return w.save(ctx, runID, job, started, res, version)
+	return w.save(ctx, runID, nodeID, attempt, started, res, version)
+}
+
+// failed handles an error of connector or workflow: on shutdown the job runs
+// again later; a transient error with attempts left schedules the next
+// attempt; anything else fails the step and the run with its code.
+func (w *Worker) failed(ctx context.Context, runID uuid.UUID, nodeID string, attempt int, started time.Time, res result, v remote.Version, err error) error {
+	if ctx.Err() != nil {
+		return fmt.Errorf("step: %w", err)
+	}
+	res = result{inputs: res.inputs, failCode: codeOf(err)}
+	transient, asked := remote.Transient(err)
+	if !transient || attempt >= w.retry.MaxAttempts {
+		w.logger.WarnContext(ctx, "step failed", slog.String("run_id", runID.String()), slog.String("node_id", nodeID),
+			slog.Int("attempt", attempt), slog.String("code", res.failCode))
+		return w.save(ctx, runID, nodeID, attempt, started, res, v)
+	}
+	wait := w.retry.delay(attempt, asked)
+	w.logger.InfoContext(ctx, "step will be retried", slog.String("run_id", runID.String()), slog.String("node_id", nodeID),
+		slog.Int("attempt", attempt), slog.String("code", res.failCode), slog.Duration("in", wait))
+	return w.inTx(ctx, func(tx pgx.Tx, q *db.Queries, now pgtype.Timestamptz) error {
+		if err := w.saveStep(ctx, q, runID, nodeID, attempt, "retrying", started, now, res); err != nil {
+			return err
+		}
+		if err := q.MarkRunRetrying(ctx, db.MarkRunRetryingParams{Now: now, ID: pgUUID(runID)}); err != nil {
+			return fmt.Errorf("step: mark run retrying: %w", err)
+		}
+		next := jobs.StepArgs{RunID: runID.String(), NodeID: nodeID, Attempt: attempt + 1}
+		return w.q.EnqueueTx(ctx, tx, next, queue.InsertOpts{Unique: true, ScheduledAt: now.Time.Add(wait)})
+	})
 }
 
 // remoteError is a connector error, to classify; any other error is retried.
@@ -202,22 +244,36 @@ func (w *Worker) scope(ctx context.Context, q *db.Queries, runID uuid.UUID, trig
 	return scope, nil
 }
 
-// retry returns the error that makes River try the job again, or nil when
-// the failure is final: a permanent error, or the last attempt.
-func (w *Worker) retry(ctx context.Context, job *queue.Job[jobs.StepArgs], err error) error {
-	if ctx.Err() != nil {
-		// Shutting down: the job runs again later, nothing failed.
-		return fmt.Errorf("step: %w", err)
-	}
-	if transient, _ := remote.Transient(err); transient && job.Attempt < job.MaxAttempts {
-		return fmt.Errorf("step: %w", err)
-	}
-	return nil
-}
-
 // save stores the step and moves the run on in one transaction: the next
 // step is queued only if this one is recorded.
-func (w *Worker) save(ctx context.Context, runID uuid.UUID, job *queue.Job[jobs.StepArgs], started time.Time, res result, v remote.Version) (err error) {
+func (w *Worker) save(ctx context.Context, runID uuid.UUID, nodeID string, attempt int, started time.Time, res result, v remote.Version) error {
+	status := "succeeded"
+	if res.failCode != "" {
+		status = "failed"
+	}
+	return w.inTx(ctx, func(tx pgx.Tx, q *db.Queries, now pgtype.Timestamptz) error {
+		if err := w.saveStep(ctx, q, runID, nodeID, attempt, status, started, now, res); err != nil {
+			return err
+		}
+		var err error
+		switch next, ok := nextNode(v, nodeID, res.branch); {
+		case res.failCode != "":
+			err = q.FinishRun(ctx, db.FinishRunParams{Status: "failed", ErrorCode: pgtype.Text{String: res.failCode, Valid: true}, Now: now, ID: pgUUID(runID)})
+		case ok:
+			if err = q.StartRun(ctx, db.StartRunParams{Now: now, ID: pgUUID(runID)}); err == nil {
+				err = w.q.EnqueueTx(ctx, tx, jobs.StepArgs{RunID: runID.String(), NodeID: next}, queue.InsertOpts{Unique: true})
+			}
+		default:
+			err = q.FinishRun(ctx, db.FinishRunParams{Status: "succeeded", Now: now, ID: pgUUID(runID)})
+		}
+		if err != nil {
+			return fmt.Errorf("step: move run on: %w", err)
+		}
+		return nil
+	})
+}
+
+func (w *Worker) saveStep(ctx context.Context, q *db.Queries, runID uuid.UUID, nodeID string, attempt int, status string, started time.Time, now pgtype.Timestamptz, res result) error {
 	inputs, err := json.Marshal(nonNil(res.inputs))
 	if err != nil {
 		return queue.Cancel(fmt.Errorf("step: inputs: %w", err))
@@ -226,28 +282,12 @@ func (w *Worker) save(ctx context.Context, runID uuid.UUID, job *queue.Job[jobs.
 	if err != nil {
 		return queue.Cancel(fmt.Errorf("step: outputs: %w", err))
 	}
-	now := pgtype.Timestamptz{Time: w.clock.Now(), Valid: true}
-	stepStatus := "succeeded"
-	if res.failCode != "" {
-		stepStatus = "failed"
-	}
-
-	tx, err := w.db.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("step: begin: %w", err)
-	}
-	defer func() {
-		if err != nil {
-			err = errors.Join(err, ignoreClosed(tx.Rollback(ctx)))
-		}
-	}()
-	q := db.New(tx)
 	err = q.SaveStep(ctx, db.SaveStepParams{
 		ID:         pgUUID(uuid.NewV7()),
 		RunID:      pgUUID(runID),
-		NodeID:     job.Args.NodeID,
-		Status:     stepStatus,
-		Attempt:    int32(max(job.Attempt, 1)), //nolint:gosec // bounded by MaxAttempts
+		NodeID:     nodeID,
+		Status:     status,
+		Attempt:    int32(attempt), //nolint:gosec // bounded by Retry.MaxAttempts
 		Inputs:     inputs,
 		Outputs:    outputs,
 		ErrorCode:  pgtype.Text{String: res.failCode, Valid: res.failCode != ""},
@@ -257,19 +297,22 @@ func (w *Worker) save(ctx context.Context, runID uuid.UUID, job *queue.Job[jobs.
 	if err != nil {
 		return fmt.Errorf("step: save step: %w", err)
 	}
+	return nil
+}
 
-	switch next, ok := nextNode(v, job.Args.NodeID, res.branch); {
-	case res.failCode != "":
-		err = q.FinishRun(ctx, db.FinishRunParams{Status: "failed", ErrorCode: pgtype.Text{String: res.failCode, Valid: true}, Now: now, ID: pgUUID(runID)})
-	case ok:
-		if err = q.StartRun(ctx, db.StartRunParams{Now: now, ID: pgUUID(runID)}); err == nil {
-			err = w.q.EnqueueTx(ctx, tx, jobs.StepArgs{RunID: runID.String(), NodeID: next}, queue.InsertOpts{Unique: true})
-		}
-	default:
-		err = q.FinishRun(ctx, db.FinishRunParams{Status: "succeeded", Now: now, ID: pgUUID(runID)})
-	}
+// inTx runs fn in one transaction and commits it.
+func (w *Worker) inTx(ctx context.Context, fn func(pgx.Tx, *db.Queries, pgtype.Timestamptz) error) (err error) {
+	tx, err := w.db.Begin(ctx)
 	if err != nil {
-		return fmt.Errorf("step: move run on: %w", err)
+		return fmt.Errorf("step: begin: %w", err)
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, ignoreClosed(tx.Rollback(ctx)))
+		}
+	}()
+	if err = fn(tx, db.New(tx), pgtype.Timestamptz{Time: w.clock.Now(), Valid: true}); err != nil {
+		return err
 	}
 	if err = tx.Commit(ctx); err != nil {
 		return fmt.Errorf("step: commit: %w", err)
