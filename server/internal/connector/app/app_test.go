@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -17,6 +18,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -28,6 +30,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/connector/app"
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/connector/store"
+	"github.com/Chezrush/AREA/server/internal/connector/store/aad"
 	"github.com/Chezrush/AREA/server/internal/connector/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
@@ -38,6 +41,7 @@ import (
 const (
 	redirectURL  = "http://localhost:8080/api/v1/oauth/callback"
 	clientSecret = "client-secret-value"
+	webhookURL   = "https://hooks.example/webhook-secret-value"
 )
 
 // fakeProvider is an authorization server: it gives numbered tokens and checks
@@ -58,6 +62,8 @@ type fakeProvider struct {
 	onRefresh func()
 	issued    int
 	refreshes []string
+	// webhook is the field of an authorization answer that holds the secret.
+	webhook any
 	// requests counts the calls to the token endpoint, and inBody how many sent
 	// the client secret in their body.
 	requests int
@@ -66,7 +72,7 @@ type fakeProvider struct {
 
 func newFakeProvider(t *testing.T) *fakeProvider {
 	t.Helper()
-	f := &fakeProvider{lifetime: 3600}
+	f := &fakeProvider{lifetime: 3600, webhook: webhookURL}
 	f.Server = httptest.NewTLSServer(http.HandlerFunc(f.token))
 	t.Cleanup(f.Close)
 	return f
@@ -122,6 +128,9 @@ func (f *fakeProvider) token(w http.ResponseWriter, r *http.Request) {
 	if r.PostForm.Get("grant_type") == "authorization_code" || !f.omitRefresh {
 		answer["refresh_token"] = "refresh-" + strconv.Itoa(f.issued)
 	}
+	if r.PostForm.Get("grant_type") == "authorization_code" {
+		answer["webhook"] = f.webhook
+	}
 	_ = json.NewEncoder(w).Encode(answer)
 }
 
@@ -168,6 +177,12 @@ type fixture struct {
 	pool        *pgxpool.Pool
 	logs        *bytes.Buffer
 	user        uuid.UUID
+	store       *store.Store
+	envelope    *crypto.Envelope
+	// account is the third-party account that the next authorization connects.
+	account string
+	// secretReads counts the calls to Module.Secret.
+	secretReads atomic.Int32
 }
 
 // newFixture registers the providers "fake" and "other" with a client
@@ -195,12 +210,18 @@ func newFixture(t *testing.T) *fixture {
 		pool:     pool,
 		logs:     &bytes.Buffer{},
 		user:     uuid.NewV7(),
+		envelope: envelope,
+		store:    store.New(pool, 5*time.Second),
+		account:  "42",
 	}
 	account := func(_ context.Context, _ *http.Client, accessToken string) (catalog.Account, error) {
-		return catalog.Account{ID: "42", Label: "octocat of " + accessToken}, nil
+		return catalog.Account{ID: f.account, Label: "octocat of " + accessToken}, nil
 	}
 	declared, err := catalog.OAuthProviders([]catalog.Module{
-		{Manifest: f.provider.manifest("fake"), Account: account},
+		{Manifest: f.provider.manifest("fake"), Account: account, Secret: func(extra func(string) any) (string, error) {
+			f.secretReads.Add(1)
+			return webhookSecret(extra)
+		}},
 		{Manifest: bytes.Replace(f.provider.manifest("other"), []byte("  pkce: true"), []byte("  pkce: true\n  client_auth: body"), 1)},
 		{Manifest: f.provider.manifest("unregistered")},
 	})
@@ -211,11 +232,19 @@ func newFixture(t *testing.T) *fixture {
 		"FAKE_CLIENT_ID": "id", "FAKE_CLIENT_SECRET": clientSecret,
 		"OTHER_CLIENT_ID": "id", "OTHER_CLIENT_SECRET": clientSecret,
 	}
-	f.connections = app.New(store.New(pool, 5*time.Second), envelope, f.provider.Client(), f.clock, declared,
+	f.connections = app.New(f.store, envelope, f.provider.Client(), f.clock, declared,
 		func(name string) string { return env[name] },
 		app.Settings{RedirectURL: redirectURL, StateTTL: 10 * time.Minute, RefreshMargin: time.Minute, ProviderTimeout: 10 * time.Second},
 		slog.New(slog.NewJSONHandler(&syncWriter{w: f.logs}, nil)))
 	return f
+}
+
+func webhookSecret(extra func(string) any) (string, error) {
+	url, ok := extra("webhook").(string)
+	if !ok {
+		return "", errors.New("no webhook in " + fmt.Sprint(extra("webhook")))
+	}
+	return url, nil
 }
 
 type syncWriter struct {
@@ -550,6 +579,41 @@ func TestTheDatabaseHoldsNoTokenInClear(t *testing.T) {
 		if strings.Contains(row, secret) {
 			t.Errorf("the database holds %q in clear", secret)
 		}
+	}
+}
+
+func TestTheSecretIsStoredSealed(t *testing.T) {
+	f := newFixture(t)
+	f.connect(t, "fake")
+	var sealed []byte
+	if err := f.pool.QueryRow(context.Background(), `SELECT secret FROM connection_tokens`).Scan(&sealed); err != nil {
+		t.Fatal(err)
+	}
+	if len(sealed) == 0 || strings.Contains(string(sealed), "webhook-secret-value") {
+		t.Errorf("stored secret: %q", sealed)
+	}
+	// It is bound to its connection and to its column.
+	connectionID := f.list(t)[0].ID
+	if opened, err := f.envelope.Open(sealed, aad.Secret(connectionID)); err != nil || string(opened) != webhookURL {
+		t.Errorf("Open() = %q, %v", opened, err)
+	}
+	if _, err := f.envelope.Open(sealed, aad.AccessToken(connectionID)); err == nil {
+		t.Error("the secret opens as an access token")
+	}
+	// A provider without Module.Secret keeps nothing.
+	f.connect(t, "other")
+	var kept int
+	if err := f.pool.QueryRow(context.Background(), `SELECT count(secret) FROM connection_tokens`).Scan(&kept); err != nil || kept != 1 {
+		t.Errorf("secrets = %d, %v", kept, err)
+	}
+
+	// An answer without the secret fails, without quoting it in the logs.
+	f.provider.set(func() { f.provider.webhook = map[string]string{"token": "leaked-value"} })
+	state := f.start(t, "fake").Get("state")
+	_, err := f.connections.Complete(context.Background(), f.user, state, "good-code", "")
+	wantCode(t, err, apperr.ConnectionExchangeFailed)
+	if logs := f.logs.String(); strings.Contains(logs, "leaked-value") || strings.Contains(logs, "webhook-secret-value") {
+		t.Errorf("logs: %s", logs)
 	}
 }
 

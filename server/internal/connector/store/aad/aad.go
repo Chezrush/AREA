@@ -15,6 +15,11 @@ func RefreshToken(connectionID uuid.UUID) []byte {
 	return data("connection_tokens.refresh_token", connectionID)
 }
 
+// Secret is the additional data of connection_tokens.secret.
+func Secret(connectionID uuid.UUID) []byte {
+	return data("connection_tokens.secret", connectionID)
+}
+
 // CodeVerifier is the additional data of oauth_states.code_verifier.
 func CodeVerifier(stateID uuid.UUID) []byte { return data("oauth_states.code_verifier", stateID) }
 

@@ -107,6 +107,14 @@ func (c *Connections) Complete(ctx context.Context, userID uuid.UUID, stateToken
 			return "", failed
 		}
 	}
+	var secret string
+	if p.secret != nil {
+		// The error is not logged: it may quote the secret.
+		if secret, err = p.secret(token.Extra); err != nil {
+			log.WarnContext(ctx, "reading the secret of the connection failed")
+			return "", failed
+		}
+	}
 	err = c.store.SaveConnection(ctx, Connection{
 		ID:           uuid.NewV7(),
 		UserID:       userID,
@@ -114,7 +122,13 @@ func (c *Connections) Complete(ctx context.Context, userID uuid.UUID, stateToken
 		AccountID:    account.ID,
 		AccountLabel: account.Label,
 		Scopes:       granted(token, p.config.Scopes),
-	}, c.clock.Now(), func(connectionID uuid.UUID) Tokens { return c.seal(connectionID, token) })
+	}, c.clock.Now(), func(connectionID uuid.UUID) Tokens {
+		tokens := c.seal(connectionID, token)
+		if secret != "" {
+			tokens.Secret = c.envelope.Seal([]byte(secret), aad.Secret(connectionID))
+		}
+		return tokens
+	})
 	if err != nil {
 		return "", err
 	}
