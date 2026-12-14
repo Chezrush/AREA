@@ -43,6 +43,13 @@
   "builder": {
     "title": { "default": "New workflow" },
     "intro": { "default": "Choose what starts the workflow, then what it does, step by step." },
+    "name": { "label": "Workflow name" },
+    "save": {
+      "default": "Save",
+      "pending": "Saving…",
+      "success": "The workflow \"{{name}}\" is saved and enabled.",
+      "noReaction": "A workflow needs at least one reaction. Add one."
+    },
     "trigger": {
       "default": "Trigger",
       "label": "When this happens",
@@ -147,6 +154,17 @@
     },
     "catalogue": {
       "unsupported_version": "This page does not support the version of the catalogue sent by the server. Reload it. If the problem stays, AREA must be updated."
+    },
+    "workflow": {
+      "unknown_component": "This service or this action does not exist any more. Choose another one.",
+      "invalid_param": "This value is not valid for this field. Correct it.",
+      "invalid_reference": "This data does not exist, or comes from a step that does not run before this one. Choose or write another one."
+    },
+    "template": {
+      "syntax": "A piece of data is not written correctly. Use this form: {{example}}."
+    },
+    "idempotency": {
+      "in_progress": "The first attempt to save is still running. Try again in a moment."
     },
     "validation": {
       "required": "Fill in this field.",

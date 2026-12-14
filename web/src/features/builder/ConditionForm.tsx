@@ -4,6 +4,7 @@ import { Select } from '@/components/Select';
 import { TextField } from '@/components/TextField';
 import { outputsOf } from '@/features/builder/catalogue';
 import { type Condition, type Draft, stepsBefore, updateCondition } from '@/features/builder/draft';
+import type { ErrorOf } from '@/features/builder/saveErrors';
 import { reactionName } from '@/features/builder/stepName';
 
 const OPERATORS = ['equals', 'contains', 'gt', 'lt', 'exists'] as const;
@@ -12,11 +13,18 @@ interface ConditionFormProps {
   services: Schema<'Service'>[];
   draft: Draft;
   condition: Condition;
+  errorOf: ErrorOf;
   onChange: (draft: Draft) => void;
 }
 
 /** What the condition tests: data of an earlier step, an operator and a value to compare to. */
-export function ConditionForm({ services, draft, condition, onChange }: ConditionFormProps) {
+export function ConditionForm({
+  services,
+  draft,
+  condition,
+  errorOf,
+  onChange,
+}: ConditionFormProps) {
   const { t } = useTranslation();
   const groups = stepsBefore(draft, condition.id)
     .map((step, index) => ({
@@ -36,6 +44,7 @@ export function ConditionForm({ services, draft, condition, onChange }: Conditio
       <Select
         isRequired
         label={t('builder.condition.value')}
+        error={errorOf(`${condition.id}/condition/value`)}
         placeholder={t(
           groups.length > 0 ? 'builder.condition.placeholder' : 'builder.condition.noValue',
         )}
@@ -46,6 +55,7 @@ export function ConditionForm({ services, draft, condition, onChange }: Conditio
       <Select
         isRequired
         label={t('builder.condition.operator')}
+        error={errorOf(`${condition.id}/condition/operator`)}
         options={OPERATORS.map((id) => ({ id, name: t(`builder.operator.${id}`) }))}
         value={condition.operator}
         onChange={(id) => {
@@ -57,6 +67,7 @@ export function ConditionForm({ services, draft, condition, onChange }: Conditio
         <TextField
           isRequired
           label={t('builder.condition.compareTo')}
+          error={errorOf(`${condition.id}/condition/compareTo`)}
           value={condition.compareTo}
           onChange={(compareTo) => onChange(updateCondition(draft, { compareTo }))}
         />

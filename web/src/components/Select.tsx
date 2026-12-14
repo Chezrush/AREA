@@ -1,6 +1,7 @@
 import {
   Select as AriaSelect,
   Button,
+  FieldError,
   Header,
   Label,
   ListBox,
@@ -33,6 +34,7 @@ export interface SelectGroup {
 interface SelectProps {
   label: string;
   value: string | null;
+  error?: string | undefined;
   onChange: (id: string) => void;
   options?: SelectOption[];
   groups?: SelectGroup[];
@@ -47,6 +49,7 @@ interface SelectProps {
 export function Select({
   label,
   value,
+  error,
   onChange,
   options = [],
   groups = [],
@@ -61,6 +64,8 @@ export function Select({
     <AriaSelect
       className={`${styles.select} ${isInline ? styles.inline : styles.stacked}`}
       value={value}
+      isInvalid={Boolean(error)}
+      validationBehavior="aria"
       onChange={(id) => {
         if (typeof id === 'string') onChange(id === NO_VALUE ? '' : id);
       }}
@@ -81,6 +86,10 @@ export function Select({
           {t('select.required.default')}
         </Text>
       )}
+      <FieldError className={styles.error}>
+        <span aria-hidden="true">⚠ </span>
+        {error}
+      </FieldError>
       <Popover className={styles.popover}>
         <ListBox className={styles.list}>
           {canBeEmpty && renderOption({ id: NO_VALUE, name: t('select.empty.default') })}

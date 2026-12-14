@@ -7,6 +7,7 @@ import styles from '@/features/builder/ConditionItem.module.css';
 import type { Condition, Draft } from '@/features/builder/draft';
 import { ReactionItems } from '@/features/builder/ReactionItems';
 import { StepCard } from '@/features/builder/StepCard';
+import type { ErrorOf } from '@/features/builder/saveErrors';
 import type { DraftEditor } from '@/features/builder/useDraftEditor';
 import steps from '@/features/builder/WorkflowSteps.module.css';
 
@@ -15,6 +16,7 @@ interface ConditionItemProps {
   draft: Draft;
   condition: Condition;
   editor: DraftEditor;
+  errorOf: ErrorOf;
   onChange: (draft: Draft) => void;
 }
 
@@ -24,6 +26,7 @@ export function ConditionItem({
   draft,
   condition,
   editor,
+  errorOf,
   onChange,
 }: ConditionItemProps) {
   const { t } = useTranslation();
@@ -43,6 +46,7 @@ export function ConditionItem({
           services={services}
           draft={draft}
           condition={condition}
+          errorOf={errorOf}
           onChange={onChange}
         />
       </StepCard>
@@ -65,6 +69,7 @@ export function ConditionItem({
                   draft={draft}
                   list={branch}
                   editor={editor}
+                  errorOf={errorOf}
                   onChange={onChange}
                 />
               </ol>

@@ -35,6 +35,7 @@ export interface Condition {
  * condition. There is a single place for a condition, so a second one cannot be written.
  */
 export interface Draft {
+  name: string;
   trigger: Step;
   reactions: Step[];
   condition: Condition | null;
@@ -44,6 +45,7 @@ export interface Draft {
 
 /** A new workflow: nothing is chosen yet, and one reaction is waiting. */
 export const EMPTY_DRAFT: Draft = {
+  name: '',
   trigger: emptyStep('trigger'),
   reactions: [emptyStep('1')],
   condition: null,
