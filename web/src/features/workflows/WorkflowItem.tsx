@@ -1,12 +1,13 @@
 import type { Schema } from '@area/api-client';
 import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 import { Alert } from '@/components/Alert';
 import { Switch } from '@/components/Switch';
+import { useComponentName } from '@/features/services/useComponentName';
 import { useToggleWorkflow } from '@/features/workflows/useWorkflows';
 import styles from '@/features/workflows/WorkflowItem.module.css';
 import { errorMessage } from '@/i18n/errorMessage';
-import { useLocalizedText } from '@/i18n/useLocalizedText';
 
 interface WorkflowItemProps {
   workflow: Schema<'Workflow'>;
@@ -18,8 +19,9 @@ interface WorkflowItemProps {
 export function WorkflowItem({ workflow, services, nameRef }: WorkflowItemProps) {
   const { t } = useTranslation();
   const toggle = useToggleWorkflow(workflow.id);
-  const trigger = useTriggerText(workflow, services);
-  const { name, enabled } = workflow;
+  const nameOf = useComponentName(services);
+  const { id, name, enabled, graph } = workflow;
+  const trigger = graph.nodes.find(({ kind }) => kind === 'trigger');
 
   return (
     <article className={styles.workflow}>
@@ -28,16 +30,27 @@ export function WorkflowItem({ workflow, services, nameRef }: WorkflowItemProps)
           <h2 ref={nameRef} tabIndex={-1} className={styles.name}>
             {name}
           </h2>
-          <p className={styles.trigger}>{trigger}</p>
+          <p className={styles.trigger}>
+            {nameOf('actions', trigger?.serviceId, trigger?.componentId)}
+          </p>
         </div>
-        <Switch
-          label={t('workflows.toggle.label', { name })}
-          isSelected={enabled}
-          isPending={toggle.isPending}
-          onChange={toggle.mutate}
-        >
-          {t(enabled ? 'workflows.state.enabled' : 'workflows.state.disabled')}
-        </Switch>
+        <div className={styles.controls}>
+          <Link
+            to={`/workflows/${id}/runs`}
+            className={styles.history}
+            aria-label={t('workflows.history.label', { name })}
+          >
+            {t('runs.title.default')}
+          </Link>
+          <Switch
+            label={t('workflows.toggle.label', { name })}
+            isSelected={enabled}
+            isPending={toggle.isPending}
+            onChange={toggle.mutate}
+          >
+            {t(enabled ? 'workflows.state.enabled' : 'workflows.state.disabled')}
+          </Switch>
+        </div>
       </div>
       {toggle.isError && (
         <Alert>
@@ -49,17 +62,4 @@ export function WorkflowItem({ workflow, services, nameRef }: WorkflowItemProps)
       )}
     </article>
   );
-}
-
-/** Service and action that start a workflow. Their ids stand for them outside the catalogue. */
-function useTriggerText({ graph }: Schema<'Workflow'>, services: Schema<'Service'>[]): string {
-  const localized = useLocalizedText();
-  const { serviceId = '', componentId = '' } =
-    graph.nodes.find(({ kind }) => kind === 'trigger') ?? {};
-  const service = services.find(({ id }) => id === serviceId);
-  const action = service?.actions.find(({ id }) => id === componentId);
-  return [
-    service ? localized(service.name) : serviceId,
-    action ? localized(action.description) : componentId,
-  ].join(' · ');
 }

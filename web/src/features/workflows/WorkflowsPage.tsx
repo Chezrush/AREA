@@ -1,10 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
 import { ButtonLink } from '@/components/ButtonLink';
 import { focusOnMount } from '@/components/focusOnMount';
 import { RetryAlert } from '@/components/RetryAlert';
+import { ShowMore } from '@/components/ShowMore';
 import { usePageTitle } from '@/components/usePageTitle';
 import { useCatalog } from '@/features/services/useCatalog';
 import { SavedMessage } from '@/features/workflows/SavedMessage';
@@ -18,16 +17,10 @@ export function WorkflowsPage() {
   const { t } = useTranslation();
   const list = useWorkflows();
   const catalog = useCatalog();
-  const [firstAdded, setFirstAdded] = useState<number>();
+  const [added, setAdded] = useState<string>();
   usePageTitle(t('workflows.title.default'));
 
   const workflows = list.data?.pages.flatMap(({ items }) => items);
-
-  function showMore(count: number) {
-    // The button goes away with the last page: focus moves to the first workflow added.
-    setFirstAdded(count);
-    list.fetchNextPage();
-  }
 
   return (
     <>
@@ -48,29 +41,17 @@ export function WorkflowsPage() {
       {workflows && workflows.length > 0 && !catalog.isPending && (
         <>
           <ul className={styles.workflows}>
-            {workflows.map((workflow, index) => (
+            {workflows.map((workflow) => (
               <li key={workflow.id}>
                 <WorkflowItem
                   workflow={workflow}
                   services={catalog.data ?? []}
-                  nameRef={index === firstAdded ? focusOnMount : undefined}
+                  nameRef={workflow.id === added ? focusOnMount : undefined}
                 />
               </li>
             ))}
           </ul>
-          {list.isFetchNextPageError && <Alert>{errorMessage(t, list.error.message)}</Alert>}
-          {list.hasNextPage && (
-            <p>
-              <Button
-                variant="secondary"
-                isPending={list.isFetchingNextPage}
-                pendingLabel={t('workflows.more.pending')}
-                onPress={() => showMore(workflows.length)}
-              >
-                {t('workflows.more.default')}
-              </Button>
-            </p>
-          )}
+          <ShowMore list={list} onAdded={setAdded} />
         </>
       )}
     </>

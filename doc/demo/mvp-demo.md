@@ -55,11 +55,8 @@ Wait 30 seconds: the first poll only records the issues that already exist. Then
 | `bug: the demo` | a Discord message with `@here`, then the comment on the issue |
 | `question` | a plain Discord message, no comment |
 
-The steps of the last runs, as recorded by `engine` (the API does not serve the history yet):
-
-```bash
-docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select node_id, status, finished_at from engine.run_steps order by created_at desc limit 8"'
-```
+On `/workflows`, open "History" next to the workflow. The page updates by itself: each issue adds a
+run, which opens on its steps and on the branch that the condition took.
 
 ## If nothing happens
 

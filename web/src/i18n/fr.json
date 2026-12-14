@@ -18,10 +18,34 @@
     "toggle": { "label": "Activer {{name}}" },
     "empty": { "default": "Vous n'avez pas encore de workflow. Créez le premier." },
     "loading": { "default": "Chargement de vos workflows…" },
-    "more": { "default": "Afficher plus", "pending": "Chargement…" },
+    "history": { "label": "Historique : {{name}}" },
     "toggleFailed": { "default": "{{name}} n'a pas pu être modifié. {{reason}}" },
     "saved": { "default": "Le workflow « {{name}} » est enregistré et activé." }
   },
+  "runs": {
+    "title": { "default": "Historique", "named": "Historique : {{name}}" },
+    "back": { "default": "Retour à mes workflows" },
+    "intro": {
+      "default": "L'exécution la plus récente est en premier. Cette page se met à jour toute seule."
+    },
+    "empty": {
+      "default": "Ce workflow ne s'est pas encore exécuté. Cette page se met à jour toute seule."
+    },
+    "loading": { "default": "Chargement de l'historique…" },
+    "status": {
+      "queued": "En attente de démarrage",
+      "running": "En cours",
+      "retrying": "Nouvel essai après une erreur",
+      "suspended": "En attente d'une validation",
+      "succeeded": "Réussi",
+      "failed": "Échoué",
+      "rejected": "Refusé par un validateur",
+      "expired": "Expiré sans validation"
+    },
+    "step": { "trigger": "Déclencheur", "condition": "Condition", "reaction": "Réaction" },
+    "attempts": { "default": "{{number}} tentatives" }
+  },
+  "list": { "more": { "default": "Afficher plus", "pending": "Chargement…" } },
   "services": {
     "title": { "default": "Services" },
     "intro": { "default": "Ce qu'AREA peut surveiller et faire pour vous, service par service." },
@@ -157,22 +181,32 @@
       "unauthenticated": "Votre session est terminée. Reconnectez-vous."
     },
     "connection": {
+      "not_found": "Ce service n'est pas connecté. Connectez-le depuis la page Services.",
+      "needs_reauth": "Le service n'accepte plus l'accès. Connectez-le de nouveau depuis la page Services.",
       "consent_refused": "Vous avez refusé l'accès : le service n'est pas connecté. Connectez-le de nouveau si vous changez d'avis.",
       "invalid_state": "Cette autorisation a expiré ou a déjà servi. Connectez de nouveau le service.",
       "exchange_failed": "Le service n'a pas donné l'accès. Essayez de le connecter de nouveau."
     },
     "provider": {
+      "rejected": "Le service a refusé la demande. Vérifiez les valeurs de cette étape et les droits de votre compte sur ce service.",
+      "rate_limited": "Le service a reçu trop de demandes. Patientez avant la prochaine exécution.",
       "unavailable": "Ce service est injoignable pour le moment. Réessayez plus tard."
+    },
+    "run": { "not_found": "Cette exécution ne peut plus être affichée." },
+    "engine": {
+      "unavailable": "AREA n'a pas pu exécuter cette étape. Réessayez plus tard."
     },
     "catalogue": {
       "unsupported_version": "Cette page ne prend pas en charge la version du catalogue envoyée par le serveur. Rechargez-la. Si le problème persiste, AREA doit être mis à jour."
     },
     "workflow": {
+      "not_found": "Ce workflow n'existe pas, ou n'existe plus.",
       "unknown_component": "Ce service ou cette action n'existe plus. Choisissez-en un autre.",
       "invalid_param": "Cette valeur n'est pas valide pour ce champ. Corrigez-la.",
       "invalid_reference": "Cette donnée n'existe pas, ou vient d'une étape qui ne s'exécute pas avant celle-ci. Choisissez ou écrivez-en une autre."
     },
     "template": {
+      "missing_value": "Une donnée utilisée par cette étape était vide.",
       "syntax": "Une donnée est mal écrite. Utilisez cette forme : {{example}}."
     },
     "idempotency": {
