@@ -6,14 +6,14 @@ Code: `server/internal/connector/providers/discord/`.
 
 | Component | Kind | Parameters | Published keys |
 | --- | --- | --- | --- |
-| `send_message` | reaction | `message` (1 to 2000 characters), `mention` (`none`, the default, or `here`) | `message_id`, `channel_id` |
+| `send_message` | reaction | `message` (1 to 2000 characters), `mention_here` (boolean, false by default) | `message_id`, `channel_id` |
 
 The message length is checked again once the references are substituted: a longer result fails the
 step.
 
 The text of the message never notifies anyone, so that a substituted value written by a stranger,
-such as an issue title, cannot ping: mentions are disabled (`allowed_mentions`). With `mention: here`,
-`@here ` is put before the message and notifies the members who are online. Discord then allows
+such as an issue title, cannot ping: mentions are disabled (`allowed_mentions`). With `mention_here: true`,
+`@here ` is put before the message and notifies the members who are online. It is a boolean so that no `{{ }}` reference, hence no third-party data, can switch it on. Discord then allows
 `@everyone` and `@here` alike, so every `@` of the message is first followed by a zero-width space (an
 address holding `@` is altered), and user and role mentions stay disabled. A message cut to 2000
 characters loses its end. If `@here` shows without notifying, check that the channel lets

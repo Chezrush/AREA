@@ -96,8 +96,8 @@ func SendMessage(ctx context.Context, call catalog.Call, _ string) (map[string]a
 		return nil, catalog.ErrTokenRejected
 	}
 	message, _ := call.Params["message"].(string)
-	mention, _ := call.Params["mention"].(string)
-	content, parse := compose(message, mention)
+	mentionHere, _ := call.Params["mention_here"].(bool)
+	content, parse := compose(message, mentionHere)
 	payload, err := json.Marshal(map[string]any{
 		"content":          content,
 		"allowed_mentions": map[string]any{"parse": parse},
@@ -147,8 +147,8 @@ func SendMessage(ctx context.Context, call catalog.Call, _ string) (map[string]a
 // compose returns the text to post and the kinds of mention it may notify. The
 // message may hold values that strangers wrote, such as an issue title: nothing
 // in it is allowed to notify anyone.
-func compose(message, mention string) (string, []string) {
-	if mention != "here" {
+func compose(message string, mentionHere bool) (string, []string) {
+	if !mentionHere {
 		return message, []string{}
 	}
 	// "everyone" is what lets @here notify, and it covers @everyone too: every @

@@ -26,6 +26,6 @@ reactions:
       required: [message]
       properties:
         message: { type: string, label: { en: Message, fr: Message }, minLength: 1, maxLength: 2000 }
-        # Left out, it is none.
-        mention: { type: string, label: { en: "Ping (none or here)", fr: "Notifier (none ou here)" }, enum: [none, here] }
+        # A boolean takes no reference: third-party data can never switch it on.
+        mention_here: { type: boolean, label: { en: "Ping @here", fr: "Notifier @here" } }
     outputs: { message_id: string, channel_id: string }

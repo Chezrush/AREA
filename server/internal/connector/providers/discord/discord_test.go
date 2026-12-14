@@ -143,18 +143,18 @@ func TestSendMessageMention(t *testing.T) {
 		content string
 		parse   []string
 	}{
-		"left out":  {hostile, nil, hostile, []string{}},
-		"none":      {hostile, "none", hostile, []string{}},
-		"here":      {"listening", "here", "@here listening", []string{"everyone"}},
-		"hostile":   {hostile, "here", "@here " + broken, []string{"everyone"}},
-		"too long":  {long, "here", "@here " + strings.Repeat("é", 1994), []string{"everyone"}},
-		"not known": {"@here", "everyone", "@here", []string{}},
+		"left out":      {hostile, nil, hostile, []string{}},
+		"false":         {hostile, false, hostile, []string{}},
+		"true":          {"listening", true, "@here listening", []string{"everyone"}},
+		"hostile":       {hostile, true, "@here " + broken, []string{"everyone"}},
+		"too long":      {long, true, "@here " + strings.Repeat("é", 1994), []string{"everyone"}},
+		"not a boolean": {"@here", "true", "@here", []string{}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f := &fake{status: http.StatusOK, body: `{"id":"1","channel_id":"2"}`}
 			params := map[string]any{"message": test.message}
 			if test.mention != nil {
-				params["mention"] = test.mention
+				params["mention_here"] = test.mention
 			}
 			call := catalog.Call{Client: f.client(t), Secret: webhookURL, Params: params}
 			if _, err := discord.SendMessage(context.Background(), call, "run:node"); err != nil {
