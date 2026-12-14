@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -14,23 +15,38 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
-// invalidGrant is the error of RFC 6749 for a refresh token that is no longer
-// accepted: only the user can fix it.
-const invalidGrant = "invalid_grant"
+// The errors of a token endpoint for a refresh token that is no longer accepted,
+// which only the user can fix: the one of RFC 6749, and the one that GitHub
+// documents instead ("Authorizing OAuth apps").
+const (
+	invalidGrant    = "invalid_grant"
+	badRefreshToken = "bad_refresh_token"
+)
 
 // AccessToken returns a usable access token of the connection of userID to a
 // provider, and refreshes it first when it is about to expire.
 func (c *Connections) AccessToken(ctx context.Context, userID uuid.UUID, providerID string) (string, error) {
+	_, token, err := c.usable(ctx, userID, providerID, "")
+	return token, err
+}
+
+// usable is AccessToken that also returns the state of the connection the token
+// comes from. A connectionID that is not empty must name that connection.
+func (c *Connections) usable(ctx context.Context, userID uuid.UUID, providerID, connectionID string) (Stored, string, error) {
+	notConnected := apperr.New(apperr.ConnectionNotFound, "The service is not connected.")
 	stored, err := c.store.Tokens(ctx, userID, providerID)
 	switch {
 	case errors.Is(err, ErrNotFound):
-		return "", apperr.New(apperr.ConnectionNotFound, "The service is not connected.")
+		return Stored{}, "", notConnected
 	case err != nil:
-		return "", err
+		return Stored{}, "", err
+	case connectionID != "" && !sameID(connectionID, stored.ConnectionID):
+		return Stored{}, "", notConnected
 	case stored.Status == StatusNeedsReauth:
-		return "", needsReauth()
+		return Stored{}, "", needsReauth()
 	case c.fresh(stored.Tokens.ExpiresAt):
-		return c.openAccess(stored)
+		token, err := c.openAccess(stored)
+		return stored, token, err
 	}
 
 	// A provider may replace the refresh token when it is used: once it is sent,
@@ -39,23 +55,55 @@ func (c *Connections) AccessToken(ctx context.Context, userID uuid.UUID, provide
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*c.settings.ProviderTimeout)
 	defer cancel()
 	var token string
+	var used Stored
 	var lost bool
 	err = c.store.Refresh(ctx, userID, providerID, c.clock.Now(), func(current Stored) (Update, error) {
 		var update Update
 		var err error
 		token, update, err = c.refresh(ctx, providerID, current)
 		lost = update.NeedsReauth || current.Status == StatusNeedsReauth
+		used = current
+		if update.Tokens != nil {
+			used.Tokens.Access = update.Tokens.Access
+		}
 		return update, err
 	})
 	switch {
 	case errors.Is(err, ErrNotFound):
-		return "", apperr.New(apperr.ConnectionNotFound, "The service is not connected.")
+		return Stored{}, "", notConnected
 	case err != nil:
-		return "", err
+		return Stored{}, "", err
 	case lost:
-		return "", needsReauth()
+		return Stored{}, "", needsReauth()
 	}
-	return token, nil
+	return used, token, nil
+}
+
+// reject marks the connection of used as needing a new authorization, after the
+// provider refused its access token. A connection that got another token in the
+// meantime is left alone: the caller only has to try again.
+func (c *Connections) reject(ctx context.Context, userID uuid.UUID, providerID string, used Stored) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.settings.ProviderTimeout)
+	defer cancel()
+	var replaced bool
+	err := c.store.Refresh(ctx, userID, providerID, c.clock.Now(), func(current Stored) (Update, error) {
+		replaced = !bytes.Equal(current.Tokens.Access, used.Tokens.Access)
+		return Update{NeedsReauth: !replaced}, nil
+	})
+	if err != nil {
+		// The next call is refused the same way and marks it then.
+		c.logger.ErrorContext(ctx, "marking the connection failed",
+			slog.String("connection_id", used.ConnectionID.String()), slog.Any("error", err))
+	}
+	if replaced {
+		return apperr.New(apperr.ProviderUnavailable, "The access to the service was renewed meanwhile.")
+	}
+	return needsReauth()
+}
+
+func sameID(text string, id uuid.UUID) bool {
+	parsed, err := uuid.Parse(text)
+	return err == nil && parsed == id
 }
 
 // refresh decides what to do with a connection that nothing else is refreshing.
@@ -94,7 +142,7 @@ func (c *Connections) refresh(ctx context.Context, providerID string, current St
 			slog.String("provider", providerID), slog.String("connection_id", current.ConnectionID.String()), describe(err))
 		var refused *oauth2.RetrieveError
 		if errors.As(err, &refused) {
-			if refused.ErrorCode == invalidGrant {
+			if refused.ErrorCode == invalidGrant || refused.ErrorCode == badRefreshToken {
 				return "", Update{NeedsReauth: true}, nil
 			}
 			if refused.Response != nil && refused.Response.StatusCode == http.StatusTooManyRequests {
