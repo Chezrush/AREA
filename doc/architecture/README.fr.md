@@ -50,7 +50,7 @@ ci-dessous dit ce que chaque service fait aujourd'hui.
 | `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), vérification de la session sur chaque route qui en demande une, jeton interne signé ; les autres routes du MVP répondent `501` |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : santé gRPC, schéma et méthode `Validate` (§ 4.1) ; aucune autre méthode n'est implémentée |
-| `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus, le worker les traite et exécute les étapes. **Prévu** : nœuds condition, réessais à délais croissants |
+| `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs, `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus, le worker les traite et exécute les étapes. **Prévu** : réessais à délais croissants |
 | `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, catalogue, schéma et chiffrement des jetons, connexion OAuth 2.0 (code d'autorisation, PKCE) et rafraîchissement des jetons à l'usage ; aucun fournisseur |
 | client web | Builder et écrans de gestion | aucune | **Construit** : base de l'application en anglais et en français, servie sur `/` ; aucun écran n'appelle encore l'API |
 | client mobile | Liste, active, désactive et montre l'historique. Ne construit jamais de workflow | aucune | **Prévu** |
@@ -96,8 +96,11 @@ jamais le schéma d'un autre. Seul `connector` parle aux tiers et déchiffre leu
     références d'une réaction et appelle `Execute` sur `connector` avec la clé `run_id:node_id`, hors de
     toute transaction. Une transaction enregistre ensuite l'étape et met la suivante en file, ou termine le
     run. Une valeur manquante ou une erreur définitive font échouer l'étape et le run ; une erreur
-    passagère est réessayée, et les fait échouer au dernier essai. Les nœuds condition ne sont pas encore
-    exécutés : un run qui en atteint un échoue.
+    passagère est réessayée, et les fait échouer au dernier essai.
+15. `engine worker` tranche une condition : il cherche la valeur de son unique référence, la compare au
+    littéral (`equals`, `contains`, `gt` et `lt` sur des nombres finis, `exists`) et suit l'arête `true` ou
+    `false`. Une branche vide termine le run en `succeeded` ; une valeur manquante ou un texte comparé comme
+    un nombre le font échouer.
 
 ### 4.1 Contrôles sur le graphe d'un workflow
 
@@ -242,8 +245,10 @@ avec OpenTelemetry. L'export est désactivé sans configuration
   `jsonb` que pour la configuration des nœuds et les sorties d'étapes : il faut aligner ces deux
   textes, ou changer le schéma.
 - **Branche de condition vide** : autorisée par les contrôles à l'enregistrement, les deux branches
-  comprises ; l'ADR 0003, qui la propose, reste à accepter.
-- **`gt` et `lt` sur une valeur non numérique** (ADR 0003) : rien ne les contrôle à l'enregistrement.
+  comprises, et le moteur termine alors le run en `succeeded` ; l'ADR 0003, qui la propose, reste à
+  accepter.
+- **`gt` et `lt` sur une valeur non numérique** (ADR 0003) : rien ne les contrôle à l'enregistrement ; à
+  l'exécution, l'étape échoue avec `condition.not_a_number`.
 - **Valeur manquante à l'exécution** : faire échouer l'étape, ou substituer une chaîne vide (ADR 0003).
 - **État final d'une revue sans réponse** (ADR 0003).
 - **Gestion des clés pour le produit final** : la clé vient de l'environnement au MVP ; un service de
