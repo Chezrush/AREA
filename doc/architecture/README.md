@@ -46,7 +46,7 @@ service does today.
 
 | Service | Responsibility | Data it owns | Status |
 |---|---|---|---|
-| `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the workflow routes; the run history routes answer `501` |
+| `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the workflow routes; the run history routes |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: create, update, read, list, enable, disable and delete workflows, one immutable version per save, checks on save (§ 4.1), and the hook of each change sent to `engine` (§ 4.2) |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs, `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: retries with growing delays |
@@ -84,7 +84,8 @@ another service's schema. Only `connector` talks to third parties and decrypts t
     that calls no third party. No worker handles these jobs yet.
 12. `engine api` serves `ListRuns` and `GetRun` to a caller signed in through the gateway: the user's runs,
     newest first, paginated by a cursor on creation time and id, and one run with its steps. Another
-    user's run is `NOT_FOUND`. The gateway does not call them yet.
+    user's run is `NOT_FOUND`. The gateway serves both over HTTP, and reads from `workflow` the version
+    number and the nodes that `engine` does not send.
 13. `engine worker` polls a hook: it calls `Poll` on `connector` outside any transaction, then stores the
     new events, their runs and first steps with the next cursor in one transaction, unless the cursor moved
     meanwhile (it then polls again). The first poll only sets the baseline.
