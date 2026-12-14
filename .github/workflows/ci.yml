@@ -42,6 +42,8 @@ jobs:
           persist-credentials: false
       - name: Test the area detection
         run: bash .github/scripts/changed-areas.test.sh
+      - name: Test the published image lookup
+        run: bash .github/scripts/image-exists.test.sh
       - name: Detect
         id: areas
         env:
@@ -186,6 +188,10 @@ jobs:
             --build-arg VERSION="$GITHUB_REF_NAME" \
             --build-arg COMMIT="$GITHUB_SHA" \
             -t "area-$SERVICE:ci" server
+      - name: Scan the ${{ matrix.service }} image
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: bash .github/scripts/scan-image.sh "area-$SERVICE:ci"
 
   typescript:
     name: TypeScript (${{ matrix.package }})
@@ -255,6 +261,8 @@ jobs:
           persist-credentials: false
       - name: Build the web image
         run: docker build -f web/Dockerfile -t area-web:ci .
+      - name: Scan the web image
+        run: bash .github/scripts/scan-image.sh area-web:ci
 
   secrets:
     name: Secret scan (gitleaks)

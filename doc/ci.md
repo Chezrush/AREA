@@ -11,16 +11,16 @@ when they do not apply. A push to `main` counts every area as changed.
 
 | Check | Runs when | What it does |
 | --- | --- | --- |
-| `Detect changed areas` | always | Tests `.github/scripts/changed-areas.sh`, then runs it |
+| `Detect changed areas` | always | Tests the scripts of `.github/scripts`, then detects the areas |
 | `Lint (golangci-lint)` | server | golangci-lint with `server/.golangci.yml`, gosec included |
 | `Tests (-race) et contrat OpenAPI` | server | `go vet`, `go test -race`, OpenAPI conformance test included |
 | `Code généré à jour` | server | Regenerates from OpenAPI, proto and SQL; fails if the result differs from what is committed |
 | `Protobuf (buf lint, buf breaking)` | server | `buf lint`, and `buf breaking` against the base branch |
 | `Vulnérabilités (govulncheck)` | server | govulncheck |
-| `Images Docker et Compose (<service>)` | server or deployment | Validates `compose.yaml` with every profile and builds each service image |
+| `Images Docker et Compose (<service>)` | server or deployment | Validates `compose.yaml` with every profile, builds each service image and scans it |
 | `TypeScript (<package>)` | that package | Generated code up to date, Biome, `tsc`, tests, build |
 | `Vulnerabilities (pnpm audit)` | a TypeScript package | `pnpm audit`, fails from the `high` severity |
-| `Web Docker image` | web, once `web/Dockerfile` exists | Builds the web image |
+| `Web Docker image` | web, once `web/Dockerfile` exists | Builds the web image and scans it |
 | `Secret scan (gitleaks)` | always | Scans the history of the branch and its content |
 | `CI gate` | always | Fails if any job above failed or was cancelled |
 
@@ -34,7 +34,7 @@ when they do not apply. A push to `main` counts every area as changed.
 | `web/`, `.dockerignore` | web |
 | `mobile/` | mobile |
 | `packages/`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `biome.json`, `tsconfig*.json`, `.npmrc` | every TypeScript package |
-| `.github/workflows/`, `.github/scripts/`, `.mise.toml`, `.gitignore` | everything |
+| `.github/workflows/`, `.github/scripts/`, `.mise.toml`, `.gitignore`, `.trivyignore` | everything |
 | anything else (documentation, templates) | none: only the secret scan runs |
 
 A new folder or root file that a job depends on must be added to
@@ -49,6 +49,34 @@ a skipped matrix job reports its name without the matrix value (`Images Docker e
 `Mirror CI/CD` must not be required.
 
 A new job must be added to the `needs` list of `CI gate`, or its failure does not block a merge.
+
+## Image publication
+
+[`images.yml`](../.github/workflows/images.yml) runs on every push to `main` and on every `vX.Y.Z`
+tag, in `Chezrush/AREA` only ([ADR 0008](adr/0008-image-publication-and-deployment.md)). For each of
+`gateway`, `identity`, `connector`, `workflow`, `engine` and `web`, it:
+
+1. looks for `ghcr.io/chezrush/area-<service>:<commit SHA>`; if it exists, nothing is built;
+2. on `main` only, builds the image and scans it (see below); a tag on a commit that has no image fails;
+3. pushes it, tagged with the full commit SHA;
+4. on a tag, adds `vX.Y.Z` to that same image.
+
+It is not a required check: it runs after the merge. A red run means that the commit has no image
+for the failed service and cannot be deployed. Packages are private: pulling needs
+`docker login ghcr.io` with a token that has `read:packages`.
+
+## Image scan
+
+[`scan-image.sh`](../.github/scripts/scan-image.sh) runs Trivy on a local image and fails on a
+`HIGH` or `CRITICAL` finding. Pull requests run it on the images they build, and `images.yml` runs it
+before it pushes. A finding that cannot be fixed is accepted in a reviewed pull request: its
+identifier in [`.trivyignore`](../.trivyignore) and its reason in
+[`security/accepted-findings.md`](security/accepted-findings.md).
+
+```sh
+docker build -f web/Dockerfile -t area-web:scan --pull --no-cache .
+bash .github/scripts/scan-image.sh area-web:scan
+```
 
 ## TypeScript packages
 
@@ -98,8 +126,9 @@ Do not scan your working folder with `gitleaks dir`: it would read your local `.
 
 ## Pinned versions
 
-The actions that `ci.yml` calls are pinned by commit SHA, with the version in a comment, and the
-gitleaks image and the buf image of the `Protobuf` job by tag and digest. No bot updates these pins
+The actions that `ci.yml` and `images.yml` call are pinned by commit SHA, with the version in a
+comment, and the gitleaks image, the buf image of the `Protobuf` job and the Trivy image of
+`scan-image.sh` by tag and digest. No bot updates these pins
 yet: update them by hand, SHA and comment together, and keep the buf version of `server/Makefile` in
 step.
 
@@ -109,7 +138,6 @@ Not pinned that far: `make proto` and `make sqlc` pull their images by tag (`ser
 ## Not covered yet
 
 - Changelog check (`Changelog updated`): #111.
-- Image scan with Trivy and image publication: #94.
 - `sqlclosecheck`, `gocritic`, `misspell`, `revive` and `gofumpt`, which the code contract lists in
   section 6 but `server/.golangci.yml` does not enable.
 - The check of environment variables against the `.env.example` files (section 15).

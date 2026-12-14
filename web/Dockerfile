@@ -23,7 +23,18 @@ COPY web/ web/
 RUN pnpm --filter web build
 
 # Final image: non-root nginx and the build output only (no Node, no sources).
-FROM nginxinc/nginx-unprivileged:1.30-alpine
+FROM nginxinc/nginx-unprivileged:1.30-alpine AS runtime
+# The base image lags behind the fixes of its packages, nginx included, which it pins to one exact
+# version. Stay on the stable 1.30 branch and take its latest release from the signed nginx.org
+# repository (key already in the image), drop the modules this client does not use, upgrade the
+# rest, then drop root again. The image scan of images.yml fails when this is not enough.
+USER root
+RUN apk del --no-cache nginx-module-geoip nginx-module-image-filter nginx-module-njs nginx-module-xslt \
+    && apk add --no-cache --upgrade \
+       --repository "https://nginx.org/packages/alpine/v$(cut -d. -f1,2 /etc/alpine-release)/main" \
+       'nginx~1.30' \
+    && apk upgrade --no-cache
+USER 101
 COPY web/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY web/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /repo/web/dist /usr/share/nginx/html
