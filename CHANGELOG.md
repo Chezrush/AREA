@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Documentation
+
+- Design handover (#85): `design/design-system/passation/` holds the screens, tokens, components and strings (French and English) of the design system, the source of the planned AREA UI library. Imported as exported by the design tool, in French; nothing reads it yet.
+
 ## [0.1.0] - 2026-12-14
 
 ### Documentation

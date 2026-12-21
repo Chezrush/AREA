@@ -1,0 +1,7830 @@
+[
+ {
+  "id": "web.builder.edit",
+  "platform": "web",
+  "title": "Builder interactif",
+  "artifact": "AREA, application web",
+  "pages": [
+   "1. Web Sirop, écrans clés",
+   "8. Web, anglais et 390 px",
+   "3. Web, builder"
+  ],
+  "states": [
+   "normal",
+   "390 px"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Builder.dc.html",
+   "v3/V3BuilderClair.dc.html",
+   "v3/V3BuilderEN.dc.html",
+   "v3/V3BuilderENClair.dc.html",
+   "v3/V3WBuilderFeuille390.dc.html",
+   "v3/V3WBuilderFeuille390Clair.dc.html",
+   "v3/V3WBuilderFeuille820.dc.html",
+   "v3/V3WBuilderLongue.dc.html",
+   "v3/V3WBuilderLongueClair.dc.html",
+   "v3/V3WBuilderSimple.dc.html",
+   "v3/V3WBuilderSimpleClair.dc.html"
+  ],
+  "components": [
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "Card",
+   "Chip",
+   "EmptyState",
+   "Link",
+   "Notice",
+   "Select",
+   "ServiceDrop",
+   "StatusBadge",
+   "Switch",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.builder.run",
+  "platform": "web",
+  "title": "Builder pendant une exécution suivie",
+  "artifact": "AREA, application web",
+  "pages": [
+   "1. Web Sirop, écrans clés"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BuilderExecution.dc.html"
+  ],
+  "components": [
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "Card",
+   "Chip",
+   "EmptyState",
+   "Link",
+   "Select",
+   "StatusBadge",
+   "Switch",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.auth.signin",
+  "platform": "web",
+  "title": "Connexion",
+  "artifact": "AREA, application web",
+  "pages": [
+   "1. Web Sirop, écrans clés"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Connexion.dc.html",
+   "v3/V3ConnexionClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "FlowChain",
+   "Link",
+   "Logo",
+   "Select",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.areas.list",
+  "platform": "web",
+  "title": "Mes AREA, liste",
+  "artifact": "AREA, application web",
+  "pages": [
+   "1. Web Sirop, écrans clés",
+   "8. Web, anglais et 390 px"
+  ],
+  "states": [
+   "normal",
+   "390 px"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Liste.dc.html",
+   "v3/V3Liste390.dc.html",
+   "v3/V3Liste390Clair.dc.html",
+   "v3/V3ListeClair.dc.html",
+   "v3/V3ListeEN.dc.html",
+   "v3/V3ListeENClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "EmptyState",
+   "FlowChain",
+   "Logo",
+   "SearchField",
+   "SegmentedControl",
+   "SideNav",
+   "Skeleton",
+   "Switch",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.builder.pick-reaction",
+  "platform": "web",
+  "title": "Builder, choix de la réaction",
+  "artifact": "AREA, application web",
+  "pages": [
+   "3. Web, builder"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WBuilderAction.dc.html",
+   "v3/V3WBuilderActionClair.dc.html"
+  ],
+  "components": [
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "Card",
+   "EmptyState",
+   "SearchField",
+   "ServiceDrop",
+   "StatusBadge",
+   "Switch",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.builder.condition",
+  "platform": "web",
+  "title": "Builder, condition",
+  "artifact": "AREA, application web",
+  "pages": [
+   "3. Web, builder"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WBuilderCondition.dc.html",
+   "v3/V3WBuilderConditionClair.dc.html"
+  ],
+  "components": [
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "Card",
+   "Chip",
+   "EmptyState",
+   "Select",
+   "ServiceDrop",
+   "StatusBadge",
+   "Switch",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.builder.service-missing",
+  "platform": "web",
+  "title": "Builder, service à connecter",
+  "artifact": "AREA, application web",
+  "pages": [
+   "3. Web, builder"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WBuilderNonConnecte.dc.html",
+   "v3/V3WBuilderNonConnecteClair.dc.html"
+  ],
+  "components": [
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "Card",
+   "EmptyState",
+   "Notice",
+   "Select",
+   "ServiceDrop",
+   "StatusBadge",
+   "Switch",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.builder.unsaved",
+  "platform": "web",
+  "title": "Builder, quitter sans enregistrer",
+  "artifact": "AREA, application web",
+  "pages": [
+   "3. Web, builder"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WBuilderNonEnregistre.dc.html",
+   "v3/V3WBuilderNonEnregistreClair.dc.html"
+  ],
+  "components": [
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "Card",
+   "Dialog",
+   "EmptyState",
+   "ServiceDrop",
+   "StatusBadge",
+   "Switch"
+  ]
+ },
+ {
+  "id": "web.builder.pick-service",
+  "platform": "web",
+  "title": "Builder, choix du service",
+  "artifact": "AREA, application web",
+  "pages": [
+   "3. Web, builder"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WBuilderService.dc.html",
+   "v3/V3WBuilderServiceClair.dc.html"
+  ],
+  "components": [
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "Card",
+   "EmptyState",
+   "SearchField",
+   "ServiceDrop",
+   "StatusBadge",
+   "Switch",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.builder.new",
+  "platform": "web",
+  "title": "Builder vide",
+  "artifact": "AREA, application web",
+  "pages": [
+   "3. Web, builder"
+  ],
+  "states": [
+   "vide"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WBuilderVide.dc.html",
+   "v3/V3WBuilderVideClair.dc.html"
+  ],
+  "components": [
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "Card",
+   "EmptyState",
+   "ServiceDrop",
+   "StatusBadge",
+   "Switch"
+  ]
+ },
+ {
+  "id": "web.auth.verify-email",
+  "platform": "web",
+  "title": "Confirmer l’adresse",
+  "artifact": "AREA, application web",
+  "pages": [
+   "2. Web, compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WConfirme.dc.html",
+   "v3/V3WConfirmeClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "FlowChain",
+   "Link",
+   "Logo",
+   "Select",
+   "ServiceDrop",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.auth.email-verified",
+  "platform": "web",
+  "title": "Adresse confirmée",
+  "artifact": "AREA, application web",
+  "pages": [
+   "2. Web, compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WConfirmee.dc.html",
+   "v3/V3WConfirmeeClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "FlowChain",
+   "Logo",
+   "Select",
+   "ServiceDrop",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.runs.detail",
+  "platform": "web",
+  "title": "Exécution réussie",
+  "artifact": "AREA, application web",
+  "pages": [
+   "4. Web, historique et revues"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WExecution.dc.html",
+   "v3/V3WExecutionClair.dc.html",
+   "v3/V3WExecutionEchec.dc.html",
+   "v3/V3WExecutionEchecClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "KeyValue",
+   "Link",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge"
+  ]
+ },
+ {
+  "id": "web.runs.list",
+  "platform": "web",
+  "title": "Historique des exécutions",
+  "artifact": "AREA, application web",
+  "pages": [
+   "4. Web, historique et revues"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "hors ligne",
+   "vide"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WHistorique.dc.html",
+   "v3/V3WHistoriqueChargement.dc.html",
+   "v3/V3WHistoriqueChargementClair.dc.html",
+   "v3/V3WHistoriqueClair.dc.html",
+   "v3/V3WHistoriqueHorsLigne.dc.html",
+   "v3/V3WHistoriqueHorsLigneClair.dc.html",
+   "v3/V3WHistoriqueVide.dc.html",
+   "v3/V3WHistoriqueVideClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "EmptyState",
+   "FlowChain",
+   "Logo",
+   "Notice",
+   "SearchField",
+   "SegmentedControl",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.store.import",
+  "platform": "web",
+  "title": "Importer un AREA, fichier invalide",
+  "artifact": "AREA, application web",
+  "pages": [
+   "6. Web, store"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WImportInvalide.dc.html",
+   "v3/V3WImportInvalideClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Logo",
+   "Notice",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.auth.signup",
+  "platform": "web",
+  "title": "Inscription",
+  "artifact": "AREA, application web",
+  "pages": [
+   "2. Web, compte"
+  ],
+  "states": [
+   "normal",
+   "390 px"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WInscription.dc.html",
+   "v3/V3WInscription390.dc.html",
+   "v3/V3WInscription390Clair.dc.html",
+   "v3/V3WInscriptionClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "FlowChain",
+   "Link",
+   "Logo",
+   "Select",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.auth.forgot-password",
+  "platform": "web",
+  "title": "Mot de passe oublié",
+  "artifact": "AREA, application web",
+  "pages": [
+   "2. Web, compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WOubli.dc.html",
+   "v3/V3WOubliClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "FlowChain",
+   "Link",
+   "Logo",
+   "Select",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.areas.share",
+  "platform": "web",
+  "title": "Partager un AREA",
+  "artifact": "AREA, application web",
+  "pages": [
+   "6. Web, store",
+   "9. Web, images de partage (OG)"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WPartage.dc.html",
+   "v3/V3WPartageClair.dc.html",
+   "v3/V3OGPartage.dc.html",
+   "v3/V3OGPartageClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Dialog",
+   "FlowChain",
+   "Logo",
+   "OgCard",
+   "SearchField",
+   "SegmentedControl",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.account.profile",
+  "platform": "web",
+  "title": "Profil",
+  "artifact": "AREA, application web",
+  "pages": [
+   "7. Web, profil et réglages"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WProfil.dc.html",
+   "v3/V3WProfilClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.account.delete",
+  "platform": "web",
+  "title": "Supprimer son compte",
+  "artifact": "AREA, application web",
+  "pages": [
+   "7. Web, profil et réglages"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WProfilSuppression.dc.html",
+   "v3/V3WProfilSuppressionClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Dialog",
+   "Link",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.account.settings",
+  "platform": "web",
+  "title": "Réglages",
+  "artifact": "AREA, application web",
+  "pages": [
+   "7. Web, profil et réglages"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WReglages.dc.html",
+   "v3/V3WReglagesClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Card",
+   "Logo",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "Switch",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.reviews.edit",
+  "platform": "web",
+  "title": "Modifier puis approuver une revue",
+  "artifact": "AREA, application web",
+  "pages": [
+   "4. Web, historique et revues"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WRevueModifier.dc.html",
+   "v3/V3WRevueModifierClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.reviews.list",
+  "platform": "web",
+  "title": "Revues",
+  "artifact": "AREA, application web",
+  "pages": [
+   "4. Web, historique et revues"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "hors ligne",
+   "vide"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WRevues.dc.html",
+   "v3/V3WRevuesChargement.dc.html",
+   "v3/V3WRevuesChargementClair.dc.html",
+   "v3/V3WRevuesClair.dc.html",
+   "v3/V3WRevuesHorsLigne.dc.html",
+   "v3/V3WRevuesHorsLigneClair.dc.html",
+   "v3/V3WRevuesVide.dc.html",
+   "v3/V3WRevuesVideClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "EmptyState",
+   "KeyValue",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge"
+  ]
+ },
+ {
+  "id": "web.services.list",
+  "platform": "web",
+  "title": "Services connectés",
+  "artifact": "AREA, application web",
+  "pages": [
+   "5. Web, services"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "hors ligne",
+   "vide"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WServices.dc.html",
+   "v3/V3WServicesChargement.dc.html",
+   "v3/V3WServicesChargementClair.dc.html",
+   "v3/V3WServicesClair.dc.html",
+   "v3/V3WServicesHorsLigne.dc.html",
+   "v3/V3WServicesHorsLigneClair.dc.html",
+   "v3/V3WServicesVide.dc.html",
+   "v3/V3WServicesVideClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "EmptyState",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.services.disconnect",
+  "platform": "web",
+  "title": "Déconnecter un service",
+  "artifact": "AREA, application web",
+  "pages": [
+   "5. Web, services"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WServicesDeconnexion.dc.html",
+   "v3/V3WServicesDeconnexionClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "Dialog",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.store.list",
+  "platform": "web",
+  "title": "Store, modèles",
+  "artifact": "AREA, application web",
+  "pages": [
+   "6. Web, store"
+  ],
+  "states": [
+   "normal",
+   "390 px",
+   "chargement",
+   "hors ligne",
+   "vide"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WStore.dc.html",
+   "v3/V3WStore390.dc.html",
+   "v3/V3WStore390Clair.dc.html",
+   "v3/V3WStoreChargement.dc.html",
+   "v3/V3WStoreChargementClair.dc.html",
+   "v3/V3WStoreClair.dc.html",
+   "v3/V3WStoreHorsLigne.dc.html",
+   "v3/V3WStoreHorsLigneClair.dc.html",
+   "v3/V3WStoreVide.dc.html",
+   "v3/V3WStoreVideClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "EmptyState",
+   "FlowChain",
+   "Logo",
+   "Notice",
+   "SearchField",
+   "SegmentedControl",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.store.add-source",
+  "platform": "web",
+  "title": "Ajouter une source",
+  "artifact": "AREA, application web",
+  "pages": [
+   "6. Web, store"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WStoreAjout.dc.html",
+   "v3/V3WStoreAjoutClair.dc.html",
+   "v3/V3WStoreAjoutFormat.dc.html",
+   "v3/V3WStoreAjoutFormatClair.dc.html",
+   "v3/V3WStoreAjoutInjoignable.dc.html",
+   "v3/V3WStoreAjoutInjoignableClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Chip",
+   "Dialog",
+   "KeyValue",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.store.detail",
+  "platform": "web",
+  "title": "Store, fiche d’un modèle",
+  "artifact": "AREA, application web",
+  "pages": [
+   "6. Web, store"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WStoreFiche.dc.html",
+   "v3/V3WStoreFicheClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "Card",
+   "Link",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge"
+  ]
+ },
+ {
+  "id": "web.store.install",
+  "platform": "web",
+  "title": "Installer un modèle",
+  "artifact": "AREA, application web",
+  "pages": [
+   "6. Web, store"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WStoreInstall.dc.html",
+   "v3/V3WStoreInstallClair.dc.html",
+   "v3/V3WStoreInstallManque.dc.html",
+   "v3/V3WStoreInstallManqueClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Card",
+   "FlowChain",
+   "Link",
+   "Logo",
+   "Notice",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "Switch",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.store.services",
+  "platform": "web",
+  "title": "Store, services",
+  "artifact": "AREA, application web",
+  "pages": [
+   "6. Web, store"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WStoreServices.dc.html",
+   "v3/V3WStoreServicesClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge"
+  ]
+ },
+ {
+  "id": "web.store.sources",
+  "platform": "web",
+  "title": "Store, sources",
+  "artifact": "AREA, application web",
+  "pages": [
+   "6. Web, store"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WStoreSources.dc.html",
+   "v3/V3WStoreSourcesClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Chip",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.auth.locked",
+  "platform": "web",
+  "title": "Trop de tentatives",
+  "artifact": "AREA, application web",
+  "pages": [
+   "2. Web, compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WTentatives.dc.html",
+   "v3/V3WTentativesClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "FlowChain",
+   "Logo",
+   "Notice",
+   "Select",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.og.area",
+  "platform": "web",
+  "title": "Image de partage, AREA",
+  "artifact": "AREA, application web",
+  "pages": [
+   "9. Web, images de partage (OG)"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3OGArea.dc.html",
+   "v3/V3OGAreaLong.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Logo",
+   "OgCard",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "web.og.template",
+  "platform": "web",
+  "title": "Image de partage, modèle",
+  "artifact": "AREA, application web",
+  "pages": [
+   "9. Web, images de partage (OG)"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3OGModele.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Logo",
+   "OgCard",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "web.og.bundle",
+  "platform": "web",
+  "title": "Image de partage, configuration",
+  "artifact": "AREA, application web",
+  "pages": [
+   "9. Web, images de partage (OG)"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3OGConfig.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Logo",
+   "OgCard",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "web.og.profile",
+  "platform": "web",
+  "title": "Image de partage, profil",
+  "artifact": "AREA, application web",
+  "pages": [
+   "9. Web, images de partage (OG)"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3OGProfil.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Logo",
+   "OgCard",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "web.og.team",
+  "platform": "web",
+  "title": "Image de partage, équipe",
+  "artifact": "AREA, application web",
+  "pages": [
+   "9. Web, images de partage (OG)"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3OGEquipe.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Logo",
+   "OgCard"
+  ]
+ },
+ {
+  "id": "web.og.private",
+  "platform": "web",
+  "title": "Image de partage, privé",
+  "artifact": "AREA, application web",
+  "pages": [
+   "9. Web, images de partage (OG)"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3OGPrive.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "OgCard",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "web.og.default",
+  "platform": "web",
+  "title": "Image de partage par défaut",
+  "artifact": "AREA, application web",
+  "pages": [
+   "9. Web, images de partage (OG)"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3OGDefaut.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "OgCard",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "web.og.previews",
+  "platform": "web",
+  "title": "Aperçus dans les messageries (doc)",
+  "artifact": "AREA, application web",
+  "pages": [
+   "9. Web, images de partage (OG)"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3OGApercus.dc.html",
+   "v3/V3OGApercusClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Logo",
+   "OgCard",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "web.og.spec",
+  "platform": "web",
+  "title": "Balises et génération (doc)",
+  "artifact": "AREA, application web",
+  "pages": [
+   "9. Web, images de partage (OG)"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3OGBalises.dc.html",
+   "v3/V3OGBalisesClair.dc.html"
+  ],
+  "components": [
+   "DataTable",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "web.team.areas",
+  "platform": "web",
+  "title": "Équipe, AREA",
+  "artifact": "AREA, application web",
+  "pages": [
+   "10. Web, équipes"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "erreur",
+   "hors ligne",
+   "vide"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WEquipe.dc.html",
+   "v3/V3WEquipeLecteur.dc.html",
+   "v3/V3WEquipeVide.dc.html",
+   "v3/V3WEquipeChargement.dc.html",
+   "v3/V3WEquipeErreur.dc.html",
+   "v3/V3WEquipeHorsLigne.dc.html",
+   "v3/V3WEquipeClair.dc.html",
+   "v3/V3WEquipeLecteurClair.dc.html",
+   "v3/V3WEquipeVideClair.dc.html",
+   "v3/V3WEquipeChargementClair.dc.html",
+   "v3/V3WEquipeErreurClair.dc.html",
+   "v3/V3WEquipeHorsLigneClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "DisabledWithReason",
+   "EmptyState",
+   "FlowChain",
+   "ListRow",
+   "Logo",
+   "Notice",
+   "SearchField",
+   "SegmentedControl",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "SpaceSwitcher",
+   "StatusBadge",
+   "Tabs",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.team.switcher",
+  "platform": "web",
+  "title": "Changer d’espace",
+  "artifact": "AREA, application web",
+  "pages": [
+   "10. Web, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WEquipeSelecteur.dc.html",
+   "v3/V3WEquipeSelecteurClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "FlowChain",
+   "ListRow",
+   "Logo",
+   "Notice",
+   "SearchField",
+   "SegmentedControl",
+   "SideNav",
+   "SpaceSwitcher",
+   "StatusBadge",
+   "Tabs",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.team.members",
+  "platform": "web",
+  "title": "Équipe, membres",
+  "artifact": "AREA, application web",
+  "pages": [
+   "10. Web, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WEquipeMembres.dc.html",
+   "v3/V3WEquipeMembresClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "DataTable",
+   "Logo",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "SpaceSwitcher",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.team.invite",
+  "platform": "web",
+  "title": "Inviter des membres",
+  "artifact": "AREA, application web",
+  "pages": [
+   "10. Web, équipes"
+  ],
+  "states": [
+   "normal",
+   "erreur"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WEquipeInviter.dc.html",
+   "v3/V3WEquipeInviterErreur.dc.html",
+   "v3/V3WEquipeInviterClair.dc.html",
+   "v3/V3WEquipeInviterErreurClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Chip",
+   "ChoiceCard",
+   "DataTable",
+   "Dialog",
+   "Logo",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "SpaceSwitcher",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.team.roles",
+  "platform": "web",
+  "title": "Rôles et permissions",
+  "artifact": "AREA, application web",
+  "pages": [
+   "10. Web, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WEquipeRoles.dc.html",
+   "v3/V3WEquipeRolesClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "DataTable",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "SpaceSwitcher",
+   "Tabs"
+  ]
+ },
+ {
+  "id": "web.team.connections",
+  "platform": "web",
+  "title": "Connexions partagées",
+  "artifact": "AREA, application web",
+  "pages": [
+   "10. Web, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WEquipeConnexions.dc.html",
+   "v3/V3WEquipeConnexionsClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "SpaceSwitcher",
+   "StatusBadge",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.team.settings",
+  "platform": "web",
+  "title": "Réglages de l’équipe",
+  "artifact": "AREA, application web",
+  "pages": [
+   "10. Web, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WEquipeReglages.dc.html",
+   "v3/V3WEquipeReglagesClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Logo",
+   "SideNav",
+   "SpaceSwitcher",
+   "Tabs",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.team.transfer",
+  "platform": "web",
+  "title": "Transférer la propriété",
+  "artifact": "AREA, application web",
+  "pages": [
+   "10. Web, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WEquipeTransferer.dc.html",
+   "v3/V3WEquipeTransfererClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "ChoiceCard",
+   "Dialog",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "SpaceSwitcher",
+   "Tabs",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.team.delete",
+  "platform": "web",
+  "title": "Supprimer l’équipe",
+  "artifact": "AREA, application web",
+  "pages": [
+   "10. Web, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WEquipeSupprimer.dc.html",
+   "v3/V3WEquipeSupprimerClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Dialog",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "SpaceSwitcher",
+   "Tabs",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.team.create",
+  "platform": "web",
+  "title": "Créer une équipe",
+  "artifact": "AREA, application web",
+  "pages": [
+   "10. Web, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WEquipeCreer.dc.html",
+   "v3/V3WEquipeCreerClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Button",
+   "Dialog",
+   "FlowChain",
+   "Logo",
+   "SearchField",
+   "SegmentedControl",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "SpaceSwitcher",
+   "StatusBadge",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.team.accept-invite",
+  "platform": "web",
+  "title": "Rejoindre une équipe",
+  "artifact": "AREA, application web",
+  "pages": [
+   "10. Web, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3WEquipeInvitation.dc.html",
+   "v3/V3WEquipeInvitationExpiree.dc.html",
+   "v3/V3WEquipeInvitationAutre.dc.html",
+   "v3/V3WEquipeInvitationClair.dc.html",
+   "v3/V3WEquipeInvitationExpireeClair.dc.html",
+   "v3/V3WEquipeInvitationAutreClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Link",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "mobile.areas.list",
+  "platform": "iOS",
+  "title": "Mes AREA (écran clé)",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "1. App iOS Sirop",
+   "3. Mobile, Mes AREA et notifications",
+   "18. Mobile, tailles d’écran"
+  ],
+  "states": [
+   "normal",
+   "hors ligne",
+   "vide"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Accueil.dc.html",
+   "v3/V3AccueilBesoin.dc.html",
+   "v3/V3AccueilClair.dc.html",
+   "v3/V3BesoinClair.dc.html",
+   "v3/V3MAccueilIOS.dc.html",
+   "v3/V3MAccueilBesoinIOS.dc.html",
+   "v3/V3MAccueilVideIOS.dc.html",
+   "v3/V3MAccueilHorsLigneIOS.dc.html",
+   "v3/V3MAccueilIOSClair.dc.html",
+   "v3/V3MAccueilBesoinIOSClair.dc.html",
+   "v3/V3MAccueilVideIOSClair.dc.html",
+   "v3/V3MAccueilHorsLigneIOSClair.dc.html",
+   "v3/V3MTailleSE.dc.html",
+   "v3/V3MTailleProMax.dc.html",
+   "v3/V3MTailleSEClair.dc.html",
+   "v3/V3MTailleProMaxClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "EmptyState",
+   "FlowChain",
+   "Link",
+   "Notice",
+   "ServiceDrop",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.app.icon",
+  "platform": "iOS",
+  "title": "Icône de l’app",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "1. App iOS Sirop"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3App.dc.html"
+  ],
+  "components": [
+   "Chip",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "mobile.area.live",
+  "platform": "iOS",
+  "title": "Suivi terminé (écran clé)",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "1. App iOS Sirop",
+   "4. Mobile, détail et suivi en direct"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Fini.dc.html",
+   "v3/V3Suivi.dc.html",
+   "v3/V3MDirectIOS.dc.html",
+   "v3/V3MDirectIOSClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "FlowChain",
+   "ListRow",
+   "Switch"
+  ]
+ },
+ {
+  "id": "mobile.runs.list",
+  "platform": "iOS",
+  "title": "Historique (écran clé)",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "1. App iOS Sirop",
+   "5. Mobile, historique"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Historique.dc.html",
+   "v3/V3HistoriqueClair.dc.html",
+   "v3/V3MHistoriqueIOS.dc.html",
+   "v3/V3MHistoriqueIOSClair.dc.html"
+  ],
+  "components": [
+   "Chip",
+   "ListRow",
+   "SegmentedControl",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.app.splash",
+  "platform": "iOS",
+  "title": "Lancement",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "1. App iOS Sirop"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Splash.dc.html",
+   "v3/V3SplashPlan.dc.html"
+  ],
+  "components": []
+ },
+ {
+  "id": "mobile.store.list",
+  "platform": "iOS",
+  "title": "Store (écran clé)",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "1. App iOS Sirop",
+   "6. Mobile, store et connexion d’un service"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Store.dc.html",
+   "v3/V3StoreClair.dc.html",
+   "v3/V3MStoreIOS.dc.html",
+   "v3/V3MStoreIOSClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "FlowChain",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "store.listing.1",
+  "platform": "iOS",
+  "title": "Capture App Store 1",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "16. App Store Sirop"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Store1.dc.html"
+  ],
+  "components": [
+   "FlowChain",
+   "Logo"
+  ]
+ },
+ {
+  "id": "store.listing.2",
+  "platform": "iOS",
+  "title": "Capture App Store 2",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "16. App Store Sirop"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Store2.dc.html"
+  ],
+  "components": [
+   "FlowChain"
+  ]
+ },
+ {
+  "id": "store.listing.3",
+  "platform": "iOS",
+  "title": "Capture App Store 3",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "16. App Store Sirop"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Store3.dc.html"
+  ],
+  "components": [
+   "FlowChain"
+  ]
+ },
+ {
+  "id": "store.listing.4",
+  "platform": "iOS",
+  "title": "Capture App Store 4",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "16. App Store Sirop"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Store4.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "FlowChain",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "store.listing.5",
+  "platform": "iOS",
+  "title": "Capture App Store 5",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "16. App Store Sirop"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Store5.dc.html"
+  ],
+  "components": [
+   "Card",
+   "FlowChain",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "store.listing.6",
+  "platform": "iOS",
+  "title": "Capture App Store 6",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "16. App Store Sirop"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3Store6.dc.html"
+  ],
+  "components": []
+ },
+ {
+  "id": "mobile.onboarding.server",
+  "platform": "iOS",
+  "title": "Choix du serveur, vérification",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "2. Mobile, premier lancement et compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MServeurVerifIOS.dc.html",
+   "v3/V3MServeurOkIOS.dc.html",
+   "v3/V3MServeurKoIOS.dc.html",
+   "v3/V3MServeurVerifIOSClair.dc.html",
+   "v3/V3MServeurOkIOSClair.dc.html",
+   "v3/V3MServeurKoIOSClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Chip",
+   "Link",
+   "Logo",
+   "ServiceDrop",
+   "TextField"
+  ]
+ },
+ {
+  "id": "mobile.auth.signin",
+  "platform": "iOS",
+  "title": "Connexion",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "2. Mobile, premier lancement et compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MConnexionIOS.dc.html",
+   "v3/V3MConnexionIOSClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Chip",
+   "Link",
+   "Logo",
+   "ServiceDrop",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.auth.signup",
+  "platform": "iOS",
+  "title": "Inscription",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "2. Mobile, premier lancement et compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MInscriptionIOS.dc.html",
+   "v3/V3MInscriptionIOSClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "Button",
+   "Link",
+   "ServiceDrop",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.auth.verify-email",
+  "platform": "iOS",
+  "title": "Confirmer l’adresse",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "2. Mobile, premier lancement et compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MConfirmeIOS.dc.html",
+   "v3/V3MConfirmeIOSClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Chip",
+   "Link"
+  ]
+ },
+ {
+  "id": "mobile.onboarding.server",
+  "platform": "Android",
+  "title": "Choix du serveur, vérification",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "2. Mobile, premier lancement et compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MServeurVerifAndroid.dc.html",
+   "v3/V3MServeurOkAndroid.dc.html",
+   "v3/V3MServeurKoAndroid.dc.html",
+   "v3/V3MServeurVerifAndroidClair.dc.html",
+   "v3/V3MServeurOkAndroidClair.dc.html",
+   "v3/V3MServeurKoAndroidClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Chip",
+   "Link",
+   "Logo",
+   "ServiceDrop",
+   "TextField"
+  ]
+ },
+ {
+  "id": "mobile.auth.signin",
+  "platform": "Android",
+  "title": "Connexion",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "2. Mobile, premier lancement et compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MConnexionAndroid.dc.html",
+   "v3/V3MConnexionAndroidClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Chip",
+   "Link",
+   "Logo",
+   "ServiceDrop",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.auth.signup",
+  "platform": "Android",
+  "title": "Inscription",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "2. Mobile, premier lancement et compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MInscriptionAndroid.dc.html",
+   "v3/V3MInscriptionAndroidClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "Button",
+   "Link",
+   "ServiceDrop",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.auth.verify-email",
+  "platform": "Android",
+  "title": "Confirmer l’adresse",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "2. Mobile, premier lancement et compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MConfirmeAndroid.dc.html",
+   "v3/V3MConfirmeAndroidClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Chip",
+   "Link",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.notifications.permission",
+  "platform": "iOS",
+  "title": "Activer les notifications",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "3. Mobile, Mes AREA et notifications"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MNotifIOS.dc.html",
+   "v3/V3MNotifSystemeIOS.dc.html",
+   "v3/V3MNotifIOSClair.dc.html",
+   "v3/V3MNotifSystemeIOSClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "Dialog",
+   "FlowChain",
+   "Logo",
+   "Sheet",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.areas.list",
+  "platform": "Android",
+  "title": "Mes AREA",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "3. Mobile, Mes AREA et notifications",
+   "18. Mobile, tailles d’écran"
+  ],
+  "states": [
+   "normal",
+   "hors ligne",
+   "vide"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MAccueilAndroid.dc.html",
+   "v3/V3MAccueilBesoinAndroid.dc.html",
+   "v3/V3MAccueilVideAndroid.dc.html",
+   "v3/V3MAccueilHorsLigneAndroid.dc.html",
+   "v3/V3MAccueilAndroidClair.dc.html",
+   "v3/V3MAccueilBesoinAndroidClair.dc.html",
+   "v3/V3MAccueilVideAndroidClair.dc.html",
+   "v3/V3MAccueilHorsLigneAndroidClair.dc.html",
+   "v3/V3MTailleCompact.dc.html",
+   "v3/V3MTaillePliable.dc.html",
+   "v3/V3MTailleCompactClair.dc.html",
+   "v3/V3MTaillePliableClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "EmptyState",
+   "FlowChain",
+   "Link",
+   "Notice",
+   "ServiceDrop",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.notifications.permission",
+  "platform": "Android",
+  "title": "Activer les notifications",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "3. Mobile, Mes AREA et notifications"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MNotifAndroid.dc.html",
+   "v3/V3MNotifSystemeAndroid.dc.html",
+   "v3/V3MNotifAndroidClair.dc.html",
+   "v3/V3MNotifSystemeAndroidClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "Dialog",
+   "FlowChain",
+   "Logo",
+   "Sheet",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.area.detail",
+  "platform": "iOS",
+  "title": "Détail d’un AREA",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "4. Mobile, détail et suivi en direct"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MDetailIOS.dc.html",
+   "v3/V3MDetailIOSClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "FlowChain",
+   "Link",
+   "ListRow",
+   "ServiceDrop",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.area.detail",
+  "platform": "Android",
+  "title": "Détail d’un AREA",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "4. Mobile, détail et suivi en direct"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MDetailAndroid.dc.html",
+   "v3/V3MRetourAndroid.dc.html",
+   "v3/V3MDetailAndroidClair.dc.html",
+   "v3/V3MRetourAndroidClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "FlowChain",
+   "Link",
+   "ListRow",
+   "ServiceDrop",
+   "Switch",
+   "TabBar",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.area.live",
+  "platform": "Android",
+  "title": "Suivi en direct",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "4. Mobile, détail et suivi en direct"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MDirectAndroid.dc.html",
+   "v3/V3MDirectAndroidClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Chip",
+   "FlowChain",
+   "ListRow",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.runs.detail",
+  "platform": "iOS",
+  "title": "Exécution réussie",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "5. Mobile, historique"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MExecOKIOS.dc.html",
+   "v3/V3MExecEchecIOS.dc.html",
+   "v3/V3MExecOKIOSClair.dc.html",
+   "v3/V3MExecEchecIOSClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "BuilderCanvas",
+   "Button",
+   "Chip",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Notice",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.runs.list",
+  "platform": "Android",
+  "title": "Historique",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "5. Mobile, historique"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MHistoriqueAndroid.dc.html",
+   "v3/V3MHistoriqueAndroidClair.dc.html"
+  ],
+  "components": [
+   "Chip",
+   "ListRow",
+   "SegmentedControl",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.runs.detail",
+  "platform": "Android",
+  "title": "Exécution réussie",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "5. Mobile, historique"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MExecOKAndroid.dc.html",
+   "v3/V3MExecEchecAndroid.dc.html",
+   "v3/V3MExecOKAndroidClair.dc.html",
+   "v3/V3MExecEchecAndroidClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "BuilderCanvas",
+   "Button",
+   "Chip",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Notice",
+   "ServiceDrop",
+   "TabBar",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.store.services",
+  "platform": "iOS",
+  "title": "Store, services",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "6. Mobile, store et connexion d’un service"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MStoreServicesIOS.dc.html",
+   "v3/V3MStoreServicesIOSClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "ListRow",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.store.detail",
+  "platform": "iOS",
+  "title": "Fiche d’un modèle",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "6. Mobile, store et connexion d’un service"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MFicheIOS.dc.html",
+   "v3/V3MFicheIOSClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Chip",
+   "FlowChain",
+   "Link",
+   "ListRow",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.services.connect",
+  "platform": "iOS",
+  "title": "Connexion d’un service, navigateur",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "6. Mobile, store et connexion d’un service"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MNavigateurIOS.dc.html",
+   "v3/V3MNavigateurPageIOS.dc.html",
+   "v3/V3MNavigateurIOSClair.dc.html",
+   "v3/V3MNavigateurPageIOSClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "Dialog",
+   "ListRow",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.services.connected",
+  "platform": "iOS",
+  "title": "Service connecté",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "6. Mobile, store et connexion d’un service"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MServiceConnecteIOS.dc.html",
+   "v3/V3MServiceConnecteIOSClair.dc.html"
+  ],
+  "components": [
+   "Card",
+   "Chip",
+   "ListRow",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.store.list",
+  "platform": "Android",
+  "title": "Store, modèles",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "6. Mobile, store et connexion d’un service"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MStoreAndroid.dc.html",
+   "v3/V3MStoreAndroidClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "FlowChain",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.store.services",
+  "platform": "Android",
+  "title": "Store, services",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "6. Mobile, store et connexion d’un service"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MStoreServicesAndroid.dc.html",
+   "v3/V3MStoreServicesAndroidClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "ListRow",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.store.detail",
+  "platform": "Android",
+  "title": "Fiche d’un modèle",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "6. Mobile, store et connexion d’un service"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MFicheAndroid.dc.html",
+   "v3/V3MFicheAndroidClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Chip",
+   "FlowChain",
+   "Link",
+   "ListRow",
+   "ServiceDrop",
+   "TabBar",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.services.connect",
+  "platform": "Android",
+  "title": "Connexion d’un service, navigateur",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "6. Mobile, store et connexion d’un service"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MNavigateurAndroid.dc.html",
+   "v3/V3MNavigateurAndroidClair.dc.html"
+  ],
+  "components": [
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.services.connected",
+  "platform": "Android",
+  "title": "Service connecté",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "6. Mobile, store et connexion d’un service"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MServiceConnecteAndroid.dc.html",
+   "v3/V3MServiceConnecteAndroidClair.dc.html"
+  ],
+  "components": [
+   "Card",
+   "Chip",
+   "ListRow",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.services.list",
+  "platform": "iOS",
+  "title": "Services",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "7. Mobile, services et revues"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MServicesIOS.dc.html",
+   "v3/V3MServicesIOSClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "Button",
+   "Card",
+   "Chip",
+   "ListRow",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.services.detail",
+  "platform": "iOS",
+  "title": "Service, feuille",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "7. Mobile, services et revues"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MServiceFeuilleIOS.dc.html",
+   "v3/V3MServiceFeuilleIOSClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "Button",
+   "Card",
+   "Chip",
+   "Dialog",
+   "ListRow",
+   "ServiceDrop",
+   "Sheet",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.reviews.list",
+  "platform": "iOS",
+  "title": "Revues, lecture seule",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "7. Mobile, services et revues"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MRevuesIOS.dc.html",
+   "v3/V3MRevuesIOSClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "Button",
+   "Chip",
+   "KeyValue",
+   "ListRow",
+   "Meter",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.reviews.detail",
+  "platform": "iOS",
+  "title": "Revue, lecture seule",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "7. Mobile, services et revues"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MRevueDetailIOS.dc.html",
+   "v3/V3MRevueDetailIOSClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "Button",
+   "KeyValue",
+   "Meter",
+   "ServiceDrop",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.services.list",
+  "platform": "Android",
+  "title": "Services",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "7. Mobile, services et revues"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MServicesAndroid.dc.html",
+   "v3/V3MServicesAndroidClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "Button",
+   "Card",
+   "Chip",
+   "ListRow",
+   "ServiceDrop",
+   "TabBar",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.services.detail",
+  "platform": "Android",
+  "title": "Service, feuille",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "7. Mobile, services et revues"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MServiceFeuilleAndroid.dc.html",
+   "v3/V3MServiceFeuilleAndroidClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "Button",
+   "Card",
+   "Chip",
+   "Dialog",
+   "ListRow",
+   "ServiceDrop",
+   "Sheet",
+   "TabBar",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.reviews.list",
+  "platform": "Android",
+  "title": "Revues, lecture seule",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "7. Mobile, services et revues"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MRevuesAndroid.dc.html",
+   "v3/V3MRevuesAndroidClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "Button",
+   "Chip",
+   "KeyValue",
+   "ListRow",
+   "Meter",
+   "ServiceDrop",
+   "TabBar",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.reviews.detail",
+  "platform": "Android",
+  "title": "Revue, lecture seule",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "7. Mobile, services et revues"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MRevueDetailAndroid.dc.html",
+   "v3/V3MRevueDetailAndroidClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "Button",
+   "KeyValue",
+   "Meter",
+   "ServiceDrop",
+   "TabBar",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.account.profile",
+  "platform": "iOS",
+  "title": "Profil",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "8. Mobile, profil et réglages"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MProfilIOS.dc.html",
+   "v3/V3MProfilIOSClair.dc.html"
+  ],
+  "components": [
+   "Card",
+   "ListRow",
+   "ServiceDrop",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.account.language",
+  "platform": "iOS",
+  "title": "Choix de la langue",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "8. Mobile, profil et réglages"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MSelecteurIOS.dc.html",
+   "v3/V3MSelecteurIOSClair.dc.html"
+  ],
+  "components": [
+   "Card",
+   "ListRow",
+   "ServiceDrop",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.account.signout",
+  "platform": "iOS",
+  "title": "Se déconnecter",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "8. Mobile, profil et réglages"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MDeconnexionIOS.dc.html",
+   "v3/V3MDeconnexionIOSClair.dc.html"
+  ],
+  "components": [
+   "Card",
+   "Dialog",
+   "ListRow",
+   "ServiceDrop",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.account.profile",
+  "platform": "Android",
+  "title": "Profil",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "8. Mobile, profil et réglages"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MProfilAndroid.dc.html",
+   "v3/V3MProfilAndroidClair.dc.html"
+  ],
+  "components": [
+   "Card",
+   "ListRow",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.account.language",
+  "platform": "Android",
+  "title": "Choix de la langue",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "8. Mobile, profil et réglages"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MSelecteurAndroid.dc.html",
+   "v3/V3MSelecteurAndroidClair.dc.html"
+  ],
+  "components": [
+   "Card",
+   "Dialog",
+   "ListRow",
+   "Switch",
+   "TabBar",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.account.signout",
+  "platform": "Android",
+  "title": "Se déconnecter",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "8. Mobile, profil et réglages"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MDeconnexionAndroid.dc.html",
+   "v3/V3MDeconnexionAndroidClair.dc.html"
+  ],
+  "components": [
+   "Card",
+   "Dialog",
+   "ListRow",
+   "Switch",
+   "TabBar",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.areas.list",
+  "platform": "iOS et Android",
+  "title": "iOS et Android côte à côte",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "9. Mobile, iOS et Android côte à côte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MCoteAccueil.dc.html",
+   "v3/V3MCoteAccueilClair.dc.html"
+  ],
+  "components": []
+ },
+ {
+  "id": "mobile.area.detail",
+  "platform": "iOS et Android",
+  "title": "iOS et Android côte à côte",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "9. Mobile, iOS et Android côte à côte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MCoteDetail.dc.html",
+   "v3/V3MCoteDetailClair.dc.html"
+  ],
+  "components": []
+ },
+ {
+  "id": "mobile.account.profile",
+  "platform": "iOS et Android",
+  "title": "iOS et Android côte à côte",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "9. Mobile, iOS et Android côte à côte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MCoteProfil.dc.html",
+   "v3/V3MCoteProfilClair.dc.html"
+  ],
+  "components": []
+ },
+ {
+  "id": "mobile.motion.toggle",
+  "platform": "iOS et Android",
+  "title": "Animation : activer",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "10. Mobile, trois animations"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MAnimActiver.dc.html",
+   "v3/V3MAnimActiverClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Switch"
+  ]
+ },
+ {
+  "id": "mobile.motion.run",
+  "platform": "iOS et Android",
+  "title": "Animation : exécution",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "10. Mobile, trois animations"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MAnimExecution.dc.html",
+   "v3/V3MAnimExecutionClair.dc.html"
+  ],
+  "components": [
+   "BuilderCanvas",
+   "Button",
+   "Card",
+   "ListRow",
+   "Switch"
+  ]
+ },
+ {
+  "id": "mobile.motion.connect",
+  "platform": "iOS et Android",
+  "title": "Animation : connexion",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "10. Mobile, trois animations"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MAnimService.dc.html",
+   "v3/V3MAnimServiceClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "ServiceDrop",
+   "Switch"
+  ]
+ },
+ {
+  "id": "ios.widget.toggle",
+  "platform": "iOS",
+  "title": "Widget interrupteur",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "11. Widgets iOS"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GIosInterrupteur.dc.html",
+   "v3/V3GIosInterrupteurClair.dc.html"
+  ],
+  "components": [
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "ios.widget.recent-runs",
+  "platform": "iOS",
+  "title": "Widget dernières exécutions",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "11. Widgets iOS"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GIosDernieres.dc.html",
+   "v3/V3GIosDernieresClair.dc.html"
+  ],
+  "components": [
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "ios.widget.summary",
+  "platform": "iOS",
+  "title": "Widget résumé",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "11. Widgets iOS"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GIosResume.dc.html",
+   "v3/V3GIosResumeClair.dc.html"
+  ],
+  "components": [
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "ios.widget.reconnect",
+  "platform": "iOS",
+  "title": "Widget à reconnecter",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "11. Widgets iOS"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GIosReconnect.dc.html",
+   "v3/V3GIosReconnectClair.dc.html"
+  ],
+  "components": [
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "ios.widget.tinted",
+  "platform": "iOS",
+  "title": "Widgets teintés",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "11. Widgets iOS"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GIosTeinte.dc.html"
+  ],
+  "components": [
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "ios.home",
+  "platform": "iOS",
+  "title": "Écran d’accueil iOS",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "11. Widgets iOS"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GIosAccueil.dc.html",
+   "v3/V3GIosAccueilClair.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "android.widget.toggle",
+  "platform": "Android",
+  "title": "Widget interrupteur",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "12. Widgets Android"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GAndInterrupteur.dc.html",
+   "v3/V3GAndInterrupteurClair.dc.html"
+  ],
+  "components": [
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "android.widget.recent-runs",
+  "platform": "Android",
+  "title": "Widget dernières exécutions",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "12. Widgets Android"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GAndDernieres.dc.html",
+   "v3/V3GAndDernieresClair.dc.html"
+  ],
+  "components": [
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "android.widget.summary",
+  "platform": "Android",
+  "title": "Widget résumé",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "12. Widgets Android"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GAndResume.dc.html",
+   "v3/V3GAndResumeClair.dc.html"
+  ],
+  "components": [
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "android.widget.reconnect",
+  "platform": "Android",
+  "title": "Widget à reconnecter",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "12. Widgets Android"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GAndReconnect.dc.html",
+   "v3/V3GAndReconnectClair.dc.html"
+  ],
+  "components": [
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "android.widget.dynamic-color",
+  "platform": "Android",
+  "title": "Couleur dynamique",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "12. Widgets Android"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GAndDynamique.dc.html",
+   "v3/V3GAndDynamiqueClair.dc.html"
+  ],
+  "components": [
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "android.home",
+  "platform": "Android",
+  "title": "Écran d’accueil Android",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "12. Widgets Android"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GAndAccueil.dc.html",
+   "v3/V3GAndAccueilClair.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "ios.live-activity.running",
+  "platform": "iOS",
+  "title": "Activité en direct, en cours",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "13. Activités en direct iOS"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GLaCours.dc.html",
+   "v3/V3GLaCoursClair.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "ios.live-activity.retrying",
+  "platform": "iOS",
+  "title": "Activité en direct, nouvel essai",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "13. Activités en direct iOS"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GLaEssai.dc.html",
+   "v3/V3GLaEssaiClair.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "ios.live-activity.review",
+  "platform": "iOS",
+  "title": "Activité en direct, revue",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "13. Activités en direct iOS"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GLaRevue.dc.html",
+   "v3/V3GLaRevueClair.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "ios.live-activity.done",
+  "platform": "iOS",
+  "title": "Activité en direct, terminée",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "13. Activités en direct iOS"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GLaFin.dc.html",
+   "v3/V3GLaFinClair.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "ios.live-activity.contexts",
+  "platform": "iOS",
+  "title": "Activité en direct, tous les emplacements",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "13. Activités en direct iOS"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GLaSituation.dc.html",
+   "v3/V3GLaSituationClair.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "android.live-update.running",
+  "platform": "Android",
+  "title": "Live Update, en cours",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "14. Live Updates Android"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GLuCours.dc.html",
+   "v3/V3GLuCoursClair.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "android.live-update.retrying",
+  "platform": "Android",
+  "title": "Live Update, nouvel essai",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "14. Live Updates Android"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GLuEssai.dc.html",
+   "v3/V3GLuEssaiClair.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "android.live-update.review",
+  "platform": "Android",
+  "title": "Live Update, revue",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "14. Live Updates Android"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GLuRevue.dc.html",
+   "v3/V3GLuRevueClair.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "android.live-update.contexts",
+  "platform": "Android",
+  "title": "Live Update, tous les emplacements",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "14. Live Updates Android"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GLuSituation.dc.html",
+   "v3/V3GLuSituationClair.dc.html"
+  ],
+  "components": [
+   "Logo",
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "mobile.surfaces.matrix",
+  "platform": "iOS et Android",
+  "title": "Tableau des surfaces (doc)",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "15. Surfaces, le tableau"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3GTableau.dc.html",
+   "v3/V3GTableauClair.dc.html"
+  ],
+  "components": [
+   "Widget / LiveActivity"
+  ]
+ },
+ {
+  "id": "mobile.team.switcher",
+  "platform": "iOS",
+  "title": "Changer d’espace",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "17. Mobile, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MEquipeEspacesIOS.dc.html",
+   "v3/V3MEquipeEspacesIOSClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Card",
+   "Chip",
+   "Dialog",
+   "FlowChain",
+   "Link",
+   "ListRow",
+   "Sheet",
+   "SpaceSwitcher",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.team.switcher",
+  "platform": "Android",
+  "title": "Changer d’espace",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "17. Mobile, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MEquipeEspacesAndroid.dc.html",
+   "v3/V3MEquipeEspacesAndroidClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Card",
+   "Chip",
+   "Dialog",
+   "FlowChain",
+   "Link",
+   "ListRow",
+   "Sheet",
+   "SpaceSwitcher",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.team.areas",
+  "platform": "iOS",
+  "title": "AREA d’une équipe",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "17. Mobile, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MEquipeIOS.dc.html",
+   "v3/V3MEquipeLecteurIOS.dc.html",
+   "v3/V3MEquipeIOSClair.dc.html",
+   "v3/V3MEquipeLecteurIOSClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Card",
+   "Chip",
+   "FlowChain",
+   "ListRow",
+   "SpaceSwitcher",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.team.areas",
+  "platform": "Android",
+  "title": "AREA d’une équipe",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "17. Mobile, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MEquipeAndroid.dc.html",
+   "v3/V3MEquipeLecteurAndroid.dc.html",
+   "v3/V3MEquipeAndroidClair.dc.html",
+   "v3/V3MEquipeLecteurAndroidClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "Card",
+   "Chip",
+   "FlowChain",
+   "ListRow",
+   "SpaceSwitcher",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "mobile.team.accept-invite",
+  "platform": "iOS",
+  "title": "Rejoindre une équipe",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "17. Mobile, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MEquipeInvitationIOS.dc.html",
+   "v3/V3MEquipeInvitationIOSClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "Button",
+   "ListRow"
+  ]
+ },
+ {
+  "id": "mobile.team.accept-invite",
+  "platform": "Android",
+  "title": "Rejoindre une équipe",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "17. Mobile, équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MEquipeInvitationAndroid.dc.html",
+   "v3/V3MEquipeInvitationAndroidClair.dc.html"
+  ],
+  "components": [
+   "AppBar",
+   "Button",
+   "ListRow",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "mobile.areas.split",
+  "platform": "iOS",
+  "title": "Accueil et détail sur iPad",
+  "artifact": "AREA, applications iOS et Android",
+  "pages": [
+   "18. Mobile, tailles d’écran"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MTailleTablette.dc.html",
+   "v3/V3MTailleTabletteClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "Chip",
+   "FlowChain",
+   "Link",
+   "ListRow",
+   "ServiceDrop",
+   "Switch",
+   "TabBar"
+  ]
+ },
+ {
+  "id": "admin.auth.signin",
+  "platform": "web (back-office)",
+  "title": "Connexion",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "1. Connexion",
+   "10. Versions 1 024 px"
+  ],
+  "states": [
+   "normal",
+   "1 024 px",
+   "erreur",
+   "staging"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOConnexion.dc.html",
+   "v3/V3BOConnexionClair.dc.html",
+   "v3/V3BOConnexionErreur.dc.html",
+   "v3/V3BOConnexionErreurClair.dc.html",
+   "v3/V3BOConnexionStaging.dc.html",
+   "v3/V3BOConnexionStagingClair.dc.html",
+   "v3/V3BOConnexion1024.dc.html",
+   "v3/V3BOConnexion1024Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Button",
+   "Card",
+   "Link",
+   "Logo",
+   "TextField"
+  ]
+ },
+ {
+  "id": "admin.auth.2fa",
+  "platform": "web (back-office)",
+  "title": "Seconde étape",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "1. Connexion",
+   "28. Back-office sur téléphone, 390 px"
+  ],
+  "states": [
+   "normal",
+   "390 px",
+   "erreur"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOVerification.dc.html",
+   "v3/V3BOVerificationClair.dc.html",
+   "v3/V3BOVerificationErreur.dc.html",
+   "v3/V3BOVerificationErreurClair.dc.html",
+   "v3/V3BOVerification390.dc.html",
+   "v3/V3BOVerification390Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Button",
+   "Card",
+   "Link",
+   "Logo"
+  ]
+ },
+ {
+  "id": "admin.auth.denied",
+  "platform": "web (back-office)",
+  "title": "Accès refusé",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "1. Connexion"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BORefuse.dc.html",
+   "v3/V3BORefuseClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Button",
+   "Card",
+   "Link",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "admin.search.palette",
+  "platform": "web (back-office)",
+  "title": "Palette de recherche",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "2. Navigation et recherche"
+  ],
+  "states": [
+   "normal",
+   "vide"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOPalette.dc.html",
+   "v3/V3BOPaletteClair.dc.html",
+   "v3/V3BOPaletteVide.dc.html",
+   "v3/V3BOPaletteVideClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "CommandPalette",
+   "Dialog",
+   "Link",
+   "ListRow",
+   "Logo",
+   "SearchField",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.views.save",
+  "platform": "web (back-office)",
+  "title": "Enregistrer une vue",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "2. Navigation et recherche"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOVueEnregistrer.dc.html",
+   "v3/V3BOVueEnregistrerClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Chip",
+   "DataTable",
+   "Dialog",
+   "Link",
+   "Logo",
+   "SearchField",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.views.share",
+  "platform": "web (back-office)",
+  "title": "Lien d’une vue",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "2. Navigation et recherche"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOVueLien.dc.html",
+   "v3/V3BOVueLienClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Chip",
+   "DataTable",
+   "Link",
+   "Logo",
+   "SearchField",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "Toast",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.roles.sidebars",
+  "platform": "web (back-office)",
+  "title": "Barre latérale par rôle (doc)",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "2. Navigation et recherche"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BORoles.dc.html",
+   "v3/V3BORolesClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Link",
+   "Logo",
+   "SideNav",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.overview",
+  "platform": "web (back-office)",
+  "title": "Vue d’ensemble",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "3. Vue d’ensemble",
+   "10. Versions 1 024 px",
+   "28. Back-office sur téléphone, 390 px"
+  ],
+  "states": [
+   "normal",
+   "1 024 px",
+   "390 px",
+   "chargement",
+   "erreur",
+   "staging",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOVue.dc.html",
+   "v3/V3BOVueClair.dc.html",
+   "v3/V3BOVueVide.dc.html",
+   "v3/V3BOVueVideClair.dc.html",
+   "v3/V3BOVueChargement.dc.html",
+   "v3/V3BOVueChargementClair.dc.html",
+   "v3/V3BOVueErreur.dc.html",
+   "v3/V3BOVueErreurClair.dc.html",
+   "v3/V3BOVueSupport.dc.html",
+   "v3/V3BOVueSupportClair.dc.html",
+   "v3/V3BOVueStaging.dc.html",
+   "v3/V3BOVueStagingClair.dc.html",
+   "v3/V3BOVue1024.dc.html",
+   "v3/V3BOVue1024Clair.dc.html",
+   "v3/V3BOVue390.dc.html",
+   "v3/V3BOVue390Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "DataTable",
+   "EmptyState",
+   "Link",
+   "ListRow",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.users.list",
+  "platform": "web (back-office)",
+  "title": "Utilisateurs",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "4. Utilisateurs",
+   "10. Versions 1 024 px",
+   "28. Back-office sur téléphone, 390 px"
+  ],
+  "states": [
+   "normal",
+   "1 024 px",
+   "390 px",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Lecture seule",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOUsers.dc.html",
+   "v3/V3BOUsersClair.dc.html",
+   "v3/V3BOUsersVide.dc.html",
+   "v3/V3BOUsersVideClair.dc.html",
+   "v3/V3BOUsersChargement.dc.html",
+   "v3/V3BOUsersChargementClair.dc.html",
+   "v3/V3BOUsersErreur.dc.html",
+   "v3/V3BOUsersErreurClair.dc.html",
+   "v3/V3BOUsersSupport.dc.html",
+   "v3/V3BOUsersSupportClair.dc.html",
+   "v3/V3BOUsersLecture.dc.html",
+   "v3/V3BOUsersLectureClair.dc.html",
+   "v3/V3BOUsers1024.dc.html",
+   "v3/V3BOUsers1024Clair.dc.html",
+   "v3/V3BOUsers390.dc.html",
+   "v3/V3BOUsers390Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Chip",
+   "DataTable",
+   "DisabledWithReason",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Notice",
+   "SearchField",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.users.detail",
+  "platform": "web (back-office)",
+  "title": "Fiche utilisateur",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "5. Fiche utilisateur",
+   "10. Versions 1 024 px",
+   "28. Back-office sur téléphone, 390 px"
+  ],
+  "states": [
+   "normal",
+   "1 024 px",
+   "390 px",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOUser.dc.html",
+   "v3/V3BOUserClair.dc.html",
+   "v3/V3BOUserVide.dc.html",
+   "v3/V3BOUserVideClair.dc.html",
+   "v3/V3BOUserChargement.dc.html",
+   "v3/V3BOUserChargementClair.dc.html",
+   "v3/V3BOUserErreur.dc.html",
+   "v3/V3BOUserErreurClair.dc.html",
+   "v3/V3BOUserSupport.dc.html",
+   "v3/V3BOUserSupportClair.dc.html",
+   "v3/V3BOUserEnAttente.dc.html",
+   "v3/V3BOUserEnAttenteClair.dc.html",
+   "v3/V3BOUser1024.dc.html",
+   "v3/V3BOUser1024Clair.dc.html",
+   "v3/V3BOUser390.dc.html",
+   "v3/V3BOUser390Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "ApprovalCard",
+   "Avatar",
+   "Button",
+   "Card",
+   "DisabledWithReason",
+   "EmptyState",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.users.timeline",
+  "platform": "web (back-office)",
+  "title": "Fiche, chronologie",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "5. Fiche utilisateur"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOUserChrono.dc.html",
+   "v3/V3BOUserChronoClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Link",
+   "ListRow",
+   "Logo",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "Timeline",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.users.devices",
+  "platform": "web (back-office)",
+  "title": "Fiche, appareils et sessions",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "5. Fiche utilisateur"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOUserAppareils.dc.html",
+   "v3/V3BOUserAppareilsClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Link",
+   "ListRow",
+   "Logo",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.users.deactivate",
+  "platform": "web (back-office)",
+  "title": "Désactiver un compte",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "6. Fiche utilisateur, actions"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOUserDesactiver.dc.html",
+   "v3/V3BOUserDesactiverClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Dialog",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.users.revoke-sessions",
+  "platform": "web (back-office)",
+  "title": "Fermer les sessions",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "6. Fiche utilisateur, actions"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOUserSessions.dc.html",
+   "v3/V3BOUserSessionsClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Dialog",
+   "Link",
+   "ListRow",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.users.role",
+  "platform": "web (back-office)",
+  "title": "Changer le rôle",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "6. Fiche utilisateur, actions"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOUserRole.dc.html",
+   "v3/V3BOUserRoleClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "ApprovalCard",
+   "Avatar",
+   "Button",
+   "Card",
+   "Dialog",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.users.delete",
+  "platform": "web (back-office)",
+  "title": "Supprimer un compte",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "6. Fiche utilisateur, actions"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOUserSupprimer.dc.html",
+   "v3/V3BOUserSupprimerClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "ApprovalCard",
+   "Avatar",
+   "Button",
+   "Card",
+   "Dialog",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.users.export",
+  "platform": "web (back-office)",
+  "title": "Exporter les données",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "6. Fiche utilisateur, actions"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOUserExport.dc.html",
+   "v3/V3BOUserExportClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Dialog",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.areas.list",
+  "platform": "web (back-office)",
+  "title": "AREA",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "7. AREA, liste",
+   "10. Versions 1 024 px"
+  ],
+  "states": [
+   "normal",
+   "1 024 px",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOAreas.dc.html",
+   "v3/V3BOAreasClair.dc.html",
+   "v3/V3BOAreasVide.dc.html",
+   "v3/V3BOAreasVideClair.dc.html",
+   "v3/V3BOAreasChargement.dc.html",
+   "v3/V3BOAreasChargementClair.dc.html",
+   "v3/V3BOAreasErreur.dc.html",
+   "v3/V3BOAreasErreurClair.dc.html",
+   "v3/V3BOAreasSupport.dc.html",
+   "v3/V3BOAreasSupportClair.dc.html",
+   "v3/V3BOAreas1024.dc.html",
+   "v3/V3BOAreas1024Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Chip",
+   "DataTable",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Notice",
+   "SearchField",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.areas.detail",
+  "platform": "web (back-office)",
+  "title": "AREA, détail",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "8. AREA, détail"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Lecture seule",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOArea.dc.html",
+   "v3/V3BOAreaClair.dc.html",
+   "v3/V3BOAreaVide.dc.html",
+   "v3/V3BOAreaVideClair.dc.html",
+   "v3/V3BOAreaChargement.dc.html",
+   "v3/V3BOAreaChargementClair.dc.html",
+   "v3/V3BOAreaErreur.dc.html",
+   "v3/V3BOAreaErreurClair.dc.html",
+   "v3/V3BOAreaSupport.dc.html",
+   "v3/V3BOAreaSupportClair.dc.html",
+   "v3/V3BOAreaLecture.dc.html",
+   "v3/V3BOAreaLectureClair.dc.html",
+   "v3/V3BOAreaEnPause.dc.html",
+   "v3/V3BOAreaEnPauseClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "Card",
+   "DisabledWithReason",
+   "Link",
+   "ListRow",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.areas.pause",
+  "platform": "web (back-office)",
+  "title": "Mettre un AREA en pause",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "8. AREA, détail"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOAreaPause.dc.html",
+   "v3/V3BOAreaPauseClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "Card",
+   "Dialog",
+   "Link",
+   "ListRow",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.runs.list",
+  "platform": "web (back-office)",
+  "title": "Exécutions",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "9. Exécutions",
+   "10. Versions 1 024 px"
+  ],
+  "states": [
+   "normal",
+   "1 024 px",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOExecs.dc.html",
+   "v3/V3BOExecsClair.dc.html",
+   "v3/V3BOExecsVide.dc.html",
+   "v3/V3BOExecsVideClair.dc.html",
+   "v3/V3BOExecsChargement.dc.html",
+   "v3/V3BOExecsChargementClair.dc.html",
+   "v3/V3BOExecsErreur.dc.html",
+   "v3/V3BOExecsErreurClair.dc.html",
+   "v3/V3BOExecsSupport.dc.html",
+   "v3/V3BOExecsSupportClair.dc.html",
+   "v3/V3BOExecs1024.dc.html",
+   "v3/V3BOExecs1024Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "DataTable",
+   "EmptyState",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "Notice",
+   "SearchField",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.runs.failures",
+  "platform": "web (back-office)",
+  "title": "Échecs définitifs",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "9. Exécutions"
+  ],
+  "states": [
+   "normal",
+   "vide"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOEchecs.dc.html",
+   "v3/V3BOEchecsClair.dc.html",
+   "v3/V3BOEchecsVide.dc.html",
+   "v3/V3BOEchecsVideClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Chip",
+   "DataTable",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "SearchField",
+   "ServiceDrop",
+   "SideNav",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.runs.retry",
+  "platform": "web (back-office)",
+  "title": "Relancer des échecs",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "9. Exécutions"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOEchecsRelancer.dc.html",
+   "v3/V3BOEchecsRelancerClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Chip",
+   "DataTable",
+   "Dialog",
+   "Link",
+   "Logo",
+   "SearchField",
+   "ServiceDrop",
+   "SideNav",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.services.list",
+  "platform": "web (back-office)",
+  "title": "Services",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "11. Services"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Lecture seule",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOServices.dc.html",
+   "v3/V3BOServicesClair.dc.html",
+   "v3/V3BOServicesVide.dc.html",
+   "v3/V3BOServicesVideClair.dc.html",
+   "v3/V3BOServicesChargement.dc.html",
+   "v3/V3BOServicesChargementClair.dc.html",
+   "v3/V3BOServicesErreur.dc.html",
+   "v3/V3BOServicesErreurClair.dc.html",
+   "v3/V3BOServicesSupport.dc.html",
+   "v3/V3BOServicesSupportClair.dc.html",
+   "v3/V3BOServicesLecture.dc.html",
+   "v3/V3BOServicesLectureClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "DataTable",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.services.detail",
+  "platform": "web (back-office)",
+  "title": "Service, détail",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "11. Services"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOService.dc.html",
+   "v3/V3BOServiceClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "KeyValue",
+   "Link",
+   "Logo",
+   "Notice",
+   "SideNav",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.services.disable",
+  "platform": "web (back-office)",
+  "title": "Désactiver un service",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "11. Services"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOServiceDesactiver.dc.html",
+   "v3/V3BOServiceDesactiverClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "ApprovalCard",
+   "Avatar",
+   "Button",
+   "Card",
+   "Dialog",
+   "KeyValue",
+   "Link",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.flags.list",
+  "platform": "web (back-office)",
+  "title": "Feature flags",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "12. Feature flags",
+   "26. Versions 1 024 px, tours 2 et 3"
+  ],
+  "states": [
+   "normal",
+   "1 024 px",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Lecture seule",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOFlags.dc.html",
+   "v3/V3BOFlagsClair.dc.html",
+   "v3/V3BOFlagsVide.dc.html",
+   "v3/V3BOFlagsVideClair.dc.html",
+   "v3/V3BOFlagsChargement.dc.html",
+   "v3/V3BOFlagsChargementClair.dc.html",
+   "v3/V3BOFlagsErreur.dc.html",
+   "v3/V3BOFlagsErreurClair.dc.html",
+   "v3/V3BOFlagsSupport.dc.html",
+   "v3/V3BOFlagsSupportClair.dc.html",
+   "v3/V3BOFlagsLecture.dc.html",
+   "v3/V3BOFlagsLectureClair.dc.html",
+   "v3/V3BOFlags1024.dc.html",
+   "v3/V3BOFlags1024Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "DataTable",
+   "DisabledWithReason",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Notice",
+   "SearchField",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.flags.detail",
+  "platform": "web (back-office)",
+  "title": "Flag, ciblage",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "12. Feature flags",
+   "28. Back-office sur téléphone, 390 px"
+  ],
+  "states": [
+   "normal",
+   "390 px"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOFlag.dc.html",
+   "v3/V3BOFlagClair.dc.html",
+   "v3/V3BOFlag390.dc.html",
+   "v3/V3BOFlag390Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "ChoiceCard",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "RolloutSteps",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.flags.kill",
+  "platform": "web (back-office)",
+  "title": "Couper un flag",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "12. Feature flags"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOFlagCouper.dc.html",
+   "v3/V3BOFlagCouperClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "ChoiceCard",
+   "Dialog",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "RolloutSteps",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.flags.rollout",
+  "platform": "web (back-office)",
+  "title": "Étendre l’activation",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "12. Feature flags"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOFlagEtendre.dc.html",
+   "v3/V3BOFlagEtendreClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "ChoiceCard",
+   "Dialog",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "RolloutSteps",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.beta.list",
+  "platform": "web (back-office)",
+  "title": "Bêta",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "13. Bêta"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOBeta.dc.html",
+   "v3/V3BOBetaClair.dc.html",
+   "v3/V3BOBetaVide.dc.html",
+   "v3/V3BOBetaVideClair.dc.html",
+   "v3/V3BOBetaChargement.dc.html",
+   "v3/V3BOBetaChargementClair.dc.html",
+   "v3/V3BOBetaErreur.dc.html",
+   "v3/V3BOBetaErreurClair.dc.html",
+   "v3/V3BOBetaSupport.dc.html",
+   "v3/V3BOBetaSupportClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Meter",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.beta.program",
+  "platform": "web (back-office)",
+  "title": "Programme de bêta",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "13. Bêta"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOBetaProgramme.dc.html",
+   "v3/V3BOBetaProgrammeClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "DataTable",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.beta.invite",
+  "platform": "web (back-office)",
+  "title": "Inviter des testeurs",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "13. Bêta"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOBetaInviter.dc.html",
+   "v3/V3BOBetaInviterClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "DataTable",
+   "Dialog",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.beta.distribution",
+  "platform": "web (back-office)",
+  "title": "Distribution",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "13. Bêta"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOBetaDistribution.dc.html",
+   "v3/V3BOBetaDistributionClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "DataTable",
+   "KeyValue",
+   "Link",
+   "Logo",
+   "Meter",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.beta.feedback",
+  "platform": "web (back-office)",
+  "title": "Retours",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "13. Bêta"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOBetaRetours.dc.html",
+   "v3/V3BOBetaRetoursClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Chip",
+   "DataTable",
+   "Link",
+   "Logo",
+   "SearchField",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.notifications.compose",
+  "platform": "web (back-office)",
+  "title": "Rédiger une notification",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "14. Notifications, rédiger",
+   "26. Versions 1 024 px, tours 2 et 3"
+  ],
+  "states": [
+   "normal",
+   "1 024 px",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BONotifs.dc.html",
+   "v3/V3BONotifsClair.dc.html",
+   "v3/V3BONotifsVide.dc.html",
+   "v3/V3BONotifsVideClair.dc.html",
+   "v3/V3BONotifsChargement.dc.html",
+   "v3/V3BONotifsChargementClair.dc.html",
+   "v3/V3BONotifsErreur.dc.html",
+   "v3/V3BONotifsErreurClair.dc.html",
+   "v3/V3BONotifsSupport.dc.html",
+   "v3/V3BONotifsSupportClair.dc.html",
+   "v3/V3BONotifsAucun.dc.html",
+   "v3/V3BONotifsAucunClair.dc.html",
+   "v3/V3BONotifsUser.dc.html",
+   "v3/V3BONotifsUserClair.dc.html",
+   "v3/V3BONotifsTous.dc.html",
+   "v3/V3BONotifsTousClair.dc.html",
+   "v3/V3BONotifs1024.dc.html",
+   "v3/V3BONotifs1024Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "ApprovalCard",
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "ChoiceCard",
+   "DataTable",
+   "Dialog",
+   "Link",
+   "ListRow",
+   "Logo",
+   "Notice",
+   "SegmentedControl",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.notifications.history",
+  "platform": "web (back-office)",
+  "title": "Historique des notifications",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "15. Notifications, historique"
+  ],
+  "states": [
+   "normal",
+   "vide"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BONotifsHisto.dc.html",
+   "v3/V3BONotifsHistoClair.dc.html",
+   "v3/V3BONotifsHistoVide.dc.html",
+   "v3/V3BONotifsHistoVideClair.dc.html",
+   "v3/V3BONotifsPartiel.dc.html",
+   "v3/V3BONotifsPartielClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "DataTable",
+   "EmptyState",
+   "Link",
+   "ListRow",
+   "Logo",
+   "Notice",
+   "SearchField",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.store.list",
+  "platform": "web (back-office)",
+  "title": "Store",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "16. Store"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOStore.dc.html",
+   "v3/V3BOStoreClair.dc.html",
+   "v3/V3BOStoreVide.dc.html",
+   "v3/V3BOStoreVideClair.dc.html",
+   "v3/V3BOStoreChargement.dc.html",
+   "v3/V3BOStoreChargementClair.dc.html",
+   "v3/V3BOStoreErreur.dc.html",
+   "v3/V3BOStoreErreurClair.dc.html",
+   "v3/V3BOStoreSupport.dc.html",
+   "v3/V3BOStoreSupportClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "DataTable",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Notice",
+   "SearchField",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.store.unpublish",
+  "platform": "web (back-office)",
+  "title": "Retirer un modèle",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "16. Store"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOStoreRetirer.dc.html",
+   "v3/V3BOStoreRetirerClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Chip",
+   "DataTable",
+   "Dialog",
+   "Link",
+   "Logo",
+   "SearchField",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.store.sources",
+  "platform": "web (back-office)",
+  "title": "Stores externes",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "16. Store"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOStoreExternes.dc.html",
+   "v3/V3BOStoreExternesClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "DataTable",
+   "Link",
+   "Logo",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.incidents.list",
+  "platform": "web (back-office)",
+  "title": "Incidents",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "17. Incidents et maintenance"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOIncidents.dc.html",
+   "v3/V3BOIncidentsClair.dc.html",
+   "v3/V3BOIncidentsVide.dc.html",
+   "v3/V3BOIncidentsVideClair.dc.html",
+   "v3/V3BOIncidentsChargement.dc.html",
+   "v3/V3BOIncidentsChargementClair.dc.html",
+   "v3/V3BOIncidentsErreur.dc.html",
+   "v3/V3BOIncidentsErreurClair.dc.html",
+   "v3/V3BOIncidentsSupport.dc.html",
+   "v3/V3BOIncidentsSupportClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "DisabledWithReason",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.incidents.detail",
+  "platform": "web (back-office)",
+  "title": "Incident",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "17. Incidents et maintenance"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOIncident.dc.html",
+   "v3/V3BOIncidentClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "KeyValue",
+   "Link",
+   "Logo",
+   "Notice",
+   "RolloutSteps",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "TextField",
+   "Timeline",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.incidents.declare",
+  "platform": "web (back-office)",
+  "title": "Déclarer un incident",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "17. Incidents et maintenance"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOIncidentDeclarer.dc.html",
+   "v3/V3BOIncidentDeclarerClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "Dialog",
+   "Link",
+   "Logo",
+   "Notice",
+   "SegmentedControl",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.maintenance.schedule",
+  "platform": "web (back-office)",
+  "title": "Planifier une maintenance",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "17. Incidents et maintenance"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOMaintenance.dc.html",
+   "v3/V3BOMaintenanceClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Dialog",
+   "Link",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.maintenance.active",
+  "platform": "web (back-office)",
+  "title": "Maintenance en cours",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "17. Incidents et maintenance"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOMaintenanceActive.dc.html",
+   "v3/V3BOMaintenanceActiveClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Link",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.incidents.history",
+  "platform": "web (back-office)",
+  "title": "Historique des incidents",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "17. Incidents et maintenance"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOIncidentsHisto.dc.html",
+   "v3/V3BOIncidentsHistoClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "DataTable",
+   "Link",
+   "Logo",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.privacy.requests",
+  "platform": "web (back-office)",
+  "title": "Demandes RGPD",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "18. RGPD, demandes",
+   "26. Versions 1 024 px, tours 2 et 3"
+  ],
+  "states": [
+   "normal",
+   "1 024 px",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BORgpd.dc.html",
+   "v3/V3BORgpdClair.dc.html",
+   "v3/V3BORgpdVide.dc.html",
+   "v3/V3BORgpdVideClair.dc.html",
+   "v3/V3BORgpdChargement.dc.html",
+   "v3/V3BORgpdChargementClair.dc.html",
+   "v3/V3BORgpdErreur.dc.html",
+   "v3/V3BORgpdErreurClair.dc.html",
+   "v3/V3BORgpdSupport.dc.html",
+   "v3/V3BORgpdSupportClair.dc.html",
+   "v3/V3BORgpd1024.dc.html",
+   "v3/V3BORgpd1024Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "DataTable",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Notice",
+   "SearchField",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.privacy.erasure",
+  "platform": "web (back-office)",
+  "title": "Suppression RGPD",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "18. RGPD, demandes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BORgpdSuppression.dc.html",
+   "v3/V3BORgpdSuppressionClair.dc.html",
+   "v3/V3BORgpdSuppressionFin.dc.html",
+   "v3/V3BORgpdSuppressionFinClair.dc.html",
+   "v3/V3BORgpdSuppressionConfirm.dc.html",
+   "v3/V3BORgpdSuppressionConfirmClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "ApprovalCard",
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "Dialog",
+   "Link",
+   "ListRow",
+   "Logo",
+   "Meter",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.privacy.retention",
+  "platform": "web (back-office)",
+  "title": "Durées de conservation",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "19. RGPD, conservation, registre, consentements"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BORgpdConservation.dc.html",
+   "v3/V3BORgpdConservationClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "DataTable",
+   "Link",
+   "Logo",
+   "SideNav",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.privacy.register",
+  "platform": "web (back-office)",
+  "title": "Registre des traitements",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "19. RGPD, conservation, registre, consentements"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BORgpdRegistre.dc.html",
+   "v3/V3BORgpdRegistreClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "DataTable",
+   "Link",
+   "Logo",
+   "SideNav",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.privacy.consents",
+  "platform": "web (back-office)",
+  "title": "Consentements",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "19. RGPD, conservation, registre, consentements"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BORgpdConsentements.dc.html",
+   "v3/V3BORgpdConsentementsClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Card",
+   "DataTable",
+   "Link",
+   "Logo",
+   "SideNav",
+   "StatusBadge",
+   "Timeline",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.audit.list",
+  "platform": "web (back-office)",
+  "title": "Journal d’audit",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "20. Journal d’audit"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOAudit.dc.html",
+   "v3/V3BOAuditClair.dc.html",
+   "v3/V3BOAuditVide.dc.html",
+   "v3/V3BOAuditVideClair.dc.html",
+   "v3/V3BOAuditChargement.dc.html",
+   "v3/V3BOAuditChargementClair.dc.html",
+   "v3/V3BOAuditErreur.dc.html",
+   "v3/V3BOAuditErreurClair.dc.html",
+   "v3/V3BOAuditSupport.dc.html",
+   "v3/V3BOAuditSupportClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "DataTable",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Notice",
+   "SearchField",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.approvals.list",
+  "platform": "web (back-office)",
+  "title": "Approbations",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "21. Approbations en attente",
+   "26. Versions 1 024 px, tours 2 et 3"
+  ],
+  "states": [
+   "normal",
+   "1 024 px",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOApprobations.dc.html",
+   "v3/V3BOApprobationsClair.dc.html",
+   "v3/V3BOApprobationsVide.dc.html",
+   "v3/V3BOApprobationsVideClair.dc.html",
+   "v3/V3BOApprobationsChargement.dc.html",
+   "v3/V3BOApprobationsChargementClair.dc.html",
+   "v3/V3BOApprobationsErreur.dc.html",
+   "v3/V3BOApprobationsErreurClair.dc.html",
+   "v3/V3BOApprobationsSupport.dc.html",
+   "v3/V3BOApprobationsSupportClair.dc.html",
+   "v3/V3BOApprobations1024.dc.html",
+   "v3/V3BOApprobations1024Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "ApprovalCard",
+   "Avatar",
+   "Button",
+   "Card",
+   "DisabledWithReason",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.approvals.approve",
+  "platform": "web (back-office)",
+  "title": "Approuver",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "21. Approbations en attente"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOApprobationsApprouver.dc.html",
+   "v3/V3BOApprobationsApprouverClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "ApprovalCard",
+   "Avatar",
+   "Button",
+   "Dialog",
+   "DisabledWithReason",
+   "Link",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.approvals.reject",
+  "platform": "web (back-office)",
+  "title": "Refuser",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "21. Approbations en attente"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOApprobationsRefuser.dc.html",
+   "v3/V3BOApprobationsRefuserClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "ApprovalCard",
+   "Avatar",
+   "Button",
+   "Dialog",
+   "DisabledWithReason",
+   "Link",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.staff.list",
+  "platform": "web (back-office)",
+  "title": "Équipe du back-office",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "22. Équipe et rôles"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOEquipe.dc.html",
+   "v3/V3BOEquipeClair.dc.html",
+   "v3/V3BOEquipeVide.dc.html",
+   "v3/V3BOEquipeVideClair.dc.html",
+   "v3/V3BOEquipeChargement.dc.html",
+   "v3/V3BOEquipeChargementClair.dc.html",
+   "v3/V3BOEquipeErreur.dc.html",
+   "v3/V3BOEquipeErreurClair.dc.html",
+   "v3/V3BOEquipeSupport.dc.html",
+   "v3/V3BOEquipeSupportClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "DataTable",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.staff.permissions",
+  "platform": "web (back-office)",
+  "title": "Matrice des rôles",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "22. Équipe et rôles"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOEquipeMatrice.dc.html",
+   "v3/V3BOEquipeMatriceClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "DataTable",
+   "Link",
+   "Logo",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.staff.role-new",
+  "platform": "web (back-office)",
+  "title": "Nouveau rôle",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "22. Équipe et rôles"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOEquipeNouveauRole.dc.html",
+   "v3/V3BOEquipeNouveauRoleClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "ApprovalCard",
+   "Avatar",
+   "Button",
+   "DataTable",
+   "Dialog",
+   "Link",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.staff.role",
+  "platform": "web (back-office)",
+  "title": "Changer le rôle d’un membre",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "22. Équipe et rôles"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOEquipeRole.dc.html",
+   "v3/V3BOEquipeRoleClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "ApprovalCard",
+   "Avatar",
+   "Button",
+   "DataTable",
+   "Dialog",
+   "Link",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.infra.overview",
+  "platform": "web (back-office)",
+  "title": "Infrastructure",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "23. Infrastructure"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOInfra.dc.html",
+   "v3/V3BOInfraClair.dc.html",
+   "v3/V3BOInfraVide.dc.html",
+   "v3/V3BOInfraVideClair.dc.html",
+   "v3/V3BOInfraChargement.dc.html",
+   "v3/V3BOInfraChargementClair.dc.html",
+   "v3/V3BOInfraErreur.dc.html",
+   "v3/V3BOInfraErreurClair.dc.html",
+   "v3/V3BOInfraSupport.dc.html",
+   "v3/V3BOInfraSupportClair.dc.html",
+   "v3/V3BOInfraCompose.dc.html",
+   "v3/V3BOInfraComposeClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "DataTable",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Meter",
+   "Notice",
+   "SegmentedControl",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.config",
+  "platform": "web (back-office)",
+  "title": "Configuration",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "24. Configuration"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Lecture seule",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOConfig.dc.html",
+   "v3/V3BOConfigClair.dc.html",
+   "v3/V3BOConfigVide.dc.html",
+   "v3/V3BOConfigVideClair.dc.html",
+   "v3/V3BOConfigChargement.dc.html",
+   "v3/V3BOConfigChargementClair.dc.html",
+   "v3/V3BOConfigErreur.dc.html",
+   "v3/V3BOConfigErreurClair.dc.html",
+   "v3/V3BOConfigSupport.dc.html",
+   "v3/V3BOConfigSupportClair.dc.html",
+   "v3/V3BOConfigLecture.dc.html",
+   "v3/V3BOConfigLectureClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "DataTable",
+   "DisabledWithReason",
+   "Link",
+   "ListRow",
+   "Logo",
+   "Notice",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "StatusBadge",
+   "Switch",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.config.confirm",
+  "platform": "web (back-office)",
+  "title": "Confirmer un réglage",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "24. Configuration"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOConfigConfirm.dc.html",
+   "v3/V3BOConfigConfirmClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Chip",
+   "Dialog",
+   "Link",
+   "ListRow",
+   "Logo",
+   "Notice",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Switch",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.links.list",
+  "platform": "web (back-office)",
+  "title": "Liens personnalisés",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "25. Liens personnalisés"
+  ],
+  "states": [
+   "normal",
+   "chargement",
+   "erreur",
+   "vide",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOLiens.dc.html",
+   "v3/V3BOLiensClair.dc.html",
+   "v3/V3BOLiensVide.dc.html",
+   "v3/V3BOLiensVideClair.dc.html",
+   "v3/V3BOLiensChargement.dc.html",
+   "v3/V3BOLiensChargementClair.dc.html",
+   "v3/V3BOLiensErreur.dc.html",
+   "v3/V3BOLiensErreurClair.dc.html",
+   "v3/V3BOLiensSupport.dc.html",
+   "v3/V3BOLiensSupportClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "DataTable",
+   "EmptyState",
+   "Link",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "Skeleton",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.links.edit",
+  "platform": "web (back-office)",
+  "title": "Ajouter un lien",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "25. Liens personnalisés"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOLienAjout.dc.html",
+   "v3/V3BOLienAjoutClair.dc.html",
+   "v3/V3BOLienRefus.dc.html",
+   "v3/V3BOLienRefusClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "DataTable",
+   "Dialog",
+   "Link",
+   "Logo",
+   "Select",
+   "SideNav",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.users.impersonate",
+  "platform": "web (back-office)",
+  "title": "Accéder au compte",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "27. Accès au compte d’un utilisateur",
+   "28. Back-office sur téléphone, 390 px"
+  ],
+  "states": [
+   "normal",
+   "390 px",
+   "erreur",
+   "vue Lecture seule",
+   "vue Support"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOUserAcces.dc.html",
+   "v3/V3BOUserAccesErreur.dc.html",
+   "v3/V3BOUserAccesModif.dc.html",
+   "v3/V3BOUserAccesSupport.dc.html",
+   "v3/V3BOUserAccesLecture.dc.html",
+   "v3/V3BOUserAccesEnCours.dc.html",
+   "v3/V3BOUserAccesClair.dc.html",
+   "v3/V3BOUserAccesErreurClair.dc.html",
+   "v3/V3BOUserAccesModifClair.dc.html",
+   "v3/V3BOUserAccesSupportClair.dc.html",
+   "v3/V3BOUserAccesLectureClair.dc.html",
+   "v3/V3BOUserAccesEnCoursClair.dc.html",
+   "v3/V3BOUserAcces390.dc.html",
+   "v3/V3BOUserAcces390Clair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "ApprovalCard",
+   "Avatar",
+   "Button",
+   "Card",
+   "ChoiceCard",
+   "Dialog",
+   "DisabledWithReason",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "Notice",
+   "SegmentedControl",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "admin.users.impersonate-log",
+  "platform": "web (back-office)",
+  "title": "Accès de l’équipe",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "27. Accès au compte d’un utilisateur"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOUserAccesJournal.dc.html",
+   "v3/V3BOUserAccesJournalClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "KeyValue",
+   "Link",
+   "ListRow",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "Tabs",
+   "TextField",
+   "Toast",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.impersonation.banner",
+  "platform": "web",
+  "title": "App web pendant un accès",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "27. Accès au compte d’un utilisateur"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOSessionHistorique.dc.html",
+   "v3/V3BOSessionHistoriqueClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "FlowChain",
+   "ImpersonationBar",
+   "Logo",
+   "SearchField",
+   "SegmentedControl",
+   "Select",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "TextField"
+  ]
+ },
+ {
+  "id": "web.impersonation.blocked",
+  "platform": "web",
+  "title": "Action bloquée, lecture seule",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "27. Accès au compte d’un utilisateur"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOSessionLectureSeule.dc.html",
+   "v3/V3BOSessionBloque.dc.html",
+   "v3/V3BOSessionLectureSeuleClair.dc.html",
+   "v3/V3BOSessionBloqueClair.dc.html"
+  ],
+  "components": [
+   "Avatar",
+   "BuilderCanvas",
+   "BuilderStep",
+   "Button",
+   "Dialog",
+   "ImpersonationBar",
+   "KeyValue",
+   "Link",
+   "Logo",
+   "Notice",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "TextField",
+   "Toast",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "web.impersonation.ended",
+  "platform": "web",
+  "title": "Fin de l’accès",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "27. Accès au compte d’un utilisateur"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOSessionFin.dc.html",
+   "v3/V3BOSessionFinClair.dc.html"
+  ],
+  "components": [
+   "Button",
+   "Card",
+   "KeyValue",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "admin.nav.mobile-menu",
+  "platform": "web (back-office)",
+  "title": "Menu sur téléphone",
+  "artifact": "AREA, back-office",
+  "pages": [
+   "28. Back-office sur téléphone, 390 px"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "clair",
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3BOMenuTelephone.dc.html",
+   "v3/V3BOMenuTelephoneClair.dc.html"
+  ],
+  "components": [
+   "AdminShell",
+   "Avatar",
+   "Button",
+   "Card",
+   "Link",
+   "ListRow",
+   "Logo",
+   "ServiceDrop",
+   "SideNav",
+   "StatusBadge",
+   "ToolButton"
+  ]
+ },
+ {
+  "id": "email.gabarit",
+  "platform": "e-mail",
+  "title": "E-mails, gabarit et règles",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "1. Gabarit et règles"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailGabarit.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.liste",
+  "platform": "e-mail",
+  "title": "E-mails, liste complète",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "1. Gabarit et règles"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailListe.dc.html"
+  ],
+  "components": [
+   "DataTable",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.bienvenue",
+  "platform": "e-mail",
+  "title": "Confirme ton adresse pour commencer",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "2. Compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailBienvenue.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.adresse-changee",
+  "platform": "e-mail",
+  "title": "Confirme ta nouvelle adresse",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "2. Compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailAdresseChangee.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.adresse-ancienne",
+  "platform": "e-mail",
+  "title": "Ton adresse de connexion va changer",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "2. Compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailAdresseAncienne.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.identite-liee",
+  "platform": "e-mail",
+  "title": "Google est lié à ton compte",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "2. Compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailIdentiteLiee.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.export",
+  "platform": "e-mail",
+  "title": "Ton export est prêt",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "2. Compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailExport.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.desactive",
+  "platform": "e-mail",
+  "title": "Ton compte est désactivé",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "2. Compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailDesactive.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.reactive",
+  "platform": "e-mail",
+  "title": "Ton compte est de nouveau actif",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "2. Compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailReactive.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.suppression-demandee",
+  "platform": "e-mail",
+  "title": "Ton compte sera supprimé le 20 janvier",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "2. Compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailSuppressionDemandee.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.supprime",
+  "platform": "e-mail",
+  "title": "Ton compte AREA est supprimé",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "2. Compte"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailSupprime.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.code",
+  "platform": "e-mail",
+  "title": "482 913 est ton code AREA",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "3. Sécurité"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailCode.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.mot-de-passe-oublie",
+  "platform": "e-mail",
+  "title": "Choisis un nouveau mot de passe",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "3. Sécurité"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailMotDePasseOublie.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.mot-de-passe-modifie",
+  "platform": "e-mail",
+  "title": "Ton mot de passe a changé",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "3. Sécurité"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailMotDePasseModifie.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.nouvelle-connexion",
+  "platform": "e-mail",
+  "title": "Nouvelle connexion depuis Chrome sur Mac",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "3. Sécurité",
+   "9. Sombre et téléphone"
+  ],
+  "states": [
+   "normal",
+   "375 px",
+   "sombre"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailNouvelleConnexion.dc.html",
+   "v3/V3MailNouvelleConnexionSombre.dc.html",
+   "v3/V3MailNouvelleConnexionMobile.dc.html",
+   "v3/V3MailNouvelleConnexionMobileSombre.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.bloquee",
+  "platform": "e-mail",
+  "title": "Connexion bloquée après 5 essais",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "3. Sécurité"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailBloquee.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.seconde-etape-activee",
+  "platform": "e-mail",
+  "title": "La seconde étape est activée",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "3. Sécurité"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailSecondeEtapeActivee.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.seconde-etape-desactivee",
+  "platform": "e-mail",
+  "title": "La seconde étape est désactivée",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "3. Sécurité"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailSecondeEtapeDesactivee.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.reconnecter",
+  "platform": "e-mail",
+  "title": "Twitch doit être reconnecté",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "4. AREA"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailReconnecter.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.echec",
+  "platform": "e-mail",
+  "title": "« Publication d’une release » a échoué",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "4. AREA"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailEchec.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.pause-equipe",
+  "platform": "e-mail",
+  "title": "L’équipe AREA a mis un AREA en pause",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "4. AREA"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailPauseEquipe.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.revue",
+  "platform": "e-mail",
+  "title": "Un message attend ton accord",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "4. AREA"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailRevue.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.resume",
+  "platform": "e-mail",
+  "title": "Ta semaine : 312 exécutions, 2 à regarder",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "4. AREA",
+   "9. Sombre et téléphone"
+  ],
+  "states": [
+   "normal",
+   "375 px",
+   "sombre"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailResume.dc.html",
+   "v3/V3MailResumeSombre.dc.html",
+   "v3/V3MailResumeMobile.dc.html",
+   "v3/V3MailResumeMobileSombre.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.invitation",
+  "platform": "e-mail",
+  "title": "Hugo Bernard t’invite dans Studio Léa",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "5. Équipes",
+   "9. Sombre et téléphone"
+  ],
+  "states": [
+   "normal",
+   "375 px",
+   "sombre"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailInvitation.dc.html",
+   "v3/V3MailInvitationSombre.dc.html",
+   "v3/V3MailInvitationMobile.dc.html",
+   "v3/V3MailInvitationMobileSombre.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.invitation-acceptee",
+  "platform": "e-mail",
+  "title": "Marc a rejoint Studio Léa",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "5. Équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailInvitationAcceptee.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.role-modifie",
+  "platform": "e-mail",
+  "title": "Tu es maintenant Administrateur de Studio Léa",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "5. Équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailRoleModifie.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.retire",
+  "platform": "e-mail",
+  "title": "Tu ne fais plus partie de Studio Léa",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "5. Équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailRetire.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.propriete",
+  "platform": "e-mail",
+  "title": "Léa Martin te propose la propriété de Studio Léa",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "5. Équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailPropriete.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.equipe-supprimee",
+  "platform": "e-mail",
+  "title": "Studio Léa sera supprimée le 20 janvier",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "5. Équipes"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailEquipeSupprimee.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.acces-ouvert",
+  "platform": "e-mail",
+  "title": "Un membre de l’équipe AREA accède à ton compte",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "6. Accès Support",
+   "9. Sombre et téléphone"
+  ],
+  "states": [
+   "normal",
+   "375 px",
+   "sombre"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailAccesOuvert.dc.html",
+   "v3/V3MailAccesOuvertSombre.dc.html",
+   "v3/V3MailAccesOuvertMobile.dc.html",
+   "v3/V3MailAccesOuvertMobileSombre.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.acces-ferme",
+  "platform": "e-mail",
+  "title": "Résumé de l’accès à ton compte",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "6. Accès Support"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailAccesFerme.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.invitation-b-o",
+  "platform": "e-mail",
+  "title": "Camille Roux t’invite dans le back-office AREA",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "7. Back-office"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailInvitationBO.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.approbation-b-o",
+  "platform": "e-mail",
+  "title": "À approuver : supprimer le compte de Léa Martin",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "7. Back-office"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailApprobationBO.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.maintenance",
+  "platform": "e-mail",
+  "title": "Maintenance dimanche 27 décembre, 6:00 à 6:30",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "8. Plateforme et bêta"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailMaintenance.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.incident",
+  "platform": "e-mail",
+  "title": "Incident résolu : retards des déclencheurs",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "8. Plateforme et bêta"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailIncident.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "KeyValue",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.beta-invitation",
+  "platform": "e-mail",
+  "title": "Tu es dans la bêta de l’app AREA",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "8. Plateforme et bêta"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailBetaInvitation.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ },
+ {
+  "id": "email.beta-version",
+  "platform": "e-mail",
+  "title": "Version de test 3.2.0 (412) disponible",
+  "artifact": "AREA, e-mails",
+  "pages": [
+   "8. Plateforme et bêta"
+  ],
+  "states": [
+   "normal"
+  ],
+  "themes": [
+   "sombre"
+  ],
+  "boards": [
+   "v3/V3MailBetaVersion.dc.html"
+  ],
+  "components": [
+   "EmailTemplate",
+   "Logo",
+   "ServiceDrop"
+  ]
+ }
+]
