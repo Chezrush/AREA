@@ -1,4 +1,9 @@
-# _Product name to be defined_
+# AREA
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/github/README_banner.png">
+  <img src="assets/github/README_banner_white.png" alt="AREA : quand ceci, alors cela." width="100%">
+</picture>
 
 An automation suite that connects the online services you already use. When an event happens in a service (a mail received, a file added, an issue opened), the product detects it and automatically triggers one or more actions in other services.
 
@@ -40,6 +45,8 @@ The product has three parts:
 ## Installation and running
 
 ```bash
+git clone https://github.com/Chezrush/AREA
+cd AREA
 cp .env.example .env          # Compose variables (ports, PostgreSQL, one password per service, token keys)
 docker compose up --build     # or: docker compose watch, which rebuilds a service when its code changes
 ```
