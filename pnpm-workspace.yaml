@@ -11,3 +11,13 @@ minimumReleaseAge: 1440
 allowBuilds:
   # Jest's file watcher ships prebuilt binaries; its script only compiles a fallback we do not need.
   '@parcel/watcher': false
+
+# Patched releases of two transitive dependencies that no upstream release updates yet. Remove each line once the
+# package that asks for the old version depends on a patched one.
+#   plist: Expo's iOS build tools read property lists through simple-plist, which asks for plist 3
+#          (GHSA-rwwr-mcmf-whxp, fixed in 5.0.1). Remove it once simple-plist depends on plist 5 or later.
+#   parse5: jest-expo pulls jest-environment-jsdom, whose jsdom 26 and @types/jsdom ask for parse5 7
+#          (GHSA-wp8c-jm64-5g84, fixed in 8.1.1). Remove it once jest-environment-jsdom moves to jsdom 27 or later.
+overrides:
+  plist: 5.2.2
+  parse5: 8.1.1
