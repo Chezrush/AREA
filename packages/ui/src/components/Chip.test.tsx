@@ -1,0 +1,20 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Chip } from './Chip';
+
+afterEach(cleanup);
+
+describe('Chip', () => {
+  it('has no button unless it can be removed', () => {
+    render(<Chip label="Discord" />);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('is removed through a named button', async () => {
+    const onRemove = vi.fn();
+    render(<Chip label="Discord" onRemove={onRemove} removeLabel="Remove Discord" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Discord' }));
+    expect(onRemove).toHaveBeenCalledOnce();
+  });
+});
