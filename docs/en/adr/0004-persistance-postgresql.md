@@ -1,11 +1,11 @@
 # ADR 0004: Persistence: PostgreSQL, third-party tokens encrypted by the application
 
-- **Status**: Proposed, to be validated by the group
+- **Status**: Proposed, to be validated by the group; partially superseded by ADR 0026
 - **Date**: 2026-12-01
 - **Deciders**: raph (gigabyteZ390), gab, jerem (R0GW1N), val (Chezrush), to be confirmed in session
 - **Milestone**: Plan
 - **Supersedes**: -
-- **Superseded by**: -
+- **Superseded by**: [ADR 0026](0026-persistence-as-built.md) in part
 
 ## Why this decision deserves an ADR
 

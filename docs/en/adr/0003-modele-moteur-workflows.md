@@ -1,11 +1,11 @@
 # ADR 0003: Workflow engine model: a bounded graph validated on save
 
-- **Status**: Proposed, to be validated by the group
+- **Status**: Proposed, to be validated by the group; partially superseded by ADR 0025
 - **Date**: 2026-12-01
 - **Deciders**: raph (gigabyteZ390), gab, jerem (R0GW1N), val (Chezrush), to be confirmed in session
 - **Milestone**: Plan
 - **Supersedes**: -
-- **Superseded by**: -
+- **Superseded by**: [ADR 0025](0025-workflow-graph-storage.md) in part
 
 ## Why this decision deserves an ADR
 

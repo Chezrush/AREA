@@ -8,6 +8,7 @@
 - **Jalon** : MVP
 - **Remplace** : -
 - **Remplacé par** : -
+- **Mis à jour** : 2026-12-21, le « À faire » est fait et les versions du tableau sont vérifiées (dernière section) ; la décision ne change pas
 
 ## Contexte
 
@@ -61,3 +62,19 @@ Non décidés ici, et restant à accepter séparément : le modèle du moteur de
   qu'un monolithe, et River est encore en version `0.x`.
 - **À faire** : le travail en cours sur le client web utilise npm et ESLint ; il doit passer à pnpm et
   Biome, ou bien cet ADR et le contrat de code doivent être amendés.
+
+## Mise à jour du 2026-12-21 : « À faire » terminé, versions vérifiées
+
+La décision reste en vigueur.
+
+- Le « À faire » ci-dessus est fait : le client web utilise pnpm et Biome. `web/package.json` lance
+  `biome check` et ne contient pas ESLint, le `package.json` racine épingle `pnpm@12.29.0`, et
+  `pnpm-lock.yaml` est commité. Les seuls `package-lock.json` restants sont dans les spikes et les PoC
+  sous `docs/en/`.
+- Versions vérifiées le 2026-12-21 dans `server/go.mod`, `compose.yaml`, `.mise.toml` et les
+  `package.json`, pour ces lignes : Go 1.27, PostgreSQL 18 (`postgres:18-alpine`), `pgx` 5.13.0,
+  `sqlc` 1.31.1, `goose` 3.30.2, River 0.51.2, Redis 8 (`redis:8-alpine`), React 19 (web 19.3.1, mobile
+  19.3.0), Vite 8.4.2, TypeScript 7.0.2, Expo ~58.1.3, pnpm 12.29.0, Biome 2.6.10 et Traefik v3.8.
+- Kubernetes, cité comme cible supplémentaire, n'est pas commencé : le dépôt ne contient aucun manifeste.
+- La ligne observabilité n'a pas été vérifiée dans son ensemble ; voir la mise à jour de
+  l'[ADR 0013](0013-observabilite-otel-grafana-glitchtip.md) pour ce qui diffère.

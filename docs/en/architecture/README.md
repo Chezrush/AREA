@@ -312,9 +312,8 @@ export is off unless it is configured ([ADR 0013](../adr/0013-observabilite-otel
 ## 10. Open points
 
 - **Graph storage**: the schema stores each graph as `jsonb` in an immutable version.
-  ADR 0003 still
-  proposes `nodes` and `edges` tables, and contract § 9 allows `jsonb` only for node configuration
-  and step outputs: both texts must be aligned, or the schema changed.
+  [ADR 0025](../adr/0025-workflow-graph-storage.md) records it, and proposes the wording that
+  contract § 9 needs: the group must confirm it.
 - **Empty condition branch**: allowed by the checks on save, both branches included, and the engine ends
   such a run `succeeded`; ADR 0003, which proposes it, is still to be accepted.
 - **`gt` and `lt` on a value that is not a number** (ADR 0003): nothing checks them on save; at run time
@@ -323,4 +322,13 @@ export is off unless it is configured ([ADR 0013](../adr/0013-observabilite-otel
 - **End state of a review that gets no answer** (ADR 0003).
 - **Key management for the final product**: the key comes from the environment for the MVP; a
   dedicated secret service (OpenBao Transit) is being considered. ADR 0007 (storage of third-party
-  tokens and key rotation) is reserved for it and has not been written.
+  tokens and key rotation) is reserved for it and has not been written; the gap and the questions the group
+  must settle are in [ADR 0026](../adr/0026-persistence-as-built.md).
+- **Planned, with an ADR and no code yet**: a back-office on a separate site
+  ([ADR 0018](../adr/0018-back-office-separate-site.md)), ownership of AREAs and teams
+  ([ADR 0020](../adr/0020-ownership-and-teams.md)), assisted access to an account
+  ([ADR 0021](../adr/0021-assisted-account-access.md)), the AREA UI library
+  ([ADR 0019](../adr/0019-area-ui-component-library.md), still Proposed), OIDC sign-in
+  ([ADR 0024](../adr/0024-authentication-built-by-the-team.md)), a service mesh with Kubernetes
+  ([ADR 0022](../adr/0022-service-mesh-istio-with-kubernetes.md)) and mobile widgets and notifications
+  ([ADR 0023](../adr/0023-mobile-platform-capabilities.md)).
