@@ -73,3 +73,10 @@ The decision stands. The code differs from it on three points.
 - The `observability` profile exists only in `compose.yaml`. `compose.prod.yaml` and `deploy/` start
   neither Grafana (LGTM) nor GlitchTip, and do not publish the metrics port: observability is not
   deployed in production.
+
+## Update of 2026-12-22: run metrics read from the runs
+
+It replaces the first point of the update of 2026-12-21. `engine-api`, and no longer the `engine`
+worker, serves `area_runs_total` and `area_run_duration_seconds` on port 9464. They are read at scrape
+time from the recorded runs (#377), so a restart no longer resets them. Collection, dashboards and
+production are still as described above.

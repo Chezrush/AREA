@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -70,7 +71,6 @@ func TestSetupWorkerRequiresDatabase(t *testing.T) {
 
 func TestSetupWorkerLogsConcurrencyAndStops(t *testing.T) {
 	t.Setenv("TEST_WORKER_CONCURRENCY", "7")
-	t.Setenv("TEST_METRICS_ADDR", "127.0.0.1:0")
 	url := storetest.NewPool(t).Config().ConnString()
 	var logs bytes.Buffer
 	rt := service.Runtime{Mode: "worker", EnvPrefix: "TEST_", DatabaseURL: url, ShutdownTimeout: time.Second, Logger: slog.New(slog.NewTextHandler(&logs, nil))}
@@ -84,6 +84,33 @@ func TestSetupWorkerLogsConcurrencyAndStops(t *testing.T) {
 		t.Fatalf("startup log %q does not show the concurrency", logs.String())
 	}
 
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- proc.Run(ctx) }()
+	cancel()
+	select {
+	case err := <-done:
+		// The queue reports the cancellation itself when it arrives before it started.
+		if err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatalf("Run() = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run() did not return once cancelled")
+	}
+}
+
+func TestSetupAPIServesTheRunMetricsAndStops(t *testing.T) {
+	t.Setenv("TEST_METRICS_ADDR", "127.0.0.1:0")
+	url := storetest.NewPool(t).Config().ConnString()
+	var logs bytes.Buffer
+	rt := service.Runtime{Mode: "api", EnvPrefix: "TEST_", DatabaseURL: url, ShutdownTimeout: time.Second,
+		Logger: slog.New(slog.NewTextHandler(&logs, nil)), GRPC: grpc.NewServer()}
+
+	proc, err := Setup(context.Background(), rt)
+	if err != nil {
+		t.Fatalf("Setup() = %v", err)
+	}
+	defer proc.Close()
 	addr := regexp.MustCompile(`metrics_addr=(\S+)`).FindStringSubmatch(logs.String())
 	if addr == nil {
 		t.Fatalf("startup log %q does not show the metrics address", logs.String())

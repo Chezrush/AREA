@@ -76,3 +76,10 @@ La décision reste en vigueur. Le code s'en écarte sur trois points.
 - Le profil `observability` n'existe que dans `compose.yaml`. `compose.prod.yaml` et `deploy/` ne lancent
   ni Grafana (LGTM) ni GlitchTip, et ne publient pas le port des métriques : l'observabilité n'est pas
   déployée en production.
+
+## Mise à jour du 2026-12-22 : métriques lues dans les runs
+
+Elle remplace le premier point de la mise à jour du 2026-12-21. C'est `engine-api`, et non plus le
+worker d'`engine`, qui sert `area_runs_total` et `area_run_duration_seconds` sur le port 9464. Elles
+sont lues à chaque collecte dans les runs enregistrés (#377) : un redémarrage ne les remet plus à zéro.
+La collecte, les tableaux de bord et la production restent comme décrit plus haut.

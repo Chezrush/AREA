@@ -124,11 +124,15 @@ production).
     suivant est une nouvelle tâche planifiée après un délai croissant (`ENGINE_STEP_MAX_ATTEMPTS`,
     `ENGINE_STEP_RETRY_DELAY`, `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), plus long si le
     fournisseur l'a demandé. Chaque essai envoie la même clé `run_id:node_id`.
-17. `engine worker` compte chaque run qui se termine, une fois sa fin validée en base, et sert les compteurs
-    sur `GET /metrics` au format Prometheus (`ENGINE_METRICS_ADDR`) : `area_runs_total{status}` et
-    `area_run_duration_seconds{status}`, de la création du run à sa fin. Chaque réplique du worker compte
-    ses propres runs. Le taux d'échec vaut
-    `rate(area_runs_total{status="failed"}[5m]) / rate(area_runs_total[5m])`.
+17. `engine api` sert les métriques des runs sur `GET /metrics` au format Prometheus
+    (`ENGINE_METRICS_ADDR`) : `area_runs_total{status}` et `area_run_duration_seconds{status}`, de la
+    création du run à sa fin. Elles sont lues à chaque collecte dans les runs enregistrés, par les vues
+    `stats_run_totals` et `stats_run_duration_buckets` (cache de `ENGINE_METRICS_CACHE_TTL`) :
+    l'historique et les métriques ne peuvent pas diverger, et un redémarrage ne perd rien. Chaque
+    réplique d'`engine api` sert les mêmes totaux : une requête sur plusieurs prend le `max` des
+    instances, jamais la `sum`. Une purge des runs ferait baisser ces compteurs, ce que Prometheus lit
+    comme une remise à zéro : rien ne purge les runs aujourd'hui. Le taux d'échec vaut
+    `rate(area_runs_total{status="failed"}[5m]) / ignoring(status) sum without(status) (rate(area_runs_total[5m]))`.
 
 ### 4.1 Contrôles sur le graphe d'un workflow
 
@@ -197,7 +201,10 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
 
 États d'un run : `queued` → `running` → `succeeded`, `failed`, `rejected` ou `expired`, avec
 `suspended` (attente d'une revue humaine) et `retrying` entre les deux. Un run terminé est immuable :
-un trigger de la base refuse de le modifier ou de le supprimer. Le schéma accepte les huit états, mais
+un trigger de la base refuse de le modifier ou de le supprimer, et un second refuse d'ajouter, de
+modifier ou de supprimer une étape d'un run terminé. Ces triggers protègent contre les bugs de
+l'application, pas contre le rôle propriétaire des tables, qui pourrait les supprimer
+([ADR 0026](../adr/0026-persistence-as-built.md)). Le schéma accepte les huit états, mais
 le moteur ne pose aujourd'hui que `queued`, `running`, `retrying`, `succeeded` et `failed` :
 `suspended`, `rejected` et `expired` relèvent de la revue humaine, qui est **prévue**.
 
@@ -316,7 +323,7 @@ tables des quatre schémas sont **construites**.
 cp .env.example .env
 make dev                                                   # ou : docker compose up --build
 curl -i http://localhost:8080/api/health
-curl http://localhost:9464/metrics                         # métriques des runs d'engine-worker
+curl http://localhost:9464/metrics                         # métriques des runs, servies par engine-api
 docker compose --profile observability up --build          # ajoute Grafana (LGTM) et GlitchTip
 make check                                                 # lint, tests, vulnérabilités, code généré
 ```

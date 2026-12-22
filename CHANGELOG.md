@@ -6,6 +6,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Added
+
+- Run record (#376): the steps of a finished run can no longer be added, changed or deleted (database trigger, as for the run itself). Each run keeps the provider of its trigger and each step that of its reaction; runs recorded before show no provider. Views over the runs (aggregates, and one row per run for its history, with no user identifier), readable by a new `grafana` database role that reads no table (`GRAFANA_DB_PASSWORD`, empty: the role cannot log in).
+
+### Changed
+
+- Run metrics (#377): `area_runs_total` and `area_run_duration_seconds` are now read from the recorded runs and served by `engine-api` instead of being counted in the memory of each worker, so a restart no longer resets them. New setting `ENGINE_METRICS_CACHE_TTL` (10 s). Every `engine-api` replica serves the same totals: aggregate them with `max`, not `sum`.
+
 ### Sécurité
 
 - Dependencies (#212): `plist` is pinned to 5.2.2 and `parse5` to 8.1.1 in `pnpm-workspace.yaml`, which removes the two high advisories (GHSA-rwwr-mcmf-whxp, GHSA-wp8c-jm64-5g84) that made the `pnpm audit` job fail. Both come through Expo's iOS build tools and the mobile test tooling (jest-expo), not through the shipped app.
