@@ -1,5 +1,5 @@
 // Package google is the Google provider: it watches the Gmail inbox of a user
-// and creates events in their calendar (doc/providers/google.md).
+// and creates events in their calendar (docs/en/providers/google.md).
 package google
 
 import (

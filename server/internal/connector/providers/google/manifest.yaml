@@ -1,4 +1,4 @@
-# Gmail and Google Calendar APIs (doc/providers/google.md).
+# Gmail and Google Calendar APIs (docs/en/providers/google.md).
 id: google
 manifest_version: 1
 name: { en: Google, fr: Google }

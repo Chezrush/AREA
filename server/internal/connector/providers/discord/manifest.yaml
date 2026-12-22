@@ -1,6 +1,6 @@
 # The user picks one channel when connecting: Discord then creates an incoming
 # webhook there. No bot joins the server and no message is read
-# (doc/providers/discord.md).
+# (docs/en/providers/discord.md).
 id: discord
 manifest_version: 1
 name: { en: Discord, fr: Discord }

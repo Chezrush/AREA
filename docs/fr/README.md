@@ -1,0 +1,37 @@
+> **Traduction** de [`README.md`](../en/README.md). En cas d'écart, la version anglaise fait foi.
+
+# Documentation
+
+## Organisation
+
+La documentation vit dans deux arbres, avec les mêmes chemins et les mêmes noms de fichiers
+([contrat de code](CODE_CONTRACT.md), section 4) :
+
+- `docs/en/` est écrit en premier et fait référence.
+- `docs/fr/` en est la traduction française. Chaque page commence par une ligne qui la marque comme traduction.
+- Un fichier qui n'est pas du texte (code de spike, résultats de benchmark, `plan/taches.csv`, images) n'existe
+  qu'une fois, sous `docs/en/`. Les pages françaises y renvoient.
+
+Une pull request qui change une page anglaise met à jour sa page française dans la même pull request.
+
+## Par où commencer
+
+| Page | Réponse à |
+| --- | --- |
+| [Vue d'ensemble de l'architecture](architecture/README.md) | Ce que font les services, ce qui est construit et ce qui est prévu |
+| [Décisions d'architecture](adr/README.md) | Pourquoi chaque technologie et chaque structure ont été choisies |
+| [Contrat de code](CODE_CONTRACT.md) | Les règles de chaque changement, et l'outil qui vérifie chacune |
+| [Déploiement](deployment.md) | Staging et production sur un serveur |
+| [Intégration continue](ci.md) | Les jobs lancés à chaque pull request |
+| [Fournisseurs](providers/github.md) | Comment chaque service tiers est connecté (une page par fournisseur) |
+| [Documents du plan](plan/README.md) | Le jalon Plan : sélection des fonctionnalités, tâches, scénarios de qualité |
+
+## Historique de cette organisation
+
+Jusqu'au 2026-12-21, la documentation vivait dans `doc/`, et une partie avait d'abord été écrite en français.
+À cette date, `doc/` a été déplacé vers `docs/en/`, et les documents qui n'existaient qu'en français ont été
+traduits en anglais. Pour ces documents, la page française est le texte d'origine, et la page anglaise est la
+traduction faite ce jour-là. Depuis, chaque page est modifiée d'abord en anglais, puis traduite.
+
+Les noms de fichiers des ADR écrits en français avant le 2026-12-10 (par exemple
+`0001-technologie-serveur.md`) sont conservés : ce sont des identifiants auxquels d'autres documents et le code renvoient.

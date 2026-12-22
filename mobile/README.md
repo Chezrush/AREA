@@ -2,7 +2,7 @@
 
 AREA's Android app, built with **Expo** (React Native, TypeScript) and **Expo Router**. It lists workflows, enables or disables them and shows what they did. It never builds workflows: the builder is web only.
 
-Conventions: [`CONVENTIONS.md`](CONVENTIONS.md). Code rules: [`doc/CODE_CONTRACT.md`](../doc/CODE_CONTRACT.md).
+Conventions: [`CONVENTIONS.md`](CONVENTIONS.md). Code rules: [`docs/en/CODE_CONTRACT.md`](../docs/en/CODE_CONTRACT.md).
 
 ## Prerequisites
 

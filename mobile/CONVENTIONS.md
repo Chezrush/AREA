@@ -1,6 +1,6 @@
 # Mobile conventions
 
-Complements `doc/CODE_CONTRACT.md` (§ 4, 7, 10, 12, 13). If they disagree, the contract wins.
+Complements `docs/en/CODE_CONTRACT.md` (§ 4, 7, 10, 12, 13). If they disagree, the contract wins.
 
 ## Commands
 

@@ -1,4 +1,4 @@
-# CI of every pull request and of main (code contract, section 14; see doc/ci.md).
+# CI of every pull request and of main (code contract, section 14; see docs/en/ci.md).
 #
 # It is one workflow with no path filter: a workflow skipped by a filter would leave a required
 # check pending for ever. The first job finds the changed areas and the others skip what does not

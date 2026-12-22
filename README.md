@@ -1,79 +1,79 @@
-# _Nom du produit à définir_
+# _Product name to be defined_
 
-Une suite d'automatisation qui relie les services en ligne que vous utilisez déjà. Quand un événement se produit dans un service (un mail reçu, un fichier ajouté, une issue ouverte), le produit le détecte et déclenche automatiquement une ou plusieurs actions dans d'autres services.
+An automation suite that connects the online services you already use. When an event happens in a service (a mail received, a file added, an issue opened), the product detects it and automatically triggers one or more actions in other services.
 
-Le produit se compose de trois parties :
+The product has three parts:
 
-- un **serveur d'application**, qui porte toute la logique : comptes, services, workflows et hooks ;
-- un **client web**, pour s'abonner aux services et construire ses workflows ;
-- un **client mobile Android**, pour suivre ses workflows, les activer ou les désactiver et voir ce qu'ils ont fait.
+- an **application server**, which holds all the logic: accounts, services, workflows and hooks;
+- a **web client**, to subscribe to services and build workflows;
+- an **Android mobile client**, to follow workflows, enable or disable them and see what they did.
 
-## Sommaire
+## Contents
 
-- [Vocabulaire](#vocabulaire)
-- [Prérequis](#prérequis)
-- [Installation et lancement](#installation-et-lancement)
+- [Vocabulary](#vocabulary)
+- [Requirements](#requirements)
+- [Installation and running](#installation-and-running)
 - [Tests](#tests)
-- [API publique](#api-publique)
+- [Public API](#public-api)
 - [Documentation](#documentation)
-- [Contribuer](#contribuer)
+- [Contributing](#contributing)
 - [Usage de l'IA](#usage-de-lia)
 - [Licence](#licence)
 
-## Vocabulaire
+## Vocabulary
 
-| Terme | Sens |
+| Term | Meaning |
 | --- | --- |
-| Service | Une plateforme tierce à laquelle l'utilisateur s'abonne (messagerie, stockage, forge logicielle…) |
-| Action | Un événement détecté dans un service ; c'est le déclencheur d'un workflow |
-| REAction | Une tâche réalisée par le produit dans un service, en réponse à une Action |
-| Hook | Le mécanisme qui détecte les Actions, sans qu'aucun client soit ouvert |
-| Workflow | Une chaîne de nœuds : un déclencheur, une ou plusieurs réactions, et au plus une condition à deux branches |
-| AREA | Le plus petit workflow possible : une Action reliée à une REAction |
+| Service | A third-party platform the user subscribes to (messaging, storage, software forge…) |
+| Action | An event detected in a service; it is the trigger of a workflow |
+| REAction | A task performed by the product in a service, in response to an Action |
+| Hook | The mechanism that detects Actions, without any client being open |
+| Workflow | A chain of nodes: a trigger, one or more reactions, and at most one condition with two branches |
+| AREA | The smallest possible workflow: one Action linked to one REAction |
 
-## Prérequis
+## Requirements
 
-- [Docker](https://docs.docker.com/get-docker/) et Docker Compose v2.24 ou plus : tout le produit se construit et se lance avec Docker Compose.
-- `make`, pour les commandes du serveur. Go n'est pas nécessaire : les commandes tournent dans des conteneurs.
-- Node.js 26 and pnpm 12, pinned in `.mise.toml` (`mise install`): only to develop the web client outside Docker.
+- [Docker](https://docs.docker.com/get-docker/) and Docker Compose v2.24 or later: the whole product is built and started with Docker Compose.
+- `make`, for the server commands. Go is not needed: the commands run in containers.
+- Node.js 26 and pnpm 12, pinned in `.mise.toml` (`mise install`): to develop the web and mobile clients outside Docker, and for `make check`, `make test` and `make gen` at the root, which also run the checks of the pnpm workspace on the host.
 
-## Installation et lancement
+## Installation and running
 
 ```bash
 cp .env.example .env          # Compose variables (ports, PostgreSQL, one password per service, token keys)
-docker compose up --build     # ou : docker compose watch, qui reconstruit un service quand son code change
+docker compose up --build     # or: docker compose watch, which rebuilds a service when its code changes
 ```
 
-Chaque service du serveur a ses propres variables, avec des valeurs par défaut adaptées à Compose. Pour les surcharger, copier `server/cmd/<service>/.env.example` en `server/cmd/<service>/.env`. The web client has its own in `web/.env.example`, only needed to develop it outside Docker.
+Each server service has its own variables, with defaults suited to Compose. To override them, copy `server/cmd/<service>/.env.example` to `server/cmd/<service>/.env`. The web client has its own in `web/.env.example`, only needed to develop it outside Docker.
 
-Pour lancer aussi l'observabilité (Grafana et GlitchTip), mettre `OTEL_EXPORTER_OTLP_ENDPOINT=http://lgtm:4318` dans `.env`, puis :
+To also start observability (Grafana and GlitchTip), set `OTEL_EXPORTER_OTLP_ENDPOINT=http://lgtm:4318` in `.env`, then run:
 
 ```bash
 docker compose --profile observability up --build
 ```
 
-| Élément | Où le trouver |
+| Item | Where to find it |
 | --- | --- |
-| Serveur d'application (API) | http://localhost:8080/api |
-| Client web | http://localhost:8080 |
-| APK Android installable | `make apk` (with the stack running), then http://localhost:8080/download/area.apk |
-| Tableau de bord Traefik | http://localhost:8081 |
+| Application server (API) | http://localhost:8080/api |
+| Web client | http://localhost:8080 |
+| Installable Android APK | `make apk` (with the stack running), then http://localhost:8080/download/area.apk |
+| Traefik dashboard | http://localhost:8081 |
 | Mailpit (development mail) | http://localhost:8025 |
-| Grafana (profil `observability`, admin / admin) | http://localhost:3000 |
-| GlitchTip (profil `observability`) | http://localhost:8000 |
+| Grafana (`observability` profile, admin / admin) | http://localhost:3000 |
+| GlitchTip (`observability` profile) | http://localhost:8000 |
 
-L'architecture du serveur (gateway HTTP, microservices gRPC, Traefik, PostgreSQL, Redis) est décrite dans l'[ADR 0011](doc/adr/0011-architecture-microservices-grpc.md).
+The server architecture (HTTP gateway, gRPC microservices, Traefik, PostgreSQL, Redis) is described in [ADR 0011](docs/en/adr/0011-architecture-microservices-grpc.md).
 
 ## Tests
 
-Serveur, depuis `server/` :
+Server, from `server/`:
 
-| Commande | Effet |
+| Command | Effect |
 | --- | --- |
-| `make test` | Tests avec détecteur de data races, dont le test de conformité au contrat OpenAPI |
-| `make lint` | golangci-lint (règles dans `server/.golangci.yml`) |
-| `make vuln` | govulncheck : vulnérabilités connues des dépendances |
-| `make generate` | Régénère le code depuis `api/openapi.yaml` (et depuis `proto/` dès qu'un contrat gRPC existe) |
+| `make test` | Tests with the data race detector, including the OpenAPI contract conformance test |
+| `make lint` | golangci-lint (rules in `server/.golangci.yml`) |
+| `make vuln` | govulncheck: known vulnerabilities in dependencies |
+| `make generate` | Regenerates the code from `api/openapi.yaml`, the gRPC contracts of `proto/` and the SQL queries (sqlc) |
 | `make check` | Lint, tests, vulnerabilities and generated-code check |
 
 Web client, from the repository root, after `pnpm install`:
@@ -89,24 +89,24 @@ Web client, from the repository root, after `pnpm install`:
 | `pnpm --filter web build` | Type check, then production build in `web/dist/` |
 | `pnpm --filter web preview` | Serves the production build locally |
 
-Shared UI rules for the web and mobile clients (tokens, contrasts, components): [`doc/ui/design-system.md`](doc/ui/design-system.md).
+Shared UI rules for the web and mobile clients (tokens, contrasts, components): [`docs/en/ui/design-system.md`](docs/en/ui/design-system.md).
 
-CI runs on every pull request and runs the checks of the areas that changed, plus a secret scan; `CI gate` sums them up. See [doc/ci.md](doc/ci.md).
+CI runs on every pull request and runs the checks of the areas that changed, plus a secret scan; `CI gate` sums them up. See [docs/en/ci.md](docs/en/ci.md).
 
 From the repository root, `make dev` starts the stack, `make check` runs every check, `make test` the tests and `make gen` the code generation.
 
-## API publique
+## Public API
 
-Le serveur sert une description **OpenAPI** de son API HTTP, avec une interface navigable. Il expose aussi la description des services, Actions et REActions disponibles, que les clients lisent pour ne rien coder en dur.
+The server serves an **OpenAPI** description of its HTTP API, with a browsable interface. It also exposes the description of the available services, Actions and REActions, which the clients read so that nothing is hard-coded.
 
-| Ressource | URL |
+| Resource | URL |
 | --- | --- |
-| Description OpenAPI | http://localhost:8080/api/openapi.yaml (source : [`server/api/openapi.yaml`](server/api/openapi.yaml)) |
-| Interface navigable de l'API (Scalar) | http://localhost:8080/api/docs |
-| État du serveur et de ses services | http://localhost:8080/api/health |
-| Description des services (`about.json`) | http://localhost:8080/api/about.json (public, with an `ETag`; lists Discord, GitHub and Spotify) |
+| OpenAPI description | http://localhost:8080/api/openapi.yaml (source: [`server/api/openapi.yaml`](server/api/openapi.yaml)) |
+| Browsable API interface (Scalar) | http://localhost:8080/api/docs |
+| State of the server and its services | http://localhost:8080/api/health |
+| Service description (`about.json`) | http://localhost:8080/api/about.json (public, with an `ETag`; lists Discord, GitHub, Google and Spotify) |
 
-Les erreurs suivent le format `application/problem+json` (RFC 9457), et chaque réponse porte un en-tête `X-Request-ID` qui permet de retrouver la requête dans les journaux ([ADR 0012](doc/adr/0012-api-http-openapi-scalar.md)).
+Errors follow the `application/problem+json` format (RFC 9457), and every response carries an `X-Request-ID` header that makes it possible to find the request in the logs ([ADR 0012](docs/en/adr/0012-api-http-openapi-scalar.md)).
 
 The contract describes every MVP route: accounts, service connections, catalogue, workflows and runs. Implemented today: `/api/health`, the catalogue (`/api/about.json`), registration (`/api/v1/auth/register`), email confirmation (`/api/v1/auth/confirm`), login (`/api/v1/auth/login`), logout (`/api/v1/auth/logout`), the current user (`/api/v1/auth/me`), the connection of services (`GET` and `POST /api/v1/connections`, `/api/v1/oauth/callback`), the workflows (`/api/v1/workflows`: create, list, read, update, enable or disable, delete) and their run history (`/api/v1/workflows/{workflowId}/runs`, `/api/v1/runs/{runId}`); every route that needs a session answers `401` without one, and the one route left, `DELETE /api/v1/connections/{connectionId}`, answers `501` with the code `server.not_implemented`. The gateway checks every request against the contract before a service sees it: a request that cannot be read, or a parameter out of bounds, is a `400`, and a body that breaks its schema is a `422` with one entry per invalid field.
 
@@ -132,33 +132,33 @@ curl -i http://localhost:8080/api/v1/auth/me -H 'Authorization: Bearer <token>'
 curl -i -X POST http://localhost:8080/api/v1/auth/logout -H 'Authorization: Bearer <token>'
 ```
 
-A service is connected from a browser that holds the session cookie: `POST /api/v1/connections` with `{"serviceId":"<id>"}` answers the `authorizationUrl` to open, and the provider sends the browser back to `/api/v1/oauth/callback`. The registered providers are [Discord](doc/providers/discord.md), [GitHub](doc/providers/github.md), [Google](doc/providers/google.md) and [Spotify](doc/providers/spotify.md). Each one needs its client id and secret in `server/cmd/connector/.env`, and the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL` registered on its side.
+A service is connected from a browser that holds the session cookie: `POST /api/v1/connections` with `{"serviceId":"<id>"}` answers the `authorizationUrl` to open, and the provider sends the browser back to `/api/v1/oauth/callback`. The registered providers are [Discord](docs/en/providers/discord.md), [GitHub](docs/en/providers/github.md), [Google](docs/en/providers/google.md) and [Spotify](docs/en/providers/spotify.md). Each one needs its client id and secret in `server/cmd/connector/.env`, and the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL` registered on its side.
 
-The [MVP demo](doc/demo/mvp-demo.md) walks through a whole workflow: a GitHub issue, a condition and two reactions.
+The [MVP demo](docs/en/demo/mvp-demo.md) walks through a whole workflow: a GitHub issue, a condition and two reactions.
 
 ## Documentation
 
-Toute la documentation est en français. Elle sera rangée dans `docs/` au fil du projet :
+The documentation is in `docs/en/`, the reference, and `docs/fr/`, its French translation; [`docs/en/README.md`](docs/en/README.md) lists the pages:
 
-| Rubrique | Contenu |
+| Section | Content |
 | --- | --- |
-| [`doc/architecture/`](doc/architecture/README.md) | Architecture overview (English, with a French translation) |
-| [`doc/adr/`](doc/adr/README.md) | Journal des décisions d'architecture |
-| [`doc/deployment.md`](doc/deployment.md) | Staging and production on a server: preparation, deployment, rollback (English) |
-| [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) | Ajouter un service, une Action, une REAction ou un type de nœud |
+| [`docs/en/architecture/`](docs/en/architecture/README.md) | Architecture overview (English, with a French translation) |
+| [`docs/en/adr/`](docs/en/adr/README.md) | Architecture decision log |
+| [`docs/en/server/`](docs/en/server/choix-techno-serveur.md), [`web/`](docs/en/web/choix-techno-web.md), [`mobile/`](docs/en/mobile/choix-techno-mobile.md), [`persistence/`](docs/en/persistence/choix-techno-persistance.md) | Technology comparisons |
+| [`docs/en/deployment.md`](docs/en/deployment.md) | Staging and production on a server: preparation, deployment, rollback (English) |
+| [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) | Add a service, an Action, a REAction or a node type |
 
-D'autres rubriques s'ajouteront au fil du projet :
+More sections will be added as the project goes on:
 
-- comparatifs de technologies ;
-- modèle de workflow et sémantique d'échec ;
-- modèle de persistance ;
-- fonctionnalités additionnelles et preuves de sécurité ;
-- rapport d'audit d'accessibilité ;
+- workflow model and failure semantics;
+- persistence model;
+- additional features and security evidence;
+- accessibility audit report;
 - post-mortem.
 
-## Contribuer
+## Contributing
 
-Le déroulé d'une contribution est décrit dans [`CONTRIBUTING.md`](CONTRIBUTING.md) : issue → branche → pull request → relecture → merge. Pour étendre le produit (nouveau service, nouveau nœud), voir [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md). Les participants s'engagent à respecter le [code de conduite](CODE_OF_CONDUCT.md). Les changements notables sont listés dans le [`CHANGELOG.md`](CHANGELOG.md).
+The course of a contribution is described in [`CONTRIBUTING.md`](CONTRIBUTING.md): issue → branch → pull request → review → merge. To extend the product (new service, new node), see [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md). Participants undertake to respect the [code of conduct](CODE_OF_CONDUCT.md). Notable changes are listed in the [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Usage de l'IA
 
@@ -166,10 +166,10 @@ Conformément à la charte IONIS sur l'usage de l'IA, nous déclarons les outils
 
 | Outil | Utilisé pour | Non utilisé pour |
 | --- | --- | --- |
-| Claude Code (Anthropic) | Rédaction de la documentation et des modèles du dépôt, configuration de l'outillage, rédaction et organisation des issues, écriture des PoC et du script de comparaison mobile. MVP (10-11 December): drafting of the code contract, zone conventions, code owners and ADR 0010, ticket plan and its creation, sprint, ticket and pull request skills. MVP: monorepo layout, drafting of the architecture overview and ADR 0014. MVP: Compose base stack, shared service runner and CI repository guard (#55). Drafting of the MVP plan update. MVP: drafting of the `connector` gRPC contract (#82). MVP: drafting of the login and session code and its tests (#80). MVP: drafting of the request validation of the gateway and its tests (#77). MVP: drafting of the `connector` schema, token encryption and their tests (#75). MVP: drafting of the session check, the signed internal token and their tests (#86). MVP: drafting of the provider manifests, the catalogue, `/about.json`, their tests and ADR 0015 (#84). MVP: drafting of the mobile client scaffold (Expo Router, i18n, Biome, Jest, tests) and Android emulator setup (#56). Jalon Plan : spikes web (React, Vue, Svelte, Next.js) et persistance avec leurs mesures, fiches des features, scénarios, ADR 0003 à 0006 et découpage en tâches (relecture en PR par un membre du groupe). Jalon MVP : rédaction des issues du client web, mise à jour de l'ADR 0005 après la décision du groupe et de la skill `/issue` ; initialisation du client web `web/` (#30) : code, configuration, tests, image Docker et CI, proposés étape par étape et validés par un membre avant chaque commit. Web client rework to the code contract (pnpm workspace, Biome, TypeScript 7, React Aria, design tokens, CSP) and drafting of the shared UI guide `doc/ui/design-system.md`, each step validated by a member before its commit. Web login and registration forms, their components, error messages and tests, then the account pages, the session and the logout (#31), each step validated by a member before its commit. Web service catalogue page, connection of a service and their tests (#32, #24). Web workflow builder: step list, parameter forms, condition, saving, reference picker and their tests (#74, #76, #78, #79, #81). Web workflow list, run history and their tests (#35). Web header and its tests (#194). Web accessibility and language checks with Playwright and axe, and their CI job (#83) | Commits et push sans l'accord d'un membre du groupe ; choix de la sélection des features et des fournisseurs (décidés par le groupe) |
+| Claude Code (Anthropic) | Rédaction de la documentation et des modèles du dépôt, configuration de l'outillage, rédaction et organisation des issues, écriture des PoC et du script de comparaison mobile. MVP (10-11 December): drafting of the code contract, zone conventions, code owners and ADR 0010, ticket plan and its creation, sprint, ticket and pull request skills. MVP: monorepo layout, drafting of the architecture overview and ADR 0014. MVP: Compose base stack, shared service runner and CI repository guard (#55). Drafting of the MVP plan update. MVP: drafting of the `connector` gRPC contract (#82). MVP: drafting of the login and session code and its tests (#80). MVP: drafting of the request validation of the gateway and its tests (#77). MVP: drafting of the `connector` schema, token encryption and their tests (#75). MVP: drafting of the session check, the signed internal token and their tests (#86). MVP: drafting of the provider manifests, the catalogue, `/about.json`, their tests and ADR 0015 (#84). MVP: drafting of the mobile client scaffold (Expo Router, i18n, Biome, Jest, tests) and Android emulator setup (#56). Jalon Plan : spikes web (React, Vue, Svelte, Next.js) et persistance avec leurs mesures, fiches des features, scénarios, ADR 0003 à 0006 et découpage en tâches (relecture en PR par un membre du groupe). Jalon MVP : rédaction des issues du client web, mise à jour de l'ADR 0005 après la décision du groupe et de la skill `/issue` ; initialisation du client web `web/` (#30) : code, configuration, tests, image Docker et CI, proposés étape par étape et validés par un membre avant chaque commit. Web client rework to the code contract (pnpm workspace, Biome, TypeScript 7, React Aria, design tokens, CSP) and drafting of the shared UI guide `docs/en/ui/design-system.md`, each step validated by a member before its commit. Web login and registration forms, their components, error messages and tests, then the account pages, the session and the logout (#31), each step validated by a member before its commit. Web service catalogue page, connection of a service and their tests (#32, #24). Web workflow builder: step list, parameter forms, condition, saving, reference picker and their tests (#74, #76, #78, #79, #81). Web workflow list, run history and their tests (#35). Web header and its tests (#194). Web accessibility and language checks with Playwright and axe, and their CI job (#83) | Commits et push sans l'accord d'un membre du groupe ; choix de la sélection des features et des fournisseurs (décidés par le groupe) |
 
 Ce qui est produit avec l'aide de l'IA suit exactement les mêmes règles que le reste du projet : relecture en pull request par un autre membre, tests, propreté et sécurité. Les membres du groupe restent auteurs et responsables de chaque commit, et chacun défend lui-même les décisions auxquelles il a contribué.
 
 ## Licence
 
-Le code est distribué sous [licence MIT](LICENSE).
+The code is distributed under the [MIT licence](LICENSE).

@@ -1,4 +1,4 @@
-# An OAuth App of GitHub (doc/providers/github.md). Its tokens do not expire by
+# An OAuth App of GitHub (docs/en/providers/github.md). Its tokens do not expire by
 # default: a revoked one is only found when GitHub refuses it.
 id: github
 manifest_version: 1

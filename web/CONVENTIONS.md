@@ -1,6 +1,6 @@
 # Web conventions
 
-Complements `doc/CODE_CONTRACT.md` (§ 4, 7, 10, 11, 13). If they disagree, the contract wins.
+Complements `docs/en/CODE_CONTRACT.md` (§ 4, 7, 10, 11, 13). If they disagree, the contract wins.
 
 ## Commands
 
@@ -31,4 +31,4 @@ web/src/
 - Show translated error messages from the API `code`, never the raw `detail`.
 - Every exported function, hook, component and type has a TSDoc comment; inside a body, a comment gives a non-obvious reason, never a paraphrase of the code (contract §§ 4 and 10).
 - Styling: **CSS Modules**. A component's styles sit next to it in `Component.module.css`, with `Component.module.d.css.ts` listing its classes, so a wrong class name fails to compile.
-- Colours, text sizes, spacing and radii come from the tokens in `styles/tokens.css`; never a raw colour for text, background or border. Which colour may go on which background: `doc/ui/design-system.md`, shared with mobile.
+- Colours, text sizes, spacing and radii come from the tokens in `styles/tokens.css`; never a raw colour for text, background or border. Which colour may go on which background: `docs/en/ui/design-system.md`, shared with mobile.

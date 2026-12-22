@@ -1,95 +1,97 @@
-# Contribuer
+# Contributing
 
-Ce document décrit comment une modification arrive dans le projet, de l'idée jusqu'au merge. Il s'applique à tout le monde, membres du groupe compris.
+This document describes how a change reaches the project, from the idea to the merge. It applies to everyone, group members included.
 
-Pour ajouter un service, une Action, une REAction ou un type de nœud, voir aussi [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md).
+To add a service, an Action, a REAction or a node type, see also [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md).
 
-## Déroulé d'une contribution
+## Course of a contribution
 
-1. **Une tâche = une issue.** Chaque issue a un responsable, au moins un label `type:*` et un label `area:*`, une milestone (`Plan`, `MVP` ou `Final Product`), un statut dans le [GitHub Project Area Main](https://github.com/users/Chezrush/projects/19) et ses dépendances. On crée l'issue à partir des modèles proposés.
-2. **Une issue = une branche**, créée depuis `main` à jour (voir [Branches](#branches)). Le statut de l'issue passe à `In progress`.
-3. **Des commits au format Conventional Commits** (voir [Commits](#commits)).
-4. **Une pull request liée à l'issue**, avec `Closes #N` dans la description, en suivant le modèle de PR. Le statut de l'issue passe à `In review`.
-5. **Relecture par un autre membre du groupe.** Personne ne merge sa propre PR sans relecture.
-6. **Merge** seulement quand les checks sont verts et la relecture approuvée. L'issue se ferme automatiquement.
+1. **One task = one issue.** Each issue has an owner, at least one `type:*` label and one `area:*` label, a milestone (`Plan`, `MVP` or `Final Product`), a status in the [GitHub Project Area Main](https://github.com/users/Chezrush/projects/19) and its dependencies. The issue is created from the provided templates.
+2. **One issue = one branch**, created from an up-to-date `main` (see [Branches](#branches)). The issue status moves to `In progress`.
+3. **Commits in the Conventional Commits format** (see [Commits](#commits)).
+4. **A pull request linked to the issue**, with `Closes #N` in the description, following the PR template. The issue status moves to `In review`.
+5. **Review by another group member.** Nobody merges their own PR without a review.
+6. **Merge** only when the checks are green and the review is approved. The issue closes automatically. The repository only allows squash and merge: the title of the pull request becomes the commit on `main`, so it follows Conventional Commits.
 
-Personne ne pousse directement sur `main`. Tant que la branche n'est pas protégée sur GitHub (seul l'administrateur du dépôt peut le faire), c'est à nous de le respecter.
+Nobody pushes directly to `main`. As long as the branch is not protected on GitHub (only the repository administrator can do it), it is up to us to respect this.
 
 ## Branches
 
-La stratégie est volontairement simple (*trunk-based*) :
+The strategy is deliberately simple (*trunk-based*):
 
-- `main` est la seule branche durable, et elle reste toujours fonctionnelle.
-- Toute modification passe par une branche courte, nommée `<type>/<numéro-issue>-<description-courte>` :
+- `main` is the only long-lived branch, and it always stays working.
+- Every change goes through a short branch, named `<type>/<issue-number>-<short-description>`:
 
-| Préfixe | Usage | Exemple |
+| Prefix | Use | Example |
 | --- | --- | --- |
-| `feat/` | Nouvelle fonctionnalité | `feat/14-builder-condition` |
-| `fix/` | Correction de bug | `fix/27-refresh-token-expire` |
+| `feat/` | New feature | `feat/14-builder-condition` |
+| `fix/` | Bug fix | `fix/27-refresh-token-expire` |
 | `docs/` | Documentation | `docs/3-fichiers-depot` |
-| `ci/` | Pipeline, Docker Compose, déploiement | `ci/8-pipeline` |
-| `test/` | Tests uniquement | `test/31-contrat-openapi` |
-| `refactor/` | Restructuration sans changement de comportement | `refactor/40-registre-noeuds` |
-| `chore/` | Outillage, configuration, dépendances | `chore/1-claude-code` |
+| `ci/` | Pipeline, Docker Compose, deployment | `ci/8-pipeline` |
+| `test/` | Tests only | `test/31-contrat-openapi` |
+| `refactor/` | Restructuring with no change of behaviour | `refactor/40-registre-noeuds` |
+| `chore/` | Tooling, configuration, dependencies | `chore/1-claude-code` |
 
-Une branche ne vit que le temps de sa PR. On la supprime après le merge.
+A branch lives only as long as its PR. It is deleted after the merge.
 
 ## Commits
 
-On utilise [Conventional Commits](https://www.conventionalcommits.org/fr/) :
+We use [Conventional Commits](https://www.conventionalcommits.org/en/):
 
 ```text
-<type>(<portée optionnelle>): <description à l'impératif>
+<type>(<optional scope>): <description in the imperative>
 ```
 
-Exemples :
+Examples:
 
 ```text
 feat(engine): reject references to undeclared keys on save
 fix(mobile): keep the server address after restart
-docs(adr): add persistence technology decision
+docs(doc): add persistence technology decision
 test(api): check the OpenAPI description against the routes
 ```
 
-Types : `feat`, `fix`, `docs`, `test`, `ci`, `refactor`, `perf`, `chore`, `build`. Un commit doit rester petit et cohérent : il fait une seule chose. L'historique sert de preuve lors de la défense individuelle : un message clair aide à expliquer sa contribution.
+Types: `feat`, `fix`, `docs`, `test`, `ci`, `refactor`, `perf`, `chore`, `build`. A commit must stay small and coherent: it does one thing. The history serves as evidence in the individual defence: a clear message helps to explain one's contribution.
 
-## Avant d'ouvrir une pull request
+## Before opening a pull request
 
-- [ ] Le lint, les tests et le build passent en local.
-- [ ] Les entrées sont **validées côté serveur**, et les chemins de succès comme d'échec sont testés.
-- [ ] La **description OpenAPI** décrit tout endpoint ajouté ou modifié, réponses d'erreur comprises.
-- [ ] Une fonctionnalité visible existe sur **les deux clients**, ou une issue est ouverte pour le client manquant. C'est le client le moins complet qui compte.
-- [ ] Toute interface respecte l'**accessibilité** (WCAG AA), et ses textes sont traduits dans toutes les langues prises en charge.
-- [ ] La **documentation** est mise à jour dans la même PR :
-  - nouveau service, Action, REAction ou type de nœud → [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) si la procédure change ;
-  - choix d'architecture → nouvel ADR dans `doc/adr/` ;
-  - fonctionnalité du catalogue → où chaque critère d'acceptation s'observe ;
-  - protection de sécurité (`SEC-*`) → fiche de preuve.
-- [ ] Une entrée est ajoutée dans [`CHANGELOG.md`](CHANGELOG.md), section « Non publié », pour tout changement notable.
-- [ ] Aucun secret n'est ajouté (jeton, mot de passe, clé), et aucun jeton n'apparaît dans les logs. Toute nouvelle variable d'environnement est documentée dans [`.env.example`](.env.example).
-- [ ] Si un outil d'IA a contribué de façon notable, la section « Usage de l'IA » du [README](README.md) est à jour.
+- [ ] Lint, tests and build pass locally.
+- [ ] Inputs are **validated on the server**, and both the success and failure paths are tested.
+- [ ] The **OpenAPI description** covers every endpoint added or changed, error responses included.
+- [ ] A visible feature exists on **both clients**, or an issue is open for the missing client. The least complete client is the one that counts.
+- [ ] Every interface respects **accessibility** (WCAG AA), and its texts are translated into every supported language.
+- [ ] The **documentation** is updated in the same PR:
+  - new service, Action, REAction or node type → [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) if the procedure changes;
+  - architecture choice → new ADR in `docs/en/adr/`;
+  - catalogue feature → where each acceptance criterion can be observed;
+  - security protection (`SEC-*`) → evidence sheet.
+- [ ] An entry is added to [`CHANGELOG.md`](CHANGELOG.md), section « Non publié », for every notable change.
+- [ ] No secret is added (token, password, key), and no token appears in the logs. Every new environment variable is documented in [`.env.example`](.env.example) (Compose) or in `server/cmd/<service>/.env.example` (one service).
+- [ ] If an AI tool contributed notably, the section « Usage de l'IA » of the [README](README.md) is up to date.
 
-## Intégration continue
+## Continuous integration
 
-CI runs with GitHub Actions on this repository and reports its results as checks on pull requests. Its jobs, and how to run them locally, are described in [`doc/ci.md`](doc/ci.md).
+CI runs with GitHub Actions on this repository and reports its results as checks on pull requests. Its jobs, and how to run them locally, are described in [`docs/en/ci.md`](docs/en/ci.md).
 
-Si un check échoue, **on corrige la cause**. On ne désactive jamais un test, on n'ajoute pas de `skip` et on ne coupe pas une règle de lint pour faire passer la CI. Si la cause est hors de portée de la PR, on le signale dans la PR et on ouvre une issue. **Une PR sans checks n'est pas une PR verte.**
+If a check fails, **fix the cause**. Never disable a test, never add a `skip` and never turn off a lint rule to make the CI pass. If the cause is out of the PR's reach, say so in the PR and open an issue. **A PR without checks is not a green PR.**
 
-## Relecture
+## Review
 
-La personne qui relit vérifie :
+The reviewer checks:
 
-- que le changement répond à l'issue, et seulement à elle ;
-- que le code est lisible et testé, sans code mort ni fichier orphelin ;
-- que la logique métier reste sur le serveur et que le moteur n'a pas été modifié pour ajouter un connecteur ;
-- que la sécurité tient : entrées validées, jetons protégés, aucun secret ;
-- le contrat OpenAPI, l'accessibilité, les traductions et la documentation.
+- that the change answers the issue, and only that issue;
+- that the code is readable and tested, with no dead code or orphan file;
+- that the business logic stays on the server and that the engine was not changed to add a connector;
+- that security holds: inputs validated, tokens protected, no secret;
+- the OpenAPI contract, accessibility, translations and documentation.
 
-Elle laisse des commentaires précis et constructifs, puis approuve ou demande des modifications.
+The reviewer leaves precise, constructive comments, then approves or requests changes.
 
 ## Versions
 
-Les versions suivent le [versionnage sémantique](https://semver.org/lang/fr/). À chaque jalon (Plan, MVP, Final Product) :
+Versions follow [semantic versioning](https://semver.org/). At each milestone (Plan, MVP, Final Product):
 
-- on déplace la section « Non publié » du `CHANGELOG.md` sous un numéro de version ;
-- on pose un tag `vX.Y.Z` sur `main`.
+- the « Non publié » section of `CHANGELOG.md` is moved under a version number;
+- a `vX.Y.Z` tag is set on `main`.
+
+The steps are in [Release a version](HOWTOCONTRIBUTE.md#release-a-version).

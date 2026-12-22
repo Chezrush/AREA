@@ -1,2 +1,2 @@
 # Image findings that are accepted on purpose, one CVE identifier per line. Each one must be
-# justified in doc/security/accepted-findings.md (code contract, section 14). None today.
+# justified in docs/en/security/accepted-findings.md (code contract, section 14). None today.

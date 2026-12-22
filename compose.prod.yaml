@@ -1,5 +1,5 @@
 # Deployment of one environment (staging or production) on a host that already runs a shared Traefik
-# (ADR 0008, doc/deployment.md). It is used on top of compose.yaml, by deploy/ssh/deploy.sh:
+# (ADR 0008, docs/en/deployment.md). It is used on top of compose.yaml, by deploy/ssh/deploy.sh:
 #
 #   docker compose --env-file .env --env-file release.env -f compose.yaml -f compose.prod.yaml up -d
 #
