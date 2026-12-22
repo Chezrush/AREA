@@ -23,6 +23,7 @@ export function buildTs(): string {
     constant('palette', 'Raw colours, the same in both themes.', source.palette),
     constant('theme', 'Colours of each theme.', { light, dark }),
     constant('space', 'Spacing scale, in density-independent pixels.', source.space),
+    constant('size', 'Heights of controls.', source.size),
     constant('radius', 'Corner radii.', source.radius),
     constant('font', 'Font stacks.', source.font),
     constant(

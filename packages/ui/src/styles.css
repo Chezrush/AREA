@@ -90,6 +90,8 @@
   --color-cassis-cote: var(--area-cassis-cote);
 
   --spacing-0: 0px;
+  --spacing-target: var(--area-size-target);
+  --spacing-cta: var(--area-size-cta);
   --spacing-1: var(--area-space-1);
   --spacing-2: var(--area-space-2);
   --spacing-3: var(--area-space-3);

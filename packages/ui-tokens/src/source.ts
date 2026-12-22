@@ -198,3 +198,9 @@ export const blur = {
   bar: 24,
   sheet: 40,
 } as const;
+
+/** Heights of controls, in pixels: the smallest pointer target and the main call to action. */
+export const size = {
+  target: 44,
+  cta: 60,
+} as const;

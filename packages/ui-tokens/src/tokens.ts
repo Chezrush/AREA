@@ -95,6 +95,12 @@ export const space = {
   '9': 96,
 } as const;
 
+/** Heights of controls. */
+export const size = {
+  target: 44,
+  cta: 60,
+} as const;
+
 /** Corner radii. */
 export const radius = {
   chip: 9,
