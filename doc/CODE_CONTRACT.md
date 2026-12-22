@@ -1,8 +1,8 @@
 # AREA — Code Contract
 
-- **Version**: 1.2.1 — 2026-12-13 (web styling: CSS Modules)
+- **Version**: 1.3.0 — 2026-12-21 (back-office client, documentation in `docs/en` and `docs/fr`, guided builder, web styling reopened)
 - **Status**: accepted by the team (decisions logged on 2026-12-09)
-- **Source of truth**: this English file. `CODE_CONTRACT.fr.md` is a translation; if they differ, English wins.
+- **Source of truth**: this English file. `docs/fr/CODE_CONTRACT.md` is its translation; if they differ, English wins.
 - **Scope**: every line of code, configuration and documentation in this repository, whoever writes it (team member or automated coding agent).
 - **Changing this contract**: a pull request approved by **two** members.
 
@@ -12,9 +12,9 @@
 
 ## 1. Architecture invariants
 
-Breaking one of these requires an ADR in `doc/adr/`.
+Breaking one of these requires an ADR in `docs/en/adr/`.
 
-1. **Services.** `gateway`, `identity`, `connector`, `workflow`, `engine` (one binary, three modes: `api`, `scheduler`, `worker`). Clients: `web` (SPA) and `mobile` (Expo). Build helper: `mobile-builder`. Planned later: `ai` (Python) and `notifier`. Each new service needs an ADR that justifies the split.
+1. **Services.** `gateway`, `identity`, `connector`, `workflow`, `engine` (one binary, three modes: `api`, `scheduler`, `worker`). Clients: `web` (SPA), `mobile` (Expo) and `back-office` (a separate SPA for the team, on its own address: ADR 0018). Build helper: `mobile-builder`. Planned later: `ai` (Python) and `notifier`. Each new service needs an ADR that justifies the split.
 2. **Exposure.** Only Traefik and `gateway` are reachable from outside. Clients never call a service directly.
 3. **Contracts.** The public API is REST/JSON, described **first** in `server/api/openapi.yaml`. Internal calls use gRPC, with contracts in `server/proto/`.
 4. **Data ownership.** Each service has its own PostgreSQL schema, role and database URL variable (`<SERVICE>_DATABASE_URL`, § 15). Joins and foreign keys across schemas are forbidden.
@@ -37,12 +37,15 @@ server/                       single Go module (Makefile, .golangci.yml, Dockerf
   proto/area/<service>/v1/    gRPC contracts
   api/openapi.yaml            public API contract
 web/                          React SPA
+back-office/                  React SPA of the support and operations team (ADR 0018)
 mobile/                       Expo app
   modules/<name>/             native modules (Kotlin / Swift), rare and justified
 packages/api-client/          TypeScript client generated from openapi.yaml
 compose.yaml  compose.prod.yaml  Makefile  .env.example    at the repository root
 deploy/traefik/  deploy/ssh/  deploy/k8s/  deploy/observability/
-doc/                          ADRs, architecture, this contract
+docs/en/                      documentation, English, the reference: ADRs, architecture, this contract
+docs/fr/                      French translation, same paths and file names as docs/en/
+design/design-system/passation/   design handover: tokens, screens, components, strings
 ```
 
 ## 3. Toolchain
@@ -67,7 +70,8 @@ doc/                          ADRs, architecture, this contract
 ## 4. Language
 
 - **English** for identifiers, file names, commits, pull requests, issues, log messages, code comments and documentation.
-- French translations of documentation live next to the original as `*.fr.md`, marked "Traduction" at the top. English is the reference.
+- Documentation lives in `docs/en/` (the reference) and `docs/fr/` (its French translation), with the same paths and file names in both trees. A pull request that changes an English page updates its French page in the same pull request, and each French page is marked "Traduction" at the top. A file that is not text (spike code, benchmark results, images) lives once, under `docs/en/`, and the French pages link to it.
+- Until the pull request that moves `doc/` to `docs/` (#85) is merged, documentation stays in `doc/` and its translations are `*.fr.md` files next to the original.
 - **No user-facing text is hardcoded.** Every visible string goes through i18n keys, in English and French (§ 10).
 - New code, commits, issues and documents are written in English. Material written before 2026-12-10 may still be in French; it is translated after the MVP.
 - A comment explains **why**, never **what** the next line does. A comment that paraphrases the code is deleted in review. Language-specific rules: § 6 (Go) and § 10 (TypeScript).
@@ -200,8 +204,9 @@ Any dependency outside this table needs a written justification in the pull requ
 ## 11. Web
 
 - React 19.2+, Vite 8, `@vitejs/plugin-react` v6, React Router 8 (library mode).
-- **Components**: React Aria Components. **Styling**: CSS Modules (chosen by the web owner in #30). Design tokens are CSS variables shared with mobile.
-- **Builder**: a list of steps, where the condition shows two sub-lists. A read-only graph view (`@xyflow/react`) may come later.
+- **Components**: React Aria Components. **Styling**: open. `web/` uses CSS Modules today; whether to keep them or move to Tailwind v4 is the web owner's choice, recorded in ADR 0019 (proposed). Design tokens are CSS variables shared with mobile.
+- **Builder**: a guided vertical flow. The trigger comes first, the reactions follow one under the other, and the condition is one step that opens two vertical branches (yes and otherwise) which never merge, each ending with an explicit "End". There is no free canvas, zoom or dragging. A read-only graph view (`@xyflow/react`) may come later.
+- **Back-office** (ADR 0018): a second SPA built with the same stack and the same components as `web`. It has its own container, its own address, its own content security policy and its own redirect target in the list that `identity` accepts, and it appears nowhere in the web application.
 - **Security**:
   - strict CSP served by the web container;
   - `dangerouslySetInnerHTML` forbidden (Biome);
@@ -235,7 +240,7 @@ Any dependency outside this table needs a written justification in the pull requ
 
 - Platform: GitHub Actions. One workflow runs on every pull request; it detects which of `server`, `web`, `mobile`, `proto`, `api`, `deploy` changed and skips the jobs that do not apply (a skipped job counts as passed; a workflow skipped by a path filter would leave the required check pending forever).
 - **Security scans**: `govulncheck`, `gosec` (inside golangci-lint), `pnpm audit`, Trivy (images), gitleaks (content and history). Findings of severity **High** or above block the merge.
-- **Accepted findings** are recorded with their rationale and compensating measures in `doc/security/accepted-findings.md`.
+- **Accepted findings** are recorded with their rationale and compensating measures in `docs/en/security/accepted-findings.md`.
 - **Dockerfiles**:
   - multi-stage builds;
   - Go images on `distroless/static:nonroot`;

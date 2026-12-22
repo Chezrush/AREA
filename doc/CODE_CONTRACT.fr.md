@@ -1,10 +1,10 @@
-> **Traduction** de `CODE_CONTRACT.md` (version 1.2.1). En cas d'écart, la version anglaise fait foi.
+> **Traduction** de `CODE_CONTRACT.md` (version 1.3.0). En cas d'écart, la version anglaise fait foi.
 
 # AREA — Contrat de code
 
-- **Version** : 1.2.1 — 2026-12-13 (styles du web : CSS Modules)
+- **Version** : 1.3.0 — 2026-12-21 (client back-office, documentation dans `docs/en` et `docs/fr`, builder guidé, style du web rouvert)
 - **Statut** : accepté par l'équipe (décisions consignées le 2026-12-09)
-- **Référence** : `CODE_CONTRACT.md` (anglais). Ce fichier en est la traduction.
+- **Référence** : `docs/en/CODE_CONTRACT.md` (anglais). Ce fichier en est la traduction.
 - **Portée** : chaque ligne de code, de configuration et de documentation du dépôt, quel qu'en soit l'auteur (membre de l'équipe ou agent de code automatisé).
 - **Modifier ce contrat** : une pull request approuvée par **deux** membres.
 
@@ -14,9 +14,9 @@
 
 ## 1. Invariants d'architecture
 
-En casser un exige un ADR dans `doc/adr/`.
+En casser un exige un ADR dans `docs/en/adr/`.
 
-1. **Services.** `gateway`, `identity`, `connector`, `workflow`, `engine` (un binaire, trois modes : `api`, `scheduler`, `worker`). Clients : `web` (SPA) et `mobile` (Expo). Outil de build : `mobile-builder`. Prévus plus tard : `ai` (Python) et `notifier`. Tout nouveau service exige un ADR qui justifie le découpage.
+1. **Services.** `gateway`, `identity`, `connector`, `workflow`, `engine` (un binaire, trois modes : `api`, `scheduler`, `worker`). Clients : `web` (SPA), `mobile` (Expo) et `back-office` (une SPA séparée pour l'équipe, à sa propre adresse : ADR 0018). Outil de build : `mobile-builder`. Prévus plus tard : `ai` (Python) et `notifier`. Tout nouveau service exige un ADR qui justifie le découpage.
 2. **Exposition.** Seuls Traefik et `gateway` sont joignables de l'extérieur. Les clients n'appellent jamais un service directement.
 3. **Contrats.** L'API publique est en REST/JSON, décrite **d'abord** dans `server/api/openapi.yaml`. Les appels internes passent par gRPC, avec les contrats dans `server/proto/`.
 4. **Propriété des données.** Chaque service a son schéma PostgreSQL, son rôle et sa variable d'URL de base (`<SERVICE>_DATABASE_URL`, § 15). Les jointures et clés étrangères entre schémas sont interdites.
@@ -39,12 +39,15 @@ server/                       un seul module Go (Makefile, .golangci.yml, Docker
   proto/area/<service>/v1/    contrats gRPC
   api/openapi.yaml            contrat de l'API publique
 web/                          SPA React
+back-office/                  SPA React de l'équipe support et exploitation (ADR 0018)
 mobile/                       application Expo
   modules/<nom>/              modules natifs (Kotlin / Swift), rares et justifiés
 packages/api-client/          client TypeScript généré depuis openapi.yaml
 compose.yaml  compose.prod.yaml  Makefile  .env.example    à la racine du dépôt
 deploy/traefik/  deploy/ssh/  deploy/k8s/  deploy/observability/
-doc/                          ADR, architecture, ce contrat
+docs/en/                      documentation en anglais, la référence : ADR, architecture, ce contrat
+docs/fr/                      traduction française, mêmes chemins et mêmes noms de fichiers que docs/en/
+design/design-system/passation/   passation du design : jetons, écrans, composants, textes
 ```
 
 ## 3. Outillage
@@ -69,7 +72,8 @@ doc/                          ADR, architecture, ce contrat
 ## 4. Langue
 
 - **Anglais** pour les identifiants, les noms de fichiers, les commits, les pull requests, les tickets, les messages de log, les commentaires et la documentation.
-- Les traductions françaises de la documentation sont placées à côté de l'original, sous la forme `*.fr.md`, avec la mention « Traduction » en tête. L'anglais fait foi.
+- La documentation vit dans `docs/en/` (la référence) et `docs/fr/` (sa traduction française), avec les mêmes chemins et les mêmes noms de fichiers dans les deux arbres. Une pull request qui change une page anglaise met à jour sa page française dans la même pull request, et chaque page française porte la mention « Traduction » en tête. Un fichier qui n'est pas du texte (code de spike, résultats de benchmark, images) n'existe qu'une fois, sous `docs/en/`, et les pages françaises y renvoient.
+- Tant que la pull request qui déplace `doc/` vers `docs/` (#85) n'est pas fusionnée, la documentation reste dans `doc/` et ses traductions sont des fichiers `*.fr.md` à côté de l'original.
 - **Aucun texte visible par l'utilisateur n'est écrit en dur.** Tout passe par des clés i18n, en anglais et en français (§ 10).
 - Le nouveau code, les commits, les tickets et les documents sont écrits en anglais. Ce qui a été écrit avant le 2026-12-10 peut encore être en français ; il est traduit après le MVP.
 - Un commentaire explique **pourquoi**, jamais **ce que** fait la ligne suivante. Un commentaire qui paraphrase le code est supprimé en relecture. Règles propres à chaque langage : § 6 (Go) et § 10 (TypeScript).
@@ -202,8 +206,9 @@ Toute dépendance absente de ce tableau doit être justifiée par écrit dans la
 ## 11. Web
 
 - React 19.2+, Vite 8, `@vitejs/plugin-react` v6, React Router 8 (mode bibliothèque).
-- **Composants** : React Aria Components. **Styles** : CSS Modules (choisis par le propriétaire du web dans #30). Les jetons de design sont des variables CSS partagées avec le mobile.
-- **Builder** : une liste d'étapes, où la condition affiche deux sous-listes. Une vue graphique en lecture seule (`@xyflow/react`) pourra venir plus tard.
+- **Composants** : React Aria Components. **Styles** : ouvert. `web/` utilise aujourd'hui CSS Modules ; les garder ou passer à Tailwind v4 est le choix du propriétaire du web, consigné dans l'ADR 0019 (proposé). Les jetons de design sont des variables CSS partagées avec le mobile.
+- **Builder** : un flux vertical guidé. Le déclencheur vient en premier, les réactions suivent l'une sous l'autre, et la condition est une étape qui ouvre deux branches verticales (oui et sinon) qui ne se rejoignent jamais, chacune finie par un « Fin » explicite. Pas de canevas libre, de zoom ni de déplacement. Une vue graphique en lecture seule (`@xyflow/react`) pourra venir plus tard.
+- **Back-office** (ADR 0018) : une seconde SPA construite avec la même pile et les mêmes composants que `web`. Elle a son propre conteneur, sa propre adresse, sa propre politique de sécurité de contenu et sa propre cible de redirection dans la liste qu'`identity` accepte, et elle n'apparaît nulle part dans l'application web.
 - **Sécurité** :
   - CSP stricte servie par le conteneur web ;
   - `dangerouslySetInnerHTML` interdit (Biome) ;
@@ -237,7 +242,7 @@ Toute dépendance absente de ce tableau doit être justifiée par écrit dans la
 
 - Plateforme : GitHub Actions. Un seul workflow tourne sur chaque pull request ; il détecte lesquels de `server`, `web`, `mobile`, `proto`, `api`, `deploy` ont changé et saute les jobs inutiles (un job sauté compte comme réussi ; un workflow écarté par un filtre de chemins laisserait le check obligatoire en attente pour toujours).
 - **Scans de sécurité** : `govulncheck`, `gosec` (dans golangci-lint), `pnpm audit`, Trivy (images), gitleaks (contenu et historique). Les résultats de sévérité **High** ou plus bloquent la fusion.
-- **Les vulnérabilités acceptées** sont consignées, avec leur justification et les mesures compensatoires, dans `doc/security/accepted-findings.md`.
+- **Les vulnérabilités acceptées** sont consignées, avec leur justification et les mesures compensatoires, dans `docs/en/security/accepted-findings.md`.
 - **Dockerfiles** :
   - builds multi-étapes ;
   - images Go basées sur `distroless/static:nonroot` ;
