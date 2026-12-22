@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- `packages/ui-tokens` (`@area/ui-tokens`): the design tokens of the handover in one source, `src/source.ts`, from which `tokens.css` (light and dark themes, `data-theme` and `prefers-color-scheme`, reduced motion, `--area-*` variables) and typed constants are generated. No client uses it yet. The colours are those of the handover, whose contrast has not been corrected: `accent`, the focus ring colour of the handover, stays under the WCAG AA ratio on light backgrounds until the accessibility pass.
 - Run record (#376): the steps of a finished run can no longer be added, changed or deleted (database trigger, as for the run itself). Each run keeps the provider of its trigger and each step that of its reaction; runs recorded before show no provider. Views over the runs (aggregates, and one row per run for its history, with no user identifier), readable by a new `grafana` database role that reads no table (`GRAFANA_DB_PASSWORD`, empty: the role cannot log in).
 
 ### Changed

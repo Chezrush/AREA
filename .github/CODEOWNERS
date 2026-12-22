@@ -18,6 +18,7 @@
 /web/                               @gigabyteZ390 @gabdao
 /mobile/                            @gabdao @gigabyteZ390
 /packages/api-client/               @gigabyteZ390 @gabdao
+/packages/ui-tokens/                @gigabyteZ390 @gabdao
 /biome.json                         @gigabyteZ390 @gabdao @Chezrush
 /package.json                       @gigabyteZ390 @gabdao @Chezrush
 /pnpm-workspace.yaml                @gigabyteZ390 @gabdao @Chezrush
