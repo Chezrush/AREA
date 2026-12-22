@@ -7,6 +7,7 @@
 - **Supersedes**: partially [ADR 0011](0011-architecture-microservices-grpc.md): only its "work queue" choice (Asynq on Redis). The rest of ADR 0011 stands.
 - **Superseded by**: -
 - **Updated**: 2026-12-14, result of the verification (last section); the decision does not change
+- **Updated**: 2026-12-21, Redis is now used by the gateway; run metrics and the Google idempotency (last section); the decision does not change
 
 ## Context
 
@@ -97,3 +98,18 @@ interface. There are two levels of retry: River replays a job after an internal 
 - A job that River discards after its last attempt leaves its run unfinished: nothing reconciles it.
 - The queue metrics (depth, job latency) are not exported yet, so the load on PostgreSQL is not measured.
 - No service connects to Redis yet: it runs in Compose, for the caches and counters to come.
+
+## Update of 2026-12-21: Redis, idempotency and metrics
+
+The decision stands: River behind `internal/platform/queue` (the only package that imports it), Asynq
+gone, and the event, the run and its first job written in one transaction (`ingest.go` enqueues with
+`EnqueueTx` inside the transaction of `Record`).
+
+- A service now connects to Redis: `gateway` keeps its rate-limit counters there (#203,
+  `server/cmd/gateway/main.go`, `server/internal/gateway/ratelimit/redis.go`). This replaces the last
+  limit above. Redis still holds only counters that can be rebuilt, never work.
+- Compose still starts Redis with `--appendonly yes` (`compose.yaml`), so that counters survive a restart.
+  It is a convenience, not a requirement of the decision.
+- Google (#205) declares `idempotency: native`; GitHub, Discord and Spotify still declare `none`.
+- The queue metrics (depth, job latency) are still not exported. #206 only adds run metrics
+  (`area_runs_total`, `area_run_duration_seconds`), see [ADR 0013](0013-observabilite-otel-grafana-glitchtip.md).

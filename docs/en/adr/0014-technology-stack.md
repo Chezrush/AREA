@@ -6,6 +6,7 @@
 - **Milestone**: MVP
 - **Supersedes**: -
 - **Superseded by**: -
+- **Updated**: 2026-12-21, the "To do" is done and the versions of the table are checked (last section); the decision does not change
 
 ## Context
 
@@ -58,3 +59,18 @@ Not decided here, and still to be accepted on their own: the workflow engine mod
   and River is still at a `0.x` version.
 - **To do**: the web client work in progress uses npm and ESLint; it has to move to pnpm and Biome, or
   this ADR and the code contract have to be amended.
+
+## Update of 2026-12-21: "To do" done, versions checked
+
+The decision stands.
+
+- The "To do" above is done: the web client uses pnpm and Biome. `web/package.json` runs `biome check`
+  and has no ESLint, the root `package.json` pins `pnpm@12.29.0`, and `pnpm-lock.yaml` is committed. The
+  only `package-lock.json` files left are in the spikes and proofs of concept under `docs/en/`.
+- Versions checked on 2026-12-21 against `server/go.mod`, `compose.yaml`, `.mise.toml` and the
+  `package.json` files, for these rows: Go 1.27, PostgreSQL 18 (`postgres:18-alpine`), `pgx` 5.13.0,
+  `sqlc` 1.31.1, `goose` 3.30.2, River 0.51.2, Redis 8 (`redis:8-alpine`), React 19 (web 19.3.1, mobile
+  19.3.0), Vite 8.4.2, TypeScript 7.0.2, Expo ~58.1.3, pnpm 12.29.0, Biome 2.6.10 and Traefik v3.8.
+- Kubernetes, named as an additional target, is not started: the repository holds no manifest.
+- The observability row was not checked as a whole; see the update of
+  [ADR 0013](0013-observabilite-otel-grafana-glitchtip.md) for what differs.

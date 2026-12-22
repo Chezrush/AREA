@@ -7,6 +7,7 @@
 - **Supersedes**: -
 - **Superseded by**: [ADR 0010](0010-work-queue-river.md), partially (work queue only)
 - **Updated**: 2026-12-14, state of the services and of the follow-up (last section); the decision does not change
+- **Updated**: 2026-12-21, rate limiting, Google and health checks are built (last section); the decision does not change
 
 ## Context
 
@@ -128,3 +129,16 @@ them ([ADR 0008](0008-image-publication-and-deployment.md)).
 
 Since the follow-up above was written, the `identity` contract and the signing of the internal token in
 `gateway` are done.
+
+## Update of 2026-12-21: rate limiting, Google and health
+
+The decision stands. It corrects three lines of the table and the list above.
+
+- Rate limiting is built (#203): `gateway` limits registration and login attempts, with counters in
+  Redis. The "rate limiting" gap of the `gateway` row is closed.
+- `connector` also serves Google (#205), next to GitHub, Discord and Spotify
+  (`server/internal/connector/providers/all.go`).
+- `/health` now asks the three modes of `engine` (`engine-api`, `engine-scheduler`, `engine-worker`),
+  as well as the database (#202, `server/cmd/gateway/main.go`). A stopped scheduler or worker shows there.
+- Still true: removing a connection answers `501`, and there is still no Kubernetes manifest, so no
+  Ingress and no service mesh (`deploy/` holds Compose, SSH and Traefik files only).

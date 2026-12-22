@@ -9,6 +9,7 @@
 - **Remplace** : —
 - **Remplacé par** : [ADR 0010](0010-work-queue-river.md), partiellement (file de travail seulement)
 - **Mis à jour** : 2026-12-14, état des services et du suivi (dernière section) ; la décision ne change pas
+- **Mis à jour** : 2026-12-21, limitation de débit, Google et contrôles de santé sont construits (dernière section) ; la décision ne change pas
 
 ## Contexte
 
@@ -133,3 +134,18 @@ déploie ([ADR 0008](0008-image-publication-and-deployment.md)).
 
 Depuis la rédaction du suivi ci-dessus, le contrat d'`identity` et la signature du jeton interne dans
 `gateway` sont faits.
+
+## Mise à jour du 2026-12-21 : limitation de débit, Google et santé
+
+La décision reste en vigueur. Elle corrige trois lignes du tableau et de la liste ci-dessus.
+
+- La limitation de débit est construite (#203) : `gateway` limite les tentatives d'inscription et de
+  connexion, avec des compteurs dans Redis. Le manque « limitation de débit » de la ligne `gateway` est
+  comblé.
+- `connector` sert aussi Google (#205), en plus de GitHub, Discord et Spotify
+  (`server/internal/connector/providers/all.go`).
+- `/health` interroge désormais les trois modes d'`engine` (`engine-api`, `engine-scheduler`,
+  `engine-worker`), ainsi que la base de données (#202, `server/cmd/gateway/main.go`). Un scheduler ou un
+  worker arrêté y apparaît.
+- Toujours vrai : supprimer une connexion répond `501`, et il n'y a toujours aucun manifeste Kubernetes,
+  donc ni Ingress ni service mesh (`deploy/` ne contient que des fichiers Compose, SSH et Traefik).

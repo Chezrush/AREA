@@ -328,9 +328,8 @@ avec OpenTelemetry. L'export est désactivé sans configuration
 ## 10. Points ouverts
 
 - **Stockage du graphe** : le schéma stocke chaque graphe en `jsonb` dans une version immuable.
-  L'ADR 0003 propose toujours des tables `nodes` et `edges`, et le § 9 du contrat de code n'autorise
-  `jsonb` que pour la configuration des nœuds et les sorties d'étapes : il faut aligner ces deux
-  textes, ou changer le schéma.
+  L'[ADR 0025](../adr/0025-workflow-graph-storage.md) le consigne et propose la formulation dont le § 9
+  du contrat de code a besoin : le groupe doit la confirmer.
 - **Branche de condition vide** : autorisée par les contrôles à l'enregistrement, les deux branches
   comprises, et le moteur termine alors le run en `succeeded` ; l'ADR 0003, qui la propose, reste à
   accepter.
@@ -340,4 +339,13 @@ avec OpenTelemetry. L'export est désactivé sans configuration
 - **État final d'une revue sans réponse** (ADR 0003).
 - **Gestion des clés pour le produit final** : la clé vient de l'environnement au MVP ; un service de
   secrets dédié (OpenBao Transit) est envisagé. L'ADR 0007 (stockage des jetons tiers et rotation de
-  clé) lui est réservé et n'a pas été écrit.
+  clé) lui est réservé et n'a pas été écrit ; l'écart et les questions que le groupe doit trancher sont dans
+  l'[ADR 0026](../adr/0026-persistence-as-built.md).
+- **Prévu, avec un ADR et sans code pour l'instant** : un back-office sur un site séparé
+  ([ADR 0018](../adr/0018-back-office-separate-site.md)), la propriété des AREA et les équipes
+  ([ADR 0020](../adr/0020-ownership-and-teams.md)), l'accès assisté à un compte
+  ([ADR 0021](../adr/0021-assisted-account-access.md)), la bibliothèque AREA UI
+  ([ADR 0019](../adr/0019-area-ui-component-library.md), encore Proposée), la connexion OIDC
+  ([ADR 0024](../adr/0024-authentication-built-by-the-team.md)), un maillage de services avec Kubernetes
+  ([ADR 0022](../adr/0022-service-mesh-istio-with-kubernetes.md)) et les widgets et notifications mobiles
+  ([ADR 0023](../adr/0023-mobile-platform-capabilities.md)).

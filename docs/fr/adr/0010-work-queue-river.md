@@ -9,6 +9,7 @@
 - **Remplace** : partiellement l'[ADR 0011](0011-architecture-microservices-grpc.md) : seulement son choix de « file de travail » (Asynq sur Redis). Le reste de l'ADR 0011 reste en vigueur.
 - **Remplacé par** : -
 - **Mis à jour** : 2026-12-14, résultat de la vérification (dernière section) ; la décision ne change pas
+- **Mis à jour** : 2026-12-21, Redis est désormais utilisé par la gateway ; métriques de run et idempotence de Google (dernière section) ; la décision ne change pas
 
 ## Contexte
 
@@ -112,3 +113,20 @@ d'un fournisseur (`ENGINE_STEP_MAX_ATTEMPTS`).
   PostgreSQL n'est pas mesurée.
 - Aucun service ne se connecte encore à Redis : il tourne dans Compose, pour les caches et compteurs à
   venir.
+
+## Mise à jour du 2026-12-21 : Redis, idempotence et métriques
+
+La décision reste en vigueur : River derrière `internal/platform/queue` (le seul paquet qui l'importe),
+Asynq abandonné, et l'événement, le run et son premier job écrits dans une seule transaction
+(`ingest.go` enfile avec `EnqueueTx` dans la transaction de `Record`).
+
+- Un service se connecte désormais à Redis : `gateway` y garde ses compteurs de limitation de débit
+  (#203, `server/cmd/gateway/main.go`, `server/internal/gateway/ratelimit/redis.go`). Cela remplace la
+  dernière limite ci-dessus. Redis ne contient toujours que des compteurs reconstructibles, jamais du
+  travail.
+- Compose lance toujours Redis avec `--appendonly yes` (`compose.yaml`), pour que les compteurs survivent
+  à un redémarrage. C'est une commodité, pas une exigence de la décision.
+- Google (#205) déclare `idempotency: native` ; GitHub, Discord et Spotify déclarent toujours `none`.
+- Les métriques de la file (profondeur, latence des jobs) ne sont toujours pas exportées. #206 n'ajoute
+  que des métriques de run (`area_runs_total`, `area_run_duration_seconds`), voir
+  l'[ADR 0013](0013-observabilite-otel-grafana-glitchtip.md).

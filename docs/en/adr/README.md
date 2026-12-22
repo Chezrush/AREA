@@ -14,8 +14,8 @@ Format: `NNNN-short-title.md`, increasing numbers. The file names of the ADRs wr
 |---|---|---|---|---|
 | [0001](0001-technologie-serveur.md) | Application server technology: Go | Accepted | 2026-11-30 | - |
 | [0002](0002-technologie-client-mobile.md) | Mobile client technology: Expo (React Native) | Accepted | 2026-12-01 | - |
-| [0003](0003-modele-moteur-workflows.md) | Workflow engine model: a bounded graph validated on save | Proposed | 2026-12-01 | - |
-| [0004](0004-persistance-postgresql.md) | Persistence: PostgreSQL, third-party tokens encrypted by the application | Proposed | 2026-12-01 | - |
+| [0003](0003-modele-moteur-workflows.md) | Workflow engine model: a bounded graph validated on save | Partially superseded | 2026-12-01 | [0025](0025-workflow-graph-storage.md) (partially) |
+| [0004](0004-persistance-postgresql.md) | Persistence: PostgreSQL, third-party tokens encrypted by the application | Partially superseded | 2026-12-01 | [0026](0026-persistence-as-built.md) (partially) |
 | [0005](0005-client-web.md) | Web client: React + Vite (SPA) | Accepted | 2026-12-08 | - |
 | [0006](0006-hooks-detection-deduplication.md) | Hooks: detection, scheduling and deduplication of events | Proposed | 2026-12-01 | - |
 | [0008](0008-image-publication-and-deployment.md) | Image publication and deployment | Proposed | 2026-12-14 | - |
@@ -26,6 +26,15 @@ Format: `NNNN-short-title.md`, increasing numbers. The file names of the ADRs wr
 | [0014](0014-technology-stack.md) | Final technology stack | Proposed | 2026-12-11 | - |
 | [0015](0015-provider-manifests.md) | Providers declared by manifests | Proposed | 2026-12-13 | - |
 | [0017](0017-service-identity-and-webhooks.md) | Service identity for background calls, and incoming webhooks | Proposed | 2026-12-14 | - |
+| [0018](0018-back-office-separate-site.md) | Back-office on a separate site | Accepted | 2026-12-19 | - |
+| [0019](0019-area-ui-component-library.md) | AREA UI component library | Proposed | 2026-12-19 | - |
+| [0020](0020-ownership-and-teams.md) | Ownership of AREAs, and teams | Accepted | 2026-12-21 | - |
+| [0021](0021-assisted-account-access.md) | Assisted access to a user's account | Accepted | 2026-12-21 | - |
+| [0022](0022-service-mesh-istio-with-kubernetes.md) | Service mesh: Istio, introduced with Kubernetes | Accepted | 2026-12-21 | - |
+| [0023](0023-mobile-platform-capabilities.md) | Mobile client: alternatives rejected, and widgets and live surfaces | Proposed | 2026-12-21 | - |
+| [0024](0024-authentication-built-by-the-team.md) | Authentication built by the team | Accepted | 2026-12-21 | - |
+| [0025](0025-workflow-graph-storage.md) | Workflow graph storage and engine model as built | Proposed | 2026-12-21 | - |
+| [0026](0026-persistence-as-built.md) | Persistence as built: one role per service, token encryption and key management | Proposed | 2026-12-21 | - |
 
 ## Numbers not used
 
@@ -35,3 +44,9 @@ Format: `NNNN-short-title.md`, increasing numbers. The file names of the ADRs wr
 - **0016** has never been used.
 
 These numbers are never reused.
+
+## Decisions still without an ADR
+
+- Storage of third-party tokens and key rotation (number 0007 was reserved): the code encrypts with one key and has no rotation. The gap and the open questions are in [ADR 0026](0026-persistence-as-built.md); no decision is taken yet.
+- Storage of runs and the retention role (number 0009 was reserved): finished runs cannot be deleted by any role today, which blocks the erasure criteria of SEC-GDPR. [ADR 0026](0026-persistence-as-built.md) lists it; nothing is decided.
+- Roles and administration, cited by scenario QS-08: covered by [ADR 0018](0018-back-office-separate-site.md), [ADR 0020](0020-ownership-and-teams.md) and [ADR 0021](0021-assisted-account-access.md); none of it is built.

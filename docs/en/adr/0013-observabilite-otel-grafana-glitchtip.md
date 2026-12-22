@@ -6,6 +6,7 @@
 - **Milestone**: MVP
 - **Supersedes**: -
 - **Superseded by**: -
+- **Updated**: 2026-12-21, run metrics use the Prometheus client, and the observability profile is not deployed (last section); the decision does not change
 
 ## Context
 
@@ -58,3 +59,17 @@ infrastructure without being declared (SEC-GDPR, raph).
   is not suitable for production.
 - The web client and the mobile client are not yet instrumented (Sentry SDK on the client side, with the
   same GlitchTip).
+
+## Update of 2026-12-21: run metrics and production
+
+The decision stands. The code differs from it on three points.
+
+- The run metrics (#206) do not go through OpenTelemetry. The `engine` worker serves
+  `area_runs_total` and `area_run_duration_seconds` with the Prometheus client
+  (`github.com/prometheus/client_golang`) on `GET /metrics`, port 9464
+  (`server/internal/engine/metrics/metrics.go`, `compose.yaml`). Traces and logs still use OpenTelemetry.
+- Nothing in the repository collects these metrics yet: no scrape configuration, and no Grafana
+  provisioning file, so no versioned dashboard.
+- The `observability` profile exists only in `compose.yaml`. `compose.prod.yaml` and `deploy/` start
+  neither Grafana (LGTM) nor GlitchTip, and do not publish the metrics port: observability is not
+  deployed in production.

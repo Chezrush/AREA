@@ -2,12 +2,12 @@
 
 # ADR 0003 — Modèle du moteur de workflows : graphe borné validé à l'enregistrement
 
-- **Statut** : Proposé — à valider par le groupe
+- **Statut** : Proposé — à valider par le groupe ; partiellement remplacé par ADR 0025
 - **Date** : 2026-12-01
 - **Décideurs** : raph (gigabyteZ390), gab, jerem (R0GW1N), val (Chezrush), à confirmer en séance
 - **Jalon** : Plan
 - **Remplace** : —
-- **Remplacé par** : —
+- **Remplacé par** : [ADR 0025](0025-workflow-graph-storage.md) en partie
 
 ## Pourquoi cette décision mérite un ADR
 
