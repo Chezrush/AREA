@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Sécurité
+
+- Dependencies (#212): `plist` is pinned to 5.2.2 and `parse5` to 8.1.1 in `pnpm-workspace.yaml`, which removes the two high advisories (GHSA-rwwr-mcmf-whxp, GHSA-wp8c-jm64-5g84) that made the `pnpm audit` job fail. Both come through Expo's iOS build tools and the mobile test tooling (jest-expo), not through the shipped app.
+
 ### Documentation
 
 - Code contract 1.3.0 (#85): the back-office is a third client (ADR 0018); the documentation is written in `docs/en/` (the reference) and translated in `docs/fr/` with the same paths, replacing `doc/` and the `*.fr.md` files once the move is merged; the builder is a guided vertical flow; the web styling choice (CSS Modules or Tailwind v4) is open again until ADR 0019 is accepted.
