@@ -1,6 +1,6 @@
 # AREA — Code Contract
 
-- **Version**: 1.3.0 — 2026-12-21 (back-office client, documentation in `docs/en` and `docs/fr`, guided builder, web styling reopened)
+- **Version**: 1.4.0 — 2026-12-22 (AREA UI library and Tailwind CSS v4, ADR 0019)
 - **Status**: accepted by the team (decisions logged on 2026-12-09)
 - **Source of truth**: this English file. `docs/fr/CODE_CONTRACT.md` is its translation; if they differ, English wins.
 - **Scope**: every line of code, configuration and documentation in this repository, whoever writes it (team member or automated coding agent).
@@ -41,6 +41,8 @@ back-office/                  React SPA of the support and operations team (ADR 
 mobile/                       Expo app
   modules/<name>/             native modules (Kotlin / Swift), rare and justified
 packages/api-client/          TypeScript client generated from openapi.yaml
+packages/ui-tokens/           design tokens, the single source for every client (ADR 0019)
+packages/ui/                  AREA UI, the component library of web and back-office, with Storybook
 compose.yaml  compose.prod.yaml  Makefile  .env.example    at the repository root
 deploy/traefik/  deploy/ssh/  deploy/k8s/  deploy/observability/
 docs/en/                      documentation, English, the reference: ADRs, architecture, this contract
@@ -203,7 +205,8 @@ Any dependency outside this table needs a written justification in the pull requ
 ## 11. Web
 
 - React 19.2+, Vite 8, `@vitejs/plugin-react` v6, React Router 8 (library mode).
-- **Components**: React Aria Components. **Styling**: open. `web/` uses CSS Modules today; whether to keep them or move to Tailwind v4 is the web owner's choice, recorded in ADR 0019 (proposed). Design tokens are CSS variables shared with mobile.
+- **Components**: React Aria Components. Shared components live in `packages/ui` (`@area/ui`) and follow the names and props of the handover inventory (ADR 0019).
+- **Styling**: Tailwind CSS v4 with `tailwind-variants`. Colours, spacing, radii, text sizes and shadows come from `packages/ui-tokens`, never from a literal value. The CSS Modules of `web/` are migrated one screen per pull request; no new one is added for a migrated screen.
 - **Builder**: a guided vertical flow. The trigger comes first, the reactions follow one under the other, and the condition is one step that opens two vertical branches (yes and otherwise) which never merge, each ending with an explicit "End". There is no free canvas, zoom or dragging. A read-only graph view (`@xyflow/react`) may come later.
 - **Back-office** (ADR 0018): a second SPA built with the same stack and the same components as `web`. It has its own container, its own address, its own content security policy and its own redirect target in the list that `identity` accepts, and it appears nowhere in the web application.
 - **Security**:
@@ -217,7 +220,7 @@ Any dependency outside this table needs a written justification in the pull requ
 ## 12. Mobile
 
 - Expo SDK 58, Expo Router.
-- Styling follows the web choice: `StyleSheet` with the shared tokens, or NativeWind if the web uses Tailwind.
+- Styling: the tokens of `packages/ui-tokens`, with `StyleSheet`. NativeWind replaces it once a spike shows that a release supporting Tailwind v4 works on Expo SDK 58 (ADR 0019). The web components are not reused.
 - **Tokens** are stored only in `expo-secure-store`.
 - **Login**: `expo-auth-session` with PKCE, returning through App Links (Android) and Universal Links (iOS).
 - **Notifications and widgets**: `expo-notifications`, `expo-widgets`.

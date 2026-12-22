@@ -1,8 +1,8 @@
-> **Traduction** de `CODE_CONTRACT.md` (version 1.3.0). En cas d'écart, la version anglaise fait foi.
+> **Traduction** de `CODE_CONTRACT.md` (version 1.4.0). En cas d'écart, la version anglaise fait foi.
 
 # AREA — Contrat de code
 
-- **Version** : 1.3.0 — 2026-12-21 (client back-office, documentation dans `docs/en` et `docs/fr`, builder guidé, style du web rouvert)
+- **Version** : 1.4.0 — 2026-12-22 (bibliothèque AREA UI et Tailwind CSS v4, ADR 0019)
 - **Statut** : accepté par l'équipe (décisions consignées le 2026-12-09)
 - **Référence** : `docs/en/CODE_CONTRACT.md` (anglais). Ce fichier en est la traduction.
 - **Portée** : chaque ligne de code, de configuration et de documentation du dépôt, quel qu'en soit l'auteur (membre de l'équipe ou agent de code automatisé).
@@ -43,6 +43,8 @@ back-office/                  SPA React de l'équipe support et exploitation (AD
 mobile/                       application Expo
   modules/<nom>/              modules natifs (Kotlin / Swift), rares et justifiés
 packages/api-client/          client TypeScript généré depuis openapi.yaml
+packages/ui-tokens/           jetons de design, source unique de tous les clients (ADR 0019)
+packages/ui/                  AREA UI, la bibliothèque de composants du web et du back-office, avec Storybook
 compose.yaml  compose.prod.yaml  Makefile  .env.example    à la racine du dépôt
 deploy/traefik/  deploy/ssh/  deploy/k8s/  deploy/observability/
 docs/en/                      documentation en anglais, la référence : ADR, architecture, ce contrat
@@ -205,7 +207,8 @@ Toute dépendance absente de ce tableau doit être justifiée par écrit dans la
 ## 11. Web
 
 - React 19.2+, Vite 8, `@vitejs/plugin-react` v6, React Router 8 (mode bibliothèque).
-- **Composants** : React Aria Components. **Styles** : ouvert. `web/` utilise aujourd'hui CSS Modules ; les garder ou passer à Tailwind v4 est le choix du propriétaire du web, consigné dans l'ADR 0019 (proposé). Les jetons de design sont des variables CSS partagées avec le mobile.
+- **Composants** : React Aria Components. Les composants partagés vivent dans `packages/ui` (`@area/ui`) et reprennent les noms et les props de l'inventaire de la passation (ADR 0019).
+- **Styles** : Tailwind CSS v4 avec `tailwind-variants`. Les couleurs, espacements, rayons, tailles de texte et ombres viennent de `packages/ui-tokens`, jamais d'une valeur écrite en dur. Les CSS Modules de `web/` sont migrés un écran par pull request ; aucun nouveau n'est ajouté pour un écran migré.
 - **Builder** : un flux vertical guidé. Le déclencheur vient en premier, les réactions suivent l'une sous l'autre, et la condition est une étape qui ouvre deux branches verticales (oui et sinon) qui ne se rejoignent jamais, chacune finie par un « Fin » explicite. Pas de canevas libre, de zoom ni de déplacement. Une vue graphique en lecture seule (`@xyflow/react`) pourra venir plus tard.
 - **Back-office** (ADR 0018) : une seconde SPA construite avec la même pile et les mêmes composants que `web`. Elle a son propre conteneur, sa propre adresse, sa propre politique de sécurité de contenu et sa propre cible de redirection dans la liste qu'`identity` accepte, et elle n'apparaît nulle part dans l'application web.
 - **Sécurité** :
@@ -219,7 +222,7 @@ Toute dépendance absente de ce tableau doit être justifiée par écrit dans la
 ## 12. Mobile
 
 - Expo SDK 58, Expo Router.
-- Le style suit le choix du web : `StyleSheet` avec les jetons partagés, ou NativeWind si le web utilise Tailwind.
+- Style : les jetons de `packages/ui-tokens`, avec `StyleSheet`. NativeWind le remplace dès qu'un essai montre qu'une version qui prend en charge Tailwind v4 fonctionne sur Expo SDK 58 (ADR 0019). Les composants web ne sont pas réutilisés.
 - **Les jetons** sont stockés uniquement dans `expo-secure-store`.
 - **Connexion** : `expo-auth-session` avec PKCE, retour par App Links (Android) et Universal Links (iOS).
 - **Notifications et widgets** : `expo-notifications`, `expo-widgets`.

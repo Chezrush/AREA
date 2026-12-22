@@ -12,6 +12,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Documentation
 
+- ADR 0019 is accepted and the code contract moves to 1.4.0: an internal web component library (`packages/ui`) with shared tokens (`packages/ui-tokens`) and Tailwind CSS v4 replaces CSS Modules, screen by screen. Mobile keeps `StyleSheet` until a NativeWind spike succeeds.
 - README (#85): the title is the product name, AREA, with a banner that follows the light or dark theme (`assets/github/`), and the installation steps start with the clone command.
 - Code contract 1.3.0 (#85): the back-office is a third client (ADR 0018); the documentation is written in `docs/en/` (the reference) and translated in `docs/fr/` with the same paths, replacing `doc/` and the `*.fr.md` files once the move is merged; the builder is a guided vertical flow; the web styling choice (CSS Modules or Tailwind v4) is open again until ADR 0019 is accepted.
 - Documentation moved from `doc/` to `docs/en/` (the reference, in British English) with a French translation in `docs/fr/` at the same paths (#85). The architecture overview, the CI page, the README and the contributor guides were checked against the code and corrected, and every link, code owner rule, skill and script that pointed to `doc/` follows.
