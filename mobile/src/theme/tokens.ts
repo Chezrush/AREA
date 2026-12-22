@@ -1,5 +1,5 @@
 /**
- * Design tokens shared with the web client (`web/src/styles/tokens.css`, `doc/ui/design-system.md`):
+ * Design tokens shared with the web client (`web/src/styles/tokens.css`, `docs/en/ui/design-system.md`):
  * same names in camelCase, same values. Sizes are density-independent pixels; text sizes still scale
  * with the system font size.
  */

@@ -1,5 +1,5 @@
 // Package discord is the Discord provider: it posts messages through the incoming
-// webhook that the user creates when connecting (doc/providers/discord.md).
+// webhook that the user creates when connecting (docs/en/providers/discord.md).
 package discord
 
 import (

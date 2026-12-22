@@ -1,6 +1,6 @@
 # Server conventions
 
-Complements `doc/CODE_CONTRACT.md` (§ 1, 6 to 9, 13 to 19). If they disagree, the contract wins.
+Complements `docs/en/CODE_CONTRACT.md` (§ 1, 6 to 9, 13 to 19). If they disagree, the contract wins.
 
 ## Commands
 

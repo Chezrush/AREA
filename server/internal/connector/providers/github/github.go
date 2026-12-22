@@ -1,5 +1,5 @@
 // Package github is the GitHub provider: it watches the new issues of a
-// repository and comments on issues (doc/providers/github.md).
+// repository and comments on issues (docs/en/providers/github.md).
 package github
 
 import (

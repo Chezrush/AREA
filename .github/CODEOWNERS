@@ -30,7 +30,7 @@
 /.github/                           @Chezrush @R0GW1N
 
 # Documentation and contract
-/doc/                               @R0GW1N @Chezrush
-/doc/CODE_CONTRACT.md               @Chezrush @R0GW1N @gigabyteZ390 @gabdao
-/doc/CODE_CONTRACT.fr.md            @Chezrush @R0GW1N @gigabyteZ390 @gabdao
+/docs/                              @R0GW1N @Chezrush
+/docs/en/CODE_CONTRACT.md           @Chezrush @R0GW1N @gigabyteZ390 @gabdao
+/docs/fr/CODE_CONTRACT.md           @Chezrush @R0GW1N @gigabyteZ390 @gabdao
 /.github/CODEOWNERS                 @Chezrush @R0GW1N @gigabyteZ390 @gabdao

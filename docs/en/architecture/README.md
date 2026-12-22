@@ -1,0 +1,326 @@
+# Architecture overview
+
+French translation: [docs/fr/architecture/README.md](../../fr/architecture/README.md). This English file wins if they differ.
+
+Every statement is marked **Built** (on `main`, can be demonstrated) or **Planned** (decided or
+proposed, not written yet). Rules that bind the code are in the [code contract](../CODE_CONTRACT.md);
+the reasons behind the choices are in the [ADRs](../adr/README.md); the technology stack is
+summarised in [ADR 0014](../adr/0014-technology-stack.md).
+
+## 1. The product in one paragraph
+
+AREA is an automation server. A user connects third-party services and composes workflows: an Action
+detected by a hook starts one or more REActions, with at most one condition. The server holds all the
+business logic. The web and mobile clients only present data and send requests to the public API.
+
+## 2. System view
+
+```mermaid
+flowchart TB
+    web["Web (React SPA)"] -->|HTTPS| traefik
+    mobile["Mobile (Expo)"] -->|HTTPS| traefik
+    traefik["Traefik"] -->|"/api"| gateway["gateway (REST)"]
+    traefik -->|"/"| static["web static files"]
+    gateway -->|gRPC| identity
+    gateway -->|gRPC| workflow
+    gateway -->|gRPC| api["engine api"]
+    gateway -->|gRPC| connector
+    workflow -->|gRPC GetCatalog| connector
+    workflow -->|gRPC SetHook| api
+    scheduler["engine scheduler"]
+    worker["engine worker"] -->|"gRPC Poll, Execute"| connector
+    worker -->|gRPC GetVersion| workflow
+    connector -->|HTTPS| providers["Third-party APIs"]
+    identity --> db[("PostgreSQL: one schema and role per service")]
+    workflow --> db
+    api --> db
+    scheduler --> db
+    worker --> db
+    connector --> db
+    gateway --> redis[("Redis: caches and counters")]
+```
+
+Traefik, `gateway`, PostgreSQL, Redis, Mailpit and every internal service run, and every call of the
+diagram is made. Redis holds only the rate-limit counters of the gateway today; no cache exists. The
+table below says what each service does today.
+
+## 3. Services and responsibilities
+
+| Service | Responsibility | Data it owns | Status |
+|---|---|---|---|
+| `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the catalogue (`/about.json`), the connection routes and the OAuth callback; the workflow routes; the run history routes. **Planned**: the `/hooks` endpoints |
+| `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
+| `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: create, update, read, list, enable, disable and delete workflows, one immutable version per save, checks on save (§ 4.1), and the hook of each change sent to `engine` (§ 4.2) |
+| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs (no service calls it yet), `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: replaying a failed run |
+| `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE), lazy token refresh, `Poll` and `Execute` with idempotency keys; four providers: Discord, GitHub, Google and Spotify. **Planned**: `IngestWebhook`, `Subscribe` and `Unsubscribe`, declared in the gRPC contract and not implemented |
+| web client | Builder and management screens | none | **Built**, in English and French, served on `/`: registration, email confirmation, login, logout, the services page (catalogue and OAuth connection), a builder that creates a workflow, the workflow list with enable and disable, and the run history of a workflow. Editing and deleting a workflow from the web are not built |
+| mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Built**, in English and French: server address, registration, login, logout, the workflow list with enable and disable, and the run history of a workflow |
+
+Two rules hold for all services. A service never imports another service's package and never reads
+another service's schema. Only `connector` talks to the providers and decrypts their tokens; `identity`
+sends the confirmation emails through an SMTP relay (Mailpit in development, Resend in production).
+
+## 4. What happens today (Built)
+
+1. Traefik listens on port 8080 (`HTTP_PORT`) and sends `/api/*` to the gateway, removing `/api`.
+2. `GET /api/health` makes the gateway call, in parallel, the gRPC health service of `identity`,
+   `connector`, `workflow`, `engine` (`api` mode), `engine-scheduler` and `engine-worker`. It answers
+   `200` when every entry is `ok` and `503` otherwise, with one entry per service and one named
+   `database`:
+   - The whole check has one deadline, `GATEWAY_HEALTH_TIMEOUT` (800 ms by default, never above
+     900 ms), so the answer comes within one second even when a dependency hangs.
+   - The gateway has no database credentials. Each service pings PostgreSQL with its own role, on a
+     connection kept for this, when it is asked about the gRPC health service name `database`.
+     `database` fails when one serving service cannot reach it, or when no service can say.
+   - The empty health service name, which the Docker health checks probe, does not depend on the
+     database: an outage does not mark the containers unhealthy.
+   - A failing entry carries a gRPC code or a health status, never an error message. The cause of a
+     database failure is in the logs of the service.
+
+   To see it fail: `docker compose stop postgres`, then `curl -i http://localhost:8080/api/health`.
+3. `GET /api/openapi.yaml` serves the contract and `GET /api/docs` its browsable reference (Scalar).
+4. Every response carries `X-Request-ID`. Errors use `application/problem+json` (RFC 9457).
+5. A test validates real responses against the contract, so the code cannot drift from it.
+6. Traefik also sends `/hooks/*` to the gateway, path unchanged. No hook endpoint exists yet.
+7. At start-up, `db-init` creates one PostgreSQL role and schema per service, then
+   `<service> migrate` runs once with that role. `identity`, `connector`, `workflow` and `engine`
+   create tables.
+
+8. `POST /api/v1/auth/register` makes `identity` check the values, store the account with an argon2id
+   password hash and a confirmation token, then send the link by SMTP (Mailpit in development). If the
+   email cannot be sent, the account is removed and the request answers `503`.
+9. `POST /api/v1/auth/confirm` uses up the token and confirms the account. A token works once and
+   expires after `IDENTITY_CONFIRMATION_TTL` (24 h). An unconfirmed account whose link has expired no
+   longer keeps its address.
+10. `engine api` serves `SetHook`: `workflow` sends the whole desired state of a workflow's hook with a
+    revision, and an older or equal revision changes nothing. Enabling the hook again or changing its
+    trigger clears the polling cursor.
+11. `engine scheduler` claims the due hooks every `ENGINE_SCHEDULER_TICK` (`FOR UPDATE SKIP LOCKED`),
+    moves their next poll one interval ahead and enqueues one unique poll job each, in one transaction
+    that calls no third party. The worker handles these jobs (item 13).
+12. `engine api` serves `ListRuns` and `GetRun` to a caller signed in through the gateway: the user's runs,
+    newest first, paginated by a cursor on creation time and id, and one run with its steps. Another
+    user's run is `NOT_FOUND`. The gateway serves both over HTTP, and reads from `workflow` the version
+    number and the nodes that `engine` does not send.
+13. `engine worker` polls a hook: it calls `Poll` on `connector` outside any transaction, then stores the
+    new events, their runs and first steps with the next cursor in one transaction, unless the cursor moved
+    meanwhile (it then polls again). The first poll only sets the baseline.
+14. `engine worker` runs a step: it reads the run's graph from `workflow`, substitutes the references of
+    a reaction and calls `Execute` on `connector` with the key `run_id:node_id`, outside any transaction.
+    One transaction then stores the step and queues the next one, or finishes the run. A missing value or
+    a permanent error fails the step and the run; a transient error is retried, and fails them on the
+    last attempt.
+15. `engine worker` decides a condition: it looks its one reference up, compares the value with the
+    literal (`equals`, `contains`, `gt`, `lt` on finite numbers, `exists`) and follows the `true` or `false`
+    edge. An empty branch ends the run `succeeded`; a missing value or a text compared as a number fails it.
+16. A transient step error is retried by the engine itself, with no broker: the failed attempt is stored
+    in `run_steps` (`retrying`, attempt number, cause), the run is `retrying`, and the next attempt is a new
+    job scheduled after a growing delay (`ENGINE_STEP_MAX_ATTEMPTS`, `ENGINE_STEP_RETRY_DELAY`,
+    `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), longer if the provider asked for it. Every
+    attempt sends the same key `run_id:node_id`.
+17. `engine worker` counts each run that ends, once its end is committed, and serves the counts on
+    `GET /metrics` in the Prometheus format (`ENGINE_METRICS_ADDR`): `area_runs_total{status}` and
+    `area_run_duration_seconds{status}`, from the creation of the run to its end. Each worker replica
+    counts its own runs. The failure rate is
+    `rate(area_runs_total{status="failed"}[5m]) / rate(area_runs_total[5m])`.
+
+### 4.1 Checks on a workflow graph
+
+**Built**: creating and updating a workflow run these checks, and so does the `Validate` method of
+`workflow`, which stores nothing. They read the catalogue from `connector`.
+Each violation gives a JSON Pointer in the HTTP body, a stable code and the node in cause; at most 20
+are returned. The rules are in `server/internal/workflow/validation/`, with their tests.
+
+| Rule | Code |
+|---|---|
+| Exactly one trigger | `workflow.no_trigger`, `workflow.second_trigger` |
+| At least one reaction, with no maximum | `validation.required` |
+| Node ids are unique; `trigger` is the id of the trigger node and of no other | `workflow.invalid_node_id` (`validation.format` for a malformed id) |
+| An edge joins two known nodes; one edge per node and branch; `true` or `false` out of a condition, `next` elsewhere; none into the trigger | `workflow.invalid_edge` |
+| Branches never merge, no cycle, every node is reached from the trigger | `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node` |
+| At most one condition, so none nested; either branch may be empty | `workflow.second_condition` |
+| The component is in the catalogue: an action for the trigger, a reaction otherwise | `workflow.unknown_component` |
+| Parameters follow the schema of the component: required, declared, type, `enum`, lengths, bounds, `pattern`, and the formats `email`, `uri`, `uuid`, `date` and `date-time` | `workflow.invalid_param` |
+| A reference names a key published by a node that always runs before; the trigger takes none; the value of a condition is exactly one reference | `workflow.invalid_reference`, `template.syntax` |
+| `exists` takes no value to compare to, the other operators need one | `validation.required`, `validation.invalid` |
+| No null character: PostgreSQL stores none | `validation.invalid` |
+
+A string that holds a reference is only known at run time: its `enum`, lengths, `pattern` and format are
+not checked on save. A numeric or boolean parameter takes no reference, since a reference gives text.
+
+### 4.2 Saving a workflow and telling the engine
+
+**Built**. `workflow` owns the desired state of each hook. It first commits its own transaction, then
+sends the whole state to `engine` with `SetHook` and a `revision` raised by every change, so a state
+that arrives late is ignored. A new workflow is enabled. The call to `engine` keeps running when the
+client hangs up, within `WORKFLOW_ENGINE_TIMEOUT`.
+
+When `engine` cannot be told, the request fails with `503 server.unavailable` and what was saved
+stays saved. Repeating the request sends the state again:
+
+| Request | After a `503` | Repeating it |
+|---|---|---|
+| `POST /v1/workflows` | the workflow is stored | with the same `Idempotency-Key`, creates nothing and sends the hook; without a key, creates a second workflow |
+| `PUT` | the new version is stored | adds one more version and sends the hook |
+| `PATCH` | the new state is stored | sends the hook |
+| `DELETE` | nothing is removed, the workflow is disabled | sends the hook, then removes the workflow |
+
+**Limit**: nothing resends a state in the background. Until the request is repeated, `engine` keeps
+watching the previous state, so a workflow shown as disabled can still run. A workflow is removed only
+after `engine` accepted its disabled hook. Idempotency keys are kept without expiry: no purge exists yet.
+
+## 5. Life of a run (Built)
+
+From [ADR 0006](../adr/0006-hooks-detection-deduplication.md),
+[ADR 0010](../adr/0010-work-queue-river.md) and
+[ADR 0003](../adr/0003-modele-moteur-workflows.md).
+
+1. The scheduler claims due hooks (`FOR UPDATE SKIP LOCKED`) and enqueues one unique poll job each.
+2. A worker calls `Poll` on `connector`, outside any database transaction.
+3. In **one** transaction it stores the new events (unique on hook and external event id), creates the
+   run, advances the cursor and enqueues the first step. An occurrence seen twice creates no run.
+4. Each job executes one step. The step result is stored before the next job is enqueued.
+5. A condition node compares a published value with a literal using a closed list of operators, then
+   follows its `true` or `false` branch. Branches never merge.
+6. References such as `{{ trigger.subject }}` are replaced by plain string substitution. Nothing the
+   user writes is ever evaluated.
+
+Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `expired`, with `suspended`
+(waiting for a human review) and `retrying` in between. A finished run is immutable: a database
+trigger refuses to change or delete it. The schema accepts all eight states, but the engine only sets
+`queued`, `running`, `retrying`, `succeeded` and `failed` today: `suspended`, `rejected` and `expired`
+belong to the human review, which is **Planned**.
+
+## 6. Failure semantics
+
+| Failure | Behaviour | Status |
+|---|---|---|
+| An internal service is down | `/health` answers `503` and the gateway stays reachable | **Built** |
+| The database is down or unreachable | `/health` answers `503` with `database` failing; the services stay up and reconnect when it returns | **Built** |
+| A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
+| A transient step error | Bounded retries with growing delays; a side effect is retried only if it is idempotent or carries the key `run_id:node_id` | **Built** (`engine` step job; the key is sent on every attempt) |
+| Retries exhausted | The step and the run are `failed` with the cause and every attempt in their history; replaying them is **Planned** | **Built** in part |
+| A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
+| The same event received twice | Rejected by a unique constraint | **Built** (`engine` event ingestion) |
+| A referenced value is missing | The step and the run fail with `template.missing_value` and no later reaction runs | **Built** as ADR 0003 proposes; the choice is still open, see § 10 |
+
+## 7. Persistence model
+
+One PostgreSQL 18 instance, one schema and one SQL role per service, no join across schemas. The
+tables of all four schemas are **built**.
+
+| Schema | Main tables |
+|---|---|
+| `identity` | `users`, `email_confirmations`, `sessions` |
+| `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states`, `executions` |
+| `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys` |
+| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, job queue tables |
+
+- Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
+- Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions. No
+  endpoint deletes an account yet (**Planned**). Only an unconfirmed account is removed: when its
+  confirmation email cannot be sent, or when its address is registered again after its link expired.
+- Email confirmation tokens and session tokens are stored as SHA-256 hashes only (**Built**): the
+  columns hold 32 bytes. A session lasts `IDENTITY_SESSION_TTL` (7 days by default); using it does
+  not extend it.
+- Third-party tokens, the other secrets of a connection (such as a webhook URL) and PKCE verifiers
+  are encrypted by the application (**Built**:
+  `platform/crypto`, AES-256-GCM envelope, one data key per value). The key-encryption key comes from
+  `CONNECTOR_TOKEN_KEY`, never from the database. `connector` refuses the public key of
+  `.env.example` only when `CONNECTOR_ENVIRONMENT` is set to something else than `development`, its
+  default: a deployment must set both. `key_id` records which key sealed a row. Changing the key is
+  not supported yet: rows sealed with the old one could no longer be read.
+- An OAuth state is stored as a SHA-256 hash, is bound to the user who started the flow, expires
+  and is deleted when it is used. (**Built**)
+- An access token is refreshed when it is used and about to expire, with the connection locked so
+  that two calls never refresh it at once. A provider that answers `invalid_grant` puts the
+  connection in `needs_reauth`, as does a provider that refuses the token during a poll or a
+  reaction; an outage leaves it connected. (**Built**)
+- `connector` keeps the outputs of a reaction under its idempotency key for
+  `CONNECTOR_EXECUTION_RETENTION` (72 h): a repeated call returns them without reaching the provider,
+  and the same key with another user or request is refused. While the call runs, a lease
+  (`CONNECTOR_EXECUTION_LEASE`, 1 min) holds the key, so that a crash does not block it forever. A
+  reaction is stopped after half of the lease. (**Built**)
+- The cursor that `Poll` returns is bound to the third-party account, the action and its parameters:
+  when one of them changes, the next poll only sets a new baseline. A batch is capped by
+  `CONNECTOR_POLL_BATCH_EVENTS` and `CONNECTOR_POLL_BATCH_BYTES`; an event that could never be sent
+  (larger than the byte cap, or without id or time) is dropped with a warning. (**Built**)
+- Access uses `pgx` and `sqlc`; migrations use `goose`, with an `up` and a `down`.
+- A workflow (`workflows`) holds its name, its enabled state, the number of its current version and a
+  `revision`, raised by every change, to order what `SetHook` sends to `engine`. Each save adds a row
+  to `workflow_versions` with the whole graph as `jsonb`, in one transaction (**Built**).
+- A version never changes: a trigger refuses any `UPDATE` of its row, and the version number is unique
+  within its workflow. It protects against application code; the `workflow` role owns the table and
+  could remove the trigger. Deleting a workflow removes all its versions.
+
+## 8. Security boundaries
+
+- Only Traefik and the gateway are meant to be reached from outside. In development PostgreSQL, Redis
+  Mailpit and the observability tools are bound to `127.0.0.1`. (**Built**)
+- A service role cannot read or write another service's schema. (**Built**)
+- Traefik reads its routes from a file and has no access to the Docker socket. (**Built**)
+- A service accepts a user identity only from the token signed by the gateway: a JWT (Ed25519)
+  valid 60 seconds, in the `authorization` gRPC metadata. Only the gateway has the private key.
+  A service refuses every method called without it, except the ones it lists as anonymous.
+  (**Built**) Calls made outside a user request (polling, execution, hooks) name the user in the
+  request itself: only the private network protects those.
+- Calls to third parties go through one filtered HTTP client (`platform/egress`), against
+  server-side request forgery: it dials public addresses only, checked on the resolved address at
+  connection time, ignores the proxy variables, does not follow redirects, and bounds the duration
+  of an exchange and the size of a response, headers and body. No setting lifts the check, and the
+  linter forbids the default client of the standard library; a client built by hand is left to
+  review. (**Built**: the client, used by `connector` for the OAuth
+  exchanges, polls and reactions.) Telemetry and error reports are not filtered: the operator
+  sets where they go, usually on the private network. (**Built**)
+- Login and registration attempts are limited by the gateway, with counters in Redis that every
+  replica shares and that expire with their window: by default 5 failed logins per email and IP
+  address and 20 per IP address in 15 minutes, 50 per email from all addresses in an hour, 3
+  registrations per email and per IP address in an hour. Redis is capped at 128 MB and evicts the
+  least recently used counters first. Past a limit the answer is `429` with `Retry-After`, the same whether the account exists or
+  not. Each attempt is logged with its IP address and outcome, without the password or the email
+  address. The client address comes from `X-Forwarded-For`, counted from the right over the proxies
+  of the deployment (`GATEWAY_TRUSTED_PROXY_HOPS`). (**Built**)
+  Known limits:
+  - without Redis attempts pass and an error is logged;
+  - someone using several addresses can fill the limit of an email and delay the login of its owner
+    until the window ends;
+  - behind Cloudflare the counted address is one of Cloudflare's until the proxy of the host trusts
+    its ranges: check `client_ip` in the logs after deploying, and raise the IP limits in
+    `env/gateway.env` if needed;
+  - `AREA_PROXY_HOPS=3` without that change on the host puts everyone in one bucket;
+  - IPv6 addresses are counted per /64, and one /48 holds 65,536 of them;
+  - another container on the shared `proxy` network can forge `X-Forwarded-For`.
+- TLS is left to the proxy of the host, which the labels of `compose.prod.yaml` ask for. (**Built**:
+  the configuration)
+
+## 9. Run and observe
+
+**Built**:
+
+```sh
+cp .env.example .env
+make dev                                                   # or: docker compose up --build
+curl -i http://localhost:8080/api/health
+curl http://localhost:9464/metrics                         # run metrics of engine-worker
+docker compose --profile observability up --build          # adds Grafana (LGTM) and GlitchTip
+make check                                                 # lint, tests, vulnerabilities, generated code
+```
+
+Services write structured JSON logs and can export traces, metrics and logs with OpenTelemetry. The
+export is off unless it is configured ([ADR 0013](../adr/0013-observabilite-otel-grafana-glitchtip.md)).
+
+## 10. Open points
+
+- **Graph storage**: the schema stores each graph as `jsonb` in an immutable version.
+  ADR 0003 still
+  proposes `nodes` and `edges` tables, and contract § 9 allows `jsonb` only for node configuration
+  and step outputs: both texts must be aligned, or the schema changed.
+- **Empty condition branch**: allowed by the checks on save, both branches included, and the engine ends
+  such a run `succeeded`; ADR 0003, which proposes it, is still to be accepted.
+- **`gt` and `lt` on a value that is not a number** (ADR 0003): nothing checks them on save; at run time
+  the step fails with `condition.not_a_number`.
+- **Missing value at run time**: fail the step, or substitute an empty string (ADR 0003).
+- **End state of a review that gets no answer** (ADR 0003).
+- **Key management for the final product**: the key comes from the environment for the MVP; a
+  dedicated secret service (OpenBao Transit) is being considered. ADR 0007 (storage of third-party
+  tokens and key rotation) is reserved for it and has not been written.

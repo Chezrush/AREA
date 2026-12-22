@@ -72,7 +72,7 @@ Règles :
 
 ### Fonctionnalité du catalogue (si l'issue fait avancer un point `D`)
 
-Permet de filtrer ce qui fait avancer chaque fonctionnalité retenue (`doc/plan/selection-features.md`).
+Permet de filtrer ce qui fait avancer chaque fonctionnalité retenue (`docs/en/plan/selection-features.md`).
 
 | Label | Couleur | Responsable |
 | --- | --- | --- |

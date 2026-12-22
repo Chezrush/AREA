@@ -3,7 +3,7 @@
 #
 # The exceptions are the two development keys that .env.example publishes on purpose, and that the
 # services refuse outside development. They are allowed by exact value in the files that hold them:
-# any other value there is still reported. See doc/security/accepted-findings.md.
+# any other value there is still reported. See docs/en/security/accepted-findings.md.
 [extend]
 useDefault = true
 

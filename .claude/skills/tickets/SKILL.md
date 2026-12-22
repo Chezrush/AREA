@@ -60,7 +60,7 @@ Claude ne fait jamais `git commit` ni `git push` (règle du projet) : je propose
 
 ### `epic <sujet>` : créer une epic et ses user stories
 
-1. Lire la taxonomie, `doc/plan/taches.csv` et les docs liées au sujet, et chercher les doublons (`gh issue list --state all --search "<mots-clés>"`, annoncé).
+1. Lire la taxonomie, `docs/en/plan/taches.csv` et les docs liées au sujet, et chercher les doublons (`gh issue list --state all --search "<mots-clés>"`, annoncé).
 2. Rédiger dans la conversation : l'epic (objectif, valeur, critères de fin, hors périmètre), puis chaque story (*En tant que … je veux … afin de …*, critères d'acceptation, responsable, labels, milestone, estimation, dépendances), sur le modèle de `references/exemple-epic-oauth.md`.
 3. Faire valider le **découpage** avant toute commande.
 4. Afficher le lot de commandes (création de l'epic, des stories, rattachement en sous-issues, ajout au Project, statut et champs), attendre le « ok », lancer, vérifier, relancer `sync.sh`.

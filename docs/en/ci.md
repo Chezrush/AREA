@@ -1,0 +1,155 @@
+# Continuous integration
+
+`.github/workflows/ci.yml` runs on every pull request and on every push to `main` (code contract,
+section 14). It runs in `Chezrush/AREA` only: its jobs are skipped in the Epitech mirror. `mirror.yml`
+is the mirroring itself, not a check.
+
+## Jobs
+
+The workflow has no path filter. Its first job finds which areas changed, and the others are skipped
+when they do not apply. A push to `main` counts every area as changed.
+
+| Check | Runs when | What it does |
+| --- | --- | --- |
+| `Detect changed areas` | always | Runs the tests of `.github/scripts`, then detects the areas |
+| `Lint (golangci-lint)` | server | golangci-lint with `server/.golangci.yml`, gosec included |
+| `Tests (-race) et contrat OpenAPI` | server | `go vet`, `go test -race`, OpenAPI conformance test included |
+| `Code généré à jour` | server | Regenerates from OpenAPI, proto and SQL; fails if the result differs from what is committed |
+| `Protobuf (buf lint, buf breaking)` | server | `buf lint`, and `buf breaking` against the base branch |
+| `Vulnérabilités (govulncheck)` | server | govulncheck |
+| `Images Docker et Compose (<service>)` | server or deployment | Validates `compose.yaml` with every profile and `compose.prod.yaml`, tests `deploy.sh`, builds each service image and scans it |
+| `TypeScript (<package>)` | that package | Generated code up to date, Biome, `tsc`, tests, build |
+| `Vulnerabilities (pnpm audit)` | a TypeScript package | `pnpm audit`, fails from the `high` severity |
+| `Web pages (axe, EN and FR)` | web | Opens the main pages of the production build in Chromium, with a simulated API, in English then in French; fails on a `serious` or `critical` axe violation |
+| `Web Docker image` | web, once `web/Dockerfile` exists | Builds the web image and scans it |
+| `Secret scan (gitleaks)` | always | Scans the history of the branch and its content |
+| `CI gate` | always | Fails if any job above failed or was cancelled |
+
+## What triggers what
+
+| Changed path | Areas |
+| --- | --- |
+| `server/` | server, images |
+| `server/api/` | server, images, every TypeScript package (they use the generated API client) |
+| `deploy/`, `compose*.yaml`, `.env.example` | images |
+| `web/`, `.dockerignore` | web |
+| `mobile/` | mobile |
+| `packages/`, `tools/`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `biome.json`, `tsconfig*.json`, `.npmrc` | every TypeScript package |
+| `.github/workflows/`, `.github/scripts/`, `.mise.toml`, `.gitignore`, `.trivyignore` | everything |
+| anything else (documentation, templates) | none: only the area detection, the secret scan and `CI gate` run |
+
+A new folder or root file that a job depends on must be added to
+`.github/scripts/changed-areas.sh`, with a case in `changed-areas.test.sh`. A path that no rule
+matches runs no build job.
+
+## Required checks of `main`
+
+Require **`CI gate`**, and `Changelog updated` once it exists. Require no other job of this workflow:
+a skipped matrix job reports its name without the matrix value (`Images Docker et Compose`, not
+`Images Docker et Compose (gateway)`), so a required matrix check would stay pending for ever.
+`Mirror CI/CD` must not be required.
+
+A new job must be added to the `needs` list of `CI gate`, or its failure does not block a merge.
+
+## Image publication
+
+[`images.yml`](../../.github/workflows/images.yml) runs on every push to `main`, and is called by
+[`release.yml`](../../.github/workflows/release.yml) on every `vX.Y.Z` tag, in `Chezrush/AREA` only
+([ADR 0008](adr/0008-image-publication-and-deployment.md)). For each of `gateway`, `identity`,
+`connector`, `workflow`, `engine` and `web`, it:
+
+1. looks for `ghcr.io/chezrush/area-<service>:<commit SHA>`; if it exists, nothing is built;
+2. on `main` only, builds the image and scans it (see below); a tag on a commit that has no image fails;
+3. pushes it, tagged with the full commit SHA;
+4. on a tag, adds `vX.Y.Z` to that same image.
+
+It is not a required check: it runs after the merge. A red run means that the commit has no image
+for the failed service and cannot be deployed. Packages are private: pulling needs
+`docker login ghcr.io` with a token that has `read:packages`.
+
+## Releases
+
+[`release.yml`](../../.github/workflows/release.yml) runs on every `vX.Y.Z` tag, in `Chezrush/AREA`
+only. It checks that `CHANGELOG.md` has a section for the tag
+([`release-notes.sh`](../../.github/scripts/release-notes.sh)), then calls `images.yml`, then creates the
+GitHub Release with that section, using the workflow token. Each step needs the previous one. The
+procedure is in [`HOWTOCONTRIBUTE.md`](../../HOWTOCONTRIBUTE.md#release-a-version).
+
+## Image scan
+
+[`scan-image.sh`](../../.github/scripts/scan-image.sh) runs Trivy on a local image and fails on a
+`HIGH` or `CRITICAL` finding. Pull requests run it on the images they build, and `images.yml` runs it
+before it pushes. A finding that cannot be fixed is accepted in a reviewed pull request: its
+identifier in [`.trivyignore`](../../.trivyignore) and its reason in
+[`security/accepted-findings.md`](security/accepted-findings.md).
+
+```sh
+docker build -f web/Dockerfile -t area-web:scan --pull --no-cache .
+bash .github/scripts/scan-image.sh area-web:scan
+```
+
+## TypeScript packages
+
+`web/`, `mobile/` and every folder of `packages/` is checked as soon as it has a `package.json`.
+
+- `lint`, `typecheck` and `test` scripts are **mandatory**: the job fails if one is missing.
+- `lint` runs Biome. The package must be listed in `files.includes` of the root `biome.json`, or have
+  its own `biome.json`, or Biome finds no file and fails.
+- `gen` and `build` are run when the package has them.
+
+## Secret scan
+
+gitleaks runs with its default rules. The only exceptions are listed in
+[`security/accepted-findings.md`](security/accepted-findings.md).
+
+When it reports a real secret, **revoke it first**: the repository is public, so a pushed secret is
+compromised. Removing it in a later commit is not enough, since the history is scanned:
+
+- **on a branch**, replace the branch with one that never held it;
+- **on `main`**, which is never rewritten, every later run fails: once the secret is revoked, add the
+  fingerprint that gitleaks prints to `.gitleaksignore` and record it in
+  [`security/accepted-findings.md`](security/accepted-findings.md).
+
+## Run the checks locally
+
+From the root of a clone (`buf breaking` and gitleaks read `.git`, which is only a file in a Git
+worktree):
+
+```sh
+# Server: generation, lint, tests and govulncheck; then the check script of each TypeScript package.
+make check
+
+# Protobuf breaking changes against main.
+docker run --rm -v "$PWD:/repo" -w /repo/server bufbuild/buf:1.76.0 \
+  breaking --against '../.git#branch=main,subdir=server'
+
+# Secrets, in the history of the current branch.
+docker run --rm -v "$PWD:/repo:ro" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
+  git --redact --verbose --log-opts="--full-history HEAD" .
+
+# The CI itself: area detection and workflow syntax.
+bash .github/scripts/changed-areas.test.sh
+docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.9
+```
+
+Do not scan your working folder with `gitleaks dir`: it would read your local `.env` files.
+
+## Pinned versions
+
+The actions that `ci.yml`, `images.yml` and `release.yml` call are pinned by commit SHA, with the version in a
+comment, and the gitleaks image, the buf image of the `Protobuf` job and the Trivy image of
+`scan-image.sh` by tag and digest. No bot updates these pins
+yet: update them by hand, SHA and comment together, and keep the buf version of `server/Makefile` in
+step.
+
+Not pinned that far: `make proto` and `make sqlc` pull their images by tag (`server/Makefile`), and
+`govulncheck-action` installs the latest govulncheck.
+
+## Not covered yet
+
+- Changelog check (`Changelog updated`): #111.
+- `sqlclosecheck`, `gocritic`, `misspell`, `revive` and `gofumpt`, which the code contract lists in
+  section 6 but `server/.golangci.yml` does not enable.
+- The check of environment variables against the `.env.example` files (section 15).
+- Coverage threshold of the critical packages (section 13).
+- The main journey of the web client against the real server (#37), and the Android APK build.

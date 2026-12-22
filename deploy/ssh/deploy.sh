@@ -34,7 +34,7 @@ git archive "$sha" compose.yaml compose.prod.yaml deploy/compose/db-init.sh depl
 ssh "${options[@]}" "$target" bash -s -- "$environment" "$sha" "$proxy_config" <<'REMOTE'
 set -euo pipefail
 cd "/opt/area/$1"
-[[ -f .env ]] || { echo "missing $PWD/.env: see doc/deployment.md" >&2; exit 1; }
+[[ -f .env ]] || { echo "missing $PWD/.env: see docs/en/deployment.md" >&2; exit 1; }
 printf 'AREA_ENVIRONMENT=%s\nAREA_SHA=%s\nAREA_PROXY_CONFIG=%s\n' "$1" "$2" "$3" >release.env.next
 project=area-$1
 release=release.env.next

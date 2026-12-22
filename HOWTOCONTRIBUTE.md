@@ -1,44 +1,44 @@
-# Étendre le produit
+# Extending the product
 
-Ce guide explique comment ajouter un **Service**, une **Action**, une **REAction** ou un **type de nœud** de workflow. Il est rédigé pour quelqu'un qui découvre le code : chaque procédure doit pouvoir être suivie pas à pas, sans aide.
+This guide explains how to add a **Service**, an **Action**, a **REAction** or a workflow **node type**. It is written for someone who is new to the code: every procedure must be followable step by step, without help.
 
-Pour le déroulé d'une contribution (issue, branche, pull request, relecture), voir [`CONTRIBUTING.md`](CONTRIBUTING.md).
+For the course of a contribution (issue, branch, pull request, review), see [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-> **État : squelette.** Les procédures seront écrites quand l'architecture du moteur et des connecteurs sera en place. Chaque procédure sera vérifiée en ajoutant réellement un élément en la suivant.
+> **State:** the procedures for a microservice, an endpoint, a Service, an Action and a REAction are written against the code. Adding a node type, and checking an addition in the clients, are not written yet.
 
-## Principes
+## Principles
 
-- Ajouter un Service, une Action, une REAction ou un type de nœud **ne modifie pas le moteur de workflows**.
-- Le catalogue est déclaré **une seule fois**, côté serveur. Les clients le découvrent via l'endpoint de description des services : aucun catalogue codé en dur ailleurs.
-- Chaque type de nœud déclare les clés de données qu'il publie. Les nœuds suivants ne peuvent référencer que ces clés.
-- Les identifiants délégués d'un service (jetons OAuth 2.0) ne sont jamais journalisés ni renvoyés aux clients.
+- Adding a Service, an Action or a REAction **does not change the workflow engine**. A node type is not pluggable yet: see [Add a node type](#add-a-node-type).
+- The catalogue is declared **once**, on the server. The clients discover it through the service description endpoint: no catalogue is hard-coded anywhere else.
+- Each node type declares the data keys it publishes. Later nodes can only reference those keys.
+- The delegated credentials of a service (OAuth 2.0 tokens) are never logged or sent back to the clients.
 
-## Ajouter un microservice au serveur
+## Add a microservice to the server
 
-Le serveur est découpé en microservices gRPC derrière une gateway HTTP ([ADR 0011](doc/adr/0011-architecture-microservices-grpc.md)). `identity` est le service de référence : partir de lui.
+The server is split into gRPC microservices behind an HTTP gateway ([ADR 0011](docs/en/adr/0011-architecture-microservices-grpc.md)). `identity` is the reference service: start from it.
 
-1. **Point d'entrée** : copier `server/cmd/identity/` en `server/cmd/<service>/`, remplacer `serviceName`, le préfixe des variables (`IDENTITY_` → `<SERVICE>_`) et le port d'écoute (50052, 50053...). Le binaire garde le serveur de `grpcx.NewServer` (traces, `X-Request-ID`, journaux, récupération des panics), le service de santé `grpc.health.v1` et l'option `-healthcheck`.
-2. **Configuration** : écrire `server/cmd/<service>/.env.example`, avec un commentaire et une valeur inoffensive pour chaque variable (vide pour un secret).
-3. **Code métier** : dans `server/internal/<service>/`. Un service n'importe jamais le code `internal/` d'un autre service, seulement `internal/platform/` et les contrats générés.
-4. **Contrat gRPC** : écrire `server/proto/area/<service>/v1/<service>.proto` (paquet `area.<service>.v1`), puis `make generate` dans `server/` (lint buf et génération dans `server/gen/`, à commiter).
-5. **Données** : un schéma PostgreSQL et un rôle SQL propres au service, des requêtes sqlc et des migrations goose embarquées. Jamais de lecture dans le schéma d'un autre service : on l'appelle en gRPC.
-6. **Compose** : ajouter le service dans `compose.yaml` sur le modèle d'`identity` (`<<: *go-service`, `build.args.SERVICE`, `env_file`, healthcheck). Ne pas publier de port : seul Traefik est exposé.
+1. **Entry point**: copy `server/cmd/identity/` to `server/cmd/<service>/` and replace `Name` and `EnvPrefix` in `service.Spec` (`IDENTITY_` → `<SERVICE>_`). Every service listens on `:50051` (`<SERVICE>_GRPC_ADDR`) in its own container. `service.Main` gives the server of `grpcx.NewServer` (traces, `X-Request-ID`, logs, panic recovery), the `grpc.health.v1` health service, the `-healthcheck` option and the `migrate` command.
+2. **Configuration**: write `server/cmd/<service>/.env.example`, with a comment and a harmless value for each variable (empty for a secret).
+3. **Business code**: in `server/internal/<service>/`. A service never imports the `internal/` code of another service, only `internal/platform/` and the generated contracts.
+4. **gRPC contract**: write `server/proto/area/<service>/v1/<service>.proto` (package `area.<service>.v1`), then run `make generate` in `server/` (buf lint and generation into `server/gen/`, to be committed).
+5. **Data**: a PostgreSQL schema and an SQL role of its own for the service, sqlc queries and embedded goose migrations. Never read the schema of another service: call it over gRPC. Add the service to the loop of `deploy/compose/db-init.sh`, which creates its role and schema, and its `<SERVICE>_DB_PASSWORD` to `.env.example` and `deploy/ssh/init-env.sh`.
+6. **Compose**: add the service to `compose.yaml` on the model of `identity` (`<<: *go-service`, `build.args.SERVICE`, `env_file`, healthcheck). Do not publish a port: only Traefik is exposed. Add a `<service>-migrate` job on the model of `identity-migrate`, and the service to `compose.prod.yaml` for deployments.
 6b. **Identity of the user**: a service reads it with `authtoken.User(ctx)`, never from a request field. Every gRPC method refuses a call without the token of the gateway: list the ones that need none in `service.Spec.AnonymousMethods`, with the reason. In `compose.yaml`, pass `<SERVICE>_GATEWAY_PUBLIC_KEY`: the service does not start without it.
-7. **Gateway** : si la gateway appelle le service, ajouter son adresse dans `GATEWAY_*` et l'enregistrer comme dépendance de `/health` dans `server/cmd/gateway/main.go` (set `Database: true` if the service has a database). Ouvrir la connexion avec l'option `signed`, qui ajoute le jeton interne à chaque appel.
-8. **CI** : ajouter le service à la matrice `images` de `.github/workflows/ci.yml`.
-9. **Vérifier** : `make check` dans `server/`, puis `docker compose up --build` : le service doit apparaître `healthy` dans `docker compose ps` et dans `GET /api/health`.
+7. **Gateway**: if the gateway calls the service, add its address to `GATEWAY_*` and register it as a dependency of `/health` in `server/cmd/gateway/main.go` (set `Database: true` if the service has a database). Open the connection with the `signed` option, which adds the internal token to every call.
+8. **CI**: add the service to the `images` matrix of `.github/workflows/ci.yml`, and to the matrix of `.github/workflows/images.yml`, which publishes the images.
+9. **Check**: run `make check` in `server/`, then `docker compose up --build`: the service must appear as `healthy` in `docker compose ps` and in `GET /api/health`.
 
-## Ajouter ou modifier un endpoint de l'API HTTP
+## Add or change an HTTP API endpoint
 
-1. Décrire l'endpoint dans `server/api/openapi.yaml` **avant** le code, réponses d'erreur comprises (`application/problem+json`), sous le préfixe `/v1`.
-2. `make generate` dans `server/` : l'interface `StrictServerInterface` change, et la compilation échoue tant que la méthode n'est pas implémentée dans `server/internal/gateway/httpapi/`.
+1. Describe the endpoint in `server/api/openapi.yaml` **before** the code, error responses included (`application/problem+json`), under the `/v1` prefix.
+2. Run `make generate` in `server/`: the `StrictServerInterface` interface changes, and the build fails until the method is implemented in `server/internal/gateway/httpapi/`.
 2b. A route asks for a session unless the contract gives it `security: []`. The gateway checks the session before the body; add a public route to the `public` list of `contract_test.go`.
-3. Ajouter un cas au test de conformité (`contract_test.go`) pour chaque réponse, erreurs comprises.
-4. Commiter le contrat, le code généré et l'implémentation dans la même PR.
+3. Add a case to the conformance test (`conformance_test.go`) for every response, errors included: `TestEveryResponseOfTheContractHasACase` fails while one is missing.
+4. Commit the contract, the generated code and the implementation in the same PR.
 
-## Ajouter un Service
+## Add a Service
 
-A service (a *provider* in the code) is declared in `connector` by one manifest and one registration line ([ADR 0015](doc/adr/0015-provider-manifests.md)). The manifest describes it on `/about.json`; each action and each reaction also needs its handler, or `connector` does not start.
+A service (a *provider* in the code) is declared in `connector` by one manifest and one registration line ([ADR 0015](docs/en/adr/0015-provider-manifests.md)). The manifest describes it on `/about.json`; each action and each reaction also needs its handler, or `connector` does not start.
 
 1. Create `server/internal/connector/providers/<id>/manifest.yaml`. Every text is given in `en` and `fr`, and every parameter has a `label`:
 
@@ -59,7 +59,7 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
    actions:
      - id: new_item
        description: { en: An item appears, fr: Un élément apparaît }
-       detection: poll       # poll | push | both
+       detection: poll       # poll | push | both; no webhook reaches the engine yet, so declare poll
        interval: { default: 60s, min: 30s }   # not for push
        params:
          type: object
@@ -103,23 +103,23 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
 5. For `oauth2`, to show the name of the connected account (required when the provider has actions), write `func Account(ctx context.Context, client *http.Client, accessToken string) (catalog.Account, error)` in the package and register `{Manifest: example.Manifest, Account: example.Account}`. The client adds no credential: the function sets the `Authorization` header itself. The flow needs no other code. If the handlers need a secret of the answer of the token endpoint, such as a webhook URL, register `Secret` too: `connector` stores it encrypted and gives it back as `call.Secret`.
 6. `make test`: an invalid manifest fails with the provider, the component and the rule.
 
-## Ajouter une Action
+## Add an Action
 
-_À rédiger : déclaration, paramètres, clés publiées, hook de détection, identification des événements pour ne jamais retraiter la même occurrence, tests._
+An Action is a component of a Service: add an entry under `actions:` in the manifest of its provider (step 1 of [Add a Service](#add-a-service)), with its `outputs`, the keys that later nodes can reference, and register its `catalog.Poll` handler in `all.go` (step 3). The handler returns the new occurrences, oldest first, each with an `ExternalID`, and the cursor of the next poll (`catalog.Batch`); `engine` stores the cursor and records each occurrence once, by its `ExternalID`. Every action needs a `catalog.Poll` handler, even with `detection: push`: Traefik routes `/hooks` to the gateway, but no gateway handler serves it yet.
 
-## Ajouter une REAction
+## Add a REAction
 
-_À rédiger : déclaration, paramètres, clés publiées, exécution, gestion des erreurs du service tiers, tests._
+A REAction is a component of a Service: add an entry under `reactions:` in the manifest (step 1 of [Add a Service](#add-a-service)), with `side_effect`, `idempotency` and its `outputs`, and register its `catalog.Execute` handler in `all.go` (step 3). Errors follow the rules of step 3.
 
-## Ajouter un type de nœud
+## Add a node type
 
-_À rédiger : interface commune (validation et exécution), enregistrement au démarrage, clés publiées, tests._
+Not pluggable yet. The kinds `trigger`, `reaction` and `condition` are fixed in `server/api/openapi.yaml` (`kind` enum), in `NodeKind` of `server/proto/area/workflow/v1/workflow.proto`, in `server/internal/workflow/validation/` and in the run code of `server/internal/engine/`: a new kind changes all of them, the engine included.
 
-## Vérifier l'ajout
+## Check the addition
 
 Run `docker compose up --build`, then `curl http://localhost:8080/api/about.json`: the service is listed with its actions and reactions, and `catalog_version` has changed. No client is modified.
 
-_À rédiger : client web et client mobile._
+_To be written: web client and mobile client._
 
 ## Release a version
 
@@ -152,4 +152,4 @@ When the run fails:
 
 Never move or reuse the tag of a published release: publish a new patch version.
 
-**Not automated yet:** the tag does not deploy to production, although the code contract asks for it (#105). To deploy a release by hand, follow [`doc/deployment.md`](doc/deployment.md) with `production` and the commit of the tag (`git rev-list -n 1 vX.Y.Z`).
+**Not automated yet:** the tag does not deploy to production, although the code contract asks for it (#105). To deploy a release by hand, follow [`docs/en/deployment.md`](docs/en/deployment.md) with `production` and the commit of the tag (`git rev-list -n 1 vX.Y.Z`).

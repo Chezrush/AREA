@@ -38,7 +38,7 @@ Deal with "to fix before opening the pull request" first, and stop here if somet
 
 Always in this order and this shape, so it can be copied field by field.
 
-**Title** - `type(scope): summary`, lower case, imperative, no final period, 72 characters at most. With squash and merge it becomes the commit on `main`. Types and scopes: `doc/CODE_CONTRACT.md` § 5. Omit the scope when several zones are touched.
+**Title** - `type(scope): summary`, lower case, imperative, no final period, 72 characters at most. With squash and merge it becomes the commit on `main`. Types and scopes: `docs/en/CODE_CONTRACT.md` § 5. Omit the scope when several zones are touched.
 
 **Description** - one code block, following `.github/pull_request_template.md` with all its sections, headings and checklist lines. Only the "Description" part is free text, and it stays short:
 

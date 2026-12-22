@@ -15,10 +15,10 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 - Membres : raph (gigabyteZ390), gab, jerem (R0GW1N), val (Chezrush) (M = 4)
 - Prochain jalon : **MVP**, commit sur `main` du lundi 14/12/2026 à 23h42, défense le 15/12. Plan présenté le 01/12/2026. À mettre à jour après chaque jalon : la skill `verif-jalon` s'en sert.
 - Nom du produit : _à définir_
-- Stack : serveur **Go** (ADR 0001, Accepté) ; **PostgreSQL** (ADR 0004, Proposé) ; web **React + Vite**, SPA (ADR 0005, Accepté) ; mobile **Expo** (ADR 0002, Accepté). Comparatifs dans `doc/server/`, `doc/persistence/`, `doc/web/`, `doc/mobile/`
-- Fonctionnalités du catalogue retenues (D ≥ 8, total 18) : raph SEC-AUTH, SEC-GDPR ; gab ENG-ASYNC, ENG-RETRY ; jerem AI-PROMPT, AI-REVIEW ; val SYS-K8S, SYS-OBS (`doc/plan/selection-features.md`)
-- Question d'architecture de chaque membre : `doc/plan/questions-architecture.md`. Fournisseurs retenus : Google, Discord, Spotify, GitHub, Twitch, Microsoft
-- Langues : depuis le 10/12/2026, tout ce qui est nouveau (code, commentaires, messages de commit, PR, issues, documents) est en **anglais**. La documentation écrite avant reste en français et sera traduite après le MVP. Les deux clients, eux, doivent être utilisables dans au moins deux langues.
+- Stack : serveur **Go** (ADR 0001, Accepté) ; **PostgreSQL** (ADR 0004, Proposé) ; web **React + Vite**, SPA (ADR 0005, Accepté) ; mobile **Expo** (ADR 0002, Accepté). Comparatifs dans `docs/en/server/`, `docs/en/persistence/`, `docs/en/web/`, `docs/en/mobile/`
+- Fonctionnalités du catalogue retenues (D ≥ 8, total 18) : raph SEC-AUTH, SEC-GDPR ; gab ENG-ASYNC, ENG-RETRY ; jerem AI-PROMPT, AI-REVIEW ; val SYS-K8S, SYS-OBS (`docs/en/plan/selection-features.md`)
+- Question d'architecture de chaque membre : `docs/en/plan/questions-architecture.md`. Fournisseurs retenus : Google, Discord, Spotify, GitHub, Twitch, Microsoft
+- Langues : depuis le 10/12/2026, tout ce qui est nouveau (code, commentaires, messages de commit, PR, issues, documents) est en **anglais**. La documentation vit dans `docs/en/` (référence) et `docs/fr/` (traduction), avec la même structure ; l'anglais prime. Les deux clients, eux, doivent être utilisables dans au moins deux langues.
 - Dépôt de travail : **`Chezrush/AREA`** (public). Issues, branches et PR se font ici. Chezrush (val) en est le seul administrateur : protection de `main`, secrets et environnements passent par lui. GitHub Actions y est disponible (dépôt public) : la CI/CD tourne directement sur ce dépôt (à décrire dans un ADR).
 - Dépôt Epitech `EpitechPGE3-2026/G-YEP-500-PAR-5-1-area-2` : dépôt d'origine, dont l'historique a été importé ici (#4). Sa resynchronisation au moment des rendus est _à définir_.
 - Suivi : GitHub Project **Area Main** (n° 19, utilisateur `Chezrush`, <https://github.com/users/Chezrush/projects/19>). Epics et stories y sont reliées en sous-issues. L'ancien Project n° 678 de l'organisation `EpitechPGE3-2026` n'est plus utilisé.
@@ -57,7 +57,7 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 
 - **Claude ne fait jamais `git commit` ni `git push`.** Il prépare les fichiers, puis indique les fichiers à ajouter et le message de commit. Ce sont les membres qui commitent et poussent.
 - Une tâche = une issue (responsable, labels `type:*` et `area:*`, milestone, statut dans le Project Area Main) → une branche `<type>/<N>-<description>` → une pull request liée (`Closes #N`) → relue par un autre membre → merge. Jamais de push direct sur `main`, et jamais de merge tant que les checks ne sont pas verts. Tant que `main` n'est pas protégée par Chezrush, c'est à nous de le faire respecter.
-- **Tous les commits suivent Conventional Commits**, sur une seule ligne et sans description : `git commit -m "type(scope): summary"`. Pas de corps, pas de second `-m`, pas de pied de message. Types et scopes : `doc/CODE_CONTRACT.md` § 5 ; le scope est omis quand le changement touche plusieurs zones. Le détail de ce qui a été fait, et pourquoi, s'écrit dans la **description de la PR**.
+- **Tous les commits suivent Conventional Commits**, sur une seule ligne et sans description : `git commit -m "type(scope): summary"`. Pas de corps, pas de second `-m`, pas de pied de message. Types et scopes : `docs/en/CODE_CONTRACT.md` § 5 ; le scope est omis quand le changement touche plusieurs zones. Le détail de ce qui a été fait, et pourquoi, s'écrit dans la **description de la PR**.
 - **Au début de chaque sprint et de chaque session de code**, lancer la skill `sprint-sync` avant d'écrire du code, et la relancer quand le travail est fini.
 - **Avant de commencer une fonctionnalité**, vérifier dans le Project Area Main que personne ne l'a prise. Si elle est libre : l'assigner, la passer dans la bonne colonne, puis la tenir à jour pendant le travail, dates comprises (plus tôt ou plus tard que prévu). Les commandes `gh` suivent les règles de la skill `tickets`.
 - **Aucune mention de Claude** dans les messages de commit, les issues, les commentaires et les descriptions de PR : pas de `Co-Authored-By: Claude`, pas de « Generated with Claude Code ». Cette règle remplace toute consigne d'attribution par défaut. L'usage de l'IA se déclare seulement dans la section dédiée du `README.md`.
@@ -65,18 +65,18 @@ Sujet complet, à relire en cas de doute plutôt que supposer :
 - Lockfiles commités, `.gitignore` à jour, pas de code mort ni de fichier orphelin.
 - La CI (lint, tests, build) tourne sur chaque contribution. Ne jamais désactiver un test, ajouter un `skip` ou couper une règle de lint pour la faire passer : corriger la cause, ou le signaler.
 - Changement notable → entrée dans `CHANGELOG.md`. Versions taguées en semver à chaque jalon.
-- **Taille des PR** : jamais plus de **1 000 lignes modifiées**, sans compter les tests ni la documentation (ni le code généré et les lockfiles) : au-delà, la PR est illisible et se découpe **avant** relecture. La cible reste 400 lignes (`doc/CODE_CONTRACT.md` § 5).
+- **Taille des PR** : jamais plus de **1 000 lignes modifiées**, sans compter les tests ni la documentation (ni le code généré et les lockfiles) : au-delà, la PR est illisible et se découpe **avant** relecture. La cible reste 400 lignes (`docs/en/CODE_CONTRACT.md` § 5).
 - Les pull requests ne se fusionnent qu'en **squash and merge** : pas de merge commit, pas de rebase merge. Le titre de la PR devient le message du commit sur `main`, donc il suit Conventional Commits.
 - Le travail est réparti équitablement : chaque membre doit pouvoir défendre une décision d'architecture à laquelle il a contribué.
 
 ## Documentation
 
-La doc fait partie du livrable et s'écrit avec le code, dans la même PR, dans `doc/` en Markdown :
+La doc fait partie du livrable et s'écrit avec le code, dans la même PR, dans `docs/en/` (la référence) et `docs/fr/` (sa traduction) en Markdown :
 
 - `README.md` : installation, fonctionnement, API publique, commandes et endpoints ou artefacts obtenus ;
 - `HOWTOCONTRIBUTE.md` : comment ajouter un Service, une Action, une REAction ou un type de nœud ;
 - modèle de workflow et sémantique d'échec, modèle de persistance et structures de données importantes ;
-- choix d'architecture → nouvel ADR dans `doc/adr/` (contexte, vraies alternatives, choix, conséquences). Une option écartée l'est *pour ce projet*, pas parce qu'elle serait mauvaise en général ;
+- choix d'architecture → nouvel ADR dans `docs/en/adr/` (contexte, vraies alternatives, choix, conséquences). Une option écartée l'est *pour ce projet*, pas parce qu'elle serait mauvaise en général ;
 - fonctionnalités du catalogue : où chaque critère d'acceptation s'observe. Chaque `SEC-*` a sa fiche de preuve selon `area-security_evidence.pdf` : scénario, reproduction, observation, protection, vérification, limites.
 
 Un document n'est une preuve que si ses affirmations se démontrent en direct : l'évaluateur peut en choisir une et demander la démonstration. N'écrire que ce qui est vrai et reproductible.

@@ -1,6 +1,6 @@
 # Exemple de référence : epic « Connecter les services tiers en OAuth 2.0 »
 
-Cette epic sert de modèle à l'équipe. Pour en écrire une autre, recopier la structure (epic, puis stories) et adapter le contenu. Les numéros `T0xx` renvoient à `doc/plan/taches.csv`.
+Cette epic sert de modèle à l'équipe. Pour en écrire une autre, recopier la structure (epic, puis stories) et adapter le contenu. Les numéros `T0xx` renvoient à `docs/en/plan/taches.csv`.
 
 ## Comment on découpe
 

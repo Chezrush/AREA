@@ -95,7 +95,7 @@ Utiliser les valeurs réelles renvoyées par `gh project field-list`. Convention
 | `Status` | `EPIC` pour une epic, `STORY` pour une story, `Backlog` pour les autres types (`Ready` si l'utilisateur dit qu'elles sont prêtes à démarrer). Une issue commencée passe à `In progress`, puis `In review` quand sa PR est ouverte |
 | `Priority` | `P0` (chemin critique ou bloquant pour le jalon), `P1`, `P2` |
 | `Size` | `XS`, `S`, `M`, `L`, `XL` |
-| `Estimate` | charge en jours-personne, reprise de `doc/plan/taches.csv` quand la tâche y figure |
+| `Estimate` | charge en jours-personne, reprise de `docs/en/plan/taches.csv` quand la tâche y figure |
 | `Start date`, `Target date` | dates prévues, reprises du découpage puis décalées si elles sont passées |
 
 Une story ou une tâche qui appartient à une epic lui est rattachée comme **sous-issue** (une seule epic parente par issue).
@@ -114,7 +114,7 @@ Ne poser de questions que si la réponse change le contenu de l'issue. Ne pas in
 
 ## Phase 2 : Contexte et doublons
 
-- Lire `CLAUDE.md`, les ADR (`doc/adr/`) et le code concerné, de façon ciblée.
+- Lire `CLAUDE.md`, les ADR (`docs/en/adr/`) et le code concerné, de façon ciblée.
 - Chercher les doublons : `gh issue list --state all --search "<mots-clés>"`.
 - Si une issue existante couvre déjà la demande, proposer de la compléter plutôt que d'en créer une nouvelle.
 

@@ -1,4 +1,4 @@
-# Spotify Web API (doc/providers/spotify.md).
+# Spotify Web API (docs/en/providers/spotify.md).
 id: spotify
 manifest_version: 1
 name: { en: Spotify, fr: Spotify }

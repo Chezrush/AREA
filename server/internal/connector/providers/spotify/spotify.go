@@ -1,5 +1,5 @@
 // Package spotify is the Spotify provider: it watches the liked songs and the
-// playback of a user and adds tracks to a playlist (doc/providers/spotify.md).
+// playback of a user and adds tracks to a playlist (docs/en/providers/spotify.md).
 package spotify
 
 import (

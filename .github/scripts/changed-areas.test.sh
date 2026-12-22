@@ -30,7 +30,7 @@ check "everything, no TypeScript package yet" true true '[]' false --all
 check "web conventions only" false false '[]' false web/CONVENTIONS.md
 
 touch web/package.json web/Dockerfile mobile/package.json
-check "documentation only" false false '[]' false doc/ci.md README.md
+check "documentation only" false false '[]' false docs/en/ci.md README.md
 check "server code" true true '[]' false server/internal/gateway/app/app.go
 check "gRPC contract" true true '[]' false server/proto/area/engine/v1/engine.proto
 check "API contract reaches both clients" true true '["web","mobile"]' true server/api/openapi.yaml
