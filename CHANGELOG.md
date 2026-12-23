@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- AREA UI, structure and overlays: `Card`, `List`, `ListRow`, `DataTable`, `KeyValue`, `Meter`, `EmptyState`, `Notice`, `Tabs`, `SegmentedControl`, `SideNav`, `Dialog`, `Sheet`, `Popover`, `Tooltip`, `Menu` and toasts.
 - AREA UI, form controls: `TextField`, `SearchField`, `Select`, `Combobox`, `Checkbox`, `RadioGroup`, `Switch`, `ChoiceCardGroup`, `DisabledWithReason` and `FormMessage`. Each component has stories, tests and an EN and FR page.
 - AREA UI: `Text`, `Heading`, `Chip`, `Avatar`, `AvatarStack`, `Divider`, `Skeleton` and `Logo`, each with stories, tests and an EN and FR page.
 - AREA UI (`@area/ui`): `Button`, `ToolButton`, `Link`, `Icon` and `Spinner`, each with stories, tests and a page in `docs/en/ui/components/` and `docs/fr/`. Two control heights join the tokens (`size.target`, 44 px, and `size.cta`, 60 px). Storybook shows both themes side by side.
