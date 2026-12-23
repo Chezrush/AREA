@@ -27,7 +27,7 @@ Format: `NNNN-short-title.md`, increasing numbers. The file names of the ADRs wr
 | [0015](0015-provider-manifests.md) | Providers declared by manifests | Proposed | 2026-12-13 | - |
 | [0017](0017-service-identity-and-webhooks.md) | Service identity for background calls, and incoming webhooks | Proposed | 2026-12-14 | - |
 | [0018](0018-back-office-separate-site.md) | Back-office on a separate site | Accepted | 2026-12-19 | - |
-| [0019](0019-area-ui-component-library.md) | AREA UI component library | Proposed | 2026-12-19 | - |
+| [0019](0019-area-ui-component-library.md) | AREA UI component library | Accepted | 2026-12-22 | - |
 | [0020](0020-ownership-and-teams.md) | Ownership of AREAs, and teams | Accepted | 2026-12-21 | - |
 | [0021](0021-assisted-account-access.md) | Assisted access to a user's account | Accepted | 2026-12-21 | - |
 | [0022](0022-service-mesh-istio-with-kubernetes.md) | Service mesh: Istio, introduced with Kubernetes | Accepted | 2026-12-21 | - |
