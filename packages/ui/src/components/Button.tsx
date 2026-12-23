@@ -40,6 +40,8 @@ export type ButtonProps = VariantProps<typeof button> & {
         onPress?: AriaButtonProps['onPress'];
         type?: 'button' | 'submit' | 'reset';
         isDisabled?: boolean;
+        /** Id of the text that explains the button. */
+        'aria-describedby'?: string;
       } & Pending)
     | {
         /** Makes the button a link that looks like a button. */
@@ -49,6 +51,7 @@ export type ButtonProps = VariantProps<typeof button> & {
         isDisabled?: boolean;
         isPending?: never;
         pendingLabel?: never;
+        'aria-describedby'?: never;
       }
   );
 
@@ -86,6 +89,9 @@ export function Button(props: ButtonProps) {
   return (
     <AriaButton
       {...(onPress && { onPress })}
+      {...(props['aria-describedby'] !== undefined && {
+        'aria-describedby': props['aria-describedby'],
+      })}
       type={type}
       isDisabled={isDisabled}
       isPending={isPending}

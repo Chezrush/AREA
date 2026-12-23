@@ -1,0 +1,22 @@
+# TextField
+
+A labelled text input, of one line or several.
+
+## Usage
+
+```tsx
+<TextField label={t('account.email')} type="email" error={emailError} />
+```
+
+## Props
+
+- `label, hint, error`: Visible label, help under the control, and error message. The field is invalid while `error` is set.
+- `value, defaultValue, onChange`: Controlled or uncontrolled value.
+- `placeholder, icon, action`: Example text, decorative icon before, control after.
+- `isMultiline`: Renders a text area.
+- `type, name, autoComplete, isReadOnly, onBlur`: As on an input.
+- `isDisabled, isRequired`: States.
+
+## Notes
+
+Write the error as what to do, such as "Add an @ and a domain". A placeholder never replaces the label.
