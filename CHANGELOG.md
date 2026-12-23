@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- AREA UI, form controls: `TextField`, `SearchField`, `Select`, `Combobox`, `Checkbox`, `RadioGroup`, `Switch`, `ChoiceCardGroup`, `DisabledWithReason` and `FormMessage`. Each component has stories, tests and an EN and FR page.
 - AREA UI: `Text`, `Heading`, `Chip`, `Avatar`, `AvatarStack`, `Divider`, `Skeleton` and `Logo`, each with stories, tests and an EN and FR page.
 - AREA UI (`@area/ui`): `Button`, `ToolButton`, `Link`, `Icon` and `Spinner`, each with stories, tests and a page in `docs/en/ui/components/` and `docs/fr/`. Two control heights join the tokens (`size.target`, 44 px, and `size.cta`, 60 px). Storybook shows both themes side by side.
 - `packages/ui` (`@area/ui`): the skeleton of the AREA UI component library, with `styles.css` (Tailwind v4, whose colours, spacing, radii, text sizes, shadows, blurs and easing curves come only from the tokens), a `ThemeProvider` (system, light or dark) and a Storybook showing the foundations, built by CI. No client uses it yet. The AREA Poster font is a subset of Anybody, under the SIL Open Font License.

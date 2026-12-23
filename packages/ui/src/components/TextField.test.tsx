@@ -1,0 +1,30 @@
+import { cleanup, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TextField } from './TextField';
+
+afterEach(cleanup);
+
+describe('TextField', () => {
+  it('reports what is typed', async () => {
+    const onChange = vi.fn();
+    render(<TextField label="Email" onChange={onChange} />);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Email' }), 'a');
+    expect(onChange).toHaveBeenLastCalledWith('a');
+  });
+
+  it('ties the hint and the error to the input', () => {
+    render(<TextField label="Email" hint="Work address" error="Add an @" />);
+    const input = screen.getByRole('textbox', { name: 'Email' });
+    const described = (input.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(described).toEqual(expect.arrayContaining(['Work address', 'Add an @']));
+  });
+
+  it('is a text area when multiline', () => {
+    render(<TextField label="Message" isMultiline />);
+    expect(screen.getByRole('textbox', { name: 'Message' }).tagName).toBe('TEXTAREA');
+  });
+});
