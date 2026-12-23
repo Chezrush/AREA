@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- `packages/ui` (`@area/ui`): the skeleton of the AREA UI component library, with `styles.css` (Tailwind v4, whose colours, spacing, radii, text sizes, shadows, blurs and easing curves come only from the tokens), a `ThemeProvider` (system, light or dark) and a Storybook showing the foundations, built by CI. No client uses it yet. The AREA Poster font is a subset of Anybody, under the SIL Open Font License.
 - `packages/ui-tokens` (`@area/ui-tokens`): the design tokens of the handover in one source, `src/source.ts`, from which `tokens.css` (light and dark themes, `data-theme` and `prefers-color-scheme`, reduced motion, `--area-*` variables) and typed constants are generated. No client uses it yet. The colours are those of the handover, whose contrast has not been corrected: `accent`, the focus ring colour of the handover, stays under the WCAG AA ratio on light backgrounds until the accessibility pass.
 - Run record (#376): the steps of a finished run can no longer be added, changed or deleted (database trigger, as for the run itself). Each run keeps the provider of its trigger and each step that of its reaction; runs recorded before show no provider. Views over the runs (aggregates, and one row per run for its history, with no user identifier), readable by a new `grafana` database role that reads no table (`GRAFANA_DB_PASSWORD`, empty: the role cannot log in).
 
