@@ -49,6 +49,7 @@ type Run struct {
 	CreatedAt         pgtype.Timestamptz
 	StartedAt         pgtype.Timestamptz
 	FinishedAt        pgtype.Timestamptz
+	TriggerProviderID pgtype.Text
 }
 
 type RunStep struct {
@@ -63,4 +64,50 @@ type RunStep struct {
 	CreatedAt  pgtype.Timestamptz
 	StartedAt  pgtype.Timestamptz
 	FinishedAt pgtype.Timestamptz
+	ProviderID pgtype.Text
+}
+
+type StatsProviderDaily struct {
+	Day        pgtype.Date
+	ProviderID string
+	Role       string
+	Total      int64
+	Failed     int64
+}
+
+type StatsRunDurationBucket struct {
+	Status interface{}
+	Le     interface{}
+	Runs   interface{}
+}
+
+type StatsRunHistory struct {
+	RunID             pgtype.UUID
+	CreatedAt         pgtype.Timestamptz
+	FinishedAt        pgtype.Timestamptz
+	Status            string
+	DurationSeconds   float64
+	ErrorCode         pgtype.Text
+	TriggerProviderID pgtype.Text
+}
+
+type StatsRunTotal struct {
+	Status             interface{}
+	Runs               int64
+	DurationSumSeconds float64
+}
+
+type StatsRunsDaily struct {
+	Day        pgtype.Date
+	Status     string
+	Runs       int64
+	P50Seconds float64
+	P95Seconds float64
+}
+
+type StatsWorkflowFailuresDaily struct {
+	Day         pgtype.Date
+	WorkflowRef string
+	Finished    int64
+	Failed      int64
 }

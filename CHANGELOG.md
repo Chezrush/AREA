@@ -6,6 +6,22 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Added
+
+- Web client: loads the theme of AREA UI (`theme.css`, without Tailwind's reset) and serves the licences of its fonts under `/licenses/`. The pages look the same and stay in the light theme; none uses the components yet. `packages/ui/README.md` and `HOWTOCONTRIBUTE.md` say how to use and add one.
+- AREA UI, AREA components: `StatusBadge` (with the look of the eight run states), `ServiceDrop`, `FlowChain`, `AreaCard`, `BuilderStep`, `StepConnector`, `ValuePill`, `ServiceRow` and `RunTimeline`.
+- AREA UI, structure and overlays: `Card`, `List`, `ListRow`, `DataTable`, `KeyValue`, `Meter`, `EmptyState`, `Notice`, `Tabs`, `SegmentedControl`, `SideNav`, `Dialog`, `Sheet`, `Popover`, `Tooltip`, `Menu` and toasts.
+- AREA UI, form controls: `TextField`, `SearchField`, `Select`, `Combobox`, `Checkbox`, `RadioGroup`, `Switch`, `ChoiceCardGroup`, `DisabledWithReason` and `FormMessage`. Each component has stories, tests and an EN and FR page.
+- AREA UI: `Text`, `Heading`, `Chip`, `Avatar`, `AvatarStack`, `Divider`, `Skeleton` and `Logo`, each with stories, tests and an EN and FR page.
+- AREA UI (`@area/ui`): `Button`, `ToolButton`, `Link`, `Icon` and `Spinner`, each with stories, tests and a page in `docs/en/ui/components/` and `docs/fr/`. Two control heights join the tokens (`size.target`, 44 px, and `size.cta`, 60 px). Storybook shows both themes side by side.
+- `packages/ui` (`@area/ui`): the skeleton of the AREA UI component library, with `styles.css` (Tailwind v4, whose colours, spacing, radii, text sizes, shadows, blurs and easing curves come only from the tokens), a `ThemeProvider` (system, light or dark) and a Storybook showing the foundations, built by CI. No client uses it yet. The AREA Poster font is a subset of Anybody, under the SIL Open Font License.
+- `packages/ui-tokens` (`@area/ui-tokens`): the design tokens of the handover in one source, `src/source.ts`, from which `tokens.css` (light and dark themes, `data-theme` and `prefers-color-scheme`, reduced motion, `--area-*` variables) and typed constants are generated. No client uses it yet. The colours are those of the handover, whose contrast has not been corrected: `accent`, the focus ring colour of the handover, stays under the WCAG AA ratio on light backgrounds until the accessibility pass.
+- Run record (#376): the steps of a finished run can no longer be added, changed or deleted (database trigger, as for the run itself). Each run keeps the provider of its trigger and each step that of its reaction; runs recorded before show no provider. Views over the runs (aggregates, and one row per run for its history, with no user identifier), readable by a new `grafana` database role that reads no table (`GRAFANA_DB_PASSWORD`, empty: the role cannot log in).
+
+### Changed
+
+- Run metrics (#377): `area_runs_total` and `area_run_duration_seconds` are now read from the recorded runs and served by `engine-api` instead of being counted in the memory of each worker, so a restart no longer resets them. New setting `ENGINE_METRICS_CACHE_TTL` (10 s). Every `engine-api` replica serves the same totals: aggregate them with `max`, not `sum`.
+
 ### Sécurité
 
 - Dependencies (#212): `plist` is pinned to 5.2.2 and `parse5` to 8.1.1 in `pnpm-workspace.yaml`, which removes the two high advisories (GHSA-rwwr-mcmf-whxp, GHSA-wp8c-jm64-5g84) that made the `pnpm audit` job fail. Both come through Expo's iOS build tools and the mobile test tooling (jest-expo), not through the shipped app.

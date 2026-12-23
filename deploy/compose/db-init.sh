@@ -17,3 +17,19 @@ SELECT format('CREATE SCHEMA IF NOT EXISTS %I AUTHORIZATION %I', :'role', :'role
 SELECT format('ALTER ROLE %I SET search_path = %I', :'role', :'role') \gexec
 SQL
 done
+
+# Grafana reads the views that the migrations grant to it, never a table. The role always exists, so
+# that the grants apply; it can log in only while a password is set.
+psql -q -v ON_ERROR_STOP=1 <<'SQL'
+SELECT 'CREATE ROLE grafana NOLOGIN'
+  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'grafana') \gexec
+ALTER ROLE grafana SET default_transaction_read_only = on;
+SQL
+if [ -n "${GRAFANA_DB_PASSWORD:-}" ]; then
+  ROLE_PASSWORD="$GRAFANA_DB_PASSWORD" psql -q -v ON_ERROR_STOP=1 <<'SQL'
+\getenv password ROLE_PASSWORD
+SELECT format('ALTER ROLE grafana LOGIN PASSWORD %L', :'password') \gexec
+SQL
+else
+  psql -q -v ON_ERROR_STOP=1 -c 'ALTER ROLE grafana NOLOGIN PASSWORD NULL'
+fi

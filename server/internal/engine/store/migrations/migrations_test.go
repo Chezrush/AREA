@@ -139,3 +139,87 @@ func TestUnfinishedRunCanChange(t *testing.T) {
 		t.Fatalf("delete a queued run: rows %d, err %v", tag.RowsAffected(), err)
 	}
 }
+
+// Contract § 9 and SYS-OBS: the nodes of a finished run are part of its record.
+func TestStepsOfAFinishedRunCannotChange(t *testing.T) {
+	ctx := context.Background()
+	pool := migratedPool(t)
+	id := insertRun(ctx, t, pool, "running")
+	const insert = `INSERT INTO run_steps (id, run_id, node_id, status) VALUES (gen_random_uuid(), $1, $2, 'running')`
+	if _, err := pool.Exec(ctx, insert, id, "a"); err != nil {
+		t.Fatalf("insert while running: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE run_steps SET status = 'succeeded' WHERE run_id = $1`, id); err != nil {
+		t.Fatalf("update while running: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE runs SET status = 'succeeded' WHERE id = $1`, id); err != nil {
+		t.Fatalf("finish: %v", err)
+	}
+
+	for name, statement := range map[string]struct {
+		sql  string
+		args []any
+	}{
+		"insert": {insert, []any{id, "b"}},
+		"update": {`UPDATE run_steps SET outputs = '{"x":1}' WHERE run_id = $1`, []any{id}},
+		"delete": {`DELETE FROM run_steps WHERE run_id = $1`, []any{id}},
+		"move":   {`UPDATE run_steps SET run_id = $2 WHERE run_id = $1`, []any{id, insertRunAgain(ctx, t, pool)}},
+	} {
+		_, err := pool.Exec(ctx, statement.sql, statement.args...)
+		if got := pgCode(err); got != "23514" {
+			t.Errorf("%s: code %q, want 23514 (check_violation), err %v", name, got, err)
+		}
+	}
+}
+
+// insertRunAgain adds a running run next to the ones insertRun made.
+func insertRunAgain(ctx context.Context, t *testing.T, pool *pgxpool.Pool) (runID string) {
+	t.Helper()
+	err := pool.QueryRow(ctx, `
+WITH e AS (
+    INSERT INTO hook_events (id, hook_id, external_id, occurred_at)
+    SELECT gen_random_uuid(), id, gen_random_uuid()::text, now() FROM hooks LIMIT 1
+    RETURNING id
+)
+INSERT INTO runs (id, workflow_id, workflow_version_id, user_id, hook_event_id, status)
+SELECT gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), id, 'running' FROM e
+RETURNING id::text`).Scan(&runID)
+	if err != nil {
+		t.Fatalf("insert another run: %v", err)
+	}
+	return runID
+}
+
+func TestGrafanaReadsTheViewsAndNoTable(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.NewPool(t)
+	// Roles belong to the server, which the tests of this package share.
+	if _, err := pool.Exec(ctx, `CREATE ROLE grafana NOLOGIN`); err != nil && pgCode(err) != "42710" {
+		t.Fatalf("role: %v", err)
+	}
+	if _, err := newProvider(t, pool).Up(ctx); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	conn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, `SET ROLE grafana`); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _, _ = conn.Exec(ctx, `RESET ROLE`) }()
+
+	for _, view := range []string{"stats_run_totals", "stats_run_duration_buckets", "stats_runs_daily",
+		"stats_workflow_failures_daily", "stats_provider_daily", "stats_run_history"} {
+		if _, err := conn.Exec(ctx, "SELECT * FROM "+view); err != nil {
+			t.Errorf("%s: %v", view, err)
+		}
+	}
+	for _, table := range []string{"runs", "run_steps", "hooks", "hook_events", "river_job"} {
+		_, err := conn.Exec(ctx, "SELECT * FROM "+table)
+		if got := pgCode(err); got != "42501" {
+			t.Errorf("%s: code %q, want 42501 (insufficient_privilege), err %v", table, got, err)
+		}
+	}
+}

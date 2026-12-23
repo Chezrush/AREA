@@ -122,6 +122,21 @@ func (q *Queries) ListStepOutputs(ctx context.Context, runID pgtype.UUID) ([]Lis
 	return items, nil
 }
 
+const lockRun = `-- name: LockRun :one
+SELECT status
+FROM runs
+WHERE id = $1
+FOR NO KEY UPDATE
+`
+
+// Held until the step is stored: two executions of a step go one after the other.
+func (q *Queries) LockRun(ctx context.Context, id pgtype.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, lockRun, id)
+	var status string
+	err := row.Scan(&status)
+	return status, err
+}
+
 const markRunRetrying = `-- name: MarkRunRetrying :exec
 UPDATE runs
 SET status = 'retrying', started_at = COALESCE(started_at, $1)
@@ -139,8 +154,9 @@ func (q *Queries) MarkRunRetrying(ctx context.Context, arg MarkRunRetryingParams
 }
 
 const saveStep = `-- name: SaveStep :exec
-INSERT INTO run_steps (id, run_id, node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO run_steps (id, run_id, node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at, provider_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+        $11)
 ON CONFLICT ON CONSTRAINT uq_run_steps_run_id_node_id DO UPDATE
 SET status      = excluded.status,
     attempt     = excluded.attempt,
@@ -148,7 +164,9 @@ SET status      = excluded.status,
     outputs     = excluded.outputs,
     error_code  = excluded.error_code,
     started_at  = excluded.started_at,
-    finished_at = excluded.finished_at
+    finished_at = excluded.finished_at,
+    -- An attempt that could not read the workflow does not know the provider.
+    provider_id = COALESCE(excluded.provider_id, run_steps.provider_id)
 WHERE run_steps.status NOT IN ('succeeded', 'failed', 'skipped')
 `
 
@@ -163,6 +181,7 @@ type SaveStepParams struct {
 	ErrorCode  pgtype.Text
 	StartedAt  pgtype.Timestamptz
 	FinishedAt pgtype.Timestamptz
+	ProviderID pgtype.Text
 }
 
 // A finished step is never written again.
@@ -178,6 +197,7 @@ func (q *Queries) SaveStep(ctx context.Context, arg SaveStepParams) error {
 		arg.ErrorCode,
 		arg.StartedAt,
 		arg.FinishedAt,
+		arg.ProviderID,
 	)
 	return err
 }

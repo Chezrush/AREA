@@ -11,6 +11,8 @@ minimumReleaseAge: 1440
 allowBuilds:
   # Jest's file watcher ships prebuilt binaries; its script only compiles a fallback we do not need.
   '@parcel/watcher': false
+  # Storybook's bundler ships its binary as an optional dependency; the script only checks it.
+  esbuild: false
 
 # Patched releases of two transitive dependencies that no upstream release updates yet. Remove each line once the
 # package that asks for the old version depends on a patched one.

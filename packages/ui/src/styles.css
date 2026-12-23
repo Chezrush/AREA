@@ -1,0 +1,6 @@
+/*
+ * The stylesheet of AREA UI. A client imports it once: the theme and the utilities of theme.css,
+ * plus Tailwind's reset of the browser styles.
+ */
+@import "./theme.css";
+@import "tailwindcss/preflight.css" layer(base);

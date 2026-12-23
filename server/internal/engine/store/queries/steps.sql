@@ -3,6 +3,13 @@ SELECT status, user_id, workflow_version_id, trigger_outputs
 FROM runs
 WHERE id = $1;
 
+-- name: LockRun :one
+-- Held until the step is stored: two executions of a step go one after the other.
+SELECT status
+FROM runs
+WHERE id = $1
+FOR NO KEY UPDATE;
+
 -- name: GetStep :one
 SELECT status, attempt
 FROM run_steps
@@ -16,8 +23,9 @@ WHERE run_id = $1 AND status = 'succeeded';
 
 -- name: SaveStep :exec
 -- A finished step is never written again.
-INSERT INTO run_steps (id, run_id, node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at)
-VALUES (@id, @run_id, @node_id, @status, @attempt, @inputs, @outputs, sqlc.narg(error_code), @started_at, @finished_at)
+INSERT INTO run_steps (id, run_id, node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at, provider_id)
+VALUES (@id, @run_id, @node_id, @status, @attempt, @inputs, @outputs, sqlc.narg(error_code), @started_at, @finished_at,
+        sqlc.narg(provider_id))
 ON CONFLICT ON CONSTRAINT uq_run_steps_run_id_node_id DO UPDATE
 SET status      = excluded.status,
     attempt     = excluded.attempt,
@@ -25,7 +33,9 @@ SET status      = excluded.status,
     outputs     = excluded.outputs,
     error_code  = excluded.error_code,
     started_at  = excluded.started_at,
-    finished_at = excluded.finished_at
+    finished_at = excluded.finished_at,
+    -- An attempt that could not read the workflow does not know the provider.
+    provider_id = COALESCE(excluded.provider_id, run_steps.provider_id)
 WHERE run_steps.status NOT IN ('succeeded', 'failed', 'skipped');
 
 -- name: StartRun :exec

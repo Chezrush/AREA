@@ -1,5 +1,6 @@
-// Package metrics counts the runs that end and serves them in the Prometheus
-// text format on /metrics.
+// Package metrics serves the run metrics in the Prometheus text format on /metrics. They are read
+// from the recorded runs, the same rows as the history: a restart loses nothing. Every process serves
+// the same totals, so a query over several takes their maximum, not their sum.
 package metrics
 
 import (
@@ -9,56 +10,106 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"sync"
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	"github.com/Chezrush/AREA/server/internal/engine/store/db"
 )
 
-// Final statuses a run can end with today; each starts at zero, so that a
-// failure rate can be computed before the first failure.
-var statuses = []string{"succeeded", "failed"}
+// queryTimeout bounds the read of one scrape.
+const queryTimeout = 5 * time.Second
 
-// Runs holds the run metrics of one process.
-type Runs struct {
-	registry *prometheus.Registry
-	total    *prometheus.CounterVec
-	duration *prometheus.HistogramVec
+var (
+	totalDesc = prometheus.NewDesc("area_runs_total",
+		"Runs that reached a final status.", []string{"status"}, nil)
+	durationDesc = prometheus.NewDesc("area_run_duration_seconds",
+		"Time from the creation of a run to its final status.", []string{"status"}, nil)
+)
+
+// Reader reads the run aggregates, one row per status and duration bucket.
+type Reader interface {
+	ReadRunStats(ctx context.Context) ([]db.ReadRunStatsRow, error)
 }
 
-// New returns run metrics on their own registry.
-func New() *Runs {
-	r := &Runs{
-		registry: prometheus.NewRegistry(),
-		total: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "area_runs_total",
-			Help: "Runs that reached a final status.",
-		}, []string{"status"}),
-		duration: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name: "area_run_duration_seconds",
-			Help: "Time from the creation of a run to its final status.",
-			// From a run of one fast reaction to one whose steps were retried for minutes.
-			Buckets: []float64{0.1, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600, 1800, 3600},
-		}, []string{"status"}),
-	}
-	r.registry.MustRegister(r.total, r.duration)
-	for _, s := range statuses {
-		r.total.WithLabelValues(s)
-		r.duration.WithLabelValues(s)
-	}
-	return r
+// Clock gives the current time.
+type Clock interface {
+	Now() time.Time
 }
 
-// RunFinished records a run that reached status after d.
-func (r *Runs) RunFinished(status string, d time.Duration) {
-	r.total.WithLabelValues(status).Inc()
-	r.duration.WithLabelValues(status).Observe(max(d, 0).Seconds())
+// Collector turns the recorded runs into metrics when they are scraped.
+type Collector struct {
+	reader Reader
+	clock  Clock
+	ttl    time.Duration
+	logger *slog.Logger
+
+	mu     sync.Mutex
+	rows   []db.ReadRunStatsRow
+	err    error
+	readAt time.Time
+}
+
+// New returns a collector that reads the database at most once per ttl, whether the read succeeds or
+// not: a database that is slow to answer is not asked again at every scrape.
+func New(reader Reader, clock Clock, ttl time.Duration, logger *slog.Logger) *Collector {
+	return &Collector{reader: reader, clock: clock, ttl: ttl, logger: logger}
+}
+
+// Describe implements prometheus.Collector.
+func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
+	ch <- totalDesc
+	ch <- durationDesc
+}
+
+// Collect implements prometheus.Collector. A failed read fails the scrape, so that the monitoring
+// tool sees the target down rather than stale or empty figures.
+func (c *Collector) Collect(ch chan<- prometheus.Metric) {
+	rows, err := c.read()
+	if err != nil {
+		c.logger.Warn("run metrics not readable", slog.Any("error", err))
+		ch <- prometheus.NewInvalidMetric(totalDesc, errors.New("run metrics not readable"))
+		return
+	}
+	for start := 0; start < len(rows); {
+		end := start
+		buckets := map[float64]uint64{}
+		for ; end < len(rows) && rows[end].Status == rows[start].Status; end++ {
+			buckets[rows[end].Le] = uint64(max(rows[end].BucketRuns, 0))
+		}
+		status, count := rows[start].Status, uint64(max(rows[start].Runs, 0))
+		ch <- prometheus.MustNewConstMetric(totalDesc, prometheus.CounterValue, float64(count), status)
+		ch <- prometheus.MustNewConstHistogram(durationDesc, count, rows[start].DurationSumSeconds, buckets, status)
+		start = end
+	}
+}
+
+func (c *Collector) read() ([]db.ReadRunStatsRow, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now := c.clock.Now()
+	if !c.readAt.IsZero() && now.Sub(c.readAt) < c.ttl {
+		return c.rows, c.err
+	}
+	// Collect receives no context.
+	ctx, cancel := context.WithTimeout(context.Background(), queryTimeout)
+	defer cancel()
+	rows, err := c.reader.ReadRunStats(ctx)
+	if err != nil {
+		rows, err = nil, fmt.Errorf("metrics: read runs: %w", err)
+	}
+	c.rows, c.err, c.readAt = rows, err, now
+	return c.rows, c.err
 }
 
 // Handler serves the metrics on /metrics only.
-func (r *Runs) Handler() http.Handler {
+func (c *Collector) Handler() http.Handler {
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(c)
 	mux := http.NewServeMux()
-	mux.Handle("GET /metrics", promhttp.HandlerFor(r.registry, promhttp.HandlerOpts{}))
+	mux.Handle("GET /metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
 	return mux
 }
 
