@@ -118,11 +118,15 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     job scheduled after a growing delay (`ENGINE_STEP_MAX_ATTEMPTS`, `ENGINE_STEP_RETRY_DELAY`,
     `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), longer if the provider asked for it. Every
     attempt sends the same key `run_id:node_id`.
-17. `engine worker` counts each run that ends, once its end is committed, and serves the counts on
-    `GET /metrics` in the Prometheus format (`ENGINE_METRICS_ADDR`): `area_runs_total{status}` and
-    `area_run_duration_seconds{status}`, from the creation of the run to its end. Each worker replica
-    counts its own runs. The failure rate is
-    `rate(area_runs_total{status="failed"}[5m]) / rate(area_runs_total[5m])`.
+17. `engine api` serves the run metrics on `GET /metrics` in the Prometheus format
+    (`ENGINE_METRICS_ADDR`): `area_runs_total{status}` and `area_run_duration_seconds{status}`, from the
+    creation of the run to its end. They are read at scrape time from the recorded runs, through the views
+    `stats_run_totals` and `stats_run_duration_buckets` (cached for `ENGINE_METRICS_CACHE_TTL`), so the
+    history and the metrics cannot disagree and a restart loses nothing. Every replica of `engine api`
+    serves the same totals, so a query over several takes the `max` across instances, never the `sum`.
+    Purging runs would lower these counters, which Prometheus reads as a reset: nothing purges
+    runs today. The failure rate is
+    `rate(area_runs_total{status="failed"}[5m]) / ignoring(status) sum without(status) (rate(area_runs_total[5m]))`.
 
 ### 4.1 Checks on a workflow graph
 
@@ -187,7 +191,9 @@ From [ADR 0006](../adr/0006-hooks-detection-deduplication.md),
 
 Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `expired`, with `suspended`
 (waiting for a human review) and `retrying` in between. A finished run is immutable: a database
-trigger refuses to change or delete it. The schema accepts all eight states, but the engine only sets
+trigger refuses to change or delete it, and a second one refuses to add, change or delete a step of a
+finished run. These triggers guard against application bugs, not against the role that owns the tables,
+which could drop them ([ADR 0026](../adr/0026-persistence-as-built.md)). The schema accepts all eight states, but the engine only sets
 `queued`, `running`, `retrying`, `succeeded` and `failed` today: `suspended`, `rejected` and `expired`
 belong to the human review, which is **Planned**.
 
@@ -301,7 +307,7 @@ tables of all four schemas are **built**.
 cp .env.example .env
 make dev                                                   # or: docker compose up --build
 curl -i http://localhost:8080/api/health
-curl http://localhost:9464/metrics                         # run metrics of engine-worker
+curl http://localhost:9464/metrics                         # run metrics, served by engine-api
 docker compose --profile observability up --build          # adds Grafana (LGTM) and GlitchTip
 make check                                                 # lint, tests, vulnerabilities, generated code
 ```

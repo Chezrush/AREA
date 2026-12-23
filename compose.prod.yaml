@@ -133,6 +133,7 @@ services:
 
   engine-api:
     image: ghcr.io/chezrush/area-engine:${AREA_SHA}
+    ports: !reset []
     build: !reset null
     develop: !reset null
     environment:

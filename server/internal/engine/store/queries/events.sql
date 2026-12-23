@@ -11,5 +11,7 @@ ON CONFLICT ON CONSTRAINT uq_hook_events_hook_id_external_id DO NOTHING
 RETURNING id;
 
 -- name: InsertRun :exec
-INSERT INTO runs (id, workflow_id, workflow_version_id, user_id, hook_event_id, trigger_outputs)
-VALUES ($1, $2, $3, $4, $5, $6);
+-- The provider is that of the hook when the event arrived: the hook may change later.
+INSERT INTO runs (id, workflow_id, workflow_version_id, user_id, hook_event_id, trigger_outputs, trigger_provider_id)
+VALUES ($1, $2, $3, $4, $5, $6,
+        (SELECT h.provider_id FROM hooks h JOIN hook_events e ON e.hook_id = h.id WHERE e.id = $5));
