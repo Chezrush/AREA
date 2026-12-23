@@ -121,6 +121,16 @@ Run `docker compose up --build`, then `curl http://localhost:8080/api/about.json
 
 _To be written: web client and mobile client._
 
+## Add a UI component
+
+In `packages/ui` (see its [README](packages/ui/README.md)):
+
+1. Write `src/components/Name.tsx` on the React Aria primitive that fits, with token classes only. Every string is a prop.
+2. Add `Name.test.tsx` (behaviour and accessible names) and `Name.stories.tsx` next to it.
+3. Export the component and its props type from `src/index.ts`.
+4. Write `docs/en/ui/components/Name.md` and its translation in `docs/fr/ui/components/`.
+5. Run `pnpm --filter @area/ui check`, then look at the story with `pnpm --filter @area/ui dev`: a class outside the tokens produces no CSS and no error.
+
 ## Release a version
 
 A release is a `vX.Y.Z` tag on a commit of `main`. Before 1.0.0 the minor number carries the milestones (`v0.1.0` is the MVP, code contract section 5). The tag starts [`release.yml`](.github/workflows/release.yml), which gives the images of that commit the version tag, without building them again, and creates the GitHub Release.

@@ -9,6 +9,8 @@
 !pnpm-workspace.yaml
 !web
 !packages/api-client
+!packages/ui
+!packages/ui-tokens
 !mobile
 web/node_modules
 web/dist
@@ -16,6 +18,7 @@ web/.env
 web/.env.*
 web/*.tsbuildinfo
 packages/*/node_modules
+packages/ui/storybook-static
 mobile/node_modules
 mobile/android
 mobile/ios
