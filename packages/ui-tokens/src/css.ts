@@ -11,6 +11,7 @@ import {
   posterStyle,
   radius,
   reducedDuration,
+  size,
   space,
   type,
 } from './source.ts';
@@ -44,6 +45,7 @@ export function buildCss(): string {
     ...entries(palette, ''),
     ...entries(font, 'font-'),
     ...entries(space, 'space-', (value) => rem(Number(value))),
+    ...entries(size, 'size-', (value) => rem(Number(value))),
     ...entries(radius, 'radius-', (value) => rem(Number(value))),
     ...Object.entries(type).map(
       ([name, style]): Declaration => [
