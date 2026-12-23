@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- Web client: loads the theme of AREA UI (`theme.css`, without Tailwind's reset) and serves the licences of its fonts under `/licenses/`. The pages look the same and stay in the light theme; none uses the components yet. `packages/ui/README.md` and `HOWTOCONTRIBUTE.md` say how to use and add one.
 - AREA UI, AREA components: `StatusBadge` (with the look of the eight run states), `ServiceDrop`, `FlowChain`, `AreaCard`, `BuilderStep`, `StepConnector`, `ValuePill`, `ServiceRow` and `RunTimeline`.
 - AREA UI, structure and overlays: `Card`, `List`, `ListRow`, `DataTable`, `KeyValue`, `Meter`, `EmptyState`, `Notice`, `Tabs`, `SegmentedControl`, `SideNav`, `Dialog`, `Sheet`, `Popover`, `Tooltip`, `Menu` and toasts.
 - AREA UI, form controls: `TextField`, `SearchField`, `Select`, `Combobox`, `Checkbox`, `RadioGroup`, `Switch`, `ChoiceCardGroup`, `DisabledWithReason` and `FormMessage`. Each component has stories, tests and an EN and FR page.
