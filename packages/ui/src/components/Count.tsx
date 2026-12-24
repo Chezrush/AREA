@@ -1,4 +1,8 @@
-/** The number next to a label in navigation controls. Not part of the public API. */
+/** The number to act on, next to a link of the navigation. Not part of the public API. */
 export function Count({ value }: { value: number }) {
-  return <span className="rounded-full bg-ink px-2 type-caption text-ground">{value}</span>;
+  return (
+    <span className="inline-block min-w-[24px] rounded-full bg-grenadine px-2 py-[2px] text-center type-caption font-semibold tabular-nums text-cassis motion-safe:animate-coche">
+      {value}
+    </span>
+  );
 }

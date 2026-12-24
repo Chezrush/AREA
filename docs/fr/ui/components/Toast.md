@@ -20,4 +20,4 @@ toasts.show({ message: t('area.deleted'), kind: 'success' });
 
 ## Notes
 
-Bâti sur l’API `UNSTABLE_Toast` de React Aria : un changement de version peut demander un travail, limité à `Toast.tsx`. Un toast avec action reste, pour ne pas être manqué.
+Bâti sur l’API `UNSTABLE_Toast` de React Aria : un changement de version peut demander un travail, limité à `Toast.tsx`. Un toast avec action reste, pour ne pas être manqué. Sous 768 px ils apparaissent au-dessus du dock de SideNav.

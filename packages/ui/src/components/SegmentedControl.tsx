@@ -1,6 +1,8 @@
 import type { LucideIcon } from 'lucide-react';
+import { useId } from 'react';
 import { ToggleButton, ToggleButtonGroup } from 'react-aria-components';
 import { Icon } from './Icon';
+import { press } from './press';
 
 /** One segment of a {@link SegmentedControl}. */
 export interface Segment {
@@ -12,8 +14,10 @@ export interface Segment {
 
 /** Props of {@link SegmentedControl}. */
 export interface SegmentedControlProps {
-  /** Names the group. */
+  /** Names the group. It is shown only with `isLabelVisible`. */
   label: string;
+  /** Writes the label above the segments, as next to a search field. */
+  isLabelVisible?: boolean;
   options: readonly Segment[];
   selected: readonly string[];
   onChange: (selected: string[]) => void;
@@ -24,14 +28,16 @@ export interface SegmentedControlProps {
 /** A short row of filters or of exclusive choices. */
 export function SegmentedControl({
   label,
+  isLabelVisible = false,
   options,
   selected,
   onChange,
   isMultiple = false,
 }: SegmentedControlProps) {
-  return (
+  const id = useId();
+  const group = (
     <ToggleButtonGroup
-      aria-label={label}
+      {...(isLabelVisible ? { 'aria-labelledby': id } : { 'aria-label': label })}
       selectionMode={isMultiple ? 'multiple' : 'single'}
       disallowEmptySelection={!isMultiple}
       selectedKeys={[...selected]}
@@ -42,13 +48,17 @@ export function SegmentedControl({
           onChange(next);
         }
       }}
-      className="flex flex-wrap gap-2"
+      className="flex flex-wrap gap-[6px]"
     >
       {options.map((option) => (
         <ToggleButton
           key={option.id}
           id={option.id}
-          className="inline-flex min-h-target cursor-pointer items-center gap-2 rounded-field bg-transparent px-4 type-label text-ink-2 hover:bg-s2 hover:text-ink pressed:scale-95 selected:bg-ink selected:text-ground"
+          className={[
+            'inline-flex min-h-[52px] cursor-pointer items-center gap-[7px] rounded-full bg-transparent px-4 type-label text-ink-2',
+            press,
+            'hover:bg-s2 hover:text-ink selected:bg-ink selected:font-semibold selected:text-ground forced-colors:selected:outline-2 forced-colors:selected:-outline-offset-2',
+          ].join(' ')}
         >
           {option.icon && <Icon icon={option.icon} size="sm" />}
           {option.label}
@@ -56,5 +66,15 @@ export function SegmentedControl({
         </ToggleButton>
       ))}
     </ToggleButtonGroup>
+  );
+
+  if (!isLabelVisible) return group;
+  return (
+    <div className="flex min-w-0 flex-col gap-[7px]">
+      <span id={id} className="type-label text-ink">
+        {label}
+      </span>
+      {group}
+    </div>
   );
 }

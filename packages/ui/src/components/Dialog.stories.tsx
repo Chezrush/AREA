@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
@@ -18,6 +19,7 @@ function Demo({ isDanger }: { isDanger: boolean }) {
         onOpenChange={setOpen}
         title="Delete this AREA?"
         isDanger={isDanger}
+        icon={Trash2}
         actions={
           <>
             <Button label="Cancel" variant="line" onPress={close} />

@@ -13,6 +13,7 @@ Running text in one of the styles of the design.
 - `children, as`: Content; `p` (default), `span` or `div`.
 - `variant`: `body` (default), `strong`, `label`, `caption`.
 - `tone`: `default`, `muted`, `danger`, `success`, `warning`.
+- `icon`: A decorative icon before a footnote.
 
 ## Do
 

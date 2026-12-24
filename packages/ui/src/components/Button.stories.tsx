@@ -42,4 +42,13 @@ export const DisabledAndPending: StoryObj = {
   ),
 };
 
+export const FullWidth: StoryObj = {
+  render: () => (
+    <div className="flex max-w-[400px] flex-col gap-3">
+      <Button label="Continue with Google" variant="soft" size="sm" isFullWidth />
+      <Button label={label} isFullWidth />
+    </div>
+  ),
+};
+
 export const AsLink: StoryObj = { render: () => <Button label={label} href="#new" /> };

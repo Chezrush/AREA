@@ -2,7 +2,7 @@ import { tv, type VariantProps } from 'tailwind-variants';
 
 const logo = tv({
   base: 'w-fit shrink-0 self-start text-ink',
-  variants: { size: { sm: 'h-5', md: 'h-6', lg: 'h-8' } },
+  variants: { size: { sm: 'h-[20px]', md: 'h-5', lg: 'h-[40px]' } },
 });
 
 // The outlines of the handover (logo.svg and logo-a.svg).

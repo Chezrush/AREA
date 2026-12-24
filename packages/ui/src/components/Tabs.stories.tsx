@@ -11,7 +11,8 @@ export const Default: StoryObj = {
       label="Runs"
       items={[
         { id: 'mine', label: 'Mine', count: 3, content: 'My runs' },
-        { id: 'team', label: 'Team', content: 'Team runs' },
+        { id: 'team', label: 'Team', count: 14, content: 'Team runs' },
+        { id: 'roles', label: 'Roles', content: 'Roles' },
       ]}
     />
   ),

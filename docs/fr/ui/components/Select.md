@@ -15,9 +15,11 @@ Un choix unique dans une liste qui s’ouvre.
 - `label, hint, error` : Libellé visible, aide sous le contrôle et message d’erreur. Le champ est invalide tant que `error` est fourni.
 - `options` : `{ id, label, isDisabled? }`.
 - `placeholder` : Affiché tant que rien n’est choisi.
+- `icon` : Icône décorative avant la valeur.
 - `value, defaultValue, onChange` : Valeur contrôlée ou non.
 - `name` : Nom dans un formulaire.
 - `isDisabled, isRequired` : États.
+- `isLabelVisible` (`true` par défaut) : Masque le libellé, qui nomme toujours le champ. `isLabelInline` : Le libellé à côté du champ.
 
 ## Notes
 

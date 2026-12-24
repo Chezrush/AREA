@@ -11,6 +11,7 @@ export const Heights: StoryObj = {
       <Skeleton rows={3} />
       <Skeleton rows={2} height="row" />
       <Skeleton height="card" />
+      <Skeleton rows={3} height="item" />
     </div>
   ),
 };

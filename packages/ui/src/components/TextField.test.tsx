@@ -27,4 +27,10 @@ describe('TextField', () => {
     render(<TextField label="Message" isMultiline />);
     expect(screen.getByRole('textbox', { name: 'Message' }).tagName).toBe('TEXTAREA');
   });
+
+  it('puts a control on the label line without changing the name of the input', () => {
+    render(<TextField label="Subject" labelAction={<button type="button">Insert</button>} />);
+    expect(screen.getByRole('textbox', { name: 'Subject' })).toBeDefined();
+    expect(screen.getByRole('button', { name: 'Insert' })).toBeDefined();
+  });
 });

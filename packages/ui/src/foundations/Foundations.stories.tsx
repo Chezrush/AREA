@@ -22,6 +22,13 @@ const colours = [
   ['bg-success-soft', 'success-soft'],
   ['bg-warning', 'warning'],
   ['bg-warning-soft', 'warning-soft'],
+  ['bg-mandarine', 'mandarine'],
+  ['bg-curacao', 'curacao'],
+  ['bg-litchi', 'litchi'],
+  ['bg-pistache', 'pistache'],
+  ['bg-grenadine', 'grenadine'],
+  ['bg-orgeat', 'orgeat'],
+  ['bg-cassis', 'cassis'],
 ] as const;
 
 /** The colour roles of the current theme. */
@@ -42,8 +49,10 @@ export const Colours: StoryObj = {
 export const Typography: StoryObj = {
   render: () => (
     <div className="flex flex-col gap-4">
+      <p className="poster-hero">Poster hero</p>
       <p className="poster-page">Poster page</p>
       <p className="poster-section">Poster section</p>
+      <p className="poster-card">Poster card</p>
       <p className="type-title-2">Title 2</p>
       <p className="type-title-3">Title 3</p>
       <p className="type-body">Body text</p>

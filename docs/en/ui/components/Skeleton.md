@@ -11,7 +11,7 @@ The shape of content that is loading.
 ## Props
 
 - `rows`: Number of blocks, 1 by default.
-- `height`: `text` (default), `row`, `card`.
+- `height`: `text` (default), `row`, `card`, `item` (a whole line of a list: drop, two lines and a pill), `banner` and `tile` (the featured model and the cards of the Store).
 
 ## Do
 
@@ -23,4 +23,4 @@ A skeleton for a short action (use `Spinner`).
 
 ## Difference from the handover
 
-`height` is one of three named heights rather than a free value, and the blocks pulse instead of the shimmer.
+`height` is one of six named shapes rather than a free value.

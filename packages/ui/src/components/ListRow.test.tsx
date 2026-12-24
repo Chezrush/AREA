@@ -15,4 +15,13 @@ describe('ListRow', () => {
     expect(within(link).queryByRole('button')).toBeNull();
     expect(screen.getByRole('list', { name: 'AREA' })).toBeDefined();
   });
+
+  it('can leave out its surface inside a card', () => {
+    render(
+      <List label="AREA" isBare>
+        <ListRow title="Digest" />
+      </List>,
+    );
+    expect(screen.getByRole('list', { name: 'AREA' }).className).not.toContain('bg-surface');
+  });
 });

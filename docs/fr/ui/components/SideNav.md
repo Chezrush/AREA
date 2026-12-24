@@ -15,8 +15,12 @@ La navigation principale de l’application web.
 - `label` : Nomme la zone.
 - `items` : `{ id, label, icon, href, count? }`.
 - `current` : Page affichée (`aria-current`).
-- `header` : Au-dessus des liens.
+- `header` : Au-dessus des liens, comme le Logo ; à gauche de la barre du haut sur téléphone.
+- `switcher` : sous l’en-tête, comme un `SpaceSwitcher` avec `isAdaptive`.
+- `secondaryItems` : Liens à part des principaux, comme les réglages : en bas, ou en icônes dans la barre du haut.
+- `account` : `{ name, detail?, initials, src?, href }`, la personne connectée. Seul l’avatar s’affiche dans le rail et sur téléphone.
+- `account.isCurrent` : La page du compte est la page courante.
 
 ## Notes
 
-Complète à partir de 1100 px, rail d’icônes à partir de 768 px, rangée sous 768 px ; l’appelant place cette rangée en bas. Les groupes du back-office ne sont pas écrits.
+Colonne pleine hauteur à partir de 1100 px, rail de 96 px à partir de 768 px, et sous 768 px une barre du haut avec un dock fixé en bas. L’appelant place la page à côté de la colonne (sous la barre sur téléphone) et garde 132 px libres sous son contenu sur téléphone. Aucun ancêtre ne doit avoir de `transform`, `filter` ou `backdrop-filter`, qui retiendrait le dock à l’intérieur. Les groupes du back-office ne sont pas écrits.

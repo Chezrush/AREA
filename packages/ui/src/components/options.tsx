@@ -18,7 +18,7 @@ export function OptionsPopover({
   emptyLabel?: string;
 }) {
   return (
-    <Popover className="min-w-(--trigger-width) rounded-field border border-line bg-surface p-1 text-ink shadow-float">
+    <Popover className="min-w-(--trigger-width) rounded-[26px] bg-surface p-2 text-ink shadow-float outline-solid outline-1 -outline-offset-1 outline-line motion-safe:entering:animate-eclot">
       <ListBox
         {...(emptyLabel !== undefined && {
           renderEmptyState: () => <p className="px-3 py-2 type-label text-ink-2">{emptyLabel}</p>,
@@ -31,7 +31,7 @@ export function OptionsPopover({
             id={option.id}
             textValue={option.label}
             isDisabled={option.isDisabled ?? false}
-            className="flex min-h-target cursor-pointer items-center justify-between gap-3 rounded-chip px-3 type-label disabled:cursor-not-allowed disabled:opacity-55 focus:bg-s2"
+            className="flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-[18px] px-3 type-label hover:bg-s2 selected:bg-s2 selected:font-bold disabled:cursor-not-allowed disabled:opacity-55 focus:bg-s2 focus-visible:-outline-offset-3"
           >
             {({ isSelected }) => (
               <>

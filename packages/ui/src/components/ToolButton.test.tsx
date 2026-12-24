@@ -18,4 +18,11 @@ describe('ToolButton', () => {
     render(<ToolButton icon={Trash2} label="Delete" isDisabled />);
     expect(screen.getByRole('button', { name: 'Delete' }).hasAttribute('disabled')).toBe(true);
   });
+
+  it('can be a link that opens elsewhere', () => {
+    render(<ToolButton icon={Trash2} aria-label="Open in a new tab" href="/areas/1" isNewTab />);
+    const link = screen.getByRole('link', { name: 'Open in a new tab' });
+    expect(link.getAttribute('href')).toBe('/areas/1');
+    expect(link.getAttribute('target')).toBe('_blank');
+  });
 });

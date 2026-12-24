@@ -1,0 +1,52 @@
+import { Check, X } from 'lucide-react';
+import { useId } from 'react';
+import { Icon } from './Icon';
+
+/** One line of a {@link PointList}. */
+export interface Point {
+  id: string;
+  text: string;
+  /** A tick or a cross of its own, when the list mixes what is and is not. */
+  marker?: 'check' | 'cross';
+  /** Read before a ticked or crossed line, such as "Not included". */
+  markerLabel?: string;
+}
+
+/** Props of {@link PointList}. */
+export interface PointListProps {
+  /** Above the list, such as "What AREA can do". */
+  title?: string;
+  points: readonly Point[];
+}
+
+/** Short lines of facts, such as permissions or what a file holds. */
+export function PointList({ title, points }: PointListProps) {
+  const id = useId();
+  return (
+    <div className="min-w-0">
+      {title !== undefined && (
+        <p id={id} className="mb-2 type-caption text-ink-2">
+          {title}
+        </p>
+      )}
+      <ul
+        {...(title !== undefined && { 'aria-labelledby': id })}
+        className="flex flex-col gap-[6px] type-body font-medium"
+      >
+        {points.map(({ id: key, text, marker, markerLabel }) => (
+          <li key={key} className="flex items-start gap-[10px]">
+            {marker !== undefined && (
+              <span className="flex pt-[2px]">
+                <Icon icon={marker === 'check' ? Check : X} size="sm" />
+              </span>
+            )}
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {markerLabel !== undefined && <span className="sr-only">{markerLabel} </span>}
+              {text}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

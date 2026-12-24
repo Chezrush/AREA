@@ -11,7 +11,9 @@ A navigation that stands on its own, such as in a list or under a form. It is a 
 ## Props
 
 - `href, children`: Address and content.
+- `icon`: before the text, such as an arrow for a way back.
 - `external, newTabLabel`: Opens a new tab; the label says so and is required then.
+- `isInline`: A link inside a sentence, which keeps the height of the line.
 
 ## Do
 

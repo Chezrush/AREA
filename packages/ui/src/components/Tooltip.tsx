@@ -16,7 +16,7 @@ export function Tooltip({ children, text }: TooltipProps) {
       {children}
       <AriaTooltip
         offset={8}
-        className="max-w-sm rounded-chip bg-ink px-3 py-2 type-caption text-ground"
+        className="max-w-sm rounded-field bg-ink px-3 py-2 type-caption font-semibold text-ground shadow-float motion-safe:animate-eclot"
       >
         {text}
       </AriaTooltip>

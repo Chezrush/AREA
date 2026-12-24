@@ -13,7 +13,8 @@ An immediate on or off.
 - `label`: Says what is switched.
 - `showLabel`: Writes the label next to the control.
 - `isSelected, defaultSelected, onChange, isDisabled`: Value and state.
+- `isLabelFirst`: Shows the label before the switch; on a line of its own the switch goes to the far end.
 
 ## Notes
 
-Ink when on, never the accent: the accent is kept for activity. The loading and error states of the handover are not built.
+On, the knob is pistachio with a tick, on a cassis track. It stretches like a drop: this is a transition of `left` and `right`, removed when motion is reduced. The loading and error states of the handover are not built.

@@ -18,4 +18,11 @@ describe('ServiceRow', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Discord' }));
     expect(onPress).toHaveBeenCalledOnce();
   });
+
+  it('is a link when it has an address', () => {
+    render(<ServiceRow mark={null} name="Gmail" href="/services/gmail" isOutlined />);
+    expect(screen.getByRole('link', { name: 'Gmail' }).getAttribute('href')).toBe(
+      '/services/gmail',
+    );
+  });
 });

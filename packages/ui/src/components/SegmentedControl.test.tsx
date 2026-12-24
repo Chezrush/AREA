@@ -36,4 +36,18 @@ describe('SegmentedControl', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Failed' }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith(['all', 'failed']);
   });
+
+  it('names the group the same way when the label is written', () => {
+    render(
+      <SegmentedControl
+        label="Runs"
+        isLabelVisible
+        options={options}
+        selected={['all']}
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.getByRole('radiogroup', { name: 'Runs' })).toBeDefined();
+    expect(screen.getByText('Runs').className).not.toContain('sr-only');
+  });
 });

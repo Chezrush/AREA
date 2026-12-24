@@ -13,7 +13,7 @@ Le logo AREA, en mot entier ou le « A » seul.
 ## Props
 
 - `variant` : `word` (défaut) ou `mark`.
-- `size` : `sm`, `md` (défaut), `lg`.
+- `size` : `sm` (20 px de haut), `md` (défaut, 24 px), `lg` (40 px).
 - `label` : Le nom du produit, « AREA » par défaut.
 
 ## À faire

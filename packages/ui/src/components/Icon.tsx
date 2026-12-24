@@ -3,7 +3,7 @@ import { tv } from 'tailwind-variants';
 
 const icon = tv({
   base: 'shrink-0',
-  variants: { size: { sm: 'size-4', md: 'size-5' } },
+  variants: { size: { sm: 'size-4', md: 'size-[1.25rem]' } },
 });
 
 /** Props of {@link Icon}. */

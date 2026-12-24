@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { tv, type VariantProps } from 'tailwind-variants';
 
 const avatar = tv({
-  base: 'inline-flex shrink-0 items-center justify-center overflow-hidden text-cassis',
+  base: 'inline-flex shrink-0 items-center justify-center overflow-hidden font-web leading-none font-bold text-cassis',
   variants: {
     color: {
       mandarine: 'bg-mandarine',
@@ -10,14 +10,24 @@ const avatar = tv({
       litchi: 'bg-litchi',
       pistache: 'bg-pistache',
       grenadine: 'bg-grenadine',
+      orgeat: 'bg-orgeat',
+      cassis: 'bg-cassis text-orgeat',
+      // Inverts with the theme: the signed-in account.
+      ink: 'bg-ink text-ground',
     },
     size: {
-      sm: 'size-5 type-caption',
-      md: 'size-6 type-label',
-      lg: 'size-7 type-body-strong',
+      sm: 'size-6 text-[0.75rem]',
+      md: 'size-[36px] text-[0.8125rem]',
+      lg: 'size-7 text-[1rem]',
+      xl: 'size-[80px] text-[1.7rem] font-extrabold',
     },
-    shape: { person: 'rounded-full', team: 'rounded-chip' },
+    shape: { person: 'rounded-full', team: '' },
   },
+  compoundVariants: [
+    { shape: 'team', size: ['sm', 'md'], class: 'rounded-chip' },
+    { shape: 'team', size: 'lg', class: 'rounded-field' },
+    { shape: 'team', size: 'xl', class: 'rounded-card' },
+  ],
 });
 
 /** Props of {@link Avatar}. */
@@ -51,5 +61,9 @@ export function Avatar({
 
 /** Several avatars that overlap, for the members of a team. */
 export function AvatarStack({ children }: { children: ReactNode }) {
-  return <span className="inline-flex -space-x-1">{children}</span>;
+  return (
+    <span className="inline-flex -space-x-2 *:shadow-[0_0_0_3px_var(--area-ground)]">
+      {children}
+    </span>
+  );
 }

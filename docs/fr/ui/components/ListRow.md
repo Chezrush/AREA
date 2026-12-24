@@ -14,10 +14,11 @@ Une ligne d’une `List`.
 
 ## Props
 
-- `title, subtitle` : Texte.
-- `leading, trailing` : Avant et après le texte ; `trailing` reste hors du lien.
-- `href` : Destination du texte.
+- `title, subtitle` : texte, ou un `Highlight` de ce texte.
+- `leading, trailing` : Avant et après le texte ; un contrôle dans `trailing` garde son propre appui.
+- `href` : Destination de toute la ligne, avec un chevron.
 - `List : label` : Nomme la liste.
+- `List isBare` : Sans surface, seulement des lignes séparées, dans une carte ou un panneau.
 
 ## Notes
 

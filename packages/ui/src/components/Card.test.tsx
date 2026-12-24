@@ -15,4 +15,13 @@ describe('Card', () => {
     expect(screen.getAllByRole('link')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'Daily digest' })).toBeDefined();
   });
+
+  it('keeps the default focus ring on a card without syrup', () => {
+    render(
+      <Card variant="outline" href="/store">
+        Store
+      </Card>,
+    );
+    expect(screen.getByRole('link').className).not.toContain('outline-cassis');
+  });
 });

@@ -12,11 +12,13 @@ Une zone de recherche avec un bouton qui la vide.
 
 ## Props
 
-- `label` : Nom du champ, non affiché.
+- `label` : Nom du champ.
+- `isLabelVisible` : Écrit le libellé au-dessus de la zone, comme à côté de filtres. Masqué par défaut.
 - `clearLabel` : Nom du bouton qui vide.
 - `placeholder` : Exemple.
 - `value, defaultValue, onChange` : Valeur contrôlée ou non.
 - `onSubmit, isDisabled` : Touche Entrée, et état.
+- `shortcut` : une touche comme `/`, écrite dans la case vide. C’est la page qui écoute la touche.
 
 ## Notes
 

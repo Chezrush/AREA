@@ -12,6 +12,8 @@ export const SizesAndShapes: StoryObj = {
       <Avatar initials="GA" color="curacao" />
       <Avatar initials="JE" color="pistache" size="lg" />
       <Avatar initials="AR" color="litchi" shape="team" size="lg" />
+      <Avatar initials="SL" color="curacao" shape="team" size="xl" />
+      <Avatar initials="LM" color="cassis" />
     </div>
   ),
 };

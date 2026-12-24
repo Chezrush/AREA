@@ -1,5 +1,7 @@
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { tv, type VariantProps } from 'tailwind-variants';
+import { Icon } from './Icon';
 
 const text = tv({
   variants: {
@@ -24,9 +26,25 @@ export type TextProps = VariantProps<typeof text> & {
   children: ReactNode;
   /** A paragraph by default. */
   as?: 'p' | 'span' | 'div';
+  /** Leads the text, such as a footnote under a table. Decorative. */
+  icon?: LucideIcon;
 };
 
 /** Running text in one of the styles of the design. */
-export function Text({ children, as: Tag = 'p', variant = 'body', tone = 'default' }: TextProps) {
-  return <Tag className={text({ variant, tone })}>{children}</Tag>;
+export function Text({
+  children,
+  as: Tag = 'p',
+  variant = 'body',
+  tone = 'default',
+  icon,
+}: TextProps) {
+  if (!icon) return <Tag className={text({ variant, tone })}>{children}</Tag>;
+  return (
+    <Tag className={`flex items-start gap-[10px] ${text({ variant, tone })}`}>
+      <span className="flex pt-[2px]">
+        <Icon icon={icon} size="sm" />
+      </span>
+      <span className="min-w-0">{children}</span>
+    </Tag>
+  );
 }

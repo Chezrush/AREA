@@ -1,22 +1,25 @@
-import type { LucideIcon } from 'lucide-react';
-import { useId } from 'react';
+import { Lock, type LucideIcon } from 'lucide-react';
+import { type ReactNode, useId } from 'react';
 import { Radio, RadioGroup } from 'react-aria-components';
 import { tv, type VariantProps } from 'tailwind-variants';
 import { FieldLabel, FieldNotes, type FieldTextProps, fieldRoot } from './field';
 import { Icon } from './Icon';
+import { press } from './press';
 
 /** One card of a {@link ChoiceCardGroup}. */
 export interface Choice {
   id: string;
   title: string;
-  description: string;
-  icon: LucideIcon;
+  description?: string;
+  icon?: LucideIcon;
+  /** Instead of an icon, such as the Avatar of a person. */
+  mark?: ReactNode;
   /** Why it cannot be chosen. The card is disabled while it is set. */
   disabledReason?: string;
 }
 
 const grid = tv({
-  base: 'grid gap-3',
+  base: 'grid gap-2',
   variants: { columns: { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3' } },
 });
 
@@ -56,14 +59,31 @@ export function ChoiceCardGroup({
             value={choice.id}
             isDisabled={choice.disabledReason !== undefined}
             aria-label={choice.title}
-            aria-describedby={`${id}-${choice.id}`}
-            className="flex cursor-pointer flex-col items-start gap-2 rounded-card border border-line bg-surface p-4 text-ink hover:border-edge selected:border-2 selected:border-ink disabled:cursor-not-allowed disabled:bg-s2 disabled:text-ink-2 focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-accent"
+            {...((choice.description ?? choice.disabledReason) !== undefined && {
+              'aria-describedby': `${id}-${choice.id}`,
+            })}
+            className={[
+              'group flex min-h-[84px] cursor-pointer flex-col items-start gap-1 rounded-[20px] p-[14px]',
+              'border-2 border-transparent bg-s2 text-left text-ink',
+              press,
+              'hover:border-edge selected:border-ink selected:bg-ink selected:text-ground',
+              'focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-ink forced-colors:selected:border-4',
+              'disabled:cursor-not-allowed disabled:border-dashed disabled:border-line disabled:bg-transparent disabled:text-ink-2',
+            ].join(' ')}
           >
-            <Icon icon={choice.icon} />
-            <span className="type-body-strong">{choice.title}</span>
-            <span id={`${id}-${choice.id}`} className="type-caption text-ink-2">
-              {choice.disabledReason ?? choice.description}
+            <span className="flex items-center gap-2 type-body-strong">
+              {choice.mark ?? (choice.icon && <Icon icon={choice.icon} size="sm" />)}
+              {choice.title}
             </span>
+            {(choice.description ?? choice.disabledReason) !== undefined && (
+              <span
+                id={`${id}-${choice.id}`}
+                className="flex items-start gap-1 type-caption text-ink-2 group-selected:text-ground group-selected:opacity-75"
+              >
+                {choice.disabledReason !== undefined && <Icon icon={Lock} size="sm" />}
+                {choice.disabledReason ?? choice.description}
+              </span>
+            )}
           </Radio>
         ))}
       </div>

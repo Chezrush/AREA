@@ -12,9 +12,12 @@ What a list shows when it has nothing.
 
 - `title, body`: What is missing, and what to do.
 - `action`: Usually a Button.
-- `illustration`: Decorative.
+- `illustration`: Decorative, three drops by default; `null` removes it.
 - `level`: Heading level, 2 by default.
+- `size`: `full` (default), or `compact` for the card of a list or a panel.
+- `icon`: The icon of the single drop of a compact card.
+- `lead`: A strong sentence above the body of a compact card, such as why a role may not open a section.
 
 ## Notes
 
-The drop illustration of the handover is passed by the caller.
+A card on the page, with a poster title. A compact card with a `lead` is narrower than the page.

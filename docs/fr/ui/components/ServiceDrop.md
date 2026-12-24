@@ -13,9 +13,12 @@ La marque d’un service.
 ## Props
 
 - `mark` : Deux lettres.
-- `color` : `off` (défaut), `mandarine`, `curacao`, `litchi`, `pistache`, `grenadine`, `cassis`.
+- `color` : `off` (défaut), `mandarine`, `curacao`, `litchi`, `pistache`, `grenadine`, `orgeat`, `cassis`.
 - `size` : `sm`, `md` (défaut), `lg`.
 - `icon` : Remplace les lettres.
+- `isLive` : la goutte tremble, son étape est en cours.
+- `size="hero"` : Le signe en tête d’une carte, avec une icône plus grande.
+- `size="xl"` : Le portrait d’une personne sur son profil.
 
 ## Notes
 

@@ -15,6 +15,7 @@ Du texte courant dans un des styles du design.
 - `children, as` : Contenu ; `p` (défaut), `span` ou `div`.
 - `variant` : `body` (défaut), `strong`, `label`, `caption`.
 - `tone` : `default`, `muted`, `danger`, `success`, `warning`.
+- `icon` : Une icône décorative devant une note.
 
 ## À faire
 
