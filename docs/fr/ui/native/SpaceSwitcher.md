@@ -14,8 +14,10 @@ L'espace utilisé, et l'accès à un autre.
 ## Props
 
 - `sections` : `{ title, spaces }` ; un espace est `{ id, name, detail, initials, color, kind }`.
-- `selected`, `onChange(id)`, `title`, `closeLabel`, `note`.
+- `selected`, `onChange(id)`, `title`, `closeLabel`, `note`, `defaultOpen` (démarre avec la feuille ouverte).
 
 ## Sur mobile
 
 Une pastille (moins ronde sur Android) qui ouvre une `Sheet` de lignes radio.
+
+`style` place le bouton.

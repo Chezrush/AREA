@@ -36,7 +36,9 @@ export function ServiceRow({
       {mark}
       <span className="flex min-w-0 flex-col">
         <span className="text-[1.125rem] leading-snug font-bold tracking-[-0.014em]">{name}</span>
-        {detail !== undefined && <span className="type-label text-ink-2">{detail}</span>}
+        {detail !== undefined && (
+          <span className="type-label text-ink-2 [overflow-wrap:anywhere]">{detail}</span>
+        )}
       </span>
     </>
   );

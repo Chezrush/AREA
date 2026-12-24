@@ -18,3 +18,5 @@ Se connecte avec un fournisseur d’identité.
 ## Notes
 
 La marque est décorative.
+
+Chaque service accepte aussi `provider`, qui dessine son logo officiel à la place des lettres.

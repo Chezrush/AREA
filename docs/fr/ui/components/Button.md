@@ -13,7 +13,8 @@ La commande principale d'une action, ou d'une navigation à mettre en avant.
 ## Props
 
 - `label` : Texte visible.
-- `variant` : `primary` (défaut), `ink`, `line`, `soft`, `danger`, `cassis`.
+- `variant` : `primary` (défaut), `ink`, `line`, `soft`, `danger`, `cassis`, `quiet`
+  (les mots et une icône sans fond, à côté d’un autre bouton).
 - `size` : `md` (défaut, 60 px) ou `sm` (46 px).
 - `isFullWidth` : Prend toute la largeur, comme le bouton d’envoi d’un formulaire.
 - `icon, iconPosition` : Une icône Lucide, au début (`start`, défaut) ou à la fin (`end`).

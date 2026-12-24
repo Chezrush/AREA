@@ -1,6 +1,7 @@
 import { type ReactNode, useId } from 'react';
 import { Link } from 'react-aria-components';
 import { press } from './press';
+import { onSyrup, tones } from './tones';
 
 /** Props of {@link Panel}. */
 export type PanelProps = {
@@ -10,8 +11,11 @@ export type PanelProps = {
   /** "poster" is the roomier panel of the application, such as a settings page; "default" is the back-office one. */
   size?: 'default' | 'poster';
   children: ReactNode;
-  /** "danger" draws a red outline, such as around an incident or a destructive action. */
-  tone?: 'default' | 'danger';
+  /**
+   * "danger" draws a red outline, such as around an incident or a destructive action. "grenadine"
+   * fills the panel with that syrup, such as around a service that must be linked again.
+   */
+  tone?: 'default' | 'danger' | 'grenadine';
   /** A line above the title, such as StatusBadges and a date. */
   eyebrow?: ReactNode;
   /** Before the title and the content, such as a ServiceDrop. The actions then end the row. */
@@ -66,7 +70,9 @@ export function Panel({
   const Title = level === 2 ? 'h2' : 'h3';
   const outline = tone === 'danger' ? 'border-2 border-grenadine' : '';
   const sized = sizes[size];
-  const surface = `${box} ${sized.box} ${outline}`;
+  const filled = tone === 'grenadine' ? `${tones.grenadine} ${onSyrup}` : '';
+  // On a syrup the background and the text are the ones of the syrup.
+  const surface = `${filled ? box.replace('bg-s1 text-ink', filled) : box} ${sized.box} ${outline}`;
   const heading = (
     <Title id={id} className={`poster-section ${sized.title} [overflow-wrap:anywhere]`}>
       {title}

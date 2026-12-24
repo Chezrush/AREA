@@ -1,6 +1,6 @@
 import { MailButton, MailDataBox, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill } from '../text.tsx';
 
 /** The team disabled an account. */
@@ -18,6 +18,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       when: '21 December at 09:41',
       reason: 'Mass messages to Discord, against the terms of use (article 6.2)',
       ticket: 'SUP-2331',
@@ -25,6 +26,7 @@ export default defineMail({
     } satisfies AccountDisabledProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       when: '21 décembre à 09:41',
       reason: 'Envois massifs vers Discord, contraires aux conditions d’utilisation (article 6.2)',
       ticket: 'SUP-2331',

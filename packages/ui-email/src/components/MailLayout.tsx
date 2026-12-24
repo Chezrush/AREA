@@ -48,6 +48,8 @@ export interface MailLayoutProps {
   footer: FooterSpec;
   /** Postal address of the sender. */
   address: string;
+  /** Where the web client is served: the logo is loaded from its brand/ folder. */
+  assetsUrl: string;
   /** Address of the poster font file; without it titles fall back to Arial Black. */
   posterFontUrl?: string | undefined;
   children: ReactNode;
@@ -71,6 +73,7 @@ export function MailLayout({
   footer,
   address,
   posterFontUrl,
+  assetsUrl,
   children,
 }: MailLayoutProps) {
   return (
@@ -113,7 +116,7 @@ export function MailLayout({
                         <Row>
                           <Column
                             className="a-ink"
-                            // The type is for the word that stands for the logo.
+                            // The type is that of the word shown where the logo image is blocked.
                             style={{
                               fontFamily: fonts.title,
                               fontWeight: 900,
@@ -123,7 +126,7 @@ export function MailLayout({
                               color: colors.ink,
                             }}
                           >
-                            <MailLogo />
+                            <MailLogo assetsUrl={assetsUrl} />
                           </Column>
                           <Column align="right" style={{ width: 40 }}>
                             <MailDrop tone={tone} icon={icon} />

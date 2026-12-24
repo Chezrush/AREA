@@ -16,6 +16,7 @@ Des commandes derrière un contrôle.
 - `trigger` : un élément avec `onPress`.
 - `items` : `{ id, label, icon?, isDanger?, isDisabled?, isSelected? }`.
 - `onAction(id)`.
+- `defaultOpen` : démarre ouvert, dès que le déclencheur est placé.
 
 ## Sur mobile
 

@@ -15,7 +15,7 @@ Les exécutions d’un jour, une par ligne, comme sur l’écran d’historique.
 ## Props
 
 - `RunList` : `title` (le jour, un en-tête) ou `label` ; les enfants sont des `RunRow`.
-- `RunRow` : `title`, `subtitle`, `time`, `status` (StatusBadge), `detail`, `mark` (ServiceDrop), `onPress`.
+- `RunRow` : `title`, `subtitle`, `time`, `status` (StatusBadge), `detail`, `mark` (ServiceDrop), `onPress`. Le `subtitle` est facultatif.
 
 ## Sur mobile
 

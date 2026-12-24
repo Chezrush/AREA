@@ -14,9 +14,10 @@ Ce que chaque rôle peut faire, permission par permission.
 ## Props
 
 - `label, permissionLabel`.
-- `roles` : `{ id, label }`.
-- `groups` : `{ label, permissions: { id, label, roles } }`.
+- `roles` : `{ id, label, icon? }` ; `icon` est dessinée au-dessus du nom du rôle.
+- `groups` : `{ label?, permissions: { id, label, roles } }` ; un groupe sans libellé n’a pas de ligne de titre.
 - `yesLabel, noLabel`.
+- `variant` : `admin` (défaut) répond oui par une pastille en toutes lettres ; `app` par un cercle coché, et écrit les permissions en encre forte.
 
 ## Notes
 

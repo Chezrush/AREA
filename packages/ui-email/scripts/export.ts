@@ -1,6 +1,6 @@
 // Writes every email as static HTML and plain text, filled with its sample data.
 // Usage: node scripts/export.ts [output directory] [address of the poster font]
-import { mkdir, writeFile } from 'node:fs/promises';
+import { cp, mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createViteServer } from 'vitest/node';
@@ -31,9 +31,15 @@ try {
         ...(posterFontUrl === undefined ? {} : { posterFontUrl }),
       };
       const { html, text, subject } = await renderMail(mail, props, lang);
-      await writeFile(join(directory, lang, `${name}.html`), html);
+      // The exported files are opened from disk: their images come from the folder beside them.
+      const local = html.replaceAll(`${mail.samples[lang].assetsUrl}/brand/`, '../brand/');
+      await writeFile(join(directory, lang, `${name}.html`), local);
       await writeFile(join(directory, lang, `${name}.txt`), `${subject}\n\n${text}\n`);
     }
+  }
+  await mkdir(join(directory, 'brand'), { recursive: true });
+  for (const name of ['area-ink.png', 'area-orgeat.png']) {
+    await cp(join(root, '../ui-tokens/logos/png', name), join(directory, 'brand', name));
   }
   console.log(`Wrote ${Object.keys(templates).length} emails in two languages to ${directory}`);
 } finally {

@@ -13,7 +13,7 @@ De courtes lignes de faits, comme des permissions.
 ## Props
 
 - `title` : au-dessus de la liste, et son nom.
-- `points` : `{ id, text, marker?, markerLabel? }`.
+- `points` : `{ id, text, marker?, icon?, markerLabel? }` ; `icon` dessine le sujet de la ligne, à la place d’une coche ou d’une croix.
 
 ## Notes
 

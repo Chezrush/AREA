@@ -23,3 +23,5 @@ One AREA of a list, as a block of its syrup with drips under it. `AreaStack` pil
 ## On mobile
 
 Colour pours from the switch and dries back into it; drips swell slowly; the block gives under a touch. Nothing moves when motion is reduced. The last block of a stack has no drips. Web counterpart: [`AreaCard`](../components/AreaCard.md).
+
+The drips fall once as the block fills.

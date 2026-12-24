@@ -12,7 +12,7 @@ Un message sur l’état d’une page ou du produit.
 
 ## Props
 
-- `title, body` : Message.
+- `title, body` : Message. `body` peut contenir un `Code` ou un `Link`.
 - `kind` : `info` (défaut), `warning`, `danger` (`role="alert"`), `maintenance`.
 - `action` : Un contrôle en fin de ligne, sous le texte en dessous de 640 px.
 - `icon` : Remplace l’icône du type, comme `WifiOff` pour une connexion perdue.

@@ -163,7 +163,7 @@ export function BuilderCanvas({
     >
       {bar}
       <div
-        className={`flex flex-wrap items-start justify-between gap-5 px-[clamp(16px,3vw,48px)] pt-[24px] pb-[72px] ${panel === undefined ? '' : 'max-[899px]:pb-[64dvh]'}`}
+        className={`flex flex-wrap items-start gap-5 px-[clamp(16px,3vw,48px)] pt-[24px] pb-[72px] ${panel === undefined ? 'justify-center' : 'justify-between max-[899px]:pb-[64dvh]'}`}
       >
         <section
           aria-label={label}

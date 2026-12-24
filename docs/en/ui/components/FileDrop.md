@@ -12,6 +12,7 @@ A zone that takes one file, and `FileSummary` for the file chosen.
 
 - `label`, `hint`, `accept`, `onSelect`: The zone.
 - `FileSummary`: `name`, `detail`, `isInvalid` with `invalidLabel`.
+- `FileButton`: `label`, `accept`, `onSelect`, a button that opens the chooser.
 
 ## Notes
 

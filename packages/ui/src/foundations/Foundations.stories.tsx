@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Logo } from '../components/Logo';
+import { ProviderLogo, providerNames, providers } from '../components/ProviderLogo';
 
 const meta: Meta = { title: 'Foundations' };
 
@@ -82,5 +84,28 @@ export const Shapes: StoryObj = {
         </li>
       ))}
     </ul>
+  ),
+};
+
+/** The AREA logo and the official logos of the providers. */
+export const Logos: StoryObj = {
+  render: () => (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-end gap-6 rounded-card bg-surface p-5">
+        <Logo size="lg" />
+        <Logo variant="mark" size="lg" />
+      </div>
+      <ul className="grid grid-cols-4 gap-4">
+        {providers.map((provider) => (
+          <li
+            key={provider}
+            className="flex flex-col items-center gap-3 rounded-card bg-surface p-4 type-caption"
+          >
+            <ProviderLogo provider={provider} size="lg" />
+            {providerNames[provider]}
+          </li>
+        ))}
+      </ul>
+    </div>
   ),
 };

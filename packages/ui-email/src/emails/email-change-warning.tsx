@@ -1,6 +1,6 @@
 import { MailButton, MailDataBox, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail, type SessionFacts } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { sessionRows } from '../session.ts';
 import { fill, rich } from '../text.tsx';
 
@@ -18,6 +18,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       oldEmail: 'lea@mail.example',
       newEmail: 'lea.martin@mail.example',
       session: {
@@ -30,6 +31,7 @@ export default defineMail({
     } satisfies EmailChangeWarningProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       oldEmail: 'lea@mail.example',
       newEmail: 'lea.martin@mail.example',
       session: {

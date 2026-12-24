@@ -20,4 +20,4 @@ A run followed as it goes: a huge chain in the colour of the AREA that slides to
 
 ## On mobile
 
-Put it in a scroll view. With reduced motion the chain jumps to the running step.
+Put it in a scroll view. The chain is centred in the width of the component, such as one pane of a tablet. With reduced motion the chain jumps to the running step.

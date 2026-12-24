@@ -1,4 +1,4 @@
-import { Check, X } from 'lucide-react';
+import { Check, type LucideIcon, X } from 'lucide-react';
 import { useId } from 'react';
 import { Icon } from './Icon';
 
@@ -8,6 +8,8 @@ export interface Point {
   text: string;
   /** A tick or a cross of its own, when the list mixes what is and is not. */
   marker?: 'check' | 'cross';
+  /** A drawing of what the line is about, instead of a tick or a cross. */
+  icon?: LucideIcon;
   /** Read before a ticked or crossed line, such as "Not included". */
   markerLabel?: string;
 }
@@ -33,11 +35,11 @@ export function PointList({ title, points }: PointListProps) {
         {...(title !== undefined && { 'aria-labelledby': id })}
         className="flex flex-col gap-[6px] type-body font-medium"
       >
-        {points.map(({ id: key, text, marker, markerLabel }) => (
+        {points.map(({ id: key, text, marker, markerLabel, icon }) => (
           <li key={key} className="flex items-start gap-[10px]">
-            {marker !== undefined && (
+            {(marker !== undefined || icon !== undefined) && (
               <span className="flex pt-[2px]">
-                <Icon icon={marker === 'check' ? Check : X} size="sm" />
+                <Icon icon={icon ?? (marker === 'check' ? Check : X)} size="sm" />
               </span>
             )}
             <span className="min-w-0 [overflow-wrap:anywhere]">

@@ -1,7 +1,7 @@
 import { MailButton, MailDataBox, MailNote, MailText, MailTitle } from '../components/blocks.tsx';
 import { number, plural } from '../lang.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill } from '../text.tsx';
 import { amount } from '../units.ts';
 
@@ -22,6 +22,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       areaCount: 4,
       historyDays: 90,
       fileName: 'area-lea-martin-2026-12-21.zip',
@@ -32,6 +33,7 @@ export default defineMail({
     } satisfies ExportReadyProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       areaCount: 4,
       historyDays: 90,
       fileName: 'area-lea-martin-2026-12-21.zip',

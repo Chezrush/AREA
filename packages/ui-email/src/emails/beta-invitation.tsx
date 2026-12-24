@@ -1,7 +1,7 @@
 import { MailButton, MailList, MailText, MailTitle } from '../components/blocks.tsx';
 import { plural } from '../lang.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { rich } from '../text.tsx';
 
 /** Welcome to the beta of the mobile app. */
@@ -17,12 +17,14 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       testerCount: 200,
       joinUrl: 'https://beta.area.example/join',
       leaveUrl: 'https://area.example/beta/leave',
     } satisfies BetaInvitationProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       testerCount: 200,
       joinUrl: 'https://beta.area.example/join',
       leaveUrl: 'https://area.example/beta/leave',

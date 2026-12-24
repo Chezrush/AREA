@@ -13,7 +13,7 @@ Lines grouped on one surface.
 ## Props
 
 - `List`: `children`, `label`, `title` (section heading above the group), `isBare` (no surface, calm states written without a chip: the list of a `Sheet` or a `Card`).
-- `ListRow`: `title`, `subtitle`, `leading`, `value`, `count` (a number to act on), `trailing`, `onPress`.
+- `ListRow`: `title`, `subtitle`, `leading`, `value`, `count` (a number to act on), `trailing`, `onPress`, `hasChevron` (`false` removes the iOS chevron when `trailing` already ends the row).
 
 ## On mobile
 

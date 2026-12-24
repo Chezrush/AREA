@@ -15,6 +15,7 @@ A short tag: a category, a value, an address already typed.
 - `tone`: A syrup colour, which turns the chip into a tag. It replaces the colours of the variant.
 - `onRemove, removeLabel`: Adds a remove button; the label is required with it.
 - `isLarge`: A taller chip.
+- `href`: Makes the chip a link, such as to the AREA it names. Not with `onRemove`.
 
 ## Do
 

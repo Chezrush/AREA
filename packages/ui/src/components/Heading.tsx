@@ -11,6 +11,9 @@ const heading = tv({
         'poster-section text-balance [font-size:clamp(3rem,6vw,5rem)] [overflow-wrap:anywhere] max-sm:[font-size:clamp(1.75rem,8.6vw,2.5rem)]',
       section:
         'poster-section text-balance [overflow-wrap:anywhere] max-sm:[font-size:clamp(1.75rem,8.6vw,2.5rem)]',
+      // The title of a card that says one thing, such as an expired invitation.
+      message:
+        'poster-section text-balance [font-size:4rem] [overflow-wrap:anywhere] max-sm:[font-size:clamp(1.75rem,8.6vw,2.5rem)]',
       card: 'poster-card text-balance [overflow-wrap:anywhere]',
       title: 'type-title-2',
       subtitle: 'type-title-3',

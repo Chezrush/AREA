@@ -15,7 +15,7 @@ Des lignes regroupées sur une surface.
 ## Props
 
 - `List` : `children`, `label`, `title` (titre de section au-dessus du groupe), `isBare` (sans surface, états calmes écrits sans pastille : la liste d’une `Sheet` ou d’une `Card`).
-- `ListRow` : `title`, `subtitle`, `leading`, `value`, `count` (un nombre à traiter), `trailing`, `onPress`.
+- `ListRow` : `title`, `subtitle`, `leading`, `value`, `count` (un nombre à traiter), `trailing`, `onPress`, `hasChevron` (`false` retire le chevron iOS quand `trailing` termine déjà la ligne).
 
 ## Sur mobile
 

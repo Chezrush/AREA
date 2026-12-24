@@ -26,14 +26,17 @@ const ThemeContext = createContext<AreaTheme>({
 export interface ThemeProviderProps {
   /** Follows the system when not set. */
   scheme?: Scheme;
+  /** Forces reduced motion on or off. Follows the system when not set. */
+  isMotionReduced?: boolean;
   children: ReactNode;
 }
 
 /** Gives the theme to the components and paints the ground behind them. */
-export function ThemeProvider({ scheme, children }: ThemeProviderProps) {
+export function ThemeProvider({ scheme, isMotionReduced: forced, children }: ThemeProviderProps) {
   const system = useColorScheme();
   const active: Scheme = scheme ?? (system === 'dark' ? 'dark' : 'light');
-  const [isMotionReduced, setMotionReduced] = useState(false);
+  const [systemReduced, setMotionReduced] = useState(false);
+  const isMotionReduced = forced ?? systemReduced;
   useEffect(() => {
     let isMounted = true;
     void AccessibilityInfo.isReduceMotionEnabled().then((value) => {

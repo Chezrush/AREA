@@ -78,8 +78,11 @@ export function AppBar({
           </Animated.View>
         )}
       </View>
-      {center}
-      <View style={{ flexGrow: 1, flexBasis: 0, alignItems: 'flex-end' }}>{trailing}</View>
+      {/* A badge places itself at the top of what holds it: each slot is centred as a whole. */}
+      {center !== undefined && <View>{center}</View>}
+      <View style={{ flexGrow: 1, flexBasis: 0, alignItems: 'flex-end' }}>
+        <View>{trailing}</View>
+      </View>
     </View>
   );
 }

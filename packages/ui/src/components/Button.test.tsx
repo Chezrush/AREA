@@ -42,4 +42,9 @@ describe('Button', () => {
     render(<Button variant="cassis" label="Reconnect" />);
     expect(screen.getByRole('button').className).toContain('bg-cassis');
   });
+
+  it('has a variant without a ground for a secondary action', () => {
+    render(<Button variant="quiet" label="Disconnect" />);
+    expect(screen.getByRole('button').className).toContain('bg-transparent');
+  });
 });

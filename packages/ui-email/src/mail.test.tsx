@@ -14,7 +14,7 @@ describe('user data', () => {
     );
 
     expect(html).not.toContain('<script');
-    expect(html).not.toContain('<img');
+    expect(html).not.toContain('<img src=x');
     expect(html).toContain('&lt;script&gt;');
     expect(text).toContain('**bold** [link] {team}');
   });

@@ -51,7 +51,7 @@ export function ValuePill({
     <>
       {error && <Icon icon={CircleAlert} size="sm" />}
       {mark && (
-        <span className="flex *:rounded-[6px] *:bg-s1 *:text-[length:9px] *:text-ink *:shadow-none *:[--r:10px] *:after:hidden">
+        <span className="flex *:rounded-[6px] *:bg-s1 *:text-[length:9px] *:text-ink *:shadow-none *:[--r:10px] *:after:hidden *:has-[img]:bg-orgeat">
           {mark}
         </span>
       )}

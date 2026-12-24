@@ -87,6 +87,45 @@ describe('AdminShell', () => {
     );
   });
 
+  it('opens the search on Cmd+K and Ctrl+K, but not from a dialog', async () => {
+    const onSearch = vi.fn();
+    render(
+      <AdminShell {...props} search={{ label: 'Search', onPress: onSearch }}>
+        <div role="dialog" aria-label="Confirm">
+          <input aria-label="Reason" />
+        </div>
+      </AdminShell>,
+    );
+    await userEvent.keyboard('{Meta>}k{/Meta}');
+    await userEvent.keyboard('{Control>}k{/Control}');
+    await userEvent.keyboard('k');
+    expect(onSearch).toHaveBeenCalledTimes(2);
+    await userEvent.type(screen.getByRole('textbox', { name: 'Reason' }), '{Control>}k{/Control}');
+    expect(onSearch).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the action of a group heading', () => {
+    render(
+      <AdminShell
+        {...props}
+        groups={[{ label: 'Links', items: [], action: { label: 'Manage', href: '/links' } }]}
+        search={{ label: 'Search', onPress: () => {} }}
+      >
+        Page
+      </AdminShell>,
+    );
+    expect(screen.getByRole('link', { name: 'Manage' }).getAttribute('href')).toBe('/links');
+  });
+
+  it('can start with the menu of a narrow screen open', () => {
+    render(
+      <AdminShell {...props} isMenuDefaultOpen search={{ label: 'Search', onPress: () => {} }}>
+        Page
+      </AdminShell>,
+    );
+    expect(screen.getByRole('button', { name: 'Close the menu' })).toBeDefined();
+  });
+
   it('opens the search', async () => {
     const onSearch = vi.fn();
     show(onSearch);

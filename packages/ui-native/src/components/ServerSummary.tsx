@@ -1,3 +1,4 @@
+import type { Provider } from '@area/ui-tokens/logos';
 import { Text, View } from 'react-native';
 import { type Tone, text, useTheme } from '../theme';
 import { Card } from './Card';
@@ -7,7 +8,7 @@ import { ServiceDrop } from './ServiceDrop';
 export interface ServerSummaryProps {
   /** What answered, such as "AREA 1.4 answers, with 7 services". */
   title: string;
-  services: readonly { mark: string; name: string; color: Tone }[];
+  services: readonly { mark: string; name: string; color: Tone; provider?: Provider }[];
 }
 
 /** What was found at a server address. */
@@ -19,7 +20,12 @@ export function ServerSummary({ title, services }: ServerSummaryProps) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingLeft: 6 }}>
         {services.map((service) => (
           <View key={service.name} style={{ marginLeft: -6 }}>
-            <ServiceDrop mark={service.mark} color={service.color} size="sm" />
+            <ServiceDrop
+              mark={service.mark}
+              color={service.color}
+              size="sm"
+              {...(service.provider && { provider: service.provider })}
+            />
           </View>
         ))}
       </View>

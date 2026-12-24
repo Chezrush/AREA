@@ -93,4 +93,30 @@ describe('CommandPalette', () => {
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
     expect(onQueryChange).not.toHaveBeenCalled();
   });
+
+  it('makes a result with an address a link, opened with Enter', async () => {
+    const onSelect = vi.fn();
+    render(
+      <CommandPalette
+        isOpen
+        onOpenChange={() => {}}
+        label="Search"
+        query="users"
+        onQueryChange={() => {}}
+        onSelect={onSelect}
+        emptyLabel="Nothing found"
+        closeKey="Esc"
+        closeLabel="Close"
+        groups={[
+          {
+            label: 'Screens',
+            commands: [{ id: 'users', title: 'Users', icon: Users, href: '#/users' }],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('menuitem', { name: 'Users' }).getAttribute('href')).toBe('#/users');
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    expect(onSelect).toHaveBeenCalledWith('users');
+  });
 });

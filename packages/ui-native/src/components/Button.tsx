@@ -88,7 +88,12 @@ export function Button(props: ButtonProps) {
   const glyph = icon && <Icon icon={icon} size={size === 'md' ? 'md' : 'sm'} color={ink} />;
   return (
     <Animated.View
-      style={[press.style, { alignSelf: props.isFullWidth ? 'stretch' : 'flex-start' }]}
+      style={[
+        press.style,
+        { alignSelf: props.isFullWidth ? 'stretch' : 'flex-start' },
+        // A button that waits for its action fades: it cannot be pressed again.
+        isPending && { opacity: 0.8 },
+      ]}
     >
       <Pressable
         accessibilityRole={href === undefined ? 'button' : 'link'}

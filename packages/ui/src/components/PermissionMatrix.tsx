@@ -1,4 +1,4 @@
-import { Check, Minus } from 'lucide-react';
+import { Check, CircleCheck, type LucideIcon, Minus } from 'lucide-react';
 import { Icon } from './Icon';
 import { StatusBadge } from './StatusBadge';
 
@@ -15,10 +15,17 @@ export interface PermissionMatrixProps {
   label: string;
   /** Head of the first column. */
   permissionLabel: string;
-  roles: readonly { id: string; label: string }[];
-  groups: readonly { label: string; permissions: readonly Permission[] }[];
+  /** `icon` is drawn above the name of the role. */
+  roles: readonly { id: string; label: string; icon?: LucideIcon }[];
+  /** A group without a label has no heading line. */
+  groups: readonly { label?: string; permissions: readonly Permission[] }[];
   yesLabel: string;
   noLabel: string;
+  /**
+   * "admin" answers yes with a badge in words; "app" with a ticked circle, and writes the
+   * permissions in strong ink.
+   */
+  variant?: 'admin' | 'app';
 }
 
 const head = 'px-2 py-[10px] type-caption font-bold text-ink-2';
@@ -31,6 +38,7 @@ export function PermissionMatrix({
   groups,
   yesLabel,
   noLabel,
+  variant = 'admin',
 }: PermissionMatrixProps) {
   return (
     <section
@@ -48,34 +56,49 @@ export function PermissionMatrix({
             </th>
             {roles.map((role) => (
               <th key={role.id} scope="col" className={`${head} text-center`}>
+                {role.icon && (
+                  <span className="mb-1 flex justify-center">
+                    <Icon icon={role.icon} />
+                  </span>
+                )}
                 {role.label}
               </th>
             ))}
           </tr>
         </thead>
         {groups.map((group) => (
-          <tbody key={group.label}>
-            <tr>
-              <th
-                scope="rowgroup"
-                colSpan={roles.length + 1}
-                className="border-b border-line px-3 pt-4 pb-[6px] text-[0.75rem] leading-none font-bold tracking-[0.06em] text-ink-2 uppercase"
-              >
-                {group.label}
-              </th>
-            </tr>
+          <tbody key={group.label ?? group.permissions[0]?.id}>
+            {group.label !== undefined && (
+              <tr>
+                <th
+                  scope="rowgroup"
+                  colSpan={roles.length + 1}
+                  className="border-b border-line px-3 pt-4 pb-[6px] text-[0.75rem] leading-none font-bold tracking-[0.06em] text-ink-2 uppercase"
+                >
+                  {group.label}
+                </th>
+              </tr>
+            )}
             {group.permissions.map((permission) => (
               <tr key={permission.id} className="border-b border-line">
                 <th
                   scope="row"
-                  className="min-w-[14em] px-3 py-[11px] type-caption font-semibold text-ink-2"
+                  className={`min-w-[14em] px-3 py-[11px] ${
+                    variant === 'app' ? 'type-body-strong' : 'type-caption font-semibold text-ink-2'
+                  }`}
                 >
                   {permission.label}
                 </th>
                 {roles.map((role) => (
                   <td key={role.id} className="px-2 py-[11px] text-center">
                     {permission.roles.includes(role.id) ? (
-                      <StatusBadge kind="ok" icon={Check} label={yesLabel} />
+                      variant === 'app' ? (
+                        <span className="inline-flex text-success">
+                          <Icon icon={CircleCheck} label={yesLabel} />
+                        </span>
+                      ) : (
+                        <StatusBadge kind="ok" icon={Check} label={yesLabel} />
+                      )
                     ) : (
                       <span className="inline-flex text-ink-2">
                         <Icon icon={Minus} size="sm" label={noLabel} />

@@ -2,15 +2,18 @@ import { font, palette } from '@area/ui-tokens';
 import { Chain, type Frame, Pair, type Point } from '@area/ui-tokens/liquid';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
-import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Path, Image as SvgImage, Text as SvgText } from 'react-native-svg';
 import { type Tone, tones, useTheme } from '../theme';
 import { AreaBlockContext } from './ink';
+import { type Provider, providerLogos } from './ProviderLogo';
 import { ripple } from './ripple';
 
 /** One service of a {@link FlowChain}. */
 export interface FlowStep {
   id: string;
   mark: string;
+  /** Draws the official logo instead of the letters. */
+  provider?: Provider;
 }
 
 /**
@@ -23,6 +26,8 @@ export const flowGeometry = {
   sm: { r: 17, step: 41, pairR: 17, pairStep: 62, depth: 4, glint: 3 },
   md: { r: 23, step: 56, pairR: 46, pairStep: 166, depth: 5, glint: 4 },
   lg: { r: 28, step: 59, pairR: 28, pairStep: 124, depth: 6, glint: 4 },
+  // The pair of a card of the store: two large drops that touch.
+  card: { r: 30, step: 62, pairR: 30, pairStep: 70, depth: 6, glint: 4 },
   xl: { r: 60, step: 146, pairR: 60, pairStep: 246, depth: 9, glint: 6 },
 } as const;
 
@@ -207,6 +212,23 @@ export function FlowChain({
             fill="none"
           />
         )}
+        {steps.map((item, i) => {
+          if (!item.provider) return null;
+          const x = points[i]?.[0] ?? 0;
+          const y = points[i]?.[1] ?? 0;
+          return (
+            <G key={item.id} opacity={i <= full ? 1 : 0.55}>
+              <Circle cx={x} cy={y} r={r * 0.66} fill={palette.orgeat} />
+              <SvgImage
+                href={providerLogos[item.provider]}
+                x={x - r * 0.45}
+                y={y - r * 0.45}
+                width={r * 0.9}
+                height={r * 0.9}
+              />
+            </G>
+          );
+        })}
         {steps.map((item, i) => (
           <SvgText
             key={item.id}
@@ -219,7 +241,7 @@ export function FlowChain({
             letterSpacing={-r * 0.034}
             fill={i <= full ? text : hollow.ink}
           >
-            {item.mark}
+            {item.provider ? '' : item.mark}
           </SvgText>
         ))}
       </Svg>

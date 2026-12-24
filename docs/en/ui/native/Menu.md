@@ -14,6 +14,7 @@ Commands behind one control.
 - `trigger`: an element with `onPress`.
 - `items`: `{ id, label, icon?, isDanger?, isDisabled?, isSelected? }`.
 - `onAction(id)`.
+- `defaultOpen`: starts open, once the trigger is laid out.
 
 ## On mobile
 

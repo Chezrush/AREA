@@ -53,7 +53,7 @@ export function RunTimeline({ label, steps }: RunTimelineProps) {
           >
             <div className="flex flex-wrap items-center gap-4">
               {step.mark}
-              <span className="flex min-w-0 flex-1 flex-col">
+              <span className="flex min-w-0 flex-[1_1_150px] flex-col">
                 <span className="text-[1.125rem] leading-snug font-bold tracking-[-0.014em]">
                   {step.title}
                 </span>

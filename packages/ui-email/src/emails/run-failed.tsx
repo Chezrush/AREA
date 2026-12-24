@@ -1,6 +1,6 @@
 import { MailButton, MailDataBox, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 
 /** A run of an AREA failed. */
@@ -27,6 +27,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       area: 'Release announcement',
       step: 4,
       total: 6,
@@ -42,6 +43,7 @@ export default defineMail({
     } satisfies RunFailedProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       area: 'Publication d’une release',
       step: 4,
       total: 6,

@@ -17,3 +17,5 @@ The mark of a service.
 ## On mobile
 
 Decorative: always write the name of the service next to it. Web counterpart: [`ServiceDrop`](../components/ServiceDrop.md).
+
+`provider` draws the official logo instead of the letters, on a light drop.

@@ -1,6 +1,6 @@
 import { MailDataBox, MailNote, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill } from '../text.tsx';
 import { amount } from '../units.ts';
 
@@ -23,6 +23,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       agent: 'Nadia',
       closedAt: '10:12',
       minutes: 14,
@@ -32,6 +33,7 @@ export default defineMail({
     } satisfies SupportAccessClosedProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       agent: 'Nadia',
       closedAt: '10:12',
       minutes: 14,

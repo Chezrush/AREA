@@ -18,3 +18,5 @@ Le col liquide qui relie deux étapes. Le placer exactement entre elles, sans es
 ## Sur mobile
 
 Il n’y a pas de `onInsert` : le builder n’existe que sur le web. Le point qui descend dans un col actif ne bouge pas quand les animations sont réduites. Équivalent web : [`StepConnector`](../components/StepConnector.md).
+
+Quand son étape est atteinte, la couleur y descend en 900 ms.

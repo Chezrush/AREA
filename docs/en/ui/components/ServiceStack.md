@@ -16,3 +16,5 @@ The services of one record, overlapping, in a table cell or a row.
 ## Notes
 
 For the chain of an AREA, where the order matters, use `FlowChain`.
+
+Each service also takes `provider`, which draws its official logo instead of the letters.

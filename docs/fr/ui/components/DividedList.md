@@ -20,6 +20,7 @@ leurs nombres, appareils, dernières exécutions.
 - `DividedList` : `label` quand aucun titre autour ne nomme la liste, et ses lignes.
 - `DividedRow` : `title`, `subtitle`, `leading`, `trailing`, et `children` sous le texte.
 - `isProse` : le titre est un texte courant, par exemple une note, et le sous-titre dit qui l’a écrit.
+- `isWrapping` : pour plusieurs contrôles dans `trailing` ; ils passent sous le texte quand la ligne est trop étroite.
 
 ## Notes
 

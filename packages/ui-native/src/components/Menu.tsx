@@ -33,10 +33,12 @@ export interface MenuProps {
   trigger: ReactElement<{ onPress?: () => void }>;
   items: readonly MenuAction[];
   onAction: (id: string) => void;
+  /** Starts open, as soon as the trigger has its place. */
+  defaultOpen?: boolean;
 }
 
 /** Commands behind one control, shown next to it. */
-export function Menu({ trigger, items, onAction }: MenuProps) {
+export function Menu({ trigger, items, onAction, defaultOpen = false }: MenuProps) {
   const { colors } = useTheme();
   const window = useWindowDimensions();
   const anchor = useRef<ComponentRef<typeof View>>(null);
@@ -55,9 +57,16 @@ export function Menu({ trigger, items, onAction }: MenuProps) {
       });
     });
   };
+  // The place of the menu is the one of its trigger: known once laid out.
+  const isWaiting = useRef(defaultOpen);
+  const openOnce = () => {
+    if (!isWaiting.current) return;
+    isWaiting.current = false;
+    open();
+  };
   const hasSelection = items.some((item) => item.isSelected !== undefined);
   return (
-    <View ref={anchor} collapsable={false}>
+    <View testID="menu-anchor" ref={anchor} collapsable={false} onLayout={openOnce}>
       {cloneElement(trigger, { onPress: open })}
       <Modal visible={place !== undefined} transparent animationType="none" onRequestClose={close}>
         <Pressable

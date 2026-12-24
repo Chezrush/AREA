@@ -2,7 +2,7 @@ import { MailButton, MailText, MailTitle } from '../components/blocks.tsx';
 import { plural } from '../lang.ts';
 import { locales } from '../locales/index.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 
 /** Someone accepted an invitation. */
@@ -23,6 +23,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       firstName: 'Marc',
       name: 'Marc Durand',
       email: 'marc@studio-lea.example',
@@ -34,6 +35,7 @@ export default defineMail({
     } satisfies InvitationAcceptedProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       firstName: 'Marc',
       name: 'Marc Durand',
       email: 'marc@studio-lea.example',

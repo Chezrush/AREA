@@ -18,6 +18,8 @@ L’apparence d’une exécution suivie hors de l’application. **Ce ne sont pa
 - `ProgressSteps` : points et traits des surfaces iOS.
 - `outcome` (`succeeded`, `failed`) sur la carte et l’île : l’exécution est finie, en pistache ou grenadine. Le dire aussi avec des mots.
 - `StatusBarChip` : la puce de barre d’état d’Android, sept caractères au plus.
+- `LiveActivity` accepte aussi `attempts` (un segment par essai), `countdown` (valeur et légende à côté du titre), et `onPress` avec `openLabel` pour ouvrir l’exécution. `DynamicIsland` accepte `attempts` en forme étendue.
+- `LiveUpdate` : `progress` est facultatif ; `bar` vaut `segments`, `continuous` ou `classic` ; `isExpanded`, `onToggle` et `toggleLabel` replient ses actions.
 
 ## Sur mobile
 

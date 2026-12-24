@@ -28,3 +28,5 @@ Les services d’un AREA dans l’ordre, comme des gouttes d’un même liquide.
 Les tracés sont rendus dans leur état final. `requestAnimationFrame` tourne pendant qu’une étape est en cours ou qu’une paire rompue se reconnecte, et le court instant où un changement se verse. Rien ne bouge quand le système demande de réduire les animations. La chaîne rétrécit quand sa place est plus étroite qu’elle.
 
 `AreaCard` règle les couleurs des disques en attente avec `--creux`, `--creux-off` et `--creux-ink`.
+
+Chaque service accepte aussi `provider`, qui dessine son logo officiel à la place des lettres. En taille `xl`, le logo d’un service nommé est plus petit et plus haut, au-dessus de son nom.

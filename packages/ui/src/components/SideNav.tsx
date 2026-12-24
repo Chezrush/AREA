@@ -74,7 +74,7 @@ function NavLink({ item, current, isDocked }: LinkProps) {
     >
       <Icon icon={item.icon} />
       <span
-        className={`min-w-0 flex-1 [overflow-wrap:anywhere] md:max-[1099px]:flex-none ${isDocked ? 'max-md:flex-none' : 'max-md:sr-only'}`}
+        className={`min-w-0 flex-1 [overflow-wrap:anywhere] md:max-[1099px]:flex-none ${isDocked ? 'max-md:flex-none max-md:tracking-[-0.02em] max-md:whitespace-nowrap' : 'max-md:sr-only'}`}
       >
         {item.label}
       </span>
