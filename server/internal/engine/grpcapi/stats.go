@@ -38,6 +38,7 @@ func (s *Server) GetRunStats(ctx context.Context, req *enginev1.GetRunStatsReque
 
 	resp := &enginev1.GetRunStatsResponse{
 		From: stats.From, To: stats.To, Counts: countsProto(stats.Counts), FailureRate: stats.FailureRate,
+		LongestSeconds: stats.LongestSeconds,
 	}
 	for _, d := range stats.Days {
 		resp.Days = append(resp.Days, &enginev1.DayStats{

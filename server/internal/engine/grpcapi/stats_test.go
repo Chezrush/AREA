@@ -53,7 +53,7 @@ VALUES (gen_random_uuid(), $1, gen_random_uuid(), $2, $3, 'failed', $4, $4::time
 		t.Fatal(err)
 	}
 	c := got.GetCounts()
-	if got.GetFrom() != "2026-12-22" || got.GetTo() != "2026-12-23" || got.GetFailureRate() != 1 ||
+	if got.GetFrom() != "2026-12-22" || got.GetTo() != "2026-12-23" || got.GetFailureRate() != 1 || got.GetLongestSeconds() != 2 ||
 		c.GetTotal() != 1 || c.GetFailed() != 1 || c.GetSucceeded() != 0 || c.GetRejected() != 0 || c.GetExpired() != 0 {
 		t.Errorf("GetRunStats() = %v", got)
 	}
@@ -67,7 +67,7 @@ VALUES (gen_random_uuid(), $1, gen_random_uuid(), $2, $3, 'failed', $4, $4::time
 	}
 
 	other, err := srv.GetRunStats(authtoken.WithUser(ctx, uuid.NewV7().String()), &enginev1.GetRunStatsRequest{WorkflowId: workflow.String()})
-	if err != nil || other.GetCounts().GetTotal() != 0 || len(other.GetFailingWorkflows()) != 0 || other.FailureRate != nil {
+	if err != nil || other.GetCounts().GetTotal() != 0 || len(other.GetFailingWorkflows()) != 0 || other.FailureRate != nil || other.LongestSeconds != nil {
 		t.Errorf("another user = %v, %v", other, err)
 	}
 

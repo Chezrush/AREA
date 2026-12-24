@@ -6,7 +6,8 @@
 - **Milestone**: MVP
 - **Supersedes**: -
 - **Superseded by**: -
-- **Updated**: 2026-12-21, run metrics use the Prometheus client, and the observability profile is not deployed (last section); the decision does not change
+- **Updated**: 2026-12-21, run metrics use the Prometheus client, and the observability profile is not deployed (first update below); the decision does not change;
+  2026-12-24, `grafana/otel-lgtm` is replaced by one container per component
 
 ## Context
 
@@ -80,3 +81,38 @@ It replaces the first point of the update of 2026-12-21. `engine-api`, and no lo
 worker, serves `area_runs_total` and `area_run_duration_seconds` on port 9464. They are read at scrape
 time from the recorded runs (#377), so a restart no longer resets them. Collection, dashboards and
 production are still as described above.
+
+## Update of 2026-12-24: one container per component
+
+It replaces the all-in-one image `grafana/otel-lgtm` of the decision, and the second point of the update of
+2026-12-21. The choice of OpenTelemetry, Prometheus, Loki, Tempo, Grafana and GlitchTip stands.
+
+The `observability` profile now starts Grafana Alloy (OTLP reception, container logs, probes of each
+service), Prometheus, Loki, Tempo, Grafana, `postgres-exporter`, `redis-exporter` and cAdvisor, next to
+GlitchTip. Their configuration, the data sources and four dashboards are committed in
+`deploy/observability/`.
+
+**Why**: SYS-OBS asks for dashboards that come up with the stack. With one container per component, each
+configuration is a committed file (scrape targets, retention of 15 days for metrics and 7 for logs and
+traces, data sources, dashboards), the logs of every container and the state of the database, of Redis and
+of the containers are collected, and the parts are the ones that would be deployed separately later.
+
+**Cost**: eight containers instead of one, eight more image versions to maintain, more memory. Services
+read their logs to Loki from their standard output: Alloy drops the logs received over OTLP, which would
+double them.
+
+**Access to data**: Grafana connects to PostgreSQL with the role `grafana`, which can only read. Each
+service publishes `stats_*` views in its own schema and grants them to that role; it reads no table, so no
+address, name or token. `engine.stats_run_history` holds run identifiers, no user identifier. The views are
+a second way into a schema besides the service's gRPC contract, limited to aggregates and to that history.
+`postgres-exporter` uses a separate role, `metrics` (`pg_monitor`).
+
+**Limits**
+
+- Alloy mounts the Docker socket, which gives full control of the host, and cAdvisor mounts host
+  directories: the profile is for developer machines only. Production still starts none of it.
+- The run counters are computed from the database: purging runs would lower them, which Prometheus reads as
+  a reset. Nothing purges runs today.
+- The former `lgtm-data` volume is left unused; it is not removed automatically.
+
+See [SYS-OBS](../features/sys-obs.md).

@@ -1,0 +1,132 @@
+import type { Schema } from '@area/api-client';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { RetryAlert } from '@/components/RetryAlert';
+import { Select } from '@/components/Select';
+import { usePageTitle } from '@/components/usePageTitle';
+import styles from '@/features/activity/ActivityPage.module.css';
+import { StatsTable } from '@/features/activity/StatsTable';
+import { useFormats } from '@/features/activity/useFormats';
+import { PERIODS, type Period, useStats } from '@/features/activity/useStats';
+import { errorMessage } from '@/i18n/errorMessage';
+
+const STATUSES = ['succeeded', 'failed', 'rejected', 'expired'] as const;
+
+/** How much the workflows of the user ran over a period and which ones fail, at `/activity`. */
+export function ActivityPage() {
+  const { t } = useTranslation();
+  const [period, setPeriod] = useState<Period>(7);
+  const stats = useStats(period);
+  usePageTitle(t('activity.title.default'));
+
+  return (
+    <>
+      <h1 tabIndex={-1}>{t('activity.title.default')}</h1>
+      <Select
+        isInline
+        label={t('activity.period.label')}
+        value={String(period)}
+        options={PERIODS.map((days) => ({
+          id: String(days),
+          name: t(`activity.period.days${days}`),
+        }))}
+        onChange={(id) => setPeriod(PERIODS.find((days) => String(days) === id) ?? period)}
+      />
+      {/* Always there, so that screen readers hear the new numbers after a change of period. */}
+      <div role="status">
+        {stats.isPending && <p>{t('activity.loading.default')}</p>}
+        {stats.data && <Summary stats={stats.data} />}
+      </div>
+      {stats.isError && !stats.data && (
+        <RetryAlert isRetrying={stats.isFetching} onRetry={stats.refetch}>
+          {errorMessage(t, stats.error.message)}
+        </RetryAlert>
+      )}
+      {stats.data && stats.data.total > 0 && <Details stats={stats.data} />}
+    </>
+  );
+}
+
+function Summary({ stats }: { stats: Schema<'RunStats'> }) {
+  const { t } = useTranslation();
+  const format = useFormats();
+  const { from, to, total, failureRate, longestSeconds } = stats;
+  const dates = { from: format.day(from), to: format.day(to) };
+
+  if (total === 0) return <p>{t('activity.summary.empty', dates)}</p>;
+
+  return (
+    <p>
+      {t('activity.summary.runs', { ...dates, total })}{' '}
+      {failureRate === undefined
+        ? t('activity.summary.noneFinished')
+        : t('activity.summary.failureRate', { rate: format.rate(failureRate) })}
+      {longestSeconds !== undefined &&
+        ` ${t('activity.summary.longest', { duration: format.duration(longestSeconds) })}`}
+    </p>
+  );
+}
+
+function Details({ stats }: { stats: Schema<'RunStats'> }) {
+  const { t } = useTranslation();
+  const format = useFormats();
+  const unfinished = stats.total - stats.succeeded - stats.failed - stats.rejected - stats.expired;
+  const statuses = STATUSES.map((status) => ({
+    key: status,
+    name: t(`runs.status.${status}`),
+    values: [stats[status]],
+  }));
+
+  return (
+    <>
+      <p className={styles.note}>{t('activity.utc.default')}</p>
+      <StatsTable
+        title={t('activity.totals.title')}
+        columns={[t('activity.column.status'), t('activity.column.runs')]}
+        rows={[
+          ...statuses,
+          { key: 'unfinished', name: t('activity.totals.unfinished'), values: [unfinished] },
+        ]}
+      />
+      {stats.failingWorkflows.length === 0 ? (
+        <>
+          <h2 className={styles.heading}>{t('activity.failing.title')}</h2>
+          <p>{t('activity.failing.none')}</p>
+        </>
+      ) : (
+        <StatsTable
+          title={t('activity.failing.title')}
+          columns={[
+            t('activity.column.workflow'),
+            t('activity.column.failedRuns'),
+            t('activity.column.finishedRuns'),
+          ]}
+          rows={stats.failingWorkflows.map(({ workflowId, name, failed, finished }) => ({
+            key: workflowId,
+            name:
+              name === undefined ? (
+                t('activity.failing.deleted')
+              ) : (
+                <Link to={`/workflows/${workflowId}/runs`}>{name}</Link>
+              ),
+            values: [failed, finished],
+          }))}
+        />
+      )}
+      <StatsTable
+        title={t('activity.days.title')}
+        columns={[
+          t('activity.column.day'),
+          t('activity.column.runs'),
+          ...STATUSES.map((status) => t(`runs.status.${status}`)),
+        ]}
+        rows={[...stats.days].reverse().map((day) => ({
+          key: day.date,
+          name: <time dateTime={day.date}>{format.day(day.date)}</time>,
+          values: [day.total, ...STATUSES.map((status) => day[status])],
+        }))}
+      />
+    </>
+  );
+}

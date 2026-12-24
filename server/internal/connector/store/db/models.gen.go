@@ -52,3 +52,9 @@ type OauthState struct {
 	ExpiresAt    pgtype.Timestamptz
 	CreatedAt    pgtype.Timestamptz
 }
+
+type StatsConnection struct {
+	ProviderID  string
+	Status      interface{}
+	Connections int64
+}

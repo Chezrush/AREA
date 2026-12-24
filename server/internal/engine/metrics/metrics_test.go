@@ -17,6 +17,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/engine/store/db"
 	"github.com/Chezrush/AREA/server/internal/engine/store/storetest"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
+	"github.com/Chezrush/AREA/server/internal/platform/queue"
 )
 
 func get(t *testing.T, h http.Handler, path string) (int, string) {
@@ -36,6 +37,16 @@ func (r *reader) ReadRunStats(context.Context) ([]db.ReadRunStatsRow, error) {
 	r.calls++
 	return []db.ReadRunStatsRow{{Status: "failed", Le: 1}}, r.err
 }
+
+// jobs is a queue with fixed figures, that can be made to fail.
+type jobs struct {
+	stats []queue.JobStat
+	err   error
+}
+
+func (j *jobs) Stats(context.Context) ([]queue.JobStat, error) { return j.stats, j.err }
+
+var kinds = []string{"engine.step", "engine.poll"}
 
 // finishRun records a run that ended with status after d.
 func finishRun(t *testing.T, pool *pgxpool.Pool, status string, d time.Duration) {
@@ -64,7 +75,7 @@ FROM e`, status, d.Seconds())
 func TestRunsAreReadFromTheDatabaseInThePrometheusFormat(t *testing.T) {
 	pool := storetest.NewPool(t)
 	newHandler := func() http.Handler {
-		return metrics.New(db.New(pool), clock.System{}, 0, slog.New(slog.DiscardHandler)).Handler()
+		return metrics.New(db.New(pool), &jobs{}, nil, clock.System{}, 0, slog.New(slog.DiscardHandler)).Handler()
 	}
 	h := newHandler()
 
@@ -110,7 +121,7 @@ func TestRunsAreReadFromTheDatabaseInThePrometheusFormat(t *testing.T) {
 func TestScrapesAreCachedAndAFailedReadFailsTheScrape(t *testing.T) {
 	clk := clock.NewFake(time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC))
 	r := &reader{}
-	h := metrics.New(r, clk, time.Minute, slog.New(slog.DiscardHandler)).Handler()
+	h := metrics.New(r, &jobs{}, kinds, clk, time.Minute, slog.New(slog.DiscardHandler)).Handler()
 
 	get(t, h, "/metrics")
 	get(t, h, "/metrics")
@@ -129,8 +140,39 @@ func TestScrapesAreCachedAndAFailedReadFailsTheScrape(t *testing.T) {
 	}
 }
 
+func TestQueueMetrics(t *testing.T) {
+	q := &jobs{stats: []queue.JobStat{
+		{Kind: "engine.step", State: queue.StateAvailable, Count: 3, OldestAge: 90 * time.Second},
+		{Kind: "engine.step", State: queue.StateRetryScheduled, Count: 2},
+	}}
+	code, body := get(t, metrics.New(&reader{}, q, kinds, clock.System{}, 0, slog.New(slog.DiscardHandler)).Handler(), "/metrics")
+	if code != http.StatusOK {
+		t.Fatalf("GET /metrics = %d", code)
+	}
+	for _, want := range []string{
+		"# TYPE area_queue_jobs gauge",
+		`area_queue_jobs{kind="engine.step",state="available"} 3`,
+		`area_queue_jobs{kind="engine.step",state="retry_scheduled"} 2`,
+		`area_queue_jobs{kind="engine.step",state="scheduled"} 0`,
+		`area_queue_jobs{kind="engine.poll",state="available"} 0`,
+		`area_queue_oldest_available_age_seconds{kind="engine.step"} 90`,
+		`area_queue_oldest_available_age_seconds{kind="engine.poll"} 0`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("/metrics misses %q:\n%s", want, body)
+		}
+	}
+}
+
+func TestAFailedQueueReadFailsTheScrape(t *testing.T) {
+	h := metrics.New(&reader{}, &jobs{err: errors.New("boom")}, kinds, clock.System{}, 0, slog.New(slog.DiscardHandler)).Handler()
+	if code, body := get(t, h, "/metrics"); code != http.StatusInternalServerError || strings.Contains(body, "boom") {
+		t.Fatalf("GET /metrics = %d, %q", code, body)
+	}
+}
+
 func TestOnlyMetricsIsServed(t *testing.T) {
-	h := metrics.New(&reader{}, clock.System{}, 0, slog.New(slog.DiscardHandler)).Handler()
+	h := metrics.New(&reader{}, &jobs{}, kinds, clock.System{}, 0, slog.New(slog.DiscardHandler)).Handler()
 	if code, _ := get(t, h, "/"); code != http.StatusNotFound {
 		t.Errorf("GET / = %d, want 404", code)
 	}
@@ -138,11 +180,11 @@ func TestOnlyMetricsIsServed(t *testing.T) {
 
 func TestServerServesUntilCancelled(t *testing.T) {
 	ctx := context.Background()
-	srv, err := metrics.Listen(ctx, "127.0.0.1:0", metrics.New(&reader{}, clock.System{}, 0, slog.New(slog.DiscardHandler)).Handler(), slog.Default())
+	srv, err := metrics.Listen(ctx, "127.0.0.1:0", metrics.New(&reader{}, &jobs{}, kinds, clock.System{}, 0, slog.New(slog.DiscardHandler)).Handler(), slog.Default())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := metrics.Listen(ctx, srv.Addr(), metrics.New(&reader{}, clock.System{}, 0, slog.New(slog.DiscardHandler)).Handler(), slog.Default()); err == nil {
+	if _, err := metrics.Listen(ctx, srv.Addr(), metrics.New(&reader{}, &jobs{}, kinds, clock.System{}, 0, slog.New(slog.DiscardHandler)).Handler(), slog.Default()); err == nil {
 		t.Error("Listen() on a taken address = nil, want an error")
 	}
 

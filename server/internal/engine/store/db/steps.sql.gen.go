@@ -18,7 +18,7 @@ SET status      = $1,
     started_at  = COALESCE(started_at, $3),
     finished_at = $3
 WHERE id = $4 AND status NOT IN ('succeeded', 'failed', 'rejected', 'expired')
-RETURNING created_at
+RETURNING created_at, trace_id
 `
 
 type FinishRunParams struct {
@@ -28,18 +28,23 @@ type FinishRunParams struct {
 	ID        pgtype.UUID
 }
 
+type FinishRunRow struct {
+	CreatedAt pgtype.Timestamptz
+	TraceID   pgtype.Text
+}
+
 // A finished run is immutable: its trigger refuses any later change. No row
 // means the run had already finished.
-func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (pgtype.Timestamptz, error) {
+func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (FinishRunRow, error) {
 	row := q.db.QueryRow(ctx, finishRun,
 		arg.Status,
 		arg.ErrorCode,
 		arg.Now,
 		arg.ID,
 	)
-	var created_at pgtype.Timestamptz
-	err := row.Scan(&created_at)
-	return created_at, err
+	var i FinishRunRow
+	err := row.Scan(&i.CreatedAt, &i.TraceID)
+	return i, err
 }
 
 const getRunForStep = `-- name: GetRunForStep :one

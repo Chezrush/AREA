@@ -8,6 +8,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- Observability (#378, SYS-OBS): the `observability` profile now runs Grafana Alloy, Prometheus, Loki, Tempo, Grafana, `postgres-exporter`, `redis-exporter` and cAdvisor, with data sources and four dashboards provisioned from `deploy/observability/`: overview (the home page: health, runs of the period, where to look), platform, product and runs (filters by status, error code and provider). For developer machines only; production does not start it. The gateway no longer traces or measures `GET /health`, so the health probes do not count as traffic.
+- A `trace_id` on each run, carried through the queue jobs, and one `run finished` log line. Queue metrics `area_queue_jobs` and `area_queue_oldest_available_age_seconds` on `/metrics`.
+- Read-only aggregate views of accounts, connections and workflows for the `grafana` role; accounts record their last login. `GET /v1/stats` gives the longest run of the period.
+- Web client: an Activity page (`/activity`) with the runs of a period, the failure rate and the workflows that fail most, in English and French.
+- Documentation (#381): [SYS-OBS](docs/en/features/sys-obs.md), its [demo](docs/en/demo/sys-obs-demo.md) and an update of ADR 0013.
 - Activity statistics (#379): `GET /v1/stats` counts the user's runs over a period of UTC days (7 by default, 90 at most), with the failure rate, the daily median and 95th percentile of the duration, and the ten workflows that failed most, from the same records as the history. The TypeScript client is regenerated.
 - Web client: loads the theme of AREA UI (`theme.css`, without Tailwind's reset) and serves the licences of its fonts under `/licenses/`. The pages look the same and stay in the light theme; none uses the components yet. `packages/ui/README.md` and `HOWTOCONTRIBUTE.md` say how to use and add one.
 - AREA UI, AREA components: `StatusBadge` (with the look of the eight run states), `ServiceDrop`, `FlowChain`, `AreaCard`, `BuilderStep`, `StepConnector`, `ValuePill`, `ServiceRow` and `RunTimeline`.
@@ -21,6 +26,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
+- Observability: `grafana/otel-lgtm` is replaced. In an existing `.env`, change `http://lgtm:4318` to `http://alloy:4318`; `GRAFANA_ADMIN_PASSWORD`, `METRICS_DB_PASSWORD` and `CADVISOR_CONTAINERD_SOCKET` may be added. The `lgtm-data` volume is left orphaned. PostgreSQL now preloads `pg_stat_statements`, and services export metrics every 15 s. Stop the old container with `docker compose up -d --remove-orphans`, or it keeps the Grafana port.
 - Run metrics (#377): `area_runs_total` and `area_run_duration_seconds` are now read from the recorded runs and served by `engine-api` instead of being counted in the memory of each worker, so a restart no longer resets them. New setting `ENGINE_METRICS_CACHE_TTL` (10 s). Every `engine-api` replica serves the same totals: aggregate them with `max`, not `sum`.
 
 ### Sécurité

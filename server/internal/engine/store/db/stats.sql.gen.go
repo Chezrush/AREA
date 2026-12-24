@@ -124,7 +124,10 @@ SELECT (created_at AT TIME ZONE 'UTC')::date AS day,
        ), -1)::double precision AS p50_seconds,
        COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY
            CASE WHEN finished_at IS NOT NULL THEN GREATEST(EXTRACT(EPOCH FROM (finished_at - created_at)), 0) END
-       ), -1)::double precision AS p95_seconds
+       ), -1)::double precision AS p95_seconds,
+       COALESCE(max(
+           CASE WHEN finished_at IS NOT NULL THEN GREATEST(EXTRACT(EPOCH FROM (finished_at - created_at)), 0) END
+       ), -1)::double precision AS longest_seconds
 FROM runs
 WHERE user_id = $1
   AND created_at >= $2::timestamptz
@@ -142,17 +145,18 @@ type ReadUserRunDaysParams struct {
 }
 
 type ReadUserRunDaysRow struct {
-	Day        pgtype.Date
-	Total      int64
-	Succeeded  int64
-	Failed     int64
-	Rejected   int64
-	Expired    int64
-	P50Seconds float64
-	P95Seconds float64
+	Day            pgtype.Date
+	Total          int64
+	Succeeded      int64
+	Failed         int64
+	Rejected       int64
+	Expired        int64
+	P50Seconds     float64
+	P95Seconds     float64
+	LongestSeconds float64
 }
 
-// The days of one user that have a run. A percentile of -1 means that no run of the day finished.
+// The days of one user that have a run. A duration of -1 means that no run of the day finished.
 func (q *Queries) ReadUserRunDays(ctx context.Context, arg ReadUserRunDaysParams) ([]ReadUserRunDaysRow, error) {
 	rows, err := q.db.Query(ctx, readUserRunDays,
 		arg.UserID,
@@ -176,6 +180,7 @@ func (q *Queries) ReadUserRunDays(ctx context.Context, arg ReadUserRunDaysParams
 			&i.Expired,
 			&i.P50Seconds,
 			&i.P95Seconds,
+			&i.LongestSeconds,
 		); err != nil {
 			return nil, err
 		}

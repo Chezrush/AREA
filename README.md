@@ -53,7 +53,7 @@ docker compose up --build     # or: docker compose watch, which rebuilds a servi
 
 Each server service has its own variables, with defaults suited to Compose. To override them, copy `server/cmd/<service>/.env.example` to `server/cmd/<service>/.env`. The web client has its own in `web/.env.example`, only needed to develop it outside Docker.
 
-To also start observability (Grafana and GlitchTip), set `OTEL_EXPORTER_OTLP_ENDPOINT=http://lgtm:4318` in `.env`, then run:
+To also start observability (Grafana and GlitchTip), set `OTEL_EXPORTER_OTLP_ENDPOINT=http://alloy:4318` in `.env`, then run:
 
 ```bash
 docker compose --profile observability up --build
@@ -66,8 +66,15 @@ docker compose --profile observability up --build
 | Installable Android APK | `make apk` (with the stack running), then http://localhost:8080/download/area.apk |
 | Traefik dashboard | http://localhost:8081 |
 | Mailpit (development mail) | http://localhost:8025 |
-| Grafana (`observability` profile, admin / admin) | http://localhost:3000 |
+| Grafana (`observability` profile, user `admin`, password `GRAFANA_ADMIN_PASSWORD`) | http://localhost:3000 |
+| Run and queue metrics (Prometheus format) | http://localhost:9464/metrics |
 | GlitchTip (`observability` profile) | http://localhost:8000 |
+
+### Observability
+
+The **Activity** page of the web client (http://localhost:8080/activity) shows how much your workflows ran over a period and which ones fail most. The `observability` profile brings up Grafana with its data sources and four dashboards (overview, platform, product, runs), on Prometheus, Loki and Tempo, fed by Grafana Alloy. It is meant for a developer machine: Alloy mounts the Docker socket. Production does not start it.
+
+Its variables are in [`.env.example`](.env.example): `OTEL_EXPORTER_OTLP_ENDPOINT`, `GRAFANA_PORT`, `GRAFANA_ADMIN_PASSWORD`, `GRAFANA_DB_PASSWORD`, `METRICS_DB_PASSWORD`, `ENGINE_METRICS_PORT`, and `CADVISOR_CONTAINERD_SOCKET` (with OrbStack: `/var/run/docker/containerd/containerd.sock`). See [SYS-OBS](docs/en/features/sys-obs.md) and its [demo](docs/en/demo/sys-obs-demo.md).
 
 The server architecture (HTTP gateway, gRPC microservices, Traefik, PostgreSQL, Redis) is described in [ADR 0011](docs/en/adr/0011-architecture-microservices-grpc.md).
 

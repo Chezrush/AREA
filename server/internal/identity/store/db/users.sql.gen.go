@@ -30,7 +30,7 @@ func (q *Queries) CompleteRegistration(ctx context.Context, arg CompleteRegistra
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (id, email, password_hash, registration_key, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $5)
-RETURNING id, email, password_hash, email_confirmed_at, created_at, updated_at, registration_key, registration_completed_at
+RETURNING id, email, password_hash, email_confirmed_at, created_at, updated_at, registration_key, registration_completed_at, last_login_at
 `
 
 type CreateUserParams struct {
@@ -59,6 +59,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.UpdatedAt,
 		&i.RegistrationKey,
 		&i.RegistrationCompletedAt,
+		&i.LastLoginAt,
 	)
 	return i, err
 }
@@ -75,7 +76,7 @@ func (q *Queries) DeleteUnconfirmedUser(ctx context.Context, id pgtype.UUID) err
 }
 
 const getAccountByEmail = `-- name: GetAccountByEmail :one
-SELECT users.id, users.email, users.password_hash, users.email_confirmed_at, users.created_at, users.updated_at, users.registration_key, users.registration_completed_at,
+SELECT users.id, users.email, users.password_hash, users.email_confirmed_at, users.created_at, users.updated_at, users.registration_key, users.registration_completed_at, users.last_login_at,
        EXISTS (
            SELECT 1 FROM email_confirmations
            WHERE email_confirmations.user_id = users.id AND email_confirmations.expires_at > $1
@@ -107,13 +108,14 @@ func (q *Queries) GetAccountByEmail(ctx context.Context, arg GetAccountByEmailPa
 		&i.User.UpdatedAt,
 		&i.User.RegistrationKey,
 		&i.User.RegistrationCompletedAt,
+		&i.User.LastLoginAt,
 		&i.ConfirmationPending,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, email_confirmed_at, created_at, updated_at, registration_key, registration_completed_at FROM users
+SELECT id, email, password_hash, email_confirmed_at, created_at, updated_at, registration_key, registration_completed_at, last_login_at FROM users
 WHERE lower(email) = lower($1)
 `
 
@@ -129,6 +131,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.UpdatedAt,
 		&i.RegistrationKey,
 		&i.RegistrationCompletedAt,
+		&i.LastLoginAt,
 	)
 	return i, err
 }

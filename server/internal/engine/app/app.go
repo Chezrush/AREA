@@ -16,6 +16,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/engine/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/engine/hooks"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
+	"github.com/Chezrush/AREA/server/internal/engine/jobs"
 	"github.com/Chezrush/AREA/server/internal/engine/metrics"
 	"github.com/Chezrush/AREA/server/internal/engine/poll"
 	"github.com/Chezrush/AREA/server/internal/engine/remote"
@@ -110,7 +111,7 @@ func Setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	}
 }
 
-// setupAPI serves EngineService and the run metrics; its queue only enqueues. The metrics are
+// setupAPI serves EngineService and the run and queue metrics; its queue only enqueues. The metrics are
 // served here because this mode is the one that reads the history.
 func setupAPI(ctx context.Context, rt service.Runtime, cfg Config) (service.Process, error) {
 	pool, err := openPool(ctx, rt)
@@ -122,7 +123,8 @@ func setupAPI(ctx context.Context, rt service.Runtime, cfg Config) (service.Proc
 		pool.Close()
 		return service.Process{}, err
 	}
-	collector := metrics.New(db.New(pool), clock.System{}, cfg.MetricsCacheTTL, rt.Logger)
+	kinds := []string{jobs.StepArgs{}.Kind(), jobs.PollArgs{}.Kind()}
+	collector := metrics.New(db.New(pool), q, kinds, clock.System{}, cfg.MetricsCacheTTL, rt.Logger)
 	metricsSrv, err := metrics.Listen(ctx, cfg.MetricsAddr, collector.Handler(), rt.Logger)
 	if err != nil {
 		pool.Close()

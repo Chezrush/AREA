@@ -1,0 +1,32 @@
+# Targets scraped by Prometheus. The service probes and the OTLP metrics arrive through Alloy.
+
+global:
+  scrape_interval: 15s
+
+otlp:
+  # Kept as labels on every series, to tell the services apart.
+  promote_resource_attributes: [service.name]
+
+scrape_configs:
+  # Every replica serves the same totals: queries take their max, never their sum.
+  - job_name: engine
+    dns_sd_configs:
+      - names: [engine-api]
+        type: A
+        port: 9464
+
+  - job_name: traefik
+    static_configs:
+      - targets: ["traefik:8080"]
+
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter:9187"]
+
+  - job_name: redis
+    static_configs:
+      - targets: ["redis-exporter:9121"]
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]

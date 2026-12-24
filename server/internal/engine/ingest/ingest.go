@@ -12,6 +12,9 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/Chezrush/AREA/server/internal/engine/jobs"
 	"github.com/Chezrush/AREA/server/internal/engine/store/db"
@@ -24,6 +27,8 @@ var (
 	// ErrInvalidEvent means an event has no external id.
 	ErrInvalidEvent = errors.New("ingest: event without external id")
 )
+
+const tracerName = "github.com/Chezrush/AREA/server/internal/engine/ingest"
 
 // Event is one occurrence seen at the provider.
 type Event struct {
@@ -151,24 +156,39 @@ func (s *Ingest) StoreEvents(ctx context.Context, tx pgx.Tx, hook Hook, events [
 		}
 
 		runID := uuid.NewV7()
-		err = q.InsertRun(ctx, db.InsertRunParams{
-			ID:                pgUUID(runID),
-			WorkflowID:        pgUUID(hook.WorkflowID),
-			WorkflowVersionID: pgUUID(hook.WorkflowVersionID),
-			UserID:            pgUUID(hook.UserID),
-			HookEventID:       eventID,
-			TriggerOutputs:    outputs,
-		})
-		if err != nil {
-			return nil, fmt.Errorf("ingest: insert run: %w", err)
-		}
-		args := jobs.StepArgs{RunID: runID.String(), NodeID: hook.TriggerNodeID}
-		if err := s.q.EnqueueTx(ctx, tx, args, queue.InsertOpts{Unique: true}); err != nil {
-			return nil, fmt.Errorf("ingest: enqueue: %w", err)
+		if err := s.startRun(ctx, tx, hook, runID, eventID, outputs); err != nil {
+			return nil, err
 		}
 		results[i] = Result{ExternalID: e.ExternalID, Status: Created, RunID: runID}
 	}
 	return results, nil
+}
+
+// startRun inserts the run of one event and queues its first step. The span gives the run its
+// trace: that of the caller, or a new one, which the queue then carries from step to step.
+func (s *Ingest) startRun(ctx context.Context, tx pgx.Tx, hook Hook, runID uuid.UUID, eventID pgtype.UUID, outputs []byte) error {
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "engine.run.start",
+		trace.WithAttributes(attribute.String("run_id", runID.String())))
+	defer span.End()
+
+	sc := span.SpanContext()
+	err := db.New(tx).InsertRun(ctx, db.InsertRunParams{
+		ID:                pgUUID(runID),
+		WorkflowID:        pgUUID(hook.WorkflowID),
+		WorkflowVersionID: pgUUID(hook.WorkflowVersionID),
+		UserID:            pgUUID(hook.UserID),
+		HookEventID:       eventID,
+		TriggerOutputs:    outputs,
+		TraceID:           pgtype.Text{String: sc.TraceID().String(), Valid: sc.HasTraceID()},
+	})
+	if err != nil {
+		return fmt.Errorf("ingest: insert run: %w", err)
+	}
+	args := jobs.StepArgs{RunID: runID.String(), NodeID: hook.TriggerNodeID}
+	if err := s.q.EnqueueTx(ctx, tx, args, queue.InsertOpts{Unique: true}); err != nil {
+		return fmt.Errorf("ingest: enqueue: %w", err)
+	}
+	return nil
 }
 
 func pgUUID(u uuid.UUID) pgtype.UUID {

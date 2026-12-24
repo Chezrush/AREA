@@ -1,7 +1,7 @@
 // Package telemetry sets up OpenTelemetry (traces, metrics, logs) for a service.
 //
 // Export is on only when OTEL_EXPORTER_OTLP_ENDPOINT is set (for example
-// http://lgtm:4318 with the Compose "observability" profile); the exporters read
+// http://alloy:4318 with the Compose "observability" profile); the exporters read
 // the standard OTEL_* variables themselves. Without it nothing is exported, but
 // spans still get identifiers, so that every log line of a request carries
 // trace_id and span_id (contract § 16).

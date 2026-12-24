@@ -45,6 +45,21 @@ func TestLineCarriesTheMandatoryFields(t *testing.T) {
 	}
 }
 
+func TestAGivenTraceIsNotWrittenTwice(t *testing.T) {
+	ctx := trace.ContextWithSpanContext(t.Context(), trace.NewSpanContext(trace.SpanContextConfig{
+		TraceID: trace.TraceID{0x0a},
+		SpanID:  trace.SpanID{0x0b},
+	}))
+	var out bytes.Buffer
+	logging.New(&out, "engine", slog.LevelInfo, false).InfoContext(ctx, "run finished", slog.String("trace_id", "recorded"))
+	if n := bytes.Count(out.Bytes(), []byte(`"trace_id"`)); n != 1 {
+		t.Fatalf("trace_id written %d times: %s", n, &out)
+	}
+	if line := decode(t, &out); line["trace_id"] != "recorded" || line["span_id"] != "0b00000000000000" {
+		t.Errorf("line = %v", line)
+	}
+}
+
 func TestLineWithoutARequestHasNoEmptyField(t *testing.T) {
 	var out bytes.Buffer
 	logging.New(&out, "engine", slog.LevelInfo, false).InfoContext(t.Context(), "started")

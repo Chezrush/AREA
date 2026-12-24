@@ -25,6 +25,39 @@
     "toggleFailed": { "default": "{{name}} n'a pas pu être modifié. {{reason}}" },
     "saved": { "default": "Le workflow « {{name}} » est enregistré et activé." }
   },
+  "activity": {
+    "title": { "default": "Activité" },
+    "period": {
+      "label": "Période",
+      "days1": "Aujourd’hui",
+      "days7": "7 derniers jours",
+      "days30": "30 derniers jours"
+    },
+    "loading": { "default": "Chargement de votre activité…" },
+    "summary": {
+      "empty": "Aucune exécution du {{from}} au {{to}}.",
+      "runs": "Exécutions du {{from}} au {{to}} : {{total}}.",
+      "failureRate": "Taux d’échec : {{rate}}.",
+      "noneFinished": "Aucune exécution n’est encore terminée.",
+      "longest": "Exécution la plus longue : {{duration}}."
+    },
+    "utc": { "default": "Les jours sont comptés en UTC." },
+    "totals": { "title": "Totaux par état", "unfinished": "Non terminées" },
+    "failing": {
+      "title": "Workflows qui échouent le plus",
+      "none": "Aucune exécution n’a échoué sur cette période.",
+      "deleted": "Workflow supprimé"
+    },
+    "days": { "title": "Par jour" },
+    "column": {
+      "status": "État",
+      "runs": "Exécutions",
+      "workflow": "Workflow",
+      "failedRuns": "Exécutions en échec",
+      "finishedRuns": "Exécutions terminées",
+      "day": "Jour"
+    }
+  },
   "runs": {
     "title": { "default": "Historique", "named": "Historique : {{name}}" },
     "back": { "default": "Retour à mes workflows" },

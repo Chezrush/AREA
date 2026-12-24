@@ -629,6 +629,8 @@ export interface components {
             expired: number;
             /** @description `failed` over the finished runs. Absent when none finished. */
             failureRate?: number;
+            /** @description Longest time from creation to final status. Absent when no run finished. */
+            longestSeconds?: number;
             /** @description One entry per day of the period, oldest first, days without a run included. */
             days: components["schemas"]["RunStatsDay"][];
             /** @description Workflows with a failed run, most failures first, ties by identifier. */

@@ -1,0 +1,9 @@
+# Dashboards loaded from the committed files; edits made in Grafana are not saved back.
+apiVersion: 1
+
+providers:
+  - name: area
+    folder: AREA
+    allowUiUpdates: false
+    options:
+      path: /var/lib/area-dashboards

@@ -52,7 +52,7 @@ SET status      = @status,
     started_at  = COALESCE(started_at, @now),
     finished_at = @now
 WHERE id = @id AND status NOT IN ('succeeded', 'failed', 'rejected', 'expired')
-RETURNING created_at;
+RETURNING created_at, trace_id;
 
 -- name: MarkRunRetrying :exec
 UPDATE runs

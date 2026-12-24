@@ -12,6 +12,6 @@ RETURNING id;
 
 -- name: InsertRun :exec
 -- The provider is that of the hook when the event arrived: the hook may change later.
-INSERT INTO runs (id, workflow_id, workflow_version_id, user_id, hook_event_id, trigger_outputs, trigger_provider_id)
-VALUES ($1, $2, $3, $4, $5, $6,
+INSERT INTO runs (id, workflow_id, workflow_version_id, user_id, hook_event_id, trigger_outputs, trace_id, trigger_provider_id)
+VALUES ($1, $2, $3, $4, $5, $6, sqlc.narg(trace_id),
         (SELECT h.provider_id FROM hooks h JOIN hook_events e ON e.hook_id = h.id WHERE e.id = $5));

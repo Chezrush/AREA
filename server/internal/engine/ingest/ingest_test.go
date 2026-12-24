@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
 	"github.com/Chezrush/AREA/server/internal/engine/store/storetest"
@@ -186,5 +187,36 @@ func TestRecordErrors(t *testing.T) {
 	pool.Close()
 	if _, err := in.Record(ctx, hook, []ingest.Event{event("1")}); err == nil {
 		t.Error("closed pool: want an error")
+	}
+}
+
+// The run records the trace of whoever brought its event, and none when there is no trace.
+func TestARunRecordsItsTrace(t *testing.T) {
+	sc := trace.NewSpanContext(trace.SpanContextConfig{TraceID: trace.TraceID{0x0a}, SpanID: trace.SpanID{0x0b}})
+	for name, tt := range map[string]struct {
+		span trace.SpanContext
+		want string
+	}{
+		"traced":   {sc, "0a000000000000000000000000000000"},
+		"no trace": {trace.SpanContext{}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pool, in := setup(t)
+			hook := insertHook(context.Background(), t, pool, true)
+			if _, err := in.Record(trace.ContextWithSpanContext(context.Background(), tt.span), hook, []ingest.Event{event("1")}); err != nil {
+				t.Fatal(err)
+			}
+			var got, viewed *string
+			err := pool.QueryRow(context.Background(),
+				`SELECT r.trace_id, h.trace_id FROM runs r JOIN stats_run_history h ON h.run_id = r.id`).Scan(&got, &viewed)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for column, v := range map[string]*string{"runs": got, "stats_run_history": viewed} {
+				if (v == nil) != (tt.want == "") || (v != nil && *v != tt.want) {
+					t.Errorf("trace_id of %s = %v, want %q", column, v, tt.want)
+				}
+			}
+		})
 	}
 }

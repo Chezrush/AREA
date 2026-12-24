@@ -114,13 +114,14 @@ func (s *Store) ConfirmEmail(ctx context.Context, tokenHash []byte, now time.Tim
 	return nil
 }
 
-// CreateSession stores a session.
+// CreateSession stores a session and the last login of its user.
 func (s *Store) CreateSession(ctx context.Context, session app.NewSession) error {
 	err := s.queries.CreateSession(ctx, db.CreateSessionParams{
 		ID:        id(session.ID),
 		UserID:    id(session.UserID),
 		TokenHash: session.TokenHash,
 		ExpiresAt: timestamp(session.ExpiresAt),
+		Now:       timestamp(session.CreatedAt),
 	})
 	if err != nil {
 		return fmt.Errorf("create session: %w", err)

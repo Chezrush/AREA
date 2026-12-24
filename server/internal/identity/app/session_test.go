@@ -86,6 +86,40 @@ func TestLoginOpensASessionThatLogoutCloses(t *testing.T) {
 	}
 }
 
+func TestEveryLoginIsRecorded(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.confirmed(t)
+	lastLogin := func() *time.Time {
+		t.Helper()
+		var at *time.Time
+		if err := f.pool.QueryRow(ctx, `SELECT last_login_at FROM users`).Scan(&at); err != nil {
+			t.Fatal(err)
+		}
+		return at
+	}
+	if at := lastLogin(); at != nil {
+		t.Fatalf("an account that never logged in: %v", at)
+	}
+
+	for range 2 {
+		f.clock.Advance(time.Hour)
+		f.login(t)
+		if at := lastLogin(); at == nil || !at.Equal(f.clock.Now()) {
+			t.Fatalf("last login = %v, want %v", at, f.clock.Now())
+		}
+	}
+
+	recorded := f.clock.Now()
+	f.clock.Advance(time.Hour)
+	if _, err := f.accounts.Login(ctx, email, "wrong password!"); codeOf(err) != apperr.AuthInvalidCredentials {
+		t.Fatalf("wrong password: %v", err)
+	}
+	if at := lastLogin(); at == nil || !at.Equal(recorded) {
+		t.Fatalf("a refused login moved the last login to %v", at)
+	}
+}
+
 func TestSessionExpires(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)

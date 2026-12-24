@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/Chezrush/AREA/server/internal/engine/condition"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
@@ -294,6 +296,35 @@ func TestEndedRunsAreCountedOnce(t *testing.T) {
 		if runs, seconds := e.counted(ctx, t, status); runs != 1 || seconds != 90 {
 			t.Fatalf("%s: %d runs, %v s, want one run of 90 s", status, runs, seconds)
 		}
+	}
+}
+
+func TestAFinishedRunIsLoggedOnce(t *testing.T) {
+	sc := trace.NewSpanContext(trace.SpanContextConfig{TraceID: trace.TraceID{0x0a}, SpanID: trace.SpanID{0x0b}})
+	for status, text := range map[string]string{"succeeded": "{{ trigger.title }}", "failed": "{{ trigger.nope }}"} {
+		t.Run(status, func(t *testing.T) {
+			e := newEnv(t)
+			ctx := trace.ContextWithSpanContext(context.Background(), sc)
+			runID := e.start(ctx, t, map[string]any{"title": "Bug"}, reaction("a", "send_message", map[string]any{"text": text}))
+			if _, err := e.pool.Exec(ctx, `UPDATE runs SET created_at = $1`, now.Add(-90*time.Second)); err != nil {
+				t.Fatal(err)
+			}
+			e.drain(ctx, t)
+			// Delivered again after the end: nothing more to say.
+			if err := e.work(ctx, runID.String(), "a", 1); err != nil {
+				t.Fatal(err)
+			}
+
+			logs := e.logs.String()
+			if n := strings.Count(logs, `msg="run finished"`); n != 1 {
+				t.Fatalf("%d lines, want 1:\n%s", n, logs)
+			}
+			want := `msg="run finished" run_id=` + runID.String() + ` status=` + status +
+				` duration=1m30s trace_id=0a000000000000000000000000000000`
+			if !strings.Contains(logs, want) {
+				t.Errorf("logs miss %q:\n%s", want, logs)
+			}
+		})
 	}
 }
 

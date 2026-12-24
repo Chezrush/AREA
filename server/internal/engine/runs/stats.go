@@ -69,8 +69,10 @@ type Stats struct {
 	To          string
 	Counts      Counts
 	FailureRate *float64 // failed over finished runs; nil when none finished
-	Days        []Day    // every day of the period, oldest first
-	Failing     []Failures
+	// LongestSeconds is the longest time from creation to final status; nil when none finished.
+	LongestSeconds *float64
+	Days           []Day // every day of the period, oldest first
+	Failing        []Failures
 }
 
 // Stats counts the user's runs over a period. A run counts on the day it was
@@ -109,6 +111,10 @@ func (s *Store) Stats(ctx context.Context, userID uuid.UUID, f StatsFilter) (Sta
 		if r, ok := byDay[day.Date]; ok {
 			day.Counts = Counts{Total: r.Total, Succeeded: r.Succeeded, Failed: r.Failed, Rejected: r.Rejected, Expired: r.Expired}
 			day.P50Seconds, day.P95Seconds = seconds(r.P50Seconds), seconds(r.P95Seconds)
+			if longest := seconds(r.LongestSeconds); longest != nil &&
+				(stats.LongestSeconds == nil || *longest > *stats.LongestSeconds) {
+				stats.LongestSeconds = longest
+			}
 		}
 		stats.Counts.Total += day.Counts.Total
 		stats.Counts.Succeeded += day.Counts.Succeeded
@@ -157,7 +163,7 @@ func (s *Store) period(f StatsFilter) (from, to time.Time, err error) {
 	return from, to, nil
 }
 
-// seconds reads a percentile of the query, -1 when there is none.
+// seconds reads a duration of the query, -1 when there is none.
 func seconds(v float64) *float64 {
 	if v < 0 {
 		return nil

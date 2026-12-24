@@ -223,3 +223,35 @@ func TestGrafanaReadsTheViewsAndNoTable(t *testing.T) {
 		}
 	}
 }
+
+func TestGrafanaKeepsTheHistoryViewWithAndWithoutTheTrace(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.NewPool(t)
+	if _, err := pool.Exec(ctx, `CREATE ROLE grafana NOLOGIN`); err != nil && pgCode(err) != "42710" && pgCode(err) != "23505" {
+		t.Fatalf("role: %v", err)
+	}
+	p := newProvider(t, pool)
+	check := func(step string, wantColumn bool) {
+		t.Helper()
+		var granted, column bool
+		err := pool.QueryRow(ctx, `
+SELECT has_table_privilege('grafana', 'stats_run_history', 'SELECT'),
+       EXISTS (SELECT FROM information_schema.columns
+               WHERE table_schema = current_schema() AND table_name = 'stats_run_history' AND column_name = 'trace_id')`,
+		).Scan(&granted, &column)
+		if err != nil {
+			t.Fatalf("%s: %v", step, err)
+		}
+		if !granted || column != wantColumn {
+			t.Errorf("%s: granted %v, trace_id %v, want true, %v", step, granted, column, wantColumn)
+		}
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	check("up", true)
+	if _, err := p.DownTo(ctx, 20261222100000); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+	check("down", false)
+}

@@ -67,8 +67,9 @@ func statsBody(res *enginev1.GetRunStatsResponse) (RunStats, error) {
 		From: from, To: to,
 		Total: int(c.GetTotal()), Succeeded: int(c.GetSucceeded()), Failed: int(c.GetFailed()),
 		Rejected: int(c.GetRejected()), Expired: int(c.GetExpired()),
-		FailureRate: optionalNumber(res.FailureRate),
-		Days:        []RunStatsDay{}, FailingWorkflows: []FailingWorkflow{},
+		FailureRate:    optionalNumber(res.FailureRate),
+		LongestSeconds: optionalNumber(res.LongestSeconds),
+		Days:           []RunStatsDay{}, FailingWorkflows: []FailingWorkflow{},
 	}
 	for _, d := range res.GetDays() {
 		date, err := day(d.GetDate())

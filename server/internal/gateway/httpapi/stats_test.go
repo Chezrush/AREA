@@ -34,6 +34,9 @@ func TestGetRunStatsNamesTheWorkflowsThatFail(t *testing.T) {
 	if diff := cmp.Diff(proto.Message(want), runs.request, protocmp.Transform()); diff != "" {
 		t.Error(diff)
 	}
+	if body.LongestSeconds == nil || *body.LongestSeconds != 1.5 {
+		t.Errorf("longest duration = %s", res.body)
+	}
 	if runs.user == "" {
 		t.Error("engine was asked without the user")
 	}

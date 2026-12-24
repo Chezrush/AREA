@@ -252,7 +252,7 @@ func statsWithEveryField() *enginev1.GetRunStatsResponse {
 	rate, seconds := 0.5, 1.5
 	counts := &enginev1.RunCounts{Total: 3, Succeeded: 1, Failed: 1}
 	return &enginev1.GetRunStatsResponse{
-		From: "2026-12-23", To: "2026-12-23", Counts: counts, FailureRate: &rate,
+		From: "2026-12-23", To: "2026-12-23", Counts: counts, FailureRate: &rate, LongestSeconds: &seconds,
 		Days:             []*enginev1.DayStats{{Date: "2026-12-23", Counts: counts, P50Seconds: &seconds, P95Seconds: &seconds}},
 		FailingWorkflows: []*enginev1.WorkflowFailures{{WorkflowId: workflowID, Failed: 1, Finished: 2}},
 	}

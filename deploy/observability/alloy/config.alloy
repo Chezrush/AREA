@@ -1,0 +1,159 @@
+// Grafana Alloy of the `observability` profile: receives OTLP from the services, collects the logs of
+// the project containers and probes each service.
+
+// --- OTLP: traces to Tempo, metrics to Prometheus ----------------------------------------------
+
+otelcol.receiver.otlp "services" {
+  http {
+    endpoint = "0.0.0.0:4318"
+  }
+
+  output {
+    metrics = [otelcol.exporter.otlphttp.prometheus.input]
+    traces  = [otelcol.exporter.otlphttp.tempo.input]
+    // Accepted then dropped: the same lines are read from the containers below. Without a consumer
+    // the receiver has no logs route, and every service would print an export error.
+    logs = [otelcol.processor.batch.drop_logs.input]
+  }
+}
+
+// No output: what enters is discarded.
+otelcol.processor.batch "drop_logs" {
+  output {}
+}
+
+otelcol.exporter.otlphttp "prometheus" {
+  client {
+    endpoint = "http://prometheus:9090/api/v1/otlp"
+  }
+}
+
+otelcol.exporter.otlphttp "tempo" {
+  client {
+    endpoint = "http://tempo:4318"
+  }
+}
+
+// --- Container logs to Loki ---------------------------------------------------------------------
+
+discovery.docker "project" {
+  host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=" + sys.env("COMPOSE_PROJECT")]
+  }
+}
+
+discovery.relabel "logs" {
+  targets = discovery.docker.project.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service_name"
+  }
+
+  // Third party containers that may print an email address or a link with a token.
+  rule {
+    source_labels = ["service_name"]
+    regex         = "postgres|glitchtip|glitchtip-db"
+    action        = "drop"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.logs.output
+  forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+// --- Probes: gRPC health of each service, HTTP /health of the gateway ---------------------------
+
+prometheus.exporter.blackbox "services" {
+  // The gateway answers 503 when another service is down: it is still up itself.
+  config = `
+modules:
+  grpc:
+    prober: grpc
+    timeout: 5s
+    grpc:
+      preferred_ip_protocol: ip4
+  http:
+    prober: http
+    timeout: 5s
+    http:
+      preferred_ip_protocol: ip4
+      valid_status_codes: [200, 503]
+`
+
+  target {
+    name    = "gateway"
+    address = "http://gateway:8080/health"
+    module  = "http"
+  }
+
+  target {
+    name    = "identity"
+    address = "identity:50051"
+    module  = "grpc"
+  }
+
+  target {
+    name    = "connector"
+    address = "connector:50051"
+    module  = "grpc"
+  }
+
+  target {
+    name    = "workflow"
+    address = "workflow:50051"
+    module  = "grpc"
+  }
+
+  target {
+    name    = "engine-api"
+    address = "engine-api:50051"
+    module  = "grpc"
+  }
+
+  target {
+    name    = "engine-scheduler"
+    address = "engine-scheduler:50051"
+    module  = "grpc"
+  }
+
+  target {
+    name    = "engine-worker"
+    address = "engine-worker:50051"
+    module  = "grpc"
+  }
+}
+
+// The job of a probe is "integrations/blackbox/<name>": keep the name in a label of its own.
+discovery.relabel "probes" {
+  targets = prometheus.exporter.blackbox.services.targets
+
+  rule {
+    source_labels = ["job"]
+    regex         = "integrations/blackbox/(.*)"
+    target_label  = "service_name"
+  }
+}
+
+prometheus.scrape "services" {
+  targets         = discovery.relabel.probes.output
+  forward_to      = [prometheus.remote_write.default.receiver]
+  scrape_interval = "15s"
+}
+
+prometheus.remote_write "default" {
+  endpoint {
+    url = "http://prometheus:9090/api/v1/write"
+  }
+}

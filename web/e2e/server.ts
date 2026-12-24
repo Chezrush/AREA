@@ -28,7 +28,25 @@ const run = {
 };
 const connection = { id: 'c1', serviceId: 'lamp', status: 'needs_reauth', accountLabel: 'ada' };
 
+const counts = { total: 3, succeeded: 1, failed: 2, rejected: 0, expired: 0 };
+const stats = {
+  from: '2026-12-13',
+  to: '2026-12-14',
+  ...counts,
+  failureRate: 0.6667,
+  longestSeconds: 80,
+  days: [
+    { date: '2026-12-13', total: 0, succeeded: 0, failed: 0, rejected: 0, expired: 0 },
+    { date: '2026-12-14', ...counts },
+  ],
+  failingWorkflows: [
+    { workflowId: 'w1', name: 'Rainy days', failed: 1, finished: 2 },
+    { workflowId: 'w9', failed: 1, finished: 1 },
+  ],
+};
+
 const answers: Record<string, object> = {
+  '/v1/stats': stats,
   '/v1/auth/me': ada,
   '/v1/connections': { items: [connection] },
   '/v1/workflows': { items: [rainy, { ...rainy, id: 'w2', name: 'Old one', enabled: false }] },

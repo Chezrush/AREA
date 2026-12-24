@@ -20,6 +20,7 @@ const pages: PageToCheck[] = [
     fr: 'Confirmez votre compte',
     isPublic: true,
   },
+  { path: '/activity', en: 'Activity', fr: 'Activité', open: showActivity },
   { path: '/services', en: 'Services', fr: 'Services', open: showConnection },
   { path: '/workflows', en: 'My workflows', fr: 'Mes workflows', open: showWorkflows },
   { path: '/workflows/new', en: 'New workflow', fr: 'Nouveau workflow', open: fillBuilder },
@@ -33,6 +34,10 @@ const pages: PageToCheck[] = [
 
 async function showConnection(page: Page) {
   await expect(page.getByRole('button', { name: 'Reconnect Lamp' })).toBeVisible();
+}
+
+async function showActivity(page: Page) {
+  await expect(page.getByRole('link', { name: 'Rainy days' })).toBeVisible();
 }
 
 async function showWorkflows(page: Page) {
