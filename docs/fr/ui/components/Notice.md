@@ -14,8 +14,10 @@ Un message sur l’état d’une page ou du produit.
 
 - `title, body` : Message.
 - `kind` : `info` (défaut), `warning`, `danger` (`role="alert"`), `maintenance`.
-- `action` : Un contrôle sous le texte.
+- `action` : Un contrôle en fin de ligne, sous le texte en dessous de 640 px.
+- `icon` : Remplace l’icône du type, comme `WifiOff` pour une connexion perdue.
 - `onDismiss, dismissLabel` : Le rend fermable.
+- `kind="plain"` : Un message sans pictogramme.
 
 ## Notes
 

@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Trash2 } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Dialog } from './Dialog';
 
@@ -12,6 +13,12 @@ describe('Dialog', () => {
     expect(screen.getByRole('dialog', { name: 'Delete?' })).toBeDefined();
     await userEvent.keyboard('{Escape}');
     expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
+  it('draws its icon in a drop, hidden from assistive technologies', () => {
+    render(<Dialog isOpen onOpenChange={() => {}} title="Delete?" actions={null} icon={Trash2} />);
+    const drawing = screen.getByRole('dialog').querySelector('svg');
+    expect(drawing?.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
   it('is an alert dialog for a danger', () => {

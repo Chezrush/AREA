@@ -15,7 +15,8 @@ Des vues d’un même sujet, une à la fois.
 - `label` : Nomme la rangée d’onglets.
 - `items` : `{ id, label, count?, content }` ou `{ …, href }`.
 - `selected, defaultSelected, onChange` : Onglet courant.
+- `variant` : `line` (par défaut) ou `pills`.
 
 ## Notes
 
-La rangée défile sur petit écran.
+Des pastilles, avec le nombre écrit à côté du libellé. La rangée défile sous 640 px.

@@ -13,8 +13,12 @@ Ce qui s’est passé pendant une exécution, étape par étape.
 ## Props
 
 - `label` : Nomme la liste.
-- `steps` : `{ id, title, state, stateLabel, time?, detail? }`.
+- `steps` : `{ id, title, state, stateLabel, mark?, subtitle?, time?, attempts?, panels?, detail?, note? }`.
+  - `mark` : ServiceDrop de taille `md`.
+  - `panels` : `{ title, rows }`, par exemple ce que l’étape a reçu et produit.
+  - `note` : Une ligne sous la carte, par exemple la branche non empruntée.
+- L’état d’exécution `skipped` a sa propre icône en pointillés.
 
 ## Notes
 
-Ne jamais mettre de jeton ni de secret dans `detail`.
+Chaque étape est une carte. Le col sous elle devient pistache quand l’étape a réussi. Ne jamais mettre de jeton ni de secret dans `detail` ni `panels`.

@@ -1,6 +1,6 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, type LucideIcon } from 'lucide-react';
 import { Select as AriaSelect, Button, SelectValue } from 'react-aria-components';
-import { FieldLabel, FieldNotes, type FieldTextProps, fieldRoot } from './field';
+import { FieldLabel, FieldNotes, type FieldTextProps, fieldButton, fieldRoot } from './field';
 import { Icon } from './Icon';
 import { type Option, OptionsPopover } from './options';
 
@@ -9,6 +9,8 @@ export interface SelectProps extends FieldTextProps {
   options: readonly Option[];
   /** Shown while nothing is chosen. */
   placeholder: string;
+  /** Decorative icon before the value. */
+  icon?: LucideIcon;
   /** Id of the chosen option, when the parent holds it. */
   value?: string | null;
   defaultValue?: string;
@@ -16,6 +18,10 @@ export interface SelectProps extends FieldTextProps {
   name?: string;
   isRequired?: boolean;
   isDisabled?: boolean;
+  /** Set to false where something else shows what it is, such as a column of a table. */
+  isLabelVisible?: boolean;
+  /** The label beside the field, as the choice of language above a page. */
+  isLabelInline?: boolean;
 }
 
 /** A single choice in a list that opens. */
@@ -25,12 +31,15 @@ export function Select({
   error,
   options,
   placeholder,
+  icon,
   value,
   defaultValue,
   onChange,
   name,
   isRequired = false,
   isDisabled = false,
+  isLabelVisible = true,
+  isLabelInline = false,
 }: SelectProps) {
   return (
     <AriaSelect
@@ -43,19 +52,15 @@ export function Select({
       isDisabled={isDisabled}
       validationBehavior="aria"
       isInvalid={error !== undefined}
-      className={fieldRoot}
+      className={
+        isLabelInline ? 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-[7px]' : fieldRoot
+      }
     >
-      <FieldLabel label={label} />
-      <Button
-        className={[
-          'flex min-h-7 cursor-pointer items-center justify-between gap-2 rounded-field',
-          'bg-surface px-4 text-left text-ink type-body',
-          'disabled:cursor-not-allowed disabled:border-line disabled:bg-s2 disabled:text-ink-2',
-          error === undefined ? 'border border-edge hover:border-ink' : 'border-2 border-danger',
-        ].join(' ')}
-      >
-        <SelectValue className="truncate placeholder-shown:text-ink-2" />
-        <Icon icon={ChevronDown} />
+      <FieldLabel label={label} isHidden={!isLabelVisible} />
+      <Button className={fieldButton(error !== undefined)}>
+        {icon && <Icon icon={icon} />}
+        <SelectValue className="min-w-0 flex-1 truncate placeholder-shown:text-ink-2" />
+        <Icon icon={ChevronDown} size="sm" />
       </Button>
       <FieldNotes hint={hint} error={error} />
       <OptionsPopover options={options} />

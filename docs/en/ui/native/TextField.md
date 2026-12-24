@@ -1,0 +1,21 @@
+# TextField (mobile)
+
+A labelled text input, of one line or several.
+
+## Usage
+
+```tsx
+<TextField label={t('login.email')} type="email" autoComplete="email" value={email} onChange={setEmail} />
+```
+
+## Props
+
+- `label`, `hint`, `error`.
+- `value`, `defaultValue`, `onChange`, `onBlur`.
+- `type`: `text`, `email`, `password`, `url`, `tel`, `number`.
+- `autoComplete`, `placeholder`, `isRequired` with `requiredLabel` (such as "required", written and read after the label), `isDisabled`, `isReadOnly`, `isMultiline`.
+- `icon`, `action`, `labelAction`.
+
+## On mobile
+
+No `name`. `autoComplete` takes React Native values (`current-password`, `new-password`...). The error, or else the hint, is the accessibility hint; the error is announced. Web counterpart: [`TextField`](../components/TextField.md).

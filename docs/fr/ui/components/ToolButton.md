@@ -15,6 +15,7 @@ Une commande discrète pour les barres d'outils et les lignes, souvent une icôn
 - `icon` : Une icône Lucide.
 - `label` ou `aria-label` : Un seul des deux : texte visible, ou nom de l'icône.
 - `onPress, isDisabled` : Action et état.
+- `href, isNewTab` : un lien au lieu d’un bouton, comme pour ouvrir la fiche d’une ligne. Avec `isNewTab`, le dire dans le nom.
 
 ## À faire
 

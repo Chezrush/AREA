@@ -13,6 +13,7 @@ Des informations sur un objet, chacune avec son nom.
 ## Props
 
 - `rows` : `{ label, value }` ; les libellés sont uniques.
+- `labelWidth` : `sm` (défaut), `md` ou `lg` ; sous 640 px tout s’empile.
 - `layout` : `columns` (défaut) ou `stacked`.
 
 ## Notes

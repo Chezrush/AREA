@@ -13,7 +13,7 @@ export interface SpinnerProps {
 export function Spinner({ label, size = 'md' }: SpinnerProps) {
   return (
     <ProgressBar aria-label={label} isIndeterminate className="inline-flex">
-      <span className="inline-flex animate-spin motion-reduce:animate-none">
+      <span className="inline-flex motion-safe:animate-spin motion-safe:[animation-duration:900ms]!">
         <Icon icon={LoaderCircle} size={size} />
       </span>
     </ProgressBar>

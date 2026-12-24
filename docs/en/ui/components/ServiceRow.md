@@ -11,8 +11,9 @@ One service, to choose or to manage.
 ## Props
 
 - `mark, name, detail`: Content.
-- `trailing`: Badge or button, outside the choice.
-- `onPress, isDisabled`: Makes the row a choice.
+- `trailing`: Badge or button; a button keeps its own press.
+- `onPress, isDisabled`: Makes the whole row a choice, with a chevron.
+- `href`: The row is a link. `isOutlined`: A rounded outline around the row.
 
 ## Notes
 

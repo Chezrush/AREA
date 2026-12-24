@@ -13,4 +13,16 @@ describe('SearchField', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(input.value).toBe('');
   });
+
+  it('can write its label above the box', () => {
+    render(<SearchField label="Search" clearLabel="Clear" isLabelVisible />);
+    expect(screen.getByRole('searchbox', { name: 'Search' })).toBeDefined();
+    expect(screen.getByText('Search').className).not.toContain('sr-only');
+  });
+
+  it('announces and writes its shortcut', () => {
+    render(<SearchField label="Search" clearLabel="Clear" shortcut="/" />);
+    expect(screen.getByRole('searchbox').getAttribute('aria-keyshortcuts')).toBe('/');
+    expect(screen.getByText('/')).toBeDefined();
+  });
 });

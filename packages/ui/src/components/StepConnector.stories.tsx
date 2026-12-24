@@ -7,11 +7,14 @@ export default meta;
 
 export const Kinds: StoryObj = {
   render: () => (
-    <div className="flex gap-7">
+    <div className="grid grid-cols-4 items-start gap-4">
       <StepConnector />
+      <StepConnector isFromTrigger onInsert={() => {}} insertLabel="Add a step" />
       <StepConnector onInsert={() => {}} insertLabel="Add a step" />
-      <StepConnector branch="otherwise" />
+      <StepConnector branch="Otherwise" />
+      <StepConnector isDone />
       <StepConnector isLive />
+      <StepConnector endLabel="End" />
     </div>
   ),
 };

@@ -13,9 +13,10 @@ Une question ou un court formulaire par-dessus la page.
 ## Props
 
 - `isOpen, onOpenChange` : Le parent sait s’il est ouvert.
-- `title, icon, children` : Contenu.
+- `title, icon, children` : Contenu. L’icône est dessinée dans une goutte, grenadine pour un danger.
 - `actions` : Les boutons.
-- `size` : `sm` (défaut) ou `md`.
+- `color` : Couleur de cette goutte quand celle par défaut ne convient pas, comme curaçao pour une invitation.
+- `size` : `sm` (défaut, 560 px), `md` (600 px), `lg` (640 px), `xl` (720 px) ou `xxl` (820 px).
 - `isDanger` : `alertdialog`, pas fermé par un clic à côté.
 
 ## Notes

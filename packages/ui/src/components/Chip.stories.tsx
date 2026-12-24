@@ -16,6 +16,15 @@ export const Variants: StoryObj = {
   ),
 };
 
+export const Toned: StoryObj = {
+  render: () => (
+    <div className="flex flex-wrap gap-3">
+      <Chip label="Beta" tone="curacao" icon={Hash} />
+      <Chip label="Staff" tone="grenadine" removeLabel="Remove Staff" onRemove={() => {}} />
+    </div>
+  ),
+};
+
 export const Removable: StoryObj = {
   render: () => (
     <Chip label="me@example.com" variant="soft" removeLabel="Remove" onRemove={() => {}} />

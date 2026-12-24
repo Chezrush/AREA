@@ -13,7 +13,8 @@ Views of one subject, one at a time.
 - `label`: Names the row of tabs.
 - `items`: `{ id, label, count?, content }` or `{ …, href }`.
 - `selected, defaultSelected, onChange`: Current tab.
+- `variant`: `line` (default) or `pills`.
 
 ## Notes
 
-The row scrolls on small screens.
+Pills, with the count written next to the label. The row scrolls under 640 px.

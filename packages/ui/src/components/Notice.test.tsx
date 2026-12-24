@@ -23,4 +23,9 @@ describe('Notice', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onDismiss).toHaveBeenCalledOnce();
   });
+
+  it('can have no glyph', () => {
+    const { container } = render(<Notice title="Note" kind="plain" />);
+    expect(container.querySelector('svg')).toBeNull();
+  });
 });

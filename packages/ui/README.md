@@ -1,8 +1,8 @@
 # AREA UI (`@area/ui`)
 
 The component library of the web clients: React 19, React Aria Components for behaviour, Tailwind
-CSS v4 for style, and the values of [`@area/ui-tokens`](../ui-tokens/). The Android client shares
-the tokens, not the components.
+CSS v4 for style, and the values of [`@area/ui-tokens`](../ui-tokens/). The mobile client has its own
+implementation under the same names, [`@area/ui-native`](../ui-native/).
 
 ## Commands
 
@@ -52,9 +52,9 @@ One page per component, with its props, in [`docs/en/ui/components/`](../../docs
 
 ## Known limits
 
-- Contrast is not corrected and not tested: the colours are those of the design handover, and the
-  focus ring in the light theme is under the WCAG AA ratio.
+- Contrast is not corrected and not tested: the colours are those of the design.
+- The components follow the boards of the "Sirop" design and its `area3.css`, which are not in the repository.
+  The builder has no drag and drop, and `OgCard` previews a share card without producing the image file.
 - `Toast` uses the `UNSTABLE_Toast` API of React Aria.
-- The animations of the handover are mostly not built.
 - Fonts: AREA Poster (a subset of Anybody) and Inter, both under the SIL Open Font License. A client
   that serves them serves their licences too (see `web/vite.config.ts`).

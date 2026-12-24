@@ -13,4 +13,14 @@ describe('StepConnector', () => {
     expect(onInsert).toHaveBeenCalledOnce();
     expect(screen.getByText('otherwise')).toBeDefined();
   });
+
+  it('says where the chain ends', () => {
+    render(<StepConnector endLabel="End" />);
+    expect(screen.getByText('End')).toBeDefined();
+  });
+
+  it('can be shorter', () => {
+    const { container } = render(<StepConnector isShort />);
+    expect(container.querySelector('.h-\\[28px\\]')).not.toBeNull();
+  });
 });

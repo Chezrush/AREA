@@ -15,7 +15,8 @@ Un allumage ou une extinction immédiats.
 - `label` : Dit ce qui est allumé.
 - `showLabel` : Écrit le libellé à côté.
 - `isSelected, defaultSelected, onChange, isDisabled` : Valeur et état.
+- `isLabelFirst` : Place le libellé avant l’interrupteur ; seul sur sa ligne, l’interrupteur va au bout.
 
 ## Notes
 
-Encre quand allumé, jamais l’accent : il est réservé à l’activité. Les états « en cours » et « erreur » de la Passation ne sont pas écrits.
+Allumé, le bouton est pistache avec une coche, sur une piste cassis. Il s’étire comme une goutte : c’est une transition de `left` et `right`, retirée quand les animations sont réduites. Les états « en cours » et « erreur » de la Passation ne sont pas écrits.

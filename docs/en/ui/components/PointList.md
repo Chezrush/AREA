@@ -1,0 +1,18 @@
+# PointList
+
+Short lines of facts, such as permissions.
+
+## Usage
+
+```tsx
+<PointList title="What AREA can do" points={[{ id: 'a', text: 'Read issues', marker: 'check' }]} />
+```
+
+## Props
+
+- `title`: Above the list, and its name.
+- `points`: `{ id, text, marker?, markerLabel? }`.
+
+## Notes
+
+A cross or a tick is not read: give `markerLabel` when a list mixes both.

@@ -14,6 +14,6 @@ describe('StatusBadge', () => {
 
   it('gives every run state its own icon', () => {
     const icons = Object.values(runStatus).map((status) => status.icon);
-    expect(new Set(icons).size).toBe(8);
+    expect(new Set(icons).size).toBe(9);
   });
 });

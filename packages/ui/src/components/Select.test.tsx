@@ -18,4 +18,11 @@ describe('Select', () => {
     await userEvent.click(screen.getByRole('option', { name: 'English' }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith('en');
   });
+
+  it('stays named when its label is not shown', () => {
+    render(
+      <Select label="Language" isLabelVisible={false} placeholder="Choose" options={options} />,
+    );
+    expect(screen.getByRole('button', { name: /Language/ })).toBeDefined();
+  });
 });

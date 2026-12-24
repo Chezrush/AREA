@@ -1,0 +1,30 @@
+{
+  "name": "@area/ui-email",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "export": "node scripts/export.ts",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "tsc --noEmit && biome check . && vitest run"
+  },
+  "dependencies": {
+    "@area/ui-tokens": "workspace:*",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-email": "6.11.21"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "26.6.12",
+    "@types/react": "~19.3.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

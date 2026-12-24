@@ -27,4 +27,16 @@ function Demo({ isMultiple }: { isMultiple: boolean }) {
 
 export const Choice: StoryObj = { render: () => <Demo isMultiple={false} /> };
 
+export const WithVisibleLabel: StoryObj = {
+  render: () => (
+    <SegmentedControl
+      label="State"
+      isLabelVisible
+      options={options}
+      selected={['all']}
+      onChange={() => {}}
+    />
+  ),
+};
+
 export const Filters: StoryObj = { render: () => <Demo isMultiple /> };

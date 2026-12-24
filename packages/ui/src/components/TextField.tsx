@@ -36,6 +36,8 @@ export type TextFieldProps = FieldTextProps &
     icon?: LucideIcon;
     /** A control after the text, such as a ToolButton. */
     action?: ReactNode;
+    /** A control at the end of the label line, such as a ToolButton that inserts a value. */
+    labelAction?: ReactNode;
     /** Several lines of text. */
     isMultiline?: boolean;
   };
@@ -48,6 +50,7 @@ export function TextField({
   placeholder,
   icon,
   action,
+  labelAction,
   isMultiline = false,
   ...props
 }: TextFieldProps) {
@@ -60,13 +63,20 @@ export function TextField({
       isInvalid={error !== undefined}
       className={fieldRoot}
     >
-      <FieldLabel label={label} />
-      <div className={isMultiline ? `${fieldBox} items-start py-3` : fieldBox}>
+      {labelAction === undefined ? (
+        <FieldLabel label={label} />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <FieldLabel label={label} />
+          {labelAction}
+        </div>
+      )}
+      <div className={isMultiline ? `${fieldBox} min-h-[112px] items-start py-[10px]` : fieldBox}>
         {icon && <Icon icon={icon} />}
         <Control
           {...(placeholder !== undefined && { placeholder })}
           {...(isMultiline && { rows: 4 })}
-          className={fieldInput}
+          className={isMultiline ? `${fieldInput} py-[3px]` : fieldInput}
         />
         {action}
       </div>

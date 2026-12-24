@@ -13,10 +13,11 @@ A labelled text input, of one line or several.
 - `label, hint, error`: Visible label, help under the control, and error message. The field is invalid while `error` is set.
 - `value, defaultValue, onChange`: Controlled or uncontrolled value.
 - `placeholder, icon, action`: Example text, decorative icon before, control after.
+- `labelAction`: A control at the end of the label line, such as a ToolButton that inserts a value.
 - `isMultiline`: Renders a text area.
 - `type, name, autoComplete, isReadOnly, onBlur`: As on an input.
 - `isDisabled, isRequired`: States.
 
 ## Notes
 
-Write the error as what to do, such as "Add an @ and a domain". A placeholder never replaces the label.
+Write the error as what to do, such as "Add an @ and a domain". A placeholder never replaces the label. A field in error shakes once, unless motion is reduced.

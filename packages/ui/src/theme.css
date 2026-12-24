@@ -8,7 +8,7 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
 @import "@area/ui-tokens/tokens.css";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/inter/opsz.css";
 
 @plugin "tailwindcss-react-aria-components";
 
@@ -137,6 +137,136 @@
   --default-transition-timing-function: var(--area-ease-standard);
 }
 
+/*
+ * The movements of the design. They only move transforms and opacity, and are always used with
+ * "motion-safe:": an element already has its final state in its own style.
+ */
+@theme {
+  /* A running step wobbles like jelly. */
+  --animate-gelee: gelee 1.5s var(--area-ease-standard) infinite;
+  /* A drip of a block stretches now and then. */
+  --animate-goutter: goutter 3.4s var(--area-ease-standard) infinite;
+  /* Content rises into place. */
+  --animate-monte: monte var(--area-m-4) var(--area-m-sortie) backwards;
+  /* A dialog or a menu opens. */
+  --animate-eclot: eclot var(--area-m-3) var(--area-m-ressort) backwards;
+  /* A bottom sheet slides up. */
+  --animate-feuille: feuille var(--area-m-3) var(--area-m-ressort) backwards;
+  /* A veil fades in. */
+  --animate-voile: voile var(--area-m-2) var(--area-m-sortie) backwards;
+  /* A gauge fills from the left. */
+  --animate-barre: barre var(--area-m-4) var(--area-m-sortie) backwards;
+  /* The tick of a success lands. */
+  --animate-coche: coche var(--area-m-3) var(--area-m-ressort-vif) backwards;
+  /* The light that crosses a skeleton. */
+  --animate-shimmer: shimmer 1.6s var(--area-ease-standard) infinite;
+  /* A field in error shakes once. */
+  --animate-secoue: secoue 520ms var(--area-ease-standard) backwards;
+
+  /* The neck between two steps stretches into place, and a dot travels down it while it runs. */
+  --animate-etire: etire var(--area-dur-ressort) var(--area-ressort) backwards;
+  --animate-relay: relay var(--area-dur-ressort) var(--area-ease-standard) infinite;
+
+  @keyframes etire {
+    from {
+      transform: scaleX(0.2);
+    }
+  }
+  @keyframes relay {
+    0% {
+      transform: translateY(-4px) scale(0.6);
+      opacity: 0;
+    }
+    20%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(48px);
+      opacity: 0;
+    }
+  }
+  @keyframes gelee {
+    0%,
+    70%,
+    100% {
+      transform: none;
+    }
+    18% {
+      transform: scale(1.1, 0.9);
+    }
+    36% {
+      transform: scale(0.94, 1.07);
+    }
+    54% {
+      transform: scale(1.03, 0.97);
+    }
+  }
+  @keyframes goutter {
+    0%,
+    60%,
+    100% {
+      transform: none;
+    }
+    80% {
+      transform: scaleY(1.28);
+    }
+  }
+  @keyframes monte {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+  }
+  @keyframes eclot {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.94);
+    }
+  }
+  @keyframes feuille {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes voile {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes barre {
+    from {
+      transform: scaleX(0);
+    }
+  }
+  @keyframes coche {
+    from {
+      opacity: 0;
+      transform: scale(0.4) rotate(-12deg);
+    }
+  }
+  @keyframes shimmer {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes secoue {
+    0%,
+    100% {
+      transform: none;
+    }
+    20% {
+      transform: translateX(-9px) scaleX(0.985);
+    }
+    45% {
+      transform: translateX(7px);
+    }
+    70% {
+      transform: translateX(-4px);
+    }
+  }
+}
+
 @utility type-body {
   font: var(--area-type-body);
   font-family: var(--font-web);
@@ -218,11 +348,13 @@
     color: var(--area-ink);
     font: var(--area-type-body);
     font-family: var(--font-web);
+    letter-spacing: -0.008em;
+    -webkit-font-smoothing: antialiased;
   }
 
-  /* The focus ring of the handover. */
+  /* The focus ring of the design: ink, detached. On a syrup, use "outline-(--tone-ink)". */
   :focus-visible {
-    outline: 3px solid var(--area-accent);
+    outline: 3px solid var(--area-ink);
     outline-offset: 3px;
   }
 }

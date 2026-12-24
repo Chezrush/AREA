@@ -11,7 +11,7 @@ A Lucide icon that takes the colour of the text around it.
 ## Props
 
 - `icon`: A Lucide icon.
-- `size`: `md` (default, 24 px) or `sm` (16 px).
+- `size`: `md` (default, 20 px) or `sm` (16 px).
 - `label`: Names the icon; without it, it is decorative.
 
 ## Do

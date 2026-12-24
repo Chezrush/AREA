@@ -3,11 +3,11 @@ import { tv } from 'tailwind-variants';
 import { Icon } from './Icon';
 
 const message = tv({
-  base: 'flex items-start gap-2 rounded-field px-4 py-3 type-label',
+  base: 'flex items-start gap-[14px] rounded-card px-[20px] py-[18px] text-ink type-body [corner-shape:superellipse(1.4)]',
   variants: {
     kind: {
-      error: 'bg-danger-soft text-danger',
-      success: 'bg-success-soft text-success',
+      error: 'bg-danger-soft',
+      success: 'bg-success-soft',
     },
   },
 });
@@ -22,7 +22,11 @@ export interface FormMessageProps {
 export function FormMessage({ children, kind = 'error' }: FormMessageProps) {
   return (
     <p role={kind === 'error' ? 'alert' : 'status'} className={message({ kind })}>
-      <Icon icon={kind === 'error' ? CircleAlert : CircleCheck} size="sm" />
+      <span
+        className={kind === 'error' ? 'flex pt-[2px] text-danger' : 'flex pt-[2px] text-success'}
+      >
+        <Icon icon={kind === 'error' ? CircleAlert : CircleCheck} />
+      </span>
       <span>{children}</span>
     </p>
   );

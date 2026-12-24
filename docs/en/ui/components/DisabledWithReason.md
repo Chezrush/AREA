@@ -14,6 +14,7 @@ A disabled control with the reason written next to it.
 
 - `reason`: Why, and what would make it usable.
 - `children`: Function that renders the control with the id of the reason.
+- `isFullWidth`: the control takes the whole width.
 
 ## Notes
 
