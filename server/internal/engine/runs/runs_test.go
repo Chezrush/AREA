@@ -12,6 +12,7 @@ import (
 
 	"github.com/Chezrush/AREA/server/internal/engine/runs"
 	"github.com/Chezrush/AREA/server/internal/engine/store/storetest"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
 )
 
 var base = time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
@@ -68,7 +69,7 @@ func TestListPaginatesNewestFirst(t *testing.T) {
 	}
 	f.addRun(ctx, t, uuid.NewV7(), workflow, base)
 
-	store := runs.New(f.pool)
+	store := runs.New(f.pool, clock.System{})
 	var seen []runs.Run
 	cursor := ""
 	for _, want := range []int{10, 10, 5} {
@@ -111,14 +112,14 @@ func TestListFiltersByWorkflow(t *testing.T) {
 	want := f.addRun(ctx, t, user, mine, base)
 	f.addRun(ctx, t, user, uuid.NewV7(), base)
 
-	page, next, err := runs.New(f.pool).List(ctx, user, runs.Filter{WorkflowID: mine, Limit: 10})
+	page, next, err := runs.New(f.pool, clock.System{}).List(ctx, user, runs.Filter{WorkflowID: mine, Limit: 10})
 	if err != nil || len(page) != 1 || page[0].ID != want || next != "" {
 		t.Fatalf("List() = %+v, %q, %v", page, next, err)
 	}
 }
 
 func TestListRefusesForeignCursors(t *testing.T) {
-	store := runs.New(newFixture(t).pool)
+	store := runs.New(newFixture(t).pool, clock.System{})
 	for _, c := range []string{"not base64!", "bm90IGpzb24", "e30"} {
 		if _, _, err := store.List(context.Background(), uuid.NewV7(), runs.Filter{Limit: 10, Cursor: c}); !errors.Is(err, runs.ErrInvalidCursor) {
 			t.Errorf("cursor %q: %v, want ErrInvalidCursor", c, err)
@@ -139,7 +140,7 @@ VALUES (gen_random_uuid(), $1, 'trigger', 'succeeded', 1, '{}', '{"title": "Bug"
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := runs.New(f.pool)
+	store := runs.New(f.pool, clock.System{})
 
 	r, err := store.Get(ctx, user, id)
 	if err != nil {

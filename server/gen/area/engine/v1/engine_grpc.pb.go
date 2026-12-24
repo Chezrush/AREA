@@ -23,6 +23,7 @@ const (
 	EngineService_RecordEvents_FullMethodName = "/area.engine.v1.EngineService/RecordEvents"
 	EngineService_ListRuns_FullMethodName     = "/area.engine.v1.EngineService/ListRuns"
 	EngineService_GetRun_FullMethodName       = "/area.engine.v1.EngineService/GetRun"
+	EngineService_GetRunStats_FullMethodName  = "/area.engine.v1.EngineService/GetRunStats"
 )
 
 // EngineServiceClient is the client API for EngineService service.
@@ -33,8 +34,8 @@ const (
 // runs and their steps.
 //
 // Callers: workflow (SetHook), connector (RecordEvents, webhooks after the
-// MVP), gateway (ListRuns, GetRun). ListRuns and GetRun read the user from the
-// signed internal token issued by gateway, never from the request.
+// MVP), gateway (ListRuns, GetRun, GetRunStats). Those three read the user from
+// the signed internal token issued by gateway, never from the request.
 //
 // Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
 // the stable code of the HTTP API and whose domain is "area.engine".
@@ -66,6 +67,17 @@ type EngineServiceClient interface {
 	// GetRun returns one run of the caller with its steps. Another user's run
 	// is NOT_FOUND, never PERMISSION_DENIED.
 	GetRun(ctx context.Context, in *GetRunRequest, opts ...grpc.CallOption) (*GetRunResponse, error)
+	// GetRunStats counts the caller's runs over a period of UTC days, from the
+	// same rows as the history. A run counts on the day it was created.
+	//
+	// A workflow of another user counts nothing, it is not NOT_FOUND: the caller
+	// checks it first if it has to answer 404.
+	//
+	// Errors: INVALID_ARGUMENT (request.validation_failed with a BadRequest
+	// detail: unreadable day, "from" after "to", or more than 90 days;
+	// request.invalid: workflow_id is not a UUID), UNAUTHENTICATED (no user),
+	// UNAVAILABLE (database down).
+	GetRunStats(ctx context.Context, in *GetRunStatsRequest, opts ...grpc.CallOption) (*GetRunStatsResponse, error)
 }
 
 type engineServiceClient struct {
@@ -116,6 +128,16 @@ func (c *engineServiceClient) GetRun(ctx context.Context, in *GetRunRequest, opt
 	return out, nil
 }
 
+func (c *engineServiceClient) GetRunStats(ctx context.Context, in *GetRunStatsRequest, opts ...grpc.CallOption) (*GetRunStatsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetRunStatsResponse)
+	err := c.cc.Invoke(ctx, EngineService_GetRunStats_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // EngineServiceServer is the server API for EngineService service.
 // All implementations must embed UnimplementedEngineServiceServer
 // for forward compatibility.
@@ -124,8 +146,8 @@ func (c *engineServiceClient) GetRun(ctx context.Context, in *GetRunRequest, opt
 // runs and their steps.
 //
 // Callers: workflow (SetHook), connector (RecordEvents, webhooks after the
-// MVP), gateway (ListRuns, GetRun). ListRuns and GetRun read the user from the
-// signed internal token issued by gateway, never from the request.
+// MVP), gateway (ListRuns, GetRun, GetRunStats). Those three read the user from
+// the signed internal token issued by gateway, never from the request.
 //
 // Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
 // the stable code of the HTTP API and whose domain is "area.engine".
@@ -157,6 +179,17 @@ type EngineServiceServer interface {
 	// GetRun returns one run of the caller with its steps. Another user's run
 	// is NOT_FOUND, never PERMISSION_DENIED.
 	GetRun(context.Context, *GetRunRequest) (*GetRunResponse, error)
+	// GetRunStats counts the caller's runs over a period of UTC days, from the
+	// same rows as the history. A run counts on the day it was created.
+	//
+	// A workflow of another user counts nothing, it is not NOT_FOUND: the caller
+	// checks it first if it has to answer 404.
+	//
+	// Errors: INVALID_ARGUMENT (request.validation_failed with a BadRequest
+	// detail: unreadable day, "from" after "to", or more than 90 days;
+	// request.invalid: workflow_id is not a UUID), UNAUTHENTICATED (no user),
+	// UNAVAILABLE (database down).
+	GetRunStats(context.Context, *GetRunStatsRequest) (*GetRunStatsResponse, error)
 	mustEmbedUnimplementedEngineServiceServer()
 }
 
@@ -178,6 +211,9 @@ func (UnimplementedEngineServiceServer) ListRuns(context.Context, *ListRunsReque
 }
 func (UnimplementedEngineServiceServer) GetRun(context.Context, *GetRunRequest) (*GetRunResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetRun not implemented")
+}
+func (UnimplementedEngineServiceServer) GetRunStats(context.Context, *GetRunStatsRequest) (*GetRunStatsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetRunStats not implemented")
 }
 func (UnimplementedEngineServiceServer) mustEmbedUnimplementedEngineServiceServer() {}
 func (UnimplementedEngineServiceServer) testEmbeddedByValue()                       {}
@@ -272,6 +308,24 @@ func _EngineService_GetRun_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EngineService_GetRunStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetRunStatsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).GetRunStats(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_GetRunStats_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).GetRunStats(ctx, req.(*GetRunStatsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // EngineService_ServiceDesc is the grpc.ServiceDesc for EngineService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -294,6 +348,10 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetRun",
 			Handler:    _EngineService_GetRun_Handler,
+		},
+		{
+			MethodName: "GetRunStats",
+			Handler:    _EngineService_GetRunStats_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

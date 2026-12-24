@@ -32,6 +32,7 @@ type fakeRuns struct {
 	request proto.Message
 	user    string
 	runs    []*enginev1.Run
+	stats   *enginev1.GetRunStatsResponse
 	next    string
 	err     error
 }
@@ -50,6 +51,14 @@ func (f *fakeRuns) GetRun(ctx context.Context, in *enginev1.GetRunRequest, _ ...
 		return nil, f.err
 	}
 	return &enginev1.GetRunResponse{Run: f.runs[0]}, nil
+}
+
+func (f *fakeRuns) GetRunStats(ctx context.Context, in *enginev1.GetRunStatsRequest, _ ...grpc.CallOption) (*enginev1.GetRunStatsResponse, error) {
+	f.request, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.stats, nil
 }
 
 func aRun(versionID string) *enginev1.Run {

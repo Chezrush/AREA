@@ -63,14 +63,20 @@ type Filter struct {
 	Cursor     string    // from a previous page; empty for the first
 }
 
+// Clock gives the current time.
+type Clock interface {
+	Now() time.Time
+}
+
 // Store reads runs.
 type Store struct {
-	db db.DBTX
+	db    db.DBTX
+	clock Clock
 }
 
 // New returns a Store.
-func New(database db.DBTX) *Store {
-	return &Store{db: database}
+func New(database db.DBTX, clock Clock) *Store {
+	return &Store{db: database, clock: clock}
 }
 
 // List returns the user's runs, newest first, and the cursor of the next

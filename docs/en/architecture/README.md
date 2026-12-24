@@ -127,6 +127,13 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     Purging runs would lower these counters, which Prometheus reads as a reset: nothing purges
     runs today. The failure rate is
     `rate(area_runs_total{status="failed"}[5m]) / ignoring(status) sum without(status) (rate(area_runs_total[5m]))`.
+18. `GET /v1/stats?from=&to=&workflowId=` gives a user the same records over a period: runs by final
+    status, failure rate (failed over finished runs), median and 95th percentile of the duration per
+    day, and the ten workflows that failed most (ties by identifier). Days are UTC days and a run
+    belongs to the day it was created. The period is the last 7 days by default and at most 90, else
+    `422`. `engine` counts the runs of the caller only; `gateway` asks `workflow` for the names, and a
+    deleted workflow stays in the ranking without one. Unlike the metrics, which count the runs of every
+    user, this answer never holds another user's run.
 
 ### 4.1 Checks on a workflow graph
 

@@ -7,6 +7,8 @@ package db
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const readRunStats = `-- name: ReadRunStats :many
@@ -44,6 +46,136 @@ func (q *Queries) ReadRunStats(ctx context.Context) ([]ReadRunStatsRow, error) {
 			&i.DurationSumSeconds,
 			&i.Le,
 			&i.BucketRuns,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const readUserFailingWorkflows = `-- name: ReadUserFailingWorkflows :many
+SELECT workflow_id,
+       count(*) FILTER (WHERE status = 'failed') AS failed,
+       count(*) FILTER (WHERE status IN ('succeeded', 'failed', 'rejected', 'expired')) AS finished
+FROM runs
+WHERE user_id = $1
+  AND created_at >= $2::timestamptz
+  AND created_at < $3::timestamptz
+  AND ($4::uuid IS NULL OR workflow_id = $4::uuid)
+GROUP BY workflow_id
+HAVING count(*) FILTER (WHERE status = 'failed') > 0
+ORDER BY failed DESC, workflow_id
+LIMIT $5
+`
+
+type ReadUserFailingWorkflowsParams struct {
+	UserID        pgtype.UUID
+	CreatedFrom   pgtype.Timestamptz
+	CreatedBefore pgtype.Timestamptz
+	WorkflowID    pgtype.UUID
+	RowLimit      int32
+}
+
+type ReadUserFailingWorkflowsRow struct {
+	WorkflowID pgtype.UUID
+	Failed     int64
+	Finished   int64
+}
+
+func (q *Queries) ReadUserFailingWorkflows(ctx context.Context, arg ReadUserFailingWorkflowsParams) ([]ReadUserFailingWorkflowsRow, error) {
+	rows, err := q.db.Query(ctx, readUserFailingWorkflows,
+		arg.UserID,
+		arg.CreatedFrom,
+		arg.CreatedBefore,
+		arg.WorkflowID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReadUserFailingWorkflowsRow
+	for rows.Next() {
+		var i ReadUserFailingWorkflowsRow
+		if err := rows.Scan(&i.WorkflowID, &i.Failed, &i.Finished); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const readUserRunDays = `-- name: ReadUserRunDays :many
+SELECT (created_at AT TIME ZONE 'UTC')::date AS day,
+       count(*) AS total,
+       count(*) FILTER (WHERE status = 'succeeded') AS succeeded,
+       count(*) FILTER (WHERE status = 'failed') AS failed,
+       count(*) FILTER (WHERE status = 'rejected') AS rejected,
+       count(*) FILTER (WHERE status = 'expired') AS expired,
+       COALESCE(percentile_cont(0.5) WITHIN GROUP (ORDER BY
+           CASE WHEN finished_at IS NOT NULL THEN GREATEST(EXTRACT(EPOCH FROM (finished_at - created_at)), 0) END
+       ), -1)::double precision AS p50_seconds,
+       COALESCE(percentile_cont(0.95) WITHIN GROUP (ORDER BY
+           CASE WHEN finished_at IS NOT NULL THEN GREATEST(EXTRACT(EPOCH FROM (finished_at - created_at)), 0) END
+       ), -1)::double precision AS p95_seconds
+FROM runs
+WHERE user_id = $1
+  AND created_at >= $2::timestamptz
+  AND created_at < $3::timestamptz
+  AND ($4::uuid IS NULL OR workflow_id = $4::uuid)
+GROUP BY 1
+ORDER BY 1
+`
+
+type ReadUserRunDaysParams struct {
+	UserID        pgtype.UUID
+	CreatedFrom   pgtype.Timestamptz
+	CreatedBefore pgtype.Timestamptz
+	WorkflowID    pgtype.UUID
+}
+
+type ReadUserRunDaysRow struct {
+	Day        pgtype.Date
+	Total      int64
+	Succeeded  int64
+	Failed     int64
+	Rejected   int64
+	Expired    int64
+	P50Seconds float64
+	P95Seconds float64
+}
+
+// The days of one user that have a run. A percentile of -1 means that no run of the day finished.
+func (q *Queries) ReadUserRunDays(ctx context.Context, arg ReadUserRunDaysParams) ([]ReadUserRunDaysRow, error) {
+	rows, err := q.db.Query(ctx, readUserRunDays,
+		arg.UserID,
+		arg.CreatedFrom,
+		arg.CreatedBefore,
+		arg.WorkflowID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ReadUserRunDaysRow
+	for rows.Next() {
+		var i ReadUserRunDaysRow
+		if err := rows.Scan(
+			&i.Day,
+			&i.Total,
+			&i.Succeeded,
+			&i.Failed,
+			&i.Rejected,
+			&i.Expired,
+			&i.P50Seconds,
+			&i.P95Seconds,
 		); err != nil {
 			return nil, err
 		}

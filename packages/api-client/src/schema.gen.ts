@@ -320,6 +320,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Activity of the user over a period
+         * @description Counts of the user's runs over a period of UTC days, from the same records as the execution
+         *     history. A run counts on the day it was created. Codes: `auth.unauthenticated`,
+         *     `workflow.not_found`, `request.validation_failed` (`from` after `to`, or a period over 90
+         *     days).
+         */
+        get: operations["getRunStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/runs/{runId}": {
         parameters: {
             query?: never;
@@ -592,6 +615,47 @@ export interface components {
             errorCode?: components["schemas"]["ErrorCode"];
             startedAt?: components["schemas"]["Timestamp"];
             finishedAt?: components["schemas"]["Timestamp"];
+        };
+        RunStats: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            /** @description Runs created in the period, those not finished included. */
+            total: number;
+            succeeded: number;
+            failed: number;
+            rejected: number;
+            expired: number;
+            /** @description `failed` over the finished runs. Absent when none finished. */
+            failureRate?: number;
+            /** @description One entry per day of the period, oldest first, days without a run included. */
+            days: components["schemas"]["RunStatsDay"][];
+            /** @description Workflows with a failed run, most failures first, ties by identifier. */
+            failingWorkflows: components["schemas"]["FailingWorkflow"][];
+        };
+        RunStatsDay: {
+            /** Format: date */
+            date: string;
+            total: number;
+            succeeded: number;
+            failed: number;
+            rejected: number;
+            expired: number;
+            /** @description Median time from creation to final status. Absent when no run finished. */
+            p50Seconds?: number;
+            p95Seconds?: number;
+        };
+        FailingWorkflow: {
+            /** Format: uuid */
+            workflowId: string;
+            /**
+             * @description Absent when the workflow has been deleted. Its runs stay counted, but it has no page and
+             *     `workflowId` answers `404` for it.
+             */
+            name?: string;
+            failed: number;
+            finished: number;
         };
         RunPage: {
             items: components["schemas"]["Run"][];
@@ -1299,6 +1363,39 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getRunStats: {
+        parameters: {
+            query?: {
+                /** @description First day of the period, included. Six days before `to` when absent. */
+                from?: string;
+                /** @description Last day of the period, included. Today when absent. */
+                to?: string;
+                /** @description Only the runs of this workflow. */
+                workflowId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The statistics of the period. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStats"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationFailed"];
             default: components["responses"]["Error"];
         };
     };

@@ -133,6 +133,14 @@ production).
     instances, jamais la `sum`. Une purge des runs ferait baisser ces compteurs, ce que Prometheus lit
     comme une remise à zéro : rien ne purge les runs aujourd'hui. Le taux d'échec vaut
     `rate(area_runs_total{status="failed"}[5m]) / ignoring(status) sum without(status) (rate(area_runs_total[5m]))`.
+18. `GET /v1/stats?from=&to=&workflowId=` donne à un utilisateur les mêmes enregistrements sur une
+    période : runs par statut final, taux d'échec (échoués sur terminés), durée médiane et 95e centile
+    par jour, et les dix workflows qui ont le plus échoué (égalités départagées par identifiant). Les
+    jours sont des jours UTC et un run appartient au jour de sa création. La période couvre par défaut
+    les 7 derniers jours et au plus 90, sinon `422`. `engine` compte les seuls runs de l'appelant ;
+    `gateway` demande les noms à `workflow`, et un workflow supprimé reste au classement sans nom.
+    Contrairement aux métriques, qui comptent les runs de tous les utilisateurs, cette réponse ne
+    contient jamais le run d'un autre.
 
 ### 4.1 Contrôles sur le graphe d'un workflow
 
