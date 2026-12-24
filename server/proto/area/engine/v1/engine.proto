@@ -9,8 +9,8 @@ import "google/protobuf/timestamp.proto";
 // runs and their steps.
 //
 // Callers: workflow (SetHook), connector (RecordEvents, webhooks after the
-// MVP), gateway (ListRuns, GetRun). ListRuns and GetRun read the user from the
-// signed internal token issued by gateway, never from the request.
+// MVP), gateway (ListRuns, GetRun, GetRunStats). Those three read the user from
+// the signed internal token issued by gateway, never from the request.
 //
 // Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
 // the stable code of the HTTP API and whose domain is "area.engine".
@@ -45,6 +45,18 @@ service EngineService {
   // GetRun returns one run of the caller with its steps. Another user's run
   // is NOT_FOUND, never PERMISSION_DENIED.
   rpc GetRun(GetRunRequest) returns (GetRunResponse);
+
+  // GetRunStats counts the caller's runs over a period of UTC days, from the
+  // same rows as the history. A run counts on the day it was created.
+  //
+  // A workflow of another user counts nothing, it is not NOT_FOUND: the caller
+  // checks it first if it has to answer 404.
+  //
+  // Errors: INVALID_ARGUMENT (request.validation_failed with a BadRequest
+  // detail: unreadable day, "from" after "to", or more than 90 days;
+  // request.invalid: workflow_id is not a UUID), UNAUTHENTICATED (no user),
+  // UNAVAILABLE (database down).
+  rpc GetRunStats(GetRunStatsRequest) returns (GetRunStatsResponse);
 }
 
 // SetHookRequest is the complete desired state of a workflow's hook.
@@ -202,4 +214,54 @@ message GetRunRequest {
 // GetRunResponse is the run with its steps.
 message GetRunResponse {
   Run run = 1;
+}
+
+// GetRunStatsRequest selects the runs to count. Days are "YYYY-MM-DD", in UTC.
+message GetRunStatsRequest {
+  // First day of the period, included. Empty: six days before "to".
+  string from = 1;
+  // Last day of the period, included. Empty: today.
+  string to = 2;
+  // Optional: only the runs of this workflow.
+  string workflow_id = 3;
+}
+
+// RunCounts counts runs by final status. total also holds the runs that have
+// not finished.
+message RunCounts {
+  int64 total = 1;
+  int64 succeeded = 2;
+  int64 failed = 3;
+  int64 rejected = 4;
+  int64 expired = 5;
+}
+
+// DayStats is one day of the period.
+message DayStats {
+  string date = 1;
+  RunCounts counts = 2;
+  // Time from creation to final status; absent when no run of the day finished.
+  optional double p50_seconds = 3;
+  optional double p95_seconds = 4;
+}
+
+// WorkflowFailures is a workflow that failed during the period.
+message WorkflowFailures {
+  string workflow_id = 1;
+  int64 failed = 2;
+  // Runs that reached a final status.
+  int64 finished = 3;
+}
+
+// GetRunStatsResponse is the activity of the caller over the period.
+message GetRunStatsResponse {
+  string from = 1;
+  string to = 2;
+  RunCounts counts = 3;
+  // failed over the finished runs; absent when none finished.
+  optional double failure_rate = 4;
+  // One entry per day of the period, oldest first, days without a run included.
+  repeated DayStats days = 5;
+  // At most 10, most failed runs first, ties by workflow identifier.
+  repeated WorkflowFailures failing_workflows = 6;
 }

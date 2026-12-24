@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- Activity statistics (#379): `GET /v1/stats` counts the user's runs over a period of UTC days (7 by default, 90 at most), with the failure rate, the daily median and 95th percentile of the duration, and the ten workflows that failed most, from the same records as the history. The TypeScript client is regenerated.
 - Web client: loads the theme of AREA UI (`theme.css`, without Tailwind's reset) and serves the licences of its fonts under `/licenses/`. The pages look the same and stay in the light theme; none uses the components yet. `packages/ui/README.md` and `HOWTOCONTRIBUTE.md` say how to use and add one.
 - AREA UI, AREA components: `StatusBadge` (with the look of the eight run states), `ServiceDrop`, `FlowChain`, `AreaCard`, `BuilderStep`, `StepConnector`, `ValuePill`, `ServiceRow` and `RunTimeline`.
 - AREA UI, structure and overlays: `Card`, `List`, `ListRow`, `DataTable`, `KeyValue`, `Meter`, `EmptyState`, `Notice`, `Tabs`, `SegmentedControl`, `SideNav`, `Dialog`, `Sheet`, `Popover`, `Tooltip`, `Menu` and toasts.

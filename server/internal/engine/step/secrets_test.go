@@ -12,6 +12,7 @@ import (
 
 	"github.com/Chezrush/AREA/server/internal/engine/remote"
 	"github.com/Chezrush/AREA/server/internal/engine/runs"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
 )
 
 // The engine never holds a credential: connector keeps the tokens of a
@@ -61,7 +62,7 @@ SELECT concat_ws(' ',
 		t.Errorf("the database holds the token: %s", stored)
 	}
 
-	store := runs.New(e.pool)
+	store := runs.New(e.pool, clock.System{})
 	list, _, err := store.List(ctx, e.user, runs.Filter{Limit: runs.MaxLimit})
 	if err != nil {
 		t.Fatal(err)

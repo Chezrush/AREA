@@ -524,6 +524,46 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/stats:
+    get:
+      operationId: getRunStats
+      tags: [Runs]
+      summary: Activity of the user over a period
+      description: |
+        Counts of the user's runs over a period of UTC days, from the same records as the execution
+        history. A run counts on the day it was created. Codes: `auth.unauthenticated`,
+        `workflow.not_found`, `request.validation_failed` (`from` after `to`, or a period over 90
+        days).
+      parameters:
+        - name: from
+          in: query
+          required: false
+          description: First day of the period, included. Six days before `to` when absent.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: false
+          description: Last day of the period, included. Today when absent.
+          schema: { type: string, format: date }
+        - name: workflowId
+          in: query
+          required: false
+          description: Only the runs of this workflow.
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: The statistics of the period.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunStats" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/runs/{runId}:
     get:
       operationId: getRun
@@ -955,6 +995,64 @@ components:
         errorCode: { $ref: "#/components/schemas/ErrorCode" }
         startedAt: { $ref: "#/components/schemas/Timestamp" }
         finishedAt: { $ref: "#/components/schemas/Timestamp" }
+    RunStats:
+      type: object
+      required: [from, to, total, succeeded, failed, rejected, expired, days, failingWorkflows]
+      additionalProperties: false
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        total:
+          type: integer
+          minimum: 0
+          description: Runs created in the period, those not finished included.
+        succeeded: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0 }
+        rejected: { type: integer, minimum: 0 }
+        expired: { type: integer, minimum: 0 }
+        failureRate:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: "`failed` over the finished runs. Absent when none finished."
+        days:
+          type: array
+          description: One entry per day of the period, oldest first, days without a run included.
+          items: { $ref: "#/components/schemas/RunStatsDay" }
+        failingWorkflows:
+          type: array
+          maxItems: 10
+          description: Workflows with a failed run, most failures first, ties by identifier.
+          items: { $ref: "#/components/schemas/FailingWorkflow" }
+    RunStatsDay:
+      type: object
+      required: [date, total, succeeded, failed, rejected, expired]
+      additionalProperties: false
+      properties:
+        date: { type: string, format: date }
+        total: { type: integer, minimum: 0 }
+        succeeded: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0 }
+        rejected: { type: integer, minimum: 0 }
+        expired: { type: integer, minimum: 0 }
+        p50Seconds:
+          type: number
+          minimum: 0
+          description: Median time from creation to final status. Absent when no run finished.
+        p95Seconds: { type: number, minimum: 0 }
+    FailingWorkflow:
+      type: object
+      required: [workflowId, failed, finished]
+      additionalProperties: false
+      properties:
+        workflowId: { type: string, format: uuid }
+        name:
+          type: string
+          description: |
+            Absent when the workflow has been deleted. Its runs stay counted, but it has no page and
+            `workflowId` answers `404` for it.
+        failed: { type: integer, minimum: 1 }
+        finished: { type: integer, minimum: 1 }
     RunPage:
       type: object
       required: [items]

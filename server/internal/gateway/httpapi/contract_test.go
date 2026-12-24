@@ -160,7 +160,7 @@ var implemented = map[string]bool{
 	"listConnections": true, "startConnection": true, "oauthCallback": true,
 	"listWorkflows": true, "createWorkflow": true, "getWorkflow": true, "updateWorkflow": true,
 	"setWorkflowEnabled": true, "deleteWorkflow": true,
-	"listRuns": true, "getRun": true,
+	"listRuns": true, "getRun": true, "getRunStats": true,
 }
 
 // validBodies holds a request body that the contract accepts, per operation.

@@ -1054,6 +1054,368 @@ func (x *GetRunResponse) GetRun() *Run {
 	return nil
 }
 
+// GetRunStatsRequest selects the runs to count. Days are "YYYY-MM-DD", in UTC.
+type GetRunStatsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// First day of the period, included. Empty: six days before "to".
+	From string `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
+	// Last day of the period, included. Empty: today.
+	To string `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
+	// Optional: only the runs of this workflow.
+	WorkflowId    string `protobuf:"bytes,3,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetRunStatsRequest) Reset() {
+	*x = GetRunStatsRequest{}
+	mi := &file_area_engine_v1_engine_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRunStatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRunStatsRequest) ProtoMessage() {}
+
+func (x *GetRunStatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_area_engine_v1_engine_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRunStatsRequest.ProtoReflect.Descriptor instead.
+func (*GetRunStatsRequest) Descriptor() ([]byte, []int) {
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetRunStatsRequest) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *GetRunStatsRequest) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+func (x *GetRunStatsRequest) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
+}
+
+// RunCounts counts runs by final status. total also holds the runs that have
+// not finished.
+type RunCounts struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Total         int64                  `protobuf:"varint,1,opt,name=total,proto3" json:"total,omitempty"`
+	Succeeded     int64                  `protobuf:"varint,2,opt,name=succeeded,proto3" json:"succeeded,omitempty"`
+	Failed        int64                  `protobuf:"varint,3,opt,name=failed,proto3" json:"failed,omitempty"`
+	Rejected      int64                  `protobuf:"varint,4,opt,name=rejected,proto3" json:"rejected,omitempty"`
+	Expired       int64                  `protobuf:"varint,5,opt,name=expired,proto3" json:"expired,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RunCounts) Reset() {
+	*x = RunCounts{}
+	mi := &file_area_engine_v1_engine_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RunCounts) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RunCounts) ProtoMessage() {}
+
+func (x *RunCounts) ProtoReflect() protoreflect.Message {
+	mi := &file_area_engine_v1_engine_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RunCounts.ProtoReflect.Descriptor instead.
+func (*RunCounts) Descriptor() ([]byte, []int) {
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *RunCounts) GetTotal() int64 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *RunCounts) GetSucceeded() int64 {
+	if x != nil {
+		return x.Succeeded
+	}
+	return 0
+}
+
+func (x *RunCounts) GetFailed() int64 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+func (x *RunCounts) GetRejected() int64 {
+	if x != nil {
+		return x.Rejected
+	}
+	return 0
+}
+
+func (x *RunCounts) GetExpired() int64 {
+	if x != nil {
+		return x.Expired
+	}
+	return 0
+}
+
+// DayStats is one day of the period.
+type DayStats struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Date   string                 `protobuf:"bytes,1,opt,name=date,proto3" json:"date,omitempty"`
+	Counts *RunCounts             `protobuf:"bytes,2,opt,name=counts,proto3" json:"counts,omitempty"`
+	// Time from creation to final status; absent when no run of the day finished.
+	P50Seconds    *float64 `protobuf:"fixed64,3,opt,name=p50_seconds,json=p50Seconds,proto3,oneof" json:"p50_seconds,omitempty"`
+	P95Seconds    *float64 `protobuf:"fixed64,4,opt,name=p95_seconds,json=p95Seconds,proto3,oneof" json:"p95_seconds,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DayStats) Reset() {
+	*x = DayStats{}
+	mi := &file_area_engine_v1_engine_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DayStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DayStats) ProtoMessage() {}
+
+func (x *DayStats) ProtoReflect() protoreflect.Message {
+	mi := &file_area_engine_v1_engine_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DayStats.ProtoReflect.Descriptor instead.
+func (*DayStats) Descriptor() ([]byte, []int) {
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *DayStats) GetDate() string {
+	if x != nil {
+		return x.Date
+	}
+	return ""
+}
+
+func (x *DayStats) GetCounts() *RunCounts {
+	if x != nil {
+		return x.Counts
+	}
+	return nil
+}
+
+func (x *DayStats) GetP50Seconds() float64 {
+	if x != nil && x.P50Seconds != nil {
+		return *x.P50Seconds
+	}
+	return 0
+}
+
+func (x *DayStats) GetP95Seconds() float64 {
+	if x != nil && x.P95Seconds != nil {
+		return *x.P95Seconds
+	}
+	return 0
+}
+
+// WorkflowFailures is a workflow that failed during the period.
+type WorkflowFailures struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	WorkflowId string                 `protobuf:"bytes,1,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	Failed     int64                  `protobuf:"varint,2,opt,name=failed,proto3" json:"failed,omitempty"`
+	// Runs that reached a final status.
+	Finished      int64 `protobuf:"varint,3,opt,name=finished,proto3" json:"finished,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WorkflowFailures) Reset() {
+	*x = WorkflowFailures{}
+	mi := &file_area_engine_v1_engine_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WorkflowFailures) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WorkflowFailures) ProtoMessage() {}
+
+func (x *WorkflowFailures) ProtoReflect() protoreflect.Message {
+	mi := &file_area_engine_v1_engine_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WorkflowFailures.ProtoReflect.Descriptor instead.
+func (*WorkflowFailures) Descriptor() ([]byte, []int) {
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *WorkflowFailures) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
+}
+
+func (x *WorkflowFailures) GetFailed() int64 {
+	if x != nil {
+		return x.Failed
+	}
+	return 0
+}
+
+func (x *WorkflowFailures) GetFinished() int64 {
+	if x != nil {
+		return x.Finished
+	}
+	return 0
+}
+
+// GetRunStatsResponse is the activity of the caller over the period.
+type GetRunStatsResponse struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	From   string                 `protobuf:"bytes,1,opt,name=from,proto3" json:"from,omitempty"`
+	To     string                 `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
+	Counts *RunCounts             `protobuf:"bytes,3,opt,name=counts,proto3" json:"counts,omitempty"`
+	// failed over the finished runs; absent when none finished.
+	FailureRate *float64 `protobuf:"fixed64,4,opt,name=failure_rate,json=failureRate,proto3,oneof" json:"failure_rate,omitempty"`
+	// One entry per day of the period, oldest first, days without a run included.
+	Days []*DayStats `protobuf:"bytes,5,rep,name=days,proto3" json:"days,omitempty"`
+	// At most 10, most failed runs first, ties by workflow identifier.
+	FailingWorkflows []*WorkflowFailures `protobuf:"bytes,6,rep,name=failing_workflows,json=failingWorkflows,proto3" json:"failing_workflows,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetRunStatsResponse) Reset() {
+	*x = GetRunStatsResponse{}
+	mi := &file_area_engine_v1_engine_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetRunStatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetRunStatsResponse) ProtoMessage() {}
+
+func (x *GetRunStatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_area_engine_v1_engine_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetRunStatsResponse.ProtoReflect.Descriptor instead.
+func (*GetRunStatsResponse) Descriptor() ([]byte, []int) {
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *GetRunStatsResponse) GetFrom() string {
+	if x != nil {
+		return x.From
+	}
+	return ""
+}
+
+func (x *GetRunStatsResponse) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+func (x *GetRunStatsResponse) GetCounts() *RunCounts {
+	if x != nil {
+		return x.Counts
+	}
+	return nil
+}
+
+func (x *GetRunStatsResponse) GetFailureRate() float64 {
+	if x != nil && x.FailureRate != nil {
+		return *x.FailureRate
+	}
+	return 0
+}
+
+func (x *GetRunStatsResponse) GetDays() []*DayStats {
+	if x != nil {
+		return x.Days
+	}
+	return nil
+}
+
+func (x *GetRunStatsResponse) GetFailingWorkflows() []*WorkflowFailures {
+	if x != nil {
+		return x.FailingWorkflows
+	}
+	return nil
+}
+
 var File_area_engine_v1_engine_proto protoreflect.FileDescriptor
 
 const file_area_engine_v1_engine_proto_rawDesc = "" +
@@ -1135,7 +1497,40 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\rGetRunRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"7\n" +
 	"\x0eGetRunResponse\x12%\n" +
-	"\x03run\x18\x01 \x01(\v2\x13.area.engine.v1.RunR\x03run*{\n" +
+	"\x03run\x18\x01 \x01(\v2\x13.area.engine.v1.RunR\x03run\"Y\n" +
+	"\x12GetRunStatsRequest\x12\x12\n" +
+	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
+	"\x02to\x18\x02 \x01(\tR\x02to\x12\x1f\n" +
+	"\vworkflow_id\x18\x03 \x01(\tR\n" +
+	"workflowId\"\x8d\x01\n" +
+	"\tRunCounts\x12\x14\n" +
+	"\x05total\x18\x01 \x01(\x03R\x05total\x12\x1c\n" +
+	"\tsucceeded\x18\x02 \x01(\x03R\tsucceeded\x12\x16\n" +
+	"\x06failed\x18\x03 \x01(\x03R\x06failed\x12\x1a\n" +
+	"\brejected\x18\x04 \x01(\x03R\brejected\x12\x18\n" +
+	"\aexpired\x18\x05 \x01(\x03R\aexpired\"\xbd\x01\n" +
+	"\bDayStats\x12\x12\n" +
+	"\x04date\x18\x01 \x01(\tR\x04date\x121\n" +
+	"\x06counts\x18\x02 \x01(\v2\x19.area.engine.v1.RunCountsR\x06counts\x12$\n" +
+	"\vp50_seconds\x18\x03 \x01(\x01H\x00R\n" +
+	"p50Seconds\x88\x01\x01\x12$\n" +
+	"\vp95_seconds\x18\x04 \x01(\x01H\x01R\n" +
+	"p95Seconds\x88\x01\x01B\x0e\n" +
+	"\f_p50_secondsB\x0e\n" +
+	"\f_p95_seconds\"g\n" +
+	"\x10WorkflowFailures\x12\x1f\n" +
+	"\vworkflow_id\x18\x01 \x01(\tR\n" +
+	"workflowId\x12\x16\n" +
+	"\x06failed\x18\x02 \x01(\x03R\x06failed\x12\x1a\n" +
+	"\bfinished\x18\x03 \x01(\x03R\bfinished\"\xa2\x02\n" +
+	"\x13GetRunStatsResponse\x12\x12\n" +
+	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
+	"\x02to\x18\x02 \x01(\tR\x02to\x121\n" +
+	"\x06counts\x18\x03 \x01(\v2\x19.area.engine.v1.RunCountsR\x06counts\x12&\n" +
+	"\ffailure_rate\x18\x04 \x01(\x01H\x00R\vfailureRate\x88\x01\x01\x12,\n" +
+	"\x04days\x18\x05 \x03(\v2\x18.area.engine.v1.DayStatsR\x04days\x12M\n" +
+	"\x11failing_workflows\x18\x06 \x03(\v2 .area.engine.v1.WorkflowFailuresR\x10failingWorkflowsB\x0f\n" +
+	"\r_failure_rate*{\n" +
 	"\vEventStatus\x12\x1c\n" +
 	"\x18EVENT_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14EVENT_STATUS_CREATED\x10\x01\x12\x1a\n" +
@@ -1158,12 +1553,13 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\x14STEP_STATUS_RETRYING\x10\x02\x12\x19\n" +
 	"\x15STEP_STATUS_SUCCEEDED\x10\x03\x12\x16\n" +
 	"\x12STEP_STATUS_FAILED\x10\x04\x12\x17\n" +
-	"\x13STEP_STATUS_SKIPPED\x10\x052\xce\x02\n" +
+	"\x13STEP_STATUS_SKIPPED\x10\x052\xa6\x03\n" +
 	"\rEngineService\x12J\n" +
 	"\aSetHook\x12\x1e.area.engine.v1.SetHookRequest\x1a\x1f.area.engine.v1.SetHookResponse\x12Y\n" +
 	"\fRecordEvents\x12#.area.engine.v1.RecordEventsRequest\x1a$.area.engine.v1.RecordEventsResponse\x12M\n" +
 	"\bListRuns\x12\x1f.area.engine.v1.ListRunsRequest\x1a .area.engine.v1.ListRunsResponse\x12G\n" +
-	"\x06GetRun\x12\x1d.area.engine.v1.GetRunRequest\x1a\x1e.area.engine.v1.GetRunResponseB\xb8\x01\n" +
+	"\x06GetRun\x12\x1d.area.engine.v1.GetRunRequest\x1a\x1e.area.engine.v1.GetRunResponse\x12V\n" +
+	"\vGetRunStats\x12\".area.engine.v1.GetRunStatsRequest\x1a#.area.engine.v1.GetRunStatsResponseB\xb8\x01\n" +
 	"\x12com.area.engine.v1B\vEngineProtoP\x01Z;github.com/Chezrush/AREA/server/gen/area/engine/v1;enginev1\xa2\x02\x03AEX\xaa\x02\x0eArea.Engine.V1\xca\x02\x0eArea\\Engine\\V1\xe2\x02\x1aArea\\Engine\\V1\\GPBMetadata\xea\x02\x10Area::Engine::V1b\x06proto3"
 
 var (
@@ -1179,7 +1575,7 @@ func file_area_engine_v1_engine_proto_rawDescGZIP() []byte {
 }
 
 var file_area_engine_v1_engine_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_area_engine_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_area_engine_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_area_engine_v1_engine_proto_goTypes = []any{
 	(EventStatus)(0),              // 0: area.engine.v1.EventStatus
 	(RunStatus)(0),                // 1: area.engine.v1.RunStatus
@@ -1196,42 +1592,53 @@ var file_area_engine_v1_engine_proto_goTypes = []any{
 	(*ListRunsResponse)(nil),      // 12: area.engine.v1.ListRunsResponse
 	(*GetRunRequest)(nil),         // 13: area.engine.v1.GetRunRequest
 	(*GetRunResponse)(nil),        // 14: area.engine.v1.GetRunResponse
-	(*structpb.Struct)(nil),       // 15: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil), // 16: google.protobuf.Timestamp
+	(*GetRunStatsRequest)(nil),    // 15: area.engine.v1.GetRunStatsRequest
+	(*RunCounts)(nil),             // 16: area.engine.v1.RunCounts
+	(*DayStats)(nil),              // 17: area.engine.v1.DayStats
+	(*WorkflowFailures)(nil),      // 18: area.engine.v1.WorkflowFailures
+	(*GetRunStatsResponse)(nil),   // 19: area.engine.v1.GetRunStatsResponse
+	(*structpb.Struct)(nil),       // 20: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil), // 21: google.protobuf.Timestamp
 }
 var file_area_engine_v1_engine_proto_depIdxs = []int32{
-	15, // 0: area.engine.v1.SetHookRequest.params:type_name -> google.protobuf.Struct
-	16, // 1: area.engine.v1.Event.occurred_at:type_name -> google.protobuf.Timestamp
-	15, // 2: area.engine.v1.Event.outputs:type_name -> google.protobuf.Struct
+	20, // 0: area.engine.v1.SetHookRequest.params:type_name -> google.protobuf.Struct
+	21, // 1: area.engine.v1.Event.occurred_at:type_name -> google.protobuf.Timestamp
+	20, // 2: area.engine.v1.Event.outputs:type_name -> google.protobuf.Struct
 	5,  // 3: area.engine.v1.RecordEventsRequest.events:type_name -> area.engine.v1.Event
 	0,  // 4: area.engine.v1.EventResult.status:type_name -> area.engine.v1.EventStatus
 	7,  // 5: area.engine.v1.RecordEventsResponse.results:type_name -> area.engine.v1.EventResult
 	2,  // 6: area.engine.v1.Step.status:type_name -> area.engine.v1.StepStatus
-	16, // 7: area.engine.v1.Step.started_at:type_name -> google.protobuf.Timestamp
-	16, // 8: area.engine.v1.Step.finished_at:type_name -> google.protobuf.Timestamp
-	15, // 9: area.engine.v1.Step.inputs:type_name -> google.protobuf.Struct
-	15, // 10: area.engine.v1.Step.outputs:type_name -> google.protobuf.Struct
+	21, // 7: area.engine.v1.Step.started_at:type_name -> google.protobuf.Timestamp
+	21, // 8: area.engine.v1.Step.finished_at:type_name -> google.protobuf.Timestamp
+	20, // 9: area.engine.v1.Step.inputs:type_name -> google.protobuf.Struct
+	20, // 10: area.engine.v1.Step.outputs:type_name -> google.protobuf.Struct
 	1,  // 11: area.engine.v1.Run.status:type_name -> area.engine.v1.RunStatus
-	16, // 12: area.engine.v1.Run.created_at:type_name -> google.protobuf.Timestamp
-	16, // 13: area.engine.v1.Run.started_at:type_name -> google.protobuf.Timestamp
-	16, // 14: area.engine.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
-	15, // 15: area.engine.v1.Run.trigger_outputs:type_name -> google.protobuf.Struct
+	21, // 12: area.engine.v1.Run.created_at:type_name -> google.protobuf.Timestamp
+	21, // 13: area.engine.v1.Run.started_at:type_name -> google.protobuf.Timestamp
+	21, // 14: area.engine.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
+	20, // 15: area.engine.v1.Run.trigger_outputs:type_name -> google.protobuf.Struct
 	9,  // 16: area.engine.v1.Run.steps:type_name -> area.engine.v1.Step
 	10, // 17: area.engine.v1.ListRunsResponse.runs:type_name -> area.engine.v1.Run
 	10, // 18: area.engine.v1.GetRunResponse.run:type_name -> area.engine.v1.Run
-	3,  // 19: area.engine.v1.EngineService.SetHook:input_type -> area.engine.v1.SetHookRequest
-	6,  // 20: area.engine.v1.EngineService.RecordEvents:input_type -> area.engine.v1.RecordEventsRequest
-	11, // 21: area.engine.v1.EngineService.ListRuns:input_type -> area.engine.v1.ListRunsRequest
-	13, // 22: area.engine.v1.EngineService.GetRun:input_type -> area.engine.v1.GetRunRequest
-	4,  // 23: area.engine.v1.EngineService.SetHook:output_type -> area.engine.v1.SetHookResponse
-	8,  // 24: area.engine.v1.EngineService.RecordEvents:output_type -> area.engine.v1.RecordEventsResponse
-	12, // 25: area.engine.v1.EngineService.ListRuns:output_type -> area.engine.v1.ListRunsResponse
-	14, // 26: area.engine.v1.EngineService.GetRun:output_type -> area.engine.v1.GetRunResponse
-	23, // [23:27] is the sub-list for method output_type
-	19, // [19:23] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	16, // 19: area.engine.v1.DayStats.counts:type_name -> area.engine.v1.RunCounts
+	16, // 20: area.engine.v1.GetRunStatsResponse.counts:type_name -> area.engine.v1.RunCounts
+	17, // 21: area.engine.v1.GetRunStatsResponse.days:type_name -> area.engine.v1.DayStats
+	18, // 22: area.engine.v1.GetRunStatsResponse.failing_workflows:type_name -> area.engine.v1.WorkflowFailures
+	3,  // 23: area.engine.v1.EngineService.SetHook:input_type -> area.engine.v1.SetHookRequest
+	6,  // 24: area.engine.v1.EngineService.RecordEvents:input_type -> area.engine.v1.RecordEventsRequest
+	11, // 25: area.engine.v1.EngineService.ListRuns:input_type -> area.engine.v1.ListRunsRequest
+	13, // 26: area.engine.v1.EngineService.GetRun:input_type -> area.engine.v1.GetRunRequest
+	15, // 27: area.engine.v1.EngineService.GetRunStats:input_type -> area.engine.v1.GetRunStatsRequest
+	4,  // 28: area.engine.v1.EngineService.SetHook:output_type -> area.engine.v1.SetHookResponse
+	8,  // 29: area.engine.v1.EngineService.RecordEvents:output_type -> area.engine.v1.RecordEventsResponse
+	12, // 30: area.engine.v1.EngineService.ListRuns:output_type -> area.engine.v1.ListRunsResponse
+	14, // 31: area.engine.v1.EngineService.GetRun:output_type -> area.engine.v1.GetRunResponse
+	19, // 32: area.engine.v1.EngineService.GetRunStats:output_type -> area.engine.v1.GetRunStatsResponse
+	28, // [28:33] is the sub-list for method output_type
+	23, // [23:28] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_area_engine_v1_engine_proto_init() }
@@ -1239,13 +1646,15 @@ func file_area_engine_v1_engine_proto_init() {
 	if File_area_engine_v1_engine_proto != nil {
 		return
 	}
+	file_area_engine_v1_engine_proto_msgTypes[14].OneofWrappers = []any{}
+	file_area_engine_v1_engine_proto_msgTypes[16].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_area_engine_v1_engine_proto_rawDesc), len(file_area_engine_v1_engine_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   12,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
