@@ -106,8 +106,7 @@ it('spells out in words what a drawing shows, for the clients that drop SVG', as
     sample(summary, 'en', {}),
   ]);
   // The style sheet hides each word only when the drawing right before it is still there.
-  expect(html).toMatch(/<svg class="a-mark"[^>]*>.*?<\/svg><span class="a-word">AREA<\/span>/s);
-  expect(html).toContain('.a-mark+.a-word,.a-icon:not(:empty)+td .a-word{');
+  expect(html).toContain('.a-icon:not(:empty)+td .a-word{');
   expect(week.html).toMatch(/class="a-icon a-ink"[\s\S]*?<span class="a-word">Failed: <\/span>/);
 });
 
@@ -119,4 +118,16 @@ it('takes the inbox preview given by the caller', async () => {
   ]);
   expect(own.preview).toBe(highlight);
   expect(general.preview).toBe('Gmail reported an error.');
+});
+
+it('shows the hosted logo, named where images are blocked, and refuses an unsafe address', async () => {
+  const { html } = await sample(templates.welcome, 'en', {
+    assetsUrl: 'https://app.example/',
+  });
+  expect(html).toMatch(
+    /<img[^>]*src="https:\/\/app\.example\/brand\/area-ink\.png"[^>]*alt="AREA"/,
+  );
+  await expect(
+    sample(templates.welcome, 'en', { assetsUrl: 'javascript:alert(1)' }),
+  ).rejects.toThrow();
 });

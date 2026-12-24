@@ -18,6 +18,7 @@ devices, latest runs.
 - `DividedList`: `label` when no title around it names the list, and its rows.
 - `DividedRow`: `title`, `subtitle`, `leading`, `trailing`, and `children` under the text.
 - `isProse`: the title is running text, such as a note, and the subtitle says who wrote it.
+- `isWrapping`: for several controls in `trailing`; they go under the text when the row is too narrow.
 
 ## Notes
 

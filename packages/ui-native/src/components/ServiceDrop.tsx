@@ -1,9 +1,10 @@
 import type { LucideIcon } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Animated, Easing, Platform, Text, View } from 'react-native';
+import { Animated, Easing, Image, Platform, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { type Tone, useTheme, useTone } from '../theme';
 import { Icon } from './Icon';
+import { type Provider, providerLogos } from './ProviderLogo';
 
 const radii = { sm: 16, md: 22, lg: 29 } as const;
 
@@ -11,6 +12,8 @@ const radii = { sm: 16, md: 22, lg: 29 } as const;
 export interface ServiceDropProps {
   /** Two letters of the service. */
   mark: string;
+  /** Draws the official logo instead of the letters, on a light drop. */
+  provider?: Provider;
   color?: Tone;
   size?: keyof typeof radii;
   icon?: LucideIcon;
@@ -61,13 +64,14 @@ export function ServiceDrop({
   size = 'md',
   icon,
   isLive = false,
+  provider,
 }: ServiceDropProps) {
   const { isMotionReduced } = useTheme();
-  const { tone, side, ink } = useTone(color);
+  const { tone, side, ink } = useTone(provider ? 'orgeat' : color);
   const wobble = useWobble(isLive && !isMotionReduced);
   const r = radii[size];
   const depth = Math.round(r * 0.11);
-  const isFaint = color === 'off' || color === 'cassis';
+  const isFaint = !provider && (color === 'off' || color === 'cassis');
   return (
     <Animated.View
       accessibilityElementsHidden
@@ -94,7 +98,13 @@ export function ServiceDrop({
           justifyContent: 'center',
         }}
       >
-        {icon ? (
+        {provider ? (
+          <Image
+            source={providerLogos[provider]}
+            resizeMode="contain"
+            style={{ width: r * 1.2, height: r * 1.2 }}
+          />
+        ) : icon ? (
           <Icon icon={icon} size="sm" color={ink} />
         ) : (
           <Text

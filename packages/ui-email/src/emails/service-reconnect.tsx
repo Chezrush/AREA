@@ -1,7 +1,7 @@
 import { MailButton, MailDataBox, MailText, MailTitle } from '../components/blocks.tsx';
 import { list, plural } from '../lang.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 
 /** A service withdrew its access. */
@@ -23,6 +23,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       service: 'Twitch',
       account: 'lea_live',
       areas: ['Live Twitch'],
@@ -33,6 +34,7 @@ export default defineMail({
     } satisfies ServiceReconnectProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       service: 'Twitch',
       account: 'lea_live',
       areas: ['Live Twitch'],

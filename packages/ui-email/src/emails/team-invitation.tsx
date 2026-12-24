@@ -2,7 +2,7 @@ import { MailButton, MailList, MailQuote, MailText, MailTitle } from '../compone
 import { list } from '../lang.ts';
 import { locales } from '../locales/index.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 import { amount } from '../units.ts';
 
@@ -28,6 +28,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       inviter: 'Hugo Bernard',
       team: 'Studio Léa',
       role: 'member',
@@ -40,6 +41,7 @@ export default defineMail({
     } satisfies TeamInvitationProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       inviter: 'Hugo Bernard',
       team: 'Studio Léa',
       role: 'member',

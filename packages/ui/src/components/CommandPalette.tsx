@@ -24,6 +24,8 @@ export interface Command {
   title: string;
   detail?: string;
   icon: LucideIcon;
+  /** Where it leads: the result is then a link, which Cmd or Ctrl with Enter opens in a new tab. */
+  href?: string;
   /** Keys that do the same, such as ["G", "U"]. */
   keys?: readonly string[];
 }
@@ -134,6 +136,7 @@ export function CommandPalette({
                         key={command.id}
                         id={command.id}
                         textValue={command.title}
+                        {...(command.href !== undefined && { href: command.href })}
                         className="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[16px] border-2 border-transparent px-[10px] py-1 outline-none transition-transform hover:bg-s2 data-focused:border-ink data-focused:bg-s2 motion-safe:data-focused:translate-x-1"
                       >
                         <span className="flex text-ink-2">

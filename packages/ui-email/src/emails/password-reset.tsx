@@ -8,7 +8,7 @@ import {
 } from '../components/blocks.tsx';
 import { locales } from '../locales/index.ts';
 import { type BrandProps, defineMail, type SessionFacts } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { sessionRows } from '../session.ts';
 import { fill } from '../text.tsx';
 import { amount } from '../units.ts';
@@ -26,6 +26,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       resetUrl: 'https://area.example/password/1b7e-9c30',
       linkHours: 1,
       session: {
@@ -37,6 +38,7 @@ export default defineMail({
     } satisfies PasswordResetProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       resetUrl: 'https://area.example/mot-de-passe/1b7e-9c30',
       linkHours: 1,
       session: {

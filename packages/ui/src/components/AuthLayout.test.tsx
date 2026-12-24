@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthLayout, AuthSeparator } from './AuthLayout';
 
 afterEach(cleanup);
@@ -47,5 +47,22 @@ describe('AuthLayout', () => {
     expect(screen.getByRole('link', { name: 'camille@example.com' })).toBeDefined();
     expect(screen.getByText('Staging')).toBeDefined();
     expect(screen.getByText('Team only')).toBeDefined();
+  });
+
+  it('pauses the illustration from a named button beside the tagline', () => {
+    const onToggle = vi.fn();
+    render(
+      <AuthLayout
+        logo={null}
+        title="Sign in"
+        cardLabel="Sign in form"
+        tagline="A mail leaves"
+        motion={{ isPaused: false, pauseLabel: 'Pause', playLabel: 'Play', onToggle }}
+      >
+        Form
+      </AuthLayout>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(onToggle).toHaveBeenCalledOnce();
   });
 });

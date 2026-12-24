@@ -15,7 +15,8 @@ Chercher n’importe quoi dans le back-office et y aller, au clavier seul.
 
 - `isOpen, onOpenChange`, `label`.
 - `query, onQueryChange`, `groups` : déjà filtrés par l’appelant.
-- `onSelect(id)`, `emptyLabel`, `emptyDetail?` (ce que couvre la recherche, sous le libellé), `closeKey`, `closeLabel` (le bouton de fermeture sur petit écran), `footer?`.
+- `onSelect(id)`, appelé pour chaque résultat ; une commande avec un `href` est un lien, donc Cmd ou Ctrl avec Entrée l’ouvre dans un nouvel onglet.
+- `emptyLabel`, `emptyDetail?` (ce que couvre la recherche, sous le libellé), `closeKey`, `closeLabel` (le bouton de fermeture sur petit écran), `footer?`.
 
 ## Notes
 

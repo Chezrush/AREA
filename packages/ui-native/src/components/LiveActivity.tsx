@@ -1,5 +1,13 @@
 import { palette, space } from '@area/ui-tokens';
-import { Check, CircleAlert, CircleCheck, type LucideIcon, X } from 'lucide-react-native';
+import {
+  Check,
+  ChevronDown,
+  ChevronUp,
+  CircleAlert,
+  CircleCheck,
+  type LucideIcon,
+  X,
+} from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { poster, touchTarget, useTheme } from '../theme';
@@ -165,6 +173,47 @@ export function ProgressSteps(props: ProgressStepsProps) {
   );
 }
 
+/** The tries of a step that does not answer. */
+export interface ActivityAttempts {
+  /** The try to come, from 2: the ones before it failed. */
+  current: number;
+  total: number;
+  /** In words, such as "Try 2 of 5". */
+  label: string;
+}
+
+/** One segment per try: the failed ones, the one to come, the ones left. */
+function Attempts({
+  current,
+  total,
+  label,
+  next,
+  rest,
+}: ActivityAttempts & { next: string; rest: string }) {
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 1, max: total, now: current }}
+      style={{ flexDirection: 'row', gap: 6 }}
+    >
+      {Array.from({ length: total }, (_, i) => i + 1).map((attempt) => (
+        <View
+          key={attempt}
+          style={{
+            flex: 1,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor:
+              attempt < current ? palette.grenadine : attempt === current ? next : rest,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
+
 /** A button of an activity. */
 export interface ActivityAction {
   label: string;
@@ -216,12 +265,20 @@ export interface LiveActivityProps {
   detail?: string;
   badge?: ActivityBadge;
   progress?: ActivityProgress;
+  /** In place of the steps, while one of them is tried again. */
+  attempts?: ActivityAttempts;
+  /** Beside the title: what the system counts down, such as "0:42" before the next try. */
+  countdown?: { value: string; caption: string };
   /** Such as "Expires in 2 h 48". */
   deadline?: string;
   deadlineIcon?: LucideIcon;
   action?: ActivityAction;
   /** The run is over: the card takes its colour. Say it in `state` and `title` too. */
   outcome?: ActivityOutcome;
+  /** A touch on the card opens the run. The action keeps its own press. */
+  onPress?: () => void;
+  /** Names that touch, such as "Open the run". */
+  openLabel?: string;
 }
 
 /** The card of a run on the lock screen of iOS. */
@@ -233,10 +290,14 @@ export function LiveActivity({
   detail,
   badge,
   progress,
+  attempts,
+  countdown,
   deadline,
   deadlineIcon,
   action,
   outcome,
+  onPress,
+  openLabel,
 }: LiveActivityProps) {
   const theme = useTheme();
   const ended = outcome && outcomes[outcome];
@@ -244,7 +305,7 @@ export function LiveActivity({
   const colors = ended
     ? { ...theme.colors, s1: ended.color, ink: palette.cassis, ink2: palette.cassis }
     : theme.colors;
-  return (
+  const card = (
     <View
       style={{
         width: 361,
@@ -265,23 +326,42 @@ export function LiveActivity({
         {ended && <Icon icon={ended.icon} size="sm" color={colors.ink} />}
         <Line color={colors.ink}>{state}</Line>
       </View>
-      <Text
-        accessibilityRole="header"
-        maxFontSizeMultiplier={grow}
-        style={[poster(26), { color: colors.ink }]}
-      >
-        {title}
-      </Text>
-      {detail !== undefined && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space['2'] }}>
-          {badge && <Badge {...badge} />}
-          <View style={{ flex: 1 }}>
-            <Line color={badge ? colors.ink : colors.ink2} size={badge ? 15 : 14}>
-              {detail}
+      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space['3'] }}>
+        <View style={{ flex: 1, gap: space['2'] }}>
+          <Text
+            accessibilityRole="header"
+            maxFontSizeMultiplier={grow}
+            style={[poster(26), { color: colors.ink }]}
+          >
+            {title}
+          </Text>
+          {detail !== undefined && (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space['2'] }}>
+              {badge && <Badge {...badge} />}
+              <View style={{ flex: 1 }}>
+                <Line color={badge ? colors.ink : colors.ink2} size={badge ? 15 : 14}>
+                  {detail}
+                </Line>
+              </View>
+            </View>
+          )}
+        </View>
+        {countdown && (
+          <View
+            accessible
+            accessibilityLabel={`${countdown.value} ${countdown.caption}`}
+            style={{ alignItems: 'flex-end' }}
+          >
+            <Text maxFontSizeMultiplier={grow} style={[poster(36), { color: colors.ink }]}>
+              {countdown.value}
+            </Text>
+            <Line color={colors.ink2} size={12}>
+              {countdown.caption}
             </Line>
           </View>
-        </View>
-      )}
+        )}
+      </View>
+      {attempts && <Attempts {...attempts} next={colors.ink} rest={colors.s2} />}
       {progress && (
         <ProgressSteps
           {...progress}
@@ -313,6 +393,19 @@ export function LiveActivity({
       )}
     </View>
   );
+  if (!onPress) return card;
+  return (
+    // The outer view is not one element for screen readers, so that the action stays reachable.
+    <Pressable accessible={false} onPress={onPress} style={{ maxWidth: '100%' }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={openLabel ?? title}
+        onPress={onPress}
+        style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
+      />
+      {card}
+    </Pressable>
+  );
 }
 
 /** Props of {@link DynamicIsland}. */
@@ -328,6 +421,8 @@ export interface DynamicIslandProps {
   title?: string;
   detail?: string;
   progress?: ActivityProgress;
+  /** Expanded only: the tries of a step, with their words under the segments. */
+  attempts?: ActivityAttempts;
   action?: ActivityAction;
   /** The run is over: the badge and the short words take its colour. */
   outcome?: ActivityOutcome;
@@ -345,6 +440,7 @@ export function DynamicIsland({
   title,
   detail,
   progress,
+  attempts,
   action,
   outcome,
 }: DynamicIslandProps) {
@@ -423,21 +519,40 @@ export function DynamicIsland({
         )}
       </View>
       {progress && <ProgressSteps {...progress} rest={island.rest} outcome={outcome} />}
+      {attempts && (
+        <View style={{ gap: 4 }}>
+          <Attempts {...attempts} next="#FFFFFF" rest={island.rest} />
+          <Line color={island.muted} size={12} weight="400">
+            {attempts.label}
+          </Line>
+        </View>
+      )}
       {action && <Action {...action} {...orange} />}
     </View>
   );
 }
 
-/** Props of {@link LiveUpdate}. */
-export interface LiveUpdateProps {
+interface LiveUpdateBase {
   appName: string;
   appMark?: ReactNode;
   title: string;
   text: string;
-  progress: ActivityProgress;
+  /** Left out by a classic notification with nothing to measure. */
+  progress?: ActivityProgress;
+  /**
+   * `segments` is one per step or try. `continuous` is one bar, such as the time a review has
+   * left. `classic` is the thin bar of an ongoing notification before Android 16.
+   */
+  bar?: 'segments' | 'continuous' | 'classic';
+  /** Folded, the actions are not shown. Unfolded by default. */
+  isExpanded?: boolean;
   /** Two at most. */
   actions?: readonly [ActivityAction] | readonly [ActivityAction, ActivityAction];
 }
+
+/** Props of {@link LiveUpdate}. A button that folds it needs a name. */
+export type LiveUpdateProps = LiveUpdateBase &
+  ({ onToggle: () => void; toggleLabel: string } | { onToggle?: never; toggleLabel?: never });
 
 /** The neutral colours Android gives its own notifications, in each theme. */
 const system = {
@@ -445,21 +560,123 @@ const system = {
   dark: { ground: '#2B2930', ink: '#E6E0E9', muted: '#CAC4D0', rest: '#4A4754', chip: '#3A3741' },
 } as const;
 
+/** The progress of a Live Update, as segments or as one bar. */
+function UpdateBar({
+  current,
+  total,
+  label,
+  bar,
+  rest,
+}: ActivityProgress & { bar: NonNullable<LiveUpdateProps['bar']>; rest: string }) {
+  if (bar !== 'segments') {
+    const height = bar === 'classic' ? 4 : 8;
+    return (
+      <View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={label}
+        accessibilityValue={{ min: 0, max: total, now: current }}
+        style={{
+          height,
+          borderRadius: height / 2,
+          overflow: 'hidden',
+          marginTop: space['2'],
+          backgroundColor: rest,
+        }}
+      >
+        <View
+          style={{
+            width: `${Math.round((current / total) * 100)}%`,
+            height,
+            backgroundColor: palette.mandarine,
+          }}
+        />
+      </View>
+    );
+  }
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={label}
+      accessibilityValue={{ min: 1, max: total, now: current }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: space['2'] }}
+    >
+      {Array.from({ length: total }, (_, i) => i + 1).map((step) => (
+        <View key={step} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          {step > 1 && (
+            <View
+              style={{
+                width: 12,
+                height: 12,
+                borderRadius: 6,
+                backgroundColor: step <= current ? palette.mandarine : rest,
+              }}
+            />
+          )}
+          <View
+            style={{
+              flex: 1,
+              height: 8,
+              borderRadius: 4,
+              overflow: 'hidden',
+              backgroundColor: rest,
+            }}
+          >
+            {/* The running step is half done. */}
+            <View
+              style={{
+                width: step < current ? '100%' : step === current ? '45%' : '0%',
+                height: 8,
+                backgroundColor: palette.mandarine,
+              }}
+            />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
  * The Live Update of Android 16: the model of the system, not a layout of ours. Its progress is a
  * segment per step, with a point between two.
  */
-export function LiveUpdate({ appName, appMark, title, text, progress, actions }: LiveUpdateProps) {
+export function LiveUpdate({
+  appName,
+  appMark,
+  title,
+  text,
+  progress,
+  bar = 'segments',
+  isExpanded = true,
+  onToggle,
+  toggleLabel,
+  actions,
+}: LiveUpdateProps) {
   const { scheme } = useTheme();
   const look = system[scheme];
-  const { current, total, label } = progress;
   return (
     <View style={{ borderRadius: 28, padding: space['4'], gap: 6, backgroundColor: look.ground }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space['2'] }}>
         {appMark}
-        <Line color={look.muted} size={12} weight="400">
-          {appName}
-        </Line>
+        <View style={{ flex: 1 }}>
+          <Line color={look.muted} size={12} weight="400">
+            {appName}
+          </Line>
+        </View>
+        {onToggle && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={toggleLabel}
+            accessibilityState={{ expanded: isExpanded }}
+            onPress={onToggle}
+            hitSlop={(touchTarget - 24) / 2}
+            style={{ width: 24, height: 24, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon icon={isExpanded ? ChevronUp : ChevronDown} size="sm" color={look.ink} />
+          </Pressable>
+        )}
       </View>
       <Line color={look.ink} size={16}>
         {title}
@@ -467,47 +684,8 @@ export function LiveUpdate({ appName, appMark, title, text, progress, actions }:
       <Line color={look.muted} size={14} weight="400">
         {text}
       </Line>
-      <View
-        accessible
-        accessibilityRole="progressbar"
-        accessibilityLabel={label}
-        accessibilityValue={{ min: 1, max: total, now: current }}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: space['2'] }}
-      >
-        {Array.from({ length: total }, (_, i) => i + 1).map((step) => (
-          <View key={step} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            {step > 1 && (
-              <View
-                style={{
-                  width: 12,
-                  height: 12,
-                  borderRadius: 6,
-                  backgroundColor: step <= current ? palette.mandarine : look.rest,
-                }}
-              />
-            )}
-            <View
-              style={{
-                flex: 1,
-                height: 8,
-                borderRadius: 4,
-                overflow: 'hidden',
-                backgroundColor: look.rest,
-              }}
-            >
-              {/* The running step is half done. */}
-              <View
-                style={{
-                  width: step < current ? '100%' : step === current ? '45%' : '0%',
-                  height: 8,
-                  backgroundColor: palette.mandarine,
-                }}
-              />
-            </View>
-          </View>
-        ))}
-      </View>
-      {actions && (
+      {progress && <UpdateBar {...progress} bar={bar} rest={look.rest} />}
+      {actions && isExpanded && (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space['2'], marginTop: 10 }}>
           {actions.map((action) => (
             <Action key={action.label} {...action} ground={look.chip} ink={look.ink} />

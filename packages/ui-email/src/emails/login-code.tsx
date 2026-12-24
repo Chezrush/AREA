@@ -1,6 +1,6 @@
 import { MailCode, MailDataBox, MailNote, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail, type SessionFacts } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { sessionRows } from '../session.ts';
 import { fill, rich } from '../text.tsx';
 import { amount } from '../units.ts';
@@ -18,6 +18,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       code: '482 913',
       minutes: 10,
       session: {
@@ -29,6 +30,7 @@ export default defineMail({
     } satisfies LoginCodeProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       code: '482 913',
       minutes: 10,
       session: {

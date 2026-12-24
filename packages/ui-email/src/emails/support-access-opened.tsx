@@ -1,6 +1,6 @@
 import { MailButton, MailDataBox, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 import { amount } from '../units.ts';
 
@@ -21,6 +21,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       agent: 'Nadia',
       reason:
         'No longer receives the Twitch streams: I am checking the connection and the last run.',
@@ -31,6 +32,7 @@ export default defineMail({
     } satisfies SupportAccessOpenedProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       agent: 'Nadia',
       reason: 'Ne reçoit plus les lives Twitch : je vérifie la connexion et la dernière exécution.',
       request: 'SUP-2318',

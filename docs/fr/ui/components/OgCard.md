@@ -23,3 +23,5 @@ L’image 1200 × 630 qui accompagne un lien partagé.
 Ses couleurs ne suivent pas le thème. C’est une seule image pour les technologies d’assistance. Un contenu privé ne lui passe aucun nom.
 
 `separator` (« : » par défaut) est la ponctuation entre le type et le titre dans l’alternative textuelle ; elle vient des traductions.
+
+Chaque service accepte aussi `provider`, qui dessine son logo officiel à la place des lettres.

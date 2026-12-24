@@ -19,3 +19,5 @@ La marque d'un service.
 ## Sur mobile
 
 Décorative : écrire toujours le nom du service à côté. Équivalent web : [`ServiceDrop`](../components/ServiceDrop.md).
+
+`provider` dessine le logo officiel à la place des lettres, sur une goutte claire.

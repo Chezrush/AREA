@@ -14,6 +14,8 @@ Les pages d’une personne non connectée, et `AuthSeparator`.
 
 - `logo`, `cardLabel`, `children` : toujours.
 - `title`, `tagline`, `illustration`, `toolbar` : le côté affiche.
+- `isTitleLarge` : un titre d’un seul mot dessiné plus grand, comme sur la page de connexion.
+- `motion` : `isPaused`, `pauseLabel`, `playLabel`, `onToggle`. Un bouton rond avant l’accroche met en pause l’illustration animée (WCAG 2.2.2).
 - `isCentered` : le logo et la carte seuls.
 - `admin` (avec `isCentered`) : les pages du back-office hors connexion. `brandTag`, `environment`, `title`, `intro?`, `back?` et `footer?` : une carte de 460 px, la barre de couleur de l’environnement et son badge.
 - `AuthSeparator` : `label`, un trait avec des mots.

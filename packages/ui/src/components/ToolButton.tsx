@@ -21,6 +21,8 @@ const tool = tv({
 /** Props of {@link ToolButton}: a visible label, or a name for the icon alone. */
 export type ToolButtonProps = {
   icon: LucideIcon;
+  /** Read after the label and not shown, to tell alike rows apart, such as a name. */
+  context?: string;
 } & (
   | { onPress?: AriaButtonProps['onPress']; isDisabled?: boolean; href?: never; isNewTab?: never }
   /** A way somewhere else, such as to open one record from its row. */
@@ -41,12 +43,16 @@ export function ToolButton({
   isDisabled = false,
   href,
   isNewTab = false,
+  context,
   ...name
 }: ToolButtonProps) {
   const content = (
     <>
       <Icon icon={icon} size={name.label === undefined ? 'md' : 'sm'} />
       {name.label}
+      {/* The space is outside the hidden text: it would be trimmed inside. */}
+      {context !== undefined && ' '}
+      {context !== undefined && <span className="sr-only">{context}</span>}
     </>
   );
   if (href !== undefined) {

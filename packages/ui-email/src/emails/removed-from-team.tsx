@@ -1,6 +1,6 @@
 import { MailList, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 
 /** Someone was removed from a team. */
@@ -16,12 +16,14 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       actor: 'Hugo Bernard',
       team: 'Studio Léa',
       when: '21 December at 09:41',
     } satisfies RemovedFromTeamProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       actor: 'Hugo Bernard',
       team: 'Studio Léa',
       when: '21 décembre à 09:41',

@@ -1,7 +1,7 @@
 import { MailDataBox, MailNote, MailText, MailTitle } from '../components/blocks.tsx';
 import { locales } from '../locales/index.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill } from '../text.tsx';
 
 /** The second sign-in step was turned on. */
@@ -16,11 +16,13 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       backupCodeCount: 10,
       when: 'Monday 21 December, 09:41',
     } satisfies TwoStepEnabledProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       backupCodeCount: 10,
       when: 'Lundi 21 décembre, 09:41',
     } satisfies TwoStepEnabledProps,

@@ -21,10 +21,23 @@ import { loginCode, renderMail, toLang } from '@area/ui-email';
 
 const { sender, subject, html, text } = await renderMail(
   loginCode,
-  { address, code: '482 913', minutes: 10, session },
+  { address, assetsUrl, code: '482 913', minutes: 10, session },
   toLang(account.locale),
 );
 ```
+
+`assetsUrl` is the address of the web client, which serves the logo under `/brand/`.
+
+## Preview
+
+```sh
+pnpm --filter @area/ui-email preview        # http://localhost:3000, sample data in English
+pnpm --filter @area/ui-email preview fr 3010
+```
+
+The list on the left holds the 35 emails. The logo and the poster font are served from the preview
+itself. **Opening an email sends its HTML and text to react.email** for a spam check, and the "Send"
+button sends it through the same service: use sample data only.
 
 ## The Go server
 

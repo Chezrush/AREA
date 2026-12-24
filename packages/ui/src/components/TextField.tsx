@@ -40,6 +40,8 @@ export type TextFieldProps = FieldTextProps &
     labelAction?: ReactNode;
     /** Several lines of text. */
     isMultiline?: boolean;
+    /** Keeps the label for assistive technologies only, when a title beside the field names it. */
+    isLabelHidden?: boolean;
   };
 
 /** A labelled text input, of one line or several. */
@@ -52,6 +54,7 @@ export function TextField({
   action,
   labelAction,
   isMultiline = false,
+  isLabelHidden = false,
   ...props
 }: TextFieldProps) {
   const Control = isMultiline ? TextArea : Input;
@@ -64,10 +67,10 @@ export function TextField({
       className={fieldRoot}
     >
       {labelAction === undefined ? (
-        <FieldLabel label={label} />
+        <FieldLabel label={label} isHidden={isLabelHidden} />
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <FieldLabel label={label} />
+          <FieldLabel label={label} isHidden={isLabelHidden} />
           {labelAction}
         </div>
       )}

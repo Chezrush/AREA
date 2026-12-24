@@ -20,4 +20,23 @@ describe('StepChain', () => {
       'Title 2ServiceStep 2',
     ]);
   });
+
+  it('ends a step with its status instead of a position', () => {
+    render(
+      <StepChain
+        label="Chain"
+        steps={[
+          {
+            id: 'a',
+            mark: null,
+            title: 'Live',
+            subtitle: 'Twitch',
+            status: 'Ready',
+            isTrigger: true,
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByRole('listitem').textContent).toBe('LiveTwitchReady');
+  });
 });

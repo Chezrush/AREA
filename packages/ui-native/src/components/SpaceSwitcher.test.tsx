@@ -44,4 +44,18 @@ describe('SpaceSwitcher', () => {
     expect(onChange).toHaveBeenCalledWith('b');
     expect(screen.queryByRole('radio')).toBeNull();
   });
+
+  it('can start with its sheet open', async () => {
+    await render(
+      <SpaceSwitcher
+        title="Change space"
+        closeLabel="Close"
+        sections={sections}
+        selected="a"
+        onChange={jest.fn()}
+        defaultOpen
+      />,
+    );
+    expect(screen.getByRole('radio', { name: 'Cinema, 3 AREA' })).toBeOnTheScreen();
+  });
 });

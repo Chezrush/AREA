@@ -21,4 +21,4 @@ The look of the home screen widgets. **These are not widgets**: a real one needs
 
 With `onPress`, a touch anywhere opens the widget; screen readers find one button that says everything written, beside the controls.
 
-Sizes follow the boards of each platform. Not reproduced, as they are the work of the system: Android dynamic colours (from the wallpaper), the tinted rendering of iOS.
+Sizes follow the boards of each platform. `WidgetAppearance colours="tinted"` (iOS) or `"dynamic"` (Android) previews the colours the system gives the widgets inside; the dynamic ones are a sample of one green wallpaper. A `rectangular` `LockWidget` can also go without `icon`.

@@ -1,7 +1,7 @@
 import { MailList, MailText, MailTitle } from '../components/blocks.tsx';
 import { plural } from '../lang.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 
 /** A team was deleted. */
@@ -21,6 +21,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       owner: 'Léa Martin',
       team: 'Studio Léa',
       areaCount: 14,
@@ -29,6 +30,7 @@ export default defineMail({
     } satisfies TeamDeletedProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       owner: 'Léa Martin',
       team: 'Studio Léa',
       areaCount: 14,

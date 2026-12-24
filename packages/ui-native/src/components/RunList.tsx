@@ -38,7 +38,8 @@ export function RunList({ title, label, children }: RunListProps) {
 /** Props of {@link RunRow}. */
 export interface RunRowProps {
   title: string;
-  subtitle: string;
+  /** Such as what started the run. */
+  subtitle?: string;
   /** Such as the hour of a run, written as a poster. */
   time?: string;
   /** A StatusBadge. A success is written bare. */
@@ -66,7 +67,9 @@ export function RunRow({ title, subtitle, time, status, detail, mark, onPress }:
       )}
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <Text style={[text.bodyStrong, { color: colors.ink }]}>{title}</Text>
-        <Text style={[text.label, { fontSize: 14, color: colors.ink2 }]}>{subtitle}</Text>
+        {subtitle !== undefined && (
+          <Text style={[text.label, { fontSize: 14, color: colors.ink2 }]}>{subtitle}</Text>
+        )}
         {status !== undefined && (
           <BareContext.Provider value="ok">
             <View style={{ marginTop: 2 }}>{status}</View>

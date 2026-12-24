@@ -1,6 +1,6 @@
 import { MailButton, MailList, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 
 /** A new test version is available. */
@@ -21,6 +21,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       version: '3.2.0 (412)',
       notes: [
         { kind: 'new', text: 'Resizable Android widgets, from 2×2 to 4×3' },
@@ -34,6 +35,7 @@ export default defineMail({
     } satisfies BetaVersionProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       version: '3.2.0 (412)',
       notes: [
         { kind: 'new', text: 'Widgets Android redimensionnables, de 2×2 à 4×3' },

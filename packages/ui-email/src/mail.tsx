@@ -13,6 +13,8 @@ export type Sender = 'hello' | 'support' | 'summary' | 'beta' | 'backoffice';
 export interface BrandProps {
   /** Postal address shown in the footer. */
   address: string;
+  /** Where the web client is served, such as "https://area.example": the logo comes from there. */
+  assetsUrl: string;
   /** Where the poster font file is served; optional. */
   posterFontUrl?: string;
 }
@@ -70,6 +72,15 @@ function headerSafe(value: string): string {
     : characters.join('');
 }
 
+// What the preview shows; scripts/preview.ts chooses the language and serves the logo and the font.
+function previewProps<P extends BrandProps>(samples: Record<Lang, P>): P & { lang: Lang } {
+  const env = globalThis.process?.env ?? {};
+  const lang = env.AREA_PREVIEW_LANG === 'fr' ? 'fr' : 'en';
+  const assetsUrl = env.AREA_PREVIEW_ASSETS ?? samples[lang].assetsUrl;
+  const font = env.AREA_PREVIEW_FONT;
+  return { ...samples[lang], assetsUrl, lang, ...(font !== undefined && { posterFontUrl: font }) };
+}
+
 /** Builds a template from what an email says. */
 export function defineMail<Id extends keyof Messages, P extends BrandProps>({
   id,
@@ -84,7 +95,13 @@ export function defineMail<Id extends keyof Messages, P extends BrandProps>({
   const template = ({ lang = 'en', ...props }: P & { lang?: Lang }) => {
     const { body, ...head } = content(props as unknown as P, lang);
     return (
-      <MailLayout {...head} lang={lang} address={props.address} posterFontUrl={props.posterFontUrl}>
+      <MailLayout
+        {...head}
+        lang={lang}
+        address={props.address}
+        assetsUrl={props.assetsUrl}
+        posterFontUrl={props.posterFontUrl}
+      >
         {body}
       </MailLayout>
     );
@@ -94,7 +111,7 @@ export function defineMail<Id extends keyof Messages, P extends BrandProps>({
     sender,
     samples,
     content,
-    PreviewProps: { ...samples.en, lang: 'en' as const },
+    PreviewProps: previewProps(samples),
   });
 }
 
@@ -132,6 +149,7 @@ export async function renderMail<P extends BrandProps>(
         wordwrap: false,
         selectors: [
           { selector: 'h1', options: { uppercase: false } },
+          { selector: 'img', format: 'skip' },
           {
             selector: 'table.a-data',
             format: 'dataTable',

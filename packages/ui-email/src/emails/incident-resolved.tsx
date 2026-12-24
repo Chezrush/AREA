@@ -1,7 +1,7 @@
 import { MailButton, MailDataBox, MailText, MailTitle } from '../components/blocks.tsx';
 import { sentenceStart } from '../lang.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill } from '../text.tsx';
 import { amount } from '../units.ts';
 
@@ -25,6 +25,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       day: 'Monday 21 December',
       from: '14:05',
       to: '14:52',
@@ -37,6 +38,7 @@ export default defineMail({
     } satisfies IncidentResolvedProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       day: 'lundi 21 décembre',
       from: '14:05',
       to: '14:52',

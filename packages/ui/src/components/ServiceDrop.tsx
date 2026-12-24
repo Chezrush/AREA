@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { tv, type VariantProps } from 'tailwind-variants';
 import { Icon } from './Icon';
+import { type Provider, providerLogos } from './ProviderLogo';
 import { type Tone, tones } from './tones';
 
 const drop = tv({
@@ -40,6 +41,8 @@ export type DropColor = Tone;
 export interface ServiceDropProps {
   /** Two letters of the service. */
   mark: string;
+  /** Draws the official logo instead of the letters, on a light drop. */
+  provider?: Provider;
   color?: DropColor;
   size?: VariantProps<typeof drop>['size'];
   icon?: LucideIcon;
@@ -54,13 +57,25 @@ export function ServiceDrop({
   size = 'md',
   icon,
   isLive = false,
+  provider,
 }: ServiceDropProps) {
   return (
     <span
       aria-hidden="true"
-      className={drop({ color, size, isLive, faint: color === 'off' || color === 'cassis' })}
+      className={drop({
+        color: provider ? 'orgeat' : color,
+        size,
+        isLive,
+        faint: !provider && (color === 'off' || color === 'cassis'),
+      })}
     >
-      {icon ? <Icon icon={icon} size="sm" /> : mark}
+      {provider ? (
+        <img src={providerLogos[provider]} alt="" className="size-[62%] object-contain" />
+      ) : icon ? (
+        <Icon icon={icon} size="sm" />
+      ) : (
+        mark
+      )}
     </span>
   );
 }

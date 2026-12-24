@@ -1,5 +1,5 @@
 import { cleanup, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { List, ListRow } from './ListRow';
 
 afterEach(cleanup);
@@ -14,6 +14,17 @@ describe('ListRow', () => {
     const link = screen.getByRole('link', { name: 'Digest' });
     expect(within(link).queryByRole('button')).toBeNull();
     expect(screen.getByRole('list', { name: 'AREA' })).toBeDefined();
+  });
+
+  it('can be a choice made in place', () => {
+    const onPress = vi.fn();
+    render(
+      <List label="Actions">
+        <ListRow title="Send a message" onPress={onPress} />
+      </List>,
+    );
+    screen.getByRole('button', { name: 'Send a message' }).click();
+    expect(onPress).toHaveBeenCalledOnce();
   });
 
   it('can leave out its surface inside a card', () => {

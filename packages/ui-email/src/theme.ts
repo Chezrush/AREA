@@ -23,8 +23,10 @@ export function styleSheet(posterFontUrl?: string): string {
     : '';
   return `${face}
 :root{color-scheme:light dark;supported-color-schemes:light dark}
-.a-mark+.a-word,.a-icon:not(:empty)+td .a-word{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important}
+.a-icon:not(:empty)+td .a-word{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important}
 @media (prefers-color-scheme:dark){
+.a-logo-light{display:none!important}
+.a-logo-dark{display:block!important}
 .a-ground{background-color:${dark.ground}!important}
 .a-card{background-color:${dark.s1}!important}
 .a-ink{color:${dark.ink}!important}

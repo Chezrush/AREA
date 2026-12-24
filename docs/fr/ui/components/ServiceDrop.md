@@ -13,6 +13,7 @@ La marque d’un service.
 ## Props
 
 - `mark` : Deux lettres.
+- `provider` : dessine le logo officiel à la place des lettres, sur une goutte claire.
 - `color` : `off` (défaut), `mandarine`, `curacao`, `litchi`, `pistache`, `grenadine`, `orgeat`, `cassis`.
 - `size` : `sm`, `md` (défaut), `lg`.
 - `icon` : Remplace les lettres.
@@ -22,4 +23,4 @@ La marque d’un service.
 
 ## Notes
 
-Décoratif : le nom du service est écrit à côté. Les logos officiels ne sont pas utilisés. Appelé ServiceLogo dans certains plans.
+Les logos officiels des fournisseurs viennent de `provider`, dessinés sans modification ; voir la page Logos de Storybook.

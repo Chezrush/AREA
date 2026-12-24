@@ -38,6 +38,9 @@ const [isLoaded] = useFonts({
 </ThemeProvider>;
 ```
 
+`ThemeProvider` follows the system for the theme and for reduced motion; `scheme` and
+`isMotionReduced` force them, such as in a demonstration or a test.
+
 In Jest, Lucide must resolve to its CommonJS build:
 
 ```json

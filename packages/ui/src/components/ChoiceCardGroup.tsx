@@ -20,7 +20,7 @@ export interface Choice {
 
 const grid = tv({
   base: 'grid gap-2',
-  variants: { columns: { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3' } },
+  variants: { columns: { 1: '', 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-3' } },
 });
 
 /** Props of {@link ChoiceCardGroup}. */
@@ -31,6 +31,8 @@ export type ChoiceCardGroupProps = FieldTextProps &
     defaultValue?: string;
     onChange?: (value: string) => void;
     isDisabled?: boolean;
+    /** The mark of each card stands beside its title and description, such as for a person. */
+    isMarkBeside?: boolean;
   };
 
 /** One choice among a few that each need an explanation. */
@@ -40,6 +42,7 @@ export function ChoiceCardGroup({
   error,
   choices,
   columns = 2,
+  isMarkBeside = false,
   ...props
 }: ChoiceCardGroupProps) {
   // A description slot inside a Radio would take the one of the group: each card has its own id.
@@ -63,7 +66,8 @@ export function ChoiceCardGroup({
               'aria-describedby': `${id}-${choice.id}`,
             })}
             className={[
-              'group flex min-h-[84px] cursor-pointer flex-col items-start gap-1 rounded-[20px] p-[14px]',
+              'group flex min-h-[84px] cursor-pointer rounded-[20px] p-[14px]',
+              isMarkBeside ? 'items-center gap-3' : 'flex-col items-start gap-1',
               'border-2 border-transparent bg-s2 text-left text-ink',
               press,
               'hover:border-edge selected:border-ink selected:bg-ink selected:text-ground',
@@ -71,19 +75,23 @@ export function ChoiceCardGroup({
               'disabled:cursor-not-allowed disabled:border-dashed disabled:border-line disabled:bg-transparent disabled:text-ink-2',
             ].join(' ')}
           >
-            <span className="flex items-center gap-2 type-body-strong">
-              {choice.mark ?? (choice.icon && <Icon icon={choice.icon} size="sm" />)}
-              {choice.title}
-            </span>
-            {(choice.description ?? choice.disabledReason) !== undefined && (
-              <span
-                id={`${id}-${choice.id}`}
-                className="flex items-start gap-1 type-caption text-ink-2 group-selected:text-ground group-selected:opacity-75"
-              >
-                {choice.disabledReason !== undefined && <Icon icon={Lock} size="sm" />}
-                {choice.disabledReason ?? choice.description}
+            {isMarkBeside && choice.mark}
+            <span className="flex min-w-0 flex-col items-start gap-1">
+              <span className="flex items-center gap-2 type-body-strong">
+                {(!isMarkBeside && choice.mark) ||
+                  (choice.icon && <Icon icon={choice.icon} size="sm" />)}
+                {choice.title}
               </span>
-            )}
+              {(choice.description ?? choice.disabledReason) !== undefined && (
+                <span
+                  id={`${id}-${choice.id}`}
+                  className="flex items-start gap-1 type-caption text-ink-2 group-selected:text-ground group-selected:opacity-75"
+                >
+                  {choice.disabledReason !== undefined && <Icon icon={Lock} size="sm" />}
+                  {choice.disabledReason ?? choice.description}
+                </span>
+              )}
+            </span>
           </Radio>
         ))}
       </div>

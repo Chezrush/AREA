@@ -11,7 +11,8 @@ The main control for an action, or for a navigation that must stand out.
 ## Props
 
 - `label`: Visible text.
-- `variant`: `primary` (default), `ink`, `line`, `soft`, `danger`, `cassis`.
+- `variant`: `primary` (default), `ink`, `line`, `soft`, `danger`, `cassis`, `quiet` (words
+  and an icon without a ground, beside another button).
 - `size`: `md` (default, 60 px) or `sm` (46 px).
 - `isFullWidth`: Takes the whole width, as the submit button of a form.
 - `icon, iconPosition`: A Lucide icon, at the `start` (default) or the `end`.

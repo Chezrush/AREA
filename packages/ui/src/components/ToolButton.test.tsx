@@ -25,4 +25,9 @@ describe('ToolButton', () => {
     expect(link.getAttribute('href')).toBe('/areas/1');
     expect(link.getAttribute('target')).toBe('_blank');
   });
+
+  it('reads the context after the label', () => {
+    render(<ToolButton icon={Trash2} label="Remove" context="Hugo" />);
+    expect(screen.getByRole('button', { name: 'Remove Hugo' })).toBeDefined();
+  });
 });

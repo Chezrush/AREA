@@ -34,3 +34,11 @@ describe('TextField', () => {
     expect(screen.getByRole('button', { name: 'Insert' })).toBeDefined();
   });
 });
+
+describe('TextField with a hidden label', () => {
+  it('keeps its name', () => {
+    render(<TextField label="Store address" isLabelHidden />);
+    expect(screen.getByRole('textbox', { name: 'Store address' })).toBeDefined();
+    expect(screen.getByText('Store address').className).toContain('sr-only');
+  });
+});

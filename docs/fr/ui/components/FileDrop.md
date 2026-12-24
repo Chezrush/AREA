@@ -14,6 +14,7 @@ Une zone qui reçoit un fichier, et `FileSummary` pour le fichier choisi.
 
 - `label`, `hint`, `accept`, `onSelect` : la zone.
 - `FileSummary` : `name`, `detail`, `isInvalid` avec `invalidLabel`.
+- `FileButton` : `label`, `accept`, `onSelect`, un bouton qui ouvre le sélecteur de fichier.
 
 ## Notes
 

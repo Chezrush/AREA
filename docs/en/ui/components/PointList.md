@@ -11,7 +11,7 @@ Short lines of facts, such as permissions.
 ## Props
 
 - `title`: Above the list, and its name.
-- `points`: `{ id, text, marker?, markerLabel? }`.
+- `points`: `{ id, text, marker?, icon?, markerLabel? }`; `icon` draws what the line is about, instead of a tick or a cross.
 
 ## Notes
 

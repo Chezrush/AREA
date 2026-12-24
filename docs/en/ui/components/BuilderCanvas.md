@@ -18,6 +18,6 @@ The surface of the builder: trigger, at most one condition with two branches, re
 
 ## Notes
 
-Every control is a button reachable in the order of the chain. Under 900 px the branches stack. Reordering is done with the tools of BuilderStep, not by dragging.
+Every control is a button reachable in the order of the chain. Under 900 px the branches stack. Without a panel the chain is centred. Reordering is done with the tools of BuilderStep, not by dragging.
 
 With a condition there is no "+" between the trigger and it: a first reaction is inserted under the condition. The `run` of the first step of a branch colours what leads to it.

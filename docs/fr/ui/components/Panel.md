@@ -16,7 +16,8 @@ Une partie de page sous son propre titre.
 - `size` : `poster` est le panneau plus aéré de l’application (profil, réglages, membres), avec un titre plus grand ; `default` est celui du back-office.
 - `isBare` : sans surface, pour une partie titrée dont le contenu apporte la sienne, par exemple une `DataTable`.
 - `actions` : contrôles au bout de la ligne du titre.
-- `tone` : `danger` trace un contour rouge, par exemple autour d’un incident.
+- `tone` : `danger` trace un contour rouge, par exemple autour d’un incident ; `grenadine` remplit le
+  panneau de ce sirop, par exemple autour d’un service à reconnecter.
 - `eyebrow` : une ligne au-dessus du titre, par exemple des badges et une date.
 - `leading` : avant le titre et le contenu, par exemple une `ServiceDrop` ; les actions terminent alors la rangée.
 - `href` : tout le panneau est un seul lien ; il ne contient alors aucun autre contrôle.

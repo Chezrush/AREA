@@ -1,5 +1,5 @@
 import { ExternalLink, LogOut, type LucideIcon, Menu, Search, X } from 'lucide-react';
-import { Fragment, type ReactNode, useId, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useId, useState } from 'react';
 import { Button, Link } from 'react-aria-components';
 import { Avatar } from './Avatar';
 import { BrandTag } from './BrandTag';
@@ -24,6 +24,8 @@ export interface AdminNavItem {
 export interface AdminNavGroup {
   label: string;
   items: readonly AdminNavItem[];
+  /** A link at the end of the heading, such as "Manage". */
+  action?: { label: string; href: string };
   /** Further items under smaller headings, after the items. */
   sections?: readonly { label: string; items: readonly AdminNavItem[] }[];
 }
@@ -40,7 +42,7 @@ export interface AdminShellProps {
   groups: readonly AdminNavGroup[];
   /** Id of the page shown. */
   current?: string;
-  /** Opens the command palette. */
+  /** Opens the command palette, on a press and on Cmd+K or Ctrl+K. */
   search: { label: string; shortcut?: string; onPress: () => void };
   /** A link that leaves the back-office, opened in a new tab. */
   externalLink?: { label: string; href: string; newTabLabel: string };
@@ -54,6 +56,8 @@ export interface AdminShellProps {
   /** Names of the menu button on a narrow screen. */
   menuLabel: string;
   closeMenuLabel: string;
+  /** Starts with the menu of a narrow screen open. */
+  isMenuDefaultOpen?: boolean;
   /** The page. */
   children: ReactNode;
 }
@@ -99,9 +103,26 @@ function NavList({ labelledBy, items, current, onFollow }: NavListProps) {
   );
 }
 
+function useSearchShortcut(open: () => void) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey)) return;
+      if (event.altKey || event.shiftKey || event.defaultPrevented) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('[role="dialog"], [role="alertdialog"]')) return;
+      // Also keeps the browser from taking the keys for its own search.
+      event.preventDefault();
+      open();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open]);
+}
+
 /**
  * The frame of every back-office page: a bar in the colour of the environment, the navigation on the
- * side and the page. Under 900 px the navigation is a menu behind a button.
+ * side and the page. Under 900 px the navigation is a menu behind a button. Cmd+K and Ctrl+K open the
+ * search, except from inside a dialog.
  */
 export function AdminShell({
   environment,
@@ -115,12 +136,14 @@ export function AdminShell({
   account,
   menuLabel,
   closeMenuLabel,
+  isMenuDefaultOpen = false,
   children,
 }: AdminShellProps) {
-  const [isOpen, setOpen] = useState(false);
+  const [isOpen, setOpen] = useState(isMenuDefaultOpen);
   const id = useId();
   const onPhone = isOpen ? '' : 'max-[899px]:hidden';
   const list = { current, onFollow: () => setOpen(false) };
+  useSearchShortcut(search.onPress);
 
   return (
     <div className="relative flex min-h-dvh bg-ground text-ink max-[899px]:flex-col">
@@ -137,7 +160,8 @@ export function AdminShell({
         ].join(' ')}
       >
         <div className="flex items-center justify-between gap-2 px-1">
-          <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+          {/* The environment stands under the brand, not beside it. */}
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-[6px]">
             <div className="flex min-h-target items-center gap-[10px]">
               {/* A logo places itself at the start of its row: here it sits with the tag. */}
               <span className="flex *:self-center">{brand}</span>
@@ -177,12 +201,23 @@ export function AdminShell({
           >
             {groups.map((group, index) => (
               <div key={group.label} className="flex flex-col gap-[1px]">
-                <p
-                  id={`${id}-${index}`}
-                  className="px-3 py-[6px] font-web text-[0.75rem] leading-none font-bold tracking-[0.06em] text-ink-2 uppercase"
-                >
-                  {group.label}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p
+                    id={`${id}-${index}`}
+                    className="px-3 py-[6px] font-web text-[0.75rem] leading-none font-bold tracking-[0.06em] text-ink-2 uppercase"
+                  >
+                    {group.label}
+                  </p>
+                  {group.action && (
+                    <Link
+                      href={group.action.href}
+                      onPress={list.onFollow}
+                      className="inline-flex min-h-target items-center px-3 type-label underline underline-offset-4 hover:decoration-2"
+                    >
+                      {group.action.label}
+                    </Link>
+                  )}
+                </div>
                 <NavList labelledBy={`${id}-${index}`} items={group.items} {...list} />
                 {group.sections?.map((section, position) => (
                   <Fragment key={section.label}>

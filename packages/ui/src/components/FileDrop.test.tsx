@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FileDrop, FileSummary } from './FileDrop';
+import { FileButton, FileDrop, FileSummary } from './FileDrop';
 
 afterEach(cleanup);
 
@@ -11,6 +11,16 @@ describe('FileDrop', () => {
     const { container } = render(
       <FileDrop label="Drop a file" hint="or click" onSelect={onSelect} />,
     );
+    const file = new File(['{}'], 'release.area.json');
+    const input = container.querySelector('input[type="file"]');
+    await userEvent.upload(input as HTMLInputElement, file);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(file);
+  });
+
+  it('can offer the chooser as a button', async () => {
+    const onSelect = vi.fn();
+    const { container } = render(<FileButton label="Choose another file" onSelect={onSelect} />);
+    expect(screen.getByRole('button', { name: 'Choose another file' })).toBeDefined();
     const file = new File(['{}'], 'release.area.json');
     const input = container.querySelector('input[type="file"]');
     await userEvent.upload(input as HTMLInputElement, file);

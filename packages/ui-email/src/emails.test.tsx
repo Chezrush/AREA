@@ -20,8 +20,14 @@ describe.each(all)('%s', (_name, template) => {
     expect(html).toContain(`lang="${lang}"`);
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html.match(/<title/g)).toHaveLength(1);
-    // Nothing is loaded from the network: no image, no style sheet, no script, no font by default.
-    expect(html).not.toMatch(/<img|<link[^>]*stylesheet|<script|url\(|@import/);
+    // Nothing is loaded from the network: no style sheet, no script, no font by default.
+    expect(html).not.toMatch(/<link[^>]*stylesheet|<script|url\(|@import/);
+    // The only images are the two inks of the logo, from the address of the web client.
+    const images = [...html.matchAll(/<img[^>]*src="([^"]*)"/g)].map((image) => image[1]);
+    expect(images).toEqual([
+      'https://area.example/brand/area-ink.png',
+      'https://area.example/brand/area-orgeat.png',
+    ]);
     expect(html.match(/<svg/g)?.length).toBe(html.match(/<svg[^>]*aria-hidden="true"/g)?.length);
     // Gmail cuts a message above 102 kB.
     expect(Buffer.byteLength(html)).toBeLessThan(102_000);

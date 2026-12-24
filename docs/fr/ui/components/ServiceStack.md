@@ -18,3 +18,5 @@ Les services d’un même enregistrement, qui se chevauchent, dans une cellule o
 ## Notes
 
 Pour la chaîne d’un AREA, dont l’ordre compte, utiliser `FlowChain`.
+
+Chaque service accepte aussi `provider`, qui dessine son logo officiel à la place des lettres.

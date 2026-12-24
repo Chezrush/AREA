@@ -24,4 +24,10 @@ describe('Menu', () => {
     expect(onAction).toHaveBeenCalledWith('dark');
     expect(screen.queryByRole('menuitem')).toBeNull();
   });
+
+  it('can start open, once its trigger is laid out', async () => {
+    await render(<Menu trigger={trigger} items={items} onAction={jest.fn()} defaultOpen />);
+    await fireEvent(screen.getByTestId('menu-anchor'), 'layout');
+    expect(screen.getByRole('menuitem', { name: 'Light' })).toBeSelected();
+  });
 });

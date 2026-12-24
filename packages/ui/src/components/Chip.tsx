@@ -1,5 +1,5 @@
 import { type LucideIcon, X } from 'lucide-react';
-import { Button as AriaButton } from 'react-aria-components';
+import { Button as AriaButton, Link as AriaLink } from 'react-aria-components';
 import { tv, type VariantProps } from 'tailwind-variants';
 import { Icon } from './Icon';
 import { type Tone, tones } from './tones';
@@ -40,8 +40,11 @@ export type ChipProps = Pick<VariantProps<typeof chip>, 'variant'> & {
   /** As tall as a button, to stand in a row of actions. */
   isLarge?: boolean;
 } & (
-    | { onRemove?: never; removeLabel?: never }
+    | { onRemove?: never; removeLabel?: never; href?: never }
+    /** The chip leads somewhere, such as to the AREA it names. */
+    | { onRemove?: never; removeLabel?: never; href: string }
     | {
+        href?: never;
         /** Adds a button that removes the chip. */
         onRemove: () => void;
         /** Name of that button, such as "Remove {label}". */
@@ -58,6 +61,7 @@ export function Chip({
   isLarge = false,
   onRemove,
   removeLabel,
+  href,
 }: ChipProps) {
   const className = chip({
     variant,
@@ -65,8 +69,21 @@ export function Chip({
     hasIcon: icon !== undefined,
     isLarge,
   });
+  const classes = tone === undefined ? className : `${tones[tone]} ${className}`;
+  if (href !== undefined) {
+    return (
+      // The pseudo-element keeps a 44 px target on the smaller chips.
+      <AriaLink
+        href={href}
+        className={`${classes} relative cursor-pointer no-underline after:absolute after:inset-x-0 after:-inset-y-[7px] hover:underline`}
+      >
+        {icon && <Icon icon={icon} size="sm" />}
+        <span className="truncate">{label}</span>
+      </AriaLink>
+    );
+  }
   return (
-    <span className={tone === undefined ? className : `${tones[tone]} ${className}`}>
+    <span className={classes}>
       {icon && <Icon icon={icon} size="sm" />}
       <span className="truncate">{label}</span>
       {onRemove && (

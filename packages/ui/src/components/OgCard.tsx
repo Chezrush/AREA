@@ -2,6 +2,7 @@ import { Lock, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import { Logo } from './Logo';
+import { type Provider, providerLogos } from './ProviderLogo';
 import { type Tone, tones } from './tones';
 
 /** The size of a share image. */
@@ -37,6 +38,8 @@ export interface OgDrop {
   id: string;
   mark: string;
   color: Tone;
+  /** Draws the official logo instead of the letters. */
+  provider?: Provider;
 }
 
 /** A person or a team drawn on a card. */
@@ -94,7 +97,15 @@ function Drop({ drop, size, className = '' }: { drop: OgDrop; size: number; clas
       className={`${tones[drop.color]} relative inline-flex size-[calc(var(--r)*2)] shrink-0 items-center justify-center rounded-full bg-(--tone) text-[length:calc(var(--r)*0.76)] leading-none font-bold tracking-[-0.045em] text-(--tone-ink) after:absolute after:inset-[11%] after:rotate-[36deg] after:rounded-full after:border-[length:calc(var(--r)*0.085)] after:border-transparent after:border-l-[rgb(255_255_255/0.6)] after:[clip-path:polygon(0_28%,50%_50%,0_72%)] ${className}`}
       style={{ ['--r' as string]: `${size}px` }}
     >
-      {drop.mark}
+      {drop.provider ? (
+        <img
+          src={providerLogos[drop.provider]}
+          alt=""
+          className="size-[62%] rounded-full bg-orgeat object-contain p-[6%]"
+        />
+      ) : (
+        drop.mark
+      )}
     </span>
   );
 }

@@ -20,6 +20,7 @@ export const LockScreen: StoryObj = {
     <View style={box}>
       <LiveActivity
         appName="AREA"
+        appMark={<Logo variant="app" size="sm" />}
         state="Step 3 of 4"
         title="Release announcement"
         detail="Creating the Calendar event"
@@ -28,6 +29,7 @@ export const LockScreen: StoryObj = {
       />
       <LiveActivity
         appName="AREA"
+        appMark={<Logo variant="app" size="sm" />}
         state="Review"
         title="An answer waits for you"
         detail="Release announcement · mail to the testers"
@@ -62,6 +64,7 @@ export const AndroidUpdate: StoryObj = {
     <View style={box}>
       <LiveUpdate
         appName="AREA · now"
+        appMark={<Logo variant="app" size="sm" />}
         title="Release announcement"
         text="Step 3 of 4 · Creating the Calendar event"
         progress={progress}

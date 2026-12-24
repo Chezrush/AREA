@@ -23,3 +23,5 @@ Une exécution suivie en direct : une chaîne géante dans la couleur de l’ARE
 ## Sur mobile
 
 À placer dans une vue défilante. Avec les animations réduites la chaîne saute à l’étape en cours.
+
+La chaîne est centrée dans la largeur du composant, par exemple un panneau de tablette.

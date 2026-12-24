@@ -32,7 +32,8 @@ const glyphs = {
 /** Props of {@link Notice}. */
 export type NoticeProps = {
   title: string;
-  body?: string;
+  /** Running text, which may hold a Code or a Link. */
+  body?: ReactNode;
   kind?: keyof typeof glyphs;
   action?: ReactNode;
   /** Instead of the icon of the kind, such as a crossed antenna for a lost connection. */

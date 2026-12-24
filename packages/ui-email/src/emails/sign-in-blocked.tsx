@@ -1,7 +1,7 @@
 import { MailButton, MailDataBox, MailNote, MailText, MailTitle } from '../components/blocks.tsx';
 import { locales } from '../locales/index.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 import { amount } from '../units.ts';
 
@@ -22,6 +22,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       attempts: 5,
       minutes: 15,
       lastAttempt: 'Monday 21 December, 09:38',
@@ -32,6 +33,7 @@ export default defineMail({
     } satisfies SignInBlockedProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       attempts: 5,
       minutes: 15,
       lastAttempt: 'Lundi 21 décembre, 09:38',

@@ -73,3 +73,42 @@ describe('DataTable', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('DataTable rows that open', () => {
+  it('moves with J and K and opens with Enter', async () => {
+    const onRowAction = vi.fn();
+    render(
+      <DataTable
+        label="Users"
+        emptyLabel="Nobody"
+        columns={[{ key: 'name', label: 'Name' }]}
+        rows={[
+          { id: 'a', cells: { name: 'Ada' } },
+          { id: 'b', cells: { name: 'Bob' } },
+        ]}
+        onRowAction={onRowAction}
+      />,
+    );
+    // The keys only work with the focus in the table.
+    screen.getAllByRole('row')[1]?.focus();
+    await userEvent.keyboard('jk');
+    expect(document.activeElement?.textContent).toBe('Ada');
+    await userEvent.keyboard('j{Enter}');
+    expect(onRowAction).toHaveBeenCalledWith('b');
+  });
+});
+
+describe('DataTable current row', () => {
+  it('reads that the row is the one shown', () => {
+    render(
+      <DataTable
+        label="Runs"
+        emptyLabel="No run"
+        columns={[{ key: 'name', label: 'Name' }]}
+        rows={[{ id: 'a', cells: { name: 'Digest' } }]}
+        current={{ id: 'a', label: 'shown' }}
+      />,
+    );
+    expect(screen.getByRole('rowheader', { name: 'Digest, shown' })).toBeDefined();
+  });
+});

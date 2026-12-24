@@ -26,3 +26,5 @@ The services of an AREA in order, as drops of one liquid. A passed step melts in
 The paths are rendered in their final state. `requestAnimationFrame` runs while a step runs or a broken pair is connecting, and for the short time a change takes to pour. Nothing moves when the system asks for reduced motion. The chain shrinks when its place is narrower than it.
 
 `AreaCard` sets the colours of the pending discs with `--creux`, `--creux-off` and `--creux-ink`.
+
+Each service also takes `provider`, which draws its official logo instead of the letters. On size `xl`, the logo of a named service is smaller and higher, over its name.

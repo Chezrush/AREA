@@ -18,6 +18,13 @@ describe('Chip', () => {
     expect(onRemove).toHaveBeenCalledOnce();
   });
 
+  it('leads somewhere with an address', () => {
+    render(<Chip label="Issue triage" href="/areas/1" />);
+    expect(screen.getByRole('link', { name: 'Issue triage' }).getAttribute('href')).toBe(
+      '/areas/1',
+    );
+  });
+
   it('takes the colour of a syrup as a tag', () => {
     render(<Chip label="Beta" tone="curacao" />);
     expect(screen.getByText('Beta').parentElement?.className).toContain('--area-curacao');

@@ -8,7 +8,7 @@ import {
 } from '../components/blocks.tsx';
 import { locales } from '../locales/index.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill } from '../text.tsx';
 import { amount } from '../units.ts';
 
@@ -28,6 +28,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       name: 'Léa',
       confirmUrl: 'https://area.example/confirm/8f2c-e41a',
       linkHours: 24,
@@ -35,6 +36,7 @@ export default defineMail({
     } satisfies WelcomeProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       name: 'Léa',
       confirmUrl: 'https://area.example/confirmer/8f2c-e41a',
       linkHours: 24,
