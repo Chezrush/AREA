@@ -32,7 +32,7 @@ func TestRecordEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := grpcapi.New(ingest.New(pool, q), hooks.New(pool, clock.System{}, time.Minute), runs.New(pool), slog.New(slog.DiscardHandler))
+	srv := grpcapi.New(ingest.New(pool, q), hooks.New(pool, clock.System{}, time.Minute), runs.New(pool, clock.System{}), slog.New(slog.DiscardHandler))
 
 	hook := uuid.NewV7()
 	_, err = pool.Exec(ctx, `
@@ -143,7 +143,7 @@ func TestRunHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := grpcapi.New(ingest.New(pool, q), nil, runs.New(pool), slog.New(slog.DiscardHandler))
+	srv := grpcapi.New(ingest.New(pool, q), nil, runs.New(pool, clock.System{}), slog.New(slog.DiscardHandler))
 
 	user, hook, workflow := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	_, err = pool.Exec(ctx, `

@@ -22,6 +22,7 @@ import (
 type Runs interface {
 	ListRuns(ctx context.Context, in *enginev1.ListRunsRequest, opts ...grpc.CallOption) (*enginev1.ListRunsResponse, error)
 	GetRun(ctx context.Context, in *enginev1.GetRunRequest, opts ...grpc.CallOption) (*enginev1.GetRunResponse, error)
+	GetRunStats(ctx context.Context, in *enginev1.GetRunStatsRequest, opts ...grpc.CallOption) (*enginev1.GetRunStatsResponse, error)
 }
 
 var (

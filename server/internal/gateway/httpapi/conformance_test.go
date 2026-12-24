@@ -99,6 +99,11 @@ var operationCodes = map[string]map[int][]string{
 	"deleteWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"listRuns":       {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"getRun":         {401: {"auth.unauthenticated"}, 404: {"run.not_found"}},
+	"getRunStats": {
+		401: {"auth.unauthenticated"},
+		404: {"workflow.not_found"},
+		422: {"request.validation_failed"},
+	},
 }
 
 // responseFormats checks the formats of the contract that kin-openapi ignores by default.
@@ -221,7 +226,7 @@ func workingFakes(t *testing.T) *fakes {
 		},
 		connector: fakeConnector{fakeConnections: &fakeConnections{}, catalog: someCatalog(t)},
 		workflows: &fakeWorkflows{versions: map[string]*workflowv1.WorkflowVersion{"current": {Version: 2, Graph: storedGraph()}}},
-		runs:      &fakeRuns{runs: []*enginev1.Run{runWithEveryField(t)}, next: "after"},
+		runs:      &fakeRuns{runs: []*enginev1.Run{runWithEveryField(t)}, next: "after", stats: statsWithEveryField()},
 		limits:    noLimits(),
 	}
 }
@@ -241,6 +246,16 @@ func runWithEveryField(t *testing.T) *enginev1.Run {
 		{NodeId: "2", Status: enginev1.StepStatus_STEP_STATUS_FAILED, Attempt: 3, ErrorCode: "provider.rejected", Inputs: result},
 	}
 	return run
+}
+
+func statsWithEveryField() *enginev1.GetRunStatsResponse {
+	rate, seconds := 0.5, 1.5
+	counts := &enginev1.RunCounts{Total: 3, Succeeded: 1, Failed: 1}
+	return &enginev1.GetRunStatsResponse{
+		From: "2026-12-23", To: "2026-12-23", Counts: counts, FailureRate: &rate,
+		Days:             []*enginev1.DayStats{{Date: "2026-12-23", Counts: counts, P50Seconds: &seconds, P95Seconds: &seconds}},
+		FailingWorkflows: []*enginev1.WorkflowFailures{{WorkflowId: workflowID, Failed: 1, Finished: 2}},
+	}
 }
 
 // brokenLogout accepts the session and then fails to close it.
@@ -443,6 +458,15 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "listRuns", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
 		{operation: "listRuns", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(
 			apperr.ToGRPC("area.engine", apperr.New(apperr.EngineUnavailable, "retry later")))},
+
+		{operation: "getRunStats", status: 200},
+		{operation: "getRunStats", status: 200, query: "from=2026-12-01&to=2026-12-23&workflowId=" + workflowID},
+		{operation: "getRunStats", status: 400, code: apperr.RequestInvalid, query: "from=yesterday"},
+		unauthenticated("getRunStats"),
+		{operation: "getRunStats", status: 404, code: apperr.WorkflowNotFound, query: "workflowId=" + workflowID, arrange: workflowAnswers(noWorkflow)},
+		{operation: "getRunStats", status: 422, code: apperr.RequestValidationFailed, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.Invalid(apperr.Field{Pointer: "/from", Code: apperr.ValidationInvalid})))},
+		{operation: "getRunStats", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
 
 		{operation: "getRun", status: 200},
 		{operation: "getRun", status: 400, code: apperr.RequestInvalid, badID: true},
