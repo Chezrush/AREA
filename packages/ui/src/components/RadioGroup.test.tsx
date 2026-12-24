@@ -18,4 +18,16 @@ describe('RadioGroup', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith('fail');
     expect(screen.getByRole('radiogroup', { name: 'Notify me' })).toBeDefined();
   });
+
+  it('names a choice by its label and describes it', () => {
+    render(
+      <RadioGroup
+        label="Role"
+        options={[{ id: 'ops', label: 'Ops', description: 'Services and infrastructure.' }]}
+      />,
+    );
+    const radio = screen.getByRole('radio', { name: 'Ops' });
+    const id = radio.getAttribute('aria-describedby')?.split(' ')[0] ?? '';
+    expect(document.getElementById(id)?.textContent).toBe('Services and infrastructure.');
+  });
 });

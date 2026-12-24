@@ -1,0 +1,51 @@
+{
+  "name": "@area/ui-native",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fonts/*": "./fonts/*"
+  },
+  "scripts": {
+    "dev": "storybook dev -p 6007 --disable-telemetry",
+    "build": "storybook build -o storybook-static --disable-telemetry",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "check": "tsc --noEmit && biome check . && jest"
+  },
+  "dependencies": {
+    "@area/ui-tokens": "workspace:*",
+    "lucide-react-native": "1.94.0"
+  },
+  "peerDependencies": {
+    "react": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-svg": "15.16.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@jest/globals": "30.5.2",
+    "@storybook/react-native-web-vite": "11.0.7",
+    "@testing-library/react-native": "^14.1.1",
+    "@types/react": "~19.3.0",
+    "jest": "^30.5.2",
+    "jest-expo": "^58.0.16",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "0.21.2",
+    "storybook": "11.0.7",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  },
+  "jest": {
+    "preset": "jest-expo",
+    "moduleNameMapper": {
+      "^lucide-react-native$": "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js"
+    }
+  }
+}

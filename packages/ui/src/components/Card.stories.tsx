@@ -8,7 +8,19 @@ export default meta;
 export const Variants: StoryObj = {
   render: () => (
     <div className="grid max-w-lg gap-3 sm:grid-cols-2">
-      {(['surface', 'soft', 'mandarine', 'curacao', 'litchi', 'pistache'] as const).map((v) => (
+      {(
+        [
+          'surface',
+          'soft',
+          'mandarine',
+          'curacao',
+          'litchi',
+          'pistache',
+          'grenadine',
+          'orgeat',
+          'cassis',
+        ] as const
+      ).map((v) => (
         <Card key={v} variant={v}>
           {v}
         </Card>

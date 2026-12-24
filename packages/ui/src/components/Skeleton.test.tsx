@@ -11,4 +11,11 @@ describe('Skeleton', () => {
     expect(root?.getAttribute('aria-hidden')).toBe('true');
     expect(root?.children).toHaveLength(3);
   });
+
+  it('draws whole lines of a list', () => {
+    const { container } = render(<Skeleton rows={2} height="item" />);
+    const root = container.firstElementChild;
+    expect(root?.children).toHaveLength(2);
+    expect(root?.firstElementChild?.children).toHaveLength(3);
+  });
 });

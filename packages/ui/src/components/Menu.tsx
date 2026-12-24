@@ -25,7 +25,7 @@ export function Menu({ trigger, items, onAction }: MenuProps) {
   return (
     <MenuTrigger>
       {trigger}
-      <Popover className="min-w-[12rem] rounded-field border border-line bg-surface p-1 text-ink shadow-float">
+      <Popover className="min-w-[300px] max-w-[calc(100vw-24px)] rounded-[26px] border border-line bg-surface p-2 text-ink shadow-float motion-safe:animate-eclot motion-safe:[animation-timing-function:var(--area-m-ressort-vif)]!">
         <AriaMenu onAction={(key) => onAction(String(key))} className="outline-none">
           {items.map((item) => (
             <MenuItem
@@ -33,7 +33,7 @@ export function Menu({ trigger, items, onAction }: MenuProps) {
               id={item.id}
               textValue={item.label}
               isDisabled={item.isDisabled ?? false}
-              className={`flex min-h-target cursor-pointer items-center gap-3 rounded-chip px-3 type-label disabled:cursor-not-allowed disabled:opacity-55 focus:bg-s2 ${item.isDanger ? 'text-danger' : ''}`}
+              className={`flex min-h-[52px] cursor-pointer items-center gap-3 rounded-[18px] px-[10px] type-label font-semibold transition-[transform,scale,background-color] disabled:cursor-not-allowed disabled:opacity-55 focus:bg-s2 focus-visible:-outline-offset-3 motion-safe:pressed:scale-[0.97] ${item.isDanger ? 'text-danger' : ''}`}
             >
               {item.icon && <Icon icon={item.icon} size="sm" />}
               {item.label}

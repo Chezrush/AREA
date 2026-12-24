@@ -5,10 +5,13 @@ const heading = tv({
   base: 'text-ink',
   variants: {
     size: {
-      hero: 'poster-hero',
-      page: 'poster-page',
-      section: 'poster-section',
-      card: 'poster-card',
+      hero: 'poster-hero text-balance [overflow-wrap:anywhere] max-sm:[font-size:clamp(2.5rem,13vw,4.4rem)]',
+      page: 'poster-page text-balance [overflow-wrap:anywhere] max-sm:[font-size:clamp(2.5rem,13vw,4.4rem)]',
+      banner:
+        'poster-section text-balance [font-size:clamp(3rem,6vw,5rem)] [overflow-wrap:anywhere] max-sm:[font-size:clamp(1.75rem,8.6vw,2.5rem)]',
+      section:
+        'poster-section text-balance [overflow-wrap:anywhere] max-sm:[font-size:clamp(1.75rem,8.6vw,2.5rem)]',
+      card: 'poster-card text-balance [overflow-wrap:anywhere]',
       title: 'type-title-2',
       subtitle: 'type-title-3',
     },

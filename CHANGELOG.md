@@ -8,6 +8,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- `@area/ui`, the rest of the boards: web application blocks (builder canvas with a condition branch, space switcher, page headers, store, review and run lists, sign-in layout, share card, splash, animated titles) and back-office blocks (admin shell, command palette, impersonation bar, approvals, rollout steps, timeline, filters, pagination, permission matrix, notification preview, divided lists, service stack and others), each with stories, tests and an EN and FR page.
+- `packages/ui-native` (`@area/ui-native`): the same library for React Native, with the iOS and Android variants of the boards, a theme provider and a Storybook in the browser. Widgets and live activities only draw their look. No client uses it yet and nothing was tried on a device.
+- `packages/ui-email` (`@area/ui-email`): the emails of the boards as React Email templates, in English and French, with an HTML and plain-text export. The server does not use them: it still sends its text emails.
+- `@area/ui-tokens/liquid`: the geometry of the linked drops, shared by the web and mobile libraries.
 - Web client: loads the theme of AREA UI (`theme.css`, without Tailwind's reset) and serves the licences of its fonts under `/licenses/`. The pages look the same and stay in the light theme; none uses the components yet. `packages/ui/README.md` and `HOWTOCONTRIBUTE.md` say how to use and add one.
 - AREA UI, AREA components: `StatusBadge` (with the look of the eight run states), `ServiceDrop`, `FlowChain`, `AreaCard`, `BuilderStep`, `StepConnector`, `ValuePill`, `ServiceRow` and `RunTimeline`.
 - AREA UI, structure and overlays: `Card`, `List`, `ListRow`, `DataTable`, `KeyValue`, `Meter`, `EmptyState`, `Notice`, `Tabs`, `SegmentedControl`, `SideNav`, `Dialog`, `Sheet`, `Popover`, `Tooltip`, `Menu` and toasts.
@@ -20,10 +24,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
+- AREA UI follows the "Sirop" design (its boards and `area3.css`, not in the repository), which the first version of the components did not: an `AreaCard` is now a syrup block with a poster name and drips, `FlowChain` draws linked drops with its own engine, the builder joins its steps with a liquid neck, and buttons, fields, switches, navigation and overlays take their shapes and movements (never under reduced motion). The focus ring is now ink instead of the accent, and the veil behind dialogs is darker. New `AreaStack` and new optional props, listed in each component page. Changed looks: `Icon` `md` is 20 px, `Avatar` and `Logo` sizes follow the design, `runStatus` colours and the icons of queued, failed and suspended runs changed, and `FlowStep.color` is no longer drawn. The web client uses none of these components yet; it takes the letter spacing and font smoothing of the theme and keeps its own focus ring.
 - Run metrics (#377): `area_runs_total` and `area_run_duration_seconds` are now read from the recorded runs and served by `engine-api` instead of being counted in the memory of each worker, so a restart no longer resets them. New setting `ENGINE_METRICS_CACHE_TTL` (10 s). Every `engine-api` replica serves the same totals: aggregate them with `max`, not `sum`.
 
 ### Sécurité
 
+- Dependencies: `domutils`, brought by the new email and mobile UI packages, is pinned to 4.1.0 in `pnpm-workspace.yaml` (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr).
 - Dependencies (#212): `plist` is pinned to 5.2.2 and `parse5` to 8.1.1 in `pnpm-workspace.yaml`, which removes the two high advisories (GHSA-rwwr-mcmf-whxp, GHSA-wp8c-jm64-5g84) that made the `pnpm audit` job fail. Both come through Expo's iOS build tools and the mobile test tooling (jest-expo), not through the shipped app.
 
 ### Documentation

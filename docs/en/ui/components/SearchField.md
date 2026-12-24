@@ -10,11 +10,13 @@ A search box with a button that empties it.
 
 ## Props
 
-- `label`: Name of the field, not shown.
+- `label`: Name of the field.
+- `isLabelVisible`: Writes the label above the box, as next to filters. Hidden by default.
 - `clearLabel`: Name of the clear button.
 - `placeholder`: Example text.
 - `value, defaultValue, onChange`: Controlled or uncontrolled value.
 - `onSubmit, isDisabled`: Enter key, and state.
+- `shortcut`: a key such as `/`, written in the empty box. The page listens to the key.
 
 ## Notes
 

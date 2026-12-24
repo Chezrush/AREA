@@ -13,9 +13,10 @@ Une personne ou une équipe, en image ou en initiales. `AvatarStack` en superpos
 ## Props
 
 - `initials, src` : Initiales, remplacées par l'image quand il y en a une.
-- `color` : `mandarine` (défaut), `curacao`, `litchi`, `pistache`, `grenadine`.
-- `size, shape` : `sm`, `md` (défaut), `lg` ; `person` (défaut) ou `team`.
+- `color` : `mandarine` (défaut), `curacao`, `litchi`, `pistache`, `grenadine`, `orgeat`, `cassis`.
+- `size, shape` : `sm` (32 px), `md` (défaut, 36 px), `lg` (48 px), `xl` (80 px) ; `person` (défaut) ou `team`.
 - `label` : Nomme l'avatar quand le nom n'est pas écrit à côté.
+- `color="ink"` : La couleur du texte, pour le compte de la navigation.
 
 ## À faire
 

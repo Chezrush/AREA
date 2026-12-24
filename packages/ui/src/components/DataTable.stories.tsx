@@ -33,7 +33,14 @@ export const WithSelection: StoryObj = { render: () => <Selectable /> };
 export const LoadingAndEmpty: StoryObj = {
   render: () => (
     <div className="flex flex-col gap-4">
-      <DataTable label="Loading" emptyLabel="No AREA" columns={columns} rows={[]} isLoading />
+      <DataTable
+        label="Loading"
+        emptyLabel="No AREA"
+        columns={columns}
+        rows={[]}
+        isLoading
+        loadingLabel="Loading…"
+      />
       <DataTable label="Empty" emptyLabel="No AREA" columns={columns} rows={[]} />
     </div>
   ),

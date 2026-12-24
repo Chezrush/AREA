@@ -32,4 +32,14 @@ describe('Button', () => {
     render(<Button label="New AREA" href="/areas/new" />);
     expect(screen.getByRole('link', { name: 'New AREA' }).getAttribute('href')).toBe('/areas/new');
   });
+
+  it('can take the whole width', () => {
+    render(<Button label="Sign in" isFullWidth />);
+    expect(screen.getByRole('button', { name: 'Sign in' }).className).toContain('w-full');
+  });
+
+  it('has a dark variant for a button on a syrup', () => {
+    render(<Button variant="cassis" label="Reconnect" />);
+    expect(screen.getByRole('button').className).toContain('bg-cassis');
+  });
 });

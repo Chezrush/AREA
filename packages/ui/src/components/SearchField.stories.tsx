@@ -7,8 +7,9 @@ export default meta;
 
 export const Default: StoryObj = {
   render: () => (
-    <div className="max-w-sm">
+    <div className="flex max-w-sm flex-col gap-4">
       <SearchField label="Search" clearLabel="Clear" placeholder="Search your AREA" />
+      <SearchField label="Search" clearLabel="Clear" defaultValue="release" isLabelVisible />
     </div>
   ),
 };

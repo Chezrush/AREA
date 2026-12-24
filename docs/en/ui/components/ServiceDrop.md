@@ -11,9 +11,12 @@ The mark of a service.
 ## Props
 
 - `mark`: Two letters.
-- `color`: `off` (default), `mandarine`, `curacao`, `litchi`, `pistache`, `grenadine`, `cassis`.
+- `color`: `off` (default), `mandarine`, `curacao`, `litchi`, `pistache`, `grenadine`, `orgeat`, `cassis`.
 - `size`: `sm`, `md` (default), `lg`.
 - `icon`: Replaces the letters.
+- `isLive`: The drop wobbles: its step is running.
+- `size="hero"`: The sign at the top of a card, with a larger icon.
+- `size="xl"`: The portrait of a person on their profile.
 
 ## Notes
 

@@ -1,13 +1,19 @@
 import type { LucideIcon } from 'lucide-react';
-import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components';
+import {
+  Button as AriaButton,
+  type ButtonProps as AriaButtonProps,
+  Link as AriaLink,
+} from 'react-aria-components';
 import { tv } from 'tailwind-variants';
 import { Icon } from './Icon';
+import { press } from './press';
 
 const tool = tv({
   base: [
-    'inline-flex min-h-target min-w-target cursor-pointer items-center justify-center gap-2',
-    'rounded-full bg-transparent text-ink type-label transition duration-press ease-standard',
-    'hover:bg-s2 pressed:scale-95 disabled:cursor-not-allowed disabled:text-ink-2 disabled:opacity-55',
+    'inline-flex min-h-target min-w-target cursor-pointer items-center justify-center gap-[7px]',
+    'rounded-[12px] bg-transparent text-ink type-label',
+    press,
+    'hover:bg-s2 disabled:cursor-not-allowed disabled:text-ink-2 disabled:opacity-55',
   ],
   variants: { withLabel: { true: 'px-3', false: '' } },
 });
@@ -15,12 +21,46 @@ const tool = tv({
 /** Props of {@link ToolButton}: a visible label, or a name for the icon alone. */
 export type ToolButtonProps = {
   icon: LucideIcon;
-  onPress?: AriaButtonProps['onPress'];
-  isDisabled?: boolean;
-} & ({ label: string; 'aria-label'?: never } | { label?: never; 'aria-label': string });
+} & (
+  | { onPress?: AriaButtonProps['onPress']; isDisabled?: boolean; href?: never; isNewTab?: never }
+  /** A way somewhere else, such as to open one record from its row. */
+  | {
+      href: string;
+      /** Its name must then say so. */
+      isNewTab?: boolean;
+      onPress?: never;
+      isDisabled?: never;
+    }
+) &
+  ({ label: string; 'aria-label'?: never } | { label?: never; 'aria-label': string });
 
 /** A quiet control for toolbars and rows, often an icon alone. */
-export function ToolButton({ icon, onPress, isDisabled = false, ...name }: ToolButtonProps) {
+export function ToolButton({
+  icon,
+  onPress,
+  isDisabled = false,
+  href,
+  isNewTab = false,
+  ...name
+}: ToolButtonProps) {
+  const content = (
+    <>
+      <Icon icon={icon} size={name.label === undefined ? 'md' : 'sm'} />
+      {name.label}
+    </>
+  );
+  if (href !== undefined) {
+    return (
+      <AriaLink
+        href={href}
+        {...(isNewTab && { target: '_blank', rel: 'noreferrer' })}
+        {...(name['aria-label'] !== undefined && { 'aria-label': name['aria-label'] })}
+        className={`${tool({ withLabel: name.label !== undefined })} no-underline`}
+      >
+        {content}
+      </AriaLink>
+    );
+  }
   return (
     <AriaButton
       {...(onPress && { onPress })}
@@ -28,8 +68,7 @@ export function ToolButton({ icon, onPress, isDisabled = false, ...name }: ToolB
       isDisabled={isDisabled}
       className={tool({ withLabel: name.label !== undefined })}
     >
-      <Icon icon={icon} />
-      {name.label}
+      {content}
     </AriaButton>
   );
 }

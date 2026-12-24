@@ -22,4 +22,9 @@ describe('Tabs', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith('team');
     expect(screen.getByRole('tabpanel').textContent).toBe('Team runs');
   });
+
+  it('has a pill look with the same behaviour', () => {
+    render(<Tabs label="Views" variant="pills" items={[{ id: 'a', label: 'A', content: 'Aa' }]} />);
+    expect(screen.getByRole('tab', { name: 'A' }).getAttribute('aria-selected')).toBe('true');
+  });
 });

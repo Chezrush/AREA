@@ -13,8 +13,9 @@ Un service, à choisir ou à gérer.
 ## Props
 
 - `mark, name, detail` : Contenu.
-- `trailing` : Badge ou bouton, hors du choix.
-- `onPress, isDisabled` : Fait de la ligne un choix.
+- `trailing` : Badge ou bouton ; un bouton garde son propre appui.
+- `onPress, isDisabled` : Fait de toute la ligne un choix, avec un chevron.
+- `href` : La ligne est un lien. `isOutlined` : Un contour arrondi autour de la ligne.
 
 ## Notes
 

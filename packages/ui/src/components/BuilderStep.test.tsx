@@ -25,6 +25,12 @@ describe('BuilderStep', () => {
     expect(onPress).toHaveBeenCalledOnce();
   });
 
+  it('is only a note when it cannot be pressed', () => {
+    render(<EmptyStep label="Do nothing" description="The AREA stops there" />);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('The AREA stops there')).toBeDefined();
+  });
+
   it('offers to add a step', async () => {
     const onPress = vi.fn();
     render(<EmptyStep label="Add a reaction" onPress={onPress} />);

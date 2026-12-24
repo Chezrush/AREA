@@ -12,4 +12,10 @@ describe('Switch', () => {
     await userEvent.click(screen.getByRole('switch', { name: 'Enable digest' }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith(true);
   });
+
+  it('shows its label first as a setting', () => {
+    render(<Switch label="Active" isLabelFirst />);
+    expect(screen.getByText('Active').className).not.toContain('sr-only');
+    expect(screen.getByRole('switch', { name: 'Active' })).toBeDefined();
+  });
 });

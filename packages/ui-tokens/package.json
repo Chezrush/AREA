@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/tokens.ts",
+    "./liquid": "./src/liquid.ts",
     "./tokens.css": "./tokens.css"
   },
   "scripts": {

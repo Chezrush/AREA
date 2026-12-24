@@ -38,7 +38,38 @@ describe('DataTable', () => {
     rerender(<DataTable {...props} isLoading />);
     // Rows already there stay while they are refreshed.
     expect(screen.getByRole('grid')).toBeDefined();
-    rerender(<DataTable {...props} rows={[]} isLoading />);
+    rerender(<DataTable {...props} rows={[]} isLoading loadingLabel="Loading…" />);
     expect(screen.queryByRole('grid')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('Loading…');
+  });
+
+  it('keeps the ticks of the other pages when all or none are asked', async () => {
+    const onChange = vi.fn();
+    const selection = { onChange, rowLabel: 'Select row', allLabel: 'Select all' };
+    const { rerender } = render(
+      <DataTable {...props} selection={{ ...selection, selected: ['9'] }} />,
+    );
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all' }));
+    expect(onChange).toHaveBeenLastCalledWith(['9', '1']);
+    rerender(<DataTable {...props} selection={{ ...selection, selected: ['9', '1'] }} />);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Select all' }));
+    expect(onChange).toHaveBeenLastCalledWith(['9']);
+  });
+
+  it('leaves a column out of a narrow window', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('639'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    render(
+      <DataTable
+        {...props}
+        columns={[...props.columns, { key: 'owner', label: 'Owner', isHiddenOnSmall: true }]}
+      />,
+    );
+    expect(screen.queryByRole('columnheader', { name: 'Owner' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Name' })).toBeDefined();
+    vi.unstubAllGlobals();
   });
 });

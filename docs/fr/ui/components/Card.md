@@ -13,7 +13,7 @@ Une surface qui regroupe un contenu lié.
 ## Props
 
 - `children` : Contenu.
-- `variant` : `surface` (défaut), `soft`, ou une couleur sirop : `mandarine`, `curacao`, `litchi`, `pistache`.
+- `variant` : `surface` (défaut), `soft`, ou une couleur sirop : `mandarine`, `curacao`, `litchi`, `pistache`, `grenadine`, `orgeat`, `cassis`, ou `outline` (une bordure, pour une carte secondaire) et `alert` (une bordure rouge, pour une carte dangereuse).
 - `href` : Toute la carte est un lien.
 
 ## Notes

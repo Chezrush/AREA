@@ -13,7 +13,7 @@ La forme d'un contenu en cours de chargement.
 ## Props
 
 - `rows` : Nombre de blocs, 1 par défaut.
-- `height` : `text` (défaut), `row`, `card`.
+- `height` : `text` (défaut), `row`, `card`, `item` (une ligne de liste entière : goutte, deux lignes et une pastille), `banner` et `tile` (le modèle mis en avant et les cartes du Store).
 
 ## À faire
 
@@ -25,4 +25,4 @@ Un squelette pour une action courte (utiliser `Spinner`).
 
 ## Écart avec la Passation
 
-`height` est une des trois hauteurs nommées et non une valeur libre, et les blocs pulsent au lieu de scintiller.
+`height` est une des six formes nommées et non une valeur libre.

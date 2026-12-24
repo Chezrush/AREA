@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Mail } from 'lucide-react';
+import { Mail, Plus } from 'lucide-react';
 import { TextField } from './TextField';
+import { ToolButton } from './ToolButton';
 
 const meta: Meta = { title: 'Forms/TextField' };
 
@@ -13,6 +14,7 @@ export const States: StoryObj = {
       <TextField label="Email" defaultValue="ada" error="Add an @ and a domain" />
       <TextField label="Name" defaultValue="Ada" hint="Shown to your team" isDisabled />
       <TextField label="Message" isMultiline />
+      <TextField label="Subject" labelAction={<ToolButton icon={Plus} label="Insert a value" />} />
     </div>
   ),
 };

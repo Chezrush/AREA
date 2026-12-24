@@ -16,6 +16,7 @@ Un contrôle désactivé avec la raison écrite à côté.
 
 - `reason` : Pourquoi, et ce qui le rendrait utilisable.
 - `children` : Fonction qui rend le contrôle avec l’identifiant de la raison.
+- `isFullWidth` : le contrôle prend toute la largeur.
 
 ## Notes
 

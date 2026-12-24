@@ -13,7 +13,7 @@ Une icône Lucide qui prend la couleur du texte voisin.
 ## Props
 
 - `icon` : Une icône Lucide.
-- `size` : `md` (défaut, 24 px) ou `sm` (16 px).
+- `size` : `md` (défaut, 20 px) ou `sm` (16 px).
 - `label` : Nomme l'icône ; sans lui, elle est décorative.
 
 ## À faire

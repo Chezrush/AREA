@@ -1,11 +1,15 @@
 # AreaCard
 
-One AREA in a list.
+One AREA of a list, as a large block of its syrup with drips under it. `AreaStack` piles the blocks up.
 
 ## Usage
 
 ```tsx
-<AreaCard name={area.name} href={`/areas/${area.id}`} chain={<FlowChain … />} />
+<AreaStack label={t('areas.all')}>
+  {areas.map((area) => (
+    <AreaCard key={area.id} name={area.name} href={`/areas/${area.id}`} chain={<FlowChain … />} />
+  ))}
+</AreaStack>
 ```
 
 ## Props
@@ -14,8 +18,14 @@ One AREA in a list.
 - `chain`: A FlowChain.
 - `status, meta`: StatusBadge and last run.
 - `actions`: Switch or Menu.
-- `isPaused`: Greys the name; add a status in words too.
+- `tone`: Syrup of the AREA. Mandarine by default.
+- `isPaused`: The block dries up; add a status in words too.
+- `needsAction`: The block turns grenadine, even when paused.
+- `description, services`: What the AREA does, and its services in words.
+- `notice, callToAction`: Why it needs an action, and the button that does it.
+
+`AreaStack` takes `label`, which names the list, and keyed `AreaCard` elements as children.
 
 ## Notes
 
-The title is an `h3`: use it under an `h2`.
+The title is an `h3`: use it under an `h2`. The columns follow the width of the block, not of the window. The drips are decorative, and the last block of a stack has none.

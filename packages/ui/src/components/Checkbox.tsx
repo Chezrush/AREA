@@ -38,11 +38,19 @@ export function Checkbox({ label, error, ...props }: CheckboxProps) {
       >
         {({ isSelected, isIndeterminate }) => (
           <>
-            <span className="flex size-5 shrink-0 items-center justify-center rounded-chip border-2 border-edge group-selected:border-ink group-selected:bg-ink group-selected:text-ground group-indeterminate:border-ink group-indeterminate:bg-ink group-indeterminate:text-ground group-focus-visible:outline-3 group-focus-visible:outline-offset-3 group-focus-visible:outline-accent">
-              {isIndeterminate ? (
-                <Icon icon={Minus} size="sm" />
-              ) : (
-                isSelected && <Icon icon={Check} size="sm" />
+            <span
+              className={[
+                'flex size-[22px] shrink-0 items-center justify-center rounded-[6px] border-2 bg-surface',
+                'group-selected:border-accent group-selected:bg-accent group-selected:text-on-accent',
+                'group-indeterminate:border-accent group-indeterminate:bg-accent group-indeterminate:text-on-accent',
+                'group-focus-visible:outline-3 group-focus-visible:outline-offset-3 group-focus-visible:outline-ink',
+                error === undefined ? 'border-edge' : 'border-danger',
+              ].join(' ')}
+            >
+              {(isSelected || isIndeterminate) && (
+                <span className="flex motion-safe:animate-coche">
+                  <Icon icon={isIndeterminate ? Minus : Check} size="sm" />
+                </span>
               )}
             </span>
             {label}

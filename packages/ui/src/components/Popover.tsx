@@ -15,7 +15,7 @@ export function Popover({ trigger, label, children }: PopoverProps) {
   return (
     <DialogTrigger>
       {trigger}
-      <AriaPopover className="max-w-sm rounded-card border border-line bg-surface text-ink shadow-float">
+      <AriaPopover className="max-w-sm rounded-[26px] border border-line bg-surface text-ink shadow-float motion-safe:animate-eclot motion-safe:[animation-timing-function:var(--area-m-ressort-vif)]!">
         <Dialog aria-label={label} className="p-4 outline-none">
           {children}
         </Dialog>

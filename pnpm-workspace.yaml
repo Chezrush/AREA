@@ -20,6 +20,10 @@ allowBuilds:
 #          (GHSA-rwwr-mcmf-whxp, fixed in 5.0.1). Remove it once simple-plist depends on plist 5 or later.
 #   parse5: jest-expo pulls jest-environment-jsdom, whose jsdom 26 and @types/jsdom ask for parse5 7
 #          (GHSA-wp8c-jm64-5g84, fixed in 8.1.1). Remove it once jest-environment-jsdom moves to jsdom 27 or later.
+#   domutils: react-email (through html-to-text) and react-native-svg (through css-select) ask for domutils 3
+#          (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr, fixed in 4.1.0). css-select 5 does not work with 4.x, so do not
+#          import `react-native-svg/css`. Remove it once htmlparser2 and css-select depend on 4.1.0 or later.
 overrides:
+  domutils: 4.1.0
   plist: 5.2.2
   parse5: 8.1.1

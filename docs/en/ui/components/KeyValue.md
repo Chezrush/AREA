@@ -11,6 +11,7 @@ Facts about one thing, each with its name.
 ## Props
 
 - `rows`: `{ label, value }`; labels are unique.
+- `labelWidth`: `sm` (default), `md` or `lg`; everything stacks under 640 px.
 - `layout`: `columns` (default) or `stacked`.
 
 ## Notes

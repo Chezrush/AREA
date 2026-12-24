@@ -60,7 +60,7 @@ export function Combobox({
           aria-label={openLabel}
           className="-mr-3 inline-flex size-target shrink-0 cursor-pointer items-center justify-center rounded-full disabled:cursor-not-allowed"
         >
-          <Icon icon={ChevronDown} />
+          <Icon icon={ChevronDown} size="sm" />
         </Button>
       </div>
       <FieldNotes hint={hint} error={error} />

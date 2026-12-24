@@ -17,4 +17,14 @@ describe('Chip', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remove Discord' }));
     expect(onRemove).toHaveBeenCalledOnce();
   });
+
+  it('takes the colour of a syrup as a tag', () => {
+    render(<Chip label="Beta" tone="curacao" />);
+    expect(screen.getByText('Beta').parentElement?.className).toContain('--area-curacao');
+  });
+
+  it('can be large', () => {
+    render(<Chip label="Dev" isLarge />);
+    expect(screen.getByText('Dev').parentElement?.className).toContain('min-h-[46px]');
+  });
 });

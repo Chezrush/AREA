@@ -20,4 +20,13 @@ describe('Link', () => {
     expect(link.getAttribute('target')).toBe('_blank');
     expect(link.getAttribute('rel')).toBe('noreferrer');
   });
+
+  it('keeps the height of the sentence it is in', () => {
+    render(
+      <Link href="/terms" isInline>
+        Terms
+      </Link>,
+    );
+    expect(screen.getByRole('link', { name: 'Terms' }).className).not.toContain('min-h-target');
+  });
 });

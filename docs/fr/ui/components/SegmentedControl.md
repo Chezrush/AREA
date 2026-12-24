@@ -13,6 +13,7 @@ Une courte rangée de filtres ou de choix exclusifs.
 ## Props
 
 - `label` : Nomme le groupe.
+- `isLabelVisible` : Écrit le libellé au-dessus des segments. Masqué par défaut.
 - `options` : `{ id, label, icon?, count? }`.
 - `selected, onChange` : Identifiants choisis.
 - `isMultiple` : Plusieurs à la fois (`aria-pressed`) ; sinon des boutons radio, un toujours choisi.

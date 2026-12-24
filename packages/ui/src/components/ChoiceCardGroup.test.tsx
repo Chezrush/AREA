@@ -32,4 +32,25 @@ describe('ChoiceCardGroup', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Member' }));
     expect(onChange).toHaveBeenCalledExactlyOnceWith('member');
   });
+
+  it('says why a choice cannot be made', () => {
+    render(
+      <ChoiceCardGroup
+        label="Access"
+        choices={[
+          {
+            id: 'a',
+            title: 'Admin',
+            description: 'All',
+            icon: Users,
+            disabledReason: 'Owner only',
+          },
+        ]}
+      />,
+    );
+    const radio = screen.getByRole('radio', { name: 'Admin' });
+    expect(radio.hasAttribute('disabled')).toBe(true);
+    const id = radio.getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(id)?.textContent).toBe('Owner only');
+  });
 });

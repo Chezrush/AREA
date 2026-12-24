@@ -12,10 +12,11 @@ One line of a `List`.
 
 ## Props
 
-- `title, subtitle`: Text.
-- `leading, trailing`: Before and after the text; `trailing` stays outside the link.
-- `href`: Where the text leads.
+- `title, subtitle`: Text, or a `Highlight` of it.
+- `leading, trailing`: Before and after the text; a control in `trailing` keeps its own press.
+- `href`: Where the whole row leads, with a chevron.
 - `List: label`: Names the list.
+- `List isBare`: No surface, only divided rows, inside a card or a panel.
 
 ## Notes
 
