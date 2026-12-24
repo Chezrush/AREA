@@ -395,6 +395,9 @@ importers:
       '@area/api-client':
         specifier: workspace:*
         version: link:../packages/api-client
+      '@area/ui':
+        specifier: workspace:*
+        version: link:../packages/ui
       '@hookform/resolvers':
         specifier: 7.0.15
         version: 7.0.15(react-hook-form@7.93.0(@types/react@19.3.3)(react@19.3.1))(zod@4.6.7)
@@ -435,6 +438,9 @@ importers:
       '@playwright/test':
         specifier: 1.66.0
         version: 1.66.0
+      '@tailwindcss/vite':
+        specifier: 4.3.5
+        version: 4.3.5(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4))
       '@testing-library/dom':
         specifier: 10.4.2
         version: 10.4.2

@@ -17,7 +17,7 @@ same elements. So the clients share everything except the rendering code.
 | Design tokens: same names, same values (section 2) | Visible components (`<button>` on web, `<Pressable>` on Android) |
 | Translation keys and texts (section 5) | Layout and navigation (React Router on web, Expo Router on mobile) |
 | API client and types (`packages/api-client`, contract § 10) | Platform accessibility APIs (ARIA on web, `accessibilityLabel` on Android) |
-| Component names, props and behaviour (section 3) | Styling technique (CSS Modules on web, `StyleSheet` on mobile) |
+| Component names, props and behaviour (section 3) | Styling technique (Tailwind CSS on web, `StyleSheet` on mobile: ADR 0019) |
 
 Why not shared components (React Native Web, Tamagui): they would tie the web client to React Native
 and drop React Aria Components, which the contract requires on the web (§ 11).

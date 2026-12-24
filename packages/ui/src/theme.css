@@ -1,0 +1,228 @@
+/*
+ * AREA UI without Tailwind's reset of the browser styles, for a client whose pages still rely on
+ * them. Tailwind's own colours, spacing, radii, text sizes, shadows, blurs and easing curves are
+ * removed: for those, only the values of the design tokens have a utility. Weights, leading,
+ * tracking and widths keep Tailwind's scales.
+ */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "@area/ui-tokens/tokens.css";
+@import "@fontsource-variable/inter";
+
+@plugin "tailwindcss-react-aria-components";
+
+@source "./";
+
+/* "dark:" follows the theme of tokens.css: the chosen one, else the system preference. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:not([data-theme="light"], [data-theme="light"] *)) {
+      @slot;
+    }
+  }
+}
+
+/* A subset of Anybody, under the SIL Open Font License (fonts/OFL.txt). */
+@font-face {
+  font-family: "AREA Poster";
+  src: url("./fonts/area-poster.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 50% 150%;
+  font-display: swap;
+}
+
+/* "inline": a utility reads the token variable itself, so it follows the theme where it is used. */
+@theme inline {
+  --color-*: initial;
+  --spacing-*: initial;
+  --radius-*: initial;
+  --text-*: initial;
+  --font-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --blur-*: initial;
+  --ease-*: initial;
+
+  --color-surface: var(--area-s1);
+  --color-ground: var(--area-ground);
+  --color-ink: var(--area-ink);
+  --color-ink-2: var(--area-ink-2);
+  --color-s1: var(--area-s1);
+  --color-s2: var(--area-s2);
+  --color-line: var(--area-line);
+  --color-edge: var(--area-edge);
+  --color-off: var(--area-off);
+  --color-off-cote: var(--area-off-cote);
+  --color-off-ink: var(--area-off-ink);
+  --color-accent: var(--area-accent);
+  --color-accent-press: var(--area-accent-press);
+  --color-on-accent: var(--area-on-accent);
+  --color-accent-soft: var(--area-accent-soft);
+  --color-on-accent-soft: var(--area-on-accent-soft);
+  --color-danger: var(--area-danger);
+  --color-danger-soft: var(--area-danger-soft);
+  --color-on-danger: var(--area-on-danger);
+  --color-success: var(--area-success);
+  --color-success-soft: var(--area-success-soft);
+  --color-warning: var(--area-warning);
+  --color-warning-soft: var(--area-warning-soft);
+  --color-dot: var(--area-dot);
+  --color-scrim: var(--area-scrim);
+  --color-glass-bg: var(--area-glass-bg);
+  --color-glass-edge: var(--area-glass-edge);
+  --color-glass-opaque: var(--area-glass-opaque);
+  --color-mandarine: var(--area-mandarine);
+  --color-mandarine-cote: var(--area-mandarine-cote);
+  --color-curacao: var(--area-curacao);
+  --color-curacao-cote: var(--area-curacao-cote);
+  --color-litchi: var(--area-litchi);
+  --color-litchi-cote: var(--area-litchi-cote);
+  --color-pistache: var(--area-pistache);
+  --color-pistache-cote: var(--area-pistache-cote);
+  --color-grenadine: var(--area-grenadine);
+  --color-grenadine-cote: var(--area-grenadine-cote);
+  --color-orgeat: var(--area-orgeat);
+  --color-orgeat-cote: var(--area-orgeat-cote);
+  --color-cassis: var(--area-cassis);
+  --color-cassis-cote: var(--area-cassis-cote);
+
+  --spacing-0: 0px;
+  --spacing-target: var(--area-size-target);
+  --spacing-cta: var(--area-size-cta);
+  --spacing-1: var(--area-space-1);
+  --spacing-2: var(--area-space-2);
+  --spacing-3: var(--area-space-3);
+  --spacing-4: var(--area-space-4);
+  --spacing-5: var(--area-space-5);
+  --spacing-6: var(--area-space-6);
+  --spacing-7: var(--area-space-7);
+  --spacing-8: var(--area-space-8);
+  --spacing-9: var(--area-space-9);
+
+  --radius-chip: var(--area-radius-chip);
+  --radius-field: var(--area-radius-field);
+  --radius-card: var(--area-radius-card);
+  --radius-panel: var(--area-radius-panel);
+  --radius-block: var(--area-radius-block);
+  --radius-full: var(--area-radius-full);
+
+  /* Fontsource names the variable font "Inter Variable". */
+  --font-web: "Inter Variable", var(--area-font-web);
+  --font-poster: var(--area-font-poster);
+
+  --shadow-float: var(--area-shadow-float);
+  --blur-bar: var(--area-blur-bar);
+  --blur-sheet: var(--area-blur-sheet);
+
+  --ease-standard: var(--area-ease-standard);
+  --ease-exit: var(--area-ease-exit);
+  --ease-spring: var(--area-ease-spring);
+  --ease-ressort: var(--area-m-ressort);
+  --ease-ressort-vif: var(--area-m-ressort-vif);
+  --ease-goutte: var(--area-ressort);
+  --ease-enter: var(--area-m-sortie);
+  --transition-duration-press: var(--area-m-1);
+  --transition-duration-state: var(--area-m-2);
+  --transition-duration-enter: var(--area-m-3);
+  --transition-duration-page: var(--area-m-4);
+
+  /* Also for a bare "transition-*": the tokens shorten these when motion is reduced. */
+  --default-transition-duration: var(--area-m-1);
+  --default-transition-timing-function: var(--area-ease-standard);
+}
+
+@utility type-body {
+  font: var(--area-type-body);
+  font-family: var(--font-web);
+}
+
+@utility type-body-strong {
+  font: var(--area-type-body-strong);
+  font-family: var(--font-web);
+}
+
+@utility type-label {
+  font: var(--area-type-label);
+  font-family: var(--font-web);
+}
+
+@utility type-caption {
+  font: var(--area-type-caption);
+  font-family: var(--font-web);
+}
+
+@utility type-title-2 {
+  font: var(--area-type-title-2);
+  font-family: var(--font-web);
+}
+
+@utility type-title-3 {
+  font: var(--area-type-title-3);
+  font-family: var(--font-web);
+}
+
+@utility poster-hero {
+  font-family: var(--font-poster);
+  font-size: var(--area-poster-hero);
+  font-weight: var(--area-poster-weight);
+  font-stretch: var(--area-poster-stretch);
+  line-height: var(--area-poster-leading);
+  letter-spacing: var(--area-poster-tracking);
+}
+
+@utility poster-page {
+  font-family: var(--font-poster);
+  font-size: var(--area-poster-page);
+  font-weight: var(--area-poster-weight);
+  font-stretch: var(--area-poster-stretch);
+  line-height: var(--area-poster-leading);
+  letter-spacing: var(--area-poster-tracking);
+}
+
+@utility poster-admin {
+  font-family: var(--font-poster);
+  font-size: var(--area-poster-admin);
+  font-weight: var(--area-poster-weight);
+  font-stretch: var(--area-poster-stretch);
+  line-height: var(--area-poster-leading);
+  letter-spacing: var(--area-poster-tracking);
+}
+
+@utility poster-section {
+  font-family: var(--font-poster);
+  font-size: var(--area-poster-section);
+  font-weight: var(--area-poster-weight);
+  font-stretch: var(--area-poster-stretch);
+  line-height: var(--area-poster-leading);
+  letter-spacing: var(--area-poster-tracking);
+}
+
+@utility poster-card {
+  font-family: var(--font-poster);
+  font-size: var(--area-poster-card);
+  font-weight: var(--area-poster-weight);
+  font-stretch: var(--area-poster-stretch);
+  line-height: var(--area-poster-leading);
+  letter-spacing: var(--area-poster-tracking);
+}
+
+@layer base {
+  body {
+    background-color: var(--area-ground);
+    color: var(--area-ink);
+    font: var(--area-type-body);
+    font-family: var(--font-web);
+  }
+
+  /* The focus ring of the handover. */
+  :focus-visible {
+    outline: 3px solid var(--area-accent);
+    outline-offset: 3px;
+  }
+}
