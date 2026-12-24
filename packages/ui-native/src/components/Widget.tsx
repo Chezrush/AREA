@@ -1,14 +1,27 @@
-import { palette, space } from '@area/ui-tokens';
+import { space } from '@area/ui-tokens';
 import { Check, CircleCheck, CirclePause, type LucideIcon, Unplug } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
-import { type Tone, touchTarget, useTheme, useTone } from '../theme';
+import { type Tone, touchTarget } from '../theme';
 import { Icon } from './Icon';
 import { InkContext } from './ink';
 import { runStatus } from './run-status';
+import { useWidgetLook, type WidgetColours, WidgetColoursContext } from './widget-look';
 import { Big, grow, Line, RunList, Stale, type WidgetRun, WidgetState } from './widget-parts';
 
+export type { WidgetColours } from './widget-look';
 export type { WidgetRun } from './widget-parts';
+
+/** The widgets inside take the colours the system gives them. */
+export function WidgetAppearance({
+  colours,
+  children,
+}: {
+  colours?: WidgetColours | undefined;
+  children: ReactNode;
+}) {
+  return <WidgetColoursContext.Provider value={colours}>{children}</WidgetColoursContext.Provider>;
+}
 
 /*
  * The look of the home screen widgets. A real widget is drawn by the system, from SwiftUI
@@ -46,9 +59,14 @@ function Frame({
   tone,
   label,
   children,
-}: WidgetFrameProps & { tone?: Tone | undefined; label: string; children: ReactNode }) {
-  const { colors } = useTheme();
-  const toned = useTone(tone ?? 'off');
+}: WidgetFrameProps & {
+  tone?: Exclude<Tone, 'off'> | undefined;
+  label: string;
+  children: ReactNode;
+}) {
+  const look = useWidgetLook();
+  const colours = useContext(WidgetColoursContext);
+  const toned = tone ? look.syrup(tone) : undefined;
   const platform = Platform.OS === 'android' ? 'android' : 'ios';
   const [width, height] = boxes[platform][size];
   const style = {
@@ -58,10 +76,10 @@ function Frame({
     overflow: 'hidden',
     borderRadius: platform === 'android' ? 24 : 22,
     padding: space['4'],
-    backgroundColor: tone ? toned.tone : colors.s1,
+    backgroundColor: toned?.ground ?? look.surface,
   } as const;
   return (
-    <InkContext.Provider value={tone ? toned.ink : undefined}>
+    <InkContext.Provider value={toned?.ink ?? (colours && look.ink)}>
       {onPress ? (
         // A touch anywhere opens. The outer view is not one element for screen readers, so that the
         // controls inside stay reachable: the button behind them is what they find.
@@ -108,7 +126,7 @@ export function MessageWidget({
   isSignedOut = false,
   ...frame
 }: MessageWidgetProps) {
-  const { colors } = useTheme();
+  const look = useWidgetLook();
   const isLarge = frame.size === 'large';
   const isSmall = frame.size === 'small';
   const disc = (diameter: number) =>
@@ -120,7 +138,7 @@ export function MessageWidget({
           borderRadius: diameter,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: colors.s2,
+          backgroundColor: look.soft,
         }}
       >
         <Icon icon={icon} size={diameter > 40 ? 'lg' : 'sm'} />
@@ -192,7 +210,7 @@ export function SwitchWidget({
   runs,
   ...frame
 }: SwitchWidgetProps) {
-  const { colors } = useTheme();
+  const look = useWidgetLook();
   const isSmall = frame.size === 'small';
   const state = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space['3'] }}>
@@ -200,7 +218,7 @@ export function SwitchWidget({
         <Icon
           icon={isOn ? CircleCheck : CirclePause}
           size="sm"
-          color={isOn ? palette.cassis : colors.ink}
+          color={isOn && tone !== 'off' ? look.syrup(tone).ink : look.ink}
         />
         <Line size={isSmall ? 13 : 14}>{stateLabel}</Line>
       </View>
@@ -222,7 +240,7 @@ export function SwitchWidget({
         alignItems: isOn ? 'flex-end' : 'flex-start',
         paddingHorizontal: 4,
         borderRadius: height / 2,
-        backgroundColor: isOn ? palette.cassis : colors.s2,
+        backgroundColor: isOn ? look.on.track : look.soft,
       }}
     >
       <View
@@ -232,10 +250,10 @@ export function SwitchWidget({
           borderRadius: height,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: isOn ? palette.pistache : colors.ink2,
+          backgroundColor: isOn ? look.on.knob : look.ink2,
         }}
       >
-        {isOn && <Icon icon={Check} size="sm" color={palette.cassis} />}
+        {isOn && <Icon icon={Check} size="sm" color={look.on.mark} />}
       </View>
     </Pressable>
   );
@@ -243,7 +261,7 @@ export function SwitchWidget({
   return (
     <Frame
       {...frame}
-      tone={isOn ? tone : undefined}
+      tone={isOn && tone !== 'off' ? tone : undefined}
       label={sentence(
         name,
         stateLabel,
@@ -368,8 +386,8 @@ function Tile({
   count: WidgetCount;
   isAlert: boolean;
 }) {
-  const { colors } = useTheme();
-  const ink = isAlert ? palette.cassis : colors.ink;
+  const look = useWidgetLook();
+  const ink = isAlert ? look.alert.ink : look.ink;
   return (
     <InkContext.Provider value={ink}>
       <View
@@ -381,7 +399,7 @@ function Tile({
           paddingLeft: space['3'],
           paddingRight: space['2'],
           paddingVertical: 10,
-          backgroundColor: isAlert ? palette.grenadine : colors.s2,
+          backgroundColor: isAlert ? look.alert.ground : look.soft,
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -409,7 +427,7 @@ export function SummaryWidget({
   runsLabel,
   ...frame
 }: SummaryWidgetProps) {
-  const { colors } = useTheme();
+  const look = useWidgetLook();
   const isFailing = failures.value > 0;
   const stale = staleLabel !== undefined && <Stale label={staleLabel} />;
   if (frame.size === 'small') {
@@ -423,7 +441,7 @@ export function SummaryWidget({
           <Icon
             icon={isFailing ? runStatus.failed.icon : runStatus.succeeded.icon}
             size="sm"
-            color={isFailing ? palette.cassis : colors.ink}
+            color={isFailing ? look.syrup('grenadine').ink : look.ink}
           />
           <Line weight="700">{title}</Line>
         </View>
@@ -505,6 +523,8 @@ export function ReconnectWidget({
   staleLabel,
   ...frame
 }: ReconnectWidgetProps) {
+  const look = useWidgetLook();
+  const { ink } = look.syrup('grenadine');
   const isSmall = frame.size === 'small';
   return (
     <Frame
@@ -519,7 +539,7 @@ export function ReconnectWidget({
       )}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-        <Icon icon={Unplug} size="sm" color={palette.cassis} />
+        <Icon icon={Unplug} size="sm" color={ink} />
         <Line size={12}>{stateLabel}</Line>
       </View>
       {isSmall && <View style={fill} />}
@@ -541,7 +561,7 @@ export function ReconnectWidget({
                 borderTopColor: 'rgba(37, 6, 15, 0.18)',
               }}
             >
-              <Icon icon={point.icon} size="sm" color={palette.cassis} />
+              <Icon icon={point.icon} size="sm" color={ink} />
               <View style={fill}>
                 <Line>{point.text}</Line>
               </View>
@@ -564,12 +584,12 @@ export function ReconnectWidget({
               justifyContent: 'center',
               borderRadius: 99,
               paddingHorizontal: space['4'],
-              backgroundColor: palette.cassis,
+              backgroundColor: look.button.ground,
             }}
           >
             <Text
               maxFontSizeMultiplier={grow}
-              style={{ color: palette.orgeat, fontSize: 14, fontWeight: '700' }}
+              style={{ color: look.button.ink, fontSize: 14, fontWeight: '700' }}
             >
               {actionLabel}
             </Text>

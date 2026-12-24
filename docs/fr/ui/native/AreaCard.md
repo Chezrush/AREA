@@ -25,3 +25,5 @@ Un AREA dans une liste, comme un bloc de son sirop avec des coulures dessous. `A
 ## Sur mobile
 
 La couleur se verse depuis l’interrupteur et s’y retire ; les coulures gonflent lentement ; le bloc s’écrase un peu sous le doigt. Rien ne bouge quand les animations sont réduites. Le dernier bloc d’une pile n’a pas de coulures. Équivalent web : [`AreaCard`](../components/AreaCard.md).
+
+Les gouttes tombent une fois quand le bloc se remplit.

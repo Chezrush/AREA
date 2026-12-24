@@ -22,4 +22,6 @@ The main control for an action, or for a navigation that must stand out.
 
 ## On mobile
 
+A pending button fades to 80 %, so that its progress text stays readable.
+
 No `type`: React Native has no forms. `accessibilityHint` replaces `aria-describedby`. On a coloured surface (`InkContext`), `ink` and `line` buttons take its writing, so a call to action on a syrup is cassis in both themes. Web counterpart: [`Button`](../components/Button.md).

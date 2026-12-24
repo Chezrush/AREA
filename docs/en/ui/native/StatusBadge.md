@@ -13,6 +13,7 @@ The state of an AREA, a run or a connection.
 - `kind`: `ok`, `neutral`, `live`, `warn`, `bad`, `ink`.
 - `icon`, `label`: a state is never a colour alone. The loader spins.
 - `runStatus`: the kind and icon of each state of a run.
+- `isBare` writes it without its chip, such as at the end of a row.
 
 ## On mobile
 

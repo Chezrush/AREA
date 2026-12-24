@@ -1,7 +1,7 @@
 import { MailButton, MailList, MailText, MailTitle } from '../components/blocks.tsx';
 import { locales } from '../locales/index.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 
 /** A role in a team changed. */
@@ -18,6 +18,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       actor: 'Léa Martin',
       team: 'Studio Léa',
       role: 'admin',
@@ -25,6 +26,7 @@ export default defineMail({
     } satisfies RoleChangedProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       actor: 'Léa Martin',
       team: 'Studio Léa',
       role: 'admin',

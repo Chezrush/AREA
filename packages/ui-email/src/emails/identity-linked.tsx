@@ -1,7 +1,7 @@
 import { MailDataBox, MailNote, MailText, MailTitle } from '../components/blocks.tsx';
 import { locales } from '../locales/index.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 
 /** An external identity was linked to the account. */
@@ -19,6 +19,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       provider: 'Google',
       email: 'lea@mail.example',
       when: 'Monday 21 December, 09:41',
@@ -27,6 +28,7 @@ export default defineMail({
     } satisfies IdentityLinkedProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       provider: 'Google',
       email: 'lea@mail.example',
       when: 'Lundi 21 décembre, 09:41',

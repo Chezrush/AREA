@@ -16,4 +16,13 @@ describe('DividedList', () => {
     expect(screen.getByRole('list', { name: 'Failures' })).toBeDefined();
     expect(screen.getByRole('listitem').textContent).toBe('Unregistered deviceRemoved.Extra160');
   });
+
+  it('keeps the controls of a wrapping row after its text', () => {
+    render(
+      <DividedList>
+        <DividedRow title="Store" trailing={<button type="button">Remove</button>} isWrapping />
+      </DividedList>,
+    );
+    expect(screen.getByRole('listitem').textContent).toBe('StoreRemove');
+  });
 });

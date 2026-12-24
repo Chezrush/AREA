@@ -1,6 +1,6 @@
 import { MailButton, MailDataBox, MailNote, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail, type SessionFacts } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { sessionRows } from '../session.ts';
 import { fill } from '../text.tsx';
 
@@ -20,6 +20,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       session: {
         when: 'Monday 21 December, 09:41 (Paris time)',
         device: 'Chrome 131 on macOS',
@@ -32,6 +33,7 @@ export default defineMail({
     } satisfies NewSignInProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       session: {
         when: 'Lundi 21 décembre, 09:41 (heure de Paris)',
         device: 'Chrome 131 sur macOS',

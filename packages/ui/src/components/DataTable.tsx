@@ -1,6 +1,7 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, Minus } from 'lucide-react';
-import { type ReactNode, useSyncExternalStore } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Check, GripVertical, Minus } from 'lucide-react';
+import { type ReactNode, type RefObject, useEffect, useRef, useSyncExternalStore } from 'react';
 import {
+  Button,
   Cell,
   Checkbox,
   Column,
@@ -9,6 +10,7 @@ import {
   Table,
   TableBody,
   TableHeader,
+  useDragAndDrop,
 } from 'react-aria-components';
 import { Icon } from './Icon';
 import { Skeleton } from './Skeleton';
@@ -29,6 +31,8 @@ export interface DataColumn {
 export interface DataRow {
   id: string;
   cells: Readonly<Record<string, ReactNode>>;
+  /** The name of the row in words, for type-ahead and dragging, when its first cell is not text. */
+  textValue?: string;
 }
 
 /** The sort of a {@link DataTable}. */
@@ -46,6 +50,16 @@ export interface Selection {
   allLabel: string;
 }
 
+/** Rows the reader puts in order, by dragging them or with the keyboard. */
+export interface Reorder {
+  /** Receives every row id in its new order. */
+  onReorder: (ids: string[]) => void;
+  /** Name of the handle of a row; the name of the row is read after it. */
+  handleLabel: string;
+  /** Name of the column of the handles. */
+  columnLabel: string;
+}
+
 /** Props of {@link DataTable}. The first column names the row. */
 export interface DataTableProps {
   label: string;
@@ -60,6 +74,11 @@ export interface DataTableProps {
   /** The parent sorts the rows. */
   onSortChange?: (sort: Sort) => void;
   selection?: Selection;
+  reorder?: Reorder;
+  /** Opens a record, on a press or Enter. The keys J and K then move from row to row. */
+  onRowAction?: (id: string) => void;
+  /** The row whose detail is shown beside the table. `label` is read after its name. */
+  current?: { id: string; label: string };
   /** Under the rows, such as a Pagination. */
   footer?: ReactNode;
 }
@@ -143,6 +162,31 @@ function Loading({
   );
 }
 
+/** J and K move the focus down and up the rows while it is in the table. */
+function useRowKeys(table: RefObject<HTMLElement | null>, isEnabled: boolean) {
+  useEffect(() => {
+    if (!isEnabled) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const step = { j: 1, k: -1 }[event.key];
+      if (step === undefined || event.metaKey || event.ctrlKey || event.altKey) return;
+      // A single letter shortcut must only work where the focus is (WCAG 2.1.4).
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target || !table.current?.contains(target)) return;
+      if (target.closest('input, textarea, select, [contenteditable]')) return;
+      const rows = [...(table.current?.querySelectorAll<HTMLElement>('tbody [role="row"]') ?? [])];
+      const current = rows.findIndex((row) => row.contains(document.activeElement));
+      const next = rows[current < 0 ? 0 : current + step];
+      if (!next) return;
+      // Before the type-ahead of the table takes the letter.
+      event.preventDefault();
+      event.stopPropagation();
+      next.focus();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [table, isEnabled]);
+}
+
 /** Records compared column by column. */
 export function DataTable({
   label,
@@ -154,16 +198,38 @@ export function DataTable({
   sort,
   onSortChange,
   selection,
+  onRowAction,
+  current,
+  reorder,
   footer,
 }: DataTableProps) {
+  const { dragAndDropHooks } = useDragAndDrop({
+    getItems: (keys) => [...keys].map((key) => ({ 'text/plain': String(key) })),
+    onReorder: ({ keys, target }) => {
+      // Dropped on itself: nothing moves.
+      if (keys.has(target.key)) return;
+      const moved = rows.filter((row) => keys.has(row.id)).map((row) => row.id);
+      const ids = rows.map((row) => row.id).filter((id) => !moved.includes(id));
+      const after = target.dropPosition === 'after' ? 1 : 0;
+      ids.splice(ids.indexOf(String(target.key)) + after, 0, ...moved);
+      reorder?.onReorder(ids);
+    },
+  });
+  const body = useRef<HTMLDivElement>(null);
+  useRowKeys(body, onRowAction !== undefined);
   // Left out of the table, not hidden by CSS: the arrow keys would still stop on a hidden cell.
   const isSmall = useIsNarrow(639);
   const isMedium = useIsNarrow(1239);
   const columns = allColumns.filter(
     (column) => !(column.isHiddenOnSmall && isSmall) && !(column.isHiddenOnMedium && isMedium),
   );
+  const nameOf = (row: DataRow) => {
+    const first = row.cells[allColumns[0]?.key ?? ''];
+    return row.textValue ?? (typeof first === 'string' ? first : undefined);
+  };
   return (
     <div
+      ref={body}
       aria-busy={isLoading}
       className="w-full rounded-[28px] bg-s1 px-3 pt-[6px] pb-[10px] text-ink"
     >
@@ -174,6 +240,7 @@ export function DataTable({
         ) : (
           <Table
             aria-label={label}
+            {...(reorder && { dragAndDropHooks })}
             selectionMode={selection ? 'multiple' : 'none'}
             {...(selection && {
               selectedKeys: [...selection.selected],
@@ -185,6 +252,7 @@ export function DataTable({
                 else selection.onChange(keys.size === 0 ? elsewhere : [...keys].map(String));
               },
             })}
+            {...(onRowAction && { onRowAction: (key) => onRowAction(String(key)) })}
             {...(sort && { sortDescriptor: { column: sort.key, direction: sort.direction } })}
             {...(onSortChange && {
               onSortChange: (next) =>
@@ -193,6 +261,11 @@ export function DataTable({
             className="w-full border-separate border-spacing-0 text-left"
           >
             <TableHeader>
+              {reorder && (
+                <Column className="w-target border-b border-line px-2">
+                  <span className="sr-only">{reorder.columnLabel}</span>
+                </Column>
+              )}
               {selection && (
                 <Column className="w-target border-b border-line px-2">
                   <Tick label={selection.allLabel} />
@@ -230,18 +303,37 @@ export function DataTable({
               renderEmptyState={() => <p className="p-5 type-label text-ink-2">{emptyLabel}</p>}
             >
               {rows.map((row) => (
-                <Row key={row.id} id={row.id} className="group/row motion-safe:animate-monte">
+                <Row
+                  key={row.id}
+                  id={row.id}
+                  className={`group/row motion-safe:animate-monte ${onRowAction ? 'cursor-pointer' : ''}`}
+                >
+                  {reorder && (
+                    <Cell className={`${cell} px-2`}>
+                      <Button
+                        slot="drag"
+                        aria-label={[reorder.handleLabel, nameOf(row)].filter(Boolean).join(' ')}
+                        className="flex size-target cursor-grab items-center justify-center rounded-full text-ink-2"
+                      >
+                        <Icon icon={GripVertical} size="sm" />
+                      </Button>
+                    </Cell>
+                  )}
                   {selection && (
                     <Cell className={`${cell} px-2`}>
                       <Tick label={selection.rowLabel} />
                     </Cell>
                   )}
-                  {columns.map((column) => (
+                  {columns.map((column, index) => (
                     <Cell
                       key={column.key}
-                      className={`${cell} text-[length:0.9375rem] ${column.align === 'end' ? 'text-right whitespace-nowrap tabular-nums' : ''}`}
+                      {...(index === 0 && { textValue: nameOf(row) ?? '' })}
+                      className={`${cell} text-[length:0.9375rem] ${column.align === 'end' ? 'text-right whitespace-nowrap tabular-nums' : ''} ${row.id === current?.id ? 'bg-s2 first:rounded-l-[14px] last:rounded-r-[14px]' : ''}`}
                     >
                       {row.cells[column.key]}
+                      {index === 0 && row.id === current?.id && (
+                        <span className="sr-only">, {current.label}</span>
+                      )}
                     </Cell>
                   ))}
                 </Row>

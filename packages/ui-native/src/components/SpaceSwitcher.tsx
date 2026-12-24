@@ -1,7 +1,15 @@
 import { radius } from '@area/ui-tokens';
 import { Check, ChevronsUpDown, Monitor } from 'lucide-react-native';
 import { useState } from 'react';
-import { Animated, Platform, Pressable, Text, View } from 'react-native';
+import {
+  Animated,
+  Platform,
+  Pressable,
+  type StyleProp,
+  Text,
+  View,
+  type ViewStyle,
+} from 'react-native';
 import { text, touchTarget, useTheme } from '../theme';
 import { Avatar, type AvatarProps } from './Avatar';
 import { Icon } from './Icon';
@@ -30,6 +38,10 @@ export interface SpaceSwitcherProps {
   onChange: (id: string) => void;
   /** Under the list, such as where teams are created. */
   note?: string;
+  /** Starts with the sheet open, such as when another screen sends here to change space. */
+  defaultOpen?: boolean;
+  /** Places the button; the sheet still covers the parent of the switcher. */
+  style?: StyleProp<ViewStyle>;
 }
 
 /** The space in use, and the way to another one. */
@@ -40,16 +52,18 @@ export function SpaceSwitcher({
   selected,
   onChange,
   note,
+  defaultOpen = false,
+  style,
 }: SpaceSwitcherProps) {
   const { colors } = useTheme();
   const press = usePress();
-  const [isOpen, setOpen] = useState(false);
+  const [isOpen, setOpen] = useState(defaultOpen);
   const current = sections
     .flatMap((section) => section.spaces)
     .find((space) => space.id === selected);
   return (
     <>
-      <Animated.View style={[press.style, { alignSelf: 'flex-start' }]}>
+      <Animated.View style={[press.style, { alignSelf: 'flex-start' }, style]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={current?.name ?? title}

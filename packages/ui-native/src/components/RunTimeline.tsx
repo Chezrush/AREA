@@ -35,6 +35,14 @@ export interface TimelineStep {
   panels?: readonly TimelinePanel[];
   /** Folds the panels under a button of this name, such as "Received and produced". */
   panelsLabel?: string;
+  /** The folded panels start open. */
+  isPanelsOpen?: boolean;
+  /** Replaces the icon of the state, such as for a step that never started. */
+  stateIcon?: LucideIcon;
+  /** The step never ran: it is written fainter. Say it in words too, with `stateLabel`. */
+  isAhead?: boolean;
+  /** A second folded group after `detail`, such as the technical detail of an error. */
+  more?: { label: string; panels: readonly TimelinePanel[] };
   /** Such as the error message and what to do about it. */
   detail?: ReactNode;
   /** A line under the card, such as the branch that was not taken. */
@@ -48,9 +56,17 @@ export interface RunTimelineProps {
   steps: readonly TimelineStep[];
 }
 
-function Panels({ panels, label }: { panels: readonly TimelinePanel[]; label?: string }) {
+function Panels({
+  panels,
+  label,
+  isInitiallyOpen = false,
+}: {
+  panels: readonly TimelinePanel[];
+  label?: string;
+  isInitiallyOpen?: boolean;
+}) {
   const { colors } = useTheme();
-  const [isOpen, setOpen] = useState(false);
+  const [isOpen, setOpen] = useState(isInitiallyOpen);
   const isShown = label === undefined || isOpen;
   return (
     <View style={{ borderRadius: radius.card, backgroundColor: colors.s2, paddingHorizontal: 14 }}>
@@ -135,7 +151,14 @@ function Step({ step, index, isLast }: { step: TimelineStep; index: number; isLa
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           {step.mark}
           <View style={{ flex: 1 }}>
-            <Text style={[text.title3, { fontSize: 17, color: colors.ink }]}>{step.title}</Text>
+            <Text
+              style={[
+                text.title3,
+                { fontSize: 17, color: step.isAhead ? colors.ink2 : colors.ink },
+              ]}
+            >
+              {step.title}
+            </Text>
             {step.subtitle !== undefined && (
               <Text style={[text.label, { fontSize: 14, color: colors.ink2 }]}>
                 {step.subtitle}
@@ -144,7 +167,11 @@ function Step({ step, index, isLast }: { step: TimelineStep; index: number; isLa
           </View>
         </View>
         <BareContext.Provider value="calm">
-          <StatusBadge {...runStatus[step.state]} label={step.stateLabel} />
+          <StatusBadge
+            {...runStatus[step.state]}
+            {...(step.stateIcon && { icon: step.stateIcon })}
+            label={step.stateLabel}
+          />
         </BareContext.Provider>
         {(step.time !== undefined || step.attempts !== undefined) && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4 }}>
@@ -156,9 +183,11 @@ function Step({ step, index, isLast }: { step: TimelineStep; index: number; isLa
           <Panels
             panels={step.panels}
             {...(step.panelsLabel !== undefined && { label: step.panelsLabel })}
+            {...(step.isPanelsOpen && { isInitiallyOpen: true })}
           />
         )}
         {step.detail}
+        {step.more !== undefined && <Panels panels={step.more.panels} label={step.more.label} />}
       </View>
       {step.note !== undefined && (
         <Text style={[text.label, { paddingTop: 12, textAlign: 'center', color: colors.ink2 }]}>

@@ -1,9 +1,12 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Pause, Play } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Button } from 'react-aria-components';
 import { BrandTag } from './BrandTag';
 import { EnvBadge, type Environment } from './EnvBadge';
+import { Icon } from './Icon';
 import { Link } from './Link';
 import { PosterTitle } from './PosterTitle';
+import { press } from './press';
 
 const card =
   'w-full min-w-0 self-center bg-surface text-ink motion-safe:animate-monte max-sm:px-[18px] max-sm:py-[20px]';
@@ -36,20 +39,26 @@ export type AuthLayoutProps = {
         footer?: ReactNode;
       };
       title?: never;
+      isTitleLarge?: never;
       tagline?: never;
       illustration?: never;
       toolbar?: never;
+      motion?: never;
     }
   | {
       isCentered?: false;
       admin?: never;
       /** The poster title of the page. */
       title: string;
+      /** A one-word title, drawn bigger, as on the sign-in page. */
+      isTitleLarge?: boolean;
       tagline?: string;
       /** Under the title, such as a FlowChain of size "xl". */
       illustration?: ReactNode;
       /** Across from the logo, such as the choice of language. */
       toolbar?: ReactNode;
+      /** A moving illustration: a round button before the tagline pauses and resumes it. */
+      motion?: { isPaused: boolean; pauseLabel: string; playLabel: string; onToggle: () => void };
     }
 );
 
@@ -74,7 +83,7 @@ export function AuthLayout(props: AuthLayoutProps) {
           className={`absolute inset-x-0 top-0 h-[6px] ${environment.env === 'production' ? 'bg-grenadine' : 'bg-curacao'}`}
         />
         <div className="flex w-full max-w-[460px] flex-col gap-[22px]">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col items-start gap-2">
             <div className="flex items-center gap-[10px]">
               <span className="flex *:self-center">{logo}</span>
               <BrandTag label={brandTag} />
@@ -120,7 +129,7 @@ export function AuthLayout(props: AuthLayoutProps) {
       </main>
     );
   }
-  const { title, tagline, illustration, toolbar } = props;
+  const { title, tagline, illustration, toolbar, motion } = props;
   return (
     <div className="flex min-h-dvh flex-col overflow-hidden bg-ground text-ink">
       <header className="flex flex-wrap items-center justify-between gap-5 px-[clamp(20px,4vw,56px)] py-[28px]">
@@ -129,12 +138,25 @@ export function AuthLayout(props: AuthLayoutProps) {
       </header>
       <main className="mx-auto flex w-full max-w-[1400px] flex-1 flex-wrap justify-between gap-x-[56px] gap-y-[40px] px-[clamp(20px,4vw,56px)] pt-[30px] pb-8">
         <div className="flex min-w-0 flex-[1_1_560px] flex-col justify-between gap-[40px]">
-          <div>
-            <PosterTitle size="auth">{title}</PosterTitle>
-            {tagline !== undefined && (
-              <p className="mt-[26px] font-poster text-[2.1rem] leading-[0.9] font-black text-ink-2 [font-stretch:64%]">
-                {tagline}
-              </p>
+          <div className="[container-type:inline-size]">
+            <PosterTitle size={props.isTitleLarge ? 'signIn' : 'auth'}>{title}</PosterTitle>
+            {(tagline !== undefined || motion) && (
+              <div className="mt-[26px] flex items-center gap-3">
+                {motion && (
+                  <Button
+                    aria-label={motion.isPaused ? motion.playLabel : motion.pauseLabel}
+                    onPress={motion.onToggle}
+                    className={`inline-flex size-[48px] shrink-0 cursor-pointer items-center justify-center rounded-full bg-s2 text-ink hover:bg-line ${press}`}
+                  >
+                    <Icon icon={motion.isPaused ? Play : Pause} />
+                  </Button>
+                )}
+                {tagline !== undefined && (
+                  <p className="min-w-0 font-poster text-[2.1rem] leading-[0.9] font-black text-ink-2 [font-stretch:64%]">
+                    {tagline}
+                  </p>
+                )}
+              </div>
             )}
           </div>
           {illustration}

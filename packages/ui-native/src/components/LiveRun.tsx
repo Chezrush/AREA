@@ -36,7 +36,10 @@ export function LiveRun({
 }: LiveRunProps) {
   const { colors, isMotionReduced } = useTheme();
   const { tone: ground, ink } = useTone(tone);
-  const { width } = useWindowDimensions();
+  const { width: windowWidth } = useWindowDimensions();
+  // The room it really has, such as one pane of a tablet; the window until that is measured.
+  const [room, setRoom] = useState<number>();
+  const width = room ?? windowWidth;
   const { r, step } = flowGeometry.xl;
   const last = chain.steps.length - 1;
   const at = Math.max(0, Math.min(chain.activeIndex ?? chain.reached ?? last, last));
@@ -58,7 +61,11 @@ export function LiveRun({
   }, [goal, isMotionReduced, shift]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: ground, paddingTop: topInset }}>
+    <View
+      testID="live-run"
+      style={{ flex: 1, backgroundColor: ground, paddingTop: topInset }}
+      onLayout={({ nativeEvent }) => setRoom(nativeEvent.layout.width)}
+    >
       <InkContext.Provider value={ink}>
         <View style={{ paddingHorizontal: 18, gap: space['3'] }}>
           {header}

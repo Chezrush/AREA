@@ -23,4 +23,4 @@ L’apparence des widgets de l’écran d’accueil. **Ce ne sont pas des widget
 
 Avec `onPress`, toucher n’importe où ouvre le widget ; les lecteurs d’écran trouvent un bouton qui dit tout ce qui est écrit, à côté des commandes.
 
-Les tailles suivent les planches de chaque plateforme. Non reproduits, car c’est le travail du système : les couleurs dynamiques d’Android (tirées du fond d’écran), le rendu teinté d’iOS.
+Les tailles suivent les planches de chaque plateforme. `WidgetAppearance colours="tinted"` (iOS) ou `"dynamic"` (Android) donne un aperçu des couleurs que le système applique aux widgets qu’il contient ; les couleurs dynamiques sont un exemple tiré d’un seul fond d’écran vert. Un `LockWidget` `rectangular` peut aussi se passer d’`icon`.

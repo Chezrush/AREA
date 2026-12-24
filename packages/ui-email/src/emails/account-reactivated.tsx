@@ -1,6 +1,6 @@
 import { MailButton, MailNote, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill } from '../text.tsx';
 
 /** A disabled account is active again. */
@@ -15,11 +15,13 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       ticket: 'SUP-2331',
       appUrl: 'https://area.example/areas',
     } satisfies AccountReactivatedProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       ticket: 'SUP-2331',
       appUrl: 'https://area.example/areas',
     } satisfies AccountReactivatedProps,

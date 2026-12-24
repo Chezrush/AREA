@@ -17,6 +17,7 @@ Une étiquette courte : une catégorie, une valeur, une adresse déjà saisie.
 - `tone` : Une couleur de sirop, qui fait de l’étiquette un tag. Elle remplace les couleurs de la variante.
 - `onRemove, removeLabel` : Ajoute un bouton de retrait ; le libellé est alors obligatoire.
 - `isLarge` : Une puce plus haute.
+- `href` : Fait de la puce un lien, par exemple vers l’AREA qu’elle nomme. Pas avec `onRemove`.
 
 ## À faire
 

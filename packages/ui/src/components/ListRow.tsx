@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-aria-components';
+import { Button, Link } from 'react-aria-components';
 import { Icon } from './Icon';
 
 /** A list of {@link ListRow}. */
@@ -39,43 +39,54 @@ export interface ListRowProps {
   trailing?: ReactNode;
   /** Where the row leads. */
   href?: string;
+  /** Makes the row a choice made in place, when it leads to no other page. */
+  onPress?: () => void;
 }
 
 /** One line of a List. */
-export function ListRow({ title, subtitle, leading, trailing, href }: ListRowProps) {
+export function ListRow({ title, subtitle, leading, trailing, href, onPress }: ListRowProps) {
+  const isPressable = href !== undefined || onPress !== undefined;
   const text = (
     <>
       <span className="type-body-strong">{title}</span>
       {subtitle !== undefined && <span className="type-label text-ink-2">{subtitle}</span>}
     </>
   );
-  const column = 'flex min-h-target min-w-0 flex-1 flex-col justify-center';
+  // Under its basis, the text keeps the line and what trails it goes below.
+  const column = 'flex min-h-target min-w-0 flex-[1_1_130px] flex-col justify-center';
+  const cover = `${column} cursor-pointer rounded-field no-underline after:absolute after:inset-0 after:rounded-[26px]`;
   return (
     <li
-      className={`relative flex min-h-[76px] items-center gap-[22px] rounded-[26px] px-[22px] py-4 text-ink motion-safe:animate-monte motion-safe:[&:nth-child(2)]:[animation-delay:60ms]! motion-safe:[&:nth-child(3)]:[animation-delay:100ms]! motion-safe:[&:nth-child(4)]:[animation-delay:140ms]! motion-safe:[&:nth-child(n+5)]:[animation-delay:180ms]! ${
-        href === undefined ? '' : 'hover:bg-s2'
+      className={`relative flex min-h-[76px] flex-wrap items-center gap-x-[22px] gap-y-2 rounded-[26px] px-[22px] py-4 text-ink motion-safe:animate-monte motion-safe:[&:nth-child(2)]:[animation-delay:60ms]! motion-safe:[&:nth-child(3)]:[animation-delay:100ms]! motion-safe:[&:nth-child(4)]:[animation-delay:140ms]! motion-safe:[&:nth-child(n+5)]:[animation-delay:180ms]! ${
+        isPressable ? 'hover:bg-s2' : ''
       }`}
     >
       {leading}
-      {href === undefined ? (
-        <div className={column}>{text}</div>
-      ) : (
+      {href !== undefined ? (
         // The link covers the whole row; a control of `trailing` sits above it.
-        <Link
-          href={href}
-          className={`${column} cursor-pointer rounded-field no-underline after:absolute after:inset-0 after:rounded-[26px]`}
-        >
+        <Link href={href} className={cover}>
           {text}
         </Link>
+      ) : onPress ? (
+        <Button onPress={onPress} className={`${cover} text-left`}>
+          {text}
+        </Button>
+      ) : (
+        <div className={column}>{text}</div>
       )}
-      {trailing !== undefined && (
-        <span className="flex [&_:is(a,button,label)]:relative [&_:is(a,button,label)]:z-[1]">
-          {trailing}
-        </span>
-      )}
-      {href !== undefined && (
-        <span className="text-ink-2">
-          <Icon icon={ChevronRight} />
+      {(trailing !== undefined || isPressable) && (
+        // Together, so that the chevron never wraps on its own.
+        <span className="ml-auto flex items-center gap-[22px]">
+          {trailing !== undefined && (
+            <span className="flex [&_:is(a,button,label)]:relative [&_:is(a,button,label)]:z-[1]">
+              {trailing}
+            </span>
+          )}
+          {isPressable && (
+            <span className="text-ink-2">
+              <Icon icon={ChevronRight} />
+            </span>
+          )}
         </span>
       )}
     </li>

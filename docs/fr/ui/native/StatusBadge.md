@@ -15,6 +15,7 @@ L'état d'un AREA, d'une exécution ou d'une connexion.
 - `kind` : `ok`, `neutral`, `live`, `warn`, `bad`, `ink`.
 - `icon`, `label` : un état n'est jamais une couleur seule. Le chargement tourne.
 - `runStatus` : le type et l'icône de chaque état d'une exécution.
+- `isBare` l’écrit sans pastille, par exemple au bout d’une ligne.
 
 ## Sur mobile
 

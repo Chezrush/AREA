@@ -1,7 +1,7 @@
 import { MailButton, MailList, MailText, MailTitle } from '../components/blocks.tsx';
 import { plural } from '../lang.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill } from '../text.tsx';
 import { amount } from '../units.ts';
 
@@ -23,6 +23,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       date: '20 January',
       days: 30,
       connectionCount: 5,
@@ -31,6 +32,7 @@ export default defineMail({
     } satisfies DeletionScheduledProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       date: '20 janvier',
       days: 30,
       connectionCount: 5,

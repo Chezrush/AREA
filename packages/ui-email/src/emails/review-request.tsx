@@ -1,6 +1,6 @@
 import { MailButton, MailQuote, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 import { amount } from '../units.ts';
 
@@ -23,6 +23,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       area: 'Release announcement',
       destination: 'Discord, #announcements',
       message:
@@ -34,6 +35,7 @@ export default defineMail({
     } satisfies ReviewRequestProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       area: 'Publication d’une release',
       destination: 'Discord, #annonces',
       message:

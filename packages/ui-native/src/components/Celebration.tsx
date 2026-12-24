@@ -28,7 +28,7 @@ export interface CelebrationProps {
 }
 
 /** Where each drop of the burst lands, and its colour. */
-const burst = [
+export const burst = [
   [147, 30, palette.mandarine],
   [126, 159, palette.orgeat],
   [-5, 166, palette.litchi],
@@ -40,7 +40,17 @@ const burst = [
   [190, -99, palette.mandarine],
 ] as const;
 
-function Drop({ x, y, color, delay }: { x: number; y: number; color: string; delay: number }) {
+export function Drop({
+  x,
+  y,
+  color,
+  delay,
+}: {
+  x: number;
+  y: number;
+  color: string;
+  delay: number;
+}) {
   const fly = useEntrance(900, delay);
   return (
     <Animated.View

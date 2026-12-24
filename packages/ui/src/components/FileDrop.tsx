@@ -1,5 +1,6 @@
 import { FileText, FileX, Upload } from 'lucide-react';
 import { Button, DropZone, FileTrigger, Text } from 'react-aria-components';
+import { Button as ActionButton } from './Button';
 import { Icon } from './Icon';
 import { ServiceDrop } from './ServiceDrop';
 
@@ -83,5 +84,28 @@ export function FileSummary({ name, detail, isInvalid = false, invalidLabel }: F
         {isInvalid && <p className="sr-only">{invalidLabel}</p>}
       </div>
     </div>
+  );
+}
+
+/** Props of {@link FileButton}. */
+export interface FileButtonProps {
+  label: string;
+  /** Extensions or MIME types that can be chosen. The server still checks the file. */
+  accept?: string[];
+  onSelect: (file: File) => void;
+}
+
+/** A button that opens the file chooser, such as to replace a refused file. */
+export function FileButton({ label, accept, onSelect }: FileButtonProps) {
+  return (
+    <FileTrigger
+      {...(accept && { acceptedFileTypes: accept })}
+      onSelect={(files) => {
+        const file = files?.[0];
+        if (file) onSelect(file);
+      }}
+    >
+      <ActionButton label={label} icon={Upload} />
+    </FileTrigger>
   );
 }

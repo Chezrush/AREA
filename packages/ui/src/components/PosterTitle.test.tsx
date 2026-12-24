@@ -14,6 +14,11 @@ describe('PosterTitle', () => {
     ).toHaveLength(12);
   });
 
+  it('can be written in the muted colour', () => {
+    render(<PosterTitle tone="muted">When this happens</PosterTitle>);
+    expect(screen.getByRole('heading').className).toContain('text-ink-2');
+  });
+
   it('lets a word wider than the line break', () => {
     render(<PosterTitle>Synchronisation</PosterTitle>);
     expect(screen.getByRole('heading').innerHTML).not.toContain('whitespace-nowrap');

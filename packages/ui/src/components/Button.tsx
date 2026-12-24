@@ -27,6 +27,9 @@ const button = tv({
       // Off, it keeps its ground and only its words are quieter.
       soft: 'bg-s2 text-ink hover:bg-line disabled:text-ink-2 disabled:opacity-100 disabled:hover:bg-s2',
       danger: 'bg-grenadine text-cassis',
+      // A secondary action beside another button: words and an icon, without a ground.
+      quiet:
+        'bg-transparent font-medium text-[color:inherit] hover:bg-[color-mix(in_oklab,currentColor_10%,transparent)] disabled:hover:bg-transparent',
       // The dark pill of a syrup surface: the same in both themes.
       cassis: 'bg-cassis text-orgeat',
     },

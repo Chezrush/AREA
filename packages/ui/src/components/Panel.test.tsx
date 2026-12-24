@@ -72,6 +72,17 @@ describe('Panel', () => {
     expect(screen.getByRole('region', { name: 'Android' }).textContent).toBe('AndroidTest APKtwo');
   });
 
+  it('can be filled with the grenadine syrup', () => {
+    render(
+      <Panel title="Twitch" tone="grenadine">
+        Access removed
+      </Panel>,
+    );
+    const panel = screen.getByRole('region', { name: 'Twitch' });
+    expect(panel.className).toContain('bg-(--tone)');
+    expect(panel.className).not.toContain('bg-s1');
+  });
+
   it('stays a link with something before its title', () => {
     render(
       <Panel title="Services" href="/services" leading={<span />}>

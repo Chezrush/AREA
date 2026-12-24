@@ -58,6 +58,7 @@ export {
   type DataRow,
   DataTable,
   type DataTableProps,
+  type Reorder,
   type Selection,
   type Sort,
 } from './components/DataTable';
@@ -76,6 +77,8 @@ export { EnvBadge, type EnvBadgeProps, type Environment } from './components/Env
 export { type Fact, FactList, type FactListProps } from './components/FactList';
 export { FeatureCard, type FeatureCardProps } from './components/FeatureCard';
 export {
+  FileButton,
+  type FileButtonProps,
   FileDrop,
   type FileDropProps,
   FileSummary,
@@ -140,6 +143,14 @@ export {
   type SidebarItemPreviewProps,
 } from './components/PreviewBox';
 export { ProviderButton, type ProviderButtonProps } from './components/ProviderButton';
+export {
+  type Provider,
+  ProviderLogo,
+  type ProviderLogoProps,
+  providerLogos,
+  providerNames,
+  providers,
+} from './components/ProviderLogo';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './components/RadioGroup';
 export { type Expiry, ReviewCard, type ReviewCardProps } from './components/ReviewCard';
 export {

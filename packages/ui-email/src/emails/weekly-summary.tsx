@@ -1,7 +1,7 @@
 import { MailButton, MailList, MailStats, MailText, MailTitle } from '../components/blocks.tsx';
 import { number, plural } from '../lang.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill } from '../text.tsx';
 import { amount } from '../units.ts';
 
@@ -32,6 +32,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       from: 'Monday 14',
       to: 'Sunday 20 December',
       runs: 312,
@@ -51,6 +52,7 @@ export default defineMail({
     } satisfies WeeklySummaryProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       from: 'lundi 14',
       to: 'dimanche 20 décembre',
       runs: 312,

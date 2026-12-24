@@ -1,11 +1,11 @@
-import { palette } from '@area/ui-tokens';
 import { Clock } from 'lucide-react-native';
 import { type ReactNode, useContext } from 'react';
 import { Text, View } from 'react-native';
-import { poster, useTheme } from '../theme';
+import { poster } from '../theme';
 import { Icon } from './Icon';
 import { InkContext } from './ink';
 import { type RunState, runStatus } from './run-status';
+import { useWidgetLook } from './widget-look';
 
 /* The pieces the home screen widgets are made of. Not part of the public API. */
 
@@ -25,7 +25,7 @@ export function Line({
   isMuted?: boolean;
   lines?: number;
 }) {
-  const { colors } = useTheme();
+  const colors = useWidgetLook();
   const surfaceInk = useContext(InkContext);
   return (
     <Text
@@ -44,7 +44,7 @@ export function Line({
 }
 
 export function Big({ children, size }: { children: ReactNode; size: number }) {
-  const { colors } = useTheme();
+  const colors = useWidgetLook();
   const surfaceInk = useContext(InkContext);
   return (
     <Text maxFontSizeMultiplier={grow} style={[poster(size), { color: surfaceInk ?? colors.ink }]}>
@@ -55,7 +55,7 @@ export function Big({ children, size }: { children: ReactNode; size: number }) {
 
 /** Says that what is shown is old, such as "2 h ago". */
 export function Stale({ label }: { label: string }) {
-  const { colors } = useTheme();
+  const colors = useWidgetLook();
   const surfaceInk = useContext(InkContext);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
@@ -86,20 +86,15 @@ export function WidgetState({
   label: string;
   isBare?: boolean;
 }) {
-  const { colors } = useTheme();
+  const widget = useWidgetLook();
   const surfaceInk = useContext(InkContext);
   const { kind, icon } = runStatus[state];
-  const looks = {
-    ok: [palette.pistache, palette.cassis],
-    live: [palette.pistache, palette.cassis],
-    warn: [palette.orgeat, palette.cassis],
-    bad: [palette.grenadine, palette.cassis],
-    neutral: [colors.s2, colors.ink],
-    ink: [palette.cassis, palette.orgeat],
-  } as const;
-  // On a widget a planned retry is as loud as a waiting run, unlike in the lists of the app.
-  const look = state === 'retrying' ? looks.warn : looks[kind];
-  const [ground, ink] = isBare ? (['transparent', surfaceInk ?? colors.ink] as const) : look;
+  // A run in progress is as good news as one that passed. On a widget a planned retry is as loud
+  // as a waiting run, unlike in the lists of the app.
+  const chip = state === 'retrying' ? 'warn' : kind === 'live' ? 'ok' : kind;
+  const { ground, ink } = isBare
+    ? { ground: 'transparent', ink: surfaceInk ?? widget.ink }
+    : widget.chips[chip];
   return (
     <View
       style={{
@@ -134,7 +129,7 @@ export function RunList({
   rowHeight: number;
   isBare?: boolean;
 }) {
-  const { colors } = useTheme();
+  const colors = useWidgetLook();
   return (
     <View style={{ marginTop: 6 }}>
       {runs.map((run, i) => (

@@ -37,7 +37,7 @@ export function ServiceCard({
     >
       <div className="flex flex-wrap items-center gap-4">
         {mark}
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_130px]">
           <h3 className="poster-card [overflow-wrap:anywhere]">{name}</h3>
           {(account !== undefined || detail !== undefined) && (
             <p className="type-label [overflow-wrap:anywhere]">

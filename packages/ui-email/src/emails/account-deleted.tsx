@@ -1,6 +1,6 @@
 import { MailDataBox, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill } from '../text.tsx';
 
 /** The last email of a deleted account. */
@@ -19,6 +19,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       when: '20 January at 03:00',
       deleted: '4 AREA, 2,418 runs, 5 connections, settings',
       kept: 'The December invoice, as the law requires',
@@ -26,6 +27,7 @@ export default defineMail({
     } satisfies AccountDeletedProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       when: '20 janvier à 03:00',
       deleted: '4 AREA, 2 418 exécutions, 5 connexions, réglages',
       kept: 'La facture de décembre, par obligation légale',

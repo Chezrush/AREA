@@ -66,3 +66,45 @@ describe('activity looks', () => {
     expect(screen.getByText('4')).toBeOnTheScreen();
   });
 });
+
+describe('activity of a step tried again', () => {
+  it('shows the countdown and the tries, and opens the run from the card', async () => {
+    const onPress = jest.fn();
+    await render(
+      <LiveActivity
+        appName="AREA"
+        state="Try 2 of 5"
+        title="No answer"
+        countdown={{ value: '0:42', caption: 'before try 2' }}
+        attempts={{ current: 2, total: 5, label: 'Try 2 of 5' }}
+        onPress={onPress}
+        openLabel="Open the run"
+      />,
+    );
+    expect(screen.getByRole('progressbar', { name: 'Try 2 of 5' })).toHaveAccessibilityValue({
+      now: 2,
+      max: 5,
+    });
+    expect(screen.getByLabelText('0:42 before try 2')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Open the run' }));
+    expect(onPress).toHaveBeenCalled();
+  });
+
+  it('folds a Live Update and hides its actions', async () => {
+    const onToggle = jest.fn();
+    await render(
+      <LiveUpdate
+        appName="AREA"
+        title="Release"
+        text="Review"
+        isExpanded={false}
+        onToggle={onToggle}
+        toggleLabel="Expand"
+        actions={[{ label: 'See the run' }]}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'See the run' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Expand' }));
+    expect(onToggle).toHaveBeenCalled();
+  });
+});

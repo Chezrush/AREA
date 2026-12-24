@@ -2,14 +2,18 @@ import { useLayoutEffect, useRef } from 'react';
 import { tv, type VariantProps } from 'tailwind-variants';
 
 const title = tv({
-  base: 'text-ink [overflow-wrap:anywhere]',
+  base: '[overflow-wrap:anywhere]',
   variants: {
+    tone: { ink: 'text-ink', muted: 'text-ink-2' },
     size: {
       giant:
         'poster-hero [font-size:min(13rem,26vw)] max-[899px]:[font-size:23vw] max-sm:[font-size:clamp(2.5rem,13vw,4.4rem)]',
       hero: 'poster-hero max-sm:[font-size:clamp(2.5rem,13vw,4.4rem)]',
       // The title of a signed-out page, beside the card of the form.
       auth: 'poster-hero [font-size:min(10.5rem,12vw)] max-[899px]:[font-size:clamp(2.6rem,14vw,4rem)]',
+      // The sign-in page, whose single word is the biggest of the product. It follows the width of
+      // its column (a container), so that the word never breaks.
+      signIn: 'poster-hero [font-size:min(13.2rem,25.5cqw)]',
       page: 'poster-page max-sm:[font-size:clamp(2.5rem,13vw,4.4rem)]',
     },
   },
@@ -25,10 +29,17 @@ export interface PosterTitleProps {
   /** Place in the outline of the page, 1 by default. */
   level?: 1 | 2 | 3;
   size?: VariantProps<typeof title>['size'];
+  /** "muted" is for a poster sentence that is not the title of the page, such as on an empty list. */
+  tone?: 'ink' | 'muted';
 }
 
 /** A poster title whose letters rise one after the other, like jelly. Still under reduced motion. */
-export function PosterTitle({ children, level = 1, size = 'hero' }: PosterTitleProps) {
+export function PosterTitle({
+  children,
+  level = 1,
+  size = 'hero',
+  tone = 'ink',
+}: PosterTitleProps) {
   const Tag = `h${level}` as const;
   const ref = useRef<HTMLHeadingElement>(null);
 
@@ -53,7 +64,7 @@ export function PosterTitle({ children, level = 1, size = 'hero' }: PosterTitleP
   }, [children]);
 
   return (
-    <Tag ref={ref} className={title({ size })}>
+    <Tag ref={ref} className={title({ size, tone })}>
       <span className="sr-only">{children.replaceAll('\n', ' ')}</span>
       <span aria-hidden="true">
         {children.split('\n').map((line, l) => (

@@ -11,7 +11,7 @@ A title: the level gives the structure, the size only the look.
 ## Props
 
 - `level`: 1 to 6, the place in the outline.
-- `size`: `hero`, `page`, `banner`, `section`, `card` (poster), `title`, `subtitle`; by default follows the level.
+- `size`: `hero`, `page`, `banner`, `section`, `message` (a card that says one thing), `card` (poster), `title`, `subtitle`; by default follows the level.
 
 ## Do
 

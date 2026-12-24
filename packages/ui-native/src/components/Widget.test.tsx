@@ -9,6 +9,7 @@ import {
   RunsWidget,
   SummaryWidget,
   SwitchWidget,
+  WidgetAppearance,
   type WidgetRun,
 } from './Widget';
 
@@ -205,5 +206,24 @@ describe('widgets', () => {
       />,
     );
     expect(screen.getByText('AREA')).toBeOnTheScreen();
+  });
+});
+
+describe('widgets coloured by the system', () => {
+  it('writes in the tint when the system tints the widgets', async () => {
+    await render(
+      <WidgetAppearance colours="tinted">
+        <SummaryWidget
+          size="small"
+          title="Today"
+          failures={{ value: 1, label: 'Failed' }}
+          successes={{ value: 9, label: 'Passed' }}
+          active={{ value: 2, label: 'Active', icon: Layers }}
+          headline="1 failure"
+          caption="9 passed"
+        />
+      </WidgetAppearance>,
+    );
+    expect(screen.getByText('1 failure')).toHaveStyle({ color: '#BFD4FF' });
   });
 });

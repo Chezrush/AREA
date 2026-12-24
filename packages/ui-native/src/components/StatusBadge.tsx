@@ -16,6 +16,8 @@ export interface StatusBadgeProps {
   /** A state is always an icon and a word, never a colour alone. The loader spins. */
   icon: LucideIcon;
   label: string;
+  /** Written without its chip, as the state at the end of a row. */
+  isBare?: boolean;
 }
 
 /** The tick of a success pops in once. */
@@ -39,7 +41,7 @@ function usePop(isOn: boolean) {
 }
 
 /** The state of an AREA, a run or a connection. */
-export function StatusBadge({ kind, icon, label }: StatusBadgeProps) {
+export function StatusBadge({ kind, icon, label, isBare: asked = false }: StatusBadgeProps) {
   const { colors } = useTheme();
   const isInBlock = useContext(AreaBlockContext);
   const surfaceInk = useContext(InkContext);
@@ -60,7 +62,8 @@ export function StatusBadge({ kind, icon, label }: StatusBadgeProps) {
   // Inside a block of an AREA a calm state is written bare, a running one stays pistache and the
   // others are in cassis. Lists of runs and steps write the calm ones bare too.
   const isCalm = kind === 'ok' || kind === 'neutral';
-  const isBare = (isCalm && (isInBlock || bare === 'calm')) || (kind === 'ok' && bare === 'ok');
+  const isBare =
+    asked || (isCalm && (isInBlock || bare === 'calm')) || (kind === 'ok' && bare === 'ok');
   const { ground, ink } = isBare
     ? { ground: 'transparent', ink: surfaceInk ?? (isInBlock ? palette.cassis : colors.ink) }
     : isInBlock && kind !== 'live'
@@ -81,7 +84,7 @@ export function StatusBadge({ kind, icon, label }: StatusBadgeProps) {
         borderRadius: radius.full,
         backgroundColor: ground,
         // The outline of a waiting state, drawn inwards in the design.
-        borderWidth: kind === 'warn' && !isInBlock ? 1.5 : 0,
+        borderWidth: kind === 'warn' && !isInBlock && !isBare ? 1.5 : 0,
         borderColor: palette.cassis,
       }}
     >

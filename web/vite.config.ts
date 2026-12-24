@@ -21,6 +21,20 @@ function fontLicences(): Plugin {
   };
 }
 
+/** The logo of the emails, which mail clients load from the address of the web client. */
+function brandImages(): Plugin {
+  return {
+    name: 'area-brand-images',
+    generateBundle() {
+      for (const name of ['area-ink.png', 'area-orgeat.png']) {
+        const path = `../packages/ui-tokens/logos/png/${name}`;
+        const source = readFileSync(new URL(path, import.meta.url));
+        this.emitFile({ type: 'asset', fileName: `brand/${name}`, source });
+      }
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // Empty prefix: also reads variables not exposed to the browser, such as API_PROXY_TARGET.
   const env = loadEnv(mode, '.', '');
@@ -28,7 +42,7 @@ export default defineConfig(({ mode }) => {
   const proxy = { '/api': env.API_PROXY_TARGET || 'http://localhost:8080' };
 
   return {
-    plugins: [react(), tailwindcss(), fontLicences()],
+    plugins: [react(), tailwindcss(), fontLicences(), brandImages()],
     // The @/ alias is declared once, in tsconfig.json.
     resolve: { tsconfigPaths: true },
     server: { proxy },

@@ -1,10 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Gauge, Stamp, Users } from 'lucide-react';
 import { AdminShell } from './AdminShell';
+import { Logo } from './Logo';
 
 const props = {
   environment: { env: 'production' as const, label: 'Production' },
-  brand: <a href="/">AREA</a>,
+  brand: (
+    <a href="/">
+      <Logo />
+    </a>
+  ),
   brandTag: 'Admin',
   navLabel: 'Back-office',
   current: 'users',

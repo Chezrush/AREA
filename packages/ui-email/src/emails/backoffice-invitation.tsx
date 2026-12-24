@@ -1,7 +1,7 @@
 import { MailButton, MailList, MailText, MailTitle } from '../components/blocks.tsx';
 import { locales } from '../locales/index.ts';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 import { amount } from '../units.ts';
 
@@ -18,12 +18,14 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       inviter: 'Camille Roux',
       activationUrl: 'https://admin.area.example/invitations/5',
       linkHours: 48,
     } satisfies BackofficeInvitationProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       inviter: 'Camille Roux',
       activationUrl: 'https://admin.area.example/invitations/5',
       linkHours: 48,

@@ -13,7 +13,10 @@ Ce qui s’est passé pendant une exécution, étape par étape.
 ## Props
 
 - `label`, `steps` : comme sur le web.
-- `panelsLabel` (par étape, mobile seulement) : replie les panneaux sous un bouton de ce nom.
+- `panelsLabel` (par étape, mobile seulement) : replie les panneaux sous un bouton de ce nom. `isPanelsOpen` les ouvre au départ.
+- `more` (par étape, mobile seulement) : un second groupe replié `{ label, panels }` après `detail`, comme le détail technique d’une erreur.
+- `isAhead` (par étape, mobile seulement) : une étape jamais lancée est écrite plus pâle. Le dire aussi en mots, avec `stateLabel`.
+- `stateIcon` (par étape, mobile seulement) : remplace l’icône de l’état.
 
 ## Sur mobile
 

@@ -13,7 +13,7 @@ The runs of one day, one line each, as the history screen.
 ## Props
 
 - `RunList`: `title` (the day, a header) or `label`; the children are `RunRow` elements.
-- `RunRow`: `title`, `subtitle`, `time`, `status` (StatusBadge), `detail`, `mark` (ServiceDrop), `onPress`.
+- `RunRow`: `title`, `subtitle`, `time`, `status` (StatusBadge), `detail`, `mark` (ServiceDrop), `onPress`. The `subtitle` is optional.
 
 ## On mobile
 

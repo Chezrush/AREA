@@ -1,6 +1,6 @@
 import { MailButton, MailDataBox, MailText, MailTitle } from '../components/blocks.tsx';
 import { type BrandProps, defineMail } from '../mail.tsx';
-import { sampleAddress } from '../samples.ts';
+import { sampleAddress, sampleAssetsUrl } from '../samples.ts';
 import { fill, rich } from '../text.tsx';
 import { amount } from '../units.ts';
 
@@ -23,6 +23,7 @@ export default defineMail({
   samples: {
     en: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       requester: 'Camille Roux',
       summary: 'delete the account of Léa Martin',
       action: 'Delete the account of Léa Martin, her 4 AREA and her history',
@@ -34,6 +35,7 @@ export default defineMail({
     } satisfies BackofficeApprovalProps,
     fr: {
       address: sampleAddress,
+      assetsUrl: sampleAssetsUrl,
       requester: 'Camille Roux',
       summary: 'supprimer le compte de Léa Martin',
       action: 'Supprimer le compte de Léa Martin, ses 4 AREA et son historique',

@@ -1,5 +1,6 @@
 import { Chain, type Frame, Pair, type Point } from '@area/ui-tokens/liquid';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { type Provider, providerLogos } from './ProviderLogo';
 import type { DropColor } from './ServiceDrop';
 import { tones } from './tones';
 
@@ -7,6 +8,8 @@ import { tones } from './tones';
 export interface FlowStep {
   id: string;
   mark: string;
+  /** Draws the official logo instead of the letters. */
+  provider?: Provider;
   /** Name of the service, written under its mark at size "xl". */
   name?: string;
   /** @deprecated The chain is one liquid: colour it with the `tone` of {@link FlowChainProps}. */
@@ -197,6 +200,26 @@ export function FlowChain({
             className="fill-none stroke-[rgb(255_255_255/0.8)]"
           />
         )}
+        {steps.map((step, i) => {
+          if (!step.provider) return null;
+          const x = points[i]?.[0] ?? 0;
+          // Over a name, the logo is smaller and higher, so that both can be read.
+          const isNamed = size === 'xl' && step.name !== undefined;
+          const y = (points[i]?.[1] ?? 0) - (isNamed ? 16 : 0);
+          const disc = r * (isNamed ? 0.46 : 0.66);
+          return (
+            <g key={step.id} opacity={i <= full ? 1 : 0.55}>
+              <circle cx={x} cy={y} r={disc} className="fill-orgeat" />
+              <image
+                href={providerLogos[step.provider]}
+                x={x - disc * 0.68}
+                y={y - disc * 0.68}
+                width={disc * 1.36}
+                height={disc * 1.36}
+              />
+            </g>
+          );
+        })}
         {steps.map((step, i) => (
           <text
             key={step.id}
@@ -212,7 +235,7 @@ export function FlowChain({
                 : 'fill-(--creux-ink,var(--area-ink-2))'
             }`}
           >
-            {step.mark}
+            {step.provider ? '' : step.mark}
             {size === 'xl' && step.name !== undefined && (
               <tspan
                 x={points[i]?.[0]}

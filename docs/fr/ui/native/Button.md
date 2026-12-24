@@ -25,3 +25,5 @@ La commande principale d'une action, ou d'une navigation à mettre en avant.
 ## Sur mobile
 
 Pas de `type` : React Native n'a pas de formulaires. `accessibilityHint` remplace `aria-describedby`. Sur une surface colorée (`InkContext`), les boutons `ink` et `line` prennent son encre : un appel à l’action sur un sirop est cassis dans les deux thèmes. Équivalent web : [`Button`](../components/Button.md).
+
+Un bouton en attente passe à 80 % d'opacité, pour que son texte de progression reste lisible.

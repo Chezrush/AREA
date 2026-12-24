@@ -39,6 +39,7 @@ export { Link, type LinkProps } from './components/Link';
 export { List, type ListProps, ListRow, type ListRowProps } from './components/ListRow';
 export {
   type ActivityAction,
+  type ActivityAttempts,
   type ActivityBadge,
   type ActivityOutcome,
   type ActivityProgress,
@@ -63,7 +64,16 @@ export {
   NotificationPreview,
   type NotificationPreviewProps,
 } from './components/NotificationPreview';
+export { ContainedOverlays, type ContainedOverlaysProps } from './components/Overlay';
 export type { Option } from './components/options';
+export {
+  type Provider,
+  ProviderLogo,
+  type ProviderLogoProps,
+  providerLogos,
+  providerNames,
+  providers,
+} from './components/ProviderLogo';
 export { RadioGroup, type RadioGroupProps } from './components/RadioGroup';
 export { RunList, type RunListProps, RunRow, type RunRowProps } from './components/RunList';
 export {
@@ -82,6 +92,7 @@ export {
 } from './components/SegmentedControl';
 export { Select, type SelectProps } from './components/Select';
 export { ServerSummary, type ServerSummaryProps } from './components/ServerSummary';
+export { ServiceCard, type ServiceCardProps } from './components/ServiceCard';
 export { ServiceDrop, type ServiceDropProps } from './components/ServiceDrop';
 export { ServiceRow, type ServiceRowProps } from './components/ServiceRow';
 export { Sheet, type SheetProps } from './components/Sheet';
@@ -120,6 +131,8 @@ export {
   type SummaryWidgetProps,
   SwitchWidget,
   type SwitchWidgetProps,
+  WidgetAppearance,
+  type WidgetColours,
   type WidgetCount,
   type WidgetFrameProps,
   type WidgetRun,

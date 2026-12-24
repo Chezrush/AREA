@@ -4,7 +4,7 @@ import { Animated, Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { poster, type Tone, text, touchTarget, useTheme, useTone } from '../theme';
 import { AreaBlockContext, InkContext } from './ink';
-import { useLoop } from './motion';
+import { spring, useEntrance, useLoop } from './motion';
 import { Pour } from './Pour';
 import { useSquash } from './press';
 
@@ -83,6 +83,8 @@ function drip(width: number, length: number) {
 
 function Drip({ left, width, length, color, index }: DripProps) {
   const turn = useLoop(3400);
+  // It runs down once when the block fills, one drop after the other.
+  const fall = useEntrance(1100, 160 + index * 70, spring);
   // Each drip swells once a turn, a third of a turn after the one before.
   const swell = Animated.modulo(Animated.add(turn, (index * 0.32) % 1), 1).interpolate({
     inputRange: [0, 0.6, 0.8, 1],
@@ -95,7 +97,7 @@ function Drip({ left, width, length, color, index }: DripProps) {
         top: -1,
         left: left - flare,
         transformOrigin: 'top',
-        transform: [{ scaleY: swell }],
+        transform: [{ scaleY: Animated.multiply(fall, swell) }],
       }}
     >
       <Svg width={width + flare * 2} height={length + 2}>

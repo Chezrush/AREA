@@ -32,7 +32,8 @@ export type LockWidgetProps = {
   | {
       /** 160 by 72 points. */
       shape: 'rectangular';
-      icon: LucideIcon;
+      /** Left out when there is nothing to report. */
+      icon?: LucideIcon;
       title: string;
       detail: string;
       staleLabel?: string;
@@ -123,7 +124,7 @@ export function LockWidget(props: LockWidgetProps) {
       ) : (
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Icon icon={props.icon} size="sm" color={white} />
+            {props.icon !== undefined && <Icon icon={props.icon} size="sm" color={white} />}
             <View style={{ flexShrink: 1 }}>
               <Line size={15} weight="700">
                 {title}

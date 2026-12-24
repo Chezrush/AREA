@@ -6,6 +6,8 @@
   "exports": {
     ".": "./src/tokens.ts",
     "./liquid": "./src/liquid.ts",
+    "./logos": "./src/logos.ts",
+    "./logos/*": "./logos/*",
     "./tokens.css": "./tokens.css"
   },
   "scripts": {

@@ -81,11 +81,13 @@ export interface ListRowProps {
   trailing?: ReactNode;
   /** Makes the row a control. */
   onPress?: () => void;
+  /** iOS ends a pressable row with a chevron. Off when what ends the row already says it. */
+  hasChevron?: boolean;
 }
 
 /** One line of a List. */
 export function ListRow(props: ListRowProps) {
-  const { title, subtitle, leading, value, count, trailing, onPress } = props;
+  const { title, subtitle, leading, value, count, trailing, onPress, hasChevron = true } = props;
   const { colors } = useTheme();
   const isBare = useContext(BareRow);
   const side = isBare ? 0 : 16;
@@ -142,7 +144,7 @@ export function ListRow(props: ListRowProps) {
       >
         {content}
         {/* Android rows have no chevron. */}
-        {!isAndroid && <Icon icon={ChevronRight} color={colors.ink2} />}
+        {!isAndroid && hasChevron && <Icon icon={ChevronRight} color={colors.ink2} />}
       </Pressable>
     );
   if (trailing === undefined) return main;

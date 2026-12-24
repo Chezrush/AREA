@@ -16,6 +16,8 @@ The look of a run followed outside the app. **These are not Live Activities**: t
 - `ProgressSteps`: dots and lines of the iOS surfaces.
 - `outcome` (`succeeded`, `failed`) on the card and the island: the run is over, in pistache or grenadine. Say it in the words too.
 - `StatusBarChip`: the Android status bar chip, seven characters at most.
+- `LiveActivity` also takes `attempts` (one segment per try), `countdown` (value and caption beside the title), and `onPress` with `openLabel` to open the run. `DynamicIsland` takes `attempts` when expanded.
+- `LiveUpdate`: `progress` is optional; `bar` is `segments`, `continuous` or `classic`; `isExpanded`, `onToggle` and `toggleLabel` fold its actions.
 
 ## On mobile
 

@@ -4,12 +4,14 @@ Les e-mails d'AREA suivent un seul gabarit, tiré des maquettes de `design/email
 `packages/ui-email` contient ce gabarit, les 35 e-mails et leur rendu. **Le serveur ne l'utilise pas
 encore** (voir [le README du paquet](../../../packages/ui-email/README.md#the-go-server), en anglais).
 
+Pour voir les e-mails dans le navigateur : `pnpm --filter @area/ui-email preview` (`preview fr` pour le français), puis <http://localhost:3000>. L’outil envoie chaque e-mail ouvert à react.email pour un contrôle anti-spam : données d’exemple uniquement.
+
 ## Anatomie
 
 | Partie | Composant | Règle |
 |---|---|---|
 | En-tête, pied, carte de 600 px | `MailLayout` | la couleur de la goutte reprend le type de l'e-mail, que le titre dit en mots |
-| Logo et goutte | `MailLogo`, `MailDrop` | dessinés en SVG en ligne ; `MailLayout` les place |
+| Logo et goutte | `MailLogo`, `MailDrop` | le logo est une image hébergée, la goutte un SVG en ligne ; `MailLayout` les place |
 | Mots d'un dessin | `MailWord` | visibles seulement quand le dessin est retiré ; les lecteurs d'écran les lisent toujours |
 | Titre | `MailTitle` | un par e-mail |
 | Phrase d'ouverture | `MailText lead` | ce qui s'est passé, avant tout bouton |
@@ -60,18 +62,18 @@ Tons : `alert` (sécurité), `action` (quelque chose à faire), `info`, `done` (
 ## Ce que le code garantit
 
 Vérifié par `pnpm --filter @area/ui-email check` : chaque e-mail se rend dans les deux langues avec
-son texte brut, ne charge rien depuis le réseau par défaut, échappe les données des utilisateurs,
+son texte brut, ne charge rien depuis le réseau hormis les deux images du logo, échappe les données des utilisateurs,
 garde les retours à la ligne hors de l'objet et reste sous les 102 ko où Gmail coupe un message.
 
 ## Limites dans les clients de messagerie
 
-- Aucune image n'est chargée : le logo, les icônes et le reflet de la goutte sont des SVG en ligne.
+- Le logo est un PNG chargé depuis `<assetsUrl>/brand/`, que le client web sert : `assetsUrl` est obligatoire. Quand les images sont bloquées, son texte de remplacement affiche « AREA ». Les clients qui imposent leur propre thème sombre, comme les applications Gmail, peuvent laisser le logo foncé sur une carte assombrie : limite connue. Les icônes et le reflet de la goutte sont des SVG en ligne.
 
-  | Client | Logo | Icônes et goutte |
-  |---|---|---|
-  | Apple Mail (macOS, iOS) et les autres qui dessinent le SVG | logo dessiné | icônes et reflet |
-  | Gmail, Outlook (Windows, web), Yahoo et les autres qui retirent le SVG | le mot « AREA » | goutte colorée, sans icône ; les icônes d'état deviennent des mots (« Échec : … ») |
-  | Un client qui garde le SVG mais retire la feuille de style | logo et mot « AREA » | icônes et, pour un état, le mot aussi |
+  | Client | Icônes et goutte |
+  |---|---|
+  | Apple Mail (macOS, iOS) et les autres qui dessinent le SVG | icônes et reflet |
+  | Gmail, Outlook (Windows, web), Yahoo et les autres qui retirent le SVG | goutte colorée, sans icône ; les icônes d'état deviennent des mots (« Échec : … ») |
+  | Un client qui garde le SVG mais retire la feuille de style | icônes et, pour un état, le mot aussi |
 
   Ce tableau reprend ce que chaque client annonce prendre en charge ; seul Chromium a été essayé, en
   retirant à la main le SVG et la feuille de style.

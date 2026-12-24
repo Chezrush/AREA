@@ -20,6 +20,8 @@ export interface PageHeaderProps {
   /** Buttons, on the right of the title. */
   actions?: ReactNode;
   size?: PosterTitleProps['size'];
+  /** Where the actions stand beside the title block: level with its end, or its middle. */
+  actionsAlign?: 'end' | 'center';
 }
 
 /** The top of a page: its poster title, what it is about and what can be done. */
@@ -32,6 +34,7 @@ export function PageHeader({
   meta,
   actions,
   size = 'hero',
+  actionsAlign = 'end',
 }: PageHeaderProps) {
   // Beside a giant title, the introduction is a statement of its own.
   const isAside = size === 'giant' && intro !== undefined;
@@ -46,7 +49,9 @@ export function PageHeader({
           {back.label}
         </Link>
       )}
-      <div className="flex w-full flex-wrap items-end justify-between gap-5">
+      <div
+        className={`flex w-full flex-wrap justify-between gap-5 ${actionsAlign === 'center' ? 'items-center' : 'items-end'}`}
+      >
         <div
           className={`flex min-w-0 flex-wrap items-center gap-x-5 gap-y-4 ${isAside ? '' : 'flex-[1_1_320px]'}`}
         >
