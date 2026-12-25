@@ -170,6 +170,8 @@ services:
   # The database and the cache are only reached from the private network.
   postgres:
     ports: !reset []
+    # pg_stat_statements is read by the development observability stack only.
+    command: !reset null
 
   redis:
     ports: !reset []

@@ -1015,6 +1015,10 @@ components:
           minimum: 0
           maximum: 1
           description: "`failed` over the finished runs. Absent when none finished."
+        longestSeconds:
+          type: number
+          minimum: 0
+          description: Longest time from creation to final status. Absent when no run finished.
         days:
           type: array
           description: One entry per day of the period, oldest first, days without a run included.

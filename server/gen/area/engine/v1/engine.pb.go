@@ -1340,8 +1340,11 @@ type GetRunStatsResponse struct {
 	Days []*DayStats `protobuf:"bytes,5,rep,name=days,proto3" json:"days,omitempty"`
 	// At most 10, most failed runs first, ties by workflow identifier.
 	FailingWorkflows []*WorkflowFailures `protobuf:"bytes,6,rep,name=failing_workflows,json=failingWorkflows,proto3" json:"failing_workflows,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Longest time from creation to final status among the runs of the period;
+	// absent when none finished.
+	LongestSeconds *float64 `protobuf:"fixed64,7,opt,name=longest_seconds,json=longestSeconds,proto3,oneof" json:"longest_seconds,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetRunStatsResponse) Reset() {
@@ -1414,6 +1417,13 @@ func (x *GetRunStatsResponse) GetFailingWorkflows() []*WorkflowFailures {
 		return x.FailingWorkflows
 	}
 	return nil
+}
+
+func (x *GetRunStatsResponse) GetLongestSeconds() float64 {
+	if x != nil && x.LongestSeconds != nil {
+		return *x.LongestSeconds
+	}
+	return 0
 }
 
 var File_area_engine_v1_engine_proto protoreflect.FileDescriptor
@@ -1522,15 +1532,17 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\vworkflow_id\x18\x01 \x01(\tR\n" +
 	"workflowId\x12\x16\n" +
 	"\x06failed\x18\x02 \x01(\x03R\x06failed\x12\x1a\n" +
-	"\bfinished\x18\x03 \x01(\x03R\bfinished\"\xa2\x02\n" +
+	"\bfinished\x18\x03 \x01(\x03R\bfinished\"\xe4\x02\n" +
 	"\x13GetRunStatsResponse\x12\x12\n" +
 	"\x04from\x18\x01 \x01(\tR\x04from\x12\x0e\n" +
 	"\x02to\x18\x02 \x01(\tR\x02to\x121\n" +
 	"\x06counts\x18\x03 \x01(\v2\x19.area.engine.v1.RunCountsR\x06counts\x12&\n" +
 	"\ffailure_rate\x18\x04 \x01(\x01H\x00R\vfailureRate\x88\x01\x01\x12,\n" +
 	"\x04days\x18\x05 \x03(\v2\x18.area.engine.v1.DayStatsR\x04days\x12M\n" +
-	"\x11failing_workflows\x18\x06 \x03(\v2 .area.engine.v1.WorkflowFailuresR\x10failingWorkflowsB\x0f\n" +
-	"\r_failure_rate*{\n" +
+	"\x11failing_workflows\x18\x06 \x03(\v2 .area.engine.v1.WorkflowFailuresR\x10failingWorkflows\x12,\n" +
+	"\x0flongest_seconds\x18\a \x01(\x01H\x01R\x0elongestSeconds\x88\x01\x01B\x0f\n" +
+	"\r_failure_rateB\x12\n" +
+	"\x10_longest_seconds*{\n" +
 	"\vEventStatus\x12\x1c\n" +
 	"\x18EVENT_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14EVENT_STATUS_CREATED\x10\x01\x12\x1a\n" +

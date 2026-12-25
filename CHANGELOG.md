@@ -8,6 +8,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- Observability (#378, SYS-OBS): the `observability` profile now runs Grafana Alloy, Prometheus, Loki, Tempo, Grafana, `postgres-exporter`, `redis-exporter` and cAdvisor, with data sources and four dashboards provisioned from `deploy/observability/`: overview (the home page: health, runs of the period, where to look), platform, product and runs (filters by status, error code and provider). For developer machines only; production does not start it. The gateway no longer traces or measures `GET /health`, so the health probes do not count as traffic.
+- A `trace_id` on each run, carried through the queue jobs, and one `run finished` log line. Queue metrics `area_queue_jobs` and `area_queue_oldest_available_age_seconds` on `/metrics`.
+- Read-only aggregate views of accounts, connections and workflows for the `grafana` role; accounts record their last login. `GET /v1/stats` gives the longest run of the period.
+- Web client: an Activity page (`/activity`) with the runs of a period, the failure rate and the workflows that fail most, in English and French.
+- Documentation (#381): [SYS-OBS](docs/en/features/sys-obs.md), its [demo](docs/en/demo/sys-obs-demo.md) and an update of ADR 0013.
 - `pnpm --filter @area/ui-email preview`: react-email's preview of the 35 emails in the browser, in English or French.
 - Mobile application screens in the Storybook of `@area/ui-native`, on sample data: the iOS and Android boards as working screens in French and English, with the home screen widgets and live follow. The mobile app does not use them yet.
 - Web application screens in Storybook, on sample data: sign in, sign up and account recovery, store and reviews, AREA sharing and share images, teams and invitations. No real client uses them yet.
@@ -33,6 +38,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
+- Observability: `grafana/otel-lgtm` is replaced. In an existing `.env`, change `http://lgtm:4318` to `http://alloy:4318`; `GRAFANA_ADMIN_PASSWORD`, `METRICS_DB_PASSWORD` and `CADVISOR_CONTAINERD_SOCKET` may be added. The `lgtm-data` volume is left orphaned. PostgreSQL now preloads `pg_stat_statements`, and services export metrics every 15 s. Stop the old container with `docker compose up -d --remove-orphans`, or it keeps the Grafana port.
 - AREA UI back-office: the environment badge stands under the logo and the admin tag, and no longer beside them (#643).
 - AREA UI follows the "Sirop" design (its boards and `area3.css`, not in the repository), which the first version of the components did not: an `AreaCard` is now a syrup block with a poster name and drips, `FlowChain` draws linked drops with its own engine, the builder joins its steps with a liquid neck, and buttons, fields, switches, navigation and overlays take their shapes and movements (never under reduced motion). The focus ring is now ink instead of the accent, and the veil behind dialogs is darker. New `AreaStack` and new optional props, listed in each component page. Changed looks: `Icon` `md` is 20 px, `Avatar` and `Logo` sizes follow the design, `runStatus` colours and the icons of queued, failed and suspended runs changed, and `FlowStep.color` is no longer drawn. The web client uses none of these components yet; it takes the letter spacing and font smoothing of the theme and keeps its own focus ring.
 - Run metrics (#377): `area_runs_total` and `area_run_duration_seconds` are now read from the recorded runs and served by `engine-api` instead of being counted in the memory of each worker, so a restart no longer resets them. New setting `ENGINE_METRICS_CACHE_TTL` (10 s). Every `engine-api` replica serves the same totals: aggregate them with `max`, not `sum`.

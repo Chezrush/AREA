@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { Layout } from '@/components/Layout';
+import { ActivityPage } from '@/features/activity/ActivityPage';
 import { ConfirmEmailPage } from '@/features/auth/ConfirmEmailPage';
 import { GuestRoute } from '@/features/auth/GuestRoute';
 import { LoginPage } from '@/features/auth/LoginPage';
@@ -20,6 +21,7 @@ export const routes: RouteObject[] = [
         element: <RequireAuth />,
         children: [
           { index: true, element: <Navigate to="/workflows" replace /> },
+          { path: 'activity', element: <ActivityPage /> },
           { path: 'services', element: <ServicesPage /> },
           { path: 'workflows', element: <WorkflowsPage /> },
           { path: 'workflows/new', element: <BuilderPage /> },

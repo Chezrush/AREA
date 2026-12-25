@@ -125,6 +125,10 @@ func NewHandler(s *Server, logger *slog.Logger) (http.Handler, error) {
 	h = recovery(logger, h)
 	h = accessLog(logger, h)
 	h = requestid.Middleware(h)
-	h = otelhttp.NewHandler(h, "gateway")
+	// The health probes would count as user traffic, and turn one internal service down into an
+	// incident of the API.
+	h = otelhttp.NewHandler(h, "gateway", otelhttp.WithFilter(func(r *http.Request) bool {
+		return r.URL.Path != "/health"
+	}))
 	return h, nil
 }

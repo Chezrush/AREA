@@ -63,6 +63,35 @@ func (c Config) Validate() error {
 	return nil
 }
 
+// Job states a queue reports. StateRetryScheduled is a delayed job whose args say it is a later
+// attempt ("attempt" above 1): a retry asked by the handler. StateRetryable is a job whose handler
+// returned an error and that the queue will run again.
+const (
+	StateAvailable      = "available"
+	StatePending        = "pending"
+	StateRunning        = "running"
+	StateScheduled      = "scheduled"
+	StateRetryScheduled = "retry_scheduled"
+	StateRetryable      = "retryable"
+	StateCancelled      = "cancelled"
+	StateDiscarded      = "discarded"
+)
+
+// States lists every state of JobStat. Completed jobs are not counted.
+func States() []string {
+	return []string{StateAvailable, StatePending, StateRunning, StateScheduled, StateRetryScheduled,
+		StateRetryable, StateCancelled, StateDiscarded}
+}
+
+// JobStat counts the jobs of one kind in one state.
+type JobStat struct {
+	Kind  string
+	State string
+	Count int64
+	// OldestAge is how long the oldest job has been due, for StateAvailable only.
+	OldestAge time.Duration
+}
+
 type cancelError struct{ err error }
 
 func (e *cancelError) Error() string { return "permanent: " + e.err.Error() }

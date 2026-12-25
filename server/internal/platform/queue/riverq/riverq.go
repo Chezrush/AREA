@@ -12,6 +12,7 @@ import (
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivertype"
+	"go.opentelemetry.io/otel/codes"
 
 	"github.com/Chezrush/AREA/server/internal/platform/queue"
 )
@@ -42,7 +43,13 @@ type adapter[T queue.JobArgs] struct {
 }
 
 func (a *adapter[T]) Work(ctx context.Context, job *river.Job[T]) error {
+	ctx, span := startJobSpan(ctx, job.Kind, job.Attempt, job.Metadata)
+	defer span.End()
 	err := a.w.Work(ctx, &queue.Job[T]{ID: job.ID, Attempt: job.Attempt, MaxAttempts: job.MaxAttempts, Args: job.Args})
+	if err != nil {
+		// The message may quote a third party, so only the fact is traced.
+		span.SetStatus(codes.Error, "job failed")
+	}
 	if queue.IsCancel(err) {
 		return river.JobCancel(err)
 	}
@@ -52,6 +59,7 @@ func (a *adapter[T]) Work(ctx context.Context, job *river.Job[T]) error {
 // Queue is the River queue. Without workers it only enqueues (api, scheduler).
 type Queue struct {
 	client *river.Client[pgx.Tx]
+	pool   *pgxpool.Pool
 }
 
 var _ queue.Enqueuer = (*Queue)(nil)
@@ -70,12 +78,19 @@ func New(pool *pgxpool.Pool, cfg queue.Config, ws *Workers) (*Queue, error) {
 	if err != nil {
 		return nil, fmt.Errorf("riverq: %w", err)
 	}
-	return &Queue{client: client}, nil
+	return &Queue{client: client, pool: pool}, nil
 }
 
-// EnqueueTx adds a job that exists only if tx commits.
+// EnqueueTx adds a job that exists only if tx commits. The job keeps the trace of ctx, which its
+// execution continues.
 func (q *Queue) EnqueueTx(ctx context.Context, tx pgx.Tx, args queue.JobArgs, opts queue.InsertOpts) error {
-	if _, err := q.client.InsertTx(ctx, tx, args, insertOpts(opts)); err != nil {
+	riverOpts := insertOpts(opts)
+	metadata, err := traceMetadata(ctx)
+	if err != nil {
+		return fmt.Errorf("riverq: enqueue %s: %w", args.Kind(), err)
+	}
+	riverOpts.Metadata = metadata
+	if _, err := q.client.InsertTx(ctx, tx, args, riverOpts); err != nil {
 		return fmt.Errorf("riverq: enqueue %s: %w", args.Kind(), err)
 	}
 	return nil

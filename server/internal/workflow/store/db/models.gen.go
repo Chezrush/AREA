@@ -18,6 +18,11 @@ type IdempotencyKey struct {
 	CreatedAt     pgtype.Timestamptz
 }
 
+type StatsWorkflowsTotal struct {
+	Total   int64
+	Enabled int64
+}
+
 type Workflow struct {
 	ID        pgtype.UUID
 	UserID    pgtype.UUID

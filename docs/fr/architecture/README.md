@@ -131,16 +131,29 @@ production).
     l'historique et les métriques ne peuvent pas diverger, et un redémarrage ne perd rien. Chaque
     réplique d'`engine api` sert les mêmes totaux : une requête sur plusieurs prend le `max` des
     instances, jamais la `sum`. Une purge des runs ferait baisser ces compteurs, ce que Prometheus lit
-    comme une remise à zéro : rien ne purge les runs aujourd'hui. Le taux d'échec vaut
+    comme une remise à zéro : rien ne purge les runs aujourd'hui. Le même point d'accès sert la file, lue
+    dans la table des tâches : `area_queue_jobs{kind,state}` (tâches achevées exclues ; états `available`,
+    `pending`, `running`, `scheduled`, `retry_scheduled`, `retryable`, `cancelled`, `discarded`) et
+    `area_queue_oldest_available_age_seconds{kind}`. Le taux d'échec vaut
     `rate(area_runs_total{status="failed"}[5m]) / ignoring(status) sum without(status) (rate(area_runs_total[5m]))`.
 18. `GET /v1/stats?from=&to=&workflowId=` donne à un utilisateur les mêmes enregistrements sur une
-    période : runs par statut final, taux d'échec (échoués sur terminés), durée médiane et 95e centile
+    période : runs par statut final, taux d'échec (échoués sur terminés), plus longue durée (`longestSeconds`, absente si aucun run n'est
+    terminé), durée médiane et 95e centile
     par jour, et les dix workflows qui ont le plus échoué (égalités départagées par identifiant). Les
     jours sont des jours UTC et un run appartient au jour de sa création. La période couvre par défaut
     les 7 derniers jours et au plus 90, sinon `422`. `engine` compte les seuls runs de l'appelant ;
     `gateway` demande les noms à `workflow`, et un workflow supprimé reste au classement sans nom.
     Contrairement aux métriques, qui comptent les runs de tous les utilisateurs, cette réponse ne
-    contient jamais le run d'un autre.
+    contient jamais le run d'un autre. La page web `/activity` l'affiche.
+19. Un run se suit d'un processus à l'autre. Il reçoit un `trace_id` à sa création (`runs.trace_id`), et le
+    contexte de trace W3C voyage dans les métadonnées de chaque tâche River : ses étapes appartiennent donc
+    à la même trace. Les runs créés par une même relève ou un même appel `RecordEvents` la partagent. Quand
+    un run se termine, le worker écrit une ligne `run finished` avec `run_id`, `status`, `duration` et
+    `trace_id`.
+20. `identity`, `connector`, `workflow` et `engine` publient des vues d'agrégats (`stats_*`) dans leur
+    propre schéma, accordées au rôle en lecture seule `grafana`, qui ne lit aucune table : comptes
+    (`users.last_login_at` est écrit à chaque connexion et alimente le compte des 7 derniers jours),
+    connexions par fournisseur et par statut, workflows et runs. Voir [SYS-OBS](../features/sys-obs.md).
 
 ### 4.1 Contrôles sur le graphe d'un workflow
 
@@ -332,7 +345,7 @@ cp .env.example .env
 make dev                                                   # ou : docker compose up --build
 curl -i http://localhost:8080/api/health
 curl http://localhost:9464/metrics                         # métriques des runs, servies par engine-api
-docker compose --profile observability up --build          # ajoute Grafana (LGTM) et GlitchTip
+docker compose --profile observability up --build          # ajoute Alloy, Prometheus, Loki, Tempo, Grafana et GlitchTip
 make check                                                 # lint, tests, vulnérabilités, code généré
 ```
 

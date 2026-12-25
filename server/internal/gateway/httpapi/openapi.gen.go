@@ -624,9 +624,12 @@ type RunStats struct {
 	// FailureRate `failed` over the finished runs. Absent when none finished.
 	FailureRate *float32           `json:"failureRate,omitempty"`
 	From        openapi_types.Date `json:"from"`
-	Rejected    int                `json:"rejected"`
-	Succeeded   int                `json:"succeeded"`
-	To          openapi_types.Date `json:"to"`
+
+	// LongestSeconds Longest time from creation to final status. Absent when no run finished.
+	LongestSeconds *float32           `json:"longestSeconds,omitempty"`
+	Rejected       int                `json:"rejected"`
+	Succeeded      int                `json:"succeeded"`
+	To             openapi_types.Date `json:"to"`
 
 	// Total Runs created in the period, those not finished included.
 	Total int `json:"total"`

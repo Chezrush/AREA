@@ -25,6 +25,39 @@
     "toggleFailed": { "default": "{{name}} could not be changed. {{reason}}" },
     "saved": { "default": "The workflow \"{{name}}\" is saved and enabled." }
   },
+  "activity": {
+    "title": { "default": "Activity" },
+    "period": {
+      "label": "Period",
+      "days1": "Today",
+      "days7": "Last 7 days",
+      "days30": "Last 30 days"
+    },
+    "loading": { "default": "Loading your activity…" },
+    "summary": {
+      "empty": "No run from {{from}} to {{to}}.",
+      "runs": "Runs from {{from}} to {{to}}: {{total}}.",
+      "failureRate": "Failure rate: {{rate}}.",
+      "noneFinished": "No run has finished yet.",
+      "longest": "Longest run: {{duration}}."
+    },
+    "utc": { "default": "Days are counted in UTC." },
+    "totals": { "title": "Totals by status", "unfinished": "Not finished" },
+    "failing": {
+      "title": "Workflows that fail most",
+      "none": "No run failed in this period.",
+      "deleted": "Deleted workflow"
+    },
+    "days": { "title": "Per day" },
+    "column": {
+      "status": "Status",
+      "runs": "Runs",
+      "workflow": "Workflow",
+      "failedRuns": "Failed runs",
+      "finishedRuns": "Finished runs",
+      "day": "Day"
+    }
+  },
   "runs": {
     "title": { "default": "History", "named": "History: {{name}}" },
     "back": { "default": "Back to my workflows" },

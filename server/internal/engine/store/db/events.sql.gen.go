@@ -70,8 +70,8 @@ func (q *Queries) InsertHookEvent(ctx context.Context, arg InsertHookEventParams
 }
 
 const insertRun = `-- name: InsertRun :exec
-INSERT INTO runs (id, workflow_id, workflow_version_id, user_id, hook_event_id, trigger_outputs, trigger_provider_id)
-VALUES ($1, $2, $3, $4, $5, $6,
+INSERT INTO runs (id, workflow_id, workflow_version_id, user_id, hook_event_id, trigger_outputs, trace_id, trigger_provider_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
         (SELECT h.provider_id FROM hooks h JOIN hook_events e ON e.hook_id = h.id WHERE e.id = $5))
 `
 
@@ -82,6 +82,7 @@ type InsertRunParams struct {
 	UserID            pgtype.UUID
 	HookEventID       pgtype.UUID
 	TriggerOutputs    []byte
+	TraceID           pgtype.Text
 }
 
 // The provider is that of the hook when the event arrived: the hook may change later.
@@ -93,6 +94,7 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
 		arg.UserID,
 		arg.HookEventID,
 		arg.TriggerOutputs,
+		arg.TraceID,
 	)
 	return err
 }

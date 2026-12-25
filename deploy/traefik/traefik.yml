@@ -22,6 +22,11 @@ api:
 ping:
   entryPoint: traefik
 
+# GET /metrics on the admin port, scraped by Prometheus and never routed by dynamic.yml.
+metrics:
+  prometheus:
+    entryPoint: traefik
+
 log:
   level: INFO
   format: json

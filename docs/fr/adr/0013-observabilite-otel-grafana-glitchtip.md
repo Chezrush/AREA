@@ -8,7 +8,8 @@
 - **Jalon** : MVP
 - **Remplace** : —
 - **Remplacé par** : —
-- **Mis à jour** : 2026-12-21, les métriques de run passent par le client Prometheus et le profil d'observabilité n'est pas déployé (dernière section) ; la décision ne change pas
+- **Mis à jour** : 2026-12-21, les métriques de run passent par le client Prometheus et le profil d'observabilité n'est pas déployé (première mise à jour ci-dessous) ; la décision ne change pas ;
+  2026-12-24, `grafana/otel-lgtm` est remplacée par un conteneur par composant
 
 ## Contexte
 
@@ -83,3 +84,40 @@ Elle remplace le premier point de la mise à jour du 2026-12-21. C'est `engine-a
 worker d'`engine`, qui sert `area_runs_total` et `area_run_duration_seconds` sur le port 9464. Elles
 sont lues à chaque collecte dans les runs enregistrés (#377) : un redémarrage ne les remet plus à zéro.
 La collecte, les tableaux de bord et la production restent comme décrit plus haut.
+
+## Mise à jour du 2026-12-24 : un conteneur par composant
+
+Elle remplace l'image tout-en-un `grafana/otel-lgtm` de la décision, et le deuxième point de la mise à jour
+du 2026-12-21. Le choix d'OpenTelemetry, Prometheus, Loki, Tempo, Grafana et GlitchTip reste.
+
+Le profil `observability` lance désormais Grafana Alloy (réception OTLP, journaux des conteneurs, sondes de
+chaque service), Prometheus, Loki, Tempo, Grafana, `postgres-exporter`, `redis-exporter` et cAdvisor, à
+côté de GlitchTip. Leur configuration, les sources de données et quatre tableaux de bord sont commités dans
+`deploy/observability/`.
+
+**Pourquoi** : SYS-OBS demande des tableaux de bord qui démarrent avec la pile. Avec un conteneur par
+composant, chaque configuration est un fichier commité (cibles de collecte, rétention de 15 jours pour les
+métriques et de 7 pour les journaux et les traces, sources de données, tableaux de bord), les journaux de
+tous les conteneurs et l'état de la base, de Redis et des conteneurs sont collectés, et les briques sont
+celles qui seraient déployées séparément plus tard.
+
+**Coût** : huit conteneurs au lieu d'un, huit versions d'images de plus à maintenir, plus de mémoire. Les
+journaux des services arrivent dans Loki depuis leur sortie standard : Alloy écarte ceux reçus par OTLP, qui
+les doubleraient.
+
+**Accès aux données** : Grafana se connecte à PostgreSQL avec le rôle `grafana`, en lecture seule. Chaque
+service publie des vues `stats_*` dans son propre schéma et les accorde à ce rôle ; il ne lit aucune table,
+donc ni adresse, ni nom, ni jeton. `engine.stats_run_history` contient des identifiants d'exécution, aucun
+identifiant d'utilisateur. Ces vues sont une seconde entrée dans un schéma, à côté du contrat gRPC du
+service, limitée à des agrégats et à cet historique. `postgres-exporter` utilise un rôle séparé, `metrics`
+(`pg_monitor`).
+
+**Limites**
+
+- Alloy monte la socket Docker, qui donne le contrôle total de l'hôte, et cAdvisor monte des répertoires de
+  l'hôte : le profil est réservé aux machines de développement. La production n'en lance toujours rien.
+- Les compteurs d'exécutions sont calculés depuis la base : purger des exécutions les ferait baisser, ce que
+  Prometheus lit comme une remise à zéro. Rien ne purge d'exécution aujourd'hui.
+- L'ancien volume `lgtm-data` reste inutilisé ; il n'est pas supprimé automatiquement.
+
+Voir [SYS-OBS](../features/sys-obs.md).

@@ -50,6 +50,7 @@ type Run struct {
 	StartedAt         pgtype.Timestamptz
 	FinishedAt        pgtype.Timestamptz
 	TriggerProviderID pgtype.Text
+	TraceID           pgtype.Text
 }
 
 type RunStep struct {
@@ -89,6 +90,7 @@ type StatsRunHistory struct {
 	DurationSeconds   float64
 	ErrorCode         pgtype.Text
 	TriggerProviderID pgtype.Text
+	TraceID           pgtype.Text
 }
 
 type StatsRunTotal struct {

@@ -7,6 +7,7 @@ sql:
       - internal/engine/store/migrations/20261211181000_engine_init.sql
       - internal/engine/store/migrations/20261213200000_hooks_optional_connection.sql
       - internal/engine/store/migrations/20261222100000_run_record.sql
+      - internal/engine/store/migrations/20261224100000_run_trace_id.sql
     queries: internal/engine/store/queries
     gen:
       go:

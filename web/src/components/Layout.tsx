@@ -44,6 +44,9 @@ export function Layout() {
               >
                 {t('workflows.title.default')}
               </NavLink>
+              <NavLink to="/activity" className={styles.link ?? ''}>
+                {t('activity.title.default')}
+              </NavLink>
               <NavLink to="/services" className={styles.link ?? ''}>
                 {t('services.title.default')}
               </NavLink>

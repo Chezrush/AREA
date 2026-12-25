@@ -64,6 +64,9 @@ func TestStatsCountsTheUsersRunsOfThePeriod(t *testing.T) {
 	if got.FailureRate == nil || *got.FailureRate != 0.6 {
 		t.Errorf("failure rate = %v, want 3 of the 5 finished runs", got.FailureRate)
 	}
+	if got.LongestSeconds == nil || *got.LongestSeconds != 4 {
+		t.Errorf("longest = %v, want 4 seconds", got.LongestSeconds)
+	}
 	empty, before := got.Days[0], got.Days[5]
 	if empty.Date != "2026-12-17" || empty.Counts.Total != 0 || empty.P50Seconds != nil || empty.P95Seconds != nil {
 		t.Errorf("day without a run = %+v", empty)
@@ -133,7 +136,7 @@ func TestStatsOfAnEmptyPeriod(t *testing.T) {
 
 	got := f.stats(ctx, t, uuid.NewV7(), runs.StatsFilter{From: "2026-09-25", To: "2026-12-23"})
 
-	if len(got.Days) != runs.MaxStatsDays || got.Counts.Total != 0 || got.FailureRate != nil || got.Failing != nil {
+	if len(got.Days) != runs.MaxStatsDays || got.Counts.Total != 0 || got.FailureRate != nil || got.LongestSeconds != nil || got.Failing != nil {
 		t.Errorf("%d days, %+v, rate %v, failing %v", len(got.Days), got.Counts, got.FailureRate, got.Failing)
 	}
 }

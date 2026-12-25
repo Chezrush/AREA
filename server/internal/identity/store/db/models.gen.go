@@ -24,6 +24,16 @@ type Session struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type StatsUsersDaily struct {
+	Day      pgtype.Date
+	NewUsers int64
+}
+
+type StatsUsersTotal struct {
+	Total    int64
+	Active7d int64
+}
+
 type User struct {
 	ID                      pgtype.UUID
 	Email                   string
@@ -33,4 +43,5 @@ type User struct {
 	UpdatedAt               pgtype.Timestamptz
 	RegistrationKey         pgtype.Text
 	RegistrationCompletedAt pgtype.Timestamptz
+	LastLoginAt             pgtype.Timestamptz
 }

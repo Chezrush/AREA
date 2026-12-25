@@ -23,6 +23,7 @@ type NewSession struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
 	TokenHash []byte
+	CreatedAt time.Time // kept as the last login of the user
 	ExpiresAt time.Time
 }
 
@@ -58,11 +59,13 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 	}
 
 	token := crypto.NewToken()
-	expiresAt := a.clock.Now().Add(a.settings.SessionTTL)
+	now := a.clock.Now()
+	expiresAt := now.Add(a.settings.SessionTTL)
 	err = a.store.CreateSession(ctx, NewSession{
 		ID:        uuid.NewV7(),
 		UserID:    account.ID,
 		TokenHash: crypto.HashToken(token),
+		CreatedAt: now,
 		ExpiresAt: expiresAt,
 	})
 	if err != nil {

@@ -253,7 +253,10 @@ func (w *Worker) save(ctx context.Context, runID uuid.UUID, nodeID string, attem
 	if res.failCode != "" {
 		status = "failed"
 	}
-	return w.inRunTx(ctx, runID, func(tx pgx.Tx, q *db.Queries, now pgtype.Timestamptz) error {
+	// Set only when this execution finishes the run, and logged once that is committed.
+	var done *db.FinishRunRow
+	var finishedAt time.Time
+	err := w.inRunTx(ctx, runID, func(tx pgx.Tx, q *db.Queries, now pgtype.Timestamptz) error {
 		if err := w.saveStep(ctx, q, runID, nodeID, attempt, status, started, now, res); err != nil {
 			return err
 		}
@@ -268,18 +271,39 @@ func (w *Worker) save(ctx context.Context, runID uuid.UUID, nodeID string, attem
 			}
 			return nil
 		}
-		_, err := q.FinishRun(ctx, db.FinishRunParams{
+		row, err := q.FinishRun(ctx, db.FinishRunParams{
 			Status:    status,
 			ErrorCode: pgtype.Text{String: res.failCode, Valid: res.failCode != ""},
 			Now:       now,
 			ID:        pgUUID(runID),
 		})
 		// No row: the run had already finished.
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
 			return fmt.Errorf("step: finish run: %w", err)
 		}
+		done, finishedAt = &row, now.Time
 		return nil
 	})
+	if err == nil && done != nil {
+		w.logFinished(ctx, runID, status, finishedAt.Sub(done.CreatedAt.Time), done.TraceID)
+	}
+	return err
+}
+
+// logFinished writes the one line that says how a run ended.
+func (w *Worker) logFinished(ctx context.Context, runID uuid.UUID, status string, d time.Duration, traceID pgtype.Text) {
+	attrs := []slog.Attr{
+		slog.String("run_id", runID.String()),
+		slog.String("status", status),
+		slog.Duration("duration", max(d, 0)),
+	}
+	if traceID.Valid {
+		attrs = append(attrs, slog.String("trace_id", traceID.String))
+	}
+	w.logger.LogAttrs(ctx, slog.LevelInfo, "run finished", attrs...)
 }
 
 func (w *Worker) saveStep(ctx context.Context, q *db.Queries, runID uuid.UUID, nodeID string, attempt int, status string, started time.Time, now pgtype.Timestamptz, res result) error {

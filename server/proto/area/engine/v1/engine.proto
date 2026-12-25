@@ -264,4 +264,7 @@ message GetRunStatsResponse {
   repeated DayStats days = 5;
   // At most 10, most failed runs first, ties by workflow identifier.
   repeated WorkflowFailures failing_workflows = 6;
+  // Longest time from creation to final status among the runs of the period;
+  // absent when none finished.
+  optional double longest_seconds = 7;
 }

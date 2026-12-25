@@ -125,15 +125,27 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     history and the metrics cannot disagree and a restart loses nothing. Every replica of `engine api`
     serves the same totals, so a query over several takes the `max` across instances, never the `sum`.
     Purging runs would lower these counters, which Prometheus reads as a reset: nothing purges
-    runs today. The failure rate is
+    runs today. The same endpoint serves the queue, read from the job table: `area_queue_jobs{kind,state}`
+    (completed jobs excluded; states `available`, `pending`, `running`, `scheduled`, `retry_scheduled`,
+    `retryable`, `cancelled`, `discarded`) and `area_queue_oldest_available_age_seconds{kind}`. The failure
+    rate is
     `rate(area_runs_total{status="failed"}[5m]) / ignoring(status) sum without(status) (rate(area_runs_total[5m]))`.
 18. `GET /v1/stats?from=&to=&workflowId=` gives a user the same records over a period: runs by final
-    status, failure rate (failed over finished runs), median and 95th percentile of the duration per
+    status, failure rate (failed over finished runs), longest duration (`longestSeconds`, absent when no
+    run finished), median and 95th percentile of the duration per
     day, and the ten workflows that failed most (ties by identifier). Days are UTC days and a run
     belongs to the day it was created. The period is the last 7 days by default and at most 90, else
     `422`. `engine` counts the runs of the caller only; `gateway` asks `workflow` for the names, and a
     deleted workflow stays in the ranking without one. Unlike the metrics, which count the runs of every
-    user, this answer never holds another user's run.
+    user, this answer never holds another user's run. The web page `/activity` shows it.
+19. A run can be followed across processes. A run gets a `trace_id` when it is created (`runs.trace_id`),
+    and the W3C trace context travels in the metadata of each River job, so the steps belong to the same
+    trace. The runs created by one poll or by one `RecordEvents` call share it. When a run finishes, the
+    worker logs one `run finished` line with `run_id`, `status`, `duration` and `trace_id`.
+20. `identity`, `connector`, `workflow` and `engine` publish aggregate views (`stats_*`) in their own schema,
+    granted to the read-only role `grafana`, which reads no table: accounts (`users.last_login_at` is set at
+    each login and feeds the count of the last 7 days), connections per provider and status, workflows,
+    and runs. See [SYS-OBS](../features/sys-obs.md).
 
 ### 4.1 Checks on a workflow graph
 
@@ -315,7 +327,7 @@ cp .env.example .env
 make dev                                                   # or: docker compose up --build
 curl -i http://localhost:8080/api/health
 curl http://localhost:9464/metrics                         # run metrics, served by engine-api
-docker compose --profile observability up --build          # adds Grafana (LGTM) and GlitchTip
+docker compose --profile observability up --build          # adds Alloy, Prometheus, Loki, Tempo, Grafana and GlitchTip
 make check                                                 # lint, tests, vulnerabilities, generated code
 ```
 

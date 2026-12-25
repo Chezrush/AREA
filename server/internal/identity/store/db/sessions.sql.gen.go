@@ -12,6 +12,9 @@ import (
 )
 
 const createSession = `-- name: CreateSession :exec
+WITH login AS (
+    UPDATE users SET last_login_at = $5 WHERE users.id = $2
+)
 INSERT INTO sessions (id, user_id, token_hash, expires_at)
 VALUES ($1, $2, $3, $4)
 `
@@ -21,14 +24,18 @@ type CreateSessionParams struct {
 	UserID    pgtype.UUID
 	TokenHash []byte
 	ExpiresAt pgtype.Timestamptz
+	Now       pgtype.Timestamptz
 }
 
+// A new session is a login, whatever checked who the user is. One statement, so that the time of
+// the last login is that of a session that exists.
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
 	_, err := q.db.Exec(ctx, createSession,
 		arg.ID,
 		arg.UserID,
 		arg.TokenHash,
 		arg.ExpiresAt,
+		arg.Now,
 	)
 	return err
 }
