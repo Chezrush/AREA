@@ -7,13 +7,11 @@ import { cameraAt, sparkAt, sparks, strokeAt, strokes } from './splash-frame';
 
 describe('Splash', () => {
   it('is named and tells when it is over', async () => {
-    jest.useFakeTimers();
     const onDone = jest.fn();
     await render(<Splash label="AREA" onDone={onDone} />);
     expect(screen.getByRole('image', { name: 'AREA' })).toBeTruthy();
     await act(() => jest.advanceTimersByTime(2800));
     expect(onDone).toHaveBeenCalledTimes(1);
-    jest.useRealTimers();
   });
 
   it('writes the word at once when motion is reduced', async () => {

@@ -5,7 +5,6 @@ import { createToasts } from './toasts';
 
 describe('Toast', () => {
   it('leaves after 5 seconds, unless it has an action', async () => {
-    jest.useFakeTimers();
     const toasts = createToasts();
     await render(<ToastRegion toasts={toasts} label="Messages" closeLabel="Close" />);
     await act(() => {
@@ -16,7 +15,6 @@ describe('Toast', () => {
     await act(() => jest.advanceTimersByTime(5000));
     expect(screen.queryByText('Saved')).toBeNull();
     expect(screen.getByText('Deleted')).toBeOnTheScreen();
-    jest.useRealTimers();
   });
 
   it('runs its action and closes', async () => {

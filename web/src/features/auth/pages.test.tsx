@@ -59,7 +59,7 @@ describe('RegisterPage', () => {
 
     expect(await heading('Check your email')).toHaveFocus();
     expect(screen.getByText(/ada@example.com/)).toBeInTheDocument();
-    expect(document.title).toBe('Check your email · AREA');
+    await waitFor(() => expect(document.title).toBe('Check your email · AREA'));
   });
 
   it('shows on its field the value that the server refuses', async () => {
