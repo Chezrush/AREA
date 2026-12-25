@@ -20,26 +20,18 @@ const Team = team.component;
 
 describe('the reviews, the team and what runs outside the application', () => {
   it('sends a review to the web', async () => {
-    // The toast leaves a timer behind: faked, then dropped.
-    jest.useFakeTimers();
     await render(<Reviews platform="ios" />);
     expect(screen.getByRole('header', { name: 'En attente · 2' })).toBeOnTheScreen();
     await fireEvent.press(
       screen.getAllByRole('button', { name: 'Répondre sur le web' })[0] as never,
     );
     expect(screen.getByText(/area\.example\.com\/reviews/)).toBeOnTheScreen();
-    jest.clearAllTimers();
-    jest.useRealTimers();
   });
 
   it('copies the link of a review', async () => {
-    // The toast leaves a timer behind: faked, then dropped.
-    jest.useFakeTimers();
     await render(<ReviewDetail platform="android" lang="en" />);
     await press('Copy the link');
     expect(screen.getByText('Link copied.')).toBeOnTheScreen();
-    jest.clearAllTimers();
-    jest.useRealTimers();
   });
 
   it('pauses an AREA of the team and changes space', async () => {
@@ -78,13 +70,11 @@ describe('the reviews, the team and what runs outside the application', () => {
   });
 
   it('counts down to the next try', async () => {
-    jest.useFakeTimers();
     await render(story(live.RetryAndroid));
     await act(() => jest.advanceTimersByTime(2000));
     expect(screen.getAllByText('Nouvel essai dans 0:40 · essai 2 sur 5').length).toBe(2);
     await fireEvent.press(screen.getAllByRole('button', { name: 'Ne plus suivre' })[0] as never);
     expect(screen.getByRole('button', { name: 'Suivre de nouveau' })).toBeOnTheScreen();
-    jest.useRealTimers();
   });
 
   it('renders every board of the gallery', async () => {

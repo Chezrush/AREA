@@ -29,13 +29,11 @@ describe('FlowChain', () => {
   });
 
   it('lets a wave run through a full chain only', async () => {
-    jest.useFakeTimers();
     await render(<FlowChain steps={steps} summary="Passed" isRippling />);
     const still = liquid();
     await act(async () => {
       jest.advanceTimersByTime(200);
     });
     expect(liquid()).not.toEqual(still);
-    jest.useRealTimers();
   });
 });

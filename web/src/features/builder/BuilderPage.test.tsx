@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { answerApi, problem } from '@/test/fetchMock';
@@ -40,7 +40,7 @@ describe('BuilderPage', () => {
     expect(steps()).toEqual(['Trigger', 'Reaction 1']);
     expect(screen.getByText('Choose an action')).toBeInTheDocument();
     expect(screen.getByText('Choose a reaction')).toBeInTheDocument();
-    expect(document.title).toBe('New workflow · AREA');
+    await waitFor(() => expect(document.title).toBe('New workflow · AREA'));
   });
 
   it('offers the actions and the reactions of the catalogue, under their service', async () => {
