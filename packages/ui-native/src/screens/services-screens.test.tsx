@@ -19,7 +19,6 @@ const press = (name: string | RegExp, role: 'button' | 'tab' | 'switch' = 'butto
 
 describe('screens of the services, the store, the notifications and the animations', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
     resetSession();
     setTwitchConnected(false);
   });

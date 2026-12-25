@@ -17,7 +17,6 @@ const wait = (milliseconds: number) => act(() => jest.advanceTimersByTime(millis
 
 describe('the screens of the first launch and of a run', () => {
   it('checks the address of the server', async () => {
-    jest.useFakeTimers();
     await render(<ServerScreen platform="ios" start="ko" />);
     await fireEvent.changeText(
       screen.getByLabelText('Adresse du serveur'),
@@ -29,7 +28,6 @@ describe('the screens of the first launch and of a run', () => {
     await fireEvent.press(screen.getByRole('link', { name: 'Revenir à l’adresse proposée' }));
     await wait(1700);
     expect(screen.getByText('AREA 1.4 répond, avec 7 services.')).toBeTruthy();
-    jest.useRealTimers();
   });
 
   it('refuses an incomplete sign in and opens a provider', async () => {
@@ -52,7 +50,6 @@ describe('the screens of the first launch and of a run', () => {
   });
 
   it('counts down, then confirms the address', async () => {
-    jest.useFakeTimers();
     await render(<ConfirmScreen platform="ios" wait={1} />);
     await wait(1100);
     await press('Renvoyer le lien');
@@ -60,7 +57,6 @@ describe('the screens of the first launch and of a run', () => {
     await press('Ouvrir Mail');
     await wait(2600);
     expect(screen.getByText('Adresse confirmée')).toBeTruthy();
-    jest.useRealTimers();
   });
 
   it('reconnects a service in the browser of the system', async () => {
@@ -72,13 +68,11 @@ describe('the screens of the first launch and of a run', () => {
   });
 
   it('follows a run up to its end and replays it', async () => {
-    jest.useFakeTimers();
     await render(<LiveScreen platform="ios" start={5} />);
     await wait(2000);
     expect(screen.getByRole('header', { name: 'Fait.' })).toBeTruthy();
     await press('Revoir l’exécution');
     expect(screen.getByText('Étape 3 sur 6')).toBeTruthy();
-    jest.useRealTimers();
   });
 
   it('goes back from a detail to the list', async () => {
@@ -88,11 +82,9 @@ describe('the screens of the first launch and of a run', () => {
   });
 
   it('shows the home on each size and pauses an AREA', async () => {
-    jest.useFakeTimers();
     await render(<SizeScreen size="se" />);
     await fireEvent.press(screen.getByRole('switch', { name: 'Activer Tri des issues' }));
     expect(screen.getAllByText('En pause')).toHaveLength(2);
-    jest.useRealTimers();
   });
 
   it('opens on the name of the product', async () => {

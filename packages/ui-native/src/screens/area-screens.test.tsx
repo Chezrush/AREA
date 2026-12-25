@@ -33,21 +33,17 @@ describe('screens of the AREAs', () => {
   });
 
   it('reconnects Twitch from the screen that asks for it', async () => {
-    jest.useFakeTimers();
     await open(home, home.AttentionIos);
     await fireEvent.press(screen.getByRole('button', { name: 'Reconnecter Twitch' }));
     await wait(1600);
     expect(screen.getByText('Twitch est reconnecté.')).toBeOnTheScreen();
-    jest.useRealTimers();
   });
 
   it('gets the connection back on a retry', async () => {
-    jest.useFakeTimers();
     await open(home, home.OfflineIos);
     await fireEvent.press(screen.getByRole('button', { name: 'Réessayer' }));
     await wait(1300);
     expect(screen.queryByText('Pas de connexion')).toBeNull();
-    jest.useRealTimers();
   });
 
   it('pauses an AREA from its detail screen', async () => {
@@ -60,13 +56,9 @@ describe('screens of the AREAs', () => {
   });
 
   it('copies the link of a template', async () => {
-    // The toast leaves a timer behind: faked, then dropped.
-    jest.useFakeTimers();
     await open(template, template.EnglishIos);
     await fireEvent.press(screen.getByRole('button', { name: 'Copy the link' }));
     expect(screen.getByText('Link copied.')).toBeOnTheScreen();
-    jest.clearAllTimers();
-    jest.useRealTimers();
   });
 
   it('unfolds the technical detail of a failed run', async () => {

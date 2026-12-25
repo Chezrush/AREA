@@ -36,7 +36,7 @@ describe('routing', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading…');
     expect(await heading('My workflows')).toBeInTheDocument();
-    expect(document.title).toBe('My workflows · AREA');
+    await waitFor(() => expect(document.title).toBe('My workflows · AREA'));
   });
 
   it('shows the not-found page on an unknown address, even to a visitor', async () => {
@@ -44,7 +44,7 @@ describe('routing', () => {
     renderAt('/does-not-exist');
 
     expect(await heading('Page not found')).toBeInTheDocument();
-    expect(document.title).toBe('Page not found · AREA');
+    await waitFor(() => expect(document.title).toBe('Page not found · AREA'));
   });
 
   it('moves focus to the new page heading after a navigation', async () => {
@@ -141,6 +141,10 @@ describe('header', () => {
     await user.click(within(panel).getByRole('button', { name: /Language/ }));
     await user.click(screen.getByRole('option', { name: 'Français' }));
     expect(within(panel).getByRole('button', { name: 'Se déconnecter' })).toBeInTheDocument();
+    // The list gives the focus back to its button later: Escape sent before that closes nothing.
+    await waitFor(() =>
+      expect(within(panel).getByRole('button', { name: /Langue/ })).toHaveFocus(),
+    );
 
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

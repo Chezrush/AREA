@@ -39,7 +39,7 @@ describe('ServicesPage', () => {
     expect(first.getByRole('listitem')).toHaveTextContent('It starts to rain');
     expect(first.getAllByRole('heading', { level: 3 })).toHaveLength(1);
     expect((await card('Lamp')).getByRole('listitem')).toHaveTextContent('Light the lamp');
-    expect(document.title).toBe('Services · AREA');
+    await waitFor(() => expect(document.title).toBe('Services · AREA'));
   });
 
   it('uses the texts of the server in the language of the interface', async () => {
