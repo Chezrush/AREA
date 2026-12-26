@@ -63,26 +63,83 @@ Known limits:
 - IPv6 addresses are counted per /64, and one /48 holds 65,536 of them.
 - Another container on the shared `proxy` network can reach `edge` and forge `X-Forwarded-For`.
 
+## Connect GitHub Actions, once
+
+Do it in this order: whoever can push a `v*` tag, or start a job of an environment that is not limited to
+its references, can read the key. First apply the two rulesets of `.github/rulesets/`
+([continuous integration](ci.md)), then create the environments with their references, then add the
+secrets. Only the repository administrator can.
+
+The two GitHub environments use "Selected branches and tags" as their deployment policy. A job reads the secrets of its
+environment only, and only from the references listed here:
+
+| Environment | Runs from | Protected by |
+| --- | --- | --- |
+| `staging` | `main` | the protection of `main` |
+| `production` | `main` and tags `v*.*.*` | the same, and only an administrator can create a `v*` tag |
+
+Each one holds three secrets and one variable:
+
+| Name | Value |
+| --- | --- |
+| `DEPLOY_HOST` (secret) | Address of the host. A secret, so that logs hide it |
+| `DEPLOY_SSH_KEY` (secret) | Private key made for GitHub Actions only (`ssh-keygen -t ed25519`). Its public key is in `~deploy/.ssh/authorized_keys`, after the word `restrict` |
+| `DEPLOY_KNOWN_HOSTS` (secret) | The `known_hosts` line of the host, checked against the fingerprint read on the host itself |
+| `PUBLIC_URL` (variable) | Address of the product, shown next to the deployment |
+
+The `deploy` account is in the `docker` group, which gives full control of the host: whoever holds the
+key controls it. To revoke it, delete its line in `authorized_keys`, then replace the secret.
+
 ## Deploy
 
-From a clone that has the commit, once its `images` run is green:
+| When | What is deployed | By |
+| --- | --- | --- |
+| A pull request is merged into `main` | Its commit, to staging, once its six images are published | [`images.yml`](../../.github/workflows/images.yml) |
+| A tag `vX.Y.Z` is pushed | The images of the tagged commit, to production, once the GitHub Release exists | [`release.yml`](../../.github/workflows/release.yml) |
+| Someone starts `redeploy` | An earlier release, to either one | [`redeploy.yml`](../../.github/workflows/redeploy.yml) |
+
+All three run [`deploy.sh`](../../deploy/ssh/deploy.sh). Two deployments of one environment never run
+together, and staging ignores a commit that is no longer the last one of `main`.
+
+The script sends the Compose files of the commit, pulls its images, starts the stack and waits for the
+health checks of the containers. Then it asks the product, through its own proxy, for the web page,
+`/api/about.json` and `/api/health`, up to five times, 3 s apart.
+
+- **The pull fails**: the running release and its files are left as they were.
+- **The release does not start or does not answer**: the release that ran before is started again with
+  its own files, and the job fails with a message that names both commits. The web page and the
+  catalogue are enough to detect a broken release, without `/api/health`.
+- **Same commit twice**: nothing changes.
+
+Check it from outside: `curl https://<host name>/api/health` answers `200`.
+
+To deploy without GitHub Actions, from a clone that has the commit, while no workflow deploys to the same
+environment:
 
 ```sh
 DEPLOY_HOST=<VPS address> deploy/ssh/deploy.sh staging "$(git rev-parse origin/main)"
 ```
 
-The script sends the Compose files of that commit, pulls the images, starts the stack and waits for
-the health checks and for `/api/health`, which it asks up to five times, 3 s apart. It exits with an
-error otherwise. When the pull fails, the
-running release and its files are left as they were. Running it twice with the same commit changes
-nothing. Run one deployment of an environment at a time.
+## Roll back
 
-Check it from outside: `curl https://<host name>/api/health` answers `200`.
+**Actions > redeploy > Run workflow**, with the tag of the release and the environment, or:
 
-**Roll back** by deploying an older commit. Database migrations are not undone.
+```sh
+gh workflow run redeploy.yml -f tag=vX.Y.Z -f environment=production
+```
 
-On the host, `release.env` names the last commit that was started, and Compose commands need both
-environment files:
+A tag that does not exist fails before anything is deployed. The next merge into `main` replaces a
+release put back on staging.
+
+**Database migrations are never undone**, by this workflow or by the automatic return to the previous
+release. Every migration must therefore leave a schema that the previous release can still use: add
+first, and remove a column or a table only in a release after the one that stopped using it.
+
+## On the host
+
+`release.env` names the commit that runs, and `previous/` the files that a failed deployment puts back.
+A file named `deploying` means that the last deployment was interrupted or that no release answered. Compose
+commands need both environment files:
 
 ```sh
 cd /opt/area/staging
@@ -93,8 +150,11 @@ docker compose -p area-staging --env-file .env --env-file release.env \
 ## Limits
 
 - No workflow or script deploys the Android APK: `deploy.sh` leaves the `apk` volume that `web`
-  serves on `/download/area.apk` as it is, and nginx answers 404 while that volume is empty.
+  serves on `/download/area.apk` as it is, and nginx answers 404 while that volume is empty. The APK of
+  a release is attached to its GitHub Release.
+- Images of earlier releases stay on the disk of the host: remove them by hand when it fills up.
+- A connection lost during a deployment can leave it half done: run it again. If it fails, the last
+  release that answered is put back.
 - Nothing backs up the database.
 - The Traefik of the host may log the OAuth callback with its code in the query. The proxy of the
   product does not.
-- There is no automatic deployment yet (#105).

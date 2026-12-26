@@ -35,7 +35,7 @@ when they do not apply. A push to `main` counts every area as changed.
 | `web/`, `.dockerignore` | web |
 | `mobile/` | mobile |
 | `packages/`, `tools/`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `biome.json`, `tsconfig*.json`, `.npmrc` | every TypeScript package |
-| `.github/workflows/`, `.github/scripts/`, `.mise.toml`, `.gitignore`, `.trivyignore` | everything |
+| `.github/workflows/`, `.github/actions/`, `.github/scripts/`, `.mise.toml`, `.gitignore`, `.trivyignore` | everything |
 | anything else (documentation, templates) | none: only the area detection, the secret scan and `CI gate` run |
 
 A new folder or root file that a job depends on must be added to
@@ -63,17 +63,21 @@ A new job must be added to the `needs` list of `CI gate`, or its failure does no
 3. pushes it, tagged with the full commit SHA;
 4. on a tag, adds `vX.Y.Z` to that same image.
 
-It is not a required check: it runs after the merge. A red run means that the commit has no image
-for the failed service and cannot be deployed. Packages are private: pulling needs
+On `main`, a last job then deploys these images to staging ([deployment](deployment.md#deploy)).
+
+It is not a required check: it runs after the merge. When a `Publish` job is red, the commit has no image
+for that service and cannot be deployed. When only `Deploy to staging` is red, the images exist, and the
+log says which release runs. Packages are private: pulling needs
 `docker login ghcr.io` with a token that has `read:packages`.
 
 ## Releases
 
 [`release.yml`](../../.github/workflows/release.yml) runs on every `vX.Y.Z` tag, in `Chezrush/AREA`
 only. It checks that `CHANGELOG.md` has a section for the tag
-([`release-notes.sh`](../../.github/scripts/release-notes.sh)), then calls `images.yml`, then creates the
-GitHub Release with that section, using the workflow token. Each step needs the previous one. The
-procedure is in [`HOWTOCONTRIBUTE.md`](../../HOWTOCONTRIBUTE.md#release-a-version).
+([`release-notes.sh`](../../.github/scripts/release-notes.sh)), then calls `images.yml` and builds the
+Android APK, then creates the GitHub Release, then deploys the images to production. A failure stops what
+follows. [`release-body.sh`](../../.github/scripts/release-body.sh) writes the notes: the CHANGELOG section,
+each image with its digest, and the commits since the previous tag. The procedure is in [`HOWTOCONTRIBUTE.md`](../../HOWTOCONTRIBUTE.md#release-a-version).
 
 ## Image scan
 
@@ -136,7 +140,7 @@ Do not scan your working folder with `gitleaks dir`: it would read your local `.
 
 ## Pinned versions
 
-The actions that `ci.yml`, `images.yml` and `release.yml` call are pinned by commit SHA, with the version in a
+The actions that every workflow except `mirror.yml` calls are pinned by commit SHA, with the version in a
 comment, and the gitleaks image, the buf image of the `Protobuf` job and the Trivy image of
 `scan-image.sh` by tag and digest. No bot updates these pins
 yet: update them by hand, SHA and comment together, and keep the buf version of `server/Makefile` in

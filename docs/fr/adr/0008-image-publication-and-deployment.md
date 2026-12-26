@@ -49,7 +49,11 @@ Le staging et la production y tournent tous les deux.
   CVE-2026-33634).
 - Le déploiement est **un script via SSH** ([`deploy.sh`](../../../deploy/ssh/deploy.sh)) qui démarre les
   images d'un SHA de commit, avec les fichiers Compose de ce commit : staging sur `main`, production sur
-  un tag `vX.Y.Z` (#101, #105).
+  un tag `vX.Y.Z` (#101, #105). Une version qui ne répond pas est remplacée par la précédente (#388), et
+  toute version plus ancienne peut être redéployée depuis l'onglet Actions (#389).
+- Un tag `vX.Y.Z` déploie en production **sans approbation manuelle** : seul un administrateur peut créer
+  un tel tag, ce qui vaut approbation. Une approbation sur l'environnement `production` en ajouterait une
+  seconde, y compris pour un retour en arrière, quand le temps compte.
 - [`compose.prod.yaml`](../../../compose.prod.yaml) s'applique **par-dessus** `compose.yaml`, pour qu'un
   nouveau service ou une nouvelle variable ne soit décrit qu'une fois. L'hôte a déjà un Traefik qui
   termine le TLS : le produit ne publie aucun port, et seul son propre proxy rejoint le réseau partagé.

@@ -21,6 +21,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- Automatic deployment (#105): every merge into `main` is deployed to staging, and a `vX.Y.Z` tag to production, by GitHub Actions over SSH with the images already built. Deployments of one environment never overlap.
+- A release that does not start or does not answer is replaced by the one that ran before it, and the deployment fails (#388). The check asks for the web page, the catalogue and `/api/health`.
+- `redeploy` workflow (#389): deploys any earlier release again, to staging or production, from the Actions tab. `README.md` shows the CI status of `main`.
+- GitHub Releases (#386): the Android APK is attached, and the notes list the images with their digests and the commits since the previous release.
 - E-mails in Gmail and Outlook: icons and the drop of the head are PNG images instead of inline SVG, served with the poster font under `/brand/` by the web client. Titles fall back to Impact, and the dark theme resists Outlook's recolouring (not verified in Outlook).
 - Observability (#378, SYS-OBS): the `observability` profile now runs Grafana Alloy, Prometheus, Loki, Tempo, Grafana, `postgres-exporter`, `redis-exporter` and cAdvisor, with data sources and four dashboards provisioned from `deploy/observability/`: overview (the home page: health, runs of the period, where to look), platform, product and runs (filters by status, error code and provider). For developer machines only; production does not start it. The gateway no longer traces or measures `GET /health`, so the health probes do not count as traffic.
 - A `trace_id` on each run, carried through the queue jobs, and one `run finished` log line. Queue metrics `area_queue_jobs` and `area_queue_oldest_available_age_seconds` on `/metrics`.

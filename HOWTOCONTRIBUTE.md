@@ -133,9 +133,9 @@ In `packages/ui` (see its [README](packages/ui/README.md)):
 
 ## Release a version
 
-A release is a `vX.Y.Z` tag on a commit of `main`. Before 1.0.0 the minor number carries the milestones (`v0.1.0` is the MVP, code contract section 5). The tag starts [`release.yml`](.github/workflows/release.yml), which gives the images of that commit the version tag, without building them again, and creates the GitHub Release.
+A release is a `vX.Y.Z` tag on a commit of `main`. Before 1.0.0 the minor number carries the milestones (`v0.1.0` is the MVP, code contract section 5). The tag starts [`release.yml`](.github/workflows/release.yml), which gives the images of that commit the version tag, without building them again, builds the Android APK, creates the GitHub Release and deploys the images to production. Only an administrator of the repository can push it.
 
-1. In a pull request, rename `## [Non publié]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` and add an empty `## [Non publié]` above it. The section becomes the body of the release as it is, so a link to a file of the repository must be a full URL. Check what will be published:
+1. In a pull request, rename `## [Non publié]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` and add an empty `## [Non publié]` above it. The section opens the notes of the release as it is, so a link to a file of the repository must be a full URL. Check what will be published:
 
    ```sh
    bash .github/scripts/release-notes.sh vX.Y.Z
@@ -150,7 +150,7 @@ A release is a `vX.Y.Z` tag on a commit of `main`. Before 1.0.0 the minor number
    git push origin vX.Y.Z
    ```
 
-4. Follow the `release` run in the Actions tab, then check the release page.
+4. Follow the `release` run in the Actions tab, then check the release page (notes, images, APK) and the production site.
 
 When the run fails:
 
@@ -158,8 +158,10 @@ When the run fails:
 | --- | --- | --- |
 | `CHANGELOG section of the tag` | No section for the tag, or no entry in it. Nothing was published. | Delete the tag (`git push --delete origin vX.Y.Z`, `git tag -d vX.Y.Z`), fix `CHANGELOG.md` through a pull request, tag the new commit. |
 | `Images` | The tagged commit has no image: its `images` run on `main` failed, or it is not a commit of `main`. No release was created, but some services may already have the version tag. | Re-run the failed `images` run of `main`, then the failed jobs of the `release` run. A tag outside `main` is deleted and set again on `main`. |
+| `Android APK` | The build of `mobile/Dockerfile` failed. No release was created, but the images may have the version tag. | Re-run the failed jobs if a download failed. Otherwise fix it through a pull request and release the next patch version. |
 | `GitHub Release` | GitHub refused the release. The images have the version tag. | Read the error, then re-run the failed jobs. |
+| `Deploy to production` | The release exists, but it did not start or did not answer. The log says whether the previous release is back. | Read the log. Re-run the job, or fix the cause and release the next patch version. |
 
 Never move or reuse the tag of a published release: publish a new patch version.
 
-**Not automated yet:** the tag does not deploy to production, although the code contract asks for it (#105). To deploy a release by hand, follow [`docs/en/deployment.md`](docs/en/deployment.md) with `production` and the commit of the tag (`git rev-list -n 1 vX.Y.Z`).
+To put an earlier release back, see [`docs/en/deployment.md`](docs/en/deployment.md#roll-back).
