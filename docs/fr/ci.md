@@ -19,7 +19,7 @@ sont ignorés quand ils ne s'appliquent pas. Un push sur `main` compte toutes le
 | `Code généré à jour` | serveur | Régénère depuis OpenAPI, proto et SQL ; échoue si le résultat diffère de ce qui est commité |
 | `Protobuf (buf lint, buf breaking)` | serveur | `buf lint`, et `buf breaking` par rapport à la branche de base |
 | `Vulnérabilités (govulncheck)` | serveur | govulncheck |
-| `Images Docker et Compose (<service>)` | serveur ou déploiement | Valide `compose.yaml` avec tous les profils et `compose.prod.yaml`, teste `deploy.sh`, construit l'image de chaque service et la scanne |
+| `Images Docker et Compose (<service>)` | serveur ou déploiement | Valide `compose.yaml` avec tous les profils et `compose.prod.yaml`, teste `deploy.sh` et `publish-apk.sh`, construit l'image de chaque service et la scanne |
 | `TypeScript (<package>)` | ce paquet | Code généré à jour, Biome, `tsc`, tests, build |
 | `Vulnerabilities (pnpm audit)` | un paquet TypeScript | `pnpm audit`, échoue à partir de la sévérité `high` |
 | `Web pages (axe, EN and FR)` | web | Ouvre les pages principales du build de production dans Chromium, avec une API simulée, en anglais puis en français ; échoue sur une violation axe `serious` ou `critical` |
@@ -103,7 +103,8 @@ privés : les récupérer demande `docker login ghcr.io` avec un jeton qui a `re
 [`release.yml`](../../.github/workflows/release.yml) s'exécute sur chaque tag `vX.Y.Z`, dans `Chezrush/AREA`
 seulement. Il vérifie que `CHANGELOG.md` a une section pour le tag
 ([`release-notes.sh`](../../.github/scripts/release-notes.sh)), puis appelle `images.yml` et construit
-l'APK Android, puis crée la GitHub Release, puis déploie les images en production. Un échec arrête la suite.
+l'APK Android, puis crée la GitHub Release, puis déploie les images en production et
+sert l'APK en production et en préproduction. Un échec arrête la suite.
 [`release-body.sh`](../../.github/scripts/release-body.sh) écrit les notes : la section du CHANGELOG, chaque
 image avec son digest, et les commits depuis le tag précédent. La procédure est dans [`HOWTOCONTRIBUTE.md`](../../HOWTOCONTRIBUTE.md#release-a-version).
 

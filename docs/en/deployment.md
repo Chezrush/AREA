@@ -75,8 +75,8 @@ environment only, and only from the references listed here:
 
 | Environment | Runs from | Protected by |
 | --- | --- | --- |
-| `staging` | `main` | the protection of `main` |
-| `production` | `main` and tags `v*.*.*` | the same, and only an administrator can create a `v*` tag |
+| `staging` | `main` and tags `v*.*.*` | the protection of `main`, and only an administrator can create a `v*` tag |
+| `production` | `main` and tags `v*.*.*` | the same |
 
 Each one holds three secrets and one variable:
 
@@ -95,11 +95,11 @@ key controls it. To revoke it, delete its line in `authorized_keys`, then replac
 | When | What is deployed | By |
 | --- | --- | --- |
 | A pull request is merged into `main` | Its commit, to staging, once its six images are published | [`images.yml`](../../.github/workflows/images.yml) |
-| A tag `vX.Y.Z` is pushed | The images of the tagged commit, to production, once the GitHub Release exists | [`release.yml`](../../.github/workflows/release.yml) |
-| Someone starts `redeploy` | An earlier release, to either one | [`redeploy.yml`](../../.github/workflows/redeploy.yml) |
+| A tag `vX.Y.Z` is pushed | The images of the tagged commit, to production, once the GitHub Release exists, and its Android APK, to both | [`release.yml`](../../.github/workflows/release.yml) |
+| Someone starts `redeploy` | An earlier release and its APK, to either one | [`redeploy.yml`](../../.github/workflows/redeploy.yml) |
 
 All three run [`deploy.sh`](../../deploy/ssh/deploy.sh). Two deployments of one environment never run
-together, and staging ignores a commit that is no longer the last one of `main`.
+together (an APK can be sent during one: it touches nothing else), and staging ignores a commit that is no longer the last one of `main`.
 
 The script sends the Compose files of the commit, pulls its images, starts the stack and waits for the
 health checks of the containers. Then it asks the product, through its own proxy, for the web page,
@@ -111,6 +111,12 @@ health checks of the containers. Then it asks the product, through its own proxy
   catalogue are enough to detect a broken release, without `/api/health`.
 - **Same commit twice**: nothing changes.
 
+The Android APK does not follow the commits of `main`, only the releases.
+[`publish-apk.sh`](../../deploy/ssh/publish-apk.sh) sends the one attached to the GitHub Release to the `apk`
+volume, which `web` serves on `/download/area.apk`: on production after the deployment, on staging without a
+deployment. It replaces the previous file only once its checksum is right, and nothing restarts. A release
+without an APK (`v0.1.0`) leaves the file as it is.
+
 Check it from outside: `curl https://<host name>/api/health` answers `200`.
 
 To deploy without GitHub Actions, from a clone that has the commit, while no workflow deploys to the same
@@ -118,6 +124,7 @@ environment:
 
 ```sh
 DEPLOY_HOST=<VPS address> deploy/ssh/deploy.sh staging "$(git rev-parse origin/main)"
+DEPLOY_HOST=<VPS address> deploy/ssh/publish-apk.sh staging area-vX.Y.Z.apk
 ```
 
 ## Roll back
@@ -129,7 +136,8 @@ gh workflow run redeploy.yml -f tag=vX.Y.Z -f environment=production
 ```
 
 A tag that does not exist fails before anything is deployed. The next merge into `main` replaces a
-release put back on staging.
+release put back on staging, but its APK stays until the next release. The APK comes after the deployment: when
+only the APK fails, the job is red, its message says so, and the release runs.
 
 **Database migrations are never undone**, by this workflow or by the automatic return to the previous
 release. Every migration must therefore leave a schema that the previous release can still use: add
@@ -149,9 +157,10 @@ docker compose -p area-staging --env-file .env --env-file release.env \
 
 ## Limits
 
-- No workflow or script deploys the Android APK: `deploy.sh` leaves the `apk` volume that `web`
-  serves on `/download/area.apk` as it is, and nginx answers 404 while that volume is empty. The APK of
-  a release is attached to its GitHub Release.
+- A new environment answers 404 on `/download/area.apk` until a release, or `redeploy`, gives it an APK.
+  When a failed deployment puts the previous release back, the APK does not change either.
+- Cloudflare tells browsers to keep the APK for four hours, although `web` answers `no-cache`: who has just
+  downloaded the previous one may get it again.
 - Images of earlier releases stay on the disk of the host: remove them by hand when it fills up.
 - A connection lost during a deployment can leave it half done: run it again. If it fails, the last
   release that answered is put back.

@@ -17,7 +17,7 @@ when they do not apply. A push to `main` counts every area as changed.
 | `Code généré à jour` | server | Regenerates from OpenAPI, proto and SQL; fails if the result differs from what is committed |
 | `Protobuf (buf lint, buf breaking)` | server | `buf lint`, and `buf breaking` against the base branch |
 | `Vulnérabilités (govulncheck)` | server | govulncheck |
-| `Images Docker et Compose (<service>)` | server or deployment | Validates `compose.yaml` with every profile and `compose.prod.yaml`, tests `deploy.sh`, builds each service image and scans it |
+| `Images Docker et Compose (<service>)` | server or deployment | Validates `compose.yaml` with every profile and `compose.prod.yaml`, tests `deploy.sh` and `publish-apk.sh`, builds each service image and scans it |
 | `TypeScript (<package>)` | that package | Generated code up to date, Biome, `tsc`, tests, build |
 | `Vulnerabilities (pnpm audit)` | a TypeScript package | `pnpm audit`, fails from the `high` severity |
 | `Web pages (axe, EN and FR)` | web | Opens the main pages of the production build in Chromium, with a simulated API, in English then in French; fails on a `serious` or `critical` axe violation |
@@ -99,8 +99,8 @@ log says which release runs. Packages are private: pulling needs
 [`release.yml`](../../.github/workflows/release.yml) runs on every `vX.Y.Z` tag, in `Chezrush/AREA`
 only. It checks that `CHANGELOG.md` has a section for the tag
 ([`release-notes.sh`](../../.github/scripts/release-notes.sh)), then calls `images.yml` and builds the
-Android APK, then creates the GitHub Release, then deploys the images to production. A failure stops what
-follows. [`release-body.sh`](../../.github/scripts/release-body.sh) writes the notes: the CHANGELOG section,
+Android APK, then creates the GitHub Release, then deploys the images to production and
+serves the APK on production and staging. A failure stops what follows. [`release-body.sh`](../../.github/scripts/release-body.sh) writes the notes: the CHANGELOG section,
 each image with its digest, and the commits since the previous tag. The procedure is in [`HOWTOCONTRIBUTE.md`](../../HOWTOCONTRIBUTE.md#release-a-version).
 
 ## Image scan
