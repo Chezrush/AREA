@@ -9,7 +9,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Security
 
 - `main` is protected (#108): changes go through a pull request with one approval from a code owner and two green checks, `CI gate` and `Changelog updated`. Only an administrator can create a `v*` tag. The rules are in `.github/rulesets/`.
-- The dependencies of `main` and its published images are scanned every day; a finding opens an issue (#398). Dependabot proposes updates every week. See [vulnerable dependencies](docs/en/security/dependencies.md).
+- The dependencies of `main` and its published images are scanned every day; a finding opens an issue (#398). Dependabot proposes updates every week, except for the spikes and benchmarks kept in `docs/`. See [vulnerable dependencies](docs/en/security/dependencies.md).
 - Limits on what one user can consume (#650): a rendered parameter value stops at 256 KiB (`template.too_large`) and one value takes at most 50 references; a workflow has at most 100 nodes and 256 KiB; a user has at most 100 workflows (`WORKFLOW_MAX_PER_USER`, `409 workflow.limit_reached`). A repeated reference could exhaust the memory of the worker shared by all users.
 - Gateway: request bodies are limited to 16 KiB, except when saving a workflow (1 MiB, at most four large ones handled at once); a large invalid body reports its first error only. Parameter errors no longer quote the parser. A login attempt is not refunded when it could not be counted.
 - The long-running Go containers of production have a memory limit.

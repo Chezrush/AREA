@@ -76,6 +76,14 @@ Ensuite : lire l'avis, vérifier que le produit utilise la partie vulnérable, m
 dans `CHANGELOG.md`. Pour une version déployée, fusionner le correctif et publier une version de patch
 ([publier une version](../../../HOWTOCONTRIBUTE.md#release-a-version)).
 
+## Le code qui ne fait pas partie du produit
+
+`docs/` garde le code des essais et des benchmarks qui ont servi aux choix techniques. Il n'est jamais
+construit ni déployé, et ses versions sont celles qui ont été mesurées. Dependabot n'y propose donc aucune
+mise à jour (`ignore` dans `dependabot.yml`), et les alertes sur ces fichiers sont classées. GitHub ne lit pas
+cette seconde règle dans un fichier : un administrateur la crée dans Settings > Advanced Security >
+Dependabot rules, sur les chemins des manifestes de `docs/`.
+
 ## Limites
 
 - `govulncheck` ne connaît que le code Go. `pnpm audit` ne dit pas si le code est atteint.

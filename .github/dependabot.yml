@@ -41,3 +41,48 @@ updates:
     groups:
       actions:
         patterns: ['*']
+
+  # docs/ holds the code of the spikes and benchmarks behind the technology choices. It is never built
+  # nor deployed, and its versions are those that were measured: no update, not even a security one.
+  # "ignore" is what stops security updates, the limit only stops the weekly ones. The alerts
+  # themselves are dismissed by a rule of the repository (docs/en/security/dependencies.md).
+
+  - package-ecosystem: npm
+    directories: ['/docs/**']
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
+
+  - package-ecosystem: gomod
+    directories: ['/docs/**']
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
+
+  - package-ecosystem: bundler
+    directories: ['/docs/**']
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
+
+  - package-ecosystem: pip
+    directories: ['/docs/**']
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'
+
+  - package-ecosystem: cargo
+    directories: ['/docs/**']
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: '*'

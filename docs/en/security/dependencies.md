@@ -71,6 +71,14 @@ fixed version in `overrides` (`pnpm-workspace.yaml`) with its reason, and add an
 For a deployed release, merge the fix and publish a patch version
 ([release a version](../../../HOWTOCONTRIBUTE.md#release-a-version)).
 
+## Code that is not part of the product
+
+`docs/` keeps the code of the spikes and benchmarks behind the technology choices. It is never built nor
+deployed, and its versions are those that were measured. Dependabot therefore proposes no update there
+(`ignore` in `dependabot.yml`), and the alerts on these files are dismissed. GitHub does not read that second
+rule from a file: an administrator creates it in Settings > Advanced Security > Dependabot rules, on the
+manifest paths of `docs/`.
+
 ## Limits
 
 - `govulncheck` only knows Go code. `pnpm audit` does not say whether the code is reached.
