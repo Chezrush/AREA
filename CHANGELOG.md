@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Security
+
+- Compose networks are split (#655): the proxy, the web client and Redis can no longer open a connection to a gRPC service or to PostgreSQL. Callers are still not authenticated (ADR 0017), and OrbStack does not enforce the separation. The first deployment recreates every container; the former `area-<environment>_default` network stays, empty. The SYS-OBS demo now sends its events through the `area_services` network.
+
 ## [0.2.0] - 2026-12-27
 
 ### Security

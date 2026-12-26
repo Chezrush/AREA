@@ -303,12 +303,33 @@ tables of all four schemas are **built**.
 - Only Traefik and the gateway are meant to be reached from outside. In development PostgreSQL, Redis
   Mailpit and the observability tools are bound to `127.0.0.1`. (**Built**)
 - A service role cannot read or write another service's schema. (**Built**)
+- Compose splits the containers into networks, and two containers talk only if they share one
+  (**Built**, checked by `deploy/compose/networks.test.sh`):
+
+  | Network | Members |
+  |---|---|
+  | `front` | Traefik (`edge` in a deployment), web client, `gateway` |
+  | `services` | `gateway`, the internal services, and Mailpit in development |
+  | `data` | the internal services, the migrations, PostgreSQL |
+  | `cache` | `gateway`, Redis |
+  | `observability` | the monitoring tools of the development profile, which join the other networks to collect |
+
+  So the proxy, the web client and Redis share no network with a gRPC service or PostgreSQL. This
+  narrows who can reach a service, it does not authenticate the caller: `gateway` and every internal
+  service still reach each other's anonymous methods
+  ([ADR 0017](../adr/0017-service-identity-and-webhooks.md)). The proxy and the web client still reach
+  `gateway`, outgoing traffic is not filtered, and nothing is encrypted. In the observability profile,
+  Alloy, Prometheus and GlitchTip are on `services`, Prometheus also on `front`, Grafana and
+  `postgres-exporter` on `data`, and `redis-exporter` on `cache`. The separation is verified on Docker
+  Engine on Linux, the engine of a deployment. **OrbStack does not enforce it**: another network is
+  hidden by name but reachable by IP address, and a container reaches the ports that development
+  publishes on `127.0.0.1` (PostgreSQL among them) through `host.docker.internal`.
 - Traefik reads its routes from a file and has no access to the Docker socket. (**Built**)
 - A service accepts a user identity only from the token signed by the gateway: a JWT (Ed25519)
   valid 60 seconds, in the `authorization` gRPC metadata. Only the gateway has the private key.
   A service refuses every method called without it, except the ones it lists as anonymous.
   (**Built**) Calls made outside a user request (polling, execution, hooks) name the user in the
-  request itself: only the private network protects those.
+  request itself: only the private networks protect those.
 - Calls to third parties go through one filtered HTTP client (`platform/egress`), against
   server-side request forgery: it dials public addresses only, checked on the resolved address at
   connection time, ignores the proxy variables, does not follow redirects, and bounds the duration

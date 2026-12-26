@@ -321,12 +321,33 @@ tables des quatre schémas sont **construites**.
 - Seuls Traefik et la gateway ont vocation à être joignables de l'extérieur. En développement,
   PostgreSQL, Redis, Mailpit et les outils d'observabilité sont liés à `127.0.0.1`. (**Construit**)
 - Le rôle d'un service ne peut ni lire ni écrire le schéma d'un autre. (**Construit**)
+- Compose répartit les conteneurs en réseaux, et deux conteneurs ne se parlent que s'ils en partagent
+  un (**Construit**, vérifié par `deploy/compose/networks.test.sh`) :
+
+  | Réseau | Membres |
+  |---|---|
+  | `front` | Traefik (`edge` dans un déploiement), client web, `gateway` |
+  | `services` | `gateway`, les services internes, et Mailpit en développement |
+  | `data` | les services internes, les migrations, PostgreSQL |
+  | `cache` | `gateway`, Redis |
+  | `observability` | les outils de supervision du profil de développement, qui rejoignent les autres réseaux pour collecter |
+
+  Le proxy, le client web et Redis ne partagent donc aucun réseau avec un service gRPC ni avec
+  PostgreSQL. Cela réduit qui peut joindre un service, sans authentifier l'appelant : `gateway` et
+  chaque service interne atteignent toujours les méthodes anonymes des autres
+  ([ADR 0017](../adr/0017-service-identity-and-webhooks.md)). Le proxy et le client web atteignent
+  toujours `gateway`, le trafic sortant n'est pas filtré et rien n'est chiffré. Dans le profil
+  d'observabilité, Alloy, Prometheus et GlitchTip sont sur `services`, Prometheus aussi sur
+  `front`, Grafana et `postgres-exporter` sur `data`, et `redis-exporter` sur `cache`. La séparation est
+  vérifiée sur Docker Engine sous Linux, le moteur d'un déploiement. **OrbStack ne l'applique pas** :
+  un autre réseau y est masqué par son nom mais joignable par adresse IP, et un conteneur atteint par
+  `host.docker.internal` les ports que le développement publie sur `127.0.0.1` (dont PostgreSQL).
 - Traefik lit ses routes dans un fichier et n'accède pas au socket Docker. (**Construit**)
 - Un service n'accepte une identité d'utilisateur que du jeton signé par la gateway : un JWT
   (Ed25519) valable 60 secondes, dans les métadonnées gRPC `authorization`. Seule la gateway a la clé
   privée. Un service refuse toute méthode appelée sans lui, sauf celles qu'il déclare anonymes.
   (**Construit**) Les appels faits hors d'une requête d'utilisateur (polling, exécution, hooks)
-  nomment l'utilisateur dans la requête elle-même : seul le réseau privé les protège.
+  nomment l'utilisateur dans la requête elle-même : seuls les réseaux privés les protègent.
 - Les appels vers les tiers passent par un seul client HTTP filtré (`platform/egress`), contre la
   falsification de requêtes côté serveur : il ne compose que des adresses publiques, vérifiées sur
   l'adresse résolue au moment de la connexion, ignore les variables de proxy, ne suit pas les
