@@ -3,6 +3,9 @@
 # built there. The Compose files are those of the deployed commit, so an older SHA is a rollback
 # (database migrations are not undone). Run it from a clone.
 #
+# A release that does not start or does not answer is replaced by the one that ran before it, and the
+# script still exits with an error.
+#
 #   deploy/ssh/deploy.sh <staging|production> <full commit SHA>
 #
 # Environment: DEPLOY_HOST (required), DEPLOY_USER (default: deploy), DEPLOY_SSH_KEY_FILE and
@@ -16,7 +19,8 @@ sha=${2:?$usage}
 [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "$usage" >&2; exit 2; }
 : "${DEPLOY_HOST:?set DEPLOY_HOST}"
 
-options=(-o BatchMode=yes -o ConnectTimeout=15)
+# ServerAlive: pulling the images can leave the connection silent for a while.
+options=(-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15)
 if [[ -n ${DEPLOY_SSH_KEY_FILE:-} ]]; then
   options+=(-i "$DEPLOY_SSH_KEY_FILE" -o IdentitiesOnly=yes)
 fi
@@ -33,38 +37,81 @@ git archive "$sha" compose.yaml compose.prod.yaml deploy/compose/db-init.sh depl
 
 ssh "${options[@]}" "$target" bash -s -- "$environment" "$sha" "$proxy_config" <<'REMOTE'
 set -euo pipefail
-cd "/opt/area/$1"
-[[ -f .env ]] || { echo "missing $PWD/.env: see docs/en/deployment.md" >&2; exit 1; }
-printf 'AREA_ENVIRONMENT=%s\nAREA_SHA=%s\nAREA_PROXY_CONFIG=%s\n' "$1" "$2" "$3" >release.env.next
-project=area-$1
-release=release.env.next
-files=(-f next/compose.yaml -f next/compose.prod.yaml)
+
 compose() {
   docker compose --project-name "$project" --project-directory . \
     --env-file .env --env-file "$release" "${files[@]}" "$@"
 }
-compose pull --quiet
-cp -R next/. .
-rm -rf next
-mv release.env.next release.env
-release=release.env
-files=(-f compose.yaml -f compose.prod.yaml)
-if ! compose up --detach --no-build --wait --wait-timeout 180 --remove-orphans; then
-  compose ps --all >&2
-  exit 1
-fi
-# Container health does not say that the product answers: /health reports every internal service and
-# the database. Its deadline is short and the first connections of a new stack are cold: try again.
-attempt=1
-until compose exec -T web wget -q -O /dev/null http://edge/api/health; do
-  if ((attempt == 5)); then
-    echo "/api/health does not answer 200" >&2
-    compose ps --all >&2
+
+# Starts the release whose files are in place, then checks that the product answers. Container health
+# is not enough: the web page and the catalogue cross the proxy, the web server, the gateway and
+# connector, and /health reports every internal service and the database. The first connections of a
+# new stack are cold: try again.
+start() {
+  local attempt path answered
+  compose up --detach --no-build --wait --wait-timeout 180 --remove-orphans || return 1
+  for attempt in 1 2 3 4 5; do
+    ((attempt == 1)) || sleep 3
+    answered=true
+    for path in / /api/about.json /api/health; do
+      if ! compose exec -T web wget -q -T 10 -O /dev/null "http://edge$path" </dev/null; then
+        answered=false
+        break
+      fi
+    done
+    [[ $answered == false ]] || return 0
+  done
+  echo "$path does not answer 200" >&2
+  return 1
+}
+
+# A function, so that bash has read the whole script before a command can read its standard input.
+main() {
+  cd "/opt/area/$1"
+  [[ -f .env ]] || { echo "missing $PWD/.env: see docs/en/deployment.md" >&2; exit 1; }
+  printf 'AREA_ENVIRONMENT=%s\nAREA_SHA=%s\nAREA_PROXY_CONFIG=%s\n' "$1" "$2" "$3" >release.env.next
+  project=area-$1
+  release=release.env.next
+  files=(-f next/compose.yaml -f next/compose.prod.yaml)
+  compose pull --quiet
+
+  # "deploying" is there from the change of the files until a release answers. When it is left over, the
+  # last deployment was interrupted or broken: previous/ still holds the last release that answered.
+  if [[ ! -e deploying ]]; then
+    rm -rf previous
+    if [[ -f release.env ]]; then
+      mkdir previous
+      cp -R release.env compose.yaml compose.prod.yaml deploy previous/
+    fi
+  fi
+  touch deploying
+  cp -R next/. .
+  rm -rf next
+  mv release.env.next release.env
+  release=release.env
+  files=(-f compose.yaml -f compose.prod.yaml)
+  if start; then
+    rm deploying
+    return
+  fi
+
+  compose ps --all >&2 || true
+  if [[ ! -d previous ]]; then
+    echo "$1: $2 failed, and no earlier release can be put back" >&2
     exit 1
   fi
-  ((attempt += 1))
-  sleep 3
-done
+  cp -R previous/. .
+  back=$(sed -n 's/^AREA_SHA=//p' release.env)
+  if start; then
+    rm deploying
+    echo "$1: $2 failed, the previous release $back is back" >&2
+  else
+    compose ps --all >&2 || true
+    echo "$1: $2 failed, and the previous release $back does not answer either" >&2
+  fi
+  exit 1
+}
+main "$@"
 REMOTE
 
 echo "$environment runs $sha"

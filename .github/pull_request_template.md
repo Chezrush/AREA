@@ -30,7 +30,7 @@ Closes #
 - [ ] WCAG AA accessibility and texts translated into every supported language on the affected screens (or not applicable)
 - [ ] Documentation up to date: README, HOWTOCONTRIBUTE, `docs/`, ADR (or not applicable)
 - [ ] `SEC-*` evidence up to date if a security protection is affected (or not applicable)
-- [ ] Entry added to `CHANGELOG.md` (or not applicable)
+- [ ] Entry added to `CHANGELOG.md` (checked by CI), or label `skip-changelog` when only tooling changes
 - [ ] No secret added, no token in logs; environment variables documented in `.env.example`
 - [ ] "Usage de l'IA" section of the README up to date if an AI tool contributed significantly
 - [ ] No automated-tool attribution in commits, title or description

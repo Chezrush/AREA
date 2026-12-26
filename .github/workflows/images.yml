@@ -1,6 +1,7 @@
 # Publishes every service image to GHCR, once per commit, tagged with the full commit SHA
 # (docs/en/adr/0008-image-publication-and-deployment.md). A vX.Y.Z tag adds its name to the image already built for the
 # tagged commit; it never rebuilds it. On a tag it is called by release.yml, after the CHANGELOG check.
+# On main, the published images are then deployed to staging.
 #
 # The Epitech mirror receives this file too: run only in the source repository.
 name: images
@@ -104,3 +105,43 @@ jobs:
         run: >-
           docker buildx imagetools create --prefer-index=false
           --tag "$IMAGE:$GITHUB_REF_NAME" "$IMAGE:$SHA"
+
+  staging:
+    name: Deploy to staging
+    needs: publish
+    # Not when release.yml calls this workflow for a tag.
+    if: github.repository == 'Chezrush/AREA' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Pulls, then twice the wait for a release that answers, when the previous one is put back.
+    timeout-minutes: 30
+    environment:
+      name: staging
+      url: ${{ vars.PUBLIC_URL }}
+    # One deployment at a time, never interrupted. A newer one replaces the one that waits.
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The build of a commit can end after that of the next one, and an old run can be started again:
+      # neither may put staging back.
+      - name: Check that this commit is still the last one of main
+        id: tip
+        run: |
+          tip=$(git ls-remote --exit-code origin refs/heads/main | cut -f1)
+          if [[ $tip == "$GITHUB_SHA" ]]; then
+            echo "current=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "current=false" >>"$GITHUB_OUTPUT"
+            echo "::notice::Not deployed: main is now at $tip, whose own run deploys staging."
+          fi
+      - uses: ./.github/actions/deploy
+        if: steps.tip.outputs.current == 'true'
+        with:
+          environment: staging
+          sha: ${{ github.sha }}
+          host: ${{ secrets.DEPLOY_HOST }}
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}

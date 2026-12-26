@@ -65,26 +65,85 @@ Limites connues :
 - Les adresses IPv6 sont comptées par /64, et un /48 en contient 65 536.
 - Un autre conteneur sur le réseau partagé `proxy` peut joindre `edge` et forger `X-Forwarded-For`.
 
+## Relier GitHub Actions, une fois
+
+Suivre cet ordre : qui peut pousser un tag `v*`, ou lancer un job d'un environnement qui n'est pas limité à
+ses références, peut lire la clé. Appliquer d'abord les deux rulesets de `.github/rulesets/`
+([intégration continue](ci.md)), puis créer les environnements avec leurs références, puis ajouter les
+secrets. Seul l'administrateur du dépôt le peut.
+
+Les deux environnements GitHub ont « Selected branches and tags » comme politique de déploiement. Un job ne lit que les secrets de son
+environnement, et seulement depuis les références indiquées ici :
+
+| Environnement | Se lance depuis | Protégé par |
+| --- | --- | --- |
+| `staging` | `main` | la protection de `main` |
+| `production` | `main` et les tags `v*.*.*` | la même, et seul un administrateur peut créer un tag `v*` |
+
+Chacun contient trois secrets et une variable :
+
+| Nom | Valeur |
+| --- | --- |
+| `DEPLOY_HOST` (secret) | Adresse de l'hôte. Un secret, pour que les journaux la masquent |
+| `DEPLOY_SSH_KEY` (secret) | Clé privée créée pour GitHub Actions seulement (`ssh-keygen -t ed25519`). Sa clé publique est dans `~deploy/.ssh/authorized_keys`, après le mot `restrict` |
+| `DEPLOY_KNOWN_HOSTS` (secret) | La ligne `known_hosts` de l'hôte, comparée à l'empreinte lue sur l'hôte lui-même |
+| `PUBLIC_URL` (variable) | Adresse du produit, affichée à côté du déploiement |
+
+Le compte `deploy` est dans le groupe `docker`, qui donne le contrôle complet de l'hôte : qui détient la
+clé le contrôle. Pour la révoquer, supprimer sa ligne dans `authorized_keys`, puis remplacer le secret.
+
 ## Déployer
 
-Depuis un clone qui contient le commit, une fois son run `images` au vert :
+| Quand | Ce qui est déployé | Par |
+| --- | --- | --- |
+| Une pull request est fusionnée dans `main` | Son commit, en préproduction, une fois ses six images publiées | [`images.yml`](../../.github/workflows/images.yml) |
+| Un tag `vX.Y.Z` est poussé | Les images du commit tagué, en production, une fois la GitHub Release créée | [`release.yml`](../../.github/workflows/release.yml) |
+| Quelqu'un lance `redeploy` | Une version plus ancienne, sur l'un ou l'autre | [`redeploy.yml`](../../.github/workflows/redeploy.yml) |
+
+Les trois lancent [`deploy.sh`](../../deploy/ssh/deploy.sh). Deux déploiements d'un même environnement ne
+tournent jamais ensemble, et la préproduction ignore un commit qui n'est plus le dernier de `main`.
+
+Le script envoie les fichiers Compose du commit, tire ses images, démarre la pile et attend les health
+checks des conteneurs. Il demande ensuite au produit, à travers son propre proxy, la page web,
+`/api/about.json` et `/api/health`, jusqu'à cinq fois, à 3 s d'intervalle.
+
+- **Le pull échoue** : la version en cours et ses fichiers restent tels quels.
+- **La version ne démarre pas ou ne répond pas** : celle qui tournait avant est redémarrée avec ses
+  propres fichiers, et le job échoue avec un message qui nomme les deux commits. La page web et le
+  catalogue suffisent à détecter une version cassée, sans `/api/health`.
+- **Deux fois le même commit** : rien ne change.
+
+Le vérifier de l'extérieur : `curl https://<host name>/api/health` répond `200`.
+
+Pour déployer sans GitHub Actions, depuis un clone qui contient le commit, quand aucun workflow ne déploie
+sur le même environnement :
 
 ```sh
 DEPLOY_HOST=<VPS address> deploy/ssh/deploy.sh staging "$(git rev-parse origin/main)"
 ```
 
-Le script envoie les fichiers Compose de ce commit, tire les images, démarre la pile et attend
-les health checks et `/api/health`, qu'il interroge jusqu'à cinq fois, à 3 s d'intervalle. Sinon, il se termine
-en erreur. Quand le pull échoue, la
-version en cours et ses fichiers restent tels quels. Le lancer deux fois avec le même commit ne change
-rien. Un seul déploiement à la fois par environnement.
+## Revenir en arrière
 
-Le vérifier de l'extérieur : `curl https://<host name>/api/health` répond `200`.
+**Actions > redeploy > Run workflow**, avec le tag de la version et l'environnement, ou :
 
-**Revenir en arrière** en déployant un commit plus ancien. Les migrations de la base ne sont pas annulées.
+```sh
+gh workflow run redeploy.yml -f tag=vX.Y.Z -f environment=production
+```
 
-Sur l'hôte, `release.env` nomme le dernier commit démarré, et les commandes Compose ont besoin des deux
-fichiers d'environnement :
+Un tag qui n'existe pas échoue avant tout déploiement. Le prochain merge dans `main` remplace une version
+remise en préproduction.
+
+**Les migrations de la base ne sont jamais annulées**, ni par ce workflow ni par le retour automatique à
+la version précédente. Chaque migration doit donc laisser un schéma que la version précédente sait encore
+utiliser : ajouter d'abord, et ne supprimer une colonne ou une table que dans une version postérieure à
+celle qui a cessé de s'en servir.
+
+## Sur l'hôte
+
+`release.env` nomme le commit qui tourne, et `previous/` contient les fichiers qu'un déploiement raté remet
+en place. Un fichier nommé `deploying` signifie que le dernier déploiement a été interrompu ou qu'aucune
+version n'a répondu. Les commandes
+Compose ont besoin des deux fichiers d'environnement :
 
 ```sh
 cd /opt/area/staging
@@ -95,8 +154,12 @@ docker compose -p area-staging --env-file .env --env-file release.env \
 ## Limites
 
 - Aucun workflow ni script ne déploie l'APK Android : `deploy.sh` laisse tel quel le volume `apk` que `web`
-  sert sur `/download/area.apk`, et nginx répond 404 tant que ce volume est vide.
+  sert sur `/download/area.apk`, et nginx répond 404 tant que ce volume est vide. L'APK d'une version est
+  joint à sa GitHub Release.
+- Les images des versions précédentes restent sur le disque de l'hôte : les supprimer à la main quand il se
+  remplit.
+- Une connexion coupée pendant un déploiement peut le laisser à moitié fait : le relancer. S'il échoue, la
+  dernière version qui répondait est remise en place.
 - Rien ne sauvegarde la base de données.
 - Le Traefik de l'hôte peut journaliser le callback OAuth avec son code dans la query. Le proxy du
   produit, lui, ne le fait pas.
-- Il n'y a pas encore de déploiement automatique (#105).

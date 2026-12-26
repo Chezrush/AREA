@@ -24,6 +24,8 @@ sont ignorés quand ils ne s'appliquent pas. Un push sur `main` compte toutes le
 | `Vulnerabilities (pnpm audit)` | un paquet TypeScript | `pnpm audit`, échoue à partir de la sévérité `high` |
 | `Web pages (axe, EN and FR)` | web | Ouvre les pages principales du build de production dans Chromium, avec une API simulée, en anglais puis en français ; échoue sur une violation axe `serious` ou `critical` |
 | `Web Docker image` | web, dès que `web/Dockerfile` existe | Construit l'image web et la scanne |
+| `Environment variables documented` | toujours | Échoue quand le code ou un fichier Compose lit une variable que le `.env.example` correspondant ne liste pas, ou quand une variable n'a pas de description ([`check-env.py`](../../.github/scripts/check-env.py)) |
+| `Start from a fresh clone` | serveur, déploiement ou web | Copie chaque `.env.example`, démarre le produit avec Compose et demande la page web, `/api/health` et `/api/about.json` ([`fresh-start.sh`](../../.github/scripts/fresh-start.sh)) |
 | `Secret scan (gitleaks)` | toujours | Scanne l'historique de la branche et son contenu |
 | `CI gate` | toujours | Échoue si l'un des jobs ci-dessus a échoué ou a été annulé |
 
@@ -37,7 +39,7 @@ sont ignorés quand ils ne s'appliquent pas. Un push sur `main` compte toutes le
 | `web/`, `.dockerignore` | web |
 | `mobile/` | mobile |
 | `packages/`, `tools/`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `biome.json`, `tsconfig*.json`, `.npmrc` | tous les paquets TypeScript |
-| `.github/workflows/`, `.github/scripts/`, `.mise.toml`, `.gitignore`, `.trivyignore` | tout |
+| `.github/workflows/`, `.github/actions/`, `.github/scripts/`, `.mise.toml`, `.gitignore`, `.trivyignore` | tout |
 | tout le reste (documentation, modèles) | aucune : seuls la détection des zones, le scan de secrets et `CI gate` s'exécutent |
 
 Un nouveau dossier ou fichier racine dont dépend un job doit être ajouté à
@@ -46,12 +48,36 @@ ne reconnaît ne lance aucun job de build.
 
 ## Vérifications requises de `main`
 
-Exiger **`CI gate`**, et `Changelog updated` quand il existera. N'exiger aucun autre job de ce
-workflow : un job de matrice ignoré publie son nom sans la valeur de la matrice
+Deux vérifications sont requises : **`CI gate`** et **`Changelog updated`**. N'exiger aucun autre job de
+`ci.yml` : un job de matrice ignoré publie son nom sans la valeur de la matrice
 (`Images Docker et Compose`, pas `Images Docker et Compose (gateway)`), donc une vérification de
 matrice requise resterait en attente pour toujours. `Mirror CI/CD` ne doit pas être requis.
 
 Un nouveau job doit être ajouté à la liste `needs` de `CI gate`, sinon son échec ne bloque pas un merge.
+
+La protection est versionnée dans [`.github/rulesets/`](../../.github/rulesets) : `protect-main.json`
+(pull request obligatoire, squash merge, historique linéaire, une approbation d'un code owner,
+conversations résolues, les deux vérifications) et `protect-release-tags.json` (seul un administrateur crée,
+déplace ou supprime un tag `v*`, parce qu'un tel tag déploie en production). Un administrateur peut
+fusionner une pull request à laquelle il manque une approbation ou une vérification, et GitHub le
+consigne ; personne ne peut pousser directement sur `main`. GitHub ne lit pas ces fichiers. Après une
+modification, un administrateur l'applique :
+
+```sh
+gh api repos/Chezrush/AREA/rulesets --jq '.[] | [.id, .name] | @tsv'
+gh api -X PUT repos/Chezrush/AREA/rulesets/<id> --input .github/rulesets/protect-main.json
+```
+
+Une vérification qui devient requise ne se lance qu'au prochain événement d'une pull request déjà ouverte :
+y pousser un commit, ou ajouter puis retirer un label, sinon elle attend cette vérification pour toujours.
+
+## Vérification du changelog
+
+[`changelog.yml`](../../.github/workflows/changelog.yml) échoue quand une pull request modifie `server/`,
+`web/`, `mobile/`, `packages/`, `deploy/`, `compose*.yaml`, `.github/workflows/`, `.github/actions/` ou
+`.env.example` sans toucher à `CHANGELOG.md`. Les fichiers Markdown ne comptent pas. Le label
+`skip-changelog` dispense une pull request qui ne change que l'outillage ; l'ajouter ou le retirer relance
+la vérification.
 
 ## Publication des images
 
@@ -65,17 +91,21 @@ Un nouveau job doit être ajouté à la liste `needs` de `CI gate`, sinon son é
 3. la pousse, taguée avec le SHA complet du commit ;
 4. sur un tag, ajoute `vX.Y.Z` à cette même image.
 
-Ce n'est pas une vérification requise : il s'exécute après le merge. Une exécution rouge signifie que
-le commit n'a pas d'image pour le service en échec et ne peut pas être déployé. Les paquets sont
+Sur `main`, un dernier job déploie ensuite ces images en préproduction ([déploiement](deployment.md#déployer)).
+
+Ce n'est pas une vérification requise : il s'exécute après le merge. Quand un job `Publish` est rouge, le
+commit n'a pas d'image pour ce service et ne peut pas être déployé. Quand seul `Deploy to staging` est
+rouge, les images existent, et le journal dit quelle version tourne. Les paquets sont
 privés : les récupérer demande `docker login ghcr.io` avec un jeton qui a `read:packages`.
 
 ## Versions publiées
 
 [`release.yml`](../../.github/workflows/release.yml) s'exécute sur chaque tag `vX.Y.Z`, dans `Chezrush/AREA`
 seulement. Il vérifie que `CHANGELOG.md` a une section pour le tag
-([`release-notes.sh`](../../.github/scripts/release-notes.sh)), puis appelle `images.yml`, puis crée la
-GitHub Release avec cette section, avec le jeton du workflow. Chaque étape a besoin de la précédente.
-La procédure est dans [`HOWTOCONTRIBUTE.md`](../../HOWTOCONTRIBUTE.md#release-a-version).
+([`release-notes.sh`](../../.github/scripts/release-notes.sh)), puis appelle `images.yml` et construit
+l'APK Android, puis crée la GitHub Release, puis déploie les images en production. Un échec arrête la suite.
+[`release-body.sh`](../../.github/scripts/release-body.sh) écrit les notes : la section du CHANGELOG, chaque
+image avec son digest, et les commits depuis le tag précédent. La procédure est dans [`HOWTOCONTRIBUTE.md`](../../HOWTOCONTRIBUTE.md#release-a-version).
 
 ## Scan des images
 
@@ -138,19 +168,18 @@ Ne pas scanner son dossier de travail avec `gitleaks dir` : il lirait ses fichie
 
 ## Versions épinglées
 
-Les actions qu'appellent `ci.yml`, `images.yml` et `release.yml` sont épinglées par SHA de commit, avec
+Les actions qu'appellent tous les workflows sauf `mirror.yml` sont épinglées par SHA de commit, avec
 la version en commentaire, et l'image gitleaks, l'image buf du job `Protobuf` et l'image Trivy de
-`scan-image.sh` par tag et digest. Aucun bot ne met encore ces épinglages à jour : les mettre à jour à
-la main, SHA et commentaire ensemble, et garder la version de buf de `server/Makefile` alignée.
+`scan-image.sh` par tag et digest. Dependabot propose les mises à jour des actions
+([dépendances](security/dependencies.md)). Mettre à jour les images à la main, et garder la version de buf
+de `server/Makefile` alignée.
 
 Pas épinglés aussi finement : `make proto` et `make sqlc` récupèrent leurs images par tag
 (`server/Makefile`), et `govulncheck-action` installe la dernière version de govulncheck.
 
 ## Pas encore couvert
 
-- Vérification du changelog (`Changelog updated`) : #111.
 - `sqlclosecheck`, `gocritic`, `misspell`, `revive` et `gofumpt`, que le contrat de code liste en
   section 6 mais que `server/.golangci.yml` n'active pas.
-- La vérification des variables d'environnement par rapport aux fichiers `.env.example` (section 15).
 - Seuil de couverture des paquets critiques (section 13).
 - Le parcours principal du client web face au vrai serveur (#37), et le build de l'APK Android.

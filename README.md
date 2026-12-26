@@ -1,5 +1,7 @@
 # AREA
 
+[![CI of main](https://github.com/Chezrush/AREA/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Chezrush/AREA/actions/workflows/ci.yml?query=branch%3Amain)
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/github/README_banner.png">
   <img src="assets/github/README_banner_white.png" alt="AREA : quand ceci, alors cela." width="100%">

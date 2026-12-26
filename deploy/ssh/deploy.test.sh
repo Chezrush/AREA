@@ -11,6 +11,8 @@ bin=$work/bin
 export FAKE_ROOT=$work/area FAKE_LOG=$work/log FAKE_FILES=$work/files
 mkdir -p "$bin" "$FAKE_FILES/deploy/traefik"
 echo new >"$FAKE_FILES/compose.yaml"
+echo new >"$FAKE_FILES/compose.prod.yaml"
+echo new >"$FAKE_FILES/deploy/traefik/dynamic.yml"
 
 cat >"$bin/git" <<'FAKE'
 #!/usr/bin/env bash
@@ -30,12 +32,18 @@ else
   bash -c "${*//\/opt\/area/$FAKE_ROOT}"
 fi
 FAKE
-# Logs each call and fails the one whose command is FAKE_DOCKER_FAILS.
+# Logs each call and fails the one whose command is FAKE_DOCKER_FAILS, for the release FAKE_BROKEN_SHA
+# only when it is set.
 cat >"$bin/docker" <<'FAKE'
 #!/usr/bin/env bash
 echo "docker $*" >>"$FAKE_LOG"
-[[ -n ${FAKE_DOCKER_FAILS:-} && " $* " == *" $FAKE_DOCKER_FAILS "* ]] && exit 1
-# The health check, the only exec, fails its first FAKE_HEALTH_FAILURES calls.
+# A lost connection: the remote script dies while the stack starts.
+[[ -n ${FAKE_INTERRUPTED:-} && " $* " == *" up "* ]] && kill -9 "$PPID" && exit 1
+if [[ -n ${FAKE_DOCKER_FAILS:-} && " $* " == *" $FAKE_DOCKER_FAILS "* ]]; then
+  [[ -z ${FAKE_BROKEN_SHA:-} ]] && exit 1
+  grep -qx "AREA_SHA=$FAKE_BROKEN_SHA" release.env && exit 1
+fi
+# The requests to the product, the only exec, fail their first FAKE_HEALTH_FAILURES calls.
 if [[ " $* " == *" exec "* ]] && (($(grep -c " exec " "$FAKE_LOG") <= ${FAKE_HEALTH_FAILURES:-0})); then
   exit 1
 fi
@@ -50,12 +58,19 @@ fail() {
   echo "FAIL $1"
   failed=1
 }
+old=9999999999999999999999999999999999999999
+# A host that runs the release $old, or a new one with "reset first".
 reset() {
   rm -rf "$FAKE_ROOT"
   mkdir -p "$FAKE_ROOT/staging"
   echo secrets >"$FAKE_ROOT/staging/.env"
-  echo old >"$FAKE_ROOT/staging/compose.yaml"
   : >"$FAKE_LOG"
+  [[ ${1:-} != first ]] || return 0
+  mkdir -p "$FAKE_ROOT/staging/deploy/traefik"
+  echo old >"$FAKE_ROOT/staging/compose.yaml"
+  echo old >"$FAKE_ROOT/staging/compose.prod.yaml"
+  echo old >"$FAKE_ROOT/staging/deploy/traefik/dynamic.yml"
+  echo "AREA_SHA=$old" >"$FAKE_ROOT/staging/release.env"
 }
 # check <name> <expected exit code> <arguments of deploy.sh...>
 check() {
@@ -65,7 +80,9 @@ check() {
   [[ $got == "$want" ]] || fail "$name: exit $got, want $want"
 }
 live() { cat "$FAKE_ROOT/staging/compose.yaml"; }
-health_checks() { grep -c " exec " "$FAKE_LOG"; }
+running() { sed -n 's/^AREA_SHA=//p' "$FAKE_ROOT/staging/release.env"; }
+requests() { grep -c " exec " "$FAKE_LOG"; }
+starts() { grep -c " up " "$FAKE_LOG"; }
 
 export DEPLOY_HOST=host.example
 reset
@@ -79,24 +96,56 @@ reset
 check "deployment" 0 staging "$sha"
 [[ $(live) == new ]] || fail "deployment: the files of the commit are not in place"
 [[ ! -e $FAKE_ROOT/staging/next ]] || fail "deployment: next/ is left over"
-grep -qx "AREA_SHA=$sha" "$FAKE_ROOT/staging/release.env" || fail "deployment: release not recorded"
+[[ $(running) == "$sha" ]] || fail "deployment: release not recorded"
 grep -q -- "--project-name area-staging .* up " "$FAKE_LOG" || fail "deployment: stack not started"
+for path in / /api/about.json /api/health; do
+  grep -q "http://edge$path\$" "$FAKE_LOG" || fail "deployment: $path not requested"
+done
+
+reset first
+check "first deployment" 0 staging "$sha"
+[[ $(running) == "$sha" ]] || fail "first deployment: release not recorded"
 
 reset
 FAKE_DOCKER_FAILS=pull check "failed pull" 1 staging "$sha"
 [[ $(live) == old ]] || fail "failed pull: the running files were replaced"
-[[ ! -e $FAKE_ROOT/staging/release.env ]] || fail "failed pull: release recorded"
+[[ $(running) == "$old" ]] || fail "failed pull: release recorded"
 ! grep -q " up " "$FAKE_LOG" || fail "failed pull: stack started"
 
 reset
-FAKE_DOCKER_FAILS=up check "unhealthy service" 1 staging "$sha"
-reset
-FAKE_HEALTH_FAILURES=1 check "health endpoint answers late" 0 staging "$sha"
-[[ $(health_checks) == 2 ]] || fail "health endpoint answers late: $(health_checks) checks, want 2"
+FAKE_HEALTH_FAILURES=1 check "product answers late" 0 staging "$sha"
+[[ $(requests) == 4 ]] || fail "product answers late: $(requests) requests, want 4"
+[[ $(running) == "$sha" ]] || fail "product answers late: release put back"
+
+# A broken release: the previous one is started again, with its own files.
+for command in up exec; do
+  reset
+  FAKE_DOCKER_FAILS=$command FAKE_BROKEN_SHA=$sha check "broken release ($command)" 1 staging "$sha"
+  [[ $(running) == "$old" ]] || fail "broken release ($command): $(running) is recorded"
+  [[ $(live) == old ]] || fail "broken release ($command): its files are still in place"
+  [[ $(cat "$FAKE_ROOT/staging/deploy/traefik/dynamic.yml") == old ]] ||
+    fail "broken release ($command): its proxy configuration is still in place"
+  [[ $(starts) == 2 ]] || fail "broken release ($command): $(starts) starts, want 2"
+done
 
 reset
-FAKE_DOCKER_FAILS=exec check "health endpoint down" 1 staging "$sha"
-[[ $(health_checks) == 5 ]] || fail "health endpoint down: $(health_checks) checks, want 5"
+FAKE_DOCKER_FAILS=exec check "previous release broken too" 1 staging "$sha"
+[[ $(requests) == 10 ]] || fail "previous release broken too: $(requests) requests, want 10"
+[[ $(running) == "$old" ]] || fail "previous release broken too: $(running) is recorded"
+
+# The interrupted release was never checked: a later failure must not put it back.
+reset
+FAKE_INTERRUPTED=1 check "interrupted deployment" 137 staging "$sha"
+[[ $(running) == "$sha" ]] || fail "interrupted deployment: $(running) is recorded"
+FAKE_DOCKER_FAILS=up FAKE_BROKEN_SHA=$sha check "deployment after an interrupted one" 1 staging "$sha"
+[[ $(running) == "$old" && $(live) == old ]] || fail "deployment after an interrupted one: $(running) is back"
+check "deployment after a rollback" 0 staging "$sha"
+[[ $(sed -n 's/^AREA_SHA=//p' "$FAKE_ROOT/staging/previous/release.env") == "$old" ]] ||
+  fail "deployment after a rollback: the previous release is not kept"
+
+reset first
+FAKE_DOCKER_FAILS=up check "first deployment broken" 1 staging "$sha"
+[[ $(starts) == 1 ]] || fail "first deployment broken: $(starts) starts, want 1"
 
 reset
 rm "$FAKE_ROOT/staging/.env"
