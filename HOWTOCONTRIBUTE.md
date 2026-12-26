@@ -2,7 +2,7 @@
 
 This guide explains how to add a **Service**, an **Action**, a **REAction** or a workflow **node type**. It is written for someone who is new to the code: every procedure must be followable step by step, without help.
 
-For the course of a contribution (issue, branch, pull request, review), see [`CONTRIBUTING.md`](CONTRIBUTING.md).
+For the course of a contribution (issue, branch, pull request, review), see [`CONTRIBUTING.md`](CONTRIBUTING.md). Every procedure below changes code, so its pull request needs an entry in `CHANGELOG.md`; the label `skip-changelog` is for tooling only.
 
 > **State:** the procedures for a microservice, an endpoint, a Service, an Action and a REAction are written against the code. Adding a node type, and checking an addition in the clients, are not written yet.
 

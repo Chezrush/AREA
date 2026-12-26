@@ -65,7 +65,7 @@ Types: `feat`, `fix`, `docs`, `test`, `ci`, `refactor`, `perf`, `chore`, `build`
   - architecture choice → new ADR in `docs/en/adr/`;
   - catalogue feature → where each acceptance criterion can be observed;
   - security protection (`SEC-*`) → evidence sheet.
-- [ ] An entry is added to [`CHANGELOG.md`](CHANGELOG.md), section « Non publié », for every notable change.
+- [ ] An entry is added to [`CHANGELOG.md`](CHANGELOG.md), section « Non publié », for every notable change. CI requires it when code or configuration changes; the label `skip-changelog` exempts a pull request that only changes tooling.
 - [ ] No secret is added (token, password, key), and no token appears in the logs. Every new environment variable is documented in [`.env.example`](.env.example) (Compose) or in `server/cmd/<service>/.env.example` (one service).
 - [ ] If an AI tool contributed notably, the section « Usage de l'IA » of the [README](README.md) is up to date.
 

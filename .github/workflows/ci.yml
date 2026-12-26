@@ -40,6 +40,10 @@ jobs:
           # A pull request is checked out as its merge commit: the first parent is the base branch.
           fetch-depth: 2
           persist-credentials: false
+      - name: Test the changelog and environment checks
+        run: |
+          bash .github/scripts/changelog-required.test.sh
+          python3 .github/scripts/check-env.test.py
       - name: Test the area detection
         run: bash .github/scripts/changed-areas.test.sh
       - name: Test the published image lookup
@@ -298,6 +302,28 @@ jobs:
       - name: Scan the web image
         run: bash .github/scripts/scan-image.sh area-web:ci
 
+  env:
+    name: Environment variables documented
+    if: github.repository == 'Chezrush/AREA'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 .github/scripts/check-env.py
+
+  fresh-clone:
+    name: Start from a fresh clone
+    needs: changes
+    if: needs.changes.outputs.images == 'true' || needs.changes.outputs.web_image == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the product with the example files and check that it answers
+        run: bash .github/scripts/fresh-start.sh
+
   secrets:
     name: Secret scan (gitleaks)
     if: github.repository == 'Chezrush/AREA'
@@ -336,6 +362,8 @@ jobs:
       - audit
       - web-e2e
       - web-image
+      - env
+      - fresh-clone
       - secrets
     runs-on: ubuntu-latest
     steps:
