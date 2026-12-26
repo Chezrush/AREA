@@ -1,0 +1,142 @@
+# Scans the dependencies of main every day, because a vulnerability can be published while no code
+# changes (docs/en/security/dependencies.md). Same tools and thresholds as the pull requests. The
+# reports are the artifacts of the run, and a failure opens an issue.
+#
+# The Epitech mirror receives this file too: run only in the source repository.
+name: scheduled-scan
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scheduled-scan
+  cancel-in-progress: false
+
+defaults:
+  run:
+    # Named explicitly to get pipefail: the scanner decides the result, not tee.
+    shell: bash
+
+jobs:
+  go:
+    name: Go modules (govulncheck)
+    if: github.repository == 'Chezrush/AREA'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - name: Scan
+        working-directory: server
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./... 2>&1 | tee "$RUNNER_TEMP/govulncheck.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-go
+          path: ${{ runner.temp }}/govulncheck.txt
+
+  npm:
+    name: npm packages (pnpm audit)
+    if: github.repository == 'Chezrush/AREA'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      # The report has every severity; only high and critical fail, as on a pull request.
+      - name: Scan
+        run: |
+          pnpm audit >"$RUNNER_TEMP/pnpm-audit.txt" 2>&1 || true
+          cat "$RUNNER_TEMP/pnpm-audit.txt"
+          pnpm audit --audit-level high >/dev/null
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-npm
+          path: ${{ runner.temp }}/pnpm-audit.txt
+
+  images:
+    name: Published images (Trivy)
+    if: github.repository == 'Chezrush/AREA'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The last commit may have no image yet.
+          fetch-depth: 20
+          persist-credentials: false
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Scan the latest published image of each service
+        run: |
+          mkdir "$RUNNER_TEMP/reports"
+          failed=0
+          for service in gateway identity connector workflow engine web; do
+            found=
+            for sha in $(git rev-list HEAD); do
+              image=ghcr.io/chezrush/area-$service:$sha
+              if docker pull --quiet "$image"; then
+                found=$image
+                break
+              fi
+            done
+            if [[ -z $found ]]; then
+              echo "::error::No published image of $service in the last commits of main."
+              failed=1
+              continue
+            fi
+            bash .github/scripts/scan-image.sh "$found" 2>&1 | tee "$RUNNER_TEMP/reports/$service.txt" || failed=1
+          done
+          exit "$failed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: report-images
+          path: ${{ runner.temp }}/reports
+
+  # A red scheduled run only notifies the last person who edited the schedule: an issue reaches the
+  # whole group. One stays open at a time.
+  alert:
+    name: Open an issue
+    needs: [go, npm, images]
+    if: failure() && github.repository == 'Chezrush/AREA'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title='Scheduled dependency scan failed'
+          failed=$(jq -r '[to_entries[] | select(.value.result == "failure") | .key] | join(", ")' <<<"$NEEDS")
+          body="Failed: $failed. The reports are the artifacts of $RUN. What to do: docs/en/security/dependencies.md."
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+            --jq "map(select(.title == \"$title\"))[0].number // empty")
+          if [[ -n $number ]]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body" --label type:bug --label area:security
+          fi

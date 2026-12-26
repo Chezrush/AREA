@@ -1,0 +1,41 @@
+# Required check "Changelog updated" (code contract, section 5; see docs/en/ci.md). It is apart from
+# ci.yml because it must run again when a label changes, which the other jobs need not do.
+#
+# The Epitech mirror receives this file too: run only in the source repository.
+name: changelog
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changelog:
+    name: Changelog updated
+    if: github.repository == 'Chezrush/AREA'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # A pull request is checked out as its merge commit: the first parent is the base branch.
+          fetch-depth: 2
+          persist-credentials: false
+      # The labels are read now, not from the event: a run started again sees the current ones.
+      - name: Look for the skip-changelog label
+        id: label
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          skip=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" --jq 'any(.labels[]; .name == "skip-changelog")')
+          echo "skip=$skip" >>"$GITHUB_OUTPUT"
+          [[ $skip == false ]] || echo "::notice::Skipped by the label skip-changelog."
+      - name: Look for a CHANGELOG entry
+        if: steps.label.outputs.skip == 'false'
+        run: git diff -z --name-only --no-renames HEAD^1 HEAD | bash .github/scripts/changelog-required.sh
