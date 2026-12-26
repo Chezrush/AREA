@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
@@ -32,7 +31,7 @@ func TestHashingIsBounded(t *testing.T) {
 
 type noAccount struct{ Store }
 
-func (noAccount) Account(context.Context, string, time.Time) (Account, error) {
+func (noAccount) Account(context.Context, string) (Account, error) {
 	return Account{}, ErrNotFound
 }
 

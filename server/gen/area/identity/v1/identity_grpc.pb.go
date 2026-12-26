@@ -57,15 +57,16 @@ const (
 // request.validation_failed also carries a google.rpc.BadRequest with one
 // field violation per invalid value: field is its JSON Pointer in the HTTP body
 // ("/email"), reason its stable code (validation.required, validation.format,
-// validation.too_short, validation.too_long, validation.invalid or
-// auth.email_taken).
+// validation.too_short, validation.too_long, validation.invalid,
+// auth.email_taken or auth.invalid_credentials).
 type IdentityServiceClient interface {
 	// Register creates an unconfirmed account and sends the confirmation email.
-	// One address has one account, whatever its case.
+	// One address has one account, whatever its case. Registering an address whose
+	// account was never confirmed replaces that account.
 	//
 	// With an idempotency key, repeating the call creates nothing and returns the
 	// first response. A key belongs to the email, whatever its case, and is kept
-	// at least 24 hours. Only the email and the password are compared, not locale
+	// at least 24 hours, unless another registration replaces the account. Only the email and the password are compared, not locale
 	// nor client_ip. What identity keeps for a key holds no fast digest of the
 	// password (a repeated password is checked against the account's argon2id
 	// hash) and is removed with the account.
@@ -74,11 +75,13 @@ type IdentityServiceClient interface {
 	// FAILED_PRECONDITION (same key, other request), ABORTED (first call with
 	// this key still running), RESOURCE_EXHAUSTED.
 	Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error)
-	// ConfirmEmail confirms the account of a token received by email. A token
-	// works once.
+	// ConfirmEmail confirms the account of a token received by email, with the
+	// password of the registration. A token works once; a wrong password leaves
+	// it usable.
 	//
 	// Errors: INVALID_ARGUMENT (auth.invalid_confirmation_token: unknown, expired
-	// or already used).
+	// or already used; request.validation_failed with auth.invalid_credentials,
+	// validation.required or validation.too_long on /password).
 	ConfirmEmail(ctx context.Context, in *ConfirmEmailRequest, opts ...grpc.CallOption) (*ConfirmEmailResponse, error)
 	// Login checks a password and opens a session.
 	//
@@ -191,15 +194,16 @@ func (c *identityServiceClient) Logout(ctx context.Context, in *LogoutRequest, o
 // request.validation_failed also carries a google.rpc.BadRequest with one
 // field violation per invalid value: field is its JSON Pointer in the HTTP body
 // ("/email"), reason its stable code (validation.required, validation.format,
-// validation.too_short, validation.too_long, validation.invalid or
-// auth.email_taken).
+// validation.too_short, validation.too_long, validation.invalid,
+// auth.email_taken or auth.invalid_credentials).
 type IdentityServiceServer interface {
 	// Register creates an unconfirmed account and sends the confirmation email.
-	// One address has one account, whatever its case.
+	// One address has one account, whatever its case. Registering an address whose
+	// account was never confirmed replaces that account.
 	//
 	// With an idempotency key, repeating the call creates nothing and returns the
 	// first response. A key belongs to the email, whatever its case, and is kept
-	// at least 24 hours. Only the email and the password are compared, not locale
+	// at least 24 hours, unless another registration replaces the account. Only the email and the password are compared, not locale
 	// nor client_ip. What identity keeps for a key holds no fast digest of the
 	// password (a repeated password is checked against the account's argon2id
 	// hash) and is removed with the account.
@@ -208,11 +212,13 @@ type IdentityServiceServer interface {
 	// FAILED_PRECONDITION (same key, other request), ABORTED (first call with
 	// this key still running), RESOURCE_EXHAUSTED.
 	Register(context.Context, *RegisterRequest) (*RegisterResponse, error)
-	// ConfirmEmail confirms the account of a token received by email. A token
-	// works once.
+	// ConfirmEmail confirms the account of a token received by email, with the
+	// password of the registration. A token works once; a wrong password leaves
+	// it usable.
 	//
 	// Errors: INVALID_ARGUMENT (auth.invalid_confirmation_token: unknown, expired
-	// or already used).
+	// or already used; request.validation_failed with auth.invalid_credentials,
+	// validation.required or validation.too_long on /password).
 	ConfirmEmail(context.Context, *ConfirmEmailRequest) (*ConfirmEmailResponse, error)
 	// Login checks a password and opens a session.
 	//

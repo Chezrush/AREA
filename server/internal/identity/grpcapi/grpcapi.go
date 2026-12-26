@@ -18,7 +18,7 @@ const errorDomain = "area.identity"
 // Accounts is the use cases served here.
 type Accounts interface {
 	Register(ctx context.Context, r app.Registration) (app.User, error)
-	ConfirmEmail(ctx context.Context, token string) error
+	ConfirmEmail(ctx context.Context, token, password string) error
 	Login(ctx context.Context, email, password string) (app.Session, error)
 	ValidateSession(ctx context.Context, token string) (app.Session, error)
 	Logout(ctx context.Context, token string) error
@@ -52,7 +52,7 @@ func (s *Server) Register(ctx context.Context, req *identityv1.RegisterRequest) 
 
 // ConfirmEmail confirms an account.
 func (s *Server) ConfirmEmail(ctx context.Context, req *identityv1.ConfirmEmailRequest) (*identityv1.ConfirmEmailResponse, error) {
-	if err := s.accounts.ConfirmEmail(ctx, req.GetToken()); err != nil {
+	if err := s.accounts.ConfirmEmail(ctx, req.GetToken(), req.GetPassword()); err != nil {
 		return nil, s.apiError(ctx, "confirm email", err)
 	}
 	return &identityv1.ConfirmEmailResponse{}, nil

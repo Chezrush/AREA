@@ -41,7 +41,7 @@ Wait until the services are healthy.
 ## 3. Create an account
 
 1. Open <http://localhost:8080/register> and register.
-2. Open the message in Mailpit (<http://localhost:8025>), follow its link and confirm.
+2. Open the message in Mailpit (<http://localhost:8025>), follow its link and confirm with the password.
 3. Log in.
 
 ## 4. Create a workflow

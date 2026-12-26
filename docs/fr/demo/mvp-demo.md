@@ -28,7 +28,7 @@ GitHub: new issue
 
 Utiliser <http://127.0.0.1:8080> du début à la fin, pas `localhost` : le cookie de session appartient à une seule adresse.
 
-1. S'inscrire sur `/register`, ouvrir le message dans Mailpit (<http://localhost:8025>), confirmer, se connecter.
+1. S'inscrire sur `/register`, ouvrir le message dans Mailpit (<http://localhost:8025>), confirmer avec le mot de passe, se connecter.
 2. Sur `/services`, connecter GitHub et accepter, puis connecter Discord et choisir le salon qui reçoit
    les messages.
 

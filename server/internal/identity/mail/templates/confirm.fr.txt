@@ -1,7 +1,7 @@
 Confirmez votre compte AREA
 Bonjour,
 
-Un compte AREA a été créé avec cette adresse e-mail. Ouvrez ce lien pour le confirmer :
+Un compte AREA a été créé avec cette adresse e-mail. Ouvrez ce lien et saisissez le mot de passe choisi à l'inscription pour le confirmer. Si vous avez reçu plusieurs de ces messages, seul le dernier lien fonctionne.
 
 {{.Link}}
 

@@ -1,7 +1,7 @@
 Confirm your AREA account
 Hello,
 
-An AREA account was created with this email address. Open this link to confirm it:
+An AREA account was created with this email address. Open this link and enter the password chosen at registration to confirm it. If you received several of these messages, only the latest link works.
 
 {{.Link}}
 
