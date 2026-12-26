@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Security
 
+- Compose networks are split (#655): the proxy, the web client and Redis can no longer open a connection to a gRPC service or to PostgreSQL. Callers are still not authenticated (ADR 0017), and OrbStack does not enforce the separation. The first deployment recreates every container; the former `area-<environment>_default` network stays, empty. The SYS-OBS demo now sends its events through the `area_services` network.
 - **Breaking (API 0.3.0):** confirming an account now asks for the password of the registration (#654): `POST /v1/auth/confirm` takes `token` and `password`, and the web page has a password field. A link alone confirmed an account that a stranger had created with someone else's address. Registering an address that was never confirmed now replaces the pending account. Confirmations are rate limited (`GATEWAY_CONFIRM_*`).
 - `main` is protected (#108): changes go through a pull request with one approval from a code owner and two green checks, `CI gate` and `Changelog updated`. Only an administrator can create a `v*` tag. The rules are in `.github/rulesets/`.
 - The dependencies of `main` and its published images are scanned every day; a finding opens an issue (#398). Dependabot proposes updates every week, except for the spikes and benchmarks kept in `docs/`. See [vulnerable dependencies](docs/en/security/dependencies.md).

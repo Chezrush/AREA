@@ -27,7 +27,10 @@ from the request:
 
 gRPC is not encrypted (`server/internal/platform/grpcx`). Only the private network protects these
 calls: Compose publishes no gRPC port, and in a deployment only the proxy joins the shared network
-(`compose.prod.yaml`). Anything already inside that network could run a reaction for any user.
+(`compose.prod.yaml`). Anything already inside that network could run a reaction for any user. Since
+[#655](https://github.com/Chezrush/AREA/issues/655) that network is `services`, which only `gateway`,
+the internal services and a few development tools join ([architecture](../architecture/README.md),
+section 8).
 Code contract section 17 asks for the signed token, so this is a known exception to it.
 
 **Incoming events.** Every action of the catalogue is polled (`detection: poll` in the manifests). The

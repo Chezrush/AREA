@@ -31,7 +31,10 @@ déclarées anonymes et prennent `user_id` dans la requête :
 gRPC n'est pas chiffré (`server/internal/platform/grpcx`). Seul le réseau privé protège ces appels :
 Compose ne publie aucun port gRPC, et dans un déploiement seul le proxy rejoint le réseau partagé
 (`compose.prod.yaml`). Tout ce qui est déjà à l'intérieur de ce réseau pourrait exécuter une réaction pour
-n'importe quel utilisateur. La section 17 du contrat de code demande le jeton signé, c'est donc une
+n'importe quel utilisateur. Depuis
+[#655](https://github.com/Chezrush/AREA/issues/655), ce réseau est `services`, que seuls rejoignent
+`gateway`, les services internes et quelques outils de développement
+([architecture](../architecture/README.md), section 8). La section 17 du contrat de code demande le jeton signé, c'est donc une
 exception connue à cette section.
 
 **Événements entrants.** Chaque action du catalogue est interrogée par polling (`detection: poll` dans les

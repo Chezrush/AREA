@@ -67,7 +67,7 @@ docker compose exec postgres psql -U area -d area -c "SELECT id, workflow_id, pr
 Send events to `engine`, with the identifier in place of `HOOK_ID`:
 
 ```sh
-docker run --rm --network area_default -v "$PWD/server/proto":/p:ro fullstorydev/grpcurl:latest \
+docker run --rm --network area_services -v "$PWD/server/proto":/p:ro fullstorydev/grpcurl:latest \
   -plaintext -import-path /p -proto area/engine/v1/engine.proto \
   -d '{"hook_id":"HOOK_ID","events":[
         {"external_id":"1","occurred_at":"2026-12-24T10:00:00Z","outputs":{"title":"First"}},
