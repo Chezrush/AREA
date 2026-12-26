@@ -59,6 +59,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
+- Code contract 1.5.0 (#668): the identity library is a separate Go module, `authkit/`, with the `authkit` commit scope; `identity` may talk to the sign-in providers; the internal token carries the platform roles; `pquerna/otp` and `go-webauthn/webauthn` are approved. Nothing of it is implemented yet ([ADR 0027](docs/en/adr/0027-identity-library.md)).
 - CI: a pull request that changes code or configuration without an entry in `CHANGELOG.md` fails, unless it has the label `skip-changelog` (#111).
 - CI: every environment variable that the code or a Compose file reads must be described in a `.env.example` (#114). `AREA_SHA` and `AREA_PROXY_CONFIG` were missing.
 - CI: the product is started from the example files alone, as after a fresh clone, and must answer (#394).
