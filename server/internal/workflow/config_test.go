@@ -17,6 +17,7 @@ func TestDefaultsAreValid(t *testing.T) {
 	want := workflow.Config{
 		ConnectorAddr: "connector:50051", ConnectorTimeout: 5 * time.Second,
 		EngineAddr: "engine-api:50051", EngineTimeout: 5 * time.Second,
+		MaxPerUser: 100,
 	}
 	if cfg != want {
 		t.Errorf("configuration = %+v, want %+v", cfg, want)
@@ -33,6 +34,7 @@ func TestValidateNamesEveryBadVariable(t *testing.T) {
 	}
 	for _, variable := range []string{
 		"WORKFLOW_CONNECTOR_ADDR", "WORKFLOW_CONNECTOR_TIMEOUT", "WORKFLOW_ENGINE_ADDR", "WORKFLOW_ENGINE_TIMEOUT",
+		"WORKFLOW_MAX_PER_USER",
 	} {
 		if !strings.Contains(err.Error(), variable) {
 			t.Errorf("%q does not name %s", err, variable)

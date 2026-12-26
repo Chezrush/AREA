@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -209,5 +210,20 @@ func TestRefsFunction(t *testing.T) {
 	var e *Error
 	if _, err := Refs("{{ trigger.count + 1 }}"); !errors.As(err, &e) || e.Code != CodeSyntax {
 		t.Fatalf("Refs() error = %v, want %s", err, CodeSyntax)
+	}
+}
+
+func TestRenderIsBounded(t *testing.T) {
+	values := Outputs{TriggerNode: {"half": strings.Repeat("x", MaxBytes/2)}}
+	full := "{{ trigger.half }}{{ trigger.half }}"
+	if got, err := Render(full, values); err != nil || len(got) != MaxBytes {
+		t.Fatalf("Render at the limit = %d bytes, %v", len(got), err)
+	}
+	for _, in := range []string{full + "x", full + "{{ trigger.half }}", strings.Repeat("x", MaxBytes+1)} {
+		got, err := Render(in, values)
+		var e *Error
+		if !errors.As(err, &e) || e.Code != CodeTooLarge || got != "" {
+			t.Errorf("Render over the limit = %d bytes, %v, want %s", len(got), err, CodeTooLarge)
+		}
 	}
 }

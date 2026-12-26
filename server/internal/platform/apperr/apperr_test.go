@@ -28,6 +28,7 @@ func TestEveryCodeHasOneGRPCAndOneHTTPStatus(t *testing.T) {
 		{"request.invalid", codes.InvalidArgument, 400},
 		{"request.not_found", codes.NotFound, 404},
 		{"request.validation_failed", codes.InvalidArgument, 422},
+		{"request.canceled", codes.Canceled, 500},
 		{"server.internal", codes.Internal, 500},
 		{"server.not_implemented", codes.Unimplemented, 501},
 		{"server.unavailable", codes.Unavailable, 503},
@@ -138,6 +139,8 @@ func TestFrom(t *testing.T) {
 		{"status without a code", status.Error(codes.NotFound, "row 12"), apperr.ServerInternal, ""},
 		{"method not served", status.Error(codes.Unimplemented, "unknown method"), apperr.ServerNotImplemented, ""},
 		{"deadline", context.DeadlineExceeded, apperr.ServerUnavailable, ""},
+		{"caller gone", fmt.Errorf("query: %w", context.Canceled), apperr.RequestCanceled, ""},
+		{"caller of a service gone", status.Error(codes.Canceled, "context canceled"), apperr.RequestCanceled, ""},
 		{"any other error", errors.New("boom"), apperr.ServerInternal, ""},
 	}
 	for _, tt := range tests {
@@ -160,6 +163,7 @@ func TestWriteProblem(t *testing.T) {
 	}{
 		{"client error", apperr.New(apperr.RunNotFound, "no such run"), 404, apperr.RunNotFound, "no such run"},
 		{"server error", apperr.Wrap(apperr.ServerInternal, errors.New("secret cause"), "secret message"), 500, apperr.ServerInternal, ""},
+		{"cancellation seen by a live client", context.Canceled, 500, apperr.ServerInternal, ""},
 		{"internal code", apperr.New(apperr.HookNotFound, "secret hook"), 500, apperr.ServerInternal, ""},
 		{"internal code of another service", apperr.ToGRPC("area.engine", apperr.New(apperr.EngineUnavailable, "secret state")), 503, apperr.ServerUnavailable, ""},
 		{"unlisted code", apperr.New("nobody.listed_it", "secret message"), 500, apperr.ServerInternal, ""},

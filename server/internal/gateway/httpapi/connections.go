@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/url"
@@ -155,7 +156,11 @@ func (s *Server) callbackCode(ctx context.Context, err error) apperr.Code {
 		// A state belongs to a session: without one, it cannot be checked.
 		return apperr.ConnectionInvalidState
 	default:
-		s.oauth.Logger.ErrorContext(ctx, "OAuth callback failed", slog.Any("error", err))
+		level := slog.LevelError
+		if errors.Is(ctx.Err(), context.Canceled) {
+			level = slog.LevelInfo
+		}
+		s.oauth.Logger.Log(ctx, level, "OAuth callback failed", slog.Any("error", err))
 		return apperr.ConnectionExchangeFailed
 	}
 }

@@ -51,13 +51,11 @@ func (c *Connections) usable(ctx context.Context, userID uuid.UUID, providerID, 
 
 	// A provider may replace the refresh token when it is used: once it is sent,
 	// the answer has to be stored even if the caller gives up.
-	// One ProviderTimeout to wait for another refresh, one for this one.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*c.settings.ProviderTimeout)
-	defer cancel()
+	ctx = context.WithoutCancel(ctx)
 	var token string
 	var used Stored
 	var lost bool
-	err = c.store.Refresh(ctx, userID, providerID, c.clock.Now(), func(current Stored) (Update, error) {
+	err = c.hold(ctx, userID, providerID, func(current Stored) (Update, error) {
 		var update Update
 		var err error
 		token, update, err = c.refresh(ctx, providerID, current)
@@ -83,10 +81,8 @@ func (c *Connections) usable(ctx context.Context, userID uuid.UUID, providerID, 
 // provider refused its access token. A connection that got another token in the
 // meantime is left alone: the caller only has to try again.
 func (c *Connections) reject(ctx context.Context, userID uuid.UUID, providerID string, used Stored) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.settings.ProviderTimeout)
-	defer cancel()
 	var replaced bool
-	err := c.store.Refresh(ctx, userID, providerID, c.clock.Now(), func(current Stored) (Update, error) {
+	err := c.hold(context.WithoutCancel(ctx), userID, providerID, func(current Stored) (Update, error) {
 		replaced = !bytes.Equal(current.Tokens.Access, used.Tokens.Access)
 		return Update{NeedsReauth: !replaced}, nil
 	})
@@ -99,6 +95,24 @@ func (c *Connections) reject(ctx context.Context, userID uuid.UUID, providerID s
 		return apperr.New(apperr.ProviderUnavailable, "The access to the service was renewed meanwhile.")
 	}
 	return needsReauth()
+}
+
+// hold runs update while no other call can refresh the connection, after waiting
+// at most one ProviderTimeout for it. The slot is taken before the database
+// connection, so that a provider that hangs cannot use up the pool.
+func (c *Connections) hold(ctx context.Context, userID uuid.UUID, providerID string, update func(Stored) (Update, error)) error {
+	wait, cancel := context.WithTimeout(ctx, c.settings.ProviderTimeout)
+	defer cancel()
+	if p, known := c.providers[providerID]; known {
+		select {
+		case p.slots <- struct{}{}:
+			defer func() { <-p.slots }()
+		case <-wait.Done():
+			c.logger.WarnContext(ctx, "too many refreshes are waiting for the provider", slog.String("provider", providerID))
+			return apperr.New(apperr.ProviderUnavailable, "The service cannot renew the access for now.")
+		}
+	}
+	return c.store.Refresh(wait, userID, providerID, c.clock.Now(), update)
 }
 
 func sameID(text string, id uuid.UUID) bool {
@@ -133,7 +147,7 @@ func (c *Connections) refresh(ctx context.Context, providerID string, current St
 	if err != nil {
 		return "", Update{}, err
 	}
-	// The deadline of the call starts once the connection is held.
+	// The deadline starts once the connection is held: a call cut short could lose a rotated token.
 	call, cancel := context.WithTimeout(ctx, c.settings.ProviderTimeout)
 	defer cancel()
 	token, err := p.config.TokenSource(c.withClient(call), &oauth2.Token{RefreshToken: string(refreshToken)}).Token()

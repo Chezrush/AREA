@@ -2,7 +2,7 @@
 //
 // A graph is one trigger followed by a linear chain, with at most one condition
 // whose two branches end the workflow without merging; an empty branch has no
-// edge, and there is no maximum number of reactions. Every component and
+// edge. A graph holds at most MaxNodes nodes and MaxGraphBytes. Every component and
 // parameter is checked against the catalogue of connector, and every
 // `{{ ... }}` reference against the keys that an earlier node publishes.
 // Nothing the user writes is evaluated.
@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/proto"
 
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
@@ -26,6 +27,15 @@ import (
 // MaxViolations bounds the answer for one graph, like the 422 of gateway: a
 // large graph must not give an answer too large to send.
 const MaxViolations = 20
+
+const (
+	// MaxNodes bounds the steps of one run, trigger and condition included.
+	MaxNodes = 100
+	// MaxGraphBytes bounds the protobuf encoding of a graph, which each step loads.
+	MaxGraphBytes = 256 << 10
+	// maxReferences bounds the references of one value.
+	maxReferences = 50
+)
 
 // nodeIDPattern is the NodeId of the API contract.
 var nodeIDPattern = regexp.MustCompile(`^[a-z0-9_]{1,32}$`)
@@ -49,8 +59,15 @@ func New(catalog Catalog, timeout time.Duration) *Validator {
 
 // Validate returns the rules that graph breaks, in a stable order and at most
 // MaxViolations of them; none when the graph is valid. It fails with
-// server.unavailable when the catalogue cannot be read.
+// server.unavailable when the catalogue cannot be read. A graph over the limits
+// gets that violation alone.
 func (v *Validator) Validate(ctx context.Context, graph *workflowv1.Graph) ([]*workflowv1.Violation, error) {
+	if len(graph.GetNodes()) > MaxNodes {
+		return tooLong("/graph/nodes", "A workflow has at most 100 nodes."), nil
+	}
+	if proto.Size(graph) > MaxGraphBytes {
+		return tooLong("/graph", "A graph is at most 256 KiB."), nil
+	}
 	ctx, cancel := context.WithTimeout(ctx, v.timeout)
 	defer cancel()
 	response, err := v.catalog.GetCatalog(ctx, &connectorv1.GetCatalogRequest{})
@@ -66,6 +83,10 @@ func (v *Validator) Validate(ctx context.Context, graph *workflowv1.Graph) ([]*w
 		return nil, err
 	}
 	return c.violations, nil
+}
+
+func tooLong(pointer, message string) []*workflowv1.Violation {
+	return []*workflowv1.Violation{{Field: pointer, Code: string(apperr.ValidationTooLong), Message: message}}
 }
 
 // checker holds the state of one validation. Nodes are known by their position.

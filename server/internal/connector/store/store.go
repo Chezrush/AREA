@@ -16,6 +16,20 @@ import (
 	"github.com/Chezrush/AREA/server/internal/connector/store/db"
 )
 
+// spareConns are the database connections that no refresh can take.
+const spareConns = 4
+
+// OpenPool opens a pool that keeps spareConns connections when refreshes hold
+// one each. A larger pool_max_conns in databaseURL is kept.
+func OpenPool(ctx context.Context, databaseURL string, refreshes int) (*pgxpool.Pool, error) {
+	cfg, err := pgxpool.ParseConfig(databaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("read the database URL: %w", err)
+	}
+	cfg.MaxConns = max(cfg.MaxConns, int32(min(refreshes, 1000))+spareConns) //nolint:gosec // G115: bounded just here
+	return pgxpool.NewWithConfig(ctx, cfg)
+}
+
 // Store implements app.Store.
 type Store struct {
 	pool    *pgxpool.Pool
@@ -120,8 +134,8 @@ func (s *Store) Tokens(ctx context.Context, userID uuid.UUID, providerID string)
 }
 
 // Refresh locks the connection while update runs and stores what it returns.
-// ctx bounds the wait for the lock and update; the storing that follows does not
-// depend on it, as the provider may already have replaced the refresh token.
+// ctx bounds the wait for the lock only; what follows does not depend on it, as
+// the provider may already have replaced the refresh token.
 func (s *Store) Refresh(ctx context.Context, userID uuid.UUID, providerID string, now time.Time,
 	update func(app.Stored) (app.Update, error),
 ) error {

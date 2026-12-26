@@ -31,8 +31,9 @@ func New(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool, queries: db.New(pool)}
 }
 
-// Create saves a workflow, its first version and its key in one transaction.
-func (s *Store) Create(ctx context.Context, w app.Workflow, key *app.Key) error {
+// Create saves a workflow, its first version and its key in one transaction,
+// unless the user already has maxPerUser workflows.
+func (s *Store) Create(ctx context.Context, w app.Workflow, key *app.Key, maxPerUser int) error {
 	graph, err := encode(w.Graph)
 	if err != nil {
 		return err
@@ -44,12 +45,23 @@ func (s *Store) Create(ctx context.Context, w app.Workflow, key *app.Key) error 
 				return err
 			}
 		}
+		// Without the lock, parallel creations would all count the same workflows.
+		if err := q.LockWorkflowCreation(ctx, w.UserID.String()); err != nil {
+			return err
+		}
+		count, err := q.CountWorkflows(ctx, id(w.UserID))
+		if err != nil {
+			return err
+		}
+		if count >= int64(maxPerUser) {
+			return app.ErrLimitReached
+		}
 		if _, err := q.CreateWorkflow(ctx, db.CreateWorkflowParams{
 			ID: id(w.ID), UserID: id(w.UserID), Name: w.Name, Enabled: w.Enabled, Now: timestamp(w.CreatedAt),
 		}); err != nil {
 			return err
 		}
-		_, err := q.CreateWorkflowVersion(ctx, db.CreateWorkflowVersionParams{
+		_, err = q.CreateWorkflowVersion(ctx, db.CreateWorkflowVersionParams{
 			ID: id(w.VersionID), WorkflowID: id(w.ID), Version: w.Version, Graph: graph, Now: timestamp(w.CreatedAt),
 		})
 		return err

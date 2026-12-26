@@ -26,6 +26,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/queue"
 	"github.com/Chezrush/AREA/server/internal/platform/queue/riverq"
+	"github.com/Chezrush/AREA/server/internal/platform/template"
 )
 
 const maxAttempts = 3
@@ -336,6 +337,7 @@ func TestFinalFailures(t *testing.T) {
 		code    string
 	}{
 		{"missing value", map[string]any{"text": "{{ trigger.nope }}"}, nil, "template.missing_value"},
+		{"value too large", map[string]any{"text": strings.Repeat("{{ trigger.title }}", template.MaxBytes)}, nil, "template.too_large"},
 		{"permanent connector error", map[string]any{"text": "hi"}, remotetest.Error(apperr.ConnectionNeedsReauth), "connection.needs_reauth"},
 	}
 	for _, tt := range tests {

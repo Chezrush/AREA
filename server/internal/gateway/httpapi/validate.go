@@ -2,14 +2,17 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"iter"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
@@ -18,8 +21,41 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
-// maxBodyBytes bounds a request body, which the validation holds in memory.
-const maxBodyBytes = 1 << 20
+// Listing every error of a body takes up to 400 times its size in memory, so only a workflow graph may be large.
+const (
+	maxBodyBytes      = 16 << 10
+	maxGraphBodyBytes = 1 << 20
+)
+
+// maxLargeValidations bounds the large bodies validated at once, and largeValidationWait the time one waits for its turn.
+const (
+	maxLargeValidations = 4
+	largeValidationWait = 2 * time.Second
+)
+
+func bodyLimit(operation *openapi3.Operation) int64 {
+	switch operation.OperationID {
+	case "createWorkflow", "updateWorkflow":
+		return maxGraphBodyBytes
+	}
+	return maxBodyBytes
+}
+
+// validationSlots holds one element per request with a large body, until it is answered: decoding it costs as much as validating it.
+type validationSlots chan struct{}
+
+func (s validationSlots) acquire(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, largeValidationWait)
+	defer cancel()
+	select {
+	case s <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("wait to validate a large body: %w", ctx.Err())
+	}
+}
+
+func (s validationSlots) release() { <-s }
 
 // maxFieldErrors bounds the entries of one 422.
 const maxFieldErrors = 20
@@ -42,8 +78,8 @@ func routeOperation(doc *openapi3.T, r *http.Request) (method, path string, item
 
 // requestValidator returns the middleware that refuses a request which does not
 // match the operation of the contract that the router chose for it.
-func requestValidator(doc *openapi3.T) MiddlewareFunc {
-	options := &openapi3filter.Options{
+func requestValidator(doc *openapi3.T, slots validationSlots, refuse func(http.ResponseWriter, *http.Request, error)) MiddlewareFunc {
+	options := openapi3filter.Options{
 		MultiError:              true,
 		SkipSettingDefaults:     true,
 		SchemaValidationOptions: []openapi3.SchemaValidationOption{requestFormats},
@@ -61,30 +97,50 @@ func requestValidator(doc *openapi3.T) MiddlewareFunc {
 					}
 				}
 			}
-			body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBodyBytes))
+			limit := bodyLimit(operation)
+			body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 			if err != nil {
-				apperr.WriteProblem(w, r, apperr.New(apperr.RequestInvalid, "The request body cannot be read or is larger than 1 MiB."))
-				return
-			}
-			// The validator and the handler both stop at the first JSON value.
-			if operation.RequestBody != nil && len(body) > 0 && !json.Valid(body) {
-				apperr.WriteProblem(w, r, apperr.New(apperr.RequestInvalid, "The request body is not valid JSON."))
+				refuse(w, r, apperr.New(apperr.RequestInvalid, fmt.Sprintf("The request body cannot be read or is larger than %d KiB.", limit>>10)))
 				return
 			}
 			r.Body = io.NopCloser(bytes.NewReader(body))
-			err = openapi3filter.ValidateRequest(r.Context(), &openapi3filter.RequestValidationInput{
+			if len(body) > maxBodyBytes {
+				if err := slots.acquire(r.Context()); err != nil {
+					refuse(w, r, err)
+					return
+				}
+				defer slots.release()
+			}
+			err = validate(r.Context(), body, &openapi3filter.RequestValidationInput{
 				Request:    r,
 				PathParams: params,
 				Route:      &routers.Route{Spec: doc, Path: path, PathItem: item, Method: method, Operation: operation},
-				Options:    options,
+				Options:    &options,
 			})
 			if err != nil {
-				apperr.WriteProblem(w, r, refusal(err))
+				refuse(w, r, err)
 				return
 			}
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// validate checks a request whose body has been read. Only the first error of a large one is looked for.
+func validate(ctx context.Context, body []byte, input *openapi3filter.RequestValidationInput) error {
+	if len(body) > maxBodyBytes {
+		firstOnly := *input.Options
+		firstOnly.MultiError = false
+		input.Options = &firstOnly
+	}
+	// The validator and the handler both stop at the first JSON value.
+	if input.Route.Operation.RequestBody != nil && len(body) > 0 && !json.Valid(body) {
+		return apperr.New(apperr.RequestInvalid, "The request body is not valid JSON.")
+	}
+	if err := openapi3filter.ValidateRequest(ctx, input); err != nil {
+		return refusal(err)
+	}
+	return nil
 }
 
 // refusal turns the error of the validator into the one of the contract: a
@@ -105,34 +161,43 @@ func refusal(err error) error {
 		if p := request.Parameter; p != nil {
 			return apperr.New(apperr.RequestInvalid, fmt.Sprintf("The %s parameter %s is invalid.", p.In, p.Name))
 		}
-		broken := schemaErrors(request.Err)
-		if len(broken) == 0 {
-			return apperr.New(apperr.RequestInvalid, "The request body is missing.")
-		}
-		for _, e := range broken {
+		missing := true
+		for e := range schemaErrors(request.Err) {
+			missing = false
 			f := fieldError(e)
 			known := func(other apperr.Field) bool { return other.Pointer == f.Pointer }
-			if len(fields) < maxFieldErrors && !slices.ContainsFunc(fields, known) {
+			if !slices.ContainsFunc(fields, known) {
 				fields = append(fields, f)
 			}
+			if len(fields) == maxFieldErrors {
+				return apperr.Invalid(fields...)
+			}
+		}
+		if missing {
+			return apperr.New(apperr.RequestInvalid, "The request body is missing.")
 		}
 	}
 	return apperr.Invalid(fields...)
 }
 
 // schemaErrors lists the schema errors of a tree of errors.
-func schemaErrors(err error) []*openapi3.SchemaError {
+func schemaErrors(err error) iter.Seq[*openapi3.SchemaError] {
+	return func(yield func(*openapi3.SchemaError) bool) { walkSchemaErrors(err, yield) }
+}
+
+// walkSchemaErrors returns false once yield does.
+func walkSchemaErrors(err error, yield func(*openapi3.SchemaError) bool) bool {
 	switch e := err.(type) { //nolint:errorlint // errors.As on a MultiError gives only its first match
 	case *openapi3.SchemaError:
-		return []*openapi3.SchemaError{e}
+		return yield(e)
 	case openapi3.MultiError:
-		var all []*openapi3.SchemaError
 		for _, inner := range e {
-			all = append(all, schemaErrors(inner)...)
+			if !walkSchemaErrors(inner, yield) {
+				return false
+			}
 		}
-		return all
 	}
-	return nil
+	return true
 }
 
 var pointerEscaper = strings.NewReplacer("~", "~0", "/", "~1")

@@ -62,10 +62,12 @@ export function BuilderForm({ services }: BuilderFormProps) {
           {errorMessage(t, error.code)}
           {errors?.others.map((code) => (
             <div key={code}>
-              {/* The only thing the graph itself can miss is a reaction. */}
+              {/* The graph itself can only miss a reaction or be too large. */}
               {code === 'validation.required'
                 ? t('builder.save.noReaction')
-                : errorMessage(t, code)}
+                : code === 'validation.too_long'
+                  ? t('builder.save.tooLarge')
+                  : errorMessage(t, code)}
             </div>
           ))}
         </Alert>

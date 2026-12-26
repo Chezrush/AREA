@@ -49,7 +49,7 @@ VALUES ($1, gen_random_uuid(), 1, gen_random_uuid(), gen_random_uuid(), 'trigger
 
 func pollJobs(ctx context.Context, t *testing.T, pool *pgxpool.Pool) []string {
 	t.Helper()
-	rows, err := pool.Query(ctx, `SELECT args->>'hook_id' FROM river_job WHERE kind = 'engine.poll' ORDER BY id`)
+	rows, err := pool.Query(ctx, `SELECT args->>'hook_id' FROM river_job WHERE kind = 'engine.poll' AND queue = 'poll' ORDER BY id`)
 	if err != nil {
 		t.Fatal(err)
 	}

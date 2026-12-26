@@ -114,16 +114,26 @@ func TestA422HasABoundedNumberOfErrors(t *testing.T) {
 	}
 }
 
+func TestALargeGraphGetsItsFirstErrorOnly(t *testing.T) {
+	body := `{"name":"a","graph":{"edges":[],"nodes":[{"params":{"t":"` + strings.Repeat("a", 16<<10) + `"}}` + strings.Repeat(`,{}`, 50) + `]}}`
+	res := post(t, signedIn(), "/v1/workflows", body, session)
+	if got := fieldErrors(t, res); len(got) != 1 || !strings.HasPrefix(got[0], "/graph/nodes/0/") {
+		t.Fatalf("errors %q, want the first one", got)
+	}
+}
+
 func TestARequestThatCannotBeReadIsA400(t *testing.T) {
-	huge := `{"token":"` + strings.Repeat("a", 1<<20) + `"}`
+	large := `{"token":"` + strings.Repeat("a", 16<<10) + `"}`
+	huge := `{"name":"` + strings.Repeat("a", 1<<20) + `","graph":{}}`
 	for name, tt := range map[string]struct {
 		method, path, body string
 		header             map[string]string
 	}{
-		"no body":         {http.MethodPost, "/v1/auth/confirm", "", nil},
-		"truncated body":  {http.MethodPost, "/v1/auth/confirm", `{"token":`, nil},
-		"body over 1 MiB": {http.MethodPost, "/v1/auth/confirm", huge, nil},
-		"text after JSON": {http.MethodPost, "/v1/auth/confirm", `{"token":"tok"} trailing`, nil},
+		"no body":          {http.MethodPost, "/v1/auth/confirm", "", nil},
+		"truncated body":   {http.MethodPost, "/v1/auth/confirm", `{"token":`, nil},
+		"body over 16 KiB": {http.MethodPost, "/v1/auth/confirm", large, nil},
+		"graph over 1 MiB": {http.MethodPost, "/v1/workflows", huge, session},
+		"text after JSON":  {http.MethodPost, "/v1/auth/confirm", `{"token":"tok"} trailing`, nil},
 		// The generated binding reads these two as UUIDs.
 		"UUID without dashes": {http.MethodGet, "/v1/runs/0198c0de000070008000000000000000", "", session},
 		"UUID as a URN":       {http.MethodGet, "/v1/runs/urn:uuid:0198c0de-0000-7000-8000-000000000000", "", session},
@@ -144,5 +154,47 @@ func TestARequestThatCannotBeReadIsA400(t *testing.T) {
 				t.Error("identity was called")
 			}
 		})
+	}
+}
+
+// A graph of 100 nodes passes, although other bodies of its size do not.
+func TestALargeGraphIsAccepted(t *testing.T) {
+	var nodes, edges strings.Builder
+	nodes.WriteString(`{"id":"trigger","kind":"trigger","serviceId":"github","componentId":"new_issue","params":{}}`)
+	previous := "trigger"
+	for i := range 99 {
+		id := "n" + strconv.Itoa(i)
+		nodes.WriteString(`,{"id":"` + id + `","kind":"reaction","serviceId":"discord","componentId":"send","params":{"text":"` + strings.Repeat("a", 2000) + `"}}`)
+		if i > 0 {
+			edges.WriteString(`,`)
+		}
+		edges.WriteString(`{"from":"` + previous + `","to":"` + id + `","branch":"next"}`)
+		previous = id
+	}
+	body := `{"name":"long","graph":{"nodes":[` + nodes.String() + `],"edges":[` + edges.String() + `]}}`
+	for method, path := range map[string]string{http.MethodPost: "/v1/workflows", http.MethodPut: "/v1/workflows/" + workflowID} {
+		if res := workflowsCall(t, &fakeWorkflows{}, method, path, body); res.status >= http.StatusBadRequest {
+			t.Errorf("%s: status %d: %s", method, res.status, res.body)
+		}
+	}
+	assertProblem(t, workflowsCall(t, &fakeWorkflows{}, http.MethodPatch, "/v1/workflows/"+workflowID, body), http.StatusBadRequest, "request.invalid")
+}
+
+func TestARefusedParameterIsNamedWithoutTheTextOfItsParser(t *testing.T) {
+	for path, want := range map[string]string{
+		"/v1/workflows?limit=abc":        "The parameter limit is invalid.",
+		"/v1/workflows?limit=1&limit=2":  "The parameter limit is invalid.",
+		"/v1/runs/nope":                  "The parameter runId is invalid.",
+		"/v1/connections?limit=99999999": "The query parameter limit is invalid.",
+	} {
+		res := call(t, signedIn(), http.MethodGet, path, session)
+		assertProblem(t, res, http.StatusBadRequest, "request.invalid")
+		var p httpapi.Problem
+		if err := json.Unmarshal(res.body, &p); err != nil {
+			t.Fatal(err)
+		}
+		if p.Detail == nil || *p.Detail != want {
+			t.Errorf("%s: %s, want %q", path, res.body, want)
+		}
 	}
 }

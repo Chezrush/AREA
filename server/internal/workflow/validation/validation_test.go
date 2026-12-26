@@ -202,7 +202,7 @@ func validate(t *testing.T, g *workflowv1.Graph) []string {
 		if id := v.GetNodeId(); id != "" && !regexp.MustCompile(`^[a-z0-9_]{1,32}$`).MatchString(id) {
 			t.Errorf("%q is not a NodeId of the API", id)
 		}
-		if v.GetMessage() == "" || !strings.HasPrefix(v.GetField(), "/graph/") {
+		if v.GetMessage() == "" || !strings.HasPrefix(v.GetField(), "/graph") {
 			t.Errorf("incomplete violation: %v", v)
 		}
 		got = append(got, strings.TrimSpace(fmt.Sprintf("%s %s %s", code, v.GetField(), v.GetNodeId())))
@@ -228,10 +228,6 @@ func run(t *testing.T, cases []testCase) {
 }
 
 func TestValidGraphs(t *testing.T) {
-	long := nodes{trigger(t)}
-	for i := range 200 {
-		long = append(long, send(t, fmt.Sprintf("%d", i)))
-	}
 	allTypes := map[string]any{
 		"subject": "héllo", "level": "high", "code": "ABC", "link": "https://example.org/x",
 		"ref": "018f4a3e-7b1c-7000-8000-000000000001", "day": "2026-12-13",
@@ -247,7 +243,6 @@ func TestValidGraphs(t *testing.T) {
 	run(t, []testCase{
 		{name: "one action and one reaction", graph: chain(trigger(t), send(t, "1"))},
 		{name: "five reactions", graph: chain(trigger(t), send(t, "1"), send(t, "2"), send(t, "3"), send(t, "4"), send(t, "5"))},
-		{name: "no maximum of reactions", graph: chain(long...)},
 		{name: "every parameter type", graph: chain(trigger(t), send(t, "1", allTypes))},
 		{name: "references to earlier nodes", graph: chain(trigger(t), send(t, "1"), send(t, "2", references))},
 		{name: "two branches", graph: graph(
@@ -489,6 +484,29 @@ func TestReferencesAndConditions(t *testing.T) {
 			"validation.invalid /graph/nodes/1/condition/compareTo c"}},
 		{name: "null character in the literal", graph: condition(when("c", "{{ trigger.subject }}", workflowv1.Operator_OPERATOR_EQUALS, "\x00")), want: []string{
 			"validation.invalid /graph/nodes/1/condition/compareTo c"}},
+	})
+}
+
+func TestGraphSizeIsBounded(t *testing.T) {
+	line := func(n int) *workflowv1.Graph {
+		all := nodes{trigger(t)}
+		for i := 1; i < n; i++ {
+			all = append(all, send(t, fmt.Sprint(i)))
+		}
+		return chain(all...)
+	}
+	body := func(value string) *workflowv1.Graph {
+		return chain(trigger(t), send(t, "1", map[string]any{"body": value}))
+	}
+	const reference = "{{ trigger.subject }}"
+	run(t, []testCase{
+		{name: "100 nodes", graph: line(validation.MaxNodes)},
+		{name: "101 nodes", graph: line(validation.MaxNodes + 1), want: []string{"validation.too_long /graph/nodes"}},
+		{name: "nearly 256 KiB", graph: body(strings.Repeat("x", validation.MaxGraphBytes-1024))},
+		{name: "over 256 KiB", graph: body(strings.Repeat("x", validation.MaxGraphBytes)), want: []string{"validation.too_long /graph"}},
+		{name: "50 references", graph: body(strings.Repeat(reference, 50))},
+		{name: "51 references", graph: body(strings.Repeat(reference, 51)), want: []string{
+			"validation.too_long /graph/nodes/1/params/body 1"}},
 	})
 }
 

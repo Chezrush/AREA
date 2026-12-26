@@ -94,7 +94,7 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
    longer keeps its address.
 10. `engine api` serves `SetHook`: `workflow` sends the whole desired state of a workflow's hook with a
     revision, and an older or equal revision changes nothing. Enabling the hook again or changing its
-    trigger clears the polling cursor.
+    trigger clears the polling cursor and makes the next poll due within 30 seconds, not sooner, so that toggling a workflow cannot force polls. A hook never changes user.
 11. `engine scheduler` claims the due hooks every `ENGINE_SCHEDULER_TICK` (`FOR UPDATE SKIP LOCKED`),
     moves their next poll one interval ahead and enqueues one unique poll job each, in one transaction
     that calls no third party. The worker handles these jobs (item 13).
@@ -157,7 +157,9 @@ are returned. The rules are in `server/internal/workflow/validation/`, with thei
 | Rule | Code |
 |---|---|
 | Exactly one trigger | `workflow.no_trigger`, `workflow.second_trigger` |
-| At least one reaction, with no maximum | `validation.required` |
+| At least one reaction | `validation.required` |
+| At most 100 nodes, trigger and condition included, and 256 KiB for the graph in its protobuf encoding; checked first and reported alone | `validation.too_long` |
+| At most 50 references in one value | `validation.too_long` |
 | Node ids are unique; `trigger` is the id of the trigger node and of no other | `workflow.invalid_node_id` (`validation.format` for a malformed id) |
 | An edge joins two known nodes; one edge per node and branch; `true` or `false` out of a condition, `next` elsewhere; none into the trigger | `workflow.invalid_edge` |
 | Branches never merge, no cycle, every node is reached from the trigger | `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node` |
@@ -170,6 +172,13 @@ are returned. The rules are in `server/internal/workflow/validation/`, with thei
 
 A string that holds a reference is only known at run time: its `enum`, lengths, `pattern` and format are
 not checked on save. A numeric or boolean parameter takes no reference, since a reference gives text.
+
+These sizes are limits of protection, not of the model: they bound what one workflow costs to the
+engine shared by every user. A user also has at most `WORKFLOW_MAX_PER_USER` workflows (100 by default),
+enabled or not: a creation beyond it is refused with `409 workflow.limit_reached`. Workflows saved
+before these limits keep running; saving them again, even to rename them, must respect them. Each save adds a version of the
+graph, and old versions are not pruned yet. `GET /v1/workflows` reads
+graphs by batches of 25 and ends a page before 3 MiB, so a page may hold fewer items than `limit`.
 
 ### 4.2 Saving a workflow and telling the engine
 
@@ -222,12 +231,13 @@ belong to the human review, which is **Planned**.
 |---|---|---|
 | An internal service is down | `/health` answers `503` and the gateway stays reachable | **Built** |
 | The database is down or unreachable | `/health` answers `503` with `database` failing; the services stay up and reconnect when it returns | **Built** |
-| A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
+| A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available. Polls and steps have separate queues and workers, so slow polls do not hold the steps | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
 | A transient step error | Bounded retries with growing delays; a side effect is retried only if it is idempotent or carries the key `run_id:node_id` | **Built** (`engine` step job; the key is sent on every attempt) |
 | Retries exhausted | The step and the run are `failed` with the cause and every attempt in their history; replaying them is **Planned** | **Built** in part |
-| A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
+| A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent. After a hard stop this takes about three minutes by default ([ADR 0010](../adr/0010-work-queue-river.md)) | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
 | The same event received twice | Rejected by a unique constraint | **Built** (`engine` event ingestion) |
 | A referenced value is missing | The step and the run fail with `template.missing_value` and no later reaction runs | **Built** as ADR 0003 proposes; the choice is still open, see § 10 |
+| A value exceeds 256 KiB once its references are replaced | The step and the run fail with `template.too_large`, without a retry; the reaction is not called and no input is stored | **Built** |
 
 ## 7. Persistence model
 
@@ -261,6 +271,15 @@ tables of all four schemas are **built**.
   that two calls never refresh it at once. A provider that answers `invalid_grant` puts the
   connection in `needs_reauth`, as does a provider that refuses the token during a poll or a
   reaction; an outage leaves it connected. (**Built**)
+- A refresh holds a row lock, and so a database connection, during its call to the provider: the
+  lock is what keeps a rotated refresh token from being lost, across replicas too. Each replica
+  therefore runs at most two refreshes per provider; the others wait in memory, at most
+  `CONNECTOR_PROVIDER_TIMEOUT`, then answer `provider.unavailable`. The pool holds two connections per
+  provider plus four, so a provider that hangs delays neither the others nor the rest of the
+  service. (**Built**)
+- When a call to a provider fails, `connector` logs the HTTP status, or a kind of failure (`timeout`,
+  `dns`, `network`, `forbidden address`...), never the text of the error, which may quote a URL, a
+  token or the answer. An error that no handler classified is logged with the known secrets redacted. (**Built**)
 - `connector` keeps the outputs of a reaction under its idempotency key for
   `CONNECTOR_EXECUTION_RETENTION` (72 h): a repeated call returns them without reaching the provider,
   and the same key with another user or request is refused. While the call runs, a lease

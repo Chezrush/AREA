@@ -372,3 +372,51 @@ func TestAttemptsPassWhenTheCountersCannotBeReached(t *testing.T) {
 		t.Fatalf("logs = %s", l.logs)
 	}
 }
+
+func TestASuccessWhileTheCountersAreDownGivesNothingBack(t *testing.T) {
+	l := newLimited(t, 1)
+	l.identity.err = wrongCredentials
+	for range 3 {
+		expect(t, l.login("ada@example.org", "203.0.113.7"), http.StatusUnauthorized)
+	}
+	l.identity.err, l.limiter.err = nil, errors.New("connection refused")
+	expect(t, l.login("ada@example.org", "203.0.113.7"), http.StatusOK)
+	l.limiter.err = nil
+	expect(t, l.login("ada@example.org", "203.0.113.7"), http.StatusTooManyRequests)
+}
+
+func TestACallerWhoLeavesIsNotAnError(t *testing.T) {
+	l := newLimited(t, 0)
+	var logs bytes.Buffer
+	handler, err := httpapi.NewHandler(l.server, logging.New(&logs, "gateway", slog.LevelInfo, false))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, leave := context.WithCancel(t.Context())
+	leave()
+	send := func() {
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/auth/login", strings.NewReader(loginBody("bearer")))
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		expect(t, rec, 499)
+	}
+	l.identity.err = status.Error(codes.Canceled, "context canceled")
+	send()
+	l.limiter.err = context.Canceled
+	l.identity.login = nil
+	send()
+	if l.identity.login != nil {
+		t.Error("identity was called for a caller who left")
+	}
+	if all := logs.String() + l.logs.String(); strings.Contains(all, `"level":"ERROR"`) || !strings.Contains(all, "client left") {
+		t.Errorf("logs = %s", all)
+	}
+}
+
+// Only a caller who left is excused: the same error of a service is a failure for one who waits.
+func TestACancellationInsideTheServerIsAnError(t *testing.T) {
+	l := newLimited(t, 0)
+	l.identity.err = status.Error(codes.Canceled, "context canceled")
+	expect(t, l.login("ada@example.org", ""), http.StatusInternalServerError)
+}

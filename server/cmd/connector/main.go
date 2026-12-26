@@ -8,8 +8,6 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/jackc/pgx/v5/pgxpool"
-
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	"github.com/Chezrush/AREA/server/internal/connector"
 	"github.com/Chezrush/AREA/server/internal/connector/app"
@@ -87,7 +85,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if rt.DatabaseURL == "" {
 		return service.Process{}, errors.New("connector: DATABASE_URL is required")
 	}
-	pool, err := pgxpool.New(ctx, rt.DatabaseURL)
+	pool, err := store.OpenPool(ctx, rt.DatabaseURL, len(declared)*app.RefreshesPerProvider)
 	if err != nil {
 		return service.Process{}, fmt.Errorf("connector: %w", err)
 	}

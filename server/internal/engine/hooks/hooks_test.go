@@ -2,6 +2,7 @@ package hooks_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -38,9 +39,17 @@ FROM hooks WHERE id = $1`, id.String()).
 	return s
 }
 
+var (
+	now   = time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
+	later = now.Add(time.Minute)
+	// soon is when a hook enabled or changed is polled: at once would let a toggled workflow force polls.
+	soon = now.Add(30 * time.Second)
+)
+
+// setCursor does what a first poll does: a cursor, and the next poll one interval away.
 func setCursor(ctx context.Context, t *testing.T, pool *pgxpool.Pool, id uuid.UUID) {
 	t.Helper()
-	if _, err := pool.Exec(ctx, `UPDATE hooks SET cursor = 'c1' WHERE id = $1`, id.String()); err != nil {
+	if _, err := pool.Exec(ctx, `UPDATE hooks SET cursor = 'c1', next_poll_at = $2 WHERE id = $1`, id.String(), later); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -63,7 +72,6 @@ func desired() hooks.Desired {
 func TestSet(t *testing.T) {
 	ctx := context.Background()
 	pool := storetest.NewPool(t)
-	now := time.Date(2026, 12, 13, 10, 0, 0, 0, time.UTC)
 	store := hooks.New(pool, clock.NewFake(now), time.Minute)
 	d := desired()
 
@@ -99,18 +107,18 @@ func TestSet(t *testing.T) {
 			t.Fatalf("Set() = %v, %v", applied, err)
 		}
 		s := load(ctx, t, pool, id)
-		if string(s.cursor) != "c1" || s.cursorVersion != 0 || s.versionID != d.WorkflowVersionID.String() {
+		if string(s.cursor) != "c1" || s.cursorVersion != 0 || s.versionID != d.WorkflowVersionID.String() || !s.nextPollAt.Equal(later) {
 			t.Fatalf("hook = %+v", s)
 		}
 	})
 
-	t.Run("disabling keeps the cursor, enabling again clears it", func(t *testing.T) {
+	t.Run("disabling keeps the cursor, enabling again clears it and polls soon", func(t *testing.T) {
 		d.Revision = 3
 		d.Enabled = false
 		if _, _, err := store.Set(ctx, d); err != nil {
 			t.Fatal(err)
 		}
-		if s := load(ctx, t, pool, id); s.enabled || string(s.cursor) != "c1" || s.cursorVersion != 0 {
+		if s := load(ctx, t, pool, id); s.enabled || string(s.cursor) != "c1" || s.cursorVersion != 0 || !s.nextPollAt.Equal(later) {
 			t.Fatalf("disabled hook = %+v", s)
 		}
 		d.Revision = 4
@@ -118,12 +126,12 @@ func TestSet(t *testing.T) {
 		if _, _, err := store.Set(ctx, d); err != nil {
 			t.Fatal(err)
 		}
-		if s := load(ctx, t, pool, id); !s.enabled || s.cursor != nil || s.cursorVersion != 1 {
+		if s := load(ctx, t, pool, id); !s.enabled || s.cursor != nil || s.cursorVersion != 1 || !s.nextPollAt.Equal(soon) {
 			t.Fatalf("enabled hook = %+v", s)
 		}
 	})
 
-	t.Run("changing the trigger clears the cursor", func(t *testing.T) {
+	t.Run("changing the trigger clears the cursor and polls soon", func(t *testing.T) {
 		changes := []func(*hooks.Desired){
 			func(d *hooks.Desired) { d.Params = map[string]any{"repo": "a/c"} },
 			func(d *hooks.Desired) { d.TriggerID = "new_pr" },
@@ -138,11 +146,39 @@ func TestSet(t *testing.T) {
 			if _, _, err := store.Set(ctx, d); err != nil {
 				t.Fatal(err)
 			}
-			if s := load(ctx, t, pool, id); s.cursor != nil || s.cursorVersion != before+1 {
+			if s := load(ctx, t, pool, id); s.cursor != nil || s.cursorVersion != before+1 || !s.nextPollAt.Equal(soon) {
 				t.Fatalf("change %d: hook = %+v", i, s)
 			}
 		}
 	})
+}
+
+func TestSetNeverChangesTheUserOfAHook(t *testing.T) {
+	ctx := context.Background()
+	pool := storetest.NewPool(t)
+	store := hooks.New(pool, clock.NewFake(now), time.Minute)
+	d := desired()
+	id, _, err := store.Set(ctx, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	other := d
+	other.UserID = uuid.NewV7()
+	other.Enabled = false
+	for _, revision := range []int64{1, 2} {
+		other.Revision = revision
+		if got, applied, err := store.Set(ctx, other); !errors.Is(err, hooks.ErrNotFound) || applied || got != (uuid.UUID{}) {
+			t.Fatalf("Set(revision %d) by another user = %v, %v, %v, want ErrNotFound", revision, got, applied, err)
+		}
+	}
+	var user string
+	if err := pool.QueryRow(ctx, `SELECT user_id::text FROM hooks WHERE id = $1`, id.String()).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	if s := load(ctx, t, pool, id); user != d.UserID.String() || s.revision != 1 || !s.enabled {
+		t.Fatalf("hook changed: user %s, %+v", user, s)
+	}
 }
 
 func TestSetWithoutConnection(t *testing.T) {

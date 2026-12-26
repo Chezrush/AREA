@@ -98,7 +98,8 @@ production).
    retient plus son adresse.
 10. `engine api` sert `SetHook` : `workflow` envoie l'état complet voulu du hook d'un workflow avec une
     révision, et une révision plus ancienne ou égale ne change rien. Réactiver le hook ou changer son
-    déclencheur vide le curseur de poll.
+    déclencheur vide le curseur de poll et rend le prochain poll dû tout de suite. Un hook ne change
+    jamais d'utilisateur.
 11. `engine scheduler` prend les hooks dus toutes les `ENGINE_SCHEDULER_TICK` (`FOR UPDATE SKIP LOCKED`),
     repousse leur prochain poll d'un intervalle et met en file une tâche poll unique par hook, dans une
     transaction qui n'appelle aucun tiers. Le worker traite ces tâches (point 13).
@@ -165,7 +166,9 @@ plus sont renvoyées. Les règles sont dans `server/internal/workflow/validation
 | Règle | Code |
 |---|---|
 | Exactement un déclencheur | `workflow.no_trigger`, `workflow.second_trigger` |
-| Au moins une réaction, sans maximum | `validation.required` |
+| Au moins une réaction | `validation.required` |
+| Au plus 100 nœuds, déclencheur et condition compris, et 256 Kio pour le graphe dans son encodage protobuf ; contrôlé en premier et signalé seul | `validation.too_long` |
+| Au plus 50 références dans une valeur | `validation.too_long` |
 | Identifiants de nœud uniques ; `trigger` est celui du déclencheur et d'aucun autre nœud | `workflow.invalid_node_id` (`validation.format` pour un identifiant mal formé) |
 | Une arête relie deux nœuds connus ; une arête par nœud et par branche ; `true` ou `false` en sortie de condition, `next` ailleurs ; aucune vers le déclencheur | `workflow.invalid_edge` |
 | Les branches ne se rejoignent jamais, pas de cycle, chaque nœud est atteint depuis le déclencheur | `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node` |
@@ -179,6 +182,14 @@ plus sont renvoyées. Les règles sont dans `server/internal/workflow/validation
 Une chaîne qui contient une référence n'est connue qu'à l'exécution : son `enum`, ses longueurs, son
 `pattern` et son format ne sont pas contrôlés à l'enregistrement. Un paramètre numérique ou booléen ne
 prend pas de référence, car une référence donne du texte.
+
+Ces tailles sont des limites de protection, pas du modèle : elles bornent ce qu'un workflow coûte au
+moteur partagé par tous les utilisateurs. Un utilisateur a aussi au plus `WORKFLOW_MAX_PER_USER`
+workflows (100 par défaut), activés ou non : au-delà, une création est refusée en
+`409 workflow.limit_reached`. Les workflows enregistrés avant ces limites continuent de s'exécuter ; les
+enregistrer de nouveau, même pour les renommer, exige de les respecter. Chaque enregistrement ajoute une
+version du graphe, et les anciennes ne sont pas encore purgées. `GET /v1/workflows` lit les graphes par lots de 25 et
+termine une page avant 3 Mio : une page peut donc contenir moins d'éléments que `limit`.
 
 ### 4.2 Enregistrer un workflow et prévenir le moteur
 
@@ -235,12 +246,13 @@ le moteur ne pose aujourd'hui que `queued`, `running`, `retrying`, `succeeded` e
 |---|---|---|
 | Un service interne est arrêté | `/health` répond `503` et la gateway reste joignable | **Construit** |
 | La base de données est arrêtée ou injoignable | `/health` répond `503` avec `database` en échec ; les services restent démarrés et se reconnectent à son retour | **Construit** |
-| Un tiers est lent ou en erreur | Chaque appel a un délai ; polls et étapes s'exécutent hors de la requête HTTP, l'API reste disponible | **Construit** (tâches poll et step d'`engine`) ; un test de bout en bout arrête le worker pendant qu'une étape attend sa prochaine tentative et que de nouvelles issues sont ouvertes, puis le relance : chaque run se termine, chaque réaction une seule fois (`server/internal/e2e`) |
+| Un tiers est lent ou en erreur | Chaque appel a un délai ; polls et étapes s'exécutent hors de la requête HTTP, l'API reste disponible. Polls et étapes ont des files et des workers séparés : des polls lents ne bloquent pas les étapes | **Construit** (tâches poll et step d'`engine`) ; un test de bout en bout arrête le worker pendant qu'une étape attend sa prochaine tentative et que de nouvelles issues sont ouvertes, puis le relance : chaque run se termine, chaque réaction une seule fois (`server/internal/e2e`) |
 | Erreur passagère d'une étape | Réessais bornés à délais croissants ; un effet de bord n'est réessayé que s'il est idempotent ou porte la clé `run_id:node_id` | **Construit** (tâche step d'`engine` ; la clé part à chaque essai) |
 | Réessais épuisés | L'étape et le run passent en `failed` avec la cause, chaque essai reste dans leur historique ; les rejouer est **prévu** | **Construit** en partie |
-| Un worker s'arrête en pleine tâche | La tâche est redonnée : livraison au moins une fois, donc chaque traitement est idempotent | **Construit** (tâches poll et step d'`engine`) ; un test de bout en bout arrête le worker pendant qu'une étape attend sa prochaine tentative et que de nouvelles issues sont ouvertes, puis le relance : chaque run se termine, chaque réaction une seule fois (`server/internal/e2e`) |
+| Un worker s'arrête en pleine tâche | La tâche est redonnée : livraison au moins une fois, donc chaque traitement est idempotent. Après un arrêt brutal, cela prend environ trois minutes par défaut ([ADR 0010](../adr/0010-work-queue-river.md)) | **Construit** (tâches poll et step d'`engine`) ; un test de bout en bout arrête le worker pendant qu'une étape attend sa prochaine tentative et que de nouvelles issues sont ouvertes, puis le relance : chaque run se termine, chaque réaction une seule fois (`server/internal/e2e`) |
 | Le même événement reçu deux fois | Refusé par une contrainte d'unicité | **Construit** (réception des événements d'`engine`) |
 | Une valeur référencée manque | L'étape et le run échouent avec `template.missing_value` et aucune réaction suivante ne s'exécute | **Construit** comme le propose l'ADR 0003 ; le choix reste ouvert, voir § 10 |
+| Une valeur dépasse 256 Kio une fois ses références remplacées | L'étape et le run échouent avec `template.too_large`, sans réessai ; la réaction n'est pas appelée et aucune entrée n'est enregistrée | **Construit** |
 
 ## 7. Modèle de persistance
 
@@ -275,6 +287,16 @@ tables des quatre schémas sont **construites**.
   pour que deux appels ne le rafraîchissent pas en même temps. Un fournisseur qui répond
   `invalid_grant` fait passer la connexion en `needs_reauth`, de même qu'un fournisseur qui refuse le
   jeton pendant un poll ou une réaction ; une panne la laisse connectée. (**Construit**)
+- Un rafraîchissement garde un verrou de ligne, donc une connexion à la base, pendant son appel au
+  fournisseur : c'est ce verrou qui évite de perdre un refresh token remplacé, y compris entre
+  réplicas. Chaque réplica en lance donc au plus deux à la fois par fournisseur ; les autres attendent en
+  mémoire, au plus `CONNECTOR_PROVIDER_TIMEOUT`, puis répondent `provider.unavailable`. Le pool compte
+  deux connexions par fournisseur plus quatre : un fournisseur qui ne répond pas ne retarde ni les
+  autres ni le reste du service. (**Construit**)
+- Quand un appel à un fournisseur échoue, `connector` journalise le statut HTTP, ou un type de panne
+  (`timeout`, `dns`, `network`, `forbidden address`...), jamais le texte de l'erreur, qui peut citer une
+  URL, un jeton ou la réponse. Une erreur qu'aucun handler n'a classée est journalisée avec les secrets
+  connus masqués. (**Construit**)
 - `connector` garde les sorties d'une réaction sous sa clé d'idempotence pendant
   `CONNECTOR_EXECUTION_RETENTION` (72 h) : un appel répété les renvoie sans joindre le fournisseur, et
   la même clé avec un autre utilisateur ou une autre requête est refusée. Pendant l'appel, un bail

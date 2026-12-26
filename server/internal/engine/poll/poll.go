@@ -92,6 +92,10 @@ func (w *Worker) pollOnce(ctx context.Context, hookID uuid.UUID) (err error) {
 		Cursor:       h.Cursor,
 	})
 	if err != nil {
+		// Waiting an interval after a failure of the old trigger would miss events of the new one.
+		if current, loadErr := q.GetHookForPoll(ctx, pgUUID(hookID)); loadErr == nil && current.CursorVersion != h.CursorVersion {
+			return errCursorMoved
+		}
 		if retry, _ := remote.Transient(err); retry {
 			return fmt.Errorf("poll: %w", err)
 		}

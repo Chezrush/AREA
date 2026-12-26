@@ -1,6 +1,9 @@
 // Package jobs declares the engine's job kinds.
 package jobs
 
+// PollQueue is the queue of polls; steps use the default one, so a slow provider cannot hold their workers.
+const PollQueue = "poll"
+
 // StepArgs executes one attempt of one node of a run. Jobs are unique by
 // (run, node, attempt).
 type StepArgs struct {

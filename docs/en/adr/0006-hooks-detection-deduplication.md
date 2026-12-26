@@ -107,7 +107,8 @@ added.
   one unique poll job per hook, with one attempt. `engine worker` then calls `connector`, outside any
   transaction and with a deadline (`ENGINE_CONNECTOR_TIMEOUT`).
 - **First poll**: it only records where the source stands. Enabling a workflow again, or changing its
-  trigger, resets the cursor, so what happened in between is not replayed.
+  trigger, resets the cursor, so what happened in between is not replayed. The next poll is then due within
+  30 seconds, not sooner, so that toggling a workflow cannot force polls; events count from that poll.
 - **Tests**: `TestSameEventTwentyTimesConcurrentlyCreatesOneRun` (ingest),
   `TestTwoSchedulersNeverClaimTheSameHook` (scheduler), `TestFirstPollOnlySetsTheBaseline` (poll).
 
@@ -122,6 +123,6 @@ added.
 - **No backoff on a rate limit**: a failed poll waits for the next interval, whatever delay the provider
   asked for.
 - **Restore**: replay after a restore is not tested.
-- **Hard stop of a worker during a poll** (read from the code, not tested): the job stays "running" and
-  holds the unique key of its hook until River rescues it, after one hour by default, which the code
-  does not change. That hook is not polled meanwhile.
+- **Hard stop of a worker during a poll**: the job stays "running" and holds the unique key of its hook
+  until River rescues it, about three minutes later by default
+  ([ADR 0010](0010-work-queue-river.md)). That hook is not polled meanwhile.

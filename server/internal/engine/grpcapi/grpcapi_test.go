@@ -103,6 +103,11 @@ func TestSetHook(t *testing.T) {
 		t.Fatalf("replayed SetHook() = %v, %v", replay, err)
 	}
 
+	stranger := valid()
+	stranger.WorkflowId, stranger.Revision = req.GetWorkflowId(), 2
+	_, err = srv.SetHook(ctx, stranger)
+	assertError(t, err, codes.NotFound, "hook.not_found")
+
 	noConnection := valid()
 	noConnection.ConnectionId = ""
 	if resp, err := srv.SetHook(ctx, noConnection); err != nil || !resp.GetApplied() {

@@ -46,7 +46,7 @@ func Account(ctx context.Context, client *http.Client, accessToken string) (cata
 		return catalog.Account{}, fmt.Errorf("google: read the account: %w", err)
 	}
 	if p.EmailAddress == "" {
-		return catalog.Account{}, errors.New("google: the account answer has no address")
+		return catalog.Account{}, fmt.Errorf("google: read the account: %w", catalog.ErrUnreadable)
 	}
 	return catalog.Account{ID: p.EmailAddress, Label: p.EmailAddress}, nil
 }
@@ -83,7 +83,7 @@ func send(ctx context.Context, call catalog.Call, method, address string, body [
 }
 
 func failure(resp *http.Response) error {
-	cause := fmt.Errorf("google: status %d", resp.StatusCode)
+	cause := fmt.Errorf("google: %w", catalog.StatusError(resp.StatusCode))
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<10))
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -53,6 +54,16 @@ type Execute func(ctx context.Context, call Call, idempotencyKey string) (map[st
 // the access token: the user has to authorize again. Other failures are apperr
 // errors.
 var ErrTokenRejected = errors.New("the provider refuses the access token")
+
+// ErrUnreadable is the cause of a failure when the provider accepts a request
+// and its answer cannot be used.
+var ErrUnreadable = errors.New("the answer is unreadable")
+
+// StatusError is the cause of a failure when the provider refuses a request: the
+// HTTP status of its answer.
+type StatusError int
+
+func (e StatusError) Error() string { return "status " + strconv.Itoa(int(e)) }
 
 // RateLimited is returned by a handler when the provider asks to wait.
 type RateLimited struct{ RetryAfter time.Duration }

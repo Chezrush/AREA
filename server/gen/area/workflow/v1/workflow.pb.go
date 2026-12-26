@@ -414,7 +414,7 @@ func (x *Edge) GetBranch() Branch {
 
 // Graph is one trigger followed by a linear chain, with at most one condition.
 // The two branches of a condition end the workflow without merging; an empty
-// branch has no edge. There is no maximum number of reactions.
+// branch has no edge. The server limits the number of nodes when a workflow is saved.
 type Graph struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Nodes         []*Node                `protobuf:"bytes,1,rep,name=nodes,proto3" json:"nodes,omitempty"`

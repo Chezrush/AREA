@@ -1,14 +1,14 @@
 -- name: UpsertHook :one
--- Returns no row when the stored revision is not below the request's.
--- Enabling the hook again or changing its trigger clears the cursor; the
--- bumped cursor_version voids the result of a poll already in flight.
+-- Returns no row for a stale revision or another user's hook.
+-- Enabling the hook again or changing its trigger clears the cursor and polls
+-- within 30 s, never sooner, so that toggling a workflow cannot force polls: events before the new baseline are missed. The bumped cursor_version
+-- voids the result of a poll already in flight.
 INSERT INTO hooks AS h (id, workflow_id, revision, user_id, workflow_version_id, trigger_node_id,
                         provider_id, trigger_id, connection_id, params, enabled, poll_interval, next_poll_at)
 VALUES (@id, @workflow_id, @revision, @user_id, @workflow_version_id, @trigger_node_id,
         @provider_id, @trigger_id, @connection_id, @params, @enabled, @poll_interval, @now)
 ON CONFLICT ON CONSTRAINT uq_hooks_workflow_id DO UPDATE SET
     revision            = excluded.revision,
-    user_id             = excluded.user_id,
     workflow_version_id = excluded.workflow_version_id,
     trigger_node_id     = excluded.trigger_node_id,
     provider_id         = excluded.provider_id,
@@ -29,12 +29,18 @@ ON CONFLICT ON CONSTRAINT uq_hooks_workflow_id DO UPDATE SET
              IS DISTINCT FROM
              (excluded.trigger_node_id, excluded.provider_id, excluded.trigger_id, excluded.connection_id, excluded.params)
         THEN h.cursor_version + 1 ELSE h.cursor_version END,
+    next_poll_at        = CASE
+        WHEN (excluded.enabled AND NOT h.enabled)
+          OR (h.trigger_node_id, h.provider_id, h.trigger_id, h.connection_id, h.params)
+             IS DISTINCT FROM
+             (excluded.trigger_node_id, excluded.provider_id, excluded.trigger_id, excluded.connection_id, excluded.params)
+        THEN LEAST(h.next_poll_at, @soon::timestamptz) ELSE h.next_poll_at END,
     updated_at          = @now
-WHERE h.revision < excluded.revision
+WHERE h.revision < excluded.revision AND h.user_id = excluded.user_id
 RETURNING id;
 
 -- name: GetHookIDByWorkflow :one
-SELECT id FROM hooks WHERE workflow_id = $1;
+SELECT id FROM hooks WHERE workflow_id = sqlc.arg(workflow_id) AND user_id = sqlc.arg(user_id);
 
 -- name: ClaimDueHooks :many
 -- SKIP LOCKED lets several schedulers share the due hooks without waiting on

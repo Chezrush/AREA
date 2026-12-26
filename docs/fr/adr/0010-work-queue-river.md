@@ -103,8 +103,8 @@ d'un fournisseur (`ENGINE_STEP_MAX_ATTEMPTS`).
 
 **Limites**
 
-- Le test arrête le worker **proprement**. Un worker tué laisse ses jobs « en cours » jusqu'à ce que River
-  les récupère, après une heure par défaut, ce que le code ne change pas.
+- Le test arrête le worker **proprement**. Les jobs d'un worker tué sont récupérés plus tard : voir la mise à
+  jour du 2026-12-25.
 - La livraison est au moins une fois. Un crash après qu'un fournisseur a accepté une réaction et avant que
   `connector` n'ait stocké le résultat peut la répéter : GitHub, Discord et Spotify déclarent
   `idempotency: none`.
@@ -130,3 +130,20 @@ Asynq abandonné, et l'événement, le run et son premier job écrits dans une s
 - Les métriques de la file (profondeur, latence des jobs) ne sont toujours pas exportées. #206 n'ajoute
   que des métriques de run (`area_runs_total`, `area_run_duration_seconds`), voir
   l'[ADR 0013](0013-observabilite-otel-grafana-glitchtip.md).
+
+## Mise à jour du 2026-12-25 : deux files et une récupération plus rapide
+
+- **Les polls et les étapes ne partagent plus leurs workers.** Les polls vont dans la file River `poll`
+  (`ENGINE_POLL_CONCURRENCY`), les étapes restent dans la file par défaut (`ENGINE_WORKER_CONCURRENCY`). Un
+  fournisseur lent peut occuper les workers des polls, pas ceux des étapes. Les polls mis dans la file par
+  défaut par une version antérieure sont toujours traités. Une version antérieure ne lit pas la file
+  `poll` : avant d'y revenir, laisser cette file se vider, sinon ses hooks restent muets.
+- **Un worker tué fait perdre des minutes, pas une heure.** Le délai maximal d'un job est calculé à partir
+  des délais des appels (`Config.queue` dans `server/internal/engine/app/app.go`), 1 min 45 s par défaut, et
+  River récupère un job encore « running » une minute plus tard. Une étape s'exécute alors de nouveau ; un
+  poll, qui n'a qu'une tentative, est abandonné et le scheduler met le suivant en file.
+- **Tests** : `TestAFullQueueDoesNotBlockAnother`, `TestJobsOfAKilledWorkerAreRescued` (riverq, l'arrêt
+  brutal est simulé dans la table des jobs), `TestWorkerRunsPollsOfBothQueuesAndSteps` (app).
+- **Limites** : les fournisseurs partagent toujours les workers des polls, donc un fournisseur lent retarde
+  les polls des autres, et des réactions lentes retardent toujours les autres étapes. Aucune limite ne
+  s'applique par utilisateur.

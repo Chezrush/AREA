@@ -169,7 +169,7 @@ message Edge {
 
 // Graph is one trigger followed by a linear chain, with at most one condition.
 // The two branches of a condition end the workflow without merging; an empty
-// branch has no edge. There is no maximum number of reactions.
+// branch has no edge. The server limits the number of nodes when a workflow is saved.
 message Graph {
   repeated Node nodes = 1;
   repeated Edge edges = 2;

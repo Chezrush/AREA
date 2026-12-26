@@ -103,7 +103,7 @@ func (c *Connections) Complete(ctx context.Context, userID uuid.UUID, stateToken
 	var account catalog.Account
 	if p.account != nil {
 		if account, err = p.account(ctx, c.client, token.AccessToken); err != nil {
-			log.WarnContext(ctx, "reading the account failed", slog.Any("error", err))
+			log.WarnContext(ctx, "reading the account failed", describe(err))
 			return "", failed
 		}
 	}

@@ -69,10 +69,17 @@ func New(pool *pgxpool.Pool, cfg queue.Config, ws *Workers) (*Queue, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	rc := &river.Config{MaxAttempts: cfg.DefaultMaxAttempts}
+	rc := &river.Config{
+		MaxAttempts:          cfg.DefaultMaxAttempts,
+		JobTimeout:           cfg.JobTimeout,
+		RescueStuckJobsAfter: cfg.RescueAfter,
+	}
 	if ws != nil {
 		rc.Workers = ws.w
 		rc.Queues = map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: cfg.Concurrency}}
+		for name, concurrency := range cfg.Queues {
+			rc.Queues[name] = river.QueueConfig{MaxWorkers: concurrency}
+		}
 	}
 	client, err := river.NewClient(riverpgxv5.New(pool), rc)
 	if err != nil {
@@ -110,6 +117,7 @@ func insertOpts(opts queue.InsertOpts) *river.InsertOpts {
 	riverOpts := &river.InsertOpts{
 		ScheduledAt: opts.ScheduledAt,
 		MaxAttempts: opts.MaxAttempts,
+		Queue:       opts.Queue,
 	}
 	if opts.Unique {
 		riverOpts.UniqueOpts = river.UniqueOpts{ByArgs: true, ByState: uniqueStates}

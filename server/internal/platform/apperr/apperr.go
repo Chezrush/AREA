@@ -22,6 +22,7 @@ const (
 	RequestInvalid          Code = "request.invalid"
 	RequestNotFound         Code = "request.not_found"
 	RequestValidationFailed Code = "request.validation_failed"
+	RequestCanceled         Code = "request.canceled"
 	ServerInternal          Code = "server.internal"
 	ServerNotImplemented    Code = "server.not_implemented"
 	ServerUnavailable       Code = "server.unavailable"
@@ -40,6 +41,7 @@ const (
 	ConnectionConsentRefused     Code = "connection.consent_refused"
 	ConnectionExchangeFailed     Code = "connection.exchange_failed"
 	WorkflowNotFound             Code = "workflow.not_found"
+	WorkflowLimitReached         Code = "workflow.limit_reached"
 	WorkflowUnknownComponent     Code = "workflow.unknown_component"
 	WorkflowInvalidParam         Code = "workflow.invalid_param"
 	RunNotFound                  Code = "run.not_found"
@@ -87,6 +89,7 @@ var table = map[Code]mapping{
 	RequestInvalid:          {codes.InvalidArgument, http.StatusBadRequest},
 	RequestNotFound:         {codes.NotFound, http.StatusNotFound},
 	RequestValidationFailed: {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	RequestCanceled:         {codes.Canceled, http.StatusInternalServerError},
 	ServerInternal:          {codes.Internal, http.StatusInternalServerError},
 	ServerNotImplemented:    {codes.Unimplemented, http.StatusNotImplemented},
 	ServerUnavailable:       {codes.Unavailable, http.StatusServiceUnavailable},
@@ -102,6 +105,7 @@ var table = map[Code]mapping{
 	ConnectionConsentRefused:     {codes.InvalidArgument, http.StatusBadRequest},
 	ConnectionExchangeFailed:     {codes.FailedPrecondition, http.StatusBadGateway},
 	WorkflowNotFound:             {codes.NotFound, http.StatusNotFound},
+	WorkflowLimitReached:         {codes.FailedPrecondition, http.StatusConflict},
 	WorkflowUnknownComponent:     {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	WorkflowInvalidParam:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	RunNotFound:                  {codes.NotFound, http.StatusNotFound},
@@ -138,6 +142,7 @@ var table = map[Code]mapping{
 // internalCodes are spoken between services only. The public contract does not
 // list them: an HTTP client gets the common code given here, without detail.
 var internalCodes = map[Code]Code{
+	RequestCanceled:   ServerInternal,
 	HookNotFound:      ServerInternal,
 	HookInvalidID:     ServerInternal,
 	EventInvalid:      ServerInternal,
@@ -225,6 +230,9 @@ func From(err error) *Error {
 	if errors.Is(err, context.DeadlineExceeded) {
 		return Wrap(ServerUnavailable, err, "")
 	}
+	if errors.Is(err, context.Canceled) {
+		return Wrap(RequestCanceled, err, "")
+	}
 	return Wrap(ServerInternal, err, "")
 }
 
@@ -253,6 +261,8 @@ func fromStatus(st *status.Status, err error) *Error {
 	switch st.Code() {
 	case codes.Unavailable, codes.DeadlineExceeded:
 		return Wrap(ServerUnavailable, err, "")
+	case codes.Canceled:
+		return Wrap(RequestCanceled, err, "")
 	case codes.Unimplemented:
 		return Wrap(ServerNotImplemented, err, "")
 	default:

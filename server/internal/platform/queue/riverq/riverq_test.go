@@ -134,18 +134,18 @@ func run(t *testing.T, q *Queue, shutdownTimeout time.Duration) func() error {
 
 func TestInsertOpts(t *testing.T) {
 	at := time.Date(2026, 12, 14, 23, 42, 0, 0, time.UTC)
-	got := insertOpts(queue.InsertOpts{Unique: true, ScheduledAt: at, MaxAttempts: 5})
+	got := insertOpts(queue.InsertOpts{Unique: true, ScheduledAt: at, MaxAttempts: 5, Queue: "poll"})
 	if got == nil {
 		t.Fatal("insertOpts() = nil")
 	}
 	if !got.UniqueOpts.ByArgs || len(got.UniqueOpts.ByState) != len(uniqueStates) {
 		t.Fatalf("UniqueOpts = %+v, want ByArgs and uniqueStates", got.UniqueOpts)
 	}
-	if !got.ScheduledAt.Equal(at) || got.MaxAttempts != 5 {
+	if !got.ScheduledAt.Equal(at) || got.MaxAttempts != 5 || got.Queue != "poll" {
 		t.Fatalf("insertOpts() = %+v", got)
 	}
 	zero := insertOpts(queue.InsertOpts{})
-	if zero == nil || zero.UniqueOpts.ByArgs || zero.UniqueOpts.ByState != nil || !zero.ScheduledAt.IsZero() || zero.MaxAttempts != 0 {
+	if zero == nil || zero.UniqueOpts.ByArgs || zero.UniqueOpts.ByState != nil || !zero.ScheduledAt.IsZero() || zero.MaxAttempts != 0 || zero.Queue != "" {
 		t.Fatalf("insertOpts(zero) = %+v, want no uniqueness, no delay, default attempts", zero)
 	}
 }
@@ -300,5 +300,101 @@ func TestWorkersLen(t *testing.T) {
 	AddWorker[testArgs](ws, workerFunc(func(context.Context, *queue.Job[testArgs]) error { return nil }))
 	if ws.Len() != 1 {
 		t.Fatalf("Len() = %d, want 1", ws.Len())
+	}
+}
+
+func newQueueWith(t *testing.T, pool *pgxpool.Pool, c queue.Config, w workerFunc) *Queue {
+	t.Helper()
+	ws := NewWorkers()
+	AddWorker[testArgs](ws, w)
+	q, err := New(pool, c, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return q
+}
+
+func TestAFullQueueDoesNotBlockAnother(t *testing.T) {
+	pool := newPool(t)
+	started, release, worked := make(chan struct{}, 1), make(chan struct{}), make(chan int, 1)
+	c := queue.Config{Concurrency: 1, DefaultMaxAttempts: 1, Queues: map[string]int{"slow": 1}}
+	q := newQueueWith(t, pool, c, func(_ context.Context, j *queue.Job[testArgs]) error {
+		if j.Args.N < 10 {
+			started <- struct{}{}
+			<-release
+			return nil
+		}
+		worked <- j.Args.N
+		return nil
+	})
+	run(t, q, 5*time.Second)
+	t.Cleanup(func() { close(release) })
+	enqueue(t, pool, q, testArgs{N: 1}, queue.InsertOpts{Queue: "slow"}, true)
+	enqueue(t, pool, q, testArgs{N: 2}, queue.InsertOpts{Queue: "slow"}, true)
+	<-started
+	enqueue(t, pool, q, testArgs{N: 10}, queue.InsertOpts{}, true)
+	select {
+	case <-worked:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the default queue waits for the slow one")
+	}
+	if len(started) != 0 {
+		t.Fatal("the slow queue runs more than its concurrency")
+	}
+}
+
+func TestUniqueAcrossQueues(t *testing.T) {
+	pool := newPool(t)
+	q := newQueue(t, pool, nil)
+	enqueue(t, pool, q, testArgs{N: 1}, queue.InsertOpts{Unique: true}, true)
+	enqueue(t, pool, q, testArgs{N: 1}, queue.InsertOpts{Unique: true, Queue: "poll"}, true)
+	if n := countJobs(t, pool); n != 1 {
+		t.Fatalf("same unique job in two queues: %d jobs, want 1", n)
+	}
+}
+
+func TestJobTimeoutCancelsTheJob(t *testing.T) {
+	pool := newPool(t)
+	c := cfg
+	c.JobTimeout, c.RescueAfter = 200*time.Millisecond, time.Minute
+	q := newQueueWith(t, pool, c, func(ctx context.Context, _ *queue.Job[testArgs]) error {
+		<-ctx.Done()
+		return ctx.Err()
+	})
+	run(t, q, 5*time.Second)
+	enqueue(t, pool, q, testArgs{N: 1}, queue.InsertOpts{MaxAttempts: 1}, true)
+	waitFor(t, "discarded job", func() bool { return onlyJob(t, pool).state == "discarded" })
+}
+
+// A killed worker leaves its jobs "running": one with attempts left runs again, the other gives its
+// unique key back.
+func TestJobsOfAKilledWorkerAreRescued(t *testing.T) {
+	pool := newPool(t)
+	c := cfg
+	c.JobTimeout, c.RescueAfter = time.Second, 2*time.Second
+	worked := make(chan int, 2)
+	q := newQueueWith(t, pool, c, func(_ context.Context, j *queue.Job[testArgs]) error {
+		worked <- j.Args.N
+		return nil
+	})
+	enqueue(t, pool, q, testArgs{N: 1}, queue.InsertOpts{Unique: true}, true)
+	enqueue(t, pool, q, testArgs{N: 2}, queue.InsertOpts{Unique: true, MaxAttempts: 1}, true)
+	if _, err := pool.Exec(context.Background(), `
+UPDATE river_job SET state = 'running', attempt = 1, attempted_at = now() - interval '3 seconds', attempted_by = '{killed}'`); err != nil {
+		t.Fatal(err)
+	}
+
+	run(t, q, 5*time.Second)
+	select {
+	case n := <-worked:
+		if n != 1 {
+			t.Fatalf("job %d ran again, want job 1", n)
+		}
+	case <-time.After(45 * time.Second):
+		t.Fatal("the job of the killed worker never ran again")
+	}
+	enqueue(t, pool, q, testArgs{N: 2}, queue.InsertOpts{Unique: true}, true)
+	if n := countJobs(t, pool); n != 3 {
+		t.Fatalf("%d jobs, want 3: the rescued job still holds its unique key", n)
 	}
 }

@@ -35,6 +35,7 @@ import (
 // Config is the engine configuration, read from ENGINE_* variables.
 type Config struct {
 	WorkerConcurrency   int           `env:"WORKER_CONCURRENCY"   envDefault:"10"`
+	PollConcurrency     int           `env:"POLL_CONCURRENCY"     envDefault:"10"`
 	JobMaxAttempts      int           `env:"JOB_MAX_ATTEMPTS"     envDefault:"5"`
 	PollInterval        time.Duration `env:"POLL_INTERVAL"        envDefault:"1m"`
 	SchedulerTick       time.Duration `env:"SCHEDULER_TICK"       envDefault:"5s"`
@@ -87,7 +88,30 @@ func (c Config) Validate() error {
 	if c.MetricsCacheTTL < 0 {
 		return errors.New("engine: METRICS_CACHE_TTL must not be negative")
 	}
-	return queue.Config{Concurrency: c.WorkerConcurrency, DefaultMaxAttempts: c.JobMaxAttempts}.Validate()
+	if c.PollConcurrency < 1 {
+		return errors.New("engine: POLL_CONCURRENCY must be at least 1")
+	}
+	return c.queue().Validate()
+}
+
+const (
+	// jobTimeoutMargin is the time a job has for its database work, on top of its longest calls.
+	jobTimeoutMargin = 15 * time.Second
+	// rescueMargin lets a job cancelled at its timeout record its result before it counts as lost.
+	rescueMargin = time.Minute
+)
+
+// queue derives the job timeout from the calls of the longest job, so that it never cuts one short.
+func (c Config) queue() queue.Config {
+	poll := time.Duration(c.PollConflictRetries) * c.ConnectorTimeout
+	timeout := max(poll, c.WorkflowTimeout+c.ConnectorTimeout) + jobTimeoutMargin
+	return queue.Config{
+		Concurrency:        c.WorkerConcurrency,
+		DefaultMaxAttempts: c.JobMaxAttempts,
+		Queues:             map[string]int{jobs.PollQueue: c.PollConcurrency},
+		JobTimeout:         timeout,
+		RescueAfter:        timeout + rescueMargin,
+	}
 }
 
 // Setup prepares one engine mode for service.Main.
@@ -118,7 +142,7 @@ func setupAPI(ctx context.Context, rt service.Runtime, cfg Config) (service.Proc
 	if err != nil {
 		return service.Process{}, err
 	}
-	q, err := riverq.New(pool, queue.Config{Concurrency: cfg.WorkerConcurrency, DefaultMaxAttempts: cfg.JobMaxAttempts}, nil)
+	q, err := riverq.New(pool, cfg.queue(), nil)
 	if err != nil {
 		pool.Close()
 		return service.Process{}, err
@@ -147,7 +171,7 @@ func setupScheduler(ctx context.Context, rt service.Runtime, cfg Config) (servic
 	if err != nil {
 		return service.Process{}, err
 	}
-	q, err := riverq.New(pool, queue.Config{Concurrency: cfg.WorkerConcurrency, DefaultMaxAttempts: cfg.JobMaxAttempts}, nil)
+	q, err := riverq.New(pool, cfg.queue(), nil)
 	if err != nil {
 		pool.Close()
 		return service.Process{}, err
@@ -176,7 +200,7 @@ func setupWorker(ctx context.Context, rt service.Runtime, cfg Config) (service.P
 	if err != nil {
 		return service.Process{}, err
 	}
-	qcfg := queue.Config{Concurrency: cfg.WorkerConcurrency, DefaultMaxAttempts: cfg.JobMaxAttempts}
+	qcfg := cfg.queue()
 	// The client that works jobs is built from its workers, so the jobs they
 	// enqueue (the steps of a run) go through an insert-only client.
 	enqueuer, err := riverq.New(pool, qcfg, nil)
@@ -216,7 +240,9 @@ func setupWorker(ctx context.Context, rt service.Runtime, cfg Config) (service.P
 		closeAll()
 		return service.Process{}, err
 	}
-	rt.Logger.InfoContext(ctx, "worker started", slog.Int("concurrency", cfg.WorkerConcurrency), slog.Int("job_kinds", ws.Len()))
+	rt.Logger.InfoContext(ctx, "worker started", slog.Int("concurrency", cfg.WorkerConcurrency),
+		slog.Int("poll_concurrency", cfg.PollConcurrency), slog.Duration("job_timeout", qcfg.JobTimeout),
+		slog.Duration("rescue_after", qcfg.RescueAfter), slog.Int("job_kinds", ws.Len()))
 	return service.Process{
 		Run:   func(ctx context.Context) error { return q.Run(ctx, rt.ShutdownTimeout) },
 		Close: closeAll,

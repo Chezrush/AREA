@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -73,6 +74,28 @@ func (s *Server) GetHealth(ctx context.Context, _ GetHealthRequestObject) (GetHe
 	return GetHealth200JSONResponse{Body: body}, nil
 }
 
+// statusClientClosedRequest is the nginx status of a request whose client left: only the access log and the metrics see it.
+const statusClientClosedRequest = 499
+
+// unreadableParameter names the parameter that the generated binding refused, without the text of its parser.
+func unreadableParameter(err error) error {
+	var name string
+	var format *InvalidParamFormatError
+	var required *RequiredParamError
+	var tooMany *TooManyValuesForParamError
+	switch {
+	case errors.As(err, &format):
+		name = format.ParamName
+	case errors.As(err, &required):
+		name = required.ParamName
+	case errors.As(err, &tooMany):
+		name = tooMany.ParamName
+	default:
+		return apperr.Wrap(apperr.RequestInvalid, err, "A parameter is invalid.")
+	}
+	return apperr.Wrap(apperr.RequestInvalid, err, "The parameter "+name+" is invalid.")
+}
+
 // NewHandler assemble le routeur HTTP de la gateway et ses middlewares.
 //
 // Ordre des middlewares, de l'extérieur vers l'intérieur : traces OpenTelemetry, identifiant de
@@ -90,6 +113,11 @@ func NewHandler(s *Server, logger *slog.Logger) (http.Handler, error) {
 		return nil, fmt.Errorf("load the API contract: %w", err)
 	}
 	writeError := func(w http.ResponseWriter, r *http.Request, err error) {
+		if errors.Is(r.Context().Err(), context.Canceled) {
+			logger.InfoContext(r.Context(), "client left before the response", slog.Any("error", err))
+			w.WriteHeader(statusClientClosedRequest)
+			return
+		}
 		if code := apperr.From(err).Code; code.HTTP() >= http.StatusInternalServerError && code != apperr.ServerNotImplemented {
 			logger.ErrorContext(r.Context(), "request failed", slog.Any("error", err))
 		}
@@ -99,15 +127,15 @@ func NewHandler(s *Server, logger *slog.Logger) (http.Handler, error) {
 
 	strict := NewStrictHandlerWithOptions(s, nil, StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			apperr.WriteProblem(w, r, apperr.New(apperr.RequestInvalid, err.Error()))
+			writeError(w, r, apperr.Wrap(apperr.RequestInvalid, err, "The request body cannot be read."))
 		},
 		ResponseErrorHandlerFunc: writeError,
 	})
 	HandlerWithOptions(strict, StdHTTPServerOptions{
 		BaseRouter:  guardedMux{ServeMux: mux, guard: s.authenticator(doc, writeError)},
-		Middlewares: []MiddlewareFunc{requestValidator(doc)},
+		Middlewares: []MiddlewareFunc{requestValidator(doc, make(validationSlots, maxLargeValidations), writeError)},
 		ErrorHandlerFunc: func(w http.ResponseWriter, r *http.Request, err error) {
-			apperr.WriteProblem(w, r, apperr.New(apperr.RequestInvalid, err.Error()))
+			writeError(w, r, unreadableParameter(err))
 		},
 	})
 

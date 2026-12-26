@@ -6,6 +6,19 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Security
+
+- Limits on what one user can consume (#650): a rendered parameter value stops at 256 KiB (`template.too_large`) and one value takes at most 50 references; a workflow has at most 100 nodes and 256 KiB; a user has at most 100 workflows (`WORKFLOW_MAX_PER_USER`, `409 workflow.limit_reached`). A repeated reference could exhaust the memory of the worker shared by all users.
+- Gateway: request bodies are limited to 16 KiB, except when saving a workflow (1 MiB, at most four large ones handled at once); a large invalid body reports its first error only. Parameter errors no longer quote the parser. A login attempt is not refunded when it could not be counted.
+- The long-running Go containers of production have a memory limit.
+- A provider that hangs while a token is refreshed can no longer take every database connection; provider failures are logged by status or kind, without URL.
+- `SetHook` never moves a hook to another user. The action that mirrors the repository is pinned to a commit.
+
+### Fixed
+
+- Polls have their own queue (`ENGINE_POLL_CONCURRENCY`), so a slow provider no longer delays every run; the jobs of a dead worker are retried after minutes instead of one hour; changing a trigger or enabling a workflow again polls within 30 seconds.
+- A request the client abandons is no longer logged as an internal error.
+
 ### Added
 
 - Observability (#378, SYS-OBS): the `observability` profile now runs Grafana Alloy, Prometheus, Loki, Tempo, Grafana, `postgres-exporter`, `redis-exporter` and cAdvisor, with data sources and four dashboards provisioned from `deploy/observability/`: overview (the home page: health, runs of the period, where to look), platform, product and runs (filters by status, error code and provider). For developer machines only; production does not start it. The gateway no longer traces or measures `GET /health`, so the health probes do not count as traffic.
