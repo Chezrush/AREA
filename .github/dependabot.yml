@@ -1,0 +1,43 @@
+# Weekly update pull requests (docs/en/security/dependencies.md). Security updates do not wait for the
+# schedule. Titles follow Conventional Commits.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /server
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: build
+    labels: ['type:chore', 'area:server']
+    groups:
+      go:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: build
+    labels: ['type:chore', 'area:tooling']
+    # Same delay as minimumReleaseAge in pnpm-workspace.yaml, rounded up to days.
+    cooldown:
+      default-days: 2
+    groups:
+      npm:
+        update-types: [minor, patch]
+
+  # Workflow files are tooling: the label of the changelog check applies (code contract, section 5).
+  - package-ecosystem: github-actions
+    directories: [/, /.github/actions/*]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: ci
+    labels: ['type:chore', 'area:ci-cd', 'skip-changelog']
+    groups:
+      actions:
+        patterns: ['*']
