@@ -1,7 +1,8 @@
 # Releases a vX.Y.Z tag (HOWTOCONTRIBUTE.md, "Release a version"), in this order: the CHANGELOG.md
 # section of the tag must exist, then the images of the tagged commit get the version tag and the
 # Android APK is built, then the GitHub Release is created with the notes and the APK, then the images
-# are deployed to production. A failure stops what follows.
+# are deployed to production and the APK is served on production and staging. A failure stops what
+# follows.
 #
 # The Epitech mirror receives this file too: run only in the source repository.
 name: release
@@ -112,10 +113,38 @@ jobs:
       - name: Resolve the tagged commit
         id: commit
         run: echo "sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk
       - uses: ./.github/actions/deploy
         with:
           environment: production
           sha: ${{ steps.commit.outputs.sha }}
+          apk: area-${{ github.ref_name }}.apk
+          host: ${{ secrets.DEPLOY_HOST }}
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+
+  # Staging already runs main: only its APK changes with a release.
+  staging-apk:
+    name: Serve the APK on staging
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: staging
+      url: ${{ vars.PUBLIC_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk
+      - uses: ./.github/actions/deploy
+        with:
+          environment: staging
+          apk: area-${{ github.ref_name }}.apk
           host: ${{ secrets.DEPLOY_HOST }}
           ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
           known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
