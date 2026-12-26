@@ -9,19 +9,21 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Security
 
 - Compose networks are split (#655): the proxy, the web client and Redis can no longer open a connection to a gRPC service or to PostgreSQL. Callers are still not authenticated (ADR 0017), and OrbStack does not enforce the separation. The first deployment recreates every container; the former `area-<environment>_default` network stays, empty. The SYS-OBS demo now sends its events through the `area_services` network.
+
+## [0.2.0] - 2026-12-27
+
+### Security
+
 - **Breaking (API 0.3.0):** confirming an account now asks for the password of the registration (#654): `POST /v1/auth/confirm` takes `token` and `password`, and the web page has a password field. A link alone confirmed an account that a stranger had created with someone else's address. Registering an address that was never confirmed now replaces the pending account. Confirmations are rate limited (`GATEWAY_CONFIRM_*`).
 - `main` is protected (#108): changes go through a pull request with one approval from a code owner and two green checks, `CI gate` and `Changelog updated`. Only an administrator can create a `v*` tag. The rules are in `.github/rulesets/`.
-- The dependencies of `main` and its published images are scanned every day; a finding opens an issue (#398). Dependabot proposes updates every week, except for the spikes and benchmarks kept in `docs/`. See [vulnerable dependencies](docs/en/security/dependencies.md).
+- The dependencies of `main` and its published images are scanned every day; a finding opens an issue (#398). Dependabot proposes updates every week, except for the spikes and benchmarks kept in `docs/`. See [vulnerable dependencies](https://github.com/Chezrush/AREA/blob/v0.2.0/docs/en/security/dependencies.md).
 - Limits on what one user can consume (#650): a rendered parameter value stops at 256 KiB (`template.too_large`) and one value takes at most 50 references; a workflow has at most 100 nodes and 256 KiB; a user has at most 100 workflows (`WORKFLOW_MAX_PER_USER`, `409 workflow.limit_reached`). A repeated reference could exhaust the memory of the worker shared by all users.
 - Gateway: request bodies are limited to 16 KiB, except when saving a workflow (1 MiB, at most four large ones handled at once); a large invalid body reports its first error only. Parameter errors no longer quote the parser. A login attempt is not refunded when it could not be counted.
 - The long-running Go containers of production have a memory limit.
 - A provider that hangs while a token is refreshed can no longer take every database connection; provider failures are logged by status or kind, without URL.
 - `SetHook` never moves a hook to another user. The action that mirrors the repository is pinned to a commit.
-
-### Fixed
-
-- Polls have their own queue (`ENGINE_POLL_CONCURRENCY`), so a slow provider no longer delays every run; the jobs of a dead worker are retried after minutes instead of one hour; changing a trigger or enabling a workflow again polls within 30 seconds.
-- A request the client abandons is no longer logged as an internal error.
+- Dependencies: `domutils`, brought by the new email and mobile UI packages, is pinned to 4.1.0 in `pnpm-workspace.yaml` (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr).
+- Dependencies (#212): `plist` is pinned to 5.2.2 and `parse5` to 8.1.1 in `pnpm-workspace.yaml`, which removes the two high advisories (GHSA-rwwr-mcmf-whxp, GHSA-wp8c-jm64-5g84) that made the `pnpm audit` job fail. Both come through Expo's iOS build tools and the mobile test tooling (jest-expo), not through the shipped app.
 
 ### Added
 
@@ -35,7 +37,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - A `trace_id` on each run, carried through the queue jobs, and one `run finished` log line. Queue metrics `area_queue_jobs` and `area_queue_oldest_available_age_seconds` on `/metrics`.
 - Read-only aggregate views of accounts, connections and workflows for the `grafana` role; accounts record their last login. `GET /v1/stats` gives the longest run of the period.
 - Web client: an Activity page (`/activity`) with the runs of a period, the failure rate and the workflows that fail most, in English and French.
-- Documentation (#381): [SYS-OBS](docs/en/features/sys-obs.md), its [demo](docs/en/demo/sys-obs-demo.md) and an update of ADR 0013.
+- Documentation (#381): [SYS-OBS](https://github.com/Chezrush/AREA/blob/v0.2.0/docs/en/features/sys-obs.md), its [demo](https://github.com/Chezrush/AREA/blob/v0.2.0/docs/en/demo/sys-obs-demo.md) and an update of ADR 0013.
 - `pnpm --filter @area/ui-email preview`: react-email's preview of the 35 emails in the browser, in English or French.
 - Mobile application screens in the Storybook of `@area/ui-native`, on sample data: the iOS and Android boards as working screens in French and English, with the home screen widgets and live follow. The mobile app does not use them yet.
 - Web application screens in Storybook, on sample data: sign in, sign up and account recovery, store and reviews, AREA sharing and share images, teams and invitations. No real client uses them yet.
@@ -70,10 +72,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - Run metrics (#377): `area_runs_total` and `area_run_duration_seconds` are now read from the recorded runs and served by `engine-api` instead of being counted in the memory of each worker, so a restart no longer resets them. New setting `ENGINE_METRICS_CACHE_TTL` (10 s). Every `engine-api` replica serves the same totals: aggregate them with `max`, not `sum`.
 - Tests: the screen tests of `@area/ui-native` no longer run out of memory on a slow machine (fake timers for the whole package), and the web tests wait for the page title, and for the focus before closing the account panel (#648).
 
-### Sécurité
+### Fixed
 
-- Dependencies: `domutils`, brought by the new email and mobile UI packages, is pinned to 4.1.0 in `pnpm-workspace.yaml` (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr).
-- Dependencies (#212): `plist` is pinned to 5.2.2 and `parse5` to 8.1.1 in `pnpm-workspace.yaml`, which removes the two high advisories (GHSA-rwwr-mcmf-whxp, GHSA-wp8c-jm64-5g84) that made the `pnpm audit` job fail. Both come through Expo's iOS build tools and the mobile test tooling (jest-expo), not through the shipped app.
+- Polls have their own queue (`ENGINE_POLL_CONCURRENCY`), so a slow provider no longer delays every run; the jobs of a dead worker are retried after minutes instead of one hour; changing a trigger or enabling a workflow again polls within 30 seconds.
+- A request the client abandons is no longer logged as an internal error.
 
 ### Documentation
 
