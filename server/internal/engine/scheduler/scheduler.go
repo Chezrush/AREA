@@ -65,7 +65,7 @@ func (s *Scheduler) Tick(ctx context.Context) (n int, err error) {
 		args := jobs.PollArgs{HookID: uuid.UUID(id.Bytes).String()}
 		// One attempt: the next due time is the retry, and a retrying job
 		// would hold the unique key of its hook.
-		if err := s.q.EnqueueTx(ctx, tx, args, queue.InsertOpts{Unique: true, MaxAttempts: 1}); err != nil {
+		if err := s.q.EnqueueTx(ctx, tx, args, queue.InsertOpts{Unique: true, MaxAttempts: 1, Queue: jobs.PollQueue}); err != nil {
 			return 0, fmt.Errorf("scheduler: enqueue: %w", err)
 		}
 	}

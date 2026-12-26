@@ -132,11 +132,16 @@ func (q *Queries) GetHookForPoll(ctx context.Context, id pgtype.UUID) (GetHookFo
 }
 
 const getHookIDByWorkflow = `-- name: GetHookIDByWorkflow :one
-SELECT id FROM hooks WHERE workflow_id = $1
+SELECT id FROM hooks WHERE workflow_id = $1 AND user_id = $2
 `
 
-func (q *Queries) GetHookIDByWorkflow(ctx context.Context, workflowID pgtype.UUID) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, getHookIDByWorkflow, workflowID)
+type GetHookIDByWorkflowParams struct {
+	WorkflowID pgtype.UUID
+	UserID     pgtype.UUID
+}
+
+func (q *Queries) GetHookIDByWorkflow(ctx context.Context, arg GetHookIDByWorkflowParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getHookIDByWorkflow, arg.WorkflowID, arg.UserID)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -149,7 +154,6 @@ VALUES ($1, $2, $3, $4, $5, $6,
         $7, $8, $9, $10, $11, $12, $13)
 ON CONFLICT ON CONSTRAINT uq_hooks_workflow_id DO UPDATE SET
     revision            = excluded.revision,
-    user_id             = excluded.user_id,
     workflow_version_id = excluded.workflow_version_id,
     trigger_node_id     = excluded.trigger_node_id,
     provider_id         = excluded.provider_id,
@@ -170,8 +174,14 @@ ON CONFLICT ON CONSTRAINT uq_hooks_workflow_id DO UPDATE SET
              IS DISTINCT FROM
              (excluded.trigger_node_id, excluded.provider_id, excluded.trigger_id, excluded.connection_id, excluded.params)
         THEN h.cursor_version + 1 ELSE h.cursor_version END,
+    next_poll_at        = CASE
+        WHEN (excluded.enabled AND NOT h.enabled)
+          OR (h.trigger_node_id, h.provider_id, h.trigger_id, h.connection_id, h.params)
+             IS DISTINCT FROM
+             (excluded.trigger_node_id, excluded.provider_id, excluded.trigger_id, excluded.connection_id, excluded.params)
+        THEN LEAST(h.next_poll_at, $14::timestamptz) ELSE h.next_poll_at END,
     updated_at          = $13
-WHERE h.revision < excluded.revision
+WHERE h.revision < excluded.revision AND h.user_id = excluded.user_id
 RETURNING id
 `
 
@@ -189,11 +199,13 @@ type UpsertHookParams struct {
 	Enabled           bool
 	PollInterval      pgtype.Interval
 	Now               pgtype.Timestamptz
+	Soon              pgtype.Timestamptz
 }
 
-// Returns no row when the stored revision is not below the request's.
-// Enabling the hook again or changing its trigger clears the cursor; the
-// bumped cursor_version voids the result of a poll already in flight.
+// Returns no row for a stale revision or another user's hook.
+// Enabling the hook again or changing its trigger clears the cursor and polls
+// within 30 s, never sooner, so that toggling a workflow cannot force polls: events before the new baseline are missed. The bumped cursor_version
+// voids the result of a poll already in flight.
 func (q *Queries) UpsertHook(ctx context.Context, arg UpsertHookParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, upsertHook,
 		arg.ID,
@@ -209,6 +221,7 @@ func (q *Queries) UpsertHook(ctx context.Context, arg UpsertHookParams) (pgtype.
 		arg.Enabled,
 		arg.PollInterval,
 		arg.Now,
+		arg.Soon,
 	)
 	var id pgtype.UUID
 	err := row.Scan(&id)

@@ -11,6 +11,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countWorkflows = `-- name: CountWorkflows :one
+SELECT count(*) FROM workflows WHERE user_id = $1
+`
+
+func (q *Queries) CountWorkflows(ctx context.Context, userID pgtype.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countWorkflows, userID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createIdempotencyKey = `-- name: CreateIdempotencyKey :execrows
 INSERT INTO idempotency_keys (id, user_id, key, request_digest, workflow_id, version_id, created_at)
 VALUES ($1, $2, $3, $4, $5,
@@ -301,6 +312,16 @@ func (q *Queries) LockIdempotencyKey(ctx context.Context, ownerAndKey string) (b
 	var pg_try_advisory_xact_lock bool
 	err := row.Scan(&pg_try_advisory_xact_lock)
 	return pg_try_advisory_xact_lock, err
+}
+
+const lockWorkflowCreation = `-- name: LockWorkflowCreation :exec
+SELECT pg_advisory_xact_lock(hashtextextended('workflow-creation:' || $1::text, 0))
+`
+
+// Waits for the other creations of the user. Released at the end of the transaction.
+func (q *Queries) LockWorkflowCreation(ctx context.Context, owner string) error {
+	_, err := q.db.Exec(ctx, lockWorkflowCreation, owner)
+	return err
 }
 
 const setWorkflowEnabled = `-- name: SetWorkflowEnabled :one

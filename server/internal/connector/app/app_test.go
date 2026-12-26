@@ -58,8 +58,8 @@ type fakeProvider struct {
 	lifetime int
 	// omitRefresh leaves refresh_token out of the answers to a refresh.
 	omitRefresh bool
-	// onRefresh runs before the answer to a refresh.
-	onRefresh func()
+	// onRefresh runs before the answer to a refresh, without holding mu.
+	onRefresh func(*http.Request)
 	issued    int
 	refreshes []string
 	// webhook is the field of an authorization answer that holds the secret.
@@ -113,8 +113,10 @@ func (f *fakeProvider) token(w http.ResponseWriter, r *http.Request) {
 		}
 	case "refresh_token":
 		f.refreshes = append(f.refreshes, r.PostForm.Get("refresh_token"))
-		if f.onRefresh != nil {
-			f.onRefresh()
+		if hook := f.onRefresh; hook != nil {
+			f.mu.Unlock()
+			hook(r)
+			f.mu.Lock()
 		}
 	default:
 		refuse(http.StatusBadRequest, "unsupported_grant_type")
@@ -181,6 +183,8 @@ type fixture struct {
 	envelope    *crypto.Envelope
 	// account is the third-party account that the next authorization connects.
 	account string
+	// replica returns the use cases of another process on the same database.
+	replica func(data *store.Store, timeout time.Duration) *app.Connections
 	// secretReads counts the calls to Module.Secret.
 	secretReads atomic.Int32
 }
@@ -232,10 +236,14 @@ func newFixture(t *testing.T) *fixture {
 		"FAKE_CLIENT_ID": "id", "FAKE_CLIENT_SECRET": clientSecret,
 		"OTHER_CLIENT_ID": "id", "OTHER_CLIENT_SECRET": clientSecret,
 	}
-	f.connections = app.New(f.store, envelope, f.provider.Client(), f.clock, declared,
-		func(name string) string { return env[name] },
-		app.Settings{RedirectURL: redirectURL, StateTTL: 10 * time.Minute, RefreshMargin: time.Minute, ProviderTimeout: 10 * time.Second},
-		slog.New(slog.NewJSONHandler(&syncWriter{w: f.logs}, nil)))
+	logger := slog.New(slog.NewJSONHandler(&syncWriter{w: f.logs}, nil))
+	f.replica = func(data *store.Store, timeout time.Duration) *app.Connections {
+		return app.New(data, envelope, f.provider.Client(), f.clock, declared,
+			func(name string) string { return env[name] },
+			app.Settings{RedirectURL: redirectURL, StateTTL: 10 * time.Minute, RefreshMargin: time.Minute, ProviderTimeout: timeout},
+			logger)
+	}
+	f.connections = f.replica(f.store, 10*time.Second)
 	return f
 }
 
@@ -522,7 +530,7 @@ func TestACallerThatGivesUpDoesNotLoseTheRefresh(t *testing.T) {
 	f.clock.Advance(2 * time.Hour)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	f.provider.set(func() { f.provider.onRefresh = cancel })
+	f.provider.set(func() { f.provider.onRefresh = func(*http.Request) { cancel() } })
 
 	if token, err := f.connections.AccessToken(ctx, f.user, "fake"); err != nil || token != "access-2" {
 		t.Fatalf("AccessToken() = %q, %v", token, err)

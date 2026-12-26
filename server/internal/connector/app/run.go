@@ -98,12 +98,16 @@ func (r *Runner) failure(ctx context.Context, component Component, s session, er
 		log.WarnContext(ctx, "the provider refuses the access token")
 		return r.connections.reject(ctx, component.UserID, component.ProviderID, s.stored)
 	case isLimited:
+		log.WarnContext(ctx, "the provider limits the requests", slog.Duration("retry_after", limited.RetryAfter))
 		return apperr.Wrap(apperr.ProviderRateLimited, limited, "The service refuses more requests for now.")
 	case errors.As(err, &known):
-		// The cause is left out: it may hold what the provider answered.
+		if known.Cause != nil {
+			log = log.With(describe(known.Cause))
+		}
 		log.WarnContext(ctx, "the provider call failed", slog.String("code", string(known.Code)))
 		return err
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
+		log.WarnContext(ctx, "the provider call failed", describe(err))
 		return apperr.New(apperr.ProviderUnavailable, "The service did not answer in time.")
 	}
 	// The URL of a request may be a secret: only the cause is logged.

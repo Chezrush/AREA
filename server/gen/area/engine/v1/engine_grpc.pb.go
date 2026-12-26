@@ -49,7 +49,7 @@ type EngineServiceClient interface {
 	// new baseline and replays no past event.
 	//
 	// Errors: INVALID_ARGUMENT (missing identifier, revision below 1),
-	// UNAVAILABLE (database down).
+	// NOT_FOUND (the hook belongs to another user), UNAVAILABLE (database down).
 	SetHook(ctx context.Context, in *SetHookRequest, opts ...grpc.CallOption) (*SetHookResponse, error)
 	// RecordEvents stores events pushed for one hook (webhook path only; it
 	// never reads or moves the polling cursor). In one transaction, each new
@@ -161,7 +161,7 @@ type EngineServiceServer interface {
 	// new baseline and replays no past event.
 	//
 	// Errors: INVALID_ARGUMENT (missing identifier, revision below 1),
-	// UNAVAILABLE (database down).
+	// NOT_FOUND (the hook belongs to another user), UNAVAILABLE (database down).
 	SetHook(context.Context, *SetHookRequest) (*SetHookResponse, error)
 	// RecordEvents stores events pushed for one hook (webhook path only; it
 	// never reads or moves the polling cursor). In one transaction, each new

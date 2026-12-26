@@ -40,6 +40,11 @@ const (
 	maxPageBytes = 3 << 20
 	// workflowBytes is more than what a workflow weighs besides its graph.
 	workflowBytes = 1 << 10
+	// listBatch bounds the graphs that List holds beyond a full page.
+	listBatch = 25
+
+	// DefaultMaxPerUser is how many workflows a user may have, unless LimitPerUser changes it.
+	DefaultMaxPerUser = 100
 
 	// A new workflow runs without a second request; SetEnabled turns it off.
 	enabledAtCreation = true
@@ -53,6 +58,8 @@ var (
 	ErrKeyUsed = errors.New("idempotency key used")
 	// ErrKeyBusy means that another creation holds the idempotency key.
 	ErrKeyBusy = errors.New("idempotency key busy")
+	// ErrLimitReached means that the user already has the maximum number of workflows.
+	ErrLimitReached = errors.New("workflow limit reached")
 )
 
 // Workflow is a workflow at its current version.
@@ -109,8 +116,9 @@ func (e *InvalidGraph) Error() string { return string(apperr.RequestValidationFa
 // answers ErrNotFound for someone else's data.
 type Store interface {
 	// Create saves a workflow, its first version and its key, if any, in one
-	// transaction. It returns ErrKeyUsed or ErrKeyBusy and saves nothing.
-	Create(ctx context.Context, w Workflow, key *Key) error
+	// transaction. It returns ErrKeyUsed, ErrKeyBusy, or ErrLimitReached when the
+	// user already has maxPerUser workflows, and saves nothing.
+	Create(ctx context.Context, w Workflow, key *Key, maxPerUser int) error
 	Creation(ctx context.Context, userID uuid.UUID, key string) (Creation, error)
 	// Update saves the next version and raises the revision.
 	Update(ctx context.Context, userID, id uuid.UUID, name string, graph *workflowv1.Graph, versionID uuid.UUID, now time.Time) (Workflow, error)
@@ -146,12 +154,16 @@ type Service struct {
 	hooks       Hooks
 	clock       Clock
 	hookTimeout time.Duration
+	maxPerUser  int
 }
 
 // New returns the use cases; each SetHook waits at most hookTimeout.
 func New(store Store, validator Validator, hooks Hooks, c Clock, hookTimeout time.Duration) *Service {
-	return &Service{store: store, validator: validator, hooks: hooks, clock: c, hookTimeout: hookTimeout}
+	return &Service{store: store, validator: validator, hooks: hooks, clock: c, hookTimeout: hookTimeout, maxPerUser: DefaultMaxPerUser}
 }
+
+// LimitPerUser sets how many workflows a user may have. Call it before serving.
+func (s *Service) LimitPerUser(limit int) { s.maxPerUser = limit }
 
 // Create saves a new workflow as version 1. With a key, repeating the call
 // creates nothing and returns the first result.
@@ -180,7 +192,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, name string, gra
 		ID: uuid.NewV7(), UserID: userID, Name: name, Enabled: enabledAtCreation,
 		Version: 1, VersionID: uuid.NewV7(), Revision: 1, Graph: graph, CreatedAt: now, UpdatedAt: now,
 	}
-	switch err := s.store.Create(ctx, w, idempotency); {
+	switch err := s.store.Create(ctx, w, idempotency, s.maxPerUser); {
 	case errors.Is(err, ErrKeyBusy):
 		return Workflow{}, apperr.New(apperr.IdempotencyInProgress, "The first request with this key is still running.")
 	case errors.Is(err, ErrKeyUsed):
@@ -190,6 +202,8 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, name string, gra
 			err = apperr.New(apperr.IdempotencyInProgress, "The first request with this key is still running.")
 		}
 		return first, err
+	case errors.Is(err, ErrLimitReached):
+		return Workflow{}, apperr.New(apperr.WorkflowLimitReached, fmt.Sprintf("A user has at most %d workflows.", s.maxPerUser))
 	case err != nil:
 		return Workflow{}, storeError(err)
 	}
@@ -305,19 +319,28 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, limit int, cursor 
 	if err != nil {
 		return nil, "", apperr.Wrap(apperr.RequestInvalid, err, "The cursor is unreadable.")
 	}
-	// One more than asked tells whether another page follows.
-	all, err := s.store.List(ctx, userID, before, limit+1)
-	if err != nil {
-		return nil, "", storeError(err)
-	}
+	var page []Workflow
 	size := 0
-	for i, w := range all {
-		size += proto.Size(w.Graph) + workflowBytes
-		if i == limit || (i > 0 && size > maxPageBytes) {
-			return all[:i], formatCursor(all[i-1]), nil
+	for {
+		// One more than asked tells whether another page follows.
+		wanted := min(limit+1-len(page), listBatch)
+		batch, err := s.store.List(ctx, userID, before, wanted)
+		if err != nil {
+			return nil, "", storeError(err)
 		}
+		for _, w := range batch {
+			size += proto.Size(w.Graph) + workflowBytes
+			if len(page) == limit || (len(page) > 0 && size > maxPageBytes) {
+				return page, formatCursor(page[len(page)-1]), nil
+			}
+			page = append(page, w)
+		}
+		if len(batch) < wanted {
+			return page, "", nil
+		}
+		last := page[len(page)-1]
+		before = &Cursor{CreatedAt: last.CreatedAt, ID: last.ID}
 	}
-	return all, "", nil
 }
 
 // check refuses a name or a graph that cannot be saved.

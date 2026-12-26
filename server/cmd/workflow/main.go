@@ -72,6 +72,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	}
 	validator := validation.New(connectorv1.NewConnectorServiceClient(connector), cfg.ConnectorTimeout)
 	workflows := app.New(store.New(pool), validator, enginev1.NewEngineServiceClient(engine), clock.System{}, cfg.EngineTimeout)
+	workflows.LimitPerUser(cfg.MaxPerUser)
 	workflowv1.RegisterWorkflowServiceServer(rt.GRPC, grpcapi.New(workflows, validator, rt.Logger))
 	return service.Process{Close: func() {
 		_ = connector.Close()

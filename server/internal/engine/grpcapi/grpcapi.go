@@ -43,6 +43,10 @@ func (s *Server) SetHook(ctx context.Context, req *enginev1.SetHookRequest) (*en
 		return nil, apiError(apperr.RequestInvalid, err.Error())
 	}
 	id, applied, err := s.hooks.Set(ctx, d)
+	if errors.Is(err, hooks.ErrNotFound) {
+		s.logger.WarnContext(ctx, "set hook refused: another user's hook", slog.String("workflow_id", d.WorkflowID.String()))
+		return nil, apiError(apperr.HookNotFound, "unknown hook")
+	}
 	if err != nil {
 		s.logger.ErrorContext(ctx, "set hook failed", slog.String("workflow_id", d.WorkflowID.String()), slog.Any("error", err))
 		return nil, apiError(apperr.EngineUnavailable, "hook not stored, retry later")

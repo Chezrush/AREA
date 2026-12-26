@@ -109,7 +109,8 @@
     "save": {
       "default": "Save",
       "pending": "Saving…",
-      "noReaction": "A workflow needs at least one reaction. Add one."
+      "noReaction": "A workflow needs at least one reaction. Add one.",
+      "tooLarge": "This workflow is too large. Remove steps or shorten values."
     },
     "trigger": {
       "default": "Trigger",
@@ -226,12 +227,14 @@
       "unsupported_version": "This page does not support the version of the catalogue sent by the server. Reload it. If the problem stays, AREA must be updated."
     },
     "workflow": {
+      "limit_reached": "You have reached the maximum number of workflows. Delete one to create another.",
       "not_found": "This workflow does not exist, or not any more.",
       "unknown_component": "This service or this action does not exist any more. Choose another one.",
       "invalid_param": "This value is not valid for this field. Correct it.",
       "invalid_reference": "This data does not exist, or comes from a step that does not run before this one. Choose or write another one."
     },
     "template": {
+      "too_large": "The data put in this step is too large. Use less data in its values.",
       "missing_value": "A piece of data used by this step was empty.",
       "syntax": "A piece of data is not written correctly. Use this form: {{example}}."
     },

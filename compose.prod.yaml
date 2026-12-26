@@ -7,6 +7,8 @@
 
 name: area-${AREA_ENVIRONMENT:?set AREA_ENVIRONMENT to staging or production}
 
+# `mem_limit` keeps one service from taking the host down; GOMEMLIMIT makes Go collect before reaching it.
+#
 # `!reset` is written in every service: Compose 2.26, the version of the host, loses it when it comes
 # through a YAML anchor.
 services:
@@ -65,8 +67,10 @@ services:
     image: ghcr.io/chezrush/area-gateway:${AREA_SHA:?set AREA_SHA to the commit to deploy}
     build: !reset null
     develop: !reset null
+    mem_limit: 512m
     environment:
       GATEWAY_ENVIRONMENT: ${AREA_ENVIRONMENT}
+      GOMEMLIMIT: 400MiB
       GATEWAY_SERVICES_PAGE_URL: /services
       # The proxy of the host, then edge. 3 behind a CDN that the host proxy trusts.
       GATEWAY_TRUSTED_PROXY_HOPS: ${AREA_PROXY_HOPS:-2}
@@ -81,8 +85,10 @@ services:
     image: ghcr.io/chezrush/area-identity:${AREA_SHA}
     build: !reset null
     develop: !reset null
+    mem_limit: 512m
     environment:
       IDENTITY_ENVIRONMENT: ${AREA_ENVIRONMENT}
+      GOMEMLIMIT: 400MiB
       IDENTITY_SMTP_ADDR: smtp.resend.com:587
       IDENTITY_SMTP_USERNAME: resend
       IDENTITY_SMTP_PASSWORD: ${RESEND_API_KEY:?set RESEND_API_KEY in .env}
@@ -104,8 +110,10 @@ services:
     image: ghcr.io/chezrush/area-connector:${AREA_SHA}
     build: !reset null
     develop: !reset null
+    mem_limit: 512m
     environment:
       CONNECTOR_ENVIRONMENT: ${AREA_ENVIRONMENT}
+      GOMEMLIMIT: 400MiB
       CONNECTOR_OAUTH_REDIRECT_URL: https://${AREA_HOST}/api/v1/oauth/callback
     env_file: !override
       - path: ./env/connector.env
@@ -120,8 +128,10 @@ services:
     image: ghcr.io/chezrush/area-workflow:${AREA_SHA}
     build: !reset null
     develop: !reset null
+    mem_limit: 512m
     environment:
       WORKFLOW_ENVIRONMENT: ${AREA_ENVIRONMENT}
+      GOMEMLIMIT: 400MiB
     env_file: !override
       - path: ./env/workflow.env
         required: false
@@ -136,8 +146,10 @@ services:
     ports: !reset []
     build: !reset null
     develop: !reset null
+    mem_limit: 512m
     environment:
       ENGINE_ENVIRONMENT: ${AREA_ENVIRONMENT}
+      GOMEMLIMIT: 400MiB
     env_file: !override
       - path: ./env/engine.env
         required: false
@@ -146,8 +158,10 @@ services:
     image: ghcr.io/chezrush/area-engine:${AREA_SHA}
     build: !reset null
     develop: !reset null
+    mem_limit: 512m
     environment:
       ENGINE_ENVIRONMENT: ${AREA_ENVIRONMENT}
+      GOMEMLIMIT: 400MiB
     env_file: !override
       - path: ./env/engine.env
         required: false
@@ -156,8 +170,10 @@ services:
     image: ghcr.io/chezrush/area-engine:${AREA_SHA}
     build: !reset null
     develop: !reset null
+    mem_limit: 512m
     environment:
       ENGINE_ENVIRONMENT: ${AREA_ENVIRONMENT}
+      GOMEMLIMIT: 400MiB
     env_file: !override
       - path: ./env/engine.env
         required: false

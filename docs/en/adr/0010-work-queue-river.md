@@ -91,8 +91,8 @@ interface. There are two levels of retry: River replays a job after an internal 
 
 **Limits**
 
-- The test stops the worker **cleanly**. A killed worker leaves its jobs "running" until River rescues
-  them, after one hour by default, which the code does not change.
+- The test stops the worker **cleanly**. The jobs of a killed worker are rescued later: see the update of
+  2026-12-25.
 - Delivery is at least once. A crash after a provider accepted a reaction and before `connector` stored
   the result can repeat it: GitHub, Discord and Spotify declare `idempotency: none`.
 - A job that River discards after its last attempt leaves its run unfinished: nothing reconciles it.
@@ -113,3 +113,19 @@ gone, and the event, the run and its first job written in one transaction (`inge
 - Google (#205) declares `idempotency: native`; GitHub, Discord and Spotify still declare `none`.
 - The queue metrics (depth, job latency) are still not exported. #206 only adds run metrics
   (`area_runs_total`, `area_run_duration_seconds`), see [ADR 0013](0013-observabilite-otel-grafana-glitchtip.md).
+
+## Update of 2026-12-25: two queues and a shorter rescue
+
+- **Polls and steps no longer share their workers.** Polls go to the River queue `poll`
+  (`ENGINE_POLL_CONCURRENCY`), steps stay in the default queue (`ENGINE_WORKER_CONCURRENCY`). A slow
+  provider can fill the poll workers, not those of the steps. Polls queued in the default queue by an
+  earlier version are still worked. An earlier version does not read the `poll` queue: before going back
+  to one, let that queue empty, or its hooks stay silent.
+- **A killed worker loses minutes, not an hour.** The job timeout is computed from the timeouts of the
+  calls (`Config.queue` in `server/internal/engine/app/app.go`), 1 min 45 s by default, and River rescues a
+  job still "running" one minute later. A step then runs again; a poll, which has one attempt, is
+  discarded and the scheduler queues the next one.
+- **Tests**: `TestAFullQueueDoesNotBlockAnother`, `TestJobsOfAKilledWorkerAreRescued` (riverq, the kill is
+  simulated in the job table), `TestWorkerRunsPollsOfBothQueuesAndSteps` (app).
+- **Limits**: providers still share the poll workers, so a slow one delays the polls of the others, and
+  slow reactions still delay other steps. No limit applies per user.

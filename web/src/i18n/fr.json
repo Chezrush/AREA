@@ -115,7 +115,8 @@
     "save": {
       "default": "Enregistrer",
       "pending": "Enregistrement…",
-      "noReaction": "Un workflow a besoin d'au moins une réaction. Ajoutez-en une."
+      "noReaction": "Un workflow a besoin d'au moins une réaction. Ajoutez-en une.",
+      "tooLarge": "Ce workflow est trop grand. Retirez des étapes ou raccourcissez des valeurs."
     },
     "trigger": {
       "default": "Déclencheur",
@@ -237,12 +238,14 @@
       "unsupported_version": "Cette page ne prend pas en charge la version du catalogue envoyée par le serveur. Rechargez-la. Si le problème persiste, AREA doit être mis à jour."
     },
     "workflow": {
+      "limit_reached": "Vous avez atteint le nombre maximal de workflows. Supprimez-en un pour en créer un autre.",
       "not_found": "Ce workflow n'existe pas, ou n'existe plus.",
       "unknown_component": "Ce service ou cette action n'existe plus. Choisissez-en un autre.",
       "invalid_param": "Cette valeur n'est pas valide pour ce champ. Corrigez-la.",
       "invalid_reference": "Cette donnée n'existe pas, ou vient d'une étape qui ne s'exécute pas avant celle-ci. Choisissez ou écrivez-en une autre."
     },
     "template": {
+      "too_large": "Les données placées dans cette étape sont trop volumineuses. Utilisez moins de données dans ses valeurs.",
       "missing_value": "Une donnée utilisée par cette étape était vide.",
       "syntax": "Une donnée est mal écrite. Utilisez cette forme : {{example}}."
     },

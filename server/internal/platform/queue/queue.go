@@ -6,6 +6,7 @@ package queue
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -24,6 +25,8 @@ type InsertOpts struct {
 	ScheduledAt time.Time
 	// MaxAttempts overrides Config.DefaultMaxAttempts when not zero.
 	MaxAttempts int
+	// Queue is a name of Config.Queues; empty is the default queue.
+	Queue string
 }
 
 // Enqueuer adds jobs to the queue.
@@ -48,8 +51,15 @@ type Worker[T JobArgs] interface {
 
 // Config is shared by every implementation.
 type Config struct {
+	// Concurrency is the number of jobs of the default queue run at once.
 	Concurrency        int
 	DefaultMaxAttempts int
+	// Queues gives each other queue its own concurrency, so none can starve another.
+	Queues map[string]int
+	// JobTimeout cancels the context of a longer job; zero keeps the default of the implementation.
+	JobTimeout time.Duration
+	// RescueAfter frees the jobs of a dead worker; below JobTimeout, a live job would run twice.
+	RescueAfter time.Duration
 }
 
 // Validate refuses a configuration that cannot run.
@@ -59,6 +69,17 @@ func (c Config) Validate() error {
 	}
 	if c.DefaultMaxAttempts < 1 {
 		return errors.New("queue: default max attempts must be at least 1")
+	}
+	for name, concurrency := range c.Queues {
+		if name == "" || concurrency < 1 {
+			return fmt.Errorf("queue: queue %q needs a name and a concurrency of at least 1", name)
+		}
+	}
+	if c.JobTimeout < 0 || c.RescueAfter < 0 {
+		return errors.New("queue: job timeout and rescue delay must not be negative")
+	}
+	if c.RescueAfter > 0 && (c.JobTimeout == 0 || c.RescueAfter <= c.JobTimeout) {
+		return errors.New("queue: rescue delay must be above a job timeout that is set")
 	}
 	return nil
 }

@@ -173,6 +173,8 @@ func (c *checker) checkText(i int, pointer string, p property, text string) {
 		}
 	case c.nodes[i].GetKind() == workflowv1.NodeKind_NODE_KIND_TRIGGER:
 		c.report(apperr.WorkflowInvalidReference, i, pointer, "The trigger runs first: its parameters take no reference.")
+	case len(refs) > maxReferences:
+		c.report(apperr.ValidationTooLong, i, pointer, "A value holds at most 50 references.")
 	default:
 		for _, ref := range refs {
 			if !c.checkReference(i, pointer, ref) {

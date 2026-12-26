@@ -16,6 +16,9 @@ import (
 	"github.com/Chezrush/AREA/server/internal/engine/store/db"
 )
 
+// ErrNotFound means that the workflow's hook belongs to another user.
+var ErrNotFound = errors.New("hooks: not found")
+
 // Clock gives the current time.
 type Clock interface {
 	Now() time.Time
@@ -49,7 +52,7 @@ func New(database db.DBTX, c Clock, pollInterval time.Duration) *Store {
 
 // Set stores d unless the hook already has a revision at least as high, in
 // which case applied is false and nothing changes. Either way it returns the
-// id of the workflow's hook.
+// id of the workflow's hook. A hook never changes user: ErrNotFound.
 func (s *Store) Set(ctx context.Context, d Desired) (id uuid.UUID, applied bool, err error) {
 	params := d.Params
 	if params == nil {
@@ -61,6 +64,7 @@ func (s *Store) Set(ctx context.Context, d Desired) (id uuid.UUID, applied bool,
 	}
 
 	q := db.New(s.db)
+	now := s.clock.Now()
 	row, err := q.UpsertHook(ctx, db.UpsertHookParams{
 		ID:                pgUUID(uuid.NewV7()),
 		WorkflowID:        pgUUID(d.WorkflowID),
@@ -74,7 +78,8 @@ func (s *Store) Set(ctx context.Context, d Desired) (id uuid.UUID, applied bool,
 		Params:            rawParams,
 		Enabled:           d.Enabled,
 		PollInterval:      pgtype.Interval{Microseconds: s.pollInterval.Microseconds(), Valid: true},
-		Now:               pgtype.Timestamptz{Time: s.clock.Now(), Valid: true},
+		Now:               pgtype.Timestamptz{Time: now, Valid: true},
+		Soon:              pgtype.Timestamptz{Time: now.Add(changedHookDelay), Valid: true},
 	})
 	if err == nil {
 		return uuid.UUID(row.Bytes), true, nil
@@ -83,12 +88,18 @@ func (s *Store) Set(ctx context.Context, d Desired) (id uuid.UUID, applied bool,
 		return uuid.UUID{}, false, fmt.Errorf("hooks: upsert: %w", err)
 	}
 
-	row, err = q.GetHookIDByWorkflow(ctx, pgUUID(d.WorkflowID))
+	row, err = q.GetHookIDByWorkflow(ctx, db.GetHookIDByWorkflowParams{WorkflowID: pgUUID(d.WorkflowID), UserID: pgUUID(d.UserID)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.UUID{}, false, ErrNotFound
+	}
 	if err != nil {
 		return uuid.UUID{}, false, fmt.Errorf("hooks: load: %w", err)
 	}
 	return uuid.UUID(row.Bytes), false, nil
 }
+
+// changedHookDelay bounds how often toggling or editing a workflow can force a poll.
+const changedHookDelay = 30 * time.Second
 
 func pgUUID(u uuid.UUID) pgtype.UUID {
 	return pgtype.UUID{Bytes: u, Valid: true}

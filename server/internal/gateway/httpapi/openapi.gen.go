@@ -459,7 +459,7 @@ type FieldError struct {
 }
 
 // Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
-// workflow without merging; an empty branch has no edge. No maximum number of reactions.
+// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
 type Graph struct {
 	Edges []Edge `json:"edges"`
 	Nodes []Node `json:"nodes"`
@@ -744,7 +744,7 @@ type Workflow struct {
 	Enabled   bool      `json:"enabled"`
 
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
-	// workflow without merging; an empty branch has no edge. No maximum number of reactions.
+	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
 	Graph Graph              `json:"graph"`
 	Id    openapi_types.UUID `json:"id"`
 	Name  string             `json:"name"`
@@ -802,7 +802,7 @@ type ValidationFailed = Problem
 // WorkflowInput defines model for WorkflowInput.
 type WorkflowInput struct {
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
-	// workflow without merging; an empty branch has no edge. No maximum number of reactions.
+	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
 	Graph Graph  `json:"graph"`
 	Name  string `json:"name"`
 }
@@ -891,7 +891,7 @@ type ListWorkflowsParams struct {
 // CreateWorkflowJSONBody defines body for CreateWorkflow for application/json ContentType.
 type CreateWorkflowJSONBody struct {
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
-	// workflow without merging; an empty branch has no edge. No maximum number of reactions.
+	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
 	Graph Graph  `json:"graph"`
 	Name  string `json:"name"`
 }
@@ -913,7 +913,7 @@ type SetWorkflowEnabledJSONBody struct {
 // UpdateWorkflowJSONBody defines body for UpdateWorkflow for application/json ContentType.
 type UpdateWorkflowJSONBody struct {
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
-	// workflow without merging; an empty branch has no edge. No maximum number of reactions.
+	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
 	Graph Graph  `json:"graph"`
 	Name  string `json:"name"`
 }

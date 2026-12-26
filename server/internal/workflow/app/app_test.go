@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -40,7 +41,9 @@ func (vanishedKeyStore) Creation(context.Context, uuid.UUID, string) (app.Creati
 	return app.Creation{}, app.ErrNotFound
 }
 
-func (vanishedKeyStore) Create(context.Context, app.Workflow, *app.Key) error { return app.ErrKeyUsed }
+func (vanishedKeyStore) Create(context.Context, app.Workflow, *app.Key, int) error {
+	return app.ErrKeyUsed
+}
 
 type acceptsAll struct{}
 
@@ -66,5 +69,32 @@ func TestASavedChangeIsSentEvenWhenTheCallerHasGone(t *testing.T) {
 	}
 	if engine.err != nil {
 		t.Errorf("the hook was sent with a dead context: %v", engine.err)
+	}
+}
+
+// endlessStore always has more large workflows, and counts those it gave.
+type endlessStore struct {
+	app.Store
+	given int
+}
+
+func (s *endlessStore) List(_ context.Context, _ uuid.UUID, _ *app.Cursor, limit int) ([]app.Workflow, error) {
+	s.given += limit
+	list := make([]app.Workflow, limit)
+	for i := range list {
+		list[i] = app.Workflow{ID: uuid.NewV7(), Graph: &workflowv1.Graph{Nodes: []*workflowv1.Node{{Id: strings.Repeat("x", 250<<10)}}}}
+	}
+	return list, nil
+}
+
+func TestListReadsLittleMoreThanOnePage(t *testing.T) {
+	store := &endlessStore{}
+	service := app.New(store, nil, nil, clock.System{}, time.Second)
+	page, next, err := service.List(context.Background(), uuid.NewV7(), app.MaxLimit, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page) != 12 || next == "" || store.given != 25 {
+		t.Errorf("%d workflows, cursor %q, %d read; want 12, a cursor and 25", len(page), next, store.given)
 	}
 }

@@ -248,7 +248,12 @@ export interface paths {
          *     `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node`, `workflow.invalid_edge`,
          *     `workflow.unknown_component`, `workflow.invalid_param`, `workflow.invalid_reference`,
          *     `workflow.invalid_node_id` (duplicate, or `trigger` misused), `template.syntax`, and the
-         *     `validation.*` codes (`/name` with a null character, a missing condition...).
+         *     `validation.*` codes (`/name` with a null character, a missing condition...). Over 100 nodes,
+         *     256 KiB for the graph (in its internal encoding) or 50 references in one value, the code is
+         *     `validation.too_long`.
+         *
+         *     `409 workflow.limit_reached`: the user already has the maximum number of workflows, 100 by
+         *     default.
          *
          *     A new workflow is enabled. `503 server.unavailable` can leave it saved while the engine that
          *     watches its trigger was not told: repeat the request with the same `Idempotency-Key`.
@@ -356,7 +361,8 @@ export interface paths {
          *
          *     A failed run or step carries an `errorCode` that clients translate: `connection.not_found`,
          *     `connection.needs_reauth`, `provider.rejected`, `provider.rate_limited`,
-         *     `provider.unavailable`, `template.missing_value`, among others.
+         *     `provider.unavailable`, `template.missing_value`, `template.too_large` (a value over 256 KiB
+         *     once its references are replaced), among others.
          */
         get: operations["getRun"];
         put?: never;
@@ -519,7 +525,7 @@ export interface components {
         NodeId: string;
         /**
          * @description One trigger followed by a linear chain, with at most one condition. Its two branches end the
-         *     workflow without merging; an empty branch has no edge. No maximum number of reactions.
+         *     workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
          */
         Graph: {
             nodes: components["schemas"]["Node"][];
@@ -705,7 +711,10 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The request conflicts with an earlier one with the same `Idempotency-Key`. */
+        /**
+         * @description The request conflicts with an earlier one with the same `Idempotency-Key`, or a limit of the
+         *     account is reached.
+         */
         Conflict: {
             headers: {
                 "X-Request-ID": components["headers"]["RequestID"];

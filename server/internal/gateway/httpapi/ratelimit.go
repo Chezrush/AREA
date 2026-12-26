@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
@@ -118,6 +119,11 @@ func (l AuthLimits) allow(ctx context.Context, operation string, limit AttemptLi
 	}
 	wait, err := l.Limiter.Take(ctx, a.rules...)
 	if err != nil {
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return a, ctx.Err()
+		}
+		// Nothing was counted, so there is nothing to give back.
+		a.rules = nil
 		l.Logger.ErrorContext(ctx, "rate limit not enforced", slog.String("operation", operation), slog.Any("error", err))
 		return a, nil
 	}
@@ -140,7 +146,7 @@ const (
 // answer keeps its attempt, or leaving early would be a way around the limit.
 func (a attempt) done(ctx context.Context, err error, attrs ...slog.Attr) {
 	a.log(ctx, err, attrs...)
-	if a.operation != operationLogin || ctx.Err() != nil || (err != nil && apperr.From(err).Code == apperr.AuthInvalidCredentials) {
+	if len(a.rules) == 0 || a.operation != operationLogin || ctx.Err() != nil || (err != nil && apperr.From(err).Code == apperr.AuthInvalidCredentials) {
 		return
 	}
 	if err := a.limits.Limiter.Refund(ctx, a.rules...); err != nil {

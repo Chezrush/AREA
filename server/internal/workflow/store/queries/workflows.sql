@@ -4,6 +4,13 @@ INSERT INTO workflows (id, user_id, name, enabled, created_at, updated_at)
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(name), sqlc.arg(enabled), sqlc.arg(now), sqlc.arg(now))
 RETURNING *;
 
+-- name: LockWorkflowCreation :exec
+-- Waits for the other creations of the user. Released at the end of the transaction.
+SELECT pg_advisory_xact_lock(hashtextextended('workflow-creation:' || sqlc.arg(owner)::text, 0));
+
+-- name: CountWorkflows :one
+SELECT count(*) FROM workflows WHERE user_id = sqlc.arg(user_id);
+
 -- name: UpdateWorkflow :one
 -- Takes the next version number. The row stays locked until the transaction ends, so two saves
 -- never take the same one. Followed by CreateWorkflowVersion in the same transaction.

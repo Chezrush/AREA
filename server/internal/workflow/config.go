@@ -14,6 +14,8 @@ type Config struct {
 	// EngineAddr is where the hooks are sent.
 	EngineAddr    string        `env:"ENGINE_ADDR"    envDefault:"engine-api:50051"`
 	EngineTimeout time.Duration `env:"ENGINE_TIMEOUT" envDefault:"5s"`
+	// MaxPerUser is how many workflows one user may have.
+	MaxPerUser int `env:"MAX_PER_USER" envDefault:"100"`
 }
 
 // Validate refuses a configuration that no call to another service can work with.
@@ -30,6 +32,9 @@ func (c Config) Validate() error {
 	}
 	if c.EngineTimeout <= 0 {
 		errs = append(errs, errors.New("WORKFLOW_ENGINE_TIMEOUT must be positive"))
+	}
+	if c.MaxPerUser <= 0 {
+		errs = append(errs, errors.New("WORKFLOW_MAX_PER_USER must be positive"))
 	}
 	return errors.Join(errs...)
 }

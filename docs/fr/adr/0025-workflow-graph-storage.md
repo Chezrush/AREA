@@ -79,7 +79,7 @@ les nœuds par leur id dans le graphe. Modifier un workflow ajoute une version ;
 - L'[ADR 0020](0020-ownership-and-teams.md) (propriété) ajoute des colonnes de propriétaire à `workflows` et enregistre une nouvelle version lors d'un transfert ; il ne
   change pas la façon dont un graphe est stocké. L'[ADR 0026](0026-persistence-as-built.md) est écrit en même temps que celui-ci.
 
-**L'ADR 0003 reste valable pour** : un déclencheur en tête et au moins une réaction, sans maximum ; au plus une condition,
+**L'ADR 0003 reste valable pour** : un déclencheur en tête et au moins une réaction, sans maximum dans le modèle (le validateur refuse plus de 100 nœuds ou 256 Kio, pour protéger le moteur partagé) ; au plus une condition,
 dont les arêtes `true` et `false` terminent le workflow ; ni fusion ni cycle ; des vérifications à l'enregistrement qui renvoient `422`
 avec la règle et le nœud ; une branche vide autorisée (le run se termine `succeeded`, mais aucune étape `branch_empty` n'est
 enregistrée) ; des références `{{ trigger.<key> }}` et `{{ node_<id>.<key> }}` vérifiées à l'enregistrement contre les clés publiées

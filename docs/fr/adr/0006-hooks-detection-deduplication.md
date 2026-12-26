@@ -109,7 +109,9 @@ PostgreSQL. Il complète cet ADR sans changer la façon de détecter les événe
   en file un job de polling unique par hook, avec une seule tentative. `engine worker` appelle ensuite
   `connector`, hors de toute transaction et avec un délai limite (`ENGINE_CONNECTOR_TIMEOUT`).
 - **Premier polling** : il enregistre seulement où en est la source. Réactiver un workflow, ou changer son
-  déclencheur, réinitialise le curseur, donc ce qui s'est passé entre-temps n'est pas rejoué.
+  déclencheur, réinitialise le curseur, donc ce qui s'est passé entre-temps n'est pas rejoué. Le polling
+  suivant est alors dû sous 30 secondes, pas avant, pour qu'activer et désactiver un workflow ne puisse
+  pas forcer des pollings ; les événements comptent à partir de lui.
 - **Tests** : `TestSameEventTwentyTimesConcurrentlyCreatesOneRun` (ingest),
   `TestTwoSchedulersNeverClaimTheSameHook` (scheduler), `TestFirstPollOnlySetsTheBaseline` (poll).
 
@@ -124,6 +126,6 @@ PostgreSQL. Il complète cet ADR sans changer la façon de détecter les événe
 - **Aucun backoff sur une limite de débit** : une interrogation en échec attend l'intervalle suivant, quel que soit
   le délai demandé par le fournisseur.
 - **Restauration** : le rejeu après une restauration n'est pas testé.
-- **Arrêt brutal d'un worker pendant un polling** (lu dans le code, non testé) : le job reste « running » et
-  garde la clé d'unicité de son hook jusqu'à ce que River le récupère, au bout d'une heure par défaut, ce que
-  le code ne change pas. Ce hook n'est pas interrogé entre-temps.
+- **Arrêt brutal d'un worker pendant un polling** : le job reste « running » et garde la clé d'unicité de son
+  hook jusqu'à ce que River le récupère, environ trois minutes plus tard par défaut
+  ([ADR 0010](0010-work-queue-river.md)). Ce hook n'est pas interrogé entre-temps.

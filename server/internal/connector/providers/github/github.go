@@ -7,7 +7,6 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -52,7 +51,7 @@ func Account(ctx context.Context, client *http.Client, accessToken string) (cata
 		Login string `json:"login"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&user); err != nil || user.ID == 0 {
-		return catalog.Account{}, errors.New("github: the account answer is unreadable")
+		return catalog.Account{}, fmt.Errorf("github: read the account: %w", catalog.ErrUnreadable)
 	}
 	return catalog.Account{ID: strconv.FormatInt(user.ID, 10), Label: user.Login}, nil
 }
@@ -94,7 +93,7 @@ func send(ctx context.Context, call catalog.Call, method, path string, body io.R
 		return resp, nil
 	}
 	defer resp.Body.Close()
-	cause := fmt.Errorf("github: status %d", resp.StatusCode)
+	cause := fmt.Errorf("github: %w", catalog.StatusError(resp.StatusCode))
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
 		return nil, catalog.ErrTokenRejected

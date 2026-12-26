@@ -14,7 +14,8 @@
 //
 // A reference whose value is missing at run time makes Render fail with
 // CodeMissingValue: the step fails, deterministically, instead of sending an
-// empty or partial value to a third party.
+// empty or partial value to a third party. In the same way, a result over
+// MaxBytes makes it fail with CodeTooLarge.
 package template
 
 import (
@@ -31,7 +32,13 @@ const (
 	CodeSyntax = "template.syntax"
 	// CodeMissingValue means a reference that has no value at run time.
 	CodeMissingValue = "template.missing_value"
+	// CodeTooLarge means a rendered text over MaxBytes.
+	CodeTooLarge = "template.too_large"
 )
+
+// MaxBytes bounds one rendered text: it holds the longest parameter of the
+// catalogue, 65,536 characters of up to 4 bytes.
+const MaxBytes = 256 << 10
 
 // TriggerNode is the Ref.Node value of a `{{ trigger.<key> }}` reference.
 const TriggerNode = "trigger"
@@ -149,20 +156,23 @@ type Scope interface {
 }
 
 // Render replaces every reference with its value. It fails with
-// CodeMissingValue on the first reference that has no value.
+// CodeMissingValue on the first reference that has no value, and with
+// CodeTooLarge before the result exceeds MaxBytes.
 func (t Template) Render(scope Scope) (string, error) {
 	var result strings.Builder
 	for _, s := range t.segments {
-		if !s.isRef {
-			result.WriteString(s.text)
-			continue
+		value := s.text
+		if s.isRef {
+			if scope == nil {
+				return "", &Error{Code: CodeMissingValue, Ref: s.ref, Offset: s.offset}
+			}
+			var ok bool
+			if value, ok = scope.Lookup(s.ref); !ok {
+				return "", &Error{Code: CodeMissingValue, Ref: s.ref, Offset: s.offset}
+			}
 		}
-		if scope == nil {
-			return "", &Error{Code: CodeMissingValue, Ref: s.ref, Offset: s.offset}
-		}
-		value, ok := scope.Lookup(s.ref)
-		if !ok {
-			return "", &Error{Code: CodeMissingValue, Ref: s.ref, Offset: s.offset}
+		if result.Len()+len(value) > MaxBytes {
+			return "", &Error{Code: CodeTooLarge, Ref: s.ref, Offset: s.offset}
 		}
 		result.WriteString(value)
 	}

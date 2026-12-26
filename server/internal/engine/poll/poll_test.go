@@ -214,6 +214,28 @@ func TestCursorMovedMeanwhileMakesItPollAgain(t *testing.T) {
 	}
 }
 
+func TestFailureOfTheOldTriggerPollsTheNewOne(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	id := e.addHook(ctx, t, []byte("c1"))
+	e.connector.PollFunc = func(req remote.PollRequest) (remote.PollResult, error) {
+		if req.TriggerID == "new_issue" {
+			if _, err := e.pool.Exec(ctx, `UPDATE hooks SET trigger_id = 'new_pr', cursor = NULL, cursor_version = cursor_version + 1 WHERE id = $1`, id.String()); err != nil {
+				t.Fatal(err)
+			}
+			return remote.PollResult{}, remotetest.Error(apperr.ProviderUnavailable)
+		}
+		return remote.PollResult{NextCursor: []byte("baseline")}, nil
+	}
+
+	if err := e.work(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if s := e.state(ctx, t, id); s.cursor != "baseline" || s.runs != 0 {
+		t.Fatalf("state = %+v, want the baseline of the new trigger", s)
+	}
+}
+
 func TestEndlessConflictsGiveUp(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)

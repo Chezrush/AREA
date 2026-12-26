@@ -24,7 +24,7 @@ service EngineService {
   // new baseline and replays no past event.
   //
   // Errors: INVALID_ARGUMENT (missing identifier, revision below 1),
-  // UNAVAILABLE (database down).
+  // NOT_FOUND (the hook belongs to another user), UNAVAILABLE (database down).
   rpc SetHook(SetHookRequest) returns (SetHookResponse);
 
   // RecordEvents stores events pushed for one hook (webhook path only; it

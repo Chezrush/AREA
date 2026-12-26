@@ -55,7 +55,7 @@ func Account(ctx context.Context, client *http.Client, accessToken string) (cata
 	}
 	defer resp.Body.Close()
 	if err := json.NewDecoder(resp.Body).Decode(&user); err != nil || user.ID == "" {
-		return catalog.Account{}, errors.New("spotify: the account answer is unreadable")
+		return catalog.Account{}, fmt.Errorf("spotify: read the account: %w", catalog.ErrUnreadable)
 	}
 	// Spotify asks to link accounts by account_id.
 	return catalog.Account{ID: cmp.Or(user.AccountID, user.ID), Label: cmp.Or(user.DisplayName, user.ID)}, nil
@@ -81,7 +81,7 @@ func send(ctx context.Context, call catalog.Call, method, path string, body io.R
 		return resp, nil
 	}
 	defer resp.Body.Close()
-	cause := fmt.Errorf("spotify: status %d", resp.StatusCode)
+	cause := fmt.Errorf("spotify: %w", catalog.StatusError(resp.StatusCode))
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
 		return nil, catalog.ErrTokenRejected

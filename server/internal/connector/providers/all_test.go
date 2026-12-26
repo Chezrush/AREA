@@ -1,11 +1,42 @@
 package providers_test
 
 import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/connector/providers"
+	"github.com/Chezrush/AREA/server/internal/connector/providers/discord"
 )
+
+type unavailable struct{}
+
+func (unavailable) RoundTrip(*http.Request) (*http.Response, error) {
+	answer := httptest.NewRecorder()
+	answer.WriteHeader(http.StatusBadGateway)
+	return answer.Result(), nil
+}
+
+// The status is what the logs say of a refused call.
+func TestEveryProviderKeepsTheStatusOfARefusal(t *testing.T) {
+	client := &http.Client{Transport: unavailable{}}
+	check := func(what string, err error) {
+		t.Helper()
+		var status catalog.StatusError
+		if !errors.As(err, &status) || status != http.StatusBadGateway {
+			t.Errorf("%s: error %v holds no status", what, err)
+		}
+	}
+	for _, module := range providers.All() {
+		_, err := module.Account(context.Background(), client, "token")
+		check("account", err)
+	}
+	_, err := discord.SendMessage(context.Background(), catalog.Call{Client: client, Secret: "https://discord.com/api/webhooks/1/a"}, "") //nolint:gosec // G101: a made-up webhook
+	check("discord webhook", err)
+}
 
 // connector refuses to start on an invalid manifest: this finds it first.
 func TestEveryRegisteredManifestIsValid(t *testing.T) {

@@ -97,6 +97,7 @@ func (f *fakeEngine) last(t *testing.T) *enginev1.SetHookRequest {
 
 type env struct {
 	server  *grpcapi.Server
+	service *app.Service
 	engine  *fakeEngine
 	catalog *fakeCatalog
 	pool    *pgxpool.Pool
@@ -121,7 +122,8 @@ func newEnv(t *testing.T) *env {
 		clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 123456789, time.UTC)),
 	}
 	validator := validation.New(e.catalog, time.Second)
-	e.server = grpcapi.New(app.New(e.store, validator, e.engine, e.clock, time.Second), validator, logger)
+	e.service = app.New(e.store, validator, e.engine, e.clock, time.Second)
+	e.server = grpcapi.New(e.service, validator, logger)
 	return e
 }
 
@@ -587,14 +589,59 @@ func TestListIsPaginatedNewestFirst(t *testing.T) {
 		}
 	}
 
+	// A page longer than one read of the store.
+	for range 27 {
+		ids = append([]string{e.create(t, user, "d", "").GetId()}, ids...)
+		e.clock.Advance(time.Microsecond)
+	}
+	if got, sizes := pages(28); !cmp.Equal(sizes, []int{28, 2}) || !cmp.Equal(got, ids) {
+		t.Errorf("long list: pages %v, order %v", sizes, got)
+	}
+
 	// Large graphs fill a page before the limit, to fit in one gRPC message.
 	for _, id := range ids {
-		_, err := e.server.Update(as(user), &workflowv1.UpdateRequest{WorkflowId: id, Name: "big", Graph: graph(t, strings.Repeat("x", 1<<20+1<<18))})
+		_, err := e.server.Update(as(user), &workflowv1.UpdateRequest{WorkflowId: id, Name: "big", Graph: graph(t, strings.Repeat("x", 200<<10))})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got, sizes := pages(20); !cmp.Equal(sizes, []int{2, 1}) || !cmp.Equal(got, ids) {
+	if got, sizes := pages(20); !cmp.Equal(sizes, []int{15, 15}) || !cmp.Equal(got, ids) {
 		t.Errorf("large graphs: pages %v, order %v", sizes, got)
+	}
+}
+
+func TestAUserHasAMaximumNumberOfWorkflows(t *testing.T) {
+	e, user := newEnv(t), uuid.NewV7()
+	e.service.LimitPerUser(3)
+	first := e.create(t, user, "a", "key-1")
+
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			_, err := e.server.Create(as(user), &workflowv1.CreateRequest{Name: "b", Graph: graph(t, "b")})
+			if err != nil {
+				wantStatus(t, err, codes.FailedPrecondition, "workflow.limit_reached")
+			}
+		})
+	}
+	wg.Wait()
+	if n := e.count(t, "workflows"); n != 3 {
+		t.Fatalf("%d workflows after parallel creations, want 3", n)
+	}
+
+	refused := &workflowv1.CreateRequest{Name: "c", Graph: graph(t, "c"), IdempotencyKey: "key-2"}
+	_, err := e.server.Create(as(user), refused)
+	wantStatus(t, err, codes.FailedPrecondition, "workflow.limit_reached")
+	// A replay creates nothing, so it is not refused; another user has their own limit.
+	if again := e.create(t, user, "a", "key-1"); again.GetId() != first.GetId() {
+		t.Errorf("replay = %v", again)
+	}
+	e.create(t, uuid.NewV7(), "a", "")
+
+	if err := e.delete(user, first.GetId()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.server.Create(as(user), refused); err != nil {
+		t.Errorf("after a deletion, the same key: %v", err)
 	}
 }

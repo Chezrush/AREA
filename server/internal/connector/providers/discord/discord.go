@@ -55,7 +55,7 @@ func Account(ctx context.Context, client *http.Client, accessToken string) (cata
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return catalog.Account{}, fmt.Errorf("discord: read the account: status %d", resp.StatusCode)
+		return catalog.Account{}, fmt.Errorf("discord: read the account: %w", catalog.StatusError(resp.StatusCode))
 	}
 	var user struct {
 		ID         string `json:"id"`
@@ -63,7 +63,7 @@ func Account(ctx context.Context, client *http.Client, accessToken string) (cata
 		GlobalName string `json:"global_name"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&user); err != nil || user.ID == "" {
-		return catalog.Account{}, errors.New("discord: the account answer is unreadable")
+		return catalog.Account{}, fmt.Errorf("discord: read the account: %w", catalog.ErrUnreadable)
 	}
 	return catalog.Account{ID: user.ID, Label: cmp.Or(user.GlobalName, user.Username)}, nil
 }
@@ -159,7 +159,7 @@ func compose(message string, mentionHere bool) (string, []string) {
 
 // refusal maps a status of the webhook to the errors of the connector contract.
 func refusal(resp *http.Response) error {
-	cause := fmt.Errorf("discord: status %d", resp.StatusCode)
+	cause := fmt.Errorf("discord: %w", catalog.StatusError(resp.StatusCode))
 	switch {
 	case resp.StatusCode >= 200 && resp.StatusCode < 300:
 		return nil

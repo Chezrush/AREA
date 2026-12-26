@@ -77,7 +77,7 @@ to nodes by their id in the graph. Changing a workflow adds a version; a run kee
 - [ADR 0020](0020-ownership-and-teams.md) (ownership) adds owner columns to `workflows` and saves a new version on transfer; it does not
   change how a graph is stored. [ADR 0026](0026-persistence-as-built.md) is written alongside this one.
 
-**ADR 0003 stands for**: one trigger first and at least one reaction, with no maximum; at most one condition,
+**ADR 0003 stands for**: one trigger first and at least one reaction, with no maximum in the model (the validator refuses more than 100 nodes or 256 KiB, as a protection of the shared engine); at most one condition,
 whose `true` and `false` edges end the workflow; no merge and no cycle; checks on save that return `422`
 with the rule and the node; an empty branch allowed (the run ends `succeeded`, but no `branch_empty` step is
 recorded); references `{{ trigger.<key> }}` and `{{ node_<id>.<key> }}` checked on save against keys a

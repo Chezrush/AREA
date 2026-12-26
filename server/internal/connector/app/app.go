@@ -96,6 +96,7 @@ type Store interface {
 	Tokens(ctx context.Context, userID uuid.UUID, providerID string) (Stored, error)
 	// Refresh holds the connection while update runs, so that no other call
 	// refreshes it, and stores what update returns. An error changes nothing.
+	// ctx bounds the wait for the connection, not update.
 	Refresh(ctx context.Context, userID uuid.UUID, providerID string, now time.Time, update func(Stored) (Update, error)) error
 	// Connections returns up to limit connections of the user that come after
 	// the connection after, oldest first.
@@ -115,6 +116,10 @@ type Settings struct {
 	ProviderTimeout time.Duration
 }
 
+// RefreshesPerProvider is how many refreshes of one provider run at once. Each
+// holds a database connection during its call to the provider.
+const RefreshesPerProvider = 2
+
 type clock interface{ Now() time.Time }
 
 type provider struct {
@@ -124,6 +129,8 @@ type provider struct {
 	account    func(context.Context, *http.Client, string) (catalog.Account, error)
 	secret     func(func(string) any) (string, error)
 	configured bool
+	// slots bounds the refreshes of the provider.
+	slots chan struct{}
 }
 
 // Connections is the use cases of the delegated access to the providers.
@@ -165,6 +172,7 @@ func New(store Store, envelope *crypto.Envelope, client *http.Client, clk clock,
 			account:    d.Account,
 			secret:     d.Secret,
 			configured: clientID != "" && clientSecret != "",
+			slots:      make(chan struct{}, RefreshesPerProvider),
 		}
 		if !p.configured {
 			logger.Warn("provider without client registration: it cannot be connected",
@@ -181,14 +189,4 @@ func New(store Store, envelope *crypto.Envelope, client *http.Client, clk clock,
 // withClient makes oauth2 use the client of the service.
 func (c *Connections) withClient(ctx context.Context) context.Context {
 	return context.WithValue(ctx, oauth2.HTTPClient, c.client)
-}
-
-// describe says why a token request failed, without the body of the answer,
-// which may repeat what was sent.
-func describe(err error) slog.Attr {
-	var refused *oauth2.RetrieveError
-	if errors.As(err, &refused) && refused.Response != nil {
-		return slog.Group("answer", slog.Int("status", refused.Response.StatusCode), slog.String("code", refused.ErrorCode))
-	}
-	return slog.Any("error", err)
 }
