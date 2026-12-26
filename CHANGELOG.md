@@ -24,6 +24,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- ADR 0027 (proposed, #498): the identity library `authkit/` as a separate Go module, platform roles apart from team roles, mandatory TOTP for staff and assisted access without a second validation. Nothing is built yet.
 - Automatic deployment (#105): every merge into `main` is deployed to staging, and a `vX.Y.Z` tag to production, by GitHub Actions over SSH with the images already built. Deployments of one environment never overlap.
 - A release that does not start or does not answer is replaced by the one that ran before it, and the deployment fails (#388). The check asks for the web page, the catalogue and `/api/health`.
 - `redeploy` workflow (#389): deploys any earlier release again, to staging or production, from the Actions tab. `README.md` shows the CI status of `main`.
