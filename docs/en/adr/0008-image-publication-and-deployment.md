@@ -45,7 +45,11 @@ Staging and production both run on it.
   Docker socket (Trivy was the target of a supply chain attack in March 2026, CVE-2026-33634).
 - Deployment is **a script over SSH** ([`deploy.sh`](../../../deploy/ssh/deploy.sh)) that starts the
   images of one commit SHA, with the Compose files of that commit: staging on `main`, production on a
-  `vX.Y.Z` tag (#101, #105).
+  `vX.Y.Z` tag (#101, #105). A release that does not answer is replaced by the previous one (#388), and
+  any earlier release can be deployed again from the Actions tab (#389).
+- A `vX.Y.Z` tag deploys to production **without a manual approval**: only an administrator can create
+  such a tag, which is the approval. An approval on the `production` environment would add a second one,
+  also for a rollback, when time matters.
 - [`compose.prod.yaml`](../../../compose.prod.yaml) is applied **on top of** `compose.yaml`, so that a
   new service or variable is described once. The host already has a Traefik that terminates TLS: the
   product publishes no port, and only its own proxy joins the shared network. That proxy reaches the

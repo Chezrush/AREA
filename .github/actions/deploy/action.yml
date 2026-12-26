@@ -1,0 +1,47 @@
+# Runs deploy/ssh/deploy.sh from a workflow. The job that calls it names the GitHub environment
+# (staging or production) that holds the secrets, and has checked out the commit to deploy.
+name: Deploy over SSH
+description: Deploys the published images of one commit to staging or production.
+
+inputs:
+  environment:
+    description: staging or production
+    required: true
+  sha:
+    description: Full SHA of the commit to deploy
+    required: true
+  host:
+    description: Address of the host (secret DEPLOY_HOST)
+    required: true
+  ssh-key:
+    description: Private key of the deploy account (secret DEPLOY_SSH_KEY)
+    required: true
+  known-hosts:
+    description: known_hosts line of the host (secret DEPLOY_KNOWN_HOSTS)
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Deploy
+      shell: bash
+      env:
+        ENVIRONMENT: ${{ inputs.environment }}
+        SHA: ${{ inputs.sha }}
+        DEPLOY_HOST: ${{ inputs.host }}
+        SSH_KEY: ${{ inputs.ssh-key }}
+        KNOWN_HOSTS: ${{ inputs.known-hosts }}
+      run: |
+        for name in DEPLOY_HOST SSH_KEY KNOWN_HOSTS; do
+          if [[ -z ${!name} ]]; then
+            echo "::error::$name is empty: set the secrets of the $ENVIRONMENT environment (docs/en/deployment.md)."
+            exit 1
+          fi
+        done
+        work=$(mktemp -d)
+        trap 'rm -rf "$work"' EXIT
+        (umask 077 && printf '%s\n' "$SSH_KEY" >"$work/key")
+        printf '%s\n' "$KNOWN_HOSTS" >"$work/known_hosts"
+        DEPLOY_SSH_KEY_FILE=$work/key DEPLOY_KNOWN_HOSTS_FILE=$work/known_hosts \
+          bash deploy/ssh/deploy.sh "$ENVIRONMENT" "$SHA"
+        echo "\`$ENVIRONMENT\` runs \`$SHA\`." >>"$GITHUB_STEP_SUMMARY"

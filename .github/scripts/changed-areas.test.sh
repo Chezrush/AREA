@@ -45,6 +45,7 @@ check "shared package" false false '["web","mobile"]' true packages/api-client/R
 check "client generator" false false '["web","mobile"]' true tools/openapi-gen/package.json
 check "workflow" true true '["web","mobile"]' true .github/workflows/ci.yml
 check "detection script" true true '["web","mobile"]' true .github/scripts/changed-areas.sh
+check "deployment action" true true '["web","mobile"]' true .github/actions/deploy/action.yml
 check "issue template" false false '[]' false .github/ISSUE_TEMPLATE/bug.yml
 check "several areas" true true '["mobile"]' false mobile/app.json server/go.mod
 check "ignore rules" true true '["web","mobile"]' true .gitignore
