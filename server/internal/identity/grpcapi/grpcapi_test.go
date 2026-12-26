@@ -34,7 +34,7 @@ func (a *accounts) Register(_ context.Context, r app.Registration) (app.User, er
 	return a.user, a.err
 }
 
-func (a *accounts) ConfirmEmail(context.Context, string) error { return a.err }
+func (a *accounts) ConfirmEmail(context.Context, string, string) error { return a.err }
 
 func (a *accounts) Login(_ context.Context, email, password string) (app.Session, error) {
 	a.given = []string{email, password}

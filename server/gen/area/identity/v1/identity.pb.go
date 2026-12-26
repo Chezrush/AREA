@@ -225,8 +225,10 @@ func (x *RegisterResponse) GetUser() *User {
 
 // ConfirmEmailRequest carries the token of the confirmation link.
 type ConfirmEmailRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Token         string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Token string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	// The password given at registration.
+	Password      string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -264,6 +266,13 @@ func (*ConfirmEmailRequest) Descriptor() ([]byte, []int) {
 func (x *ConfirmEmailRequest) GetToken() string {
 	if x != nil {
 		return x.Token
+	}
+	return ""
+}
+
+func (x *ConfirmEmailRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
 	}
 	return ""
 }
@@ -627,9 +636,10 @@ const file_area_identity_v1_identity_proto_rawDesc = "" +
 	"\x06locale\x18\x04 \x01(\tR\x06locale\x12\x1b\n" +
 	"\tclient_ip\x18\x05 \x01(\tR\bclientIp\">\n" +
 	"\x10RegisterResponse\x12*\n" +
-	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\"+\n" +
+	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\"G\n" +
 	"\x13ConfirmEmailRequest\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\x16\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1a\n" +
+	"\bpassword\x18\x02 \x01(\tR\bpassword\"\x16\n" +
 	"\x14ConfirmEmailResponse\"]\n" +
 	"\fLoginRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +

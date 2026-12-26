@@ -89,9 +89,10 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
 8. `POST /api/v1/auth/register` makes `identity` check the values, store the account with an argon2id
    password hash and a confirmation token, then send the link by SMTP (Mailpit in development). If the
    email cannot be sent, the account is removed and the request answers `503`.
-9. `POST /api/v1/auth/confirm` uses up the token and confirms the account. A token works once and
-   expires after `IDENTITY_CONFIRMATION_TTL` (24 h). An unconfirmed account whose link has expired no
-   longer keeps its address.
+9. `POST /api/v1/auth/confirm` takes the token and the password of the registration, so that a link
+   alone cannot confirm an account somebody else created for the address. A wrong password leaves the
+   link usable. A token works once and expires after `IDENTITY_CONFIRMATION_TTL` (24 h). Registering
+   an address whose account was never confirmed replaces that account.
 10. `engine api` serves `SetHook`: `workflow` sends the whole desired state of a workflow's hook with a
     revision, and an older or equal revision changes nothing. Enabling the hook again or changing its
     trigger clears the polling cursor and makes the next poll due within 30 seconds, not sooner, so that toggling a workflow cannot force polls. A hook never changes user.
@@ -254,7 +255,7 @@ tables of all four schemas are **built**.
 - Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
 - Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions. No
   endpoint deletes an account yet (**Planned**). Only an unconfirmed account is removed: when its
-  confirmation email cannot be sent, or when its address is registered again after its link expired.
+  confirmation email cannot be sent, or when its address is registered again.
 - Email confirmation tokens and session tokens are stored as SHA-256 hashes only (**Built**): the
   columns hold 32 bytes. A session lasts `IDENTITY_SESSION_TTL` (7 days by default); using it does
   not extend it.
@@ -319,12 +320,15 @@ tables of all four schemas are **built**.
 - Login and registration attempts are limited by the gateway, with counters in Redis that every
   replica shares and that expire with their window: by default 5 failed logins per email and IP
   address and 20 per IP address in 15 minutes, 50 per email from all addresses in an hour, 3
-  registrations per email and per IP address in an hour. Redis is capped at 128 MB and evicts the
+  registrations per email and per IP address in an hour, 10 confirmations per link and 20 per IP
+  address in 15 minutes. Redis is capped at 128 MB and evicts the
   least recently used counters first. Past a limit the answer is `429` with `Retry-After`, the same whether the account exists or
   not. Each attempt is logged with its IP address and outcome, without the password or the email
   address. The client address comes from `X-Forwarded-For`, counted from the right over the proxies
   of the deployment (`GATEWAY_TRUSTED_PROXY_HOPS`). (**Built**)
   Known limits:
+  - until an address is confirmed, anybody can register it again, which cancels the pending
+    registration and its link, and use up its registrations of the hour;
   - without Redis attempts pass and an error is logged;
   - someone using several addresses can fill the limit of an email and delay the login of its owner
     until the window ends;

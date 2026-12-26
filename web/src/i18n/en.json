@@ -182,7 +182,10 @@
   },
   "confirmEmail": {
     "title": { "default": "Confirm your account", "done": "Account confirmed" },
-    "message": { "default": "One last step before you can log in.", "done": "You can now log in." },
+    "message": {
+      "default": "Enter the password you chose when you registered.",
+      "done": "You can now log in."
+    },
     "submit": { "default": "Confirm my account", "pending": "Confirming…" }
   },
   "select": { "required": { "default": "Required" }, "empty": { "default": "No value" } },
@@ -195,7 +198,8 @@
       "default": "Password",
       "hint": "At least 12 characters",
       "too_short": "Use at least 12 characters.",
-      "too_long": "Use 128 characters at most."
+      "too_long": "Use 128 characters at most.",
+      "invalid_credentials": "This is not the password chosen at registration. If you do not know it, register again with this address."
     }
   },
   "errors": {

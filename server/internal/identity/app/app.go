@@ -31,11 +31,9 @@ type User struct {
 // Account is what registration needs to know about an existing account.
 type Account struct {
 	User
-	PasswordHash string
-	// ConfirmationPending: a confirmation link can still confirm the account.
-	ConfirmationPending bool
-	RegistrationKey     string // idempotency key of its registration, may be empty
-	RegistrationDone    bool   // its confirmation email was sent
+	PasswordHash     string
+	RegistrationKey  string // idempotency key of its registration, may be empty
+	RegistrationDone bool   // its confirmation email was sent
 }
 
 // NewAccount is an unconfirmed account and its confirmation token.
@@ -52,7 +50,7 @@ type NewAccount struct {
 
 type accounts interface {
 	// Account returns ErrNotFound when no account has this email, whatever its case.
-	Account(ctx context.Context, email string, now time.Time) (Account, error)
+	Account(ctx context.Context, email string) (Account, error)
 	// CreateAccount returns ErrEmailTaken when the address already has an account.
 	CreateAccount(ctx context.Context, account NewAccount) (User, error)
 }
@@ -64,6 +62,9 @@ type registrations interface {
 }
 
 type confirmations interface {
+	// ConfirmationPasswordHash returns the password hash of the account that a
+	// live token confirms, or ErrNotFound.
+	ConfirmationPasswordHash(ctx context.Context, tokenHash []byte, now time.Time) (string, error)
 	// ConfirmEmail uses up a live token. It returns ErrNotFound otherwise.
 	ConfirmEmail(ctx context.Context, tokenHash []byte, now time.Time) error
 }
@@ -132,8 +133,9 @@ type Registration struct {
 	Locale         string
 }
 
-// Register creates an unconfirmed account and sends the confirmation email. If
-// the email cannot be sent, no account is left behind.
+// Register creates an unconfirmed account and sends the confirmation email. It
+// replaces an account that was never confirmed, whose link then stops working.
+// If the email cannot be sent, no account is left behind.
 func (a *Accounts) Register(ctx context.Context, r Registration) (User, error) {
 	if fields := checkRegistration(r.Email, r.Password); len(fields) > 0 {
 		return User{}, apperr.Invalid(fields...)
@@ -145,7 +147,7 @@ func (a *Accounts) Register(ctx context.Context, r Registration) (User, error) {
 	defer cancel()
 	// A second round, for a request that lost a race: it then sees the winner.
 	for range 2 {
-		existing, err := a.store.Account(ctx, r.Email, a.clock.Now())
+		existing, err := a.store.Account(ctx, r.Email)
 		switch {
 		case errors.Is(err, ErrNotFound):
 		case err != nil:
@@ -186,7 +188,7 @@ func (a *Accounts) settle(ctx context.Context, existing Account, r Registration)
 		return first, true, nil
 	case replay && running:
 		return User{}, false, apperr.New(apperr.IdempotencyInProgress, "The first request with this key is still running.")
-	case existing.Confirmed, running, !replay && sent && existing.ConfirmationPending:
+	case existing.Confirmed, running:
 		return User{}, false, emailTaken()
 	}
 	return User{}, false, a.store.RemoveUnconfirmed(ctx, existing.ID)
@@ -241,13 +243,34 @@ const (
 	maxTokenLength = 256
 )
 
-// ConfirmEmail confirms the account of a token received by email.
-func (a *Accounts) ConfirmEmail(ctx context.Context, token string) error {
+// ConfirmEmail confirms the account of a token received by email. It asks for
+// the password of the registration: whoever owns the address may not be the
+// person who registered it. A wrong password leaves the token usable.
+func (a *Accounts) ConfirmEmail(ctx context.Context, token, password string) error {
 	invalid := apperr.New(apperr.AuthInvalidConfirmationToken, "This confirmation link is unknown, expired or already used.")
 	if token == "" || len(token) > maxTokenLength {
 		return invalid
 	}
-	err := a.store.ConfirmEmail(ctx, crypto.HashToken(token), a.clock.Now())
+	if fields := checkPassword(password); len(fields) > 0 {
+		return apperr.Invalid(fields...)
+	}
+	tokenHash := crypto.HashToken(token)
+	passwordHash, err := a.store.ConfirmationPasswordHash(ctx, tokenHash, a.clock.Now())
+	if errors.Is(err, ErrNotFound) {
+		return invalid
+	}
+	if err != nil {
+		return err
+	}
+	right, err := a.verifyPassword(ctx, password, passwordHash)
+	if err != nil {
+		return err
+	}
+	if !right {
+		return apperr.Invalid(apperr.Field{Pointer: "/password", Code: apperr.AuthInvalidCredentials, Message: "This is not the password of the registration."})
+	}
+	// The account may have been replaced since: its token is then gone.
+	err = a.store.ConfirmEmail(ctx, tokenHash, a.clock.Now())
 	if errors.Is(err, ErrNotFound) {
 		return invalid
 	}

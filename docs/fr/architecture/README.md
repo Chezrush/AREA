@@ -93,9 +93,10 @@ production).
 8. `POST /api/v1/auth/register` fait vérifier les valeurs par `identity`, qui enregistre le compte avec
    un hachage argon2id du mot de passe et un jeton de confirmation, puis envoie le lien par SMTP
    (Mailpit en développement). Si le mail ne part pas, le compte est supprimé et la réponse est `503`.
-9. `POST /api/v1/auth/confirm` consomme le jeton et confirme le compte. Un jeton ne sert qu'une fois et
-   expire après `IDENTITY_CONFIRMATION_TTL` (24 h). Un compte jamais confirmé dont le lien a expiré ne
-   retient plus son adresse.
+9. `POST /api/v1/auth/confirm` prend le jeton et le mot de passe de l'inscription : un lien seul ne
+   confirme pas un compte que quelqu'un d'autre a créé avec l'adresse. Un mot de passe faux laisse le
+   lien utilisable. Un jeton ne sert qu'une fois et expire après `IDENTITY_CONFIRMATION_TTL` (24 h).
+   Inscrire une adresse dont le compte n'a jamais été confirmé remplace ce compte.
 10. `engine api` sert `SetHook` : `workflow` envoie l'état complet voulu du hook d'un workflow avec une
     révision, et une révision plus ancienne ou égale ne change rien. Réactiver le hook ou changer son
     déclencheur vide le curseur de poll et rend le prochain poll dû tout de suite. Un hook ne change
@@ -269,8 +270,7 @@ tables des quatre schémas sont **construites**.
 - Les clés sont des UUIDv7 créés par l'application. Les énumérations sont des `text` avec `CHECK`.
 - Les suppressions sont définitives, pour le RGPD : supprimer un utilisateur supprime ses
   confirmations et ses sessions. Aucun point d'accès ne supprime encore un compte (**Prévu**). Seul un
-  compte non confirmé est supprimé : quand son e-mail de confirmation ne part pas, ou quand son adresse
-  est inscrite de nouveau après l'expiration de son lien.
+  compte non confirmé est supprimé : quand son e-mail de confirmation ne part pas, ou quand son adresse est inscrite de nouveau.
 - Les jetons de confirmation et de session ne sont stockés que sous forme de hachage SHA-256
   (**Construit**) : les colonnes contiennent 32 octets. Une session dure `IDENTITY_SESSION_TTL`
   (7 jours par défaut) ; s'en servir ne la prolonge pas.
@@ -340,12 +340,14 @@ tables des quatre schémas sont **construites**.
   partagés par ses réplicas et qui expirent avec leur fenêtre : par défaut 5 connexions échouées par
   adresse e-mail et adresse IP et 20 par adresse IP en 15 minutes, 50 par adresse e-mail toutes
   adresses IP confondues en une heure, 3 inscriptions par adresse e-mail et par adresse IP en une
-  heure. Redis est plafonné à 128 Mo et évince d'abord les compteurs les moins récemment utilisés.
+  heure, 10 confirmations par lien et 20 par adresse IP en 15 minutes. Redis est plafonné à 128 Mo et évince d'abord les compteurs les moins récemment utilisés.
   Au-delà d'une limite, la réponse est `429` avec `Retry-After`, que le compte existe ou non. Chaque
   tentative est journalisée avec son adresse IP et son résultat, sans le mot de passe ni l'adresse
   e-mail. L'adresse du client vient de `X-Forwarded-For`, comptée depuis la droite sur les proxys du
   déploiement (`GATEWAY_TRUSTED_PROXY_HOPS`). (**Construit**)
   Limites connues :
+  - tant qu'une adresse n'est pas confirmée, n'importe qui peut l'inscrire de nouveau, ce qui annule
+    l'inscription en attente et son lien, et épuiser ses inscriptions de l'heure ;
   - sans Redis, les tentatives passent et une erreur est journalisée ;
   - quelqu'un qui dispose de plusieurs adresses peut remplir la limite d'une adresse e-mail et
     retarder la connexion de son propriétaire jusqu'à la fin de la fenêtre ;

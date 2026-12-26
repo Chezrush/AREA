@@ -24,6 +24,7 @@ Une pull request qui change une page anglaise met à jour sa page française dan
 | [SYS-OBS](features/sys-obs.md), [sa démo](demo/sys-obs-demo.md) | Où observer chaque critère d'observabilité, et comment le montrer |
 | [Déploiement](deployment.md) | Staging et production sur un serveur |
 | [Intégration continue](ci.md) | Les jobs lancés à chaque pull request |
+| [Dépendances vulnérables](security/dependencies.md) | Comment elles sont trouvées, ce qu'elles bloquent et qui est prévenu |
 | [Fournisseurs](providers/github.md) | Comment chaque service tiers est connecté (une page par fournisseur) |
 | [Documents du plan](plan/README.md) | Le jalon Plan : sélection des fonctionnalités, tâches, scénarios de qualité |
 

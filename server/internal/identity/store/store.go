@@ -36,8 +36,8 @@ func New(pool *pgxpool.Pool) *Store {
 }
 
 // Account returns the account of email.
-func (s *Store) Account(ctx context.Context, email string, now time.Time) (app.Account, error) {
-	row, err := s.queries.GetAccountByEmail(ctx, db.GetAccountByEmailParams{Email: email, Now: timestamp(now)})
+func (s *Store) Account(ctx context.Context, email string) (app.Account, error) {
+	row, err := s.queries.GetUserByEmail(ctx, email)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return app.Account{}, app.ErrNotFound
 	}
@@ -45,11 +45,10 @@ func (s *Store) Account(ctx context.Context, email string, now time.Time) (app.A
 		return app.Account{}, fmt.Errorf("read account: %w", err)
 	}
 	return app.Account{
-		User:                user(row.User),
-		PasswordHash:        row.User.PasswordHash,
-		ConfirmationPending: row.ConfirmationPending,
-		RegistrationKey:     row.User.RegistrationKey.String,
-		RegistrationDone:    row.User.RegistrationCompletedAt.Valid,
+		User:             user(row),
+		PasswordHash:     row.PasswordHash,
+		RegistrationKey:  row.RegistrationKey.String,
+		RegistrationDone: row.RegistrationCompletedAt.Valid,
 	}, nil
 }
 
@@ -100,6 +99,18 @@ func (s *Store) RemoveUnconfirmed(ctx context.Context, userID uuid.UUID) error {
 		return fmt.Errorf("delete unconfirmed account: %w", err)
 	}
 	return nil
+}
+
+// ConfirmationPasswordHash returns the password hash behind a live token.
+func (s *Store) ConfirmationPasswordHash(ctx context.Context, tokenHash []byte, now time.Time) (string, error) {
+	hash, err := s.queries.GetConfirmationPasswordHash(ctx, db.GetConfirmationPasswordHashParams{TokenHash: tokenHash, Now: timestamp(now)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", app.ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("read confirmation: %w", err)
+	}
+	return hash, nil
 }
 
 // ConfirmEmail uses up a live token and confirms its account.

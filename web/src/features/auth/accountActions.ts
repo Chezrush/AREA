@@ -29,10 +29,11 @@ export function useRegister() {
   });
 }
 
-/** Confirms an account with the token received by email. */
+/** Confirms an account with the token received by email and the password of the registration. */
 export function useConfirmEmail() {
   return useMutation({
-    mutationFn: (token: string) => bodyOrThrow(api.POST('/v1/auth/confirm', { body: { token } })),
+    mutationFn: (body: { token: string; password: string }) =>
+      bodyOrThrow(api.POST('/v1/auth/confirm', { body })),
   });
 }
 

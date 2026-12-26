@@ -24,6 +24,7 @@ A pull request that changes an English page updates its French page in the same 
 | [SYS-OBS](features/sys-obs.md), [its demo](demo/sys-obs-demo.md) | Where each observability criterion can be seen, and how to show it |
 | [Deployment](deployment.md) | Staging and production on a server |
 | [Continuous integration](ci.md) | The jobs that run on every pull request |
+| [Vulnerable dependencies](security/dependencies.md) | How they are found, what they block and who is told |
 | [Providers](providers/github.md) | How each third-party service is connected (one page per provider) |
 | [Plan documents](plan/README.md) | The planning milestone: feature selection, tasks, quality scenarios |
 

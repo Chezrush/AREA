@@ -76,9 +76,16 @@ func (s *Server) Register(ctx context.Context, request RegisterRequestObject) (R
 
 // ConfirmEmail implements POST /v1/auth/confirm.
 func (s *Server) ConfirmEmail(ctx context.Context, request ConfirmEmailRequestObject) (ConfirmEmailResponseObject, error) {
-	ctx, cancel := context.WithTimeout(ctx, s.identityTimeout)
+	// The token stands for the account: it bounds the passwords tried on one link.
+	attempt, err := s.auth.allow(ctx, operationConfirm, s.auth.Confirm, request.Body.Token)
+	if err != nil {
+		return nil, err
+	}
+	callCtx, cancel := context.WithTimeout(ctx, s.identityTimeout)
 	defer cancel()
-	if _, err := s.identity.ConfirmEmail(ctx, &identityv1.ConfirmEmailRequest{Token: request.Body.Token}); err != nil {
+	_, err = s.identity.ConfirmEmail(callCtx, &identityv1.ConfirmEmailRequest{Token: request.Body.Token, Password: request.Body.Password})
+	attempt.done(ctx, err)
+	if err != nil {
 		return nil, err
 	}
 	id := requestid.FromContext(ctx)

@@ -21,7 +21,7 @@ else
   while IFS= read -r -d '' path; do
     case $path in
       # A change to the CI itself must be proven by every job.
-      .github/workflows/* | .github/scripts/* | .mise.toml) everything=true ;;
+      .github/workflows/* | .github/actions/* | .github/scripts/* | .mise.toml) everything=true ;;
       # The generated-code checks and Biome read it.
       .gitignore) everything=true ;;
       # The image scans read it.

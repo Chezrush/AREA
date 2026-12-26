@@ -75,45 +75,6 @@ func (q *Queries) DeleteUnconfirmedUser(ctx context.Context, id pgtype.UUID) err
 	return err
 }
 
-const getAccountByEmail = `-- name: GetAccountByEmail :one
-SELECT users.id, users.email, users.password_hash, users.email_confirmed_at, users.created_at, users.updated_at, users.registration_key, users.registration_completed_at, users.last_login_at,
-       EXISTS (
-           SELECT 1 FROM email_confirmations
-           WHERE email_confirmations.user_id = users.id AND email_confirmations.expires_at > $1
-       ) AS confirmation_pending
-FROM users
-WHERE lower(users.email) = lower($2)
-`
-
-type GetAccountByEmailParams struct {
-	Now   pgtype.Timestamptz
-	Email string
-}
-
-type GetAccountByEmailRow struct {
-	User                User
-	ConfirmationPending bool
-}
-
-// The account of an address, and whether a confirmation link can still confirm it.
-func (q *Queries) GetAccountByEmail(ctx context.Context, arg GetAccountByEmailParams) (GetAccountByEmailRow, error) {
-	row := q.db.QueryRow(ctx, getAccountByEmail, arg.Now, arg.Email)
-	var i GetAccountByEmailRow
-	err := row.Scan(
-		&i.User.ID,
-		&i.User.Email,
-		&i.User.PasswordHash,
-		&i.User.EmailConfirmedAt,
-		&i.User.CreatedAt,
-		&i.User.UpdatedAt,
-		&i.User.RegistrationKey,
-		&i.User.RegistrationCompletedAt,
-		&i.User.LastLoginAt,
-		&i.ConfirmationPending,
-	)
-	return i, err
-}
-
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT id, email, password_hash, email_confirmed_at, created_at, updated_at, registration_key, registration_completed_at, last_login_at FROM users
 WHERE lower(email) = lower($1)

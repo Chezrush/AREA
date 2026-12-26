@@ -1,0 +1,77 @@
+# Deploys any earlier release again, to staging or production (docs/en/deployment.md, "Roll back"):
+# Actions > redeploy > Run workflow. The images are those of the release: nothing is built.
+#
+# The Epitech mirror receives this file too: run only in the source repository.
+name: redeploy
+run-name: Redeploy ${{ inputs.tag }} to ${{ inputs.environment }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (vX.Y.Z)
+        required: true
+        type: string
+      environment:
+        description: Where to deploy it
+        required: true
+        type: choice
+        options: [staging, production]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  resolve:
+    name: Find the release
+    # The scripts of main deploy, not those of another branch.
+    if: github.repository == 'Chezrush/AREA' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.tag.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve the tag to its commit
+        id: tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+            ! sha=$(git rev-parse --quiet --verify "refs/tags/$TAG^{commit}"); then
+            echo "::error::No release has this tag. Releases: $(git tag --list 'v*' | paste -sd ' ' -)"
+            exit 1
+          fi
+          echo "sha=$sha" >>"$GITHUB_OUTPUT"
+
+  deploy:
+    name: Deploy ${{ inputs.tag }} to ${{ inputs.environment }}
+    needs: resolve
+    runs-on: ubuntu-latest
+    # Pulls, then twice the wait for a release that answers, when the previous one is put back.
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.PUBLIC_URL }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    steps:
+      # The whole history: deploy.sh reads the Compose files of the release from it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/deploy
+        with:
+          environment: ${{ inputs.environment }}
+          sha: ${{ needs.resolve.outputs.sha }}
+          host: ${{ secrets.DEPLOY_HOST }}
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}

@@ -1,6 +1,7 @@
 # Releases a vX.Y.Z tag (HOWTOCONTRIBUTE.md, "Release a version"), in this order: the CHANGELOG.md
-# section of the tag must exist, then the images of the tagged commit get the version tag, then the
-# GitHub Release is created with that section. A failure stops what follows.
+# section of the tag must exist, then the images of the tagged commit get the version tag and the
+# Android APK is built, then the GitHub Release is created with the notes and the APK, then the images
+# are deployed to production. A failure stops what follows.
 #
 # The Epitech mirror receives this file too: run only in the source repository.
 name: release
@@ -37,20 +38,84 @@ jobs:
       packages: write
     uses: ./.github/workflows/images.yml
 
-  release:
-    name: GitHub Release
-    needs: images
+  apk:
+    name: Android APK
+    needs: notes
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Build the APK
+        run: |
+          docker build -f mobile/Dockerfile -t area-mobile:release .
+          container=$(docker create area-mobile:release)
+          docker cp "$container:/apk/area.apk" "area-$GITHUB_REF_NAME.apk"
+          docker rm "$container"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk
+          path: area-*.apk
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [images, apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The notes list the commits since the previous tag.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          bash .github/scripts/release-notes.sh "$GITHUB_REF_NAME" >"$RUNNER_TEMP/notes.md"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" \
-            --notes-file "$RUNNER_TEMP/notes.md"
+          for service in gateway identity connector workflow engine web; do
+            image=ghcr.io/chezrush/area-$service:$GITHUB_REF_NAME
+            digest=$(docker buildx imagetools inspect --format '{{.Manifest.Digest}}' "$image")
+            echo "$image $digest"
+          done >"$RUNNER_TEMP/images.txt"
+          bash .github/scripts/release-body.sh "$GITHUB_REF_NAME" "$RUNNER_TEMP/images.txt" \
+            >"$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" "area-$GITHUB_REF_NAME.apk" --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+
+  production:
+    name: Deploy to production
+    needs: release
+    runs-on: ubuntu-latest
+    # Pulls, then twice the wait for a release that answers, when the previous one is put back.
+    timeout-minutes: 30
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Resolve the tagged commit
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
+      - uses: ./.github/actions/deploy
+        with:
+          environment: production
+          sha: ${{ steps.commit.outputs.sha }}
+          host: ${{ secrets.DEPLOY_HOST }}
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
