@@ -777,7 +777,8 @@ export interface components {
         Cursor: string;
         /**
          * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
-         *     belong to the user (to the email for `register`) and are kept at least 24 hours. The same key
+         *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+         *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
          *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
          *     `409 idempotency.in_progress`.
          */
@@ -905,7 +906,8 @@ export interface operations {
             header?: {
                 /**
                  * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
-                 *     belong to the user (to the email for `register`) and are kept at least 24 hours. The same key
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
                  *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
                  *     `409 idempotency.in_progress`.
                  */
@@ -1209,7 +1211,8 @@ export interface operations {
             header?: {
                 /**
                  * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
-                 *     belong to the user (to the email for `register`) and are kept at least 24 hours. The same key
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
                  *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
                  *     `409 idempotency.in_progress`.
                  */
