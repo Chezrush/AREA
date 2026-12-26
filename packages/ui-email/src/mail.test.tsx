@@ -77,12 +77,6 @@ describe('content', () => {
     expect(html).not.toContain('<blockquote');
   });
 
-  it('loads the poster font only from the address given', async () => {
-    const posterFontUrl = 'https://area.example/poster.woff2';
-    const { html } = await renderMail(teamInvitation, { ...invitation, posterFontUrl }, 'en');
-    expect(html).toContain(`url("${posterFontUrl}")`);
-  });
-
   it('can be previewed as a component with its preview properties', async () => {
     await expect(render(teamInvitation(teamInvitation.PreviewProps))).resolves.toContain(
       'Studio Léa',

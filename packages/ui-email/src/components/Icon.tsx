@@ -1,42 +1,48 @@
-import type { CSSProperties } from 'react';
-import { type IconName, icons } from './icons.ts';
+import { type CSSProperties, useContext } from 'react';
+import { BrandContext } from '../assets.ts';
+import { iconFile } from '../drawings.ts';
+import type { IconName } from './icons.ts';
 
 /**
- * A decorative icon, drawn inline so that nothing is loaded from the network. Clients that drop
- * SVG (Gmail, Outlook) show nothing: an icon never carries information on its own.
+ * A decorative icon, as a hosted PNG: Gmail and Outlook drop inline SVG. `ink` and `ink2` follow
+ * the theme of the client, with one image for each.
  */
 export function Icon({
   name,
+  color,
   style,
-  className,
-  x,
-  y,
 }: {
   name: IconName;
+  color: 'ink' | 'ink2' | 'on-accent' | 'cassis';
   style?: CSSProperties;
-  className?: string;
-  /** Position inside a larger drawing. */
-  x?: number;
-  y?: number;
 }) {
+  const brand = useContext(BrandContext);
+  const image: CSSProperties = {
+    display: 'inline-block',
+    border: 0,
+    verticalAlign: '-4px',
+    ...style,
+  };
+  const props = { width: '18', height: '18', 'aria-hidden': true } as const;
+  if (color === 'on-accent' || color === 'cassis') {
+    return <img {...props} alt="" src={`${brand}/${iconFile(name, color)}`} style={image} />;
+  }
   return (
-    <svg
-      className={className}
-      x={x}
-      y={y}
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-      style={{ verticalAlign: '-4px', ...style }}
-    >
-      <path d={icons[name]} />
-    </svg>
+    <>
+      <img
+        {...props}
+        alt=""
+        className="a-icon-light"
+        src={`${brand}/${iconFile(name, color)}`}
+        style={image}
+      />
+      <img
+        {...props}
+        alt=""
+        className="a-icon-dark"
+        src={`${brand}/${iconFile(name, `${color}-dark`)}`}
+        style={{ ...image, display: 'none', msoHide: 'all' } as CSSProperties}
+      />
+    </>
   );
 }

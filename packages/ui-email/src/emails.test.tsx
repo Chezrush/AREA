@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { brandAssets } from '../scripts/assets.ts';
 import { type BrandProps, type Lang, type MailTemplate, renderMail, templates } from './index.ts';
 
 const languages: readonly Lang[] = ['en', 'fr'];
 // Each template pairs its own samples: the union of the templates cannot express it.
 const all = Object.entries(templates) as unknown as [string, MailTemplate<BrandProps>][];
+
+const served = new Set(
+  (await brandAssets()).map(({ name }) => `https://area.example/brand/${name}`),
+);
 
 describe.each(all)('%s', (_name, template) => {
   it.each(languages)('renders a complete, self-contained email in %s', async (lang) => {
@@ -20,15 +25,14 @@ describe.each(all)('%s', (_name, template) => {
     expect(html).toContain(`lang="${lang}"`);
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html.match(/<title/g)).toHaveLength(1);
-    // Nothing is loaded from the network: no style sheet, no script, no font by default.
-    expect(html).not.toMatch(/<link[^>]*stylesheet|<script|url\(|@import/);
-    // The only images are the two inks of the logo, from the address of the web client.
-    const images = [...html.matchAll(/<img[^>]*src="([^"]*)"/g)].map((image) => image[1]);
-    expect(images).toEqual([
-      'https://area.example/brand/area-ink.png',
-      'https://area.example/brand/area-orgeat.png',
-    ]);
-    expect(html.match(/<svg/g)?.length).toBe(html.match(/<svg[^>]*aria-hidden="true"/g)?.length);
+    // Gmail and Outlook drop inline SVG, and nothing else than our own files is loaded.
+    expect(html).not.toMatch(/<svg|<link[^>]*stylesheet|<script|@import/);
+    const fonts = [...html.matchAll(/url\("([^"]*)"\)/g)].map((font) => font[1]);
+    expect(fonts).toEqual(['https://area.example/brand/poster.ttf']);
+    // Every image is one the web client serves.
+    const images = [...html.matchAll(/<img[^>]*src="([^"]*)"/g)].map((image) => image[1] ?? '');
+    expect(images).toContain('https://area.example/brand/area-ink.png');
+    expect(images.filter((image) => !served.has(image))).toEqual([]);
     // Gmail cuts a message above 102 kB.
     expect(Buffer.byteLength(html)).toBeLessThan(102_000);
     expect(text).toContain(template.samples[lang].address);

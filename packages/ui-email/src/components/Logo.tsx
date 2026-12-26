@@ -1,16 +1,17 @@
-import { safeUrl } from '../url.ts';
+import { useContext } from 'react';
+import { BrandContext } from '../assets.ts';
 
 /**
  * The logo, as two hosted images: mail clients drop inline SVG. The light one is shown unless the
  * client applies the dark theme. Where images are blocked, its alternative text names the product.
  */
-export function MailLogo({ assetsUrl }: { assetsUrl: string }) {
-  const base = safeUrl(assetsUrl).replace(/\/+$/, '');
+export function MailLogo() {
+  const brand = useContext(BrandContext);
   return (
     <>
       <img
         className="a-logo-light"
-        src={`${base}/brand/area-ink.png`}
+        src={`${brand}/area-ink.png`}
         width="72"
         height="22"
         alt="AREA"
@@ -19,7 +20,7 @@ export function MailLogo({ assetsUrl }: { assetsUrl: string }) {
       />
       <img
         className="a-logo-dark"
-        src={`${base}/brand/area-orgeat.png`}
+        src={`${brand}/area-orgeat.png`}
         width="72"
         height="22"
         alt="AREA"

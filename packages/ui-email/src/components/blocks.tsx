@@ -71,6 +71,12 @@ const buttonColors: Record<ButtonVariant, { background: string; color: string }>
   ghost: { background: colors.s2, color: colors.ink },
 };
 
+const buttonIcons: Record<ButtonVariant, 'on-accent' | 'cassis' | 'ink'> = {
+  primary: 'on-accent',
+  alert: 'cassis',
+  ghost: 'ink',
+};
+
 /** The call to action, 52px high; full width on a phone. */
 export function MailButton({
   href,
@@ -104,7 +110,11 @@ export function MailButton({
       >
         {children}
         {icon ? (
-          <Icon name={icon} style={{ verticalAlign: 'top', margin: '-1px 0 -1px 10px' }} />
+          <Icon
+            name={icon}
+            color={buttonIcons[variant]}
+            style={{ verticalAlign: 'top', margin: '-1px 0 -1px 10px' }}
+          />
         ) : null}
       </Button>
     </Block>
@@ -203,7 +213,7 @@ export function MailNote({ icon, children }: { icon: IconName; children: ReactNo
             className="a-muted"
             style={{ width: 28, paddingTop: 16, verticalAlign: 'top', color: colors.ink2 }}
           >
-            <Icon name={icon} />
+            <Icon name={icon} color="ink2" />
           </Column>
           <Column style={{ paddingTop: 16, verticalAlign: 'top' }}>
             <Text
@@ -253,7 +263,7 @@ export function MailCode({ code }: { code: string }) {
 
 /**
  * Lines of facts or steps, each with a decorative icon. When the icon says something the text does
- * not (a status), `word` says it for the clients that drop the icon.
+ * not (a status), `word` says it to screen readers and in the plain text email.
  */
 export function MailList({
   items,
@@ -269,7 +279,7 @@ export function MailList({
               className="a-icon a-ink"
               style={{ width: 28, verticalAlign: 'top', color: colors.ink }}
             >
-              <Icon name={icon} />
+              <Icon name={icon} color="ink" />
             </Column>
             <Column style={{ verticalAlign: 'top' }}>
               <Text className="a-ink" style={{ ...paragraph, fontSize: 15, lineHeight: '22px' }}>
