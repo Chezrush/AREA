@@ -62,7 +62,8 @@ export interface paths {
          * Create an account and send the confirmation email
          * @description The account cannot log in before it is confirmed. Field codes: `auth.email_taken`,
          *     `validation.required`, `validation.format`, `validation.too_short`, `validation.too_long`.
-         *     An address whose account was never confirmed and whose link has expired is free again.
+         *     Registering an address whose account was never confirmed replaces that account: the
+         *     earlier link stops working. A confirmed account keeps its address.
          *     `server.unavailable` when the confirmation email cannot be sent: no usable account is kept,
          *     so the request can be sent again.
          */
@@ -84,8 +85,11 @@ export interface paths {
         put?: never;
         /**
          * Confirm an account with the token received by email
-         * @description The link in the email opens a client page, which sends the token here. Code:
-         *     `auth.invalid_confirmation_token` (unknown, expired or already used).
+         * @description The link in the email opens a client page, which sends the token here with the password
+         *     chosen at registration. Codes: `auth.invalid_confirmation_token` (unknown, expired or
+         *     already used), `auth.rate_limited`. Field codes on `/password`: `auth.invalid_credentials`
+         *     (not the password of the registration; the link stays usable), `validation.required`,
+         *     `validation.too_long`.
          */
         post: operations["confirmEmail"];
         delete?: never;
@@ -950,6 +954,7 @@ export interface operations {
             content: {
                 "application/json": {
                     token: string;
+                    password: string;
                 };
             };
         };
@@ -964,6 +969,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Error"];
         };
     };

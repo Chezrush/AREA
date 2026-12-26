@@ -814,7 +814,8 @@ type GetAboutParams struct {
 
 // ConfirmEmailJSONBody defines body for ConfirmEmail for application/json ContentType.
 type ConfirmEmailJSONBody struct {
-	Token string `json:"token"`
+	Password string `json:"password"`
+	Token    string `json:"token"`
 }
 
 // LoginJSONBody defines body for Login for application/json ContentType.
@@ -836,7 +837,8 @@ type RegisterJSONBody struct {
 // RegisterParams defines parameters for Register.
 type RegisterParams struct {
 	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
-	// belong to the user (to the email for `register`) and are kept at least 24 hours. The same key
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
 	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
 	// `409 idempotency.in_progress`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
@@ -899,7 +901,8 @@ type CreateWorkflowJSONBody struct {
 // CreateWorkflowParams defines parameters for CreateWorkflow.
 type CreateWorkflowParams struct {
 	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
-	// belong to the user (to the email for `register`) and are kept at least 24 hours. The same key
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
 	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
 	// `409 idempotency.in_progress`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
@@ -2166,6 +2169,40 @@ func (response ConfirmEmail422ApplicationProblemPlusJSONResponse) VisitConfirmEm
 		}
 	}
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmEmail429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmEmail429ApplicationProblemPlusJSONResponse) VisitConfirmEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }

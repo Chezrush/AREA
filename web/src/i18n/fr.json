@@ -191,7 +191,7 @@
   "confirmEmail": {
     "title": { "default": "Confirmez votre compte", "done": "Compte confirmé" },
     "message": {
-      "default": "Dernière étape avant de pouvoir vous connecter.",
+      "default": "Saisissez le mot de passe choisi à l'inscription.",
       "done": "Vous pouvez maintenant vous connecter."
     },
     "submit": { "default": "Confirmer mon compte", "pending": "Confirmation en cours…" }
@@ -206,7 +206,8 @@
       "default": "Mot de passe",
       "hint": "12 caractères minimum",
       "too_short": "Utilisez au moins 12 caractères.",
-      "too_long": "Utilisez 128 caractères au maximum."
+      "too_long": "Utilisez 128 caractères au maximum.",
+      "invalid_credentials": "Ce n'est pas le mot de passe choisi à l'inscription. Si vous ne le connaissez pas, inscrivez-vous de nouveau avec cette adresse."
     }
   },
   "errors": {

@@ -17,7 +17,7 @@ import (
 func (f *fixture) confirmed(t *testing.T) app.User {
 	t.Helper()
 	user := f.register(t, app.Registration{Email: email, Password: password})
-	if err := f.accounts.ConfirmEmail(context.Background(), f.mailer.sent[len(f.mailer.sent)-1].token); err != nil {
+	if err := f.accounts.ConfirmEmail(context.Background(), f.mailer.sent[len(f.mailer.sent)-1].token, password); err != nil {
 		t.Fatalf("confirm: %v", err)
 	}
 	return user
@@ -194,7 +194,7 @@ func (s failingSessions) Session(context.Context, []byte, time.Time) (app.Sessio
 
 func (s failingSessions) DeleteSession(context.Context, []byte) error { return s.err }
 
-func (s failingSessions) Account(ctx context.Context, email string, now time.Time) (app.Account, error) {
+func (s failingSessions) Account(ctx context.Context, email string) (app.Account, error) {
 	if email == "down@example.org" {
 		return app.Account{}, s.err
 	}

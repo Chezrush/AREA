@@ -32,13 +32,19 @@ func checkLogin(email, password string) []apperr.Field {
 	case strings.ContainsRune(email, 0):
 		add("/email", apperr.ValidationFormat, "The email is not an email address.")
 	}
+	return append(fields, checkPassword(password)...)
+}
+
+// checkPassword checks a password that is compared to a stored one, not chosen:
+// the minimum length of registration does not apply.
+func checkPassword(password string) []apperr.Field {
 	switch {
 	case password == "":
-		add("/password", apperr.ValidationRequired, "The password is required.")
+		return []apperr.Field{{Pointer: "/password", Code: apperr.ValidationRequired, Message: "The password is required."}}
 	case utf8.RuneCountInString(password) > maxPasswordLength:
-		add("/password", apperr.ValidationTooLong, "The password has more than 128 characters.")
+		return []apperr.Field{{Pointer: "/password", Code: apperr.ValidationTooLong, Message: "The password has more than 128 characters."}}
 	}
-	return fields
+	return nil
 }
 
 // checkRegistration returns one entry per invalid value.

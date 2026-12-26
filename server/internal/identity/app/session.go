@@ -41,7 +41,7 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 	if fields := checkLogin(email, password); len(fields) > 0 {
 		return Session{}, apperr.Invalid(fields...)
 	}
-	account, err := a.store.Account(ctx, email, a.clock.Now())
+	account, err := a.store.Account(ctx, email)
 	known := err == nil
 	if errors.Is(err, ErrNotFound) {
 		account.PasswordHash = a.unknownHash

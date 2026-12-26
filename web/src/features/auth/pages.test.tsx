@@ -87,10 +87,11 @@ describe('ConfirmEmailPage', () => {
 
     await waitFor(() => expect(router.state.location.hash).toBe(''));
     expect(sent()).toHaveLength(0);
+    await user.type(screen.getByLabelText('Password'), 'correct horse');
     await user.click(screen.getByRole('button', { name: 'Confirm my account' }));
 
     expect(await heading('Account confirmed')).toHaveFocus();
-    expect(await sent()[0]?.json()).toEqual({ token: 'a-token' });
+    expect(await sent()[0]?.json()).toEqual({ token: 'a-token', password: 'correct horse' });
     const main = within(screen.getByRole('main'));
     expect(main.getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
   });
@@ -103,6 +104,24 @@ describe('ConfirmEmailPage', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm my account' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/was already used/);
+  });
+
+  it('links a wrong password to its field and keeps the form', async () => {
+    const user = userEvent.setup();
+    answerAuth({
+      confirm: problem(422, 'request.validation_failed', [
+        { field: '/password', code: 'auth.invalid_credentials' },
+      ]),
+    });
+    renderAt('/confirm-email#token=a-token');
+
+    await user.type(screen.getByLabelText('Password'), 'wrong password');
+    await user.click(screen.getByRole('button', { name: 'Confirm my account' }));
+
+    const field = screen.getByLabelText('Password');
+    await waitFor(() => expect(field).toBeInvalid());
+    expect(field).toHaveAccessibleDescription(/not the password chosen at registration/);
+    expect(field).toHaveFocus();
   });
 
   it('explains an address without a token, in French too', async () => {

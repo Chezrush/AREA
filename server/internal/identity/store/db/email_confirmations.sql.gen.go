@@ -12,9 +12,15 @@ import (
 )
 
 const confirmEmail = `-- name: ConfirmEmail :one
-WITH consumed AS (
+WITH owner AS (
+    SELECT users.id FROM users
+    JOIN email_confirmations ON email_confirmations.user_id = users.id
+    WHERE email_confirmations.token_hash = $2
+    FOR UPDATE OF users
+), consumed AS (
     DELETE FROM email_confirmations
     WHERE token_hash = $2 AND expires_at > $1
+      AND user_id = (SELECT id FROM owner)
     RETURNING user_id
 )
 UPDATE users
@@ -31,6 +37,8 @@ type ConfirmEmailParams struct {
 
 // One statement, so that a failure never consumes the token without confirming the account.
 // Deleting the row is what makes a token usable once.
+// The user is locked first, in the order of a delete that cascades to the confirmation:
+// a registration replacing this account would otherwise deadlock with it.
 func (q *Queries) ConfirmEmail(ctx context.Context, arg ConfirmEmailParams) (pgtype.UUID, error) {
 	row := q.db.QueryRow(ctx, confirmEmail, arg.Now, arg.TokenHash)
 	var id pgtype.UUID
@@ -58,4 +66,22 @@ func (q *Queries) CreateEmailConfirmation(ctx context.Context, arg CreateEmailCo
 		arg.ExpiresAt,
 	)
 	return err
+}
+
+const getConfirmationPasswordHash = `-- name: GetConfirmationPasswordHash :one
+SELECT users.password_hash FROM email_confirmations
+JOIN users ON users.id = email_confirmations.user_id
+WHERE email_confirmations.token_hash = $1 AND email_confirmations.expires_at > $2
+`
+
+type GetConfirmationPasswordHashParams struct {
+	TokenHash []byte
+	Now       pgtype.Timestamptz
+}
+
+func (q *Queries) GetConfirmationPasswordHash(ctx context.Context, arg GetConfirmationPasswordHashParams) (string, error) {
+	row := q.db.QueryRow(ctx, getConfirmationPasswordHash, arg.TokenHash, arg.Now)
+	var password_hash string
+	err := row.Scan(&password_hash)
+	return password_hash, err
 }

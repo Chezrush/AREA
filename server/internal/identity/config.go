@@ -10,7 +10,7 @@ import (
 )
 
 // minConfirmationTTL is how long the contract keeps an idempotency key: the key
-// goes away with an account that is never confirmed.
+// goes away with an account that is never confirmed, or that is replaced.
 const minConfirmationTTL = 24 * time.Hour
 
 // Config is the configuration of identity, read from IDENTITY_* variables.

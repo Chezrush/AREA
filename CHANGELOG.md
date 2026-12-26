@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Security
 
+- **Breaking (API 0.3.0):** confirming an account now asks for the password of the registration (#654): `POST /v1/auth/confirm` takes `token` and `password`, and the web page has a password field. A link alone confirmed an account that a stranger had created with someone else's address. Registering an address that was never confirmed now replaces the pending account. Confirmations are rate limited (`GATEWAY_CONFIRM_*`).
 - Limits on what one user can consume (#650): a rendered parameter value stops at 256 KiB (`template.too_large`) and one value takes at most 50 references; a workflow has at most 100 nodes and 256 KiB; a user has at most 100 workflows (`WORKFLOW_MAX_PER_USER`, `409 workflow.limit_reached`). A repeated reference could exhaust the memory of the worker shared by all users.
 - Gateway: request bodies are limited to 16 KiB, except when saving a workflow (1 MiB, at most four large ones handled at once); a large invalid body reports its first error only. Parameter errors no longer quote the parser. A login attempt is not refunded when it could not be counted.
 - The long-running Go containers of production have a memory limit.

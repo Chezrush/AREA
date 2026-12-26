@@ -74,7 +74,7 @@ func (f *fakeLimiter) Refund(_ context.Context, rules ...ratelimit.Rule) error {
 func noLimits() httpapi.AuthLimits {
 	generous := httpapi.AttemptLimit{PerAccount: 1000, PerIP: 1000, Window: time.Minute}
 	return httpapi.AuthLimits{
-		Limiter: newFakeLimiter(), Login: generous, Register: generous,
+		Limiter: newFakeLimiter(), Login: generous, Register: generous, Confirm: generous,
 		TrustedProxyHops: 1, Logger: slog.New(slog.DiscardHandler),
 	}
 }
@@ -98,6 +98,7 @@ func newLimited(t *testing.T, hops int) *limited {
 			Limiter:          l.limiter,
 			Login:            httpapi.AttemptLimit{PerAccount: 3, PerIP: 5, Window: 15 * time.Minute, PerEmail: 8, EmailWindow: time.Hour},
 			Register:         httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: time.Hour},
+			Confirm:          httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: time.Hour},
 			TrustedProxyHops: hops,
 			Logger:           logger,
 		})
@@ -133,6 +134,21 @@ func (l *limited) login(email, forwarded string) *httptest.ResponseRecorder {
 func (l *limited) register(email, forwarded string) *httptest.ResponseRecorder {
 	l.t.Helper()
 	return l.send("/v1/auth/register", `{"email":"`+email+`","password":"`+typed+`"}`, forwarded)
+}
+
+func (l *limited) confirm(token, forwarded string) *httptest.ResponseRecorder {
+	l.t.Helper()
+	return l.send("/v1/auth/confirm", `{"token":"`+token+`","password":"`+typed+`"}`, forwarded)
+}
+
+func TestConfirmationIsLimitedPerTokenAndPerAddress(t *testing.T) {
+	l := newLimited(t, 1)
+	for range 2 {
+		expect(t, l.confirm("first", "203.0.113.7"), http.StatusNoContent)
+	}
+	expect(t, l.confirm("first", "203.0.113.8"), http.StatusTooManyRequests)
+	expect(t, l.confirm("second", "203.0.113.7"), http.StatusNoContent)
+	expect(t, l.confirm("third", "203.0.113.7"), http.StatusTooManyRequests)
 }
 
 var wrongCredentials = apperr.ToGRPC("area.identity", apperr.New(apperr.AuthInvalidCredentials, "wrong"))

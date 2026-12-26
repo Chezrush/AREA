@@ -63,7 +63,7 @@ var operationCodes = map[string]map[int][]string{
 		422: {"request.validation_failed"},
 		429: {"auth.rate_limited"},
 	},
-	"confirmEmail": {422: {"request.validation_failed", "auth.invalid_confirmation_token"}},
+	"confirmEmail": {422: {"request.validation_failed", "auth.invalid_confirmation_token"}, 429: {"auth.rate_limited"}},
 	"login": {
 		401: {"auth.invalid_credentials"},
 		403: {"auth.email_not_confirmed"},
@@ -325,7 +325,7 @@ type contractCase struct {
 // requestBodies holds a valid body for the operations that validBodies leaves out.
 var requestBodies = map[string]string{
 	"register":     registerBody,
-	"confirmEmail": `{"token":"tok-123"}`,
+	"confirmEmail": `{"token":"tok-123","password":"correct horse battery"}`,
 	"login":        loginBody("cookie"),
 }
 
@@ -370,6 +370,7 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "confirmEmail", status: 400, code: apperr.RequestInvalid, body: "{"},
 		{operation: "confirmEmail", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
 		{operation: "confirmEmail", status: 422, code: apperr.AuthInvalidConfirmationToken, arrange: identityAnswers(apperr.AuthInvalidConfirmationToken)},
+		{operation: "confirmEmail", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
 		{operation: "confirmEmail", status: 503, code: apperr.ServerUnavailable, arrange: identityAnswers(apperr.ServerUnavailable)},
 
 		{operation: "login", status: 200},

@@ -36,7 +36,7 @@ Ce qu'`identity` implémente aujourd'hui sur `main` :
 | Session dans un cookie `__Host-area_session` (Secure, HttpOnly, SameSite=Lax) ou un jeton bearer | `server/internal/gateway/httpapi/session.go:18-20`, `54-55`, `137-141` |
 | Même erreur et même travail de hachage pour un e-mail inconnu et un mauvais mot de passe | `server/internal/identity/app/session.go:37-58` |
 | Tentatives de connexion et d'inscription limitées dans la gateway, compteurs dans Redis | `server/internal/gateway/httpapi/ratelimit.go:25-49` ; limites dans [`architecture/README.md`](../architecture/README.md), « Login and registration attempts » |
-| E-mail de confirmation envoyé par SMTP ; le compte est supprimé s'il ne peut pas partir | `server/internal/identity/mail/mail.go:1` ; `server/internal/identity/app/app.go:216-229` |
+| E-mail de confirmation envoyé par SMTP ; le compte est supprimé s'il ne peut pas partir | `server/internal/identity/mail/mail.go:1` ; `server/internal/identity/app/app.go:218-231` |
 
 Ce qui n'est **pas** construit : la connexion par un fournisseur OIDC externe (`coreos/go-oidc` est
 approuvé par le contrat de code, section 6, mais absent de `server/go.mod`), la réinitialisation du mot
@@ -96,7 +96,7 @@ sans adopter la bibliothèque.
   redirection, les callbacks et l'interception du code ([`fiches-sec.md`](../plan/features/fiches-sec.md),
   SEC-AUTH) ne pourront être montrés sur la connexion qu'une fois la connexion OIDC construite.
 - **Risque accepté : énumération des comptes.** L'inscription répond `auth.email_taken` sur le champ
-  `/email` quand une adresse a déjà un compte (`server/internal/identity/app/app.go:257-259`,
+  `/email` quand une adresse a déjà un compte (`server/internal/identity/app/app.go:280-282`,
   `server/internal/platform/apperr/apperr.go:60`). La connexion le masque ; l'inscription non. La
   limite d'inscription de la gateway ralentit un balayage mais ne l'empêche pas.
 - **Risque accepté : politique de mot de passe.** La seule règle est une longueur de 12 à 128
