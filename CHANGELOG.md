@@ -8,6 +8,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Security
 
+- `main` is protected (#108): changes go through a pull request with one approval from a code owner and two green checks, `CI gate` and `Changelog updated`. Only an administrator can create a `v*` tag. The rules are in `.github/rulesets/`.
+- The dependencies of `main` and its published images are scanned every day; a finding opens an issue (#398). Dependabot proposes updates every week. See [vulnerable dependencies](docs/en/security/dependencies.md).
 - Limits on what one user can consume (#650): a rendered parameter value stops at 256 KiB (`template.too_large`) and one value takes at most 50 references; a workflow has at most 100 nodes and 256 KiB; a user has at most 100 workflows (`WORKFLOW_MAX_PER_USER`, `409 workflow.limit_reached`). A repeated reference could exhaust the memory of the worker shared by all users.
 - Gateway: request bodies are limited to 16 KiB, except when saving a workflow (1 MiB, at most four large ones handled at once); a large invalid body reports its first error only. Parameter errors no longer quote the parser. A login attempt is not refunded when it could not be counted.
 - The long-running Go containers of production have a memory limit.
@@ -52,6 +54,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
+- CI: a pull request that changes code or configuration without an entry in `CHANGELOG.md` fails, unless it has the label `skip-changelog` (#111).
+- CI: every environment variable that the code or a Compose file reads must be described in a `.env.example` (#114). `AREA_SHA` and `AREA_PROXY_CONFIG` were missing.
+- CI: the product is started from the example files alone, as after a fresh clone, and must answer (#394).
 - Observability: `grafana/otel-lgtm` is replaced. In an existing `.env`, change `http://lgtm:4318` to `http://alloy:4318`; `GRAFANA_ADMIN_PASSWORD`, `METRICS_DB_PASSWORD` and `CADVISOR_CONTAINERD_SOCKET` may be added. The `lgtm-data` volume is left orphaned. PostgreSQL now preloads `pg_stat_statements`, and services export metrics every 15 s. Stop the old container with `docker compose up -d --remove-orphans`, or it keeps the Grafana port.
 - AREA UI back-office: the environment badge stands under the logo and the admin tag, and no longer beside them (#643).
 - AREA UI follows the "Sirop" design (its boards and `area3.css`, not in the repository), which the first version of the components did not: an `AreaCard` is now a syrup block with a poster name and drips, `FlowChain` draws linked drops with its own engine, the builder joins its steps with a liquid neck, and buttons, fields, switches, navigation and overlays take their shapes and movements (never under reduced motion). The focus ring is now ink instead of the accent, and the veil behind dialogs is darker. New `AreaStack` and new optional props, listed in each component page. Changed looks: `Icon` `md` is 20 px, `Avatar` and `Logo` sizes follow the design, `runStatus` colours and the icons of queued, failed and suspended runs changed, and `FlowStep.color` is no longer drawn. The web client uses none of these components yet; it takes the letter spacing and font smoothing of the theme and keeps its own focus ring.
