@@ -100,14 +100,19 @@ it('has one title, the subject, and a 600px table for Outlook', async () => {
   expect(html).not.toContain('data-mso');
 });
 
-it('spells out in words what a drawing shows, for the clients that drop SVG', async () => {
-  const [{ html }, week] = await Promise.all([
-    sample(templates.welcome, 'en', {}),
-    sample(summary, 'en', {}),
-  ]);
-  // The style sheet hides each word only when the drawing right before it is still there.
-  expect(html).toContain('.a-icon:not(:empty)+td .a-word{');
-  expect(week.html).toMatch(/class="a-icon a-ink"[\s\S]*?<span class="a-word">Failed: <\/span>/);
+it('says in words what an icon shows, hidden without the help of a style sheet', async () => {
+  const { html } = await sample(summary, 'en', {});
+  expect(html).toMatch(/<span class="a-word" style="font-size:0;[^"]*">Failed: <\/span>/);
+});
+
+it('writes the dark backgrounds as gradients and Outlook.com rules', async () => {
+  const { html } = await sample(templates.welcome, 'en', {});
+  expect(html).toMatch(
+    /\.a-card\{background-color:(#\w+)!important;background-image:linear-gradient\(\1,\1\)/,
+  );
+  expect(html).toContain('[data-ogsc] .a-ink{');
+  // Without a substitute, Outlook for Windows would fall back to Times New Roman.
+  expect(html).toContain("mso-font-alt:'Impact'");
 });
 
 it('takes the inbox preview given by the caller', async () => {

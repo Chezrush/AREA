@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { brandAssets } from '@area/ui-email/assets';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { loadEnv, type Plugin } from 'vite';
@@ -21,14 +22,12 @@ function fontLicences(): Plugin {
   };
 }
 
-/** The logo of the emails, which mail clients load from the address of the web client. */
-function brandImages(): Plugin {
+/** The images and the font of the emails, which mail clients load from the web client. */
+function brandFiles(): Plugin {
   return {
-    name: 'area-brand-images',
-    generateBundle() {
-      for (const name of ['area-ink.png', 'area-orgeat.png']) {
-        const path = `../packages/ui-tokens/logos/png/${name}`;
-        const source = readFileSync(new URL(path, import.meta.url));
+    name: 'area-brand-files',
+    async generateBundle() {
+      for (const { name, source } of await brandAssets()) {
         this.emitFile({ type: 'asset', fileName: `brand/${name}`, source });
       }
     },
@@ -42,7 +41,7 @@ export default defineConfig(({ mode }) => {
   const proxy = { '/api': env.API_PROXY_TARGET || 'http://localhost:8080' };
 
   return {
-    plugins: [react(), tailwindcss(), fontLicences(), brandImages()],
+    plugins: [react(), tailwindcss(), fontLicences(), brandFiles()],
     // The @/ alias is declared once, in tsconfig.json.
     resolve: { tsconfigPaths: true },
     server: { proxy },
