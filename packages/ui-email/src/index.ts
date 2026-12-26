@@ -51,12 +51,13 @@ export {
   MailText,
   MailTitle,
 } from './components/blocks.tsx';
-export { MailDrop, type Tone } from './components/Drop.tsx';
+export { MailDrop } from './components/Drop.tsx';
 export { Icon } from './components/Icon.tsx';
 export type { IconName } from './components/icons.ts';
 export { MailLogo } from './components/Logo.tsx';
 export { type FooterSpec, MailLayout, type MailLayoutProps } from './components/MailLayout.tsx';
 export { MailWord } from './components/MailWord.tsx';
+export type { Tone } from './drawings.ts';
 export type { AccountDeletedProps } from './emails/account-deleted.tsx';
 export type { AccountDisabledProps } from './emails/account-disabled.tsx';
 export type { AccountReactivatedProps } from './emails/account-reactivated.tsx';

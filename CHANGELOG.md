@@ -22,6 +22,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- E-mails in Gmail and Outlook: icons and the drop of the head are PNG images instead of inline SVG, served with the poster font under `/brand/` by the web client. Titles fall back to Impact, and the dark theme resists Outlook's recolouring (not verified in Outlook).
 - Observability (#378, SYS-OBS): the `observability` profile now runs Grafana Alloy, Prometheus, Loki, Tempo, Grafana, `postgres-exporter`, `redis-exporter` and cAdvisor, with data sources and four dashboards provisioned from `deploy/observability/`: overview (the home page: health, runs of the period, where to look), platform, product and runs (filters by status, error code and provider). For developer machines only; production does not start it. The gateway no longer traces or measures `GET /health`, so the health probes do not count as traffic.
 - A `trace_id` on each run, carried through the queue jobs, and one `run finished` log line. Queue metrics `area_queue_jobs` and `area_queue_oldest_available_age_seconds` on `/metrics`.
 - Read-only aggregate views of accounts, connections and workflows for the `grafana` role; accounts record their last login. `GET /v1/stats` gives the longest run of the period.

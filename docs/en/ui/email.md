@@ -11,8 +11,8 @@ To see the emails in the browser: `pnpm --filter @area/ui-email preview` (`previ
 | Part | Component | Rule |
 |---|---|---|
 | Head, footer, 600px card | `MailLayout` | the colour of the drop repeats the type of email, which the title says in words |
-| Logo and drop | `MailLogo`, `MailDrop` | the logo is a hosted image, the drop inline SVG; `MailLayout` places them |
-| Words for a drawing | `MailWord` | shown only where the drawing is dropped; screen readers always read it |
+| Logo and drop | `MailLogo`, `MailDrop` | hosted PNG images; `MailLayout` places them |
+| Words for an icon | `MailWord` | hidden on screen, read by screen readers and kept in the plain text |
 | Title | `MailTitle` | one per email |
 | Opening sentence | `MailText lead` | what happened, before any button |
 | Data box | `MailDataBox` | the facts the reader will check |
@@ -61,25 +61,16 @@ Tones: `alert` (security), `action` (something to do), `info`, `done`.
 ## What the code guarantees
 
 Checked by `pnpm --filter @area/ui-email check`: every email renders in both languages with its plain
-text, loads nothing from the network but the two images of the logo, escapes user data, keeps line breaks out of the
+text, loads nothing but the images and the font of `<assetsUrl>/brand/`, holds no inline SVG, escapes user data, keeps line breaks out of the
 subject and stays under the 102 kB where Gmail cuts a message.
 
 ## Limits in mail clients
 
-- The logo is a PNG loaded from `<assetsUrl>/brand/`, which the web client serves: `assetsUrl` is required. Where images are blocked, its alternative text shows "AREA". Clients that force their own dark mode, such as the Gmail apps, may leave the dark logo on a darkened card: a known limit. The icons and the highlight of the drop are inline SVG.
-
-  | Client | Icons and drop |
-  |---|---|
-  | Apple Mail (macOS, iOS) and others that draw SVG | icons and highlight |
-  | Gmail, Outlook (Windows, web), Yahoo and others that drop SVG | coloured drop, no icon; status icons become words ("Failed: …") |
-  | A client that keeps SVG but drops the style sheet | icons and, for a status, the word too |
-
-  This table states what each client is documented to support; only Chromium was tried, with the SVG
-  and the style sheet removed by hand.
-- The poster font loads only if `posterFontUrl` is given, and only in clients that accept web fonts
-  (Apple Mail, for instance). Elsewhere titles fall back to Arial Black.
-- The dark theme and the phone layout are media queries: a client that ignores them shows the light,
-  600px version. Outlook on Windows also ignores rounded corners; a conditional table, added by
-  `renderMail`, holds the card at 600px there.
+- Images and the poster font are loaded from `<assetsUrl>/brand/`, which the web client serves (the PNGs are drawn when it is built): `assetsUrl` is required and must be **public**. Gmail fetches images through Google's servers, so a test sent with a `localhost` address shows no image.
+- Where images are blocked, the logo shows "AREA"; the icons and the drop disappear, and the words of the status icons stay hidden. The title and the text of each line must carry the meaning.
+- Checked in Chromium only. Apart from what a test showed before this change, no version of the email has been checked in Gmail, Outlook or Apple Mail.
+- Gmail and Outlook do not load web fonts: titles fall back to Impact, then Arial Black. Only clients that accept web fonts, such as Apple Mail, show the poster font.
+- Gmail ignores the dark theme: it shows the light email. Its apps may then force their own dark mode, which can leave the dark logo and icons on a darkened card.
+- In the dark theme, backgrounds are also written as gradients and `[data-ogsc]` rules, so that Outlook does not recolour them. **Not verified in Outlook.**
+- The dark theme and the phone layout are media queries: a client that ignores them shows the light, 600px version. Outlook on Windows also ignores rounded corners; a conditional table, added by `renderMail`, holds the card at 600px there.
 - The boards say the title is an image in clients without web fonts; it is text here.
-- Checked in Chromium only, against the boards. No test in real mail clients has been done.

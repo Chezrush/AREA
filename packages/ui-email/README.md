@@ -11,8 +11,7 @@ plain text. Guide: [`docs/en/ui/email.md`](../../docs/en/ui/email.md).
 | `pnpm --filter @area/ui-email run export` | writes every email, filled with sample data, to `packages/ui-email/dist/{en,fr}/` as `.html` and `.txt` |
 | `pnpm --filter @area/ui-email check` | types, Biome and tests |
 
-`run export` takes an output directory and the address of the poster font as optional arguments:
-`node scripts/export.ts /tmp/emails https://area.example/fonts/poster.woff2`.
+`run export` takes an output directory as an optional argument: `node scripts/export.ts /tmp/emails`.
 
 ## Use
 
@@ -26,7 +25,8 @@ const { sender, subject, html, text } = await renderMail(
 );
 ```
 
-`assetsUrl` is the address of the web client, which serves the logo under `/brand/`.
+`assetsUrl` is the address of the web client, which serves the images and the poster font under
+`/brand/`; `scripts/assets.ts` draws them when the web client is built.
 
 ## Preview
 
@@ -35,8 +35,8 @@ pnpm --filter @area/ui-email preview        # http://localhost:3000, sample data
 pnpm --filter @area/ui-email preview fr 3010
 ```
 
-The list on the left holds the 35 emails. The logo and the poster font are served from the preview
-itself. **Opening an email sends its HTML and text to react.email** for a spam check, and the "Send"
+The list on the left holds the 35 emails. The images and the poster font are served from the preview
+itself: to test a real mailbox, set `AREA_PREVIEW_ASSETS` to a public address that serves them. **Opening an email sends its HTML and text to react.email** for a spam check, and the "Send"
 button sends it through the same service: use sample data only.
 
 ## The Go server
