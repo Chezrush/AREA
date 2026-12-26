@@ -35,6 +35,7 @@ Format: `NNNN-short-title.md`, increasing numbers. The file names of the ADRs wr
 | [0024](0024-authentication-built-by-the-team.md) | Authentication built by the team | Accepted | 2026-12-21 | - |
 | [0025](0025-workflow-graph-storage.md) | Workflow graph storage and engine model as built | Proposed | 2026-12-21 | - |
 | [0026](0026-persistence-as-built.md) | Persistence as built: one role per service, token encryption and key management | Proposed | 2026-12-21 | - |
+| [0027](0027-identity-library.md) | Identity library, second factor and platform roles | Proposed | 2026-12-26 | - |
 
 ## Numbers not used
 
