@@ -1,6 +1,6 @@
 # AREA — Code Contract
 
-- **Version**: 1.4.0 — 2026-12-22 (AREA UI library and Tailwind CSS v4, ADR 0019)
+- **Version**: 1.5.0 — 2026-12-27 (identity library `authkit/` and platform roles, ADR 0027)
 - **Status**: accepted by the team (decisions logged on 2026-12-09)
 - **Source of truth**: this English file. `docs/fr/CODE_CONTRACT.md` is its translation; if they differ, English wins.
 - **Scope**: every line of code, configuration and documentation in this repository, whoever writes it (team member or automated coding agent).
@@ -18,8 +18,8 @@ Breaking one of these requires an ADR in `docs/en/adr/`.
 2. **Exposure.** Only Traefik and `gateway` are reachable from outside. Clients never call a service directly.
 3. **Contracts.** The public API is REST/JSON, described **first** in `server/api/openapi.yaml`. Internal calls use gRPC, with contracts in `server/proto/`.
 4. **Data ownership.** Each service has its own PostgreSQL schema, role and database URL variable (`<SERVICE>_DATABASE_URL`, § 15). Joins and foreign keys across schemas are forbidden.
-5. **Orchestration.** `engine` drives every run. `connector` is the only service that talks to third parties, and the only one that reads or decrypts third-party tokens.
-6. **Providers.** A provider is a module of `connector`: `server/internal/connector/providers/<name>/`. There is no runtime plugin loading (ENG-EXT forbids dynamic loading of third-party code).
+5. **Orchestration.** `engine` drives every run. `connector` is the only service that talks to the third-party Services, and the only one that reads or decrypts third-party tokens. `identity` talks to the sign-in providers, to sign a user in and for nothing else (ADR 0027).
+6. **Providers.** A Service provider is a module of `connector`: `server/internal/connector/providers/<name>/`. A sign-in provider (OIDC) is a package of the identity library: `authkit/providers/<name>/`. There is no runtime plugin loading (ENG-EXT forbids dynamic loading of third-party code).
 7. **Work queue.** The queue is reached only through the `internal/platform/queue` interface. The current implementation is River (PostgreSQL). Engine code never imports River directly.
 8. **Scaling.** Services are stateless. They scale by adding replicas, and worker concurrency is set by configuration.
 9. **Runtimes.** Docker Compose is the reference runtime: development, evaluation and APK build. Kubernetes manifests are an additional target, not a replacement.
@@ -28,7 +28,7 @@ Breaking one of these requires an ADR in `docs/en/adr/`.
 ## 2. Repository layout
 
 ```
-server/                       single Go module (Makefile, .golangci.yml, Dockerfile live here)
+server/                       Go module of the services (Makefile, .golangci.yml, Dockerfile live here)
   cmd/<service>/              one main package per service, with its own .env.example
   internal/<service>/         service code (never imported by another service)
   internal/platform/          shared code: apperr, clock, config, crypto, egress, queue, authtoken,
@@ -36,6 +36,9 @@ server/                       single Go module (Makefile, .golangci.yml, Dockerf
   internal/connector/providers/<name>/   one folder per provider
   proto/area/<service>/v1/    gRPC contracts
   api/openapi.yaml            public API contract
+authkit/                      identity library, a separate Go module (ADR 0027)
+  principal/  access/         caller, platform roles, permissions: any service, no database
+  providers/<name>/           one folder per sign-in provider
 web/                          React SPA
 back-office/                  React SPA of the support and operations team (ADR 0018)
 mobile/                       Expo app
@@ -81,7 +84,7 @@ design/design-system/passation/   design handover: tokens, screens, components, 
 
 - **One long-lived branch: `main`**, protected: no direct push, squash merge only, linear history.
 - **Branch names**: `<type>/<ticket>-<short-description>`, for example `feat/T26-local-login`.
-- **Commits** follow Conventional Commits: `type(scope): summary`, on a single line (`git commit -m "…"`), with no body and no footer; what was done and why goes in the pull request description. The scope is omitted when a change touches several zones. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`. Scopes: `gateway`, `identity`, `connector`, `workflow`, `engine`, `platform`, `proto`, `api`, `web`, `mobile`, `deploy`, `ci`, `doc`.
+- **Commits** follow Conventional Commits: `type(scope): summary`, on a single line (`git commit -m "…"`), with no body and no footer; what was done and why goes in the pull request description. The scope is omitted when a change touches several zones. Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`. Scopes: `gateway`, `identity`, `connector`, `workflow`, `engine`, `platform`, `authkit`, `proto`, `api`, `web`, `mobile`, `deploy`, `ci`, `doc`.
 - **Pull requests**:
   - link their issue (`Closes #N`);
   - fill the template checklist, which is the Definition of Done;
@@ -118,10 +121,18 @@ design/design-system/passation/   design handover: tokens, screens, components, 
 | Error tracking | `sentry-go` pointed at GlitchTip |
 | OIDC / OAuth | `coreos/go-oidc/v3`, `golang.org/x/oauth2` |
 | Crypto | standard library (`crypto/aes`, `crypto/cipher` GCM, `crypto/ed25519`, `crypto/rand`) + `golang.org/x/crypto/argon2`, only through `platform/crypto` |
+| Second factor | `pquerna/otp` (TOTP), `go-webauthn/webauthn` (passkeys), only in `authkit/secondfactor` |
 | IDs | UUIDv7: standard `uuid` package if it generates v7, otherwise `google/uuid` |
 | Tests | `testing`, `google/go-cmp`, `testcontainers-go` |
 
 Any dependency outside this table needs a written justification in the pull request: purpose, maintenance, licence, known vulnerabilities.
+
+The two second-factor libraries, checked on 2026-12-27 (ADR 0027):
+
+| Library | Purpose | Maintenance | Licence | Known vulnerabilities |
+|---|---|---|---|---|
+| `pquerna/otp` | TOTP secrets and code checks (RFC 6238) | v1.5.0; few changes, last push in August 2025 | Apache-2.0 | none listed on osv.dev |
+| `go-webauthn/webauthn` | WebAuthn registration and assertion checks | v0.18.2 of September 2026, active; still 0.x, so a minor version may break the API | BSD-3-Clause | none listed on osv.dev |
 
 ### Rules
 
@@ -129,6 +140,7 @@ Any dependency outside this table needs a written justification in the pull requ
 - Constructors are wired by hand in `main.go`; no dependency-injection framework.
 - Interfaces are declared by the consumer and stay small (one to three methods). Test doubles are hand-written fakes.
 - **Boundaries.** `internal/<service>` may import `internal/platform`, never another `internal/<service>`. Services talk to each other through gRPC clients. Enforced by `depguard`.
+- **Identity library.** `authkit/` imports nothing from `server/`. `identity` imports all of it; `gateway`, `workflow`, `engine` and `connector` import only `authkit/principal` and `authkit/access`. It gets storage, password hashing, randomness, encryption, the clock, outbound HTTP and e-mail through small interfaces that the server implements. The separate `go.mod` enforces the first rule; the second is checked in review until `depguard` carries it.
 - **Errors.**
   - Wrap with `fmt.Errorf("...: %w", err)`.
   - Domain errors use `apperr.Error{Code, Message, Cause}`.
@@ -240,7 +252,7 @@ Any dependency outside this table needs a written justification in the pull requ
 
 ## 14. CI, images and supply chain
 
-- Platform: GitHub Actions. One workflow runs on every pull request; it detects which of `server`, `web`, `mobile`, `proto`, `api`, `deploy` changed and skips the jobs that do not apply (a skipped job counts as passed; a workflow skipped by a path filter would leave the required check pending forever).
+- Platform: GitHub Actions. One workflow runs on every pull request; it detects which of `server`, `web`, `mobile`, `proto`, `api`, `deploy`, `authkit` changed and skips the jobs that do not apply (a skipped job counts as passed; a workflow skipped by a path filter would leave the required check pending forever).
 - **Security scans**: `govulncheck`, `gosec` (inside golangci-lint), `pnpm audit`, Trivy (images), gitleaks (content and history). Findings of severity **High** or above block the merge.
 - **Accepted findings** are recorded with their rationale and compensating measures in `docs/en/security/accepted-findings.md`.
 - **Dockerfiles**:
@@ -266,15 +278,15 @@ Any dependency outside this table needs a written justification in the pull requ
 ## 17. Security rules
 
 - SQL is written only through sqlc. Building a query by concatenating strings is forbidden.
-- Outbound calls go only through `platform/egress`. Crypto goes only through `platform/crypto`.
+- Outbound calls go only through `platform/egress`. Crypto goes only through `platform/crypto`; `authkit/` reaches it through its interfaces. The one exception is the code and signature checks done inside `pquerna/otp` and `go-webauthn/webauthn` (§ 6).
 - Third-party tokens are decrypted only inside `connector`.
 - Cookies use the `__Host-` prefix and are `HttpOnly`, `Secure`, `SameSite=Lax`.
 - All input is validated against a contract before it is used: OpenAPI for HTTP, node JSON Schemas for workflows.
-- Services accept a user identity only from the signed internal token issued by `gateway`.
+- Services accept a user identity and their platform roles only from the signed internal token issued by `gateway`, never from a request field. `authkit/access` says what a role allows. Platform roles and team roles are two different types (ADR 0027).
 
 ## 18. Idempotent, modular, nothing hardcoded
 
-- Provider-specific code exists only inside `providers/<name>/`. A condition like `if provider == "github"` anywhere else is a review blocker.
+- Provider-specific code exists only inside `providers/<name>/`, in `connector` for a Service and in `authkit` for sign-in. A condition like `if provider == "github"` anywhere else is a review blocker.
 - Every queue handler is idempotent, and every job carries a uniqueness key. Delivery is **at least once**.
 - Every third-party side effect carries the idempotency key `run_id:node_id`. Where the provider cannot honour it, the limit is documented in the provider manifest.
 - Delays, intervals, retry counts and quotas come from the manifest, the environment or the database, **never from a constant in code**.
