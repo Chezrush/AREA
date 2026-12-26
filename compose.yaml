@@ -15,12 +15,20 @@ x-otel-env: &otel-env
   # Milliseconds. The default of a minute leaves a rate over one minute with a single point.
   OTEL_METRIC_EXPORT_INTERVAL: "15000"
 
+# The server images also build the identity library, outside their context ./server (ADR 0027).
+x-go-contexts: &go-contexts
+  authkit: ./authkit
+
 # Used by the services and by their migration jobs, so that a new migration is built and applied
 # together with the code that needs it.
 x-develop: &develop
   watch:
     - action: rebuild
       path: ./server
+      ignore:
+        - "**/.env"
+    - action: rebuild
+      path: ./authkit
       ignore:
         - "**/.env"
 
@@ -102,6 +110,7 @@ services:
     <<: *go-service
     build:
       context: ./server
+      additional_contexts: *go-contexts
       args:
         SERVICE: gateway
     environment:
@@ -140,6 +149,7 @@ services:
     <<: *go-service
     build: &identity-build
       context: ./server
+      additional_contexts: *go-contexts
       args:
         SERVICE: identity
     environment:
@@ -167,6 +177,7 @@ services:
     <<: *go-service
     build: &connector-build
       context: ./server
+      additional_contexts: *go-contexts
       args:
         SERVICE: connector
     environment:
@@ -192,6 +203,7 @@ services:
     <<: *go-service
     build: &workflow-build
       context: ./server
+      additional_contexts: *go-contexts
       args:
         SERVICE: workflow
     environment:
@@ -216,6 +228,7 @@ services:
     <<: *go-service
     build: &engine-build
       context: ./server
+      additional_contexts: *go-contexts
       args:
         SERVICE: engine
     command: ["api"]

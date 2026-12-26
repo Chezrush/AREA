@@ -1,0 +1,3 @@
+# Build context "authkit" of the server images: no local secret.
+**/.env
+**/.env.*

@@ -3,14 +3,19 @@
 # Image d'un service du serveur. Un seul Dockerfile pour tous les services : le service à
 # construire est choisi par l'argument SERVICE (gateway, identity...), qui correspond à cmd/<SERVICE>.
 #
-#   docker build --build-arg SERVICE=gateway -t area-gateway .
+# The context is server/; the identity library authkit/ comes in as a second, named context.
+#
+#   docker build --build-context authkit=../authkit --build-arg SERVICE=gateway -t area-gateway .
 
 FROM golang:1.27-alpine AS build
-WORKDIR /src
+WORKDIR /src/server
 
+# go.mod of the server replaces authkit with ../authkit.
+COPY --from=authkit go.mod /src/authkit/
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
+COPY --from=authkit . /src/authkit/
 COPY . .
 ARG SERVICE
 ARG VERSION=dev

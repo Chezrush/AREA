@@ -12,7 +12,7 @@ Complements `docs/en/CODE_CONTRACT.md` (§ 1, 6 to 9, 13 to 19). If they disagre
 | `make migrate SERVICE=identity` | applies that service's migrations |
 | `make migration SERVICE=identity NAME=add_sessions` | creates a timestamped goose migration (up + down) |
 
-The root `Makefile` delegates the server targets to `server/Makefile`. That file runs the tools through Docker by default (no local Go needed); add `LOCAL=1` to use local tools.
+The root `Makefile` delegates the server targets to `server/Makefile`. The Go targets, shared with `authkit/` in `go.mk`, run the tools through Docker by default (no local Go needed); add `LOCAL=1` to use local tools.
 
 ## Where things go
 

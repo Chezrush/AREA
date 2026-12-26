@@ -31,8 +31,12 @@ workflow**. En local :
 
 ```sh
 make -C server check     # govulncheck compris
+make -C authkit check    # la bibliothèque d'identité
 pnpm audit
 ```
+
+`server/` construit `authkit/` depuis le dossier voisin. Après un changement de `authkit/go.mod`, lancer
+aussi `go mod tidy` dans `server/`, sinon le build du serveur le réclame.
 
 ## Exécutions qui ont bloqué
 

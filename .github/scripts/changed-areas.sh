@@ -29,6 +29,8 @@ else
       # The clients are generated from the API contract.
       server/api/*) server=true images=true clients=true ;;
       server/*) server=true images=true ;;
+      # The identity library is built into the server images.
+      authkit/* | go.mk) server=true images=true ;;
       deploy/* | compose*.yaml | .env.example) images=true ;;
       packages/* | tools/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml | biome.json* | tsconfig*.json | .npmrc)
         clients=true
