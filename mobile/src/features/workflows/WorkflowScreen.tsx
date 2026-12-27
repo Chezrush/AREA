@@ -19,7 +19,7 @@ import {
 import { space } from '@area/ui-tokens';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { CircleCheck, CirclePause, ExternalLink } from 'lucide-react-native';
+import { CircleCheck, CirclePause, ExternalLink, Unplug } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Linking, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,6 +27,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LoadError, Loading } from '@/components/QueryStates';
 import { Screen } from '@/components/Screen';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
+import { brokenService } from '@/features/services/brokenService';
+import { useConnections } from '@/features/services/useConnections';
 import { errorMessage } from '@/i18n/errorMessage';
 
 import { byDay, startOf } from './days';
@@ -49,6 +51,7 @@ export function WorkflowScreen({ workflowId }: WorkflowScreenProps) {
   const workflow = useWorkflow(workflowId);
   const runs = useRuns(workflowId);
   const catalogue = useCatalogue();
+  const connections = useConnections();
   const toggle = useSetWorkflowEnabled();
   const tone = useWorkflowTone(workflowId);
   const language = i18n.language === 'fr' ? 'fr' : 'en';
@@ -72,6 +75,17 @@ export function WorkflowScreen({ workflowId }: WorkflowScreenProps) {
 
   const { name, enabled, graph } = workflow.data;
   const steps = workflowSteps(graph, catalogue.data?.services ?? [], language, t);
+  const lost = brokenService(
+    steps.map(({ serviceId }) => serviceId),
+    catalogue.data?.services ?? [],
+    connections.data,
+  );
+  const broken = steps.find(({ serviceId }) => lost !== undefined && serviceId === lost)?.service;
+  const state = broken
+    ? { icon: Unplug, label: t('workflows.state.broken') }
+    : enabled
+      ? { icon: CircleCheck, label: t('workflows.state.enabled') }
+      : { icon: CirclePause, label: t('workflows.state.disabled') };
   const mark = (id: string | undefined) => steps.find((step) => step.id === id)?.mark;
   const hour = new Intl.DateTimeFormat(language, {
     hour: '2-digit',
@@ -81,15 +95,17 @@ export function WorkflowScreen({ workflowId }: WorkflowScreenProps) {
 
   return (
     <HeroPanel
-      color={tone}
+      color={broken ? 'grenadine' : tone}
       topInset={insets.top + space['2']}
       bottomInset={insets.bottom + space['5']}
+      sideInset={Math.max(insets.left, insets.right)}
       refreshControl={
         <RefreshControl
           refreshing={runs.isRefetching}
           onRefresh={() => {
             void workflow.refetch();
             void runs.refetch();
+            void connections.refetch();
           }}
           tintColor={colors.ink}
           colors={[colors.ink]}
@@ -102,13 +118,7 @@ export function WorkflowScreen({ workflowId }: WorkflowScreenProps) {
           <StatusBar style="dark" />
           <AppBar
             {...back}
-            center={
-              <StatusBadge
-                kind="ink"
-                icon={enabled ? CircleCheck : CirclePause}
-                label={t(enabled ? 'workflows.state.enabled' : 'workflows.state.disabled')}
-              />
-            }
+            center={<StatusBadge kind="ink" {...state} />}
             trailing={
               <Switch
                 label={t('workflows.toggle.label', { name })}
@@ -129,6 +139,15 @@ export function WorkflowScreen({ workflowId }: WorkflowScreenProps) {
             reason: errorMessage(t, errorCode(toggle.error)),
           })}
         </FormMessage>
+      ) : null}
+      {broken ? (
+        <Button
+          label={t('workflows.reconnect.default', { service: broken })}
+          icon={ExternalLink}
+          isFullWidth
+          accessibilityHint={t('workflows.web.browser')}
+          onPress={() => void Linking.openURL(`${address}/services`)}
+        />
       ) : null}
       <Button
         label={t('workflows.web.open')}

@@ -93,7 +93,12 @@ describe('WorkflowListScreen', () => {
         Response.json({ items: [other, workflow('w2', 'Issues to Discord', true)] }),
       'GET /api/about.json': () => Response.json(catalogue),
       'GET /api/v1/connections': () =>
-        Response.json({ items: [{ id: 'c1', serviceId: 'discord', status: 'needs_reauth' }] }),
+        Response.json({
+          items: [
+            { id: 'c1', serviceId: 'discord', status: 'needs_reauth' },
+            { id: 'c2', serviceId: 'github', status: 'connected' },
+          ],
+        }),
     });
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue();
     await renderList();
@@ -108,18 +113,29 @@ describe('WorkflowListScreen', () => {
     expect(open).toHaveBeenCalledWith('http://10.0.2.2:8080/services');
   });
 
-  it('says that all is good only when the connections are known', async () => {
-    const routes = {
-      'GET /api/v1/workflows': () => Response.json({ items: [workflow('w1', 'Playlist', true)] }),
-    };
-    fakeServer(routes);
+  it.each([
+    ['All good', ['github', 'discord'], undefined],
+    ['1 AREA needs you', ['github'], undefined],
+    ['My AREAs', ['github', 'discord'], 'more'],
+    ['My AREAs', undefined, undefined],
+  ])('says "%s" when %p are connected and the next page is %p', async (title, connected, next) => {
+    fakeServer({
+      'GET /api/v1/workflows': () =>
+        Response.json({ items: [workflow('w1', 'Playlist', true)], nextCursor: next }),
+      'GET /api/about.json': () => Response.json(catalogue),
+      'GET /api/v1/connections': () =>
+        connected
+          ? Response.json({
+              items: connected.map((serviceId) => ({
+                id: serviceId,
+                serviceId,
+                status: 'connected',
+              })),
+            })
+          : problem(503, 'server.unavailable'),
+    });
     await renderList();
-    expect(await screen.findByRole('header', { name: 'My AREAs' })).toBeOnTheScreen();
-    await screen.unmount();
-
-    fakeServer({ ...routes, 'GET /api/v1/connections': () => Response.json({ items: [] }) });
-    await renderList();
-    expect(await screen.findByRole('header', { name: 'All good' })).toBeOnTheScreen();
+    expect(await screen.findByRole('header', { name: title })).toBeOnTheScreen();
   });
 
   it('keeps the list when the server stops answering, without its switches', async () => {

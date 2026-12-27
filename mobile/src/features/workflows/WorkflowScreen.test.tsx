@@ -1,10 +1,18 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
 
 import { useSession } from '@/features/auth/SessionProvider';
 import { i18n } from '@/i18n';
 import { nodeName } from './runsApi';
-import { catalogue, fakeServer, fakeSession, withQueryClient, workflow } from './testing';
+import {
+  catalogue,
+  type FakeRoutes,
+  fakeServer,
+  fakeSession,
+  withQueryClient,
+  workflow,
+} from './testing';
 import { WorkflowScreen } from './WorkflowScreen';
 
 const mockRouter = { canGoBack: jest.fn(() => true), back: jest.fn(), replace: jest.fn() };
@@ -14,11 +22,12 @@ jest.mock('@/features/server/ServerAddressProvider', () => ({
   useServerAddress: () => ({ address: 'http://10.0.2.2:8080', ready: true, setAddress: jest.fn() }),
 }));
 
-function serve(runs: unknown[]) {
+function serve(runs: unknown[], routes: FakeRoutes = {}) {
   fakeServer({
     'GET /api/v1/workflows/w1': () => Response.json(workflow('w1', 'Issues to Discord', true)),
     'GET /api/v1/workflows/w1/runs': () => Response.json({ items: runs }),
     'GET /api/about.json': () => Response.json(catalogue),
+    ...routes,
   });
   jest.mocked(useSession).mockReturnValue(fakeSession());
 }
@@ -70,7 +79,34 @@ describe('WorkflowScreen', () => {
     expect(screen.getByRole('header', { name: 'Issues to Discord' })).toBeOnTheScreen();
   });
 
-  it('pauses the AREA, and says why when the server refuses', async () => {
+  it('pauses the AREA here and in the list', async () => {
+    serve([], {
+      'PATCH /api/v1/workflows/w1': () => Response.json(workflow('w1', 'Issues to Discord', false)),
+    });
+    const client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
+        mutations: { gcTime: Number.POSITIVE_INFINITY },
+      },
+    });
+    const list = ['workflows', 'http://10.0.2.2:8080'];
+    client.setQueryData(list, {
+      pages: [{ items: [workflow('w1', 'Issues to Discord', true)] }],
+      pageParams: [undefined],
+    });
+    await render(
+      <QueryClientProvider client={client}>
+        <WorkflowScreen workflowId="w1" />
+      </QueryClientProvider>,
+    );
+
+    await fireEvent.press(await screen.findByRole('switch', { name: 'Turn on Issues to Discord' }));
+
+    expect(await screen.findByText('Paused')).toBeOnTheScreen();
+    expect(client.getQueryData(list)).toMatchObject({ pages: [{ items: [{ enabled: false }] }] });
+  });
+
+  it('says why the AREA could not be paused when the server refuses', async () => {
     serve([]);
     await render(withQueryClient(<WorkflowScreen workflowId="w1" />));
 
@@ -81,6 +117,16 @@ describe('WorkflowScreen', () => {
       /Issues to Discord could not be changed/,
     );
     expect(screen.getByText('Active')).toBeOnTheScreen();
+  });
+
+  it('says which service to connect', async () => {
+    serve([], {
+      'GET /api/v1/connections': () =>
+        Response.json({ items: [{ id: 'c1', serviceId: 'github', status: 'connected' }] }),
+    });
+    await render(withQueryClient(<WorkflowScreen workflowId="w1" />));
+    expect(await screen.findByRole('button', { name: 'Reconnect Discord' })).toBeOnTheScreen();
+    expect(screen.getByText('Reconnect')).toBeOnTheScreen();
   });
 
   it('goes back to the list', async () => {

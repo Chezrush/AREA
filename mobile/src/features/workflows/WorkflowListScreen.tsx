@@ -32,6 +32,7 @@ import { Linking, View } from 'react-native';
 import { LoadError, Loading } from '@/components/QueryStates';
 import { Screen } from '@/components/Screen';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
+import { brokenService } from '@/features/services/brokenService';
 import { useConnections } from '@/features/services/useConnections';
 import { errorMessage } from '@/i18n/errorMessage';
 
@@ -52,19 +53,26 @@ export function WorkflowListScreen() {
   const toggle = useSetWorkflowEnabled();
   const web = `${address}/workflows`;
 
-  const lost = connections.data?.filter(({ status }) => status === 'needs_reauth') ?? [];
+  const services = catalogue.data?.services ?? [];
   const items = (workflows.data?.pages.flatMap((page) => page.items) ?? []).map(
     (workflow, index) => {
-      const steps = workflowSteps(workflow.graph, catalogue.data?.services ?? [], language, t);
-      const broken = steps.find((step) =>
-        lost.some(({ serviceId }) => serviceId === step.serviceId),
+      const steps = workflowSteps(workflow.graph, services, language, t);
+      const lost = brokenService(
+        steps.map(({ serviceId }) => serviceId),
+        services,
+        connections.data,
       );
-      return { ...workflow, steps, tone: toneAt(index), brokenService: broken?.service };
+      return {
+        ...workflow,
+        steps,
+        tone: toneAt(index),
+        broken: steps.find(({ serviceId }) => lost !== undefined && serviceId === lost)?.service,
+      };
     },
   );
-  const needing = items.filter(({ brokenService }) => brokenService !== undefined).length;
+  const needing = items.filter(({ broken }) => broken !== undefined).length;
   // What needs someone comes first.
-  const sorted = [...items].sort((a, b) => Number(!a.brokenService) - Number(!b.brokenService));
+  const sorted = [...items].sort((a, b) => Number(!a.broken) - Number(!b.broken));
   const failedToggle = toggle.isError
     ? items.find((workflow) => workflow.id === toggle.variables?.id)
     : undefined;
@@ -75,10 +83,9 @@ export function WorkflowListScreen() {
     if (needing > 0) {
       return t(needing === 1 ? 'workflows.needs.one' : 'workflows.needs.other', { count: needing });
     }
-    // Nothing is said to be fine before it is known.
-    return connections.isSuccess && !isStale
-      ? t('workflows.allGood.default')
-      : t('workflows.title.default');
+    // Nothing is said to be fine before all of it is known.
+    const isKnown = connections.isSuccess && catalogue.isSuccess && !workflows.hasNextPage;
+    return isKnown && !isStale ? t('workflows.allGood.default') : t('workflows.title.default');
   };
 
   return (
@@ -152,8 +159,8 @@ export function WorkflowListScreen() {
             />
           ) : null}
           <AreaStack label={t('workflows.title.default')} isStale={isStale}>
-            {sorted.map(({ id, name, enabled, steps, tone, brokenService }) => {
-              const badge = brokenService
+            {sorted.map(({ id, name, enabled, steps, tone, broken }) => {
+              const badge = broken
                 ? ({ kind: 'bad', icon: Unplug, label: t('workflows.state.broken') } as const)
                 : enabled
                   ? ({
@@ -173,12 +180,12 @@ export function WorkflowListScreen() {
                   tone={tone}
                   onPress={() => router.push({ pathname: '/workflows/[id]', params: { id } })}
                   isPaused={!enabled}
-                  needsAction={brokenService !== undefined}
+                  needsAction={broken !== undefined}
                   chain={
                     <FlowChain
                       {...chainOf(steps)}
                       isOff={!enabled}
-                      isDisconnected={brokenService !== undefined && steps.length === 2}
+                      {...(broken !== undefined && { isDisconnected: true })}
                     />
                   }
                   status={<StatusBadge {...badge} />}
@@ -190,10 +197,10 @@ export function WorkflowListScreen() {
                       onChange={(isOn) => toggle.mutate({ id, enabled: isOn })}
                     />
                   }
-                  {...(brokenService !== undefined && {
+                  {...(broken !== undefined && {
                     callToAction: (
                       <Button
-                        label={t('workflows.reconnect.default', { service: brokenService })}
+                        label={t('workflows.reconnect.default', { service: broken })}
                         icon={ExternalLink}
                         variant="cassis"
                         isFullWidth

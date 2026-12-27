@@ -4,6 +4,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect, useState } from 'react';
+import { refetchOnReturn } from '@/api/refetchOnReturn';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { Launch } from '@/features/launch/Launch';
 import { ServerAddressProvider, useServerAddress } from '@/features/server/ServerAddressProvider';
@@ -17,6 +18,7 @@ export default function RootLayout() {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: retryApiCall } } }),
   );
+  useEffect(refetchOnReturn, []);
 
   return (
     <QueryClientProvider client={queryClient}>
