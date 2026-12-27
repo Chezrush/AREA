@@ -28,7 +28,7 @@ import {
 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { View } from 'react-native';
+import { AccessibilityInfo, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { serviceMark } from '@/features/services/serviceMark';
 
@@ -64,10 +64,18 @@ export function ServerScreen() {
   const insets = useSafeAreaInsets();
   const saved = useServerAddress();
   const [address, setAddress] = useState(saved.address ?? suggestedAddress);
+  const isOpen = useRef(true);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
   const check = useMutation({
     mutationFn: async (input: string) => {
       const result = await checkServer(input);
-      if (result.ok) {
+      // Leaving the screen gives up the change, which would log the user out.
+      if (result.ok && isOpen.current) {
         await saved.setAddress(result.address);
       }
       return result;
@@ -98,12 +106,19 @@ export function ServerScreen() {
         color: 'orgeat' as const,
       }))
     : [];
+  const summary = t(services.length === 1 ? 'server.found.one' : 'server.found.other', {
+    count: services.length,
+  });
+  useEffect(() => {
+    if (phase === 'found') AccessibilityInfo.announceForAccessibility(summary);
+  }, [phase, summary]);
 
   return (
     <HeroPanel
       color={color}
       topInset={insets.top + space['2']}
       bottomInset={insets.bottom + space['5']}
+      sideInset={Math.max(insets.left, insets.right)}
       header={
         <>
           {/* The colour behind the system bar is light in both themes. */}
@@ -171,12 +186,7 @@ export function ServerScreen() {
               title={t('server.result.degraded', { address: result.address })}
             />
           ) : null}
-          <ServerSummary
-            title={t(services.length === 1 ? 'server.found.one' : 'server.found.other', {
-              count: services.length,
-            })}
-            services={services}
-          />
+          <ServerSummary title={summary} services={services} />
         </>
       ) : null}
       <View style={{ flex: 1 }} />

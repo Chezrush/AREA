@@ -1,7 +1,7 @@
 import { useTheme } from '@area/ui-native';
 import { space } from '@area/ui-tokens';
 import type { ReactNode } from 'react';
-import { RefreshControl, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Props of {@link Screen}. */
@@ -26,7 +26,12 @@ export function Screen({ children, banner, refresh, hasHeader = false }: ScreenP
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.ground }}>
+    // iOS moves the field by itself; Android needs the room of the keyboard taken from the screen.
+    <KeyboardAvoidingView
+      behavior="padding"
+      enabled={Platform.OS === 'android'}
+      style={{ flex: 1, backgroundColor: colors.ground }}
+    >
       {banner ? <View style={{ paddingTop: top, ...sides }}>{banner}</View> : null}
       <ScrollView
         contentContainerStyle={{
@@ -53,6 +58,6 @@ export function Screen({ children, banner, refresh, hasHeader = false }: ScreenP
       >
         {children}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
