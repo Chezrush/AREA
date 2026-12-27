@@ -67,8 +67,9 @@ Le staging et la production y tournent tous les deux.
   Le correctif est un nouveau commit qui met à jour la dépendance ou l'image de base ; sans correctif
   publié, le constat est accepté dans `.trivyignore` avec sa raison dans
   `docs/en/security/accepted-findings.md`.
-- L'APK Android n'est pas l'une de ces images : `mobile-builder` le construit en local. La façon dont un
-  client web déployé l'obtient reste ouverte : une instance déployée répond 404 sur `/download/area.apk`.
+- L'APK Android n'est pas l'une de ces images. Le workflow de release le construit, le joint à la GitHub
+  Release et le copie dans le volume que sert le client web, sur les deux environnements (#386). Entre deux
+  versions publiées, le staging propose donc l'APK de la dernière, pas celui de `main`.
 - Le staging et la production sont deux projets Compose avec leurs propres volumes et secrets sur un seul
   hôte : ils ne partagent pas de données, mais ils partagent sa mémoire et son disque.
 - L'image web met à niveau ses paquets de base à la construction, parce que l'image de base nginx a du

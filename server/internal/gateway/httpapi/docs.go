@@ -2,19 +2,19 @@ package httpapi
 
 import "net/http"
 
-// docsPage est l'interface navigable du contrat, rendue par Scalar.
+// docsPage is the browsable view of the contract, rendered by Scalar.
 //
-// Le script est chargé depuis jsDelivr en version figée, avec un hash d'intégrité (SRI) : si le
-// fichier servi par le CDN change, le navigateur refuse de l'exécuter. Pour mettre Scalar à jour,
-// changer la version et recalculer le hash :
+// The script is loaded from jsDelivr at a pinned version, with an integrity hash (SRI): when the file
+// served by the CDN changes, the browser refuses to run it. To update Scalar, change the version and
+// compute the hash again:
 //
 //	curl -sL https://cdn.jsdelivr.net/npm/@scalar/api-reference@<version>/dist/browser/standalone.js \
 //	  | openssl dgst -sha384 -binary | openssl base64 -A
 //
-// data-url est relatif : la page fonctionne derrière Traefik (/api/docs → /api/openapi.yaml)
-// comme en accès direct (/docs → /openapi.yaml).
+// data-url is relative: the page works behind Traefik (/api/docs → /api/openapi.yaml) as well as
+// directly (/docs → /openapi.yaml).
 const docsPage = `<!doctype html>
-<html lang="fr">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

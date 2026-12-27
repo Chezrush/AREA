@@ -18,16 +18,8 @@ sha=${2:?$usage}
 [[ $environment == staging || $environment == production ]] || { echo "$usage" >&2; exit 2; }
 [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "$usage" >&2; exit 2; }
 : "${DEPLOY_HOST:?set DEPLOY_HOST}"
-
-# ServerAlive: pulling the images can leave the connection silent for a while.
-options=(-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15)
-if [[ -n ${DEPLOY_SSH_KEY_FILE:-} ]]; then
-  options+=(-i "$DEPLOY_SSH_KEY_FILE" -o IdentitiesOnly=yes)
-fi
-if [[ -n ${DEPLOY_KNOWN_HOSTS_FILE:-} ]]; then
-  options+=(-o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE" -o StrictHostKeyChecking=yes)
-fi
-target=${DEPLOY_USER:-deploy}@$DEPLOY_HOST
+# shellcheck source=deploy/ssh/connection.sh
+source "$(dirname "${BASH_SOURCE[0]}")/connection.sh"
 directory=/opt/area/$environment
 
 proxy_config=$(git rev-parse "$sha:deploy/traefik")
