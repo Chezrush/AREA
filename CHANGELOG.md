@@ -14,6 +14,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 - Compose networks are split (#655): the proxy, the web client and Redis can no longer open a connection to a gRPC service or to PostgreSQL. Callers are still not authenticated (ADR 0017), and OrbStack does not enforce the separation. The first deployment recreates every container; the former `area-<environment>_default` network stays, empty. The SYS-OBS demo now sends its events through the `area_services` network.
 
+### Added
+
+- `authkit/`, the identity library of ADR 0027, as a Go module of its own (#669). It holds no identity logic yet. `server/` points to it with a `replace` directive, the server images receive it as a named build context (`docker build --build-context authkit=authkit … server`), and `make check`, `make test`, the CI, the daily scan and Dependabot cover it. Its lint rules and a test refuse any import of `server/`.
+
+### Changed
+
+- The Go checks of `server/` and `authkit/` share `go.mk`. The `Lint`, `Tests` and `Vulnérabilités` CI jobs now run once per module (#669).
+
 ## [0.2.0] - 2026-12-27
 
 ### Security

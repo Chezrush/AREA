@@ -121,3 +121,5 @@ require (
 	golang.org/x/tools v0.53.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972 // indirect
 )
+
+replace github.com/Chezrush/AREA/authkit => ../authkit

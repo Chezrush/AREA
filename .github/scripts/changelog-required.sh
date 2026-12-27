@@ -12,7 +12,7 @@ while IFS= read -r -d '' path; do
     # Not an exit: git would be cut off while it writes a long list, and the step would fail.
     CHANGELOG.md) updated=true ;;
     *.md) ;; # documentation, also next to the code
-    server/* | web/* | mobile/* | packages/* | deploy/* | compose*.yaml | .github/workflows/* | .github/actions/* | .env.example)
+    server/* | authkit/* | go.mk | web/* | mobile/* | packages/* | deploy/* | compose*.yaml | .github/workflows/* | .github/actions/* | .env.example)
       covered+=("$path")
       ;;
   esac
