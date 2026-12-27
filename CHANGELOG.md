@@ -6,9 +6,9 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
-### Changed
+### Added
 
-- The Go code of the server is in English (#680): comments, log messages, errors and test messages. Log messages such as `appel gRPC` or `requête HTTP` are now `gRPC call` and `HTTP request`, the internal error sent to gRPC callers is `internal error`, and the API documentation page declares `lang="en"`.
+- The Android APK of a release is served on `/download/area.apk` of production and staging as soon as the tag is released, and `redeploy` puts back the APK of the release it deploys (#386). Until now it was copied by hand.
 
 ### Security
 
@@ -21,6 +21,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Changed
 
 - The Go checks of `server/` and `authkit/` share `go.mk`. The `Lint`, `Tests` and `Vulnérabilités` CI jobs now run once per module (#669).
+- The Go code of the server is in English (#680): comments, log messages, errors and test messages. Log messages such as `appel gRPC` or `requête HTTP` are now `gRPC call` and `HTTP request`, the internal error sent to gRPC callers is `internal error`, and the API documentation page declares `lang="en"`.
 
 ## [0.2.0] - 2026-12-27
 

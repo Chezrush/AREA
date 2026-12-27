@@ -1,15 +1,18 @@
-# Runs deploy/ssh/deploy.sh from a workflow. The job that calls it names the GitHub environment
+# Runs the scripts of deploy/ssh/ from a workflow. The job that calls it names the GitHub environment
 # (staging or production) that holds the secrets, and has checked out the commit to deploy.
 name: Deploy over SSH
-description: Deploys the published images of one commit to staging or production.
+description: Deploys the published images of one commit, an Android APK, or both, to staging or production.
 
 inputs:
   environment:
     description: staging or production
     required: true
   sha:
-    description: Full SHA of the commit to deploy
-    required: true
+    description: Full SHA of the commit to deploy; empty leaves the running release alone
+    default: ""
+  apk:
+    description: APK file to serve on /download/area.apk; empty keeps the one that is served
+    default: ""
   host:
     description: Address of the host (secret DEPLOY_HOST)
     required: true
@@ -28,6 +31,7 @@ runs:
       env:
         ENVIRONMENT: ${{ inputs.environment }}
         SHA: ${{ inputs.sha }}
+        APK: ${{ inputs.apk }}
         DEPLOY_HOST: ${{ inputs.host }}
         SSH_KEY: ${{ inputs.ssh-key }}
         KNOWN_HOSTS: ${{ inputs.known-hosts }}
@@ -38,10 +42,23 @@ runs:
             exit 1
           fi
         done
+        if [[ -z $SHA && -z $APK ]]; then
+          echo "::error::Neither a commit nor an APK to deploy."
+          exit 1
+        fi
         work=$(mktemp -d)
         trap 'rm -rf "$work"' EXIT
         (umask 077 && printf '%s\n' "$SSH_KEY" >"$work/key")
         printf '%s\n' "$KNOWN_HOSTS" >"$work/known_hosts"
-        DEPLOY_SSH_KEY_FILE=$work/key DEPLOY_KNOWN_HOSTS_FILE=$work/known_hosts \
+        export DEPLOY_SSH_KEY_FILE=$work/key DEPLOY_KNOWN_HOSTS_FILE=$work/known_hosts
+        if [[ -n $SHA ]]; then
           bash deploy/ssh/deploy.sh "$ENVIRONMENT" "$SHA"
-        echo "\`$ENVIRONMENT\` runs \`$SHA\`." >>"$GITHUB_STEP_SUMMARY"
+          echo "\`$ENVIRONMENT\` runs \`$SHA\`." >>"$GITHUB_STEP_SUMMARY"
+        fi
+        if [[ -n $APK ]]; then
+          if ! bash deploy/ssh/publish-apk.sh "$ENVIRONMENT" "$APK"; then
+            echo "::error::Only the APK failed: $ENVIRONMENT keeps the previous one. The release itself is not affected."
+            exit 1
+          fi
+          echo "\`$ENVIRONMENT\` serves \`$APK\`." >>"$GITHUB_STEP_SUMMARY"
+        fi

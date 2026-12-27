@@ -75,3 +75,26 @@ jobs:
           host: ${{ secrets.DEPLOY_HOST }}
           ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
           known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      # After the deployment: a missing APK must not delay a rollback.
+      - name: Fetch the APK of the release
+        id: apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          trap 'echo "::error::$TAG runs, but its APK could not be fetched: the previous one stays."' ERR
+          file=$(gh release view "$TAG" --json assets --jq '[.assets[].name | select(endswith(".apk"))][0] // ""')
+          if [[ -z $file ]]; then
+            echo "::notice::$TAG has no APK: the one that is served stays."
+            exit
+          fi
+          gh release download "$TAG" --pattern "$file"
+          echo "file=$file" >>"$GITHUB_OUTPUT"
+      - if: steps.apk.outputs.file != ''
+        uses: ./.github/actions/deploy
+        with:
+          environment: ${{ inputs.environment }}
+          apk: ${{ steps.apk.outputs.file }}
+          host: ${{ secrets.DEPLOY_HOST }}
+          ssh-key: ${{ secrets.DEPLOY_SSH_KEY }}
+          known-hosts: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
