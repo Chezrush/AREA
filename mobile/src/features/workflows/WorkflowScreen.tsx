@@ -18,12 +18,12 @@ import {
 } from '@area/ui-native';
 import { space } from '@area/ui-tokens';
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { CircleCheck, CirclePause, ExternalLink, Unplug } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
 import { Linking, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { DarkStatusBar } from '@/components/DarkStatusBar';
 import { LoadError, Loading } from '@/components/QueryStates';
 import { Screen } from '@/components/Screen';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
@@ -114,8 +114,7 @@ export function WorkflowScreen({ workflowId }: WorkflowScreenProps) {
       }
       header={
         <>
-          {/* The colour behind the system bar is light in both themes. */}
-          <StatusBar style="dark" />
+          <DarkStatusBar />
           <AppBar
             {...back}
             center={<StatusBadge kind="ink" {...state} />}

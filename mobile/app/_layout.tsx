@@ -4,6 +4,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect, useState } from 'react';
+import { Platform } from 'react-native';
 import { refetchOnReturn } from '@/api/refetchOnReturn';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { Launch } from '@/features/launch/Launch';
@@ -54,7 +55,7 @@ function ChosenTheme({ children }: { children: ReactNode }) {
  */
 function RootStack() {
   const theme = useThemePreference();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const server = useServerAddress();
   const session = useSession();
   const [hasLanguage, setHasLanguage] = useState(false);
@@ -76,6 +77,8 @@ function RootStack() {
           screenOptions={{
             // Each screen draws its own top, as AREA UI does.
             headerShown: false,
+            // iOS reads the system bar from the screen; Android from the StatusBar component.
+            ...(Platform.OS === 'ios' && { statusBarStyle: scheme === 'dark' ? 'light' : 'dark' }),
             contentStyle: { backgroundColor: colors.ground },
           }}
         >
