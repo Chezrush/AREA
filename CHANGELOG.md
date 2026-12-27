@@ -21,6 +21,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Changed
 
 - Mobile client (#294): the settings become the profile, with the account, the language (system, English or French), the theme (system, light or dark), the server address and a confirmation before logging out. The two choices are kept on the phone.
+- The scrim of a `Dialog` or a `Sheet` of `@area/ui-native` covers the system bars of Android, and a long `value` of `ListRow` leaves room for the title.
 - Mobile client (#285, #287): the list shows each AREA as a card with its chain of services, and puts first the ones whose service must be connected. It is read again when the user comes back to the app. The screen of an AREA shows its switch, its steps and its runs by day. When the server stops answering, the list read before stays on screen.
 - A `FlowChain` of `@area/ui-native` with few steps no longer leaves an empty space above and below it.
 - Mobile client (#298, #295): the server, login and registration screens follow the AREA UI design. The server screen lists the services it found, and checks by itself the address set at build time with `EXPO_PUBLIC_SERVER_ADDRESS`, if any. The login screen names the server, and a password can be shown.

@@ -39,36 +39,39 @@ async function renderScreen(logout: () => Response = () => new Response(null, { 
   return server;
 }
 
-describe.each(['ios', 'android'] as const)('SettingsScreen on %s', (os) => {
-  beforeEach(async () => {
-    jest.replaceProperty(Platform, 'OS', os);
-    signOut.mockClear();
-    jest.mocked(SecureStore.setItemAsync).mockClear();
-    await i18n.changeLanguage('en');
-  });
+describe.each(['ios', 'android'] as const)(
+  'SettingsScreen, with the rows and the question of %s',
+  (os) => {
+    beforeEach(async () => {
+      jest.replaceProperty(Platform, 'OS', os);
+      signOut.mockClear();
+      jest.mocked(SecureStore.setItemAsync).mockClear();
+      await i18n.changeLanguage('en');
+    });
 
-  it('says who is logged in and opens the server', async () => {
-    await renderScreen();
-    expect(await screen.findByText('ada@example.com')).toBeOnTheScreen();
-    await fireEvent.press(screen.getByRole('button', { name: 'Server address, 10.0.2.2:8080' }));
-    expect(mockRouter.push).toHaveBeenCalledWith('/server');
-  });
+    it('says who is logged in and opens the server', async () => {
+      await renderScreen();
+      expect(await screen.findByText('ada@example.com')).toBeOnTheScreen();
+      await fireEvent.press(screen.getByRole('button', { name: 'Server address, 10.0.2.2:8080' }));
+      expect(mockRouter.push).toHaveBeenCalledWith('/server');
+    });
 
-  it('asks before logging out', async () => {
-    const server = await renderScreen();
-    await fireEvent.press(await screen.findByRole('button', { name: 'Log out' }));
-    expect(signOut).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    it('asks before logging out', async () => {
+      const server = await renderScreen();
+      await fireEvent.press(await screen.findByRole('button', { name: 'Log out' }));
+      expect(signOut).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Log out' }));
-    const answers = await screen.findAllByRole('button', { name: 'Log out' });
-    await fireEvent.press(answers[answers.length - 1] as (typeof answers)[number]);
-    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
-    expect(server.mock.calls.some(([request]) => (request as Request).method === 'POST')).toBe(
-      true,
-    );
-  });
-});
+      await fireEvent.press(screen.getByRole('button', { name: 'Log out' }));
+      const answers = await screen.findAllByRole('button', { name: 'Log out' });
+      await fireEvent.press(answers[answers.length - 1] as (typeof answers)[number]);
+      await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+      expect(server.mock.calls.some(([request]) => (request as Request).method === 'POST')).toBe(
+        true,
+      );
+    });
+  },
+);
 
 describe('the choices of the profile, on Android', () => {
   beforeEach(async () => {
