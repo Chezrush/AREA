@@ -62,8 +62,9 @@ Staging and production both run on it.
 - A vulnerability published after a merge can stop a publication although no code changed. The fix
   is a new commit that updates the dependency or the base image; without a published fix, the
   finding is accepted in `.trivyignore` with its reason in `docs/en/security/accepted-findings.md`.
-- The Android APK is not one of these images: `mobile-builder` builds it locally. How a deployed web
-  client gets it is still open: a deployed instance answers 404 on `/download/area.apk`.
+- The Android APK is not one of these images. The release workflow builds it, attaches it to the GitHub
+  Release and copies it to the volume that the web client serves, on both environments (#386). Between two
+  releases, staging therefore offers the APK of the last one, not that of `main`.
 - Staging and production are two Compose projects with their own volumes and secrets on one host:
   they do not share data, but they share its memory and its disk.
 - The web image upgrades its base packages at build time, because the nginx base image lags behind

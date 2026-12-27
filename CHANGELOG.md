@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Added
+
+- The Android APK of a release is served on `/download/area.apk` of production and staging as soon as the tag is released, and `redeploy` puts back the APK of the release it deploys (#386). Until now it was copied by hand.
+
 ### Security
 
 - Compose networks are split (#655): the proxy, the web client and Redis can no longer open a connection to a gRPC service or to PostgreSQL. Callers are still not authenticated (ADR 0017), and OrbStack does not enforce the separation. The first deployment recreates every container; the former `area-<environment>_default` network stays, empty. The SYS-OBS demo now sends its events through the `area_services` network.

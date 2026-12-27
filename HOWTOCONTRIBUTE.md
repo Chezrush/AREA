@@ -133,7 +133,7 @@ In `packages/ui` (see its [README](packages/ui/README.md)):
 
 ## Release a version
 
-A release is a `vX.Y.Z` tag on a commit of `main`. Before 1.0.0 the minor number carries the milestones (`v0.1.0` is the MVP, code contract section 5). The tag starts [`release.yml`](.github/workflows/release.yml), which gives the images of that commit the version tag, without building them again, builds the Android APK, creates the GitHub Release and deploys the images to production. Only an administrator of the repository can push it.
+A release is a `vX.Y.Z` tag on a commit of `main`. Before 1.0.0 the minor number carries the milestones (`v0.1.0` is the MVP, code contract section 5). The tag starts [`release.yml`](.github/workflows/release.yml), which gives the images of that commit the version tag, without building them again, builds the Android APK, creates the GitHub Release, deploys the images to production and serves the APK on production and staging. Only an administrator of the repository can push it.
 
 1. In a pull request, rename `## [Non publié]` in `CHANGELOG.md` to `## [X.Y.Z] - YYYY-MM-DD` and add an empty `## [Non publié]` above it. The section opens the notes of the release as it is, so a link to a file of the repository must be a full URL. Check what will be published:
 
@@ -160,7 +160,8 @@ When the run fails:
 | `Images` | The tagged commit has no image: its `images` run on `main` failed, or it is not a commit of `main`. No release was created, but some services may already have the version tag. | Re-run the failed `images` run of `main`, then the failed jobs of the `release` run. A tag outside `main` is deleted and set again on `main`. |
 | `Android APK` | The build of `mobile/Dockerfile` failed. No release was created, but the images may have the version tag. | Re-run the failed jobs if a download failed. Otherwise fix it through a pull request and release the next patch version. |
 | `GitHub Release` | GitHub refused the release. The images have the version tag. | Read the error, then re-run the failed jobs. |
-| `Deploy to production` | The release exists, but it did not start or did not answer. The log says whether the previous release is back. | Read the log. Re-run the job, or fix the cause and release the next patch version. |
+| `Deploy to production` | The release exists, but it did not start or did not answer. The log says whether the previous release is back. "Only the APK failed" means that the release runs. | Read the log. Re-run the job, or fix the cause and release the next patch version. |
+| `Serve the APK on staging` | The host did not answer, or the file did not arrive whole. The previous APK stays. | Re-run the job. |
 
 Never move or reuse the tag of a published release: publish a new patch version.
 
