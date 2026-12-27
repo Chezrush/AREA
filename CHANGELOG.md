@@ -20,6 +20,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
+- Mobile client (#285, #287): the list shows each AREA as a card with its chain of services, and puts first the ones whose service must be connected again. The screen of an AREA shows its switch, its steps and its runs by day. When the server stops answering, the list read before stays on screen.
 - Mobile client (#298, #295): the server, login and registration screens follow the AREA UI design. The server screen lists the services it found, and checks by itself the address set at build time with `EXPO_PUBLIC_SERVER_ADDRESS`, if any. The login screen names the server, and a password can be shown.
 - Mobile client: what was read for an account is forgotten when its session ends, and leaving the server screen during a check gives up the change.
 - `HeroPanel` of `@area/ui-native` takes `refreshControl` and `sideInset`, keeps a field above the keyboard and never lets its header fill the screen; the arrow of `AppBar` takes the ink of the colour behind it on Android; a password shown by `TextField` is no longer capitalised by the keyboard.
