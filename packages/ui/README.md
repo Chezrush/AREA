@@ -19,8 +19,8 @@ Add `"@area/ui": "workspace:*"` to the dependencies and the Tailwind plugin of V
 
 | Stylesheet | Contents | For |
 |---|---|---|
-| `@area/ui/styles.css` | theme, utilities and Tailwind's reset of the browser styles | a client written with the library |
-| `@area/ui/theme.css` | the same without the reset | `web/`, until its pages are migrated |
+| `@area/ui/styles.css` | theme, utilities and Tailwind's reset of the browser styles | a client written with the library, such as `web/` |
+| `@area/ui/theme.css` | the same without the reset | a client with pages of its own style |
 
 The components are designed with the reset: with `theme.css` alone, check their look before using
 them on a page.
