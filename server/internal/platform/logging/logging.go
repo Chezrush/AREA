@@ -1,10 +1,10 @@
-// Package logging configure les journaux structurés (log/slog) communs à tous les services.
+// Package logging sets up the structured logs (log/slog) shared by every service.
 //
-// Les journaux sont écrits en JSON sur la sortie standard. Chaque ligne émise avec un contexte porte
-// request_id, trace_id et span_id, ce qui relie une ligne de journal à sa requête et à sa trace.
-// Quand OpenTelemetry est actif, les mêmes journaux partent aussi vers le collecteur (Loki).
+// Logs are written as JSON on standard output. Every line emitted with a context carries request_id,
+// trace_id and span_id, which tie a log line to its request and to its trace. When OpenTelemetry is
+// on, the same logs also go to the collector (Loki).
 //
-// Règle du projet : ni mot de passe, ni jeton, ni secret ne passe dans un journal.
+// Project rule: no password, token or secret ever goes into a log.
 package logging
 
 import (
@@ -18,8 +18,8 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
 )
 
-// New crée le logger d'un service. Si exportOTel est vrai, les journaux sont aussi envoyés au
-// LoggerProvider OpenTelemetry global (configuré par le paquet telemetry).
+// New returns the logger of a service. When exportOTel is true, the logs are also sent to the global
+// OpenTelemetry LoggerProvider (set up by the telemetry package).
 func New(w io.Writer, service string, level slog.Level, exportOTel bool) *slog.Logger {
 	var h slog.Handler = slog.NewJSONHandler(w, &slog.HandlerOptions{Level: level})
 	h = contextHandler{Handler: h}
@@ -29,7 +29,7 @@ func New(w io.Writer, service string, level slog.Level, exportOTel bool) *slog.L
 	return slog.New(h).With(slog.String("service", service))
 }
 
-// contextHandler ajoute aux enregistrements les identifiants présents dans le contexte.
+// contextHandler adds to the records the identifiers found in the context.
 type contextHandler struct{ slog.Handler }
 
 func (h contextHandler) Handle(ctx context.Context, r slog.Record) error {
@@ -63,7 +63,7 @@ func (h contextHandler) WithGroup(name string) slog.Handler {
 	return contextHandler{Handler: h.Handler.WithGroup(name)}
 }
 
-// levelFilter applique au pont OpenTelemetry le même niveau minimal qu'à la sortie standard.
+// levelFilter gives the OpenTelemetry bridge the same minimum level as standard output.
 type levelFilter struct {
 	slog.Handler
 	level slog.Level
