@@ -14,11 +14,11 @@ sont ignorés quand ils ne s'appliquent pas. Un push sur `main` compte toutes le
 | Vérification | S'exécute quand | Ce qu'elle fait |
 | --- | --- | --- |
 | `Detect changed areas` | toujours | Lance les tests de `.github/scripts`, puis détecte les zones |
-| `Lint (golangci-lint)` | serveur | golangci-lint avec `server/.golangci.yml`, gosec compris |
-| `Tests (-race) et contrat OpenAPI` | serveur | `go vet`, `go test -race`, test de conformité OpenAPI compris |
+| `Lint (golangci-lint, <module>)` | serveur | golangci-lint sur `server/` et `authkit/`, un job chacun avec le `.golangci.yml` du module, gosec compris |
+| `Tests (-race, <module>)` | serveur | `go vet`, `go test -race` de `server/` et `authkit/`, test de conformité OpenAPI compris |
 | `Code généré à jour` | serveur | Régénère depuis OpenAPI, proto et SQL ; échoue si le résultat diffère de ce qui est commité |
 | `Protobuf (buf lint, buf breaking)` | serveur | `buf lint`, et `buf breaking` par rapport à la branche de base |
-| `Vulnérabilités (govulncheck)` | serveur | govulncheck |
+| `Vulnérabilités (govulncheck, <module>)` | serveur | govulncheck sur `server/` et `authkit/` |
 | `Images Docker et Compose (<service>)` | serveur ou déploiement | Valide `compose.yaml` avec tous les profils et `compose.prod.yaml`, teste `deploy.sh`, construit l'image de chaque service et la scanne |
 | `TypeScript (<package>)` | ce paquet | Code généré à jour, Biome, `tsc`, tests, build |
 | `Vulnerabilities (pnpm audit)` | un paquet TypeScript | `pnpm audit`, échoue à partir de la sévérité `high` |
@@ -34,6 +34,7 @@ sont ignorés quand ils ne s'appliquent pas. Un push sur `main` compte toutes le
 | Chemin modifié | Zones |
 | --- | --- |
 | `server/` | serveur, images |
+| `authkit/`, `go.mk` | serveur, images (la bibliothèque d'identité est compilée dans les images du serveur) |
 | `server/api/` | serveur, images, tous les paquets TypeScript (ils utilisent le client d'API généré) |
 | `deploy/`, `compose*.yaml`, `.env.example` | images |
 | `web/`, `.dockerignore` | web |
@@ -180,6 +181,6 @@ Pas épinglés aussi finement : `make proto` et `make sqlc` récupèrent leurs i
 ## Pas encore couvert
 
 - `sqlclosecheck`, `gocritic`, `misspell`, `revive` et `gofumpt`, que le contrat de code liste en
-  section 6 mais que `server/.golangci.yml` n'active pas.
+  section 6 mais que ni `server/.golangci.yml` ni `authkit/.golangci.yml` n'activent.
 - Seuil de couverture des paquets critiques (section 13).
 - Le parcours principal du client web face au vrai serveur (#37), et le build de l'APK Android.

@@ -1,0 +1,53 @@
+# Configuration de golangci-lint (v2), lancée en local (`make lint`) et dans la CI.
+# Ne pas désactiver une règle pour faire passer la CI : corriger la cause, ou justifier
+# l'exception sur la ligne concernée avec `//nolint:<linter> // raison`.
+version: "2"
+
+linters:
+  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose # corps de réponse HTTP toujours fermé
+    - containedctx # pas de context.Context stocké dans une struct
+    - contextcheck # le contexte de l'appelant est propagé
+    - depguard # authkit never imports the server (ADR 0027)
+    - errorlint # comparaison d'erreurs avec errors.Is / errors.As
+    - forbidigo # no default HTTP client: the server gives the client (contract § 6)
+    - gosec # règles de sécurité (secrets, injections, crypto faible)
+    - noctx # requêtes HTTP toujours liées à un contexte
+    - nolintlint # chaque //nolint est ciblé et justifié
+    - sloglint # usage cohérent de log/slog
+    - testifylint
+    - usestdlibvars
+  settings:
+    depguard:
+      rules:
+        server:
+          files:
+            - "$all"
+          deny:
+            - pkg: github.com/Chezrush/AREA/server
+              desc: "authkit imports nothing from the server: it asks for what it needs through interfaces (ADR 0027)"
+    forbidigo:
+      analyze-types: true # catches the call through an import alias too
+      forbid:
+        - pattern: ^http\.(DefaultClient|DefaultTransport|Get|Head|Post|PostForm)$
+          pkg: ^net/http$
+          msg: "the server gives the HTTP client (contract § 6)"
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    sloglint:
+      attr-only: true # slog.String("clé", v) plutôt que paires clé/valeur libres
+  exclusions:
+    generated: strict
+    presets:
+      - std-error-handling
+
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/Chezrush/AREA/authkit

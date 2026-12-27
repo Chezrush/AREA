@@ -82,12 +82,12 @@ The server architecture (HTTP gateway, gRPC microservices, Traefik, PostgreSQL, 
 
 ## Tests
 
-Server, from `server/`:
+Server, from `server/`; the identity library `authkit/` ([ADR 0027](docs/en/adr/0027-identity-library.md)) is a Go module of its own with the same `test`, `lint`, `vuln` and `check` targets:
 
 | Command | Effect |
 | --- | --- |
 | `make test` | Tests with the data race detector, including the OpenAPI contract conformance test |
-| `make lint` | golangci-lint (rules in `server/.golangci.yml`) |
+| `make lint` | golangci-lint (rules in the `.golangci.yml` of the module) |
 | `make vuln` | govulncheck: known vulnerabilities in dependencies |
 | `make generate` | Regenerates the code from `api/openapi.yaml`, the gRPC contracts of `proto/` and the SQL queries (sqlc) |
 | `make check` | Lint, tests, vulnerabilities and generated-code check |

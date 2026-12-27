@@ -66,41 +66,49 @@ jobs:
           fi
 
   lint:
-    name: Lint (golangci-lint)
+    name: Lint (golangci-lint, ${{ matrix.module }})
     needs: changes
     if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [server, authkit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.module }}/go.*
       - uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
         with:
           version: v2.15.0
-          working-directory: server
+          working-directory: ${{ matrix.module }}
 
   test:
-    name: Tests (-race) et contrat OpenAPI
+    name: Tests (-race, ${{ matrix.module }})
     needs: changes
     if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [server, authkit]
     defaults:
       run:
-        working-directory: server
+        working-directory: ${{ matrix.module }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.module }}/go.*
       - run: go vet ./...
-      # Includes the OpenAPI conformance test (internal/gateway/httpapi/contract_test.go).
+      # The server tests include the OpenAPI conformance test (internal/gateway/httpapi/contract_test.go).
       - run: go test -race -count=1 ./...
 
   generated:
@@ -156,10 +164,14 @@ jobs:
           breaking --against '../.git#ref=HEAD^1,subdir=server'
 
   vuln:
-    name: Vulnérabilités (govulncheck)
+    name: Vulnérabilités (govulncheck, ${{ matrix.module }})
     needs: changes
     if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [server, authkit]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -167,11 +179,11 @@ jobs:
       - uses: golang/govulncheck-action@032d45514ae346b1db93c04b0c90b841c370344f # v1.1.0
         with:
           repo-checkout: false
-          work-dir: server
+          work-dir: ${{ matrix.module }}
           # The default, 'stable', would take precedence over go.mod.
           go-version-input: ''
-          go-version-file: server/go.mod
-          cache-dependency-path: server/go.sum
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache-dependency-path: ${{ matrix.module }}/go.*
 
   images:
     name: Images Docker et Compose
@@ -203,6 +215,7 @@ jobs:
           SERVICE: ${{ matrix.service }}
         run: |
           docker build \
+            --build-context authkit=authkit \
             --build-arg SERVICE="$SERVICE" \
             --build-arg VERSION="$GITHUB_REF_NAME" \
             --build-arg COMMIT="$GITHUB_SHA" \
