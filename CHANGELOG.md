@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Added
+
+- The Android APK of a release is served on `/download/area.apk` of production and staging as soon as the tag is released, and `redeploy` puts back the APK of the release it deploys (#386). Until now it was copied by hand.
+
 ### Security
 
 - Compose networks are split (#655): the proxy, the web client and Redis can no longer open a connection to a gRPC service or to PostgreSQL. Callers are still not authenticated (ADR 0017), and OrbStack does not enforce the separation. The first deployment recreates every container; the former `area-<environment>_default` network stays, empty. The SYS-OBS demo now sends its events through the `area_services` network.
@@ -18,6 +22,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Changed
 
 - The Go checks of `server/` and `authkit/` share `go.mk`. The `Lint`, `Tests` and `Vulnérabilités` CI jobs now run once per module (#669).
+- The Go code of the server is in English (#680): comments, log messages, errors and test messages. Log messages such as `appel gRPC` or `requête HTTP` are now `gRPC call` and `HTTP request`, the internal error sent to gRPC callers is `internal error`, and the API documentation page declares `lang="en"`.
 - `@area/ui` (#592): grouped choices in `Select` and `Menu`, an account panel in `SideNav`, and small options that the web client needs (title levels, ids, `inputRef`, `inputMode`, `aria-label`).
 
 ### Fixed

@@ -1,7 +1,7 @@
-// Commande gateway : point d'entrée HTTP unique des clients web et mobile.
+// Command gateway is the only HTTP entry point of the web and mobile clients.
 //
-// La gateway sert l'API décrite par api/openapi.yaml, sa documentation (Scalar) et relaie les
-// requêtes vers les services internes en gRPC. Elle ne porte pas de logique métier.
+// It serves the API described by api/openapi.yaml and its documentation (Scalar), and relays requests
+// to the internal services over gRPC. It holds no business logic.
 package main
 
 import (
@@ -37,13 +37,13 @@ import (
 
 const serviceName = "gateway"
 
-// Renseignés à la compilation (-ldflags "-X main.version=... -X main.commit=...").
+// Set at build time (-ldflags "-X main.version=... -X main.commit=...").
 var (
 	version = "dev"
 	commit  = "none"
 )
 
-// Config est la configuration de la gateway, lue dans les variables GATEWAY_* (voir .env.example).
+// Config is the configuration of the gateway, read from the GATEWAY_* variables (see .env.example).
 type Config struct {
 	HTTPAddr         string        `env:"HTTP_ADDR"         envDefault:":8080"`
 	IdentityAddr     string        `env:"IDENTITY_ADDR"     envDefault:"identity:50051"`
@@ -130,7 +130,7 @@ func (c Config) validate() error {
 }
 
 func main() {
-	healthcheck := flag.Bool("healthcheck", false, "vérifie que la gateway répond, puis quitte (healthcheck Docker)")
+	healthcheck := flag.Bool("healthcheck", false, "check that the gateway answers, then exit (Docker healthcheck)")
 	flag.Parse()
 
 	cfg, err := config.Load[Config]("GATEWAY_")
@@ -264,17 +264,17 @@ func run(cfg Config) error {
 
 	serveErr := make(chan error, 1)
 	go func() {
-		logger.Info("gateway démarrée", slog.String("addr", cfg.HTTPAddr), slog.String("version", version), slog.String("commit", commit))
+		logger.Info("gateway started", slog.String("addr", cfg.HTTPAddr), slog.String("version", version), slog.String("commit", commit))
 		serveErr <- srv.ListenAndServe()
 	}()
 
 	select {
 	case err := <-serveErr:
-		return fmt.Errorf("serveur HTTP: %w", err)
+		return fmt.Errorf("HTTP server: %w", err)
 	case <-ctx.Done():
 	}
 
-	logger.Info("arrêt de la gateway")
+	logger.Info("gateway stopping")
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), cfg.ShutdownTimeout)
 	defer cancel()
 	err = srv.Shutdown(shutdownCtx)
@@ -289,8 +289,8 @@ func run(cfg Config) error {
 	return err
 }
 
-// probe vérifie que la gateway répond en HTTP. Un 503 (service interne indisponible) compte comme
-// une réponse : le conteneur de la gateway est vivant, il ne doit pas être redémarré pour autant.
+// probe checks that the gateway answers over HTTP. A 503 (an internal service is unavailable) counts
+// as an answer: the gateway container is alive and must not be restarted for that.
 func probe(addr string) error {
 	// Not platform/egress: the probe calls the gateway itself on loopback,
 	// which egress refuses (contract § 6).
@@ -305,7 +305,7 @@ func probe(addr string) error {
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusServiceUnavailable {
-		return fmt.Errorf("healthcheck: statut %d", resp.StatusCode)
+		return fmt.Errorf("healthcheck: status %d", resp.StatusCode)
 	}
 	return nil
 }
