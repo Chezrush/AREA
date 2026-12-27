@@ -51,4 +51,5 @@ formatters:
   settings:
     goimports:
       local-prefixes:
+        - github.com/Chezrush/AREA/authkit
         - github.com/Chezrush/AREA/server

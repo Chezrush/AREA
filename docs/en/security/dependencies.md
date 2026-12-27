@@ -28,8 +28,12 @@ also those that do not block. To scan again now, use **Run workflow**. Locally:
 
 ```sh
 make -C server check     # includes govulncheck
+make -C authkit check    # the identity library
 pnpm audit
 ```
+
+`server/` builds `authkit/` from the folder next to it. After a change to `authkit/go.mod`, run
+`go mod tidy` in `server/` too, or the server build asks for it.
 
 ## Runs that blocked
 
