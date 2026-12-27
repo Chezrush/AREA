@@ -39,8 +39,9 @@ FAKE_FAILS=check check "bad copy" 3 "postgres check"
 FAKE_FAILS=stop check "failed stop" 3 "postgres check stop up"
 FAKE_FAILS=restore check "failed restore" 3 "postgres check stop restore up"
 grep -q FAILED "$work/output" || { echo "FAIL failed restore: not reported"; failed=1; }
-# Not INT: a shell started in the background ignores it.
-for signal in HUP TERM PIPE; do
+# Not INT, which a shell started in the background ignores, nor PIPE, which the runners of CI ignore: a
+# script cannot trap a signal that its caller ignores.
+for signal in HUP TERM; do
   FAKE_SIGNAL=$signal check "$signal" 1 "postgres check stop restore up"
 done
 
