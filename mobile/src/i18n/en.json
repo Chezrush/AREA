@@ -183,23 +183,43 @@
   },
   "settings": {
     "title": {
-      "default": "Settings"
+      "default": "Profile"
     },
     "open": {
-      "default": "Settings"
-    },
-    "signedInAs": {
-      "default": "Logged in as {{email}}"
-    },
-    "server": {
-      "default": "Server: {{address}}"
+      "default": "Profile"
     },
     "changeServer": {
       "default": "Change the server"
     },
     "logout": {
       "default": "Log out",
-      "pending": "Logging out…"
+      "pending": "Logging out…",
+      "question": "Log out?",
+      "message": "You will be logged out of this phone. Your AREAs keep running on the server."
+    },
+    "language": {
+      "default": "Language",
+      "system": "System"
+    },
+    "theme": {
+      "default": "Theme",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "section": {
+      "settings": "Settings",
+      "server": "Server",
+      "account": "Account"
+    },
+    "cancel": {
+      "default": "Cancel"
+    },
+    "ok": {
+      "default": "OK"
+    },
+    "version": {
+      "default": "AREA {{version}}"
     }
   },
   "runs": {
