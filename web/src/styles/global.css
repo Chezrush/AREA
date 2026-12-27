@@ -1,5 +1,3 @@
-@import "./tokens.css";
-
 /* What the bars that stay on a phone screen cover must not hide the focus (WCAG 2.4.11). */
 @media (max-width: 767px) and (min-height: 30rem) {
   html {
