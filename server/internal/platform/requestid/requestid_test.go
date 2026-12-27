@@ -15,10 +15,10 @@ func TestMiddleware(t *testing.T) {
 		incoming string
 		keep     bool
 	}{
-		{"absent : généré", "", false},
-		{"valide : repris", "abc-123_DEF.4", true},
-		{"retour à la ligne : remplacé", "abc\r\nX-Injected: 1", false},
-		{"trop long : remplacé", strings.Repeat("a", 129), false},
+		{"absent: generated", "", false},
+		{"valid: kept", "abc-123_DEF.4", true},
+		{"line break: replaced", "abc\r\nX-Injected: 1", false},
+		{"too long: replaced", strings.Repeat("a", 129), false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -35,10 +35,10 @@ func TestMiddleware(t *testing.T) {
 
 			got := rec.Header().Get(requestid.Header)
 			if got == "" || got != seen {
-				t.Fatalf("en-tête %q, contexte %q : doivent être égaux et non vides", got, seen)
+				t.Fatalf("header %q, context %q: they must be equal and not empty", got, seen)
 			}
 			if (got == tt.incoming) != tt.keep {
-				t.Fatalf("identifiant %q pour l'entrée %q (repris attendu : %v)", got, tt.incoming, tt.keep)
+				t.Fatalf("identifier %q for input %q (want kept: %v)", got, tt.incoming, tt.keep)
 			}
 		})
 	}

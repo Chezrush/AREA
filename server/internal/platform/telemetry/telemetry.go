@@ -33,15 +33,15 @@ const flushTimeout = 5 * time.Second
 // Shutdown flushes the export buffers and stops the providers, within flushTimeout.
 type Shutdown func() error
 
-// Enabled indique si un point de collecte OTLP est configuré.
+// Enabled reports whether an OTLP collection endpoint is set.
 func Enabled() bool {
 	return os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != ""
 }
 
-// Setup installe les fournisseurs OpenTelemetry globaux du service.
+// Setup installs the global OpenTelemetry providers of the service.
 func Setup(ctx context.Context, service, version string) (Shutdown, error) {
-	// Le contexte de trace W3C est propagé dans tous les cas, pour ne pas casser une trace
-	// commencée par un autre service.
+	// The W3C trace context is propagated in every case, so that a trace started by another service is
+	// not broken.
 	otel.SetTextMapPropagator(propagation.NewCompositeTextMapPropagator(propagation.TraceContext{}, propagation.Baggage{}))
 	if !Enabled() {
 		tp := sdktrace.NewTracerProvider()
@@ -59,20 +59,20 @@ func Setup(ctx context.Context, service, version string) (Shutdown, error) {
 		resource.WithTelemetrySDK(),
 	)
 	if err != nil {
-		return nil, fmt.Errorf("ressource OpenTelemetry: %w", err)
+		return nil, fmt.Errorf("OpenTelemetry resource: %w", err)
 	}
 
 	traceExp, err := otlptracehttp.New(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("export des traces: %w", err)
+		return nil, fmt.Errorf("trace exporter: %w", err)
 	}
 	metricExp, err := otlpmetrichttp.New(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("export des métriques: %w", err)
+		return nil, fmt.Errorf("metric exporter: %w", err)
 	}
 	logExp, err := otlploghttp.New(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("export des journaux: %w", err)
+		return nil, fmt.Errorf("log exporter: %w", err)
 	}
 
 	tp := sdktrace.NewTracerProvider(sdktrace.WithBatcher(traceExp), sdktrace.WithResource(res))

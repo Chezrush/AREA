@@ -210,6 +210,7 @@ jobs:
           docker compose --env-file .env.example -f compose.yaml -f compose.prod.yaml config --quiet
           bash deploy/ssh/deploy.test.sh
           bash deploy/compose/networks.test.sh
+          bash deploy/ssh/publish-apk.test.sh
       - name: Build the ${{ matrix.service }} image
         env:
           SERVICE: ${{ matrix.service }}
