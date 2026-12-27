@@ -18,6 +18,7 @@ Un écran sur une chose : sa couleur en haut, ce qu'on peut faire en bas.
 - `header` : sur la couleur ; son texte prend l'encre du sirop.
 - `children` : dans le panneau arrondi, qui défile.
 - `topInset`, `bottomInset` : place des barres système.
+- `refreshControl` : un `RefreshControl`, pour tirer le panneau.
 
 ## Sur mobile
 

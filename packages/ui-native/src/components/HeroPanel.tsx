@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import type { ReactElement, ReactNode } from 'react';
+import { type RefreshControlProps, ScrollView, View } from 'react-native';
 import { type Tone, useTheme, useTone } from '../theme';
 import { InkContext } from './ink';
 
@@ -13,6 +13,8 @@ export interface HeroPanelProps {
   /** Room of the system bars. */
   topInset?: number;
   bottomInset?: number;
+  /** Pull to refresh the panel. */
+  refreshControl?: ReactElement<RefreshControlProps>;
 }
 
 /** A screen about one thing: its colour on top, what can be done with it below. */
@@ -22,6 +24,7 @@ export function HeroPanel({
   children,
   topInset = 62,
   bottomInset = 40,
+  refreshControl,
 }: HeroPanelProps) {
   const { colors } = useTheme();
   const { tone, ink } = useTone(color);
@@ -31,6 +34,10 @@ export function HeroPanel({
         <InkContext.Provider value={ink}>{header}</InkContext.Provider>
       </View>
       <ScrollView
+        // A field of the panel stays above the keyboard, and a button takes its first press.
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        {...(refreshControl && { refreshControl })}
         style={{
           flexGrow: 1,
           borderTopLeftRadius: 42,

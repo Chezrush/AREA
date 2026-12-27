@@ -49,6 +49,9 @@ COPY packages/ui-tokens/ packages/ui-tokens/
 COPY mobile/ mobile/
 
 WORKDIR /repo/mobile
+# The server address proposed at first launch. None by default: the app asks for it.
+ARG EXPO_PUBLIC_SERVER_ADDRESS=
+ENV EXPO_PUBLIC_SERVER_ADDRESS=$EXPO_PUBLIC_SERVER_ADDRESS
 # The native project is generated from app.json, never committed (Continuous Native Generation).
 RUN npx expo prebuild --platform android --clean --no-install
 # arm64-v8a for phones and Apple silicon emulators, x86_64 for the other emulators.

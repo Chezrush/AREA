@@ -21,6 +21,7 @@ export function WorkflowListScreen() {
 
   return (
     <Screen
+      hasHeader
       banner={
         failedToggle ? (
           <FormMessage>

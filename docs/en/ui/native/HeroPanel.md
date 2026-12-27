@@ -16,6 +16,7 @@ A screen about one thing: its colour on top, what can be done below.
 - `header`: on the colour; its text takes the ink of the syrup.
 - `children`: in the rounded panel, which scrolls.
 - `topInset`, `bottomInset`: room of the system bars.
+- `refreshControl`: a `RefreshControl`, to pull the panel.
 
 ## On mobile
 

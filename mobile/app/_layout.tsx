@@ -89,10 +89,10 @@ function RootStack() {
             guard={hasServer && !session.signedIn}
             redirectTo={hasServer ? 'index' : 'server'}
           >
-            <Stack.Screen name="login" />
-            <Stack.Screen name="register" />
+            <Stack.Screen name="login" options={{ headerShown: false }} />
+            <Stack.Screen name="register" options={{ headerShown: false }} />
           </Stack.Protected>
-          <Stack.Screen name="server" />
+          <Stack.Screen name="server" options={{ headerShown: false }} />
         </Stack>
       ) : null}
     </Launch>

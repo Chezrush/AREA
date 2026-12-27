@@ -1,5 +1,5 @@
-import { Button, FormMessage, Link } from '@area/ui-native';
-import { Stack, useRouter } from 'expo-router';
+import { AppBar, Button, FormMessage, ScreenTitle } from '@area/ui-native';
+import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -19,7 +19,8 @@ export function RegisterScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: t('register.title.default') }} />
+      <AppBar onBack={toLogin} backLabel={t('register.toLogin.default')} />
+      <ScreenTitle>{t('register.title.default')}</ScreenTitle>
       {registeredEmail ? (
         <>
           <FormMessage kind="success">
@@ -28,28 +29,23 @@ export function RegisterScreen() {
           <Button label={t('login.submit.default')} isFullWidth onPress={toLogin} />
         </>
       ) : (
-        <>
-          <CredentialsForm
-            submitLabel={t('register.submit.default')}
-            pendingLabel={t('register.submit.pending')}
-            passwordAutoComplete="new-password"
-            passwordHint={t('fields.password.hint')}
-            onSubmit={async (credentials) => {
-              if (!api) {
-                return { form: 'unknown.default' };
-              }
-              const result = await register(api, credentials);
-              if (!result.ok) {
-                return result.errors;
-              }
-              setRegisteredEmail(credentials.email.trim());
-              return undefined;
-            }}
-          />
-          <Link href="/login" onPress={toLogin}>
-            {t('register.toLogin.default')}
-          </Link>
-        </>
+        <CredentialsForm
+          submitLabel={t('register.submit.default')}
+          pendingLabel={t('register.submit.pending')}
+          passwordAutoComplete="new-password"
+          passwordHint={t('fields.password.hint')}
+          onSubmit={async (credentials) => {
+            if (!api) {
+              return { form: 'unknown.default' };
+            }
+            const result = await register(api, credentials);
+            if (!result.ok) {
+              return result.errors;
+            }
+            setRegisteredEmail(credentials.email.trim());
+            return undefined;
+          }}
+        />
       )}
     </Screen>
   );

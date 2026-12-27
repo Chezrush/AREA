@@ -130,7 +130,11 @@ export function TextField({
           editable={!isDisabled && !isReadOnly}
           secureTextEntry={type === 'password'}
           keyboardType={keyboards[type]}
-          {...((type === 'email' || type === 'password' || type === 'url') && {
+          {...((type === 'email' ||
+            type === 'password' ||
+            type === 'url' ||
+            // A password shown as text is still written as it is.
+            autoComplete?.endsWith('password')) && {
             autoCapitalize: 'none' as const,
             autoCorrect: false,
           })}
