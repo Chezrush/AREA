@@ -12,7 +12,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
-// statusRecorder retient le statut HTTP écrit, pour le journal d'accès et la récupération.
+// statusRecorder keeps the HTTP status that was written, for the access log and the recovery.
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
@@ -32,11 +32,11 @@ func (r *statusRecorder) Write(b []byte) (int, error) {
 	return r.ResponseWriter.Write(b)
 }
 
-// Unwrap permet à http.ResponseController d'atteindre le ResponseWriter d'origine.
+// Unwrap lets http.ResponseController reach the original ResponseWriter.
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
-// accessLog écrit une ligne par requête. GET /health, appelé en boucle par les healthchecks, est
-// journalisé au niveau Debug.
+// accessLog writes one line per request. GET /health, which the healthchecks call in a loop, is
+// logged at the Debug level.
 func accessLog(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -49,7 +49,7 @@ func accessLog(logger *slog.Logger, next http.Handler) http.Handler {
 		case r.URL.Path == "/health":
 			level = slog.LevelDebug
 		}
-		logger.Log(r.Context(), level, "requête HTTP",
+		logger.Log(r.Context(), level, "HTTP request",
 			slog.String("method", r.Method),
 			slog.String("path", r.URL.Path),
 			slog.Int("status", rec.status),
@@ -58,7 +58,7 @@ func accessLog(logger *slog.Logger, next http.Handler) http.Handler {
 	})
 }
 
-// recovery transforme un panic en réponse 500 problem+json, sans divulguer son contenu au client.
+// recovery turns a panic into a 500 problem+json response, without showing its content to the client.
 func recovery(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := &statusRecorder{ResponseWriter: w}
@@ -72,16 +72,16 @@ func recoverPanic(logger *slog.Logger, rec *statusRecorder, r *http.Request) {
 	if v == nil {
 		return
 	}
-	if v == http.ErrAbortHandler { //nolint:errorlint // valeur sentinelle comparée telle quelle par net/http
+	if v == http.ErrAbortHandler { //nolint:errorlint // sentinel value that net/http compares as it is
 		panic(v)
 	}
-	logger.ErrorContext(r.Context(), "panic dans une requête HTTP", slog.Any("panic", v))
+	logger.ErrorContext(r.Context(), "panic in an HTTP request", slog.Any("panic", v))
 	if rec.status == 0 {
 		apperr.WriteProblem(rec, r, apperr.New(apperr.ServerInternal, ""))
 	}
 }
 
-// securityHeaders pose les en-têtes de sécurité communs à toutes les réponses.
+// securityHeaders sets the security headers shared by every response.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -107,9 +107,9 @@ func requireJSON(next http.Handler) http.Handler {
 	})
 }
 
-// routeName nomme la trace HTTP d'après la route (« GET /health ») plutôt que d'après le chemin
-// brut, pour que Grafana regroupe les requêtes par endpoint. Le routeur renseigne r.Pattern sur la
-// requête qu'il reçoit : ce middleware doit donc l'envelopper directement.
+// routeName names the HTTP trace after the route ("GET /health") rather than the raw path, so that
+// Grafana groups requests by endpoint. The router sets r.Pattern on the request it receives: this
+// middleware must therefore wrap it directly.
 func routeName(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		next.ServeHTTP(w, r)
