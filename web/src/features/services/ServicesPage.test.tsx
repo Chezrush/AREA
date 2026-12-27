@@ -37,6 +37,7 @@ describe('ServicesPage', () => {
     expect(first.getByText('Follow the sky')).toBeInTheDocument();
     expect(first.getByText('No account needed')).toBeInTheDocument();
     expect(first.getByRole('listitem')).toHaveTextContent('It starts to rain');
+    expect(first.getByRole('list', { name: 'Actions that start a workflow' })).toBeInTheDocument();
     expect(first.getAllByRole('heading', { level: 3 })).toHaveLength(1);
     expect((await card('Lamp')).getByRole('listitem')).toHaveTextContent('Light the lamp');
     await waitFor(() => expect(document.title).toBe('Services · AREA'));
@@ -53,24 +54,24 @@ describe('ServicesPage', () => {
   });
 
   it.each([
-    ['Not connected', []],
-    ['Connected · account ada-lamp', [connected]],
-    ['To reconnect · account ada-lamp', [{ ...connected, status: 'needs_reauth' }]],
-  ])('writes the connection as "%s"', async (status, items) => {
+    ['Not connected', undefined, []],
+    ['Connected', 'Account ada-lamp', [connected]],
+    ['To reconnect', 'Account ada-lamp', [{ ...connected, status: 'needs_reauth' }]],
+  ])('writes the connection as "%s", with its account: %s', async (status, account, items) => {
     answerApi({ ...loggedIn, '/about.json': about([lamp]), ...connections(...items) });
     renderAt('/services');
 
-    expect(await (await card('Lamp')).findByText(status)).toBeInTheDocument();
+    const lampCard = await card('Lamp');
+    expect(await lampCard.findByText(status)).toBeInTheDocument();
+    expect(lampCard.queryByText(/^Account/)?.textContent).toBe(account);
   });
 
   it('says when the catalogue is empty', async () => {
     answerApi({ ...loggedIn, '/about.json': about([]), ...connections() });
     renderAt('/services');
 
-    expect(await screen.findByText('No service is available yet.')).toHaveAttribute(
-      'role',
-      'status',
-    );
+    const message = await screen.findByText('No service is available yet.');
+    expect(message.closest('[role="status"]')).toBeInTheDocument();
   });
 
   it('explains that the server is down, and can try again', async () => {
@@ -189,7 +190,11 @@ describe('coming back from a service', () => {
     answerApi({ ...loggedIn, '/about.json': about([lamp]), ...connections(connected) });
     const router = renderAt('/services?connected=lamp');
 
-    expect(await screen.findByText('Lamp is connected.')).toBeInTheDocument();
+    await screen.findByRole('heading', { level: 1 });
+    const region = document.querySelector('[role="status"].empty\\:absolute');
+    const message = await screen.findByText('Lamp is connected.');
+    // The region was there before its message: screen readers only announce a change.
+    expect(region).toContainElement(message);
     expect(router.state.location.search).toBe('');
   });
 
