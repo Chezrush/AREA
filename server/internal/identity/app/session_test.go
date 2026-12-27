@@ -183,7 +183,7 @@ var accountHash = crypto.HashPassword(password)
 
 // failingSessions cannot store or delete a session.
 type failingSessions struct {
-	app.Store
+	storage.Store
 	err error
 }
 
@@ -195,11 +195,11 @@ func (s failingSessions) Session(context.Context, []byte, time.Time) (storage.Se
 
 func (s failingSessions) DeleteSession(context.Context, []byte) error { return s.err }
 
-func (s failingSessions) Account(ctx context.Context, email string) (app.Account, error) {
+func (s failingSessions) Account(ctx context.Context, email string) (storage.Account, error) {
 	if email == "down@example.org" {
-		return app.Account{}, s.err
+		return storage.Account{}, s.err
 	}
-	return app.Account{User: app.User{ID: uuid.NewV7(), Confirmed: true}, PasswordHash: accountHash}, nil
+	return storage.Account{User: app.User{ID: uuid.NewV7(), Confirmed: true}, PasswordHash: accountHash}, nil
 }
 
 func TestAStoreFailureIsNotARefusal(t *testing.T) {

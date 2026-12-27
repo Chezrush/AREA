@@ -20,7 +20,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
-- The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.
+- Accounts, e-mail confirmation and passwords moved from `identity` into `authkit/` (#670): packages `password`, `verification`, `storage` and `storage/postgres`, with the identity migrations. `identity` adapts the library and keeps the session use cases until #671. The tables, the merged migrations (moved, not edited), the proto and the public API are unchanged, and existing accounts sign in as before. `make -C authkit generate` regenerates its SQL code.
 - The Go checks of `server/` and `authkit/` share `go.mk`. The `Lint`, `Tests` and `Vulnérabilités` CI jobs now run once per module (#669).
 
 ## [0.2.0] - 2026-12-27
