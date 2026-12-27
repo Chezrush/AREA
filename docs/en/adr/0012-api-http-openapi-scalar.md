@@ -67,6 +67,10 @@ a request) or Scalar (request trials, code examples, search).
 **Negative, accepted trade-offs**
 
 - `/docs` needs network access to jsDelivr. `/openapi.yaml` works without it.
+- Production answers `404` on both: they are for developers, who have staging and their own machine. This
+  hides nothing secret, since the contract is in the public repository; the routes stay protected by the
+  session and the validation. The browsable interface that the subject asks for is shown on staging or on the
+  local stack.
 - OpenAPI 3.0 and not 3.1: oapi-codegen does not yet fully support 3.1.
 - Every response must redeclare the `X-Request-ID` header and the `default` response in the contract:
   this is verbose, but exact.
