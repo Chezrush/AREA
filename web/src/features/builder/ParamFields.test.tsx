@@ -22,7 +22,7 @@ const schema = {
 };
 
 const references = [
-  { id: 'trigger', name: 'Trigger', options: [{ id: '{{ trigger.city }}', name: 'city' }] },
+  { id: 'trigger', label: 'Trigger', options: [{ id: '{{ trigger.city }}', label: 'city' }] },
 ];
 
 let values: Params;
@@ -116,7 +116,7 @@ describe('ParamFields', () => {
 
     await user.type(message, 'Rain in !');
     await user.keyboard('{ArrowLeft}');
-    screen.getByRole('button', { name: 'Insert data: message' }).focus();
+    screen.getByRole('button', { name: 'Insert data message' }).focus();
     await user.keyboard('{Enter}');
     const step = within(screen.getByRole('menu')).getByRole('group', { name: 'Trigger' });
     expect(within(step).getByRole('menuitem', { name: 'city' })).toHaveFocus();
@@ -132,9 +132,9 @@ describe('ParamFields', () => {
     render(<Example />);
 
     const pickers = screen.getAllByRole('button', { name: /Insert data/ });
-    expect(pickers.map((picker) => picker.getAttribute('aria-label'))).toEqual([
-      'Insert data: Room',
-      'Insert data: message',
+    expect(pickers.map((picker) => picker.textContent)).toEqual([
+      'Insert data Room',
+      'Insert data message',
     ]);
   });
 

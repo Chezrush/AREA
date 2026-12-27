@@ -1,11 +1,8 @@
 import type { Schema } from '@area/api-client';
+import { Button, Notice, TextField } from '@area/ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
-import { TextField } from '@/components/TextField';
-import styles from '@/features/builder/BuilderForm.module.css';
 import { type Draft, EMPTY_DRAFT } from '@/features/builder/draft';
 import { type ErrorOf, fieldValue, locateErrors } from '@/features/builder/saveErrors';
 import { toGraph } from '@/features/builder/toGraph';
@@ -39,6 +36,13 @@ export function BuilderForm({ services }: BuilderFormProps) {
     return errorMessage(t, code);
   };
 
+  /** The graph itself can only miss a reaction or be too large. */
+  function graphError(code: string) {
+    if (code === 'validation.required') return t('builder.save.noReaction');
+    if (code === 'validation.too_long') return t('builder.save.tooLarge');
+    return errorMessage(t, code);
+  }
+
   function save() {
     mutate(draft, {
       onSuccess: ({ name }) => navigate('/workflows', { state: { saved: name } }),
@@ -46,8 +50,8 @@ export function BuilderForm({ services }: BuilderFormProps) {
   }
 
   return (
-    <div ref={form} className={styles.form}>
-      <div className={styles.name}>
+    <div ref={form} className="flex min-w-0 flex-col gap-5">
+      <div className="max-w-[28rem]">
         <TextField
           isRequired
           label={t('builder.name.label')}
@@ -58,24 +62,20 @@ export function BuilderForm({ services }: BuilderFormProps) {
       </div>
       <WorkflowSteps services={services} draft={draft} errorOf={errorOf} onChange={setDraft} />
       {error && (
-        <Alert>
-          {errorMessage(t, error.code)}
-          {errors?.others.map((code) => (
-            <div key={code}>
-              {/* The graph itself can only miss a reaction or be too large. */}
-              {code === 'validation.required'
-                ? t('builder.save.noReaction')
-                : code === 'validation.too_long'
-                  ? t('builder.save.tooLarge')
-                  : errorMessage(t, code)}
-            </div>
-          ))}
-        </Alert>
+        <Notice
+          kind="danger"
+          title={errorMessage(t, error.code)}
+          {...(errors &&
+            errors.others.length > 0 && { body: errors.others.map(graphError).join(' ') })}
+        />
       )}
       <div>
-        <Button isPending={isPending} pendingLabel={t('builder.save.pending')} onPress={save}>
-          {t('builder.save.default')}
-        </Button>
+        <Button
+          label={t('builder.save.default')}
+          isPending={isPending}
+          pendingLabel={t('builder.save.pending')}
+          onPress={save}
+        />
       </div>
     </div>
   );
