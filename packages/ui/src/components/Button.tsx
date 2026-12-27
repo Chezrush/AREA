@@ -48,6 +48,8 @@ export type ButtonProps = VariantProps<typeof button> & {
   iconPosition?: 'start' | 'end';
   /** Takes the whole width, as the submit button of a form. */
   isFullWidth?: boolean;
+  /** Read instead of the label, to tell alike buttons apart. It must contain the label. */
+  'aria-label'?: string;
 } & (
     | ({
         href?: never;
@@ -82,6 +84,7 @@ type Pending =
 export function Button(props: ButtonProps) {
   const { label, icon, iconPosition = 'start', variant = 'primary', size = 'md' } = props;
   const className = button({ variant, size, isFullWidth: props.isFullWidth ?? false });
+  const name = props['aria-label'] !== undefined && { 'aria-label': props['aria-label'] };
   const glyph = icon && <Icon icon={icon} size="sm" />;
   const content = (
     <>
@@ -93,7 +96,12 @@ export function Button(props: ButtonProps) {
 
   if (props.href !== undefined) {
     return (
-      <AriaLink href={props.href} isDisabled={props.isDisabled ?? false} className={className}>
+      <AriaLink
+        {...name}
+        href={props.href}
+        isDisabled={props.isDisabled ?? false}
+        className={className}
+      >
         {content}
       </AriaLink>
     );
@@ -102,6 +110,7 @@ export function Button(props: ButtonProps) {
   const { onPress, type = 'button', isDisabled = false, isPending = false } = props;
   return (
     <AriaButton
+      {...name}
       {...(onPress && { onPress })}
       {...(props['aria-describedby'] !== undefined && {
         'aria-describedby': props['aria-describedby'],

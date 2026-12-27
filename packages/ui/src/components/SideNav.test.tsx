@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { House } from 'lucide-react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SideNav } from './SideNav';
@@ -52,5 +53,41 @@ describe('SideNav', () => {
       />,
     );
     expect(screen.getByRole('link', { name: /Ada/ }).getAttribute('aria-current')).toBe('page');
+  });
+
+  it('tells a page inside a section from the page of that section', () => {
+    render(
+      <SideNav
+        label="Main"
+        current="home"
+        isInside
+        items={[{ id: 'home', label: 'My AREA', icon: House, href: '/' }]}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'My AREA' }).getAttribute('aria-current')).toBe('true');
+  });
+
+  it('opens the panel of the account, and gives focus back when it closes', async () => {
+    render(
+      <SideNav
+        label="Main"
+        items={[]}
+        account={{
+          name: 'Ada',
+          initials: 'A',
+          panel: (close) => (
+            <button type="button" onClick={close}>
+              Done
+            </button>
+          ),
+        }}
+      />,
+    );
+    const account = screen.getByRole('button', { name: 'Ada' });
+    await userEvent.click(account);
+    expect(screen.getByRole('dialog', { name: 'Ada' })).toBeDefined();
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(account));
   });
 });

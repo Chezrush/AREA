@@ -13,10 +13,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Added
 
 - `authkit/`, the identity library of ADR 0027, as a Go module of its own (#669). It holds no identity logic yet. `server/` points to it with a `replace` directive, the server images receive it as a named build context (`docker build --build-context authkit=authkit … server`), and `make check`, `make test`, the CI, the daily scan and Dependabot cover it. Its lint rules and a test refuse any import of `server/`.
+- A contrast test of the design tokens of `packages/ui-tokens`, in both themes (#248).
 
 ### Changed
 
 - The Go checks of `server/` and `authkit/` share `go.mk`. The `Lint`, `Tests` and `Vulnérabilités` CI jobs now run once per module (#669).
+- `@area/ui` (#592): grouped choices in `Select` and `Menu`, an account panel in `SideNav`, and small options that the web client needs (title levels, ids, `inputRef`, `inputMode`, `aria-label`).
+
+### Fixed
+
+- `@area/ui`: a long list or menu scrolls inside a low window, instead of covering its button and choosing an option by itself. The block of an AREA fits a 320 px screen, and the phone bars of `SideNav` scroll away on a very low window.
 
 ## [0.2.0] - 2026-12-27
 

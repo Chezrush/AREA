@@ -22,6 +22,7 @@ La commande principale d'une action, ou d'une navigation à mettre en avant.
 - `onPress, type` : Action, et type HTML (`button` par défaut).
 - `isDisabled, isPending, pendingLabel` : États ; un bouton désactivé garde ses couleurs, estompées : dire pourquoi à côté avec `DisabledWithReason` ; `pendingLabel`, obligatoire avec `isPending`, est annoncé pendant l'attente. Un formulaire peut encore être envoyé avec Entrée pendant ce temps : son `onSubmit` doit s'en protéger.
 - `variant="cassis"` : Une pastille sombre pour un bouton sur un sirop, la même dans les deux thèmes.
+- `aria-label` : Lu à la place du libellé, pour distinguer des boutons semblables. Il doit contenir le libellé.
 
 ## À faire
 

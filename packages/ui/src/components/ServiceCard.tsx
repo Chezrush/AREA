@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 /** Props of {@link ServiceCard}. */
 export interface ServiceCardProps {
   name: string;
+  /** Level of the name in the page, 3 by default. */
+  level?: 2 | 3;
   /** A ServiceDrop of size "lg". */
   mark: ReactNode;
   /** The account that is linked. */
@@ -22,6 +24,7 @@ export interface ServiceCardProps {
 /** One service of the person: what it is linked to and what it allows. */
 export function ServiceCard({
   name,
+  level = 3,
   mark,
   account,
   detail,
@@ -30,6 +33,7 @@ export function ServiceCard({
   children,
   actions,
 }: ServiceCardProps) {
+  const Title = `h${level}` as const;
   return (
     <article
       aria-label={name}
@@ -38,7 +42,7 @@ export function ServiceCard({
       <div className="flex flex-wrap items-center gap-4">
         {mark}
         <div className="min-w-0 flex-[1_1_130px]">
-          <h3 className="poster-card [overflow-wrap:anywhere]">{name}</h3>
+          <Title className="poster-card [overflow-wrap:anywhere]">{name}</Title>
           {(account !== undefined || detail !== undefined) && (
             <p className="type-label [overflow-wrap:anywhere]">
               {account}

@@ -16,6 +16,7 @@ Un allumage ou une extinction immédiats.
 - `showLabel` : Écrit le libellé à côté.
 - `isSelected, defaultSelected, onChange, isDisabled` : Valeur et état.
 - `isLabelFirst` : Place le libellé avant l’interrupteur ; seul sur sa ligne, l’interrupteur va au bout.
+- `isReadOnly` : Garde l’état et le focus, par exemple pendant que le serveur répond.
 
 ## Notes
 

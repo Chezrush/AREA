@@ -23,6 +23,7 @@ One AREA of a list, as a large block of its syrup with drips under it. `AreaStac
 - `needsAction`: The block turns grenadine, even when paused.
 - `description, services`: What the AREA does, and its services in words.
 - `notice, callToAction`: Why it needs an action, and the button that does it.
+- `level`: Level of the title, 3 by default. `linkId`: Id of its link, such as to move the focus there.
 
 `AreaStack` takes `label`, which names the list, and keyed `AreaCard` elements as children.
 

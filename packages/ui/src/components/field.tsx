@@ -49,9 +49,9 @@ export const fieldInput =
 export interface FieldTextProps {
   label: string;
   /** Help written under the control. */
-  hint?: string;
+  hint?: string | undefined;
   /** What is wrong and how to fix it. The field is invalid while it is set. */
-  error?: string;
+  error?: string | undefined;
 }
 
 export function FieldLabel({ label, isHidden = false }: { label: string; isHidden?: boolean }) {
