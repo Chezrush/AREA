@@ -18,7 +18,7 @@ staging variant, six roles with a permission matrix, a queue of pending approval
 
 What the repository offers today:
 
-- `identity` stores `users`, `email_confirmations` and `sessions` (`server/internal/identity/store/migrations/`).
+- `identity` stores `users`, `email_confirmations` and `sessions` (`authkit/storage/postgres/migrations/`).
   There is no role, no second factor and no list of redirect targets: one confirmation URL
   (`IDENTITY_CONFIRMATION_URL`) and one page after OAuth (`GATEWAY_SERVICES_PAGE_URL`). A session lasts
   168 hours by default (`IDENTITY_SESSION_TTL`).

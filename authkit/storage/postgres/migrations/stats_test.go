@@ -3,7 +3,6 @@ package migrations_test
 import (
 	"context"
 	"errors"
-	"log/slog"
 	"net/url"
 	"testing"
 
@@ -13,9 +12,8 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
-	"github.com/Chezrush/AREA/server/internal/identity/store/migrations"
-	"github.com/Chezrush/AREA/server/internal/platform/migrate"
-	"github.com/Chezrush/AREA/server/internal/platform/pgtest"
+	"github.com/Chezrush/AREA/authkit/internal/pgtest"
+	"github.com/Chezrush/AREA/authkit/storage/postgres/migrations"
 )
 
 func TestStatsViewsCountRows(t *testing.T) {
@@ -46,7 +44,7 @@ ALTER ROLE identity SET search_path = identity`); err != nil {
 		t.Fatal(err)
 	}
 	u.User = url.UserPassword("identity", "identity")
-	if err := migrate.Up(ctx, u.String(), migrations.FS, slog.New(slog.DiscardHandler)); err != nil {
+	if err := up(ctx, t, u.String()); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	service, err := pgx.Connect(ctx, u.String())

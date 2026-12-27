@@ -14,9 +14,9 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Chezrush/AREA/authkit/storage/postgres"
+	"github.com/Chezrush/AREA/authkit/storage/postgres/migrations"
 	"github.com/Chezrush/AREA/server/internal/identity/app"
-	"github.com/Chezrush/AREA/server/internal/identity/store"
-	"github.com/Chezrush/AREA/server/internal/identity/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -62,7 +62,7 @@ func (m *mailer) SendConfirmation(_ context.Context, to, locale, token string) e
 
 type fixture struct {
 	accounts *app.Accounts
-	store    *store.Store
+	store    *postgres.Store
 	pool     *pgxpool.Pool
 	mailer   *mailer
 	clock    *clock.Fake
@@ -82,7 +82,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	t.Cleanup(pool.Close)
 	f := &fixture{
-		store:  store.New(pool),
+		store:  postgres.New(pool),
 		pool:   pool,
 		mailer: &mailer{},
 		clock:  clock.NewFake(time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)),

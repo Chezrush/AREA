@@ -82,7 +82,7 @@ The server architecture (HTTP gateway, gRPC microservices, Traefik, PostgreSQL, 
 
 ## Tests
 
-Server, from `server/`; the identity library `authkit/` ([ADR 0027](docs/en/adr/0027-identity-library.md)) is a Go module of its own with the same `test`, `lint`, `vuln` and `check` targets:
+Server, from `server/`; the identity library `authkit/` ([ADR 0027](docs/en/adr/0027-identity-library.md)) is a Go module of its own with the same `generate`, `test`, `lint`, `vuln` and `check` targets:
 
 | Command | Effect |
 | --- | --- |

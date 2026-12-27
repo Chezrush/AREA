@@ -169,7 +169,7 @@ The actions that every workflow except `mirror.yml` calls are pinned by commit S
 comment, and the gitleaks image, the buf image of the `Protobuf` job and the Trivy image of
 `scan-image.sh` by tag and digest. Dependabot proposes the updates of the actions
 ([dependencies](security/dependencies.md)). Update the images by hand, and keep the buf version of
-`server/Makefile` in step.
+`server/Makefile` in step. The sqlc tag is also in `authkit/Makefile`: change both.
 
 Not pinned that far: `make proto` and `make sqlc` pull their images by tag (`server/Makefile`), and
 `govulncheck-action` installs the latest govulncheck.

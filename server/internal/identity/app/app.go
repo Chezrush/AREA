@@ -10,72 +10,26 @@ import (
 	"unicode/utf8"
 	"uuid"
 
+	"github.com/Chezrush/AREA/authkit/storage"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 )
 
 // Errors of the store.
 var (
-	ErrNotFound   = errors.New("not found")
-	ErrEmailTaken = errors.New("an account already has this email")
+	ErrNotFound   = storage.ErrNotFound
+	ErrEmailTaken = storage.ErrEmailTaken
 )
 
-// User is an account, without any secret.
-type User struct {
-	ID        uuid.UUID
-	Email     string // as the user typed it
-	Confirmed bool
-	CreatedAt time.Time
-}
+// The accounts, as authkit stores them.
+type (
+	User       = storage.User
+	Account    = storage.Account
+	NewAccount = storage.NewAccount
+)
 
-// Account is what registration needs to know about an existing account.
-type Account struct {
-	User
-	PasswordHash     string
-	RegistrationKey  string // idempotency key of its registration, may be empty
-	RegistrationDone bool   // its confirmation email was sent
-}
-
-// NewAccount is an unconfirmed account and its confirmation token.
-type NewAccount struct {
-	ID              uuid.UUID
-	Email           string
-	PasswordHash    string
-	RegistrationKey string
-	ConfirmationID  uuid.UUID
-	TokenHash       []byte
-	TokenExpiresAt  time.Time
-	CreatedAt       time.Time
-}
-
-type accounts interface {
-	// Account returns ErrNotFound when no account has this email, whatever its case.
-	Account(ctx context.Context, email string) (Account, error)
-	// CreateAccount returns ErrEmailTaken when the address already has an account.
-	CreateAccount(ctx context.Context, account NewAccount) (User, error)
-}
-
-type registrations interface {
-	CompleteRegistration(ctx context.Context, userID uuid.UUID, now time.Time) error
-	// RemoveUnconfirmed deletes an account only while it is not confirmed.
-	RemoveUnconfirmed(ctx context.Context, userID uuid.UUID) error
-}
-
-type confirmations interface {
-	// ConfirmationPasswordHash returns the password hash of the account that a
-	// live token confirms, or ErrNotFound.
-	ConfirmationPasswordHash(ctx context.Context, tokenHash []byte, now time.Time) (string, error)
-	// ConfirmEmail uses up a live token. It returns ErrNotFound otherwise.
-	ConfirmEmail(ctx context.Context, tokenHash []byte, now time.Time) error
-}
-
-// Store persists the accounts.
-type Store interface {
-	accounts
-	registrations
-	confirmations
-	sessions
-}
+// Store persists the accounts and the sessions.
+type Store = storage.Store
 
 // Mailer sends the confirmation email. Its errors never name the recipient.
 type Mailer interface {

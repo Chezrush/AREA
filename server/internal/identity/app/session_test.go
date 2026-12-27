@@ -8,6 +8,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Chezrush/AREA/authkit/storage"
 	"github.com/Chezrush/AREA/server/internal/identity/app"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -186,10 +187,10 @@ type failingSessions struct {
 	err error
 }
 
-func (s failingSessions) CreateSession(context.Context, app.NewSession) error { return s.err }
+func (s failingSessions) CreateSession(context.Context, storage.NewSession) error { return s.err }
 
-func (s failingSessions) Session(context.Context, []byte, time.Time) (app.Session, error) {
-	return app.Session{}, s.err
+func (s failingSessions) Session(context.Context, []byte, time.Time) (storage.Session, error) {
+	return storage.Session{}, s.err
 }
 
 func (s failingSessions) DeleteSession(context.Context, []byte) error { return s.err }

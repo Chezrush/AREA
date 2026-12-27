@@ -6,6 +6,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Chezrush/AREA/authkit/storage"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 )
@@ -16,23 +17,6 @@ type Session struct {
 	// Token is the secret of the client. Only Login gives it.
 	Token     string
 	ExpiresAt time.Time
-}
-
-// NewSession is a session to store: the hash of its token, never the token.
-type NewSession struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	TokenHash []byte
-	CreatedAt time.Time // kept as the last login of the user
-	ExpiresAt time.Time
-}
-
-type sessions interface {
-	CreateSession(ctx context.Context, session NewSession) error
-	// Session returns ErrNotFound when no live session has this token.
-	Session(ctx context.Context, tokenHash []byte, now time.Time) (Session, error)
-	// DeleteSession succeeds when there is nothing to delete.
-	DeleteSession(ctx context.Context, tokenHash []byte) error
 }
 
 // Login checks a password and opens a session. An unknown email and a wrong
@@ -61,7 +45,7 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 	token := crypto.NewToken()
 	now := a.clock.Now()
 	expiresAt := now.Add(a.settings.SessionTTL)
-	err = a.store.CreateSession(ctx, NewSession{
+	err = a.store.CreateSession(ctx, storage.NewSession{
 		ID:        uuid.NewV7(),
 		UserID:    account.ID,
 		TokenHash: crypto.HashToken(token),
@@ -84,7 +68,10 @@ func (a *Accounts) ValidateSession(ctx context.Context, token string) (Session, 
 	if errors.Is(err, ErrNotFound) {
 		return Session{}, unauthenticated
 	}
-	return session, err
+	if err != nil {
+		return Session{}, err
+	}
+	return Session{User: session.User, ExpiresAt: session.ExpiresAt}, nil
 }
 
 // Logout closes the session of a token. Closing it again succeeds.
