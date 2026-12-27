@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -124,7 +125,7 @@ func (r *Runner) Poll(ctx context.Context, trigger Component, previous []byte) (
 		batch.HasMore = batch.HasMore || polled.HasMore
 	}
 	if batch.Cursor, err = json.Marshal(next); err != nil {
-		return Batch{}, err
+		return Batch{}, fmt.Errorf("encode the cursor: %w", err)
 	}
 	return batch, nil
 }

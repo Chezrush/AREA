@@ -176,7 +176,5 @@ Not pinned that far: `make proto` and `make sqlc` pull their images by tag (`ser
 
 ## Not covered yet
 
-- `sqlclosecheck`, `gocritic`, `misspell`, `revive` and `gofumpt`, which the code contract lists in
-  section 6 but neither `server/.golangci.yml` nor `authkit/.golangci.yml` enables.
 - Coverage threshold of the critical packages (section 13).
 - The main journey of the web client against the real server (#37), and the Android APK build.

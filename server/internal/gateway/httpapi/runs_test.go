@@ -159,7 +159,7 @@ func TestGetRunDescribesTheStepsReached(t *testing.T) {
 	if reaction.Status != httpapi.RunStepStatusFailed || reaction.Attempts != 3 || *reaction.ErrorCode != "provider.rejected" || *reaction.ServiceId != "discord" {
 		t.Errorf("reaction step = %s", res.body)
 	}
-	if (*condition.Outputs)["result"] != false || (*reaction.Inputs)["result"] != false {
+	if (*condition.Outputs)["result"] != any(false) || (*reaction.Inputs)["result"] != any(false) {
 		t.Errorf("inputs and outputs = %s", res.body)
 	}
 }

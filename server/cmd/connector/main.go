@@ -68,7 +68,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if err != nil {
 		return service.Process{}, err
 	}
-	rt.Logger.Info("catalogue loaded", slog.Int("providers", len(built.GetProviders())), slog.String("catalog_version", built.GetCatalogVersion()))
+	rt.Logger.InfoContext(ctx, "catalogue loaded", slog.Int("providers", len(built.GetProviders())), slog.String("catalog_version", built.GetCatalogVersion()))
 	declared, err := catalog.OAuthProviders(providers.All())
 	if err != nil {
 		return service.Process{}, err

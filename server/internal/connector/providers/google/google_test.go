@@ -47,6 +47,7 @@ func TestAccount(t *testing.T) {
 }
 
 func poller(t *testing.T, f *fake) func([]byte) catalog.Batch {
+	t.Helper()
 	client := f.client(t)
 	return func(cursor []byte) catalog.Batch {
 		t.Helper()
@@ -232,7 +233,7 @@ func TestFailures(t *testing.T) {
 	}
 	waits := func(want time.Duration) func(error) bool {
 		return func(err error) bool {
-			var limited catalog.RateLimited
+			var limited catalog.RateLimitedError
 			return errors.As(err, &limited) && limited.RetryAfter == want
 		}
 	}

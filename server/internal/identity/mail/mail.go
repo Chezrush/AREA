@@ -38,6 +38,8 @@ type Config struct {
 	From            string
 	ConfirmationURL string
 	ConfirmationTTL time.Duration
+	// Clock dates the messages.
+	Clock interface{ Now() time.Time }
 }
 
 // Sender sends the emails. It is safe for concurrent use.
@@ -49,6 +51,9 @@ type Sender struct {
 
 // New returns a sender.
 func New(cfg Config) (*Sender, error) {
+	if cfg.Clock == nil {
+		return nil, errors.New("mail: no clock")
+	}
 	from, err := netmail.ParseAddress(cfg.From)
 	if err != nil {
 		return nil, fmt.Errorf("mail: sender address: %w", err)
@@ -95,7 +100,7 @@ func (s *Sender) message(to, subject, body string) []byte {
 	header("From", s.from.String())
 	header("To", (&netmail.Address{Address: to}).String())
 	header("Subject", mime.QEncoding.Encode("utf-8", subject))
-	header("Date", time.Now().UTC().Format(time.RFC1123Z))
+	header("Date", s.cfg.Clock.Now().UTC().Format(time.RFC1123Z))
 	header("MIME-Version", "1.0")
 	header("Content-Type", `text/plain; charset="utf-8"`)
 	header("Content-Transfer-Encoding", "base64")
@@ -159,8 +164,7 @@ func (s *Sender) send(ctx context.Context, to string, message []byte) (err error
 // step names the failed step of an exchange. A server reply is reduced to its
 // code, because its text can quote the recipient.
 func step(name string, err error) error {
-	var reply *textproto.Error
-	if errors.As(err, &reply) {
+	if reply, ok := errors.AsType[*textproto.Error](err); ok {
 		return fmt.Errorf("mail: %s: SMTP reply %d", name, reply.Code)
 	}
 	return fmt.Errorf("mail: %s: %w", name, err)

@@ -64,6 +64,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		From:            cfg.SMTPFrom,
 		ConfirmationURL: cfg.ConfirmationURL,
 		ConfirmationTTL: cfg.ConfirmationTTL,
+		Clock:           clock.System{},
 	})
 	if err != nil {
 		return service.Process{}, err
