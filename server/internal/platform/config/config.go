@@ -1,9 +1,8 @@
-// Package config charge la configuration d'un service depuis ses variables d'environnement.
+// Package config loads the configuration of a service from its environment variables.
 //
-// Chaque service décrit sa configuration dans une struct annotée (`env:"..."`, `envDefault:"..."`,
-// `required:"true"`) et toutes ses variables portent son préfixe (GATEWAY_, IDENTITY_...). Le
-// chargement échoue au démarrage si une variable est absente ou invalide : un service mal configuré
-// ne démarre pas à moitié.
+// Each service describes its configuration in a tagged struct (`env:"..."`, `envDefault:"..."`,
+// `required:"true"`) and all its variables carry its prefix (GATEWAY_, IDENTITY_...). Loading fails
+// at start-up when a variable is missing or invalid: a badly configured service does not half start.
 package config
 
 import (
@@ -12,7 +11,7 @@ import (
 	"github.com/caarlos0/env/v11"
 )
 
-// Load remplit cfg à partir des variables d'environnement préfixées par prefix.
+// Load fills a T from the environment variables that start with prefix.
 func Load[T any](prefix string) (T, error) {
 	cfg, err := env.ParseAsWithOptions[T](env.Options{Prefix: prefix})
 	if err != nil {

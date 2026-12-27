@@ -22,6 +22,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Changed
 
 - The Go checks of `server/` and `authkit/` share `go.mk`. The `Lint`, `Tests` and `Vulnérabilités` CI jobs now run once per module (#669).
+- The Go code of the server is in English (#680): comments, log messages, errors and test messages. Log messages such as `appel gRPC` or `requête HTTP` are now `gRPC call` and `HTTP request`, the internal error sent to gRPC callers is `internal error`, and the API documentation page declares `lang="en"`.
 
 ## [0.2.0] - 2026-12-27
 

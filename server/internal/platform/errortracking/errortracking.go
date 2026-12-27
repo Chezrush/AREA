@@ -1,8 +1,8 @@
-// Package errortracking envoie les erreurs inattendues (panics) à GlitchTip, compatible Sentry.
+// Package errortracking sends unexpected errors (panics) to GlitchTip, which is Sentry-compatible.
 //
-// Le suivi n'est actif que si un DSN est configuré. La collecte automatique est réduite au strict
-// nécessaire : ni informations utilisateur, ni cookie, ni corps de requête, ni paramètre de requête
-// (un code OAuth peut passer dans l'URL), et les en-têtes sensibles sont filtrés.
+// Tracking is on only when a DSN is set. Automatic collection is cut to the minimum: no user
+// information, no cookie, no request body, no query parameter (an OAuth code can travel in the URL),
+// and sensitive headers are filtered out.
 package errortracking
 
 import (
@@ -12,8 +12,8 @@ import (
 	"github.com/getsentry/sentry-go"
 )
 
-// Init configure le client Sentry. Il renvoie une fonction à appeler à l'arrêt du service pour
-// envoyer les événements encore en file.
+// Init sets up the Sentry client. It returns a function to call when the service stops, which sends
+// the events still queued.
 func Init(dsn, environment, release string) (flush func(), err error) {
 	if dsn == "" {
 		return func() {}, nil
@@ -35,7 +35,7 @@ func Init(dsn, environment, release string) (flush func(), err error) {
 		},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("suivi des erreurs: %w", err)
+		return nil, fmt.Errorf("error tracking: %w", err)
 	}
 	return func() { sentry.Flush(2 * time.Second) }, nil
 }

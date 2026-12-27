@@ -1,4 +1,4 @@
-// Package health vérifie l'état des services internes dont dépend la gateway.
+// Package health checks the internal services the gateway depends on.
 package health
 
 import (
@@ -19,7 +19,7 @@ const MaxTimeout = 900 * time.Millisecond
 // DatabaseName is the entry of the database in a report.
 const DatabaseName = "database"
 
-// Dependency est un service interne interrogé via le protocole standard grpc.health.v1.
+// Dependency is an internal service asked through the standard grpc.health.v1 protocol.
 type Dependency struct {
 	Name   string
 	Client healthpb.HealthClient

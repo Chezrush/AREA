@@ -18,13 +18,13 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
 )
 
-// HealthChecker donne l'état des services internes.
+// HealthChecker gives the state of the internal services.
 type HealthChecker interface {
 	Check(ctx context.Context) health.Report
 }
 
-// Server implémente StrictServerInterface, l'interface générée depuis api/openapi.yaml : une
-// opération ajoutée au contrat sans être implémentée ici empêche la compilation.
+// Server implements StrictServerInterface, generated from api/openapi.yaml: an operation added to the
+// contract and not implemented here breaks the build.
 type Server struct {
 	health           HealthChecker
 	identity         Identity
@@ -58,7 +58,7 @@ func NewServer(h HealthChecker, identity Identity, identityTimeout time.Duration
 	}
 }
 
-// GetHealth implémente GET /health.
+// GetHealth implements GET /health.
 func (s *Server) GetHealth(ctx context.Context, _ GetHealthRequestObject) (GetHealthResponseObject, error) {
 	report := s.health.Check(ctx)
 	body := HealthReport{Status: HealthStatusOk, Checks: make(map[string]HealthCheck, len(report.Checks))}
@@ -99,12 +99,12 @@ func unreadableParameter(err error) error {
 	return apperr.Wrap(apperr.RequestInvalid, err, "The parameter "+name+" is invalid.")
 }
 
-// NewHandler assemble le routeur HTTP de la gateway et ses middlewares.
+// NewHandler assembles the HTTP router of the gateway and its middlewares.
 //
-// Ordre des middlewares, de l'extérieur vers l'intérieur : traces OpenTelemetry, identifiant de
-// requête, journal d'accès, récupération des panics (réponse problem+json), signalement des
-// panics au suivi des erreurs, en-têtes de sécurité, refus des corps non JSON, lecture du jeton
-// de session, nommage de la trace par route, routeur.
+// Order of the middlewares, from the outside in: OpenTelemetry traces, request identifier, access
+// log, panic recovery (problem+json response), panic report to error tracking, security headers,
+// refusal of bodies that are not JSON, reading of the session token, naming of the trace after the
+// route, router.
 // The address of the caller is read before the route is chosen.
 //
 // Once a route is chosen, its session is checked if the contract asks for one,
