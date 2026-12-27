@@ -20,7 +20,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
-- Mobile client (#294): the settings become the profile, with the account, the language (system, English or French), the theme (system, light or dark), the server address and a confirmation before logging out. The two choices are kept on the phone.
+- Mobile client (#294): the settings become the profile, with the account, the language (system, English or French), the theme (system, light or dark), the server address and a confirmation before logging out. The two choices are kept on the phone. On iOS, the writing of the system bar follows the chosen theme.
+- The `Menu` of `@area/ui-native` stands out from the rows it covers: lighter in the dark theme, over a dimmed screen, and it grows from its control. It keeps its place while it closes, where it flashed in the top left corner on iOS.
 - The scrim of a `Dialog` or a `Sheet` of `@area/ui-native` covers the system bars of Android, and a long `value` of `ListRow` leaves room for the title.
 - Mobile client (#285, #287): the list shows each AREA as a card with its chain of services, and puts first the ones whose service must be connected. It is read again when the user comes back to the app. The screen of an AREA shows its switch, its steps and its runs by day. When the server stops answering, the list read before stays on screen.
 - A `FlowChain` of `@area/ui-native` with few steps no longer leaves an empty space above and below it.
