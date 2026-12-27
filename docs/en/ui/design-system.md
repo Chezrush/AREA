@@ -25,8 +25,8 @@ and drop React Aria Components, which the contract requires on the web (§ 11).
 ## 2. Design tokens
 
 **Built** on the web: `web/src/styles/tokens.css`, checked by `web/src/styles/tokens.test.ts`.
-**Built** on mobile: the same values in a typed object, `mobile/src/theme/tokens.ts`, names in
-camelCase. `mobile/src/theme/tokens.test.ts` fails when a value differs from the web tokens.
+**Built** on mobile: the tokens of `packages/ui-tokens`, in a light and a dark theme, through `@area/ui-native`.
+`mobile/src/theme/theme.test.ts` fails when a text falls under 4.5:1 on its ground. The tables below describe the web tokens only.
 
 Names describe a **role**, never a colour, so a value can change without renaming anything.
 
@@ -87,15 +87,15 @@ entry below says where it is built.
 | `Layout` | none (wraps the current screen) | Header with the product name and the links of the main pages, the current one marked by a line and bold text, then the language picker for a visitor or `AccountMenu` for a user. On web, the header stays at the top, starts with a "Skip to content" link, and focus moves to the new page's `h1` after each navigation | **Built**: `web/src/components/Layout.tsx` | **Planned** |
 | `LanguageSelect` | none | Lists EN and FR, each named in itself (`English`, `Français`); the selected one has a check mark; the choice is saved and applied at once | **Built**: `web/src/components/LanguageSelect.tsx` (on `Select`) | **Planned** |
 | `AccountMenu` | `email`, `logout` | "Account" button that opens a panel with the email, the language and the logout button. Escape closes it and gives focus back to the button. A failed logout closes it, and the page says why | **Built**: `web/src/components/AccountMenu.tsx` | No shared component yet |
-| `Select` | `label`, `value`, `onChange`, `options` or `groups`, `placeholder`, `error`, `isRequired`, `canBeEmpty` (adds a "no value" choice), `isInline` (label beside the list) | Drop-down list with a visible label. Groups have a title, and the choice is shown as `group · option`; the selected option has a check mark | **Built**: `web/src/components/Select.tsx` (React Aria `Select`) | **Planned** |
-| `Checkbox` | `children`, `isSelected`, `onChange` | Box to tick with its label, for a yes or no value. Ticked: a check mark, not the colour alone | **Built**: `web/src/components/Checkbox.tsx` (React Aria `Checkbox`) | **Planned** |
-| `Switch` | `label`, `children`, `isSelected`, `isPending`, `onChange` | Turns something on or off. `label` says what, `children` gives the state in text, so the state is never colour alone. While pending it ignores presses and keeps focus | **Built**: `web/src/components/Switch.tsx` (React Aria `Switch`) | No shared component: the list screen uses the React Native `Switch` |
+| `Select` | `label`, `value`, `onChange`, `options` or `groups`, `placeholder`, `error`, `isRequired`, `canBeEmpty` (adds a "no value" choice), `isInline` (label beside the list) | Drop-down list with a visible label. Groups have a title, and the choice is shown as `group · option`; the selected option has a check mark | **Built**: `web/src/components/Select.tsx` (React Aria `Select`) | In `@area/ui-native`, not used by the app yet |
+| `Checkbox` | `children`, `isSelected`, `onChange` | Box to tick with its label, for a yes or no value. Ticked: a check mark, not the colour alone | **Built**: `web/src/components/Checkbox.tsx` (React Aria `Checkbox`) | In `@area/ui-native`, not used by the app yet |
+| `Switch` | `label`, `children`, `isSelected`, `isPending`, `onChange` | Turns something on or off. `label` says what, `children` gives the state in text, so the state is never colour alone. While pending it ignores presses and keeps focus | **Built**: `web/src/components/Switch.tsx` (React Aria `Switch`) | **Built**: `Switch` of `@area/ui-native` |
 | `ButtonLink` | `to`, `children` | Link to the main action of a page, drawn as a primary button | **Built**: `web/src/components/ButtonLink.tsx` | **Planned** |
 | `ShowMore` | `list`, `onAdded` | Adds the next page to a list, while there is one, and says why it could not. Focus moves to the first item added | **Built**: `web/src/components/ShowMore.tsx` | No shared component: the list screen has its own button |
-| `TextField` | `label`, `description`, `error`, `isMultiline` (web only for now), and the usual field props (`type`, `autoComplete`, `value`…) | Visible label, help above the input, error below it. The help and the error are read out with the field. Invalid: icon, text and thicker border | **Built**: `web/src/components/TextField.tsx` (React Aria `TextField`) | **Built**: `mobile/src/components/TextField.tsx` (`TextInput`; the error and the help are its accessibility hint) |
-| `Button` | `children`, `variant` (web only for now), `pendingLabel`, `isPending`, `onPress`, `type` | `primary` (default) or `secondary`, for an action that matters less. Pending: shows `pendingLabel`, ignores presses and keeps focus | **Built**: `web/src/components/Button.tsx` (React Aria `Button`) | **Built**: `mobile/src/components/Button.tsx` (`Pressable`, at least 48 dp; pending also shows a spinner and is announced as busy) |
-| `Alert` | `children` | Error about a whole form or page, with an icon; screen readers read it out when it appears | **Built**: `web/src/components/Alert.tsx` | **Built**: `mobile/src/components/Alert.tsx` (`alert` role and a polite live region) |
-| `RetryAlert` | `children`, `isRetrying`, `onRetry` | `Alert` about something that could not be loaded, followed by a button to try again | **Built**: `web/src/components/RetryAlert.tsx` | **Planned** |
+| `TextField` | `label`, `description`, `error`, `isMultiline` (web only for now), and the usual field props (`type`, `autoComplete`, `value`…) | Visible label, help above the input, error below it. The help and the error are read out with the field. Invalid: icon, text and thicker border | **Built**: `web/src/components/TextField.tsx` (React Aria `TextField`) | **Built**: `TextField` of `@area/ui-native` (`hint` instead of `description`; the error, or else the help, is its accessibility hint) |
+| `Button` | `children`, `variant`, `pendingLabel`, `isPending`, `onPress`, `type` | `primary` (default) or `secondary`, for an action that matters less. Pending: shows `pendingLabel`, ignores presses and keeps focus | **Built**: `web/src/components/Button.tsx` (React Aria `Button`) | **Built**: `Button` of `@area/ui-native` (`label` instead of `children`; pending shows a spinner next to the label and announces `pendingLabel`) |
+| `Alert` | `children` | Error about a whole form or page, with an icon; screen readers read it out when it appears | **Built**: `web/src/components/Alert.tsx` | **Built**: `FormMessage` of `@area/ui-native` (`alert` role and an assertive live region) |
+| `RetryAlert` | `children`, `isRetrying`, `onRetry` | `Alert` about something that could not be loaded, followed by a button to try again | **Built**: `web/src/components/RetryAlert.tsx` | **Built**: `LoadError` in `mobile/src/components/QueryStates.tsx` |
 
 To add a component, add a row here in the same pull request, with its props and the states it shows
 (focused, disabled, error, loading, selected).
@@ -112,7 +112,8 @@ Both clients:
 - **Labels**: every control has a visible label or an accessible name (`aria-label` on web,
   `accessibilityLabel` on Android); a decorative icon is hidden from assistive technologies.
 - **Text size**: web in `rem`, Android follows the system font size; layouts reflow at 200 % text.
-- **Motion**: none today. Any future animation is written inside
+- **Motion**: none on web today; on mobile, the components of `@area/ui-native` move (switch, spinner, field in
+  error) and stop when the system asks for less motion. Any future animation is written inside
   `@media (prefers-reduced-motion: no-preference)` on web and checks `AccessibilityInfo.isReduceMotionEnabled()`
   on Android.
 
@@ -127,6 +128,7 @@ Both clients:
 
 ## 6. Changing a token
 
-1. Change the value in `web/src/styles/tokens.css` and in the mobile tokens, in the same pull request.
+1. On the web, change the value in `web/src/styles/tokens.css`. For mobile, change `packages/ui-tokens/src/source.ts`, then run
+   `pnpm --filter @area/ui-tokens gen` and `pnpm --filter mobile test`.
 2. Run `pnpm --filter web test`: the contrast test fails if a required pair drops below its minimum.
 3. Update the tables of section 2.

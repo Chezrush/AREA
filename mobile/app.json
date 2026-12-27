@@ -6,9 +6,10 @@
     "scheme": "area",
     "orientation": "default",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.area.mobile"
     },
     "android": {
       "adaptiveIcon": {

@@ -27,8 +27,8 @@ et feraient abandonner React Aria Components, que le contrat impose sur le web (
 ## 2. Design tokens
 
 **Fait** sur le web : `web/src/styles/tokens.css`, vérifié par `web/src/styles/tokens.test.ts`.
-**Fait** sur mobile : les mêmes valeurs dans un objet typé, `mobile/src/theme/tokens.ts`, noms en
-camelCase. `mobile/src/theme/tokens.test.ts` échoue quand une valeur diffère des tokens web.
+**Fait** sur mobile : les tokens de `packages/ui-tokens`, en thème clair et sombre, à travers `@area/ui-native`.
+`mobile/src/theme/theme.test.ts` échoue quand un texte passe sous 4.5:1 sur son fond. Les tableaux ci-dessous ne décrivent que les tokens web.
 
 Les noms décrivent un **rôle**, jamais une couleur, pour qu'une valeur puisse changer sans rien renommer.
 
@@ -89,15 +89,15 @@ entrée ci-dessous indique où il est fait.
 | `Layout` | aucune (entoure l'écran courant) | En-tête avec le nom du produit et les liens des pages principales, la page courante marquée par un trait et un texte en gras, puis le sélecteur de langue pour un visiteur ou `AccountMenu` pour un utilisateur. Sur le web, l'en-tête reste en haut, commence par un lien « Aller au contenu », et le focus passe au `h1` de la nouvelle page après chaque navigation | **Fait** : `web/src/components/Layout.tsx` | **Prévu** |
 | `LanguageSelect` | aucune | Liste EN et FR, chacune nommée dans sa propre langue (`English`, `Français`) ; la langue choisie porte une coche ; le choix est enregistré et appliqué aussitôt | **Fait** : `web/src/components/LanguageSelect.tsx` (sur `Select`) | **Prévu** |
 | `AccountMenu` | `email`, `logout` | Bouton « Compte » qui ouvre un panneau avec l'adresse e-mail, la langue et le bouton de déconnexion. Échap le ferme et rend le focus au bouton. Une déconnexion qui échoue le ferme, et la page dit pourquoi | **Fait** : `web/src/components/AccountMenu.tsx` | Pas encore de composant partagé |
-| `Select` | `label`, `value`, `onChange`, `options` ou `groups`, `placeholder`, `error`, `isRequired`, `canBeEmpty` (ajoute un choix « aucune valeur »), `isInline` (libellé à côté de la liste) | Liste déroulante avec un libellé visible. Les groupes ont un titre, et le choix s'affiche sous la forme `group · option` ; l'option choisie porte une coche | **Fait** : `web/src/components/Select.tsx` (React Aria `Select`) | **Prévu** |
-| `Checkbox` | `children`, `isSelected`, `onChange` | Case à cocher avec son libellé, pour une valeur oui ou non. Cochée : une coche, pas la couleur seule | **Fait** : `web/src/components/Checkbox.tsx` (React Aria `Checkbox`) | **Prévu** |
-| `Switch` | `label`, `children`, `isSelected`, `isPending`, `onChange` | Active ou désactive quelque chose. `label` dit quoi, `children` donne l'état en texte, pour que l'état ne soit jamais porté par la couleur seule. En attente, il ignore les appuis et garde le focus | **Fait** : `web/src/components/Switch.tsx` (React Aria `Switch`) | Pas de composant partagé : l'écran de liste utilise le `Switch` de React Native |
+| `Select` | `label`, `value`, `onChange`, `options` ou `groups`, `placeholder`, `error`, `isRequired`, `canBeEmpty` (ajoute un choix « aucune valeur »), `isInline` (libellé à côté de la liste) | Liste déroulante avec un libellé visible. Les groupes ont un titre, et le choix s'affiche sous la forme `group · option` ; l'option choisie porte une coche | **Fait** : `web/src/components/Select.tsx` (React Aria `Select`) | Dans `@area/ui-native`, pas encore utilisé par l'app |
+| `Checkbox` | `children`, `isSelected`, `onChange` | Case à cocher avec son libellé, pour une valeur oui ou non. Cochée : une coche, pas la couleur seule | **Fait** : `web/src/components/Checkbox.tsx` (React Aria `Checkbox`) | Dans `@area/ui-native`, pas encore utilisé par l'app |
+| `Switch` | `label`, `children`, `isSelected`, `isPending`, `onChange` | Active ou désactive quelque chose. `label` dit quoi, `children` donne l'état en texte, pour que l'état ne soit jamais porté par la couleur seule. En attente, il ignore les appuis et garde le focus | **Fait** : `web/src/components/Switch.tsx` (React Aria `Switch`) | **Fait** : `Switch` de `@area/ui-native` |
 | `ButtonLink` | `to`, `children` | Lien vers l'action principale d'une page, dessiné comme un bouton principal | **Fait** : `web/src/components/ButtonLink.tsx` | **Prévu** |
 | `ShowMore` | `list`, `onAdded` | Ajoute la page suivante à une liste, tant qu'il y en a une, et dit pourquoi il n'a pas pu. Le focus passe au premier élément ajouté | **Fait** : `web/src/components/ShowMore.tsx` | Pas de composant partagé : l'écran de liste a son propre bouton |
-| `TextField` | `label`, `description`, `error`, `isMultiline` (web seulement pour l'instant), et les props habituelles d'un champ (`type`, `autoComplete`, `value`…) | Libellé visible, aide au-dessus du champ, erreur en dessous. L'aide et l'erreur sont lues avec le champ. Invalide : icône, texte et bordure plus épaisse | **Fait** : `web/src/components/TextField.tsx` (React Aria `TextField`) | **Fait** : `mobile/src/components/TextField.tsx` (`TextInput` ; l'erreur et l'aide sont son indice d'accessibilité) |
-| `Button` | `children`, `variant` (web seulement pour l'instant), `pendingLabel`, `isPending`, `onPress`, `type` | `primary` (par défaut) ou `secondary`, pour une action moins importante. En attente : affiche `pendingLabel`, ignore les appuis et garde le focus | **Fait** : `web/src/components/Button.tsx` (React Aria `Button`) | **Fait** : `mobile/src/components/Button.tsx` (`Pressable`, au moins 48 dp ; en attente, il affiche aussi un indicateur de chargement et est annoncé comme occupé) |
-| `Alert` | `children` | Erreur portant sur tout un formulaire ou toute une page, avec une icône ; les lecteurs d'écran la lisent quand elle apparaît | **Fait** : `web/src/components/Alert.tsx` | **Fait** : `mobile/src/components/Alert.tsx` (rôle `alert` et région live polie) |
-| `RetryAlert` | `children`, `isRetrying`, `onRetry` | `Alert` sur quelque chose qui n'a pas pu être chargé, suivie d'un bouton pour réessayer | **Fait** : `web/src/components/RetryAlert.tsx` | **Prévu** |
+| `TextField` | `label`, `description`, `error`, `isMultiline` (web seulement pour l'instant), et les props habituelles d'un champ (`type`, `autoComplete`, `value`…) | Libellé visible, aide au-dessus du champ, erreur en dessous. L'aide et l'erreur sont lues avec le champ. Invalide : icône, texte et bordure plus épaisse | **Fait** : `web/src/components/TextField.tsx` (React Aria `TextField`) | **Fait** : `TextField` de `@area/ui-native` (`hint` au lieu de `description` ; l'erreur, sinon l'aide, est son indice d'accessibilité) |
+| `Button` | `children`, `variant`, `pendingLabel`, `isPending`, `onPress`, `type` | `primary` (par défaut) ou `secondary`, pour une action moins importante. En attente : affiche `pendingLabel`, ignore les appuis et garde le focus | **Fait** : `web/src/components/Button.tsx` (React Aria `Button`) | **Fait** : `Button` de `@area/ui-native` (`label` au lieu de `children` ; en attente, il montre un indicateur de chargement à côté du libellé et annonce `pendingLabel`) |
+| `Alert` | `children` | Erreur portant sur tout un formulaire ou toute une page, avec une icône ; les lecteurs d'écran la lisent quand elle apparaît | **Fait** : `web/src/components/Alert.tsx` | **Fait** : `FormMessage` de `@area/ui-native` (rôle `alert` et région live assertive) |
+| `RetryAlert` | `children`, `isRetrying`, `onRetry` | `Alert` sur quelque chose qui n'a pas pu être chargé, suivie d'un bouton pour réessayer | **Fait** : `web/src/components/RetryAlert.tsx` | **Fait** : `LoadError` dans `mobile/src/components/QueryStates.tsx` |
 
 Pour ajouter un composant, ajouter une ligne ici dans la même pull request, avec ses props et les états qu'il montre
 (focus, désactivé, erreur, chargement, sélectionné).
@@ -114,7 +114,9 @@ Les deux clients :
 - **Libellés** : chaque contrôle a un libellé visible ou un nom accessible (`aria-label` sur le web,
   `accessibilityLabel` sur Android) ; une icône décorative est masquée aux technologies d'assistance.
 - **Taille du texte** : web en `rem`, Android suit la taille de police du système ; les mises en page se réorganisent à 200 % de texte.
-- **Mouvement** : aucun aujourd'hui. Toute animation future s'écrit dans
+- **Mouvement** : aucun sur le web aujourd'hui ; sur mobile, les composants de `@area/ui-native` bougent
+  (interrupteur, indicateur de chargement, champ en erreur) et s'arrêtent quand le système demande moins de
+  mouvement. Toute animation future s'écrit dans
   `@media (prefers-reduced-motion: no-preference)` sur le web et vérifie `AccessibilityInfo.isReduceMotionEnabled()`
   sur Android.
 
@@ -129,6 +131,7 @@ Les deux clients :
 
 ## 6. Changer un token
 
-1. Changer la valeur dans `web/src/styles/tokens.css` et dans les tokens mobiles, dans la même pull request.
+1. Sur le web, changer la valeur dans `web/src/styles/tokens.css`. Pour le mobile, changer `packages/ui-tokens/src/source.ts`, puis lancer
+   `pnpm --filter @area/ui-tokens gen` et `pnpm --filter mobile test`.
 2. Lancer `pnpm --filter web test` : le test de contraste échoue si une paire requise passe sous son minimum.
 3. Mettre à jour les tableaux de la section 2.

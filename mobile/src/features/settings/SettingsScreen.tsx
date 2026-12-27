@@ -1,12 +1,11 @@
+import { Button, Text } from '@area/ui-native';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text } from 'react-native';
 
-import { Button } from '@/components/Button';
+import { Screen } from '@/components/Screen';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
-import { tokens } from '@/theme/tokens';
 
 /** Account and server: who is logged in, on which server, change the server, log out. */
 export function SettingsScreen() {
@@ -28,32 +27,24 @@ export function SettingsScreen() {
   });
 
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
+    <Screen>
       <Stack.Screen options={{ title: t('settings.title.default') }} />
-      {me.data ? (
-        <Text style={styles.text}>
-          {t('settings.signedInAs.default', { email: me.data.email })}
-        </Text>
-      ) : null}
-      <Text style={styles.text}>{t('settings.server.default', { address })}</Text>
-      <Button onPress={() => router.push('/server')}>{t('settings.changeServer.default')}</Button>
+      {me.data ? <Text>{t('settings.signedInAs.default', { email: me.data.email })}</Text> : null}
+      <Text>{t('settings.server.default', { address })}</Text>
       <Button
-        onPress={() => logout.mutate()}
+        label={t('settings.changeServer.default')}
+        variant="soft"
+        isFullWidth
+        onPress={() => router.push('/server')}
+      />
+      <Button
+        label={t('settings.logout.default')}
+        variant="line"
+        isFullWidth
         isPending={logout.isPending}
         pendingLabel={t('settings.logout.pending')}
-      >
-        {t('settings.logout.default')}
-      </Button>
-    </ScrollView>
+        onPress={() => logout.mutate()}
+      />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flexGrow: 1,
-    gap: tokens.space4,
-    padding: tokens.space4,
-    backgroundColor: tokens.colorBackground,
-  },
-  text: { color: tokens.colorText, fontSize: tokens.fontSizeMd },
-});

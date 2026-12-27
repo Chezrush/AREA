@@ -71,7 +71,7 @@ describe('RunHistoryScreen', () => {
     await render(withQueryClient(<RunHistoryScreen workflowId="w1" />));
 
     expect(await screen.findByText('Failed at: Send a message (node_2)')).toBeTruthy();
-    expect(screen.getByText('⚠ Failed')).toBeTruthy();
+    expect(screen.getByText('Failed')).toBeTruthy();
     expect(screen.getByText('Succeeded')).toBeTruthy();
   });
 

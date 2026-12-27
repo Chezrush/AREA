@@ -1,13 +1,11 @@
+import { Button, FormMessage, Notice, Text, TextField } from '@area/ui-native';
 import { useMutation } from '@tanstack/react-query';
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
-import { TextField } from '@/components/TextField';
-import { tokens } from '@/theme/tokens';
+import { Screen } from '@/components/Screen';
+
 import { checkServer, type ServerCheckFailure } from './checkServer';
 import { useServerAddress } from './ServerAddressProvider';
 
@@ -41,31 +39,35 @@ export function ServerScreen() {
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   return (
-    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+    <Screen>
       <Stack.Screen options={{ title: t('server.title.default') }} />
-      <Text style={styles.intro}>{t('server.intro.default')}</Text>
+      <Text>{t('server.intro.default')}</Text>
       <TextField
         label={t('server.address.label')}
-        description={t('server.address.hint')}
+        hint={t('server.address.hint')}
+        type="url"
         value={address}
-        onChangeText={setAddress}
-        onSubmitEditing={submit}
-        keyboardType="url"
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="go"
+        onChange={setAddress}
+        onSubmit={submit}
+        returnKey="go"
       />
-      <Button onPress={submit} isPending={check.isPending} pendingLabel={t('server.check.loading')}>
-        {t('server.check.default')}
-      </Button>
-      {check.data && !check.data.ok ? <Alert>{t(failureKeys[check.data.reason])}</Alert> : null}
+      <Button
+        label={t('server.check.default')}
+        isFullWidth
+        isPending={check.isPending}
+        pendingLabel={t('server.check.loading')}
+        onPress={submit}
+      />
+      {check.data && !check.data.ok ? (
+        <FormMessage>{t(failureKeys[check.data.reason])}</FormMessage>
+      ) : null}
       {check.data?.ok ? (
         <>
           <Connected address={check.data.address} degraded={check.data.degraded} />
-          <Button onPress={leave}>{t('server.continue.default')}</Button>
+          <Button label={t('server.continue.default')} isFullWidth onPress={leave} />
         </>
       ) : null}
-    </ScrollView>
+    </Screen>
   );
 }
 
@@ -73,29 +75,9 @@ export function ServerScreen() {
 function Connected({ address, degraded }: { address: string; degraded: boolean }) {
   const { t } = useTranslation();
 
-  return (
-    <View accessible accessibilityLiveRegion="polite" style={styles.connected}>
-      <Text style={styles.connectedText}>
-        {t(degraded ? 'server.result.degraded' : 'server.result.success', { address })}
-      </Text>
-    </View>
+  return degraded ? (
+    <Notice kind="warning" title={t('server.result.degraded', { address })} />
+  ) : (
+    <FormMessage kind="success">{t('server.result.success', { address })}</FormMessage>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flexGrow: 1,
-    gap: tokens.space4,
-    padding: tokens.space4,
-    backgroundColor: tokens.colorBackground,
-  },
-  intro: { color: tokens.colorText, fontSize: tokens.fontSizeMd },
-  connected: {
-    padding: tokens.space3,
-    borderWidth: 2,
-    borderColor: tokens.colorTextMuted,
-    borderRadius: tokens.radiusSm,
-    backgroundColor: tokens.colorBackground,
-  },
-  connectedText: { color: tokens.colorText, fontSize: tokens.fontSizeMd },
-});
