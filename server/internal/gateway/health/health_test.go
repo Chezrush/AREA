@@ -18,7 +18,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/grpcx"
 )
 
-// startHealthServer lance un vrai serveur gRPC de santé en mémoire et renvoie un client.
+// startHealthServer runs a real in-memory gRPC health server and returns a client.
 func startHealthServer(t *testing.T, status healthpb.HealthCheckResponse_ServingStatus) healthpb.HealthClient {
 	t.Helper()
 	hs := grpchealth.NewServer()
@@ -53,7 +53,7 @@ func serveHealth(t *testing.T, hs *grpchealth.Server) healthpb.HealthClient {
 	return healthpb.NewHealthClient(conn)
 }
 
-// slowClient simule un service qui ne répond jamais avant l'expiration du délai.
+// slowClient stands for a service that never answers before the deadline.
 type slowClient struct{ healthpb.HealthClient }
 
 func (slowClient) Check(ctx context.Context, _ *healthpb.HealthCheckRequest, _ ...grpc.CallOption) (*healthpb.HealthCheckResponse, error) {
@@ -67,7 +67,7 @@ func TestCheckAllServing(t *testing.T) {
 	)
 	r := c.Check(t.Context())
 	if !r.OK || !r.Checks["identity"].OK {
-		t.Fatalf("attendu OK, obtenu %+v", r)
+		t.Fatalf("want OK, got %+v", r)
 	}
 	if _, listed := r.Checks[health.DatabaseName]; listed {
 		t.Fatalf("no service has a database, got %+v", r)
@@ -80,11 +80,11 @@ func TestCheckNotServing(t *testing.T) {
 	)
 	r := c.Check(t.Context())
 	if r.OK || r.Checks["identity"].Err == "" {
-		t.Fatalf("attendu un échec avec sa cause, obtenu %+v", r)
+		t.Fatalf("want a failure with its cause, got %+v", r)
 	}
 }
 
-// Un service lent ne bloque ni la réponse au-delà du délai, ni la vérification des autres.
+// A slow service holds back neither the answer past the deadline nor the check of the others.
 func TestCheckSlowDependencyIsBounded(t *testing.T) {
 	timeout := 100 * time.Millisecond
 	c := health.NewChecker(timeout,
@@ -94,10 +94,10 @@ func TestCheckSlowDependencyIsBounded(t *testing.T) {
 	start := time.Now()
 	r := c.Check(t.Context())
 	if elapsed := time.Since(start); elapsed > 5*timeout {
-		t.Fatalf("la vérification a pris %s, délai maximal %s", elapsed, timeout)
+		t.Fatalf("the check took %s, the deadline is %s", elapsed, timeout)
 	}
 	if r.OK || r.Checks["slow"].OK || !r.Checks["identity"].OK {
-		t.Fatalf("attendu slow en échec et identity OK, obtenu %+v", r)
+		t.Fatalf("want slow failed and identity OK, got %+v", r)
 	}
 }
 
