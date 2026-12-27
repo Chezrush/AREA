@@ -5,6 +5,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { type ReactNode, useEffect, useState } from 'react';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
+import { Launch } from '@/features/launch/Launch';
 import { ServerAddressProvider, useServerAddress } from '@/features/server/ServerAddressProvider';
 import { retryApiCall } from '@/features/workflows/workflowsApi';
 import { followDeviceLanguage } from '@/i18n';
@@ -60,38 +61,40 @@ function RootStack() {
   });
   // Without its poster font the app still works, with the font of the system.
   const hasFont = fontLoaded || fontError !== null;
-  if (!theme.ready || !server.ready || !session.ready || !hasFont) {
-    return null;
-  }
+  const isReady = theme.ready && server.ready && session.ready && hasFont;
   const hasServer = server.address !== null;
 
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.ground },
-        headerTintColor: colors.ink,
-        headerShadowVisible: false,
-        // iOS draws the buttons of the header for this theme, light when it is not told.
-        headerUserInterfaceStyle: scheme,
-        contentStyle: { backgroundColor: colors.ground },
-      }}
-    >
-      <Stack.Protected
-        guard={hasServer && session.signedIn}
-        redirectTo={hasServer ? 'login' : 'server'}
-      >
-        <Stack.Screen name="index" />
-        <Stack.Screen name="settings" />
-        <Stack.Screen name="workflows/[id]" />
-      </Stack.Protected>
-      <Stack.Protected
-        guard={hasServer && !session.signedIn}
-        redirectTo={hasServer ? 'index' : 'server'}
-      >
-        <Stack.Screen name="login" />
-        <Stack.Screen name="register" />
-      </Stack.Protected>
-      <Stack.Screen name="server" />
-    </Stack>
+    <Launch isReady={isReady}>
+      {isReady ? (
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.ground },
+            headerTintColor: colors.ink,
+            headerShadowVisible: false,
+            // iOS draws the buttons of the header for this theme, light when it is not told.
+            headerUserInterfaceStyle: scheme,
+            contentStyle: { backgroundColor: colors.ground },
+          }}
+        >
+          <Stack.Protected
+            guard={hasServer && session.signedIn}
+            redirectTo={hasServer ? 'login' : 'server'}
+          >
+            <Stack.Screen name="index" />
+            <Stack.Screen name="settings" />
+            <Stack.Screen name="workflows/[id]" />
+          </Stack.Protected>
+          <Stack.Protected
+            guard={hasServer && !session.signedIn}
+            redirectTo={hasServer ? 'index' : 'server'}
+          >
+            <Stack.Screen name="login" />
+            <Stack.Screen name="register" />
+          </Stack.Protected>
+          <Stack.Screen name="server" />
+        </Stack>
+      ) : null}
+    </Launch>
   );
 }
