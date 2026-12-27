@@ -23,7 +23,7 @@ when they do not apply. A push to `main` counts every area as changed.
 | `Web pages (axe, EN and FR)` | web | Opens the main pages of the production build in Chromium, with a simulated API, in English then in French; fails on a `serious` or `critical` axe violation |
 | `Web Docker image` | web, once `web/Dockerfile` exists | Builds the web image and scans it |
 | `Environment variables documented` | always | Fails when the code or a Compose file reads a variable that the matching `.env.example` does not list, or when a variable has no description ([`check-env.py`](../../.github/scripts/check-env.py)) |
-| `Start from a fresh clone` | server, deployment or web | Copies every `.env.example`, starts the product with Compose and asks for the web page, `/api/health` and `/api/about.json` ([`fresh-start.sh`](../../.github/scripts/fresh-start.sh)) |
+| `Start from a fresh clone` | server, deployment or web | Copies every `.env.example`, starts the product with Compose and asks for the web page, `/api/health` and `/api/about.json`, then destroys the database and restores a [backup](backups.md) ([`fresh-start.sh`](../../.github/scripts/fresh-start.sh)) |
 | `Secret scan (gitleaks)` | always | Scans the history of the branch and its content |
 | `CI gate` | always | Fails if any job above failed or was cancelled |
 

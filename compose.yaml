@@ -346,6 +346,29 @@ services:
         condition: service_healthy
     networks: [data]
 
+  # Copies the database on a schedule, outside its container and its volume, and restores it
+  # (deploy/compose/restore.sh, docs/en/backups.md).
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    init: true
+    # A failed backup is tried again five minutes later. The script says so in the log.
+    entrypoint: ["/bin/sh", "-c", "while :; do /bin/sh /backup.sh due || true; sleep 300; done"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-area}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env (voir .env.example)}
+      PGDATABASE: ${POSTGRES_DB:-area}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-6}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - ./deploy/compose/backup.sh:/backup.sh:ro
+      - backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+
   # Development SMTP server: nothing leaves the machine, every message is shown in its web page.
   mailpit:
     image: axllent/mailpit:v1.35.0
@@ -543,6 +566,7 @@ networks:
 
 volumes:
   apk:
+  backups:
   postgres-data:
   redis-data:
   alloy-data:

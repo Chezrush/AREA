@@ -8,6 +8,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- Database backups (#390): the `backup` service copies the database every 6 hours and keeps 14 days, on the disk of the host for a deployment (`BACKUP_INTERVAL_HOURS`, `BACKUP_RETENTION_DAYS`). They do not leave the host yet. See [backups](docs/en/backups.md).
+- `make restore BACKUP=<latest or a name>`, and `deploy/ssh/restore.sh` on a server, restore a copy in one command (#391). A copy that cannot be restored leaves the data unchanged. A deployment and a restore never run at the same time on a server. CI destroys and restores the database of a whole stack.
 - The Android APK of a release is served on `/download/area.apk` of production and staging as soon as the tag is released, and `redeploy` puts back the APK of the release it deploys (#386). Until now it was copied by hand.
 
 ### Security
