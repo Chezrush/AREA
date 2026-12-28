@@ -147,10 +147,10 @@ type largeStore struct {
 	given int
 }
 
-func (*largeStore) Overviews(context.Context, uuid.UUID) ([]app.Overview, error) {
+func (*largeStore) Overviews(context.Context, uuid.UUID, string) ([]app.Overview, error) {
 	list := make([]app.Overview, app.MaxLimit)
 	for i := range list {
-		list[i].ID = uuid.NewV7()
+		list[i].ID, list[i].Matches = uuid.NewV7(), true
 	}
 	return list, nil
 }

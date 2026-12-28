@@ -159,8 +159,8 @@ type WorkflowServiceClient interface {
 	PrepareRun(ctx context.Context, in *PrepareRunRequest, opts ...grpc.CallOption) (*PrepareRunResponse, error)
 	// List returns the caller's workflows that match every filter, newest first,
 	// cursor-paginated, each with its summary. It asks engine and connector once
-	// for the whole list, whatever the number of workflows. When one of them cannot
-	// answer, what it knows is left out of the summaries and the counts.
+	// for the whole list, whatever the number of workflows. When one of them does
+	// not answer within a second, what it knows is left out of the summaries and the counts.
 	//
 	// Errors: INVALID_ARGUMENT (request.invalid: bad limit, or a cursor of other
 	// filters), UNAVAILABLE (also LIST_STATE_ATTENTION when engine or connector
@@ -499,8 +499,8 @@ type WorkflowServiceServer interface {
 	PrepareRun(context.Context, *PrepareRunRequest) (*PrepareRunResponse, error)
 	// List returns the caller's workflows that match every filter, newest first,
 	// cursor-paginated, each with its summary. It asks engine and connector once
-	// for the whole list, whatever the number of workflows. When one of them cannot
-	// answer, what it knows is left out of the summaries and the counts.
+	// for the whole list, whatever the number of workflows. When one of them does
+	// not answer within a second, what it knows is left out of the summaries and the counts.
 	//
 	// Errors: INVALID_ARGUMENT (request.invalid: bad limit, or a cursor of other
 	// filters), UNAVAILABLE (also LIST_STATE_ATTENTION when engine or connector

@@ -12,7 +12,11 @@ import (
 )
 
 const listWorkflowOverviews = `-- name: ListWorkflowOverviews :many
-SELECT workflows.id, workflows.name, workflows.enabled, workflows.created_at,
+SELECT workflows.id, workflow_versions.id AS version_id, workflows.enabled, workflows.created_at,
+    (strpos(
+        lower(regexp_replace(normalize(workflows.name || chr(10) || workflows.description, NFD), '[\u0300-\u036f]', '', 'g')),
+        lower(regexp_replace(normalize($1::text, NFD), '[\u0300-\u036f]', '', 'g'))
+    ) > 0)::boolean AS matches,
     ARRAY(
         SELECT node.value ->> 'providerId'
         FROM jsonb_array_elements(workflow_versions.graph -> 'nodes') WITH ORDINALITY AS node(value, position)
@@ -22,22 +26,30 @@ SELECT workflows.id, workflows.name, workflows.enabled, workflows.created_at,
 FROM workflows
 JOIN workflow_versions
     ON workflow_versions.workflow_id = workflows.id AND workflow_versions.version = workflows.version
-WHERE workflows.user_id = $1
+WHERE workflows.user_id = $2
 ORDER BY workflows.created_at DESC, workflows.id DESC
 `
 
+type ListWorkflowOverviewsParams struct {
+	Search string
+	UserID pgtype.UUID
+}
+
 type ListWorkflowOverviewsRow struct {
 	ID          pgtype.UUID
-	Name        string
+	VersionID   pgtype.UUID
 	Enabled     bool
 	CreatedAt   pgtype.Timestamptz
+	Matches     bool
 	ProviderIds []string
 }
 
 // Every workflow of the user, newest first, without its graph: only the services it uses, once per
 // node and in their order. The number of workflows of a user is limited when one is created.
-func (q *Queries) ListWorkflowOverviews(ctx context.Context, userID pgtype.UUID) ([]ListWorkflowOverviewsRow, error) {
-	rows, err := q.db.Query(ctx, listWorkflowOverviews, userID)
+// matches compares letters without their case and their accents (U+0300 to U+036F once decomposed). It
+// is true for every workflow when search is empty.
+func (q *Queries) ListWorkflowOverviews(ctx context.Context, arg ListWorkflowOverviewsParams) ([]ListWorkflowOverviewsRow, error) {
+	rows, err := q.db.Query(ctx, listWorkflowOverviews, arg.Search, arg.UserID)
 	if err != nil {
 		return nil, err
 	}
@@ -47,9 +59,10 @@ func (q *Queries) ListWorkflowOverviews(ctx context.Context, userID pgtype.UUID)
 		var i ListWorkflowOverviewsRow
 		if err := rows.Scan(
 			&i.ID,
-			&i.Name,
+			&i.VersionID,
 			&i.Enabled,
 			&i.CreatedAt,
+			&i.Matches,
 			&i.ProviderIds,
 		); err != nil {
 			return nil, err

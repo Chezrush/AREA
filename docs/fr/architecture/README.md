@@ -244,19 +244,20 @@ contenir moins d'éléments que `limit`.
 run (`engine`) et ses connexions (`connector`). C'est `workflow` qui les assemble, car il détient la liste,
 ses filtres et son curseur : `state=attention` et `counts` dépendent des deux autres services et doivent
 être connus avant de découper une page. `gateway` traduit seulement `q` en services dont le nom le contient,
-d'après le catalogue. `workflow` lit les workflows de l'appelant sans leur graphe, interroge `engine`
-(`LatestRuns`) et `connector` (`CheckConnections`) une fois chacun pour tous, filtre, puis lit les graphes de
-la page. Le nombre d'appels internes ne dépend pas du nombre de workflows, jusqu'à 1000 par utilisateur.
+d'après le catalogue ; `workflow` le cherche dans les noms et les descriptions. Les deux ignorent la casse et
+les accents. `workflow` lit les workflows de l'appelant sans leur graphe, interroge `engine` (`LatestRuns`)
+et `connector` (`CheckConnections`) une fois chacun pour tous, en même temps et pendant une seconde au plus,
+filtre, puis lit les graphes de la page. Le nombre d'appels internes ne dépend pas du nombre de workflows, jusqu'à 1000 par utilisateur.
 
 | `summary.attention`, premier cas vrai | Signification |
 |---|---|
 | `service_missing` | un service n'a jamais été connecté |
 | `needs_reauth` | un service n'accepte plus l'accès |
-| `failed` | le dernier run a échoué |
+| `failed` | le dernier run a échoué, sur la version courante : modifier le workflow l'efface |
 | `none` | rien à faire |
 
 `state=attention` regroupe toutes les valeurs sauf `none`, pour les workflows activés ou en pause. Quand
-`engine` ou `connector` ne répond pas, la liste répond quand même, sans `attention` ; seul
+`engine` ou `connector` ne répond pas à temps, la liste répond quand même, sans `attention` ; seul
 `state=attention` répond `503 server.unavailable`. Un curseur porte une empreinte de ses filtres et est
 refusé avec d'autres.
 

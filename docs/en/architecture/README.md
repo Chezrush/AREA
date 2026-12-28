@@ -229,19 +229,20 @@ fewer items than `limit`.
 (`engine`) and its connections (`connector`). `workflow` puts them together, because it owns the list, its
 filters and its cursor: `state=attention` and `counts` depend on the other two services and must be known
 before a page is cut. `gateway` only turns `q` into the services whose name contains it, from the
-catalogue. `workflow` reads the caller's workflows without their graphs, asks `engine` (`LatestRuns`) and
-`connector` (`CheckConnections`) once each for all of them, filters, then reads the graphs of the page. The
-number of internal calls does not depend on the number of workflows, up to 1000 of them per user.
+catalogue; `workflow` looks for it in the names and the descriptions. Both ignore case and accents.
+`workflow` reads the caller's workflows without their graphs, asks `engine` (`LatestRuns`) and `connector`
+(`CheckConnections`) once each for all of them, at the same time and for one second at most, filters, then
+reads the graphs of the page. The number of internal calls does not depend on the number of workflows, up to 1000 of them per user.
 
 | `summary.attention`, first match | Meaning |
 |---|---|
 | `service_missing` | a service was never connected |
 | `needs_reauth` | a service no longer accepts the access |
-| `failed` | the last run failed |
+| `failed` | the last run failed, on the current version: editing the workflow clears it |
 | `none` | nothing to do |
 
 `state=attention` is every value but `none`, for enabled and paused workflows. When `engine` or `connector`
-cannot answer, the list still does, without `attention`; only `state=attention` answers
+does not answer in time, the list still does, without `attention`; only `state=attention` answers
 `503 server.unavailable`. A cursor holds a digest of its filters and is refused with others.
 
 ### 4.2 Saving a workflow and telling the engine

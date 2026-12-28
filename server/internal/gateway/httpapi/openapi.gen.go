@@ -1375,7 +1375,7 @@ type Workflow struct {
 
 	// Summary What a list shows of a workflow. Only in `GET /v1/workflows`.
 	//
-	// Example: {"attention":"none","lastRun":{"createdAt":"2026-12-14T09:00:00Z","id":"0198c0de-0000-7000-8000-00000000000b","status":"running"},"runningStep":{"index":2,"total":3},"serviceIds":["github","discord"]}
+	// Example: {"attention":"none","lastRun":{"createdAt":"2026-12-14T09:00:00Z","id":"0198c0de-0000-7000-8000-00000000000b","status":"running"},"runningStep":{"index":2,"nodeId":"announce","total":3},"serviceIds":["github","discord"]}
 	Summary *WorkflowSummary `json:"summary,omitempty"`
 
 	// UpdatedAt RFC 3339, in UTC.
@@ -1481,17 +1481,25 @@ type WorkflowRunningStep struct {
 	// Index From 1, the trigger.
 	Index int `json:"index"`
 
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId NodeId `json:"nodeId"`
+
 	// Total Steps of the longest way through this one.
 	Total int `json:"total"`
 }
 
 // WorkflowSummary What a list shows of a workflow. Only in `GET /v1/workflows`.
 //
-// Example: {"attention":"none","lastRun":{"createdAt":"2026-12-14T09:00:00Z","id":"0198c0de-0000-7000-8000-00000000000b","status":"running"},"runningStep":{"index":2,"total":3},"serviceIds":["github","discord"]}
+// Example: {"attention":"none","lastRun":{"createdAt":"2026-12-14T09:00:00Z","id":"0198c0de-0000-7000-8000-00000000000b","status":"running"},"runningStep":{"index":2,"nodeId":"announce","total":3},"serviceIds":["github","discord"]}
 type WorkflowSummary struct {
 	// Attention Why the workflow needs its owner. `service_missing`: a service was never connected;
-	// `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed. When
-	// several hold, the first in this order. Absent when it could not be read.
+	// `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed, and the
+	// workflow was not edited since it began. When several hold, the first in this order. Absent
+	// when it could not be read.
 	Attention *WorkflowSummaryAttention `json:"attention,omitempty"`
 
 	// LastRun Newest run, finished or not. Absent when the workflow never ran or when it could not be read.
@@ -1506,8 +1514,9 @@ type WorkflowSummary struct {
 }
 
 // WorkflowSummaryAttention Why the workflow needs its owner. `service_missing`: a service was never connected;
-// `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed. When
-// several hold, the first in this order. Absent when it could not be read.
+// `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed, and the
+// workflow was not edited since it began. When several hold, the first in this order. Absent
+// when it could not be read.
 type WorkflowSummaryAttention string
 
 // WorkflowVersion defines model for WorkflowVersion.
@@ -1780,8 +1789,8 @@ type ListWorkflowsParams struct {
 	// Cursor `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Q Text that the name of the workflow, or the name of a service it uses, contains, in English
-	// or in French and whatever the case. Empty, it filters nothing.
+	// Q Text that the name or the description of the workflow contains, or the name of a service it
+	// uses, in English or in French. Case and accents do not count. Empty, it filters nothing.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
 	// State `on` or `paused`: enabled or not. `attention`: any `summary.attention` but `none`, enabled or

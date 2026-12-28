@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 	"uuid"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
@@ -22,9 +23,9 @@ type signals struct {
 	err error
 }
 
-// signals asks engine and connector about every workflow of list.
+// signals asks engine and connector at once about every workflow of list.
 func (s *Service) signals(ctx context.Context, userID uuid.UUID, list []Overview) signals {
-	known := signals{runs: map[uuid.UUID]*enginev1.LatestRun{}, blocked: map[string]workflowv1.BlockerReason{}}
+	known := signals{blocked: map[string]workflowv1.BlockerReason{}}
 	var providers []string
 	for _, o := range list {
 		for _, id := range o.ProviderIDs {
@@ -33,22 +34,27 @@ func (s *Service) signals(ctx context.Context, userID uuid.UUID, list []Overview
 			}
 		}
 	}
-	blockers, err := s.blockers(ctx, s.timeouts.Connector, userID, providers)
-	if err != nil {
-		known.err = err
+	var (
+		calls         sync.WaitGroup
+		blockers      []*workflowv1.Blocker
+		noConnections error
+	)
+	calls.Go(func() { blockers, noConnections = s.blockers(ctx, optionalTimeout, userID, providers) })
+	calls.Go(func() { known.runs, known.err = s.latestRuns(ctx, userID, list) })
+	calls.Wait()
+	if noConnections != nil {
+		known.err = noConnections
 	}
 	for _, b := range blockers {
 		known.blocked[b.GetProviderId()] = b.GetReason()
 	}
-	if err := s.latestRuns(ctx, userID, list, known.runs); err != nil {
-		known.err = err
-	}
 	return known
 }
 
-func (s *Service) latestRuns(ctx context.Context, userID uuid.UUID, list []Overview, runs map[uuid.UUID]*enginev1.LatestRun) error {
-	ctx, cancel := context.WithTimeout(ctx, s.timeouts.Engine)
+func (s *Service) latestRuns(ctx context.Context, userID uuid.UUID, list []Overview) (map[uuid.UUID]*enginev1.LatestRun, error) {
+	ctx, cancel := context.WithTimeout(ctx, optionalTimeout)
 	defer cancel()
+	runs := make(map[uuid.UUID]*enginev1.LatestRun, len(list))
 	for batch := range slices.Chunk(list, latestRunsBatch) {
 		ids := make([]string, len(batch))
 		for i, o := range batch {
@@ -56,23 +62,24 @@ func (s *Service) latestRuns(ctx context.Context, userID uuid.UUID, list []Overv
 		}
 		res, err := s.engine.LatestRuns(ctx, &enginev1.LatestRunsRequest{UserId: userID.String(), WorkflowIds: ids})
 		if err != nil {
-			return apperr.Wrap(apperr.ServerUnavailable, err, "The last runs cannot be read.")
+			return nil, apperr.Wrap(apperr.ServerUnavailable, err, "The last runs cannot be read.")
 		}
 		for _, run := range res.GetRuns() {
 			id, err := uuid.Parse(run.GetWorkflowId())
 			if err != nil {
-				return fmt.Errorf("engine sent the workflow id %q: %w", run.GetWorkflowId(), err)
+				return nil, fmt.Errorf("engine sent the workflow id %q: %w", run.GetWorkflowId(), err)
 			}
 			runs[id] = run
 		}
 	}
-	return nil
+	return runs, nil
 }
 
-// attention is unset when a signal is missing.
-func (k signals) attention(id uuid.UUID, providers []string) workflowv1.Attention {
+// attention is unset when a signal is missing. A failure counts until the
+// workflow is edited: the run of another version says nothing of this one.
+func (k signals) attention(o Overview) workflowv1.Attention {
 	uses := func(reason workflowv1.BlockerReason) bool {
-		return slices.ContainsFunc(providers, func(id string) bool { return k.blocked[id] == reason })
+		return slices.ContainsFunc(o.ProviderIDs, func(id string) bool { return k.blocked[id] == reason })
 	}
 	switch {
 	case k.err != nil:
@@ -81,7 +88,7 @@ func (k signals) attention(id uuid.UUID, providers []string) workflowv1.Attentio
 		return workflowv1.Attention_ATTENTION_SERVICE_MISSING
 	case uses(workflowv1.BlockerReason_BLOCKER_REASON_NEEDS_REAUTH):
 		return workflowv1.Attention_ATTENTION_NEEDS_REAUTH
-	case k.runs[id].GetStatus() == enginev1.RunStatus_RUN_STATUS_FAILED:
+	case k.runs[o.ID].GetStatus() == enginev1.RunStatus_RUN_STATUS_FAILED && k.runs[o.ID].GetWorkflowVersionId() == o.VersionID.String():
 		return workflowv1.Attention_ATTENTION_FAILED
 	}
 	return workflowv1.Attention_ATTENTION_NONE
@@ -94,7 +101,7 @@ func (k signals) inState(o Overview, state workflowv1.ListState) bool {
 	case workflowv1.ListState_LIST_STATE_PAUSED:
 		return !o.Enabled
 	case workflowv1.ListState_LIST_STATE_ATTENTION:
-		return k.attention(o.ID, o.ProviderIDs) != workflowv1.Attention_ATTENTION_NONE
+		return k.attention(o) != workflowv1.Attention_ATTENTION_NONE
 	default:
 		return true
 	}
@@ -124,7 +131,8 @@ func (k signals) count(list []Overview) *workflowv1.ListCounts {
 func (k signals) summary(w Workflow) *workflowv1.WorkflowSummary {
 	providers, run := providersOf(w.Graph), k.runs[w.ID]
 	return &workflowv1.WorkflowSummary{
-		ProviderIds: providers, Attention: k.attention(w.ID, providers), LastRun: run, RunningStep: runningStep(run, w),
+		ProviderIds: providers, LastRun: run, RunningStep: runningStep(run, w),
+		Attention: k.attention(Overview{ID: w.ID, VersionID: w.VersionID, ProviderIDs: providers}),
 	}
 }
 
@@ -145,7 +153,7 @@ func runningStep(run *enginev1.LatestRun, w Workflow) *workflowv1.RunningStep {
 		parent[e.GetTo()] = e.GetFrom()
 		children[e.GetFrom()] = append(children[e.GetFrom()], e.GetTo())
 	}
-	step := &workflowv1.RunningStep{Index: 1}
+	step := &workflowv1.RunningStep{Index: 1, NodeId: run.GetNodeId()}
 	for node := parent[run.GetNodeId()]; node != ""; node = parent[node] {
 		step.Index++
 	}

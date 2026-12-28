@@ -1011,7 +1011,8 @@ export interface components {
          *       },
          *       "runningStep": {
          *         "index": 2,
-         *         "total": 3
+         *         "total": 3,
+         *         "nodeId": "announce"
          *       }
          *     }
          */
@@ -1020,8 +1021,9 @@ export interface components {
             serviceIds: components["schemas"]["CatalogId"][];
             /**
              * @description Why the workflow needs its owner. `service_missing`: a service was never connected;
-             *     `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed. When
-             *     several hold, the first in this order. Absent when it could not be read.
+             *     `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed, and the
+             *     workflow was not edited since it began. When several hold, the first in this order. Absent
+             *     when it could not be read.
              * @enum {string}
              */
             attention?: "none" | "failed" | "needs_reauth" | "service_missing";
@@ -1045,6 +1047,7 @@ export interface components {
             index: number;
             /** @description Steps of the longest way through this one. */
             total: number;
+            nodeId: components["schemas"]["NodeId"];
         };
         /**
          * @description Workflows that match every filter but `state`. Only on the first page. A workflow that needs
@@ -1936,8 +1939,8 @@ export interface operations {
                 /** @description `nextCursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
                 /**
-                 * @description Text that the name of the workflow, or the name of a service it uses, contains, in English
-                 *     or in French and whatever the case. Empty, it filters nothing.
+                 * @description Text that the name or the description of the workflow contains, or the name of a service it
+                 *     uses, in English or in French. Case and accents do not count. Empty, it filters nothing.
                  * @example release
                  */
                 q?: string;

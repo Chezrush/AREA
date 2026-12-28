@@ -7,6 +7,8 @@ import (
 	"unicode/utf8"
 	"uuid"
 
+	"golang.org/x/text/unicode/norm"
+
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
@@ -98,16 +100,27 @@ func (s *Server) listRequest(ctx context.Context, params ListWorkflowsParams) (*
 }
 
 // providersNamed lists the providers whose name contains text in a language,
-// whatever the case.
+// whatever the case and the accents.
 func providersNamed(catalog *connectorv1.GetCatalogResponse, text string) []string {
-	text = strings.ToLower(text)
+	text = plain(text)
 	var ids []string
 	for _, p := range catalog.GetProviders() {
-		if strings.Contains(strings.ToLower(p.GetName().GetEn()), text) || strings.Contains(strings.ToLower(p.GetName().GetFr()), text) {
+		if strings.Contains(plain(p.GetName().GetEn()), text) || strings.Contains(plain(p.GetName().GetFr()), text) {
 			ids = append(ids, p.GetId())
 		}
 	}
 	return ids
+}
+
+// plain is text without its case and its accents. workflow compares the names and
+// the descriptions by the same rule, in SQL (store/queries/list.sql).
+func plain(text string) string {
+	return strings.ToLower(strings.Map(func(r rune) rune {
+		if r >= '\u0300' && r <= '\u036f' {
+			return -1
+		}
+		return r
+	}, norm.NFD.String(text)))
 }
 
 func workflowSummaryBody(summary *workflowv1.WorkflowSummary) (*WorkflowSummary, error) {
@@ -127,7 +140,7 @@ func workflowSummaryBody(summary *workflowv1.WorkflowSummary) (*WorkflowSummary,
 		body.LastRun = last
 	}
 	if step := summary.GetRunningStep(); step != nil {
-		body.RunningStep = &WorkflowRunningStep{Index: int(step.GetIndex()), Total: int(step.GetTotal())}
+		body.RunningStep = &WorkflowRunningStep{Index: int(step.GetIndex()), Total: int(step.GetTotal()), NodeId: step.GetNodeId()}
 	}
 	return body, nil
 }

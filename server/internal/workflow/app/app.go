@@ -139,8 +139,9 @@ type Store interface {
 	// ListVersions returns at most limit versions of a workflow, newest first,
 	// after the one numbered before. It is empty for someone else's workflow.
 	ListVersions(ctx context.Context, userID, id uuid.UUID, before *int32, limit int) ([]VersionSummary, error)
-	// Overviews returns every workflow of the user, newest first.
-	Overviews(ctx context.Context, userID uuid.UUID) ([]Overview, error)
+	// Overviews returns every workflow of the user, newest first, whether or not
+	// it matches search.
+	Overviews(ctx context.Context, userID uuid.UUID, search string) ([]Overview, error)
 	// List returns these workflows of the user, newest first. It leaves out what
 	// does not exist.
 	List(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) ([]Workflow, error)

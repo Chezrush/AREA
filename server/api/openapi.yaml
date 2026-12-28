@@ -409,8 +409,8 @@ paths:
           in: query
           required: false
           description: |
-            Text that the name of the workflow, or the name of a service it uses, contains, in English
-            or in French and whatever the case. Empty, it filters nothing.
+            Text that the name or the description of the workflow contains, or the name of a service it
+            uses, in English or in French. Case and accents do not count. Empty, it filters nothing.
           schema: { type: string, maxLength: 100 }
           example: release
         - name: state
@@ -1587,15 +1587,16 @@ components:
           enum: [none, failed, needs_reauth, service_missing]
           description: |
             Why the workflow needs its owner. `service_missing`: a service was never connected;
-            `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed. When
-            several hold, the first in this order. Absent when it could not be read.
+            `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed, and the
+            workflow was not edited since it began. When several hold, the first in this order. Absent
+            when it could not be read.
         lastRun: { $ref: "#/components/schemas/WorkflowLastRun" }
         runningStep: { $ref: "#/components/schemas/WorkflowRunningStep" }
       example:
         serviceIds: [github, discord]
         attention: none
         lastRun: { id: 0198c0de-0000-7000-8000-00000000000b, status: running, createdAt: "2026-12-14T09:00:00Z" }
-        runningStep: { index: 2, total: 3 }
+        runningStep: { index: 2, total: 3, nodeId: announce }
     WorkflowLastRun:
       type: object
       description: Newest run, finished or not. Absent when the workflow never ran or when it could not be read.
@@ -1612,11 +1613,12 @@ components:
       description: |
         How far the last run is, while it is `running` or `retrying`. Absent when the workflow was edited
         since the run began.
-      required: [index, total]
+      required: [index, total, nodeId]
       additionalProperties: false
       properties:
         index: { type: integer, minimum: 1, description: "From 1, the trigger." }
         total: { type: integer, minimum: 1, description: Steps of the longest way through this one. }
+        nodeId: { $ref: "#/components/schemas/NodeId" }
     WorkflowCounts:
       type: object
       description: |

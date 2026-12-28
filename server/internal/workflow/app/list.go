@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 	"uuid"
 
 	"google.golang.org/protobuf/proto"
@@ -29,18 +30,20 @@ const (
 
 // Overview is a workflow without its graph.
 type Overview struct {
-	ID        uuid.UUID
-	Name      string
-	Enabled   bool
-	CreatedAt time.Time
+	ID, VersionID uuid.UUID
+	Enabled       bool
+	CreatedAt     time.Time
+	// Matches tells whether its name or its description contains the text looked
+	// for, whatever the case and the accents. True without any.
+	Matches bool
 	// ProviderIDs are the services it uses, in the order of the nodes, each once.
 	ProviderIDs []string
 }
 
 // Filter selects the workflows of a list. The zero value selects them all.
 type Filter struct {
-	// Text is in the name, whatever the case, or the workflow uses one of
-	// TextProviderIDs.
+	// Text is in the name or in the description, whatever the case and the accents,
+	// or the workflow uses one of TextProviderIDs.
 	Text            string
 	TextProviderIDs []string
 	// ProviderID is a service that the workflow uses.
@@ -71,17 +74,22 @@ type Page struct {
 //
 // The state of a workflow depends on engine and on connector, so the filters
 // apply here, to every workflow of the user, before the graphs of the page are
-// read. Each service is asked once for all of them.
+// read. Each service is asked once for all of them, for a short time: beyond it,
+// the page has no attention.
 func (s *Service) List(ctx context.Context, userID uuid.UUID, filter Filter, limit int, cursor string) (Page, error) {
 	limit, err := pageSize(limit)
 	if err != nil {
 		return Page{}, err
 	}
+	// PostgreSQL takes no U+0000 in text.
+	if utf8.RuneCountInString(filter.Text) > maxNameLength || strings.ContainsRune(filter.Text, 0) {
+		return Page{}, apperr.New(apperr.RequestInvalid, "The text to find has at most 100 characters, without a null one.")
+	}
 	after, err := parseCursor(cursor, filter)
 	if err != nil {
 		return Page{}, apperr.Wrap(apperr.RequestInvalid, err, "The cursor is unreadable, or was given for other filters.")
 	}
-	list, err := s.store.Overviews(ctx, userID)
+	list, err := s.store.Overviews(ctx, userID, filter.Text)
 	if err != nil {
 		return Page{}, storeError(err)
 	}
@@ -137,8 +145,7 @@ func (f Filter) matches(o Overview) bool {
 	if f.ProviderID != "" && !slices.Contains(o.ProviderIDs, f.ProviderID) {
 		return false
 	}
-	return strings.Contains(strings.ToLower(o.Name), strings.ToLower(f.Text)) ||
-		slices.ContainsFunc(f.TextProviderIDs, func(id string) bool { return slices.Contains(o.ProviderIDs, id) })
+	return o.Matches || slices.ContainsFunc(f.TextProviderIDs, func(id string) bool { return slices.Contains(o.ProviderIDs, id) })
 }
 
 // digest tells the filters apart, empty without any. TextProviderIDs follows
@@ -147,7 +154,7 @@ func (f Filter) digest() []byte {
 	if f.Text == "" && f.ProviderID == "" && f.State == workflowv1.ListState_LIST_STATE_UNSPECIFIED {
 		return nil
 	}
-	return crypto.Digest(fmt.Appendf(nil, "%q %q %d", strings.ToLower(f.Text), f.ProviderID, f.State))[:filterBytes]
+	return crypto.Digest(fmt.Appendf(nil, "%q %q %d", f.Text, f.ProviderID, f.State))[:filterBytes]
 }
 
 // position is the last workflow of a page.
