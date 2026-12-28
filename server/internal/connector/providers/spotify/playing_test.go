@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -21,9 +22,12 @@ func playing(id string, isPlaying bool, progress int) string {
 		isPlaying, progress, id, id, id)
 }
 
+// seenAt is the time of every poll of these tests.
+var seenAt = time.Date(2026, time.December, 1, 12, 0, 0, 0, time.UTC)
+
 func watch(client *http.Client, track string, cursor []byte) (catalog.Batch, error) {
 	return spotify.PlayingTrack(context.Background(), catalog.Call{
-		Client: client, AccessToken: "access", Params: map[string]any{"track": track},
+		Client: client, AccessToken: "access", Params: map[string]any{"track": track}, Now: seenAt,
 	}, cursor)
 }
 
@@ -112,7 +116,7 @@ func TestPlayingTrackEvent(t *testing.T) {
 	if diff := cmp.Diff(want, first.Outputs); diff != "" {
 		t.Errorf("outputs (-want +got):\n%s", diff)
 	}
-	if first.OccurredAt.IsZero() || first.ExternalID == "" {
+	if !first.OccurredAt.Equal(seenAt) || first.ExternalID == "" {
 		t.Errorf("event = %+v", first)
 	}
 	if again := one(cursor); again.ExternalID != first.ExternalID {

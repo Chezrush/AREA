@@ -197,7 +197,7 @@ func TestSendMessageFailures(t *testing.T) {
 	rejected := func(err error) bool { return errors.Is(err, catalog.ErrTokenRejected) }
 	waits := func(want time.Duration) func(error) bool {
 		return func(err error) bool {
-			var limited catalog.RateLimited
+			var limited catalog.RateLimitedError
 			return errors.As(err, &limited) && limited.RetryAfter == want
 		}
 	}

@@ -192,7 +192,7 @@ func TestServerServesUntilCancelled(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- srv.Run(runCtx, time.Second) }()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+srv.Addr()+"/metrics", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+srv.Addr()+"/metrics", http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}

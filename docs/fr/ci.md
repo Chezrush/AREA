@@ -181,7 +181,5 @@ Pas épinglés aussi finement : `make proto` et `make sqlc` récupèrent leurs i
 
 ## Pas encore couvert
 
-- `sqlclosecheck`, `gocritic`, `misspell`, `revive` et `gofumpt`, que le contrat de code liste en
-  section 6 mais que ni `server/.golangci.yml` ni `authkit/.golangci.yml` n'activent.
 - Seuil de couverture des paquets critiques (section 13).
 - Le parcours principal du client web face au vrai serveur (#37), et le build de l'APK Android.

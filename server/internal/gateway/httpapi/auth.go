@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 	"uuid"
 
-	openapi_types "github.com/oapi-codegen/runtime/types"
+	openapitypes "github.com/oapi-codegen/runtime/types"
 	"golang.org/x/text/language"
 	"google.golang.org/grpc"
 
@@ -55,7 +55,7 @@ func (s *Server) Register(ctx context.Context, request RegisterRequestObject) (R
 		}
 		req.IdempotencyKey = *key
 	}
-	attempt, err := s.auth.allow(ctx, operationRegister, s.auth.Register, req.Email)
+	attempt, err := s.auth.allow(ctx, operationRegister, s.auth.Register, req.GetEmail())
 	if err != nil {
 		return nil, err
 	}
@@ -106,7 +106,7 @@ func userBody(u *identityv1.User) (User, error) {
 		return User{}, fmt.Errorf("identity sent a user without a UUID: %w", err)
 	}
 	return User{
-		Id:             openapi_types.UUID(id),
+		Id:             openapitypes.UUID(id),
 		Email:          u.GetEmail(),
 		EmailConfirmed: u.GetEmailConfirmed(),
 		CreatedAt:      u.GetCreatedAt().AsTime(),

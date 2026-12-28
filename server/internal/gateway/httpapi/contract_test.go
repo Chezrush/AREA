@@ -199,6 +199,7 @@ func eachOperation(t *testing.T, test func(t *testing.T, id, method, url string)
 func TestOnlyThePublicOperationsWorkWithoutASession(t *testing.T) {
 	router := loadContract(t)
 	eachOperation(t, func(t *testing.T, id, method, url string) {
+		t.Helper()
 		res := serveBody(t, router, fakeChecker{report: health.Report{OK: true}}, method, url, validBodies[id])
 		if !public[id] {
 			assertProblem(t, res, http.StatusUnauthorized, "auth.unauthenticated")
@@ -214,6 +215,7 @@ func TestOnlyThePublicOperationsWorkWithoutASession(t *testing.T) {
 func TestUnimplementedOperationsMatchContract(t *testing.T) {
 	router := loadContract(t)
 	eachOperation(t, func(t *testing.T, id, method, url string) {
+		t.Helper()
 		if !implemented[id] {
 			res := serveSignedIn(t, router, method, url, validBodies[id])
 			assertProblem(t, res, http.StatusNotImplemented, "server.not_implemented")

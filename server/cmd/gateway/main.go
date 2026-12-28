@@ -300,9 +300,9 @@ func probe(addr string) error {
 	// Not platform/egress: the probe calls the gateway itself on loopback,
 	// which egress refuses (contract § 6).
 	client := &http.Client{Timeout: 3 * time.Second}
-	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+grpcx.LocalAddr(addr)+"/health", nil)
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+grpcx.LocalAddr(addr)+"/health", http.NoBody)
 	if err != nil {
-		return err
+		return fmt.Errorf("probe: %w", err)
 	}
 	resp, err := client.Do(req)
 	if err != nil {

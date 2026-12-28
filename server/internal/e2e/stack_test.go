@@ -170,19 +170,25 @@ func bugTriage(t *testing.T) *workflowv1.Graph {
 	contains := "bug"
 	return &workflowv1.Graph{
 		Nodes: []*workflowv1.Node{
-			{Id: "trigger", Kind: workflowv1.NodeKind_NODE_KIND_TRIGGER, ProviderId: "github", ComponentId: "new_issue",
-				Params: params(map[string]any{"repository": "octo/repo"})},
+			{
+				Id: "trigger", Kind: workflowv1.NodeKind_NODE_KIND_TRIGGER, ProviderId: "github", ComponentId: "new_issue",
+				Params: params(map[string]any{"repository": "octo/repo"}),
+			},
 			{Id: "condition", Kind: workflowv1.NodeKind_NODE_KIND_CONDITION, Condition: &workflowv1.Condition{
 				Value: "{{ trigger.title }}", Operator: workflowv1.Operator_OPERATOR_CONTAINS, CompareTo: &contains,
 			}},
-			{Id: "announce", Kind: workflowv1.NodeKind_NODE_KIND_REACTION, ProviderId: "discord", ComponentId: "send_message",
-				Params: params(map[string]any{"message": "New bug #{{ trigger.issue_number }}: {{ trigger.title }}"})},
-			{Id: "answer", Kind: workflowv1.NodeKind_NODE_KIND_REACTION, ProviderId: "github", ComponentId: "comment_issue",
+			{
+				Id: "announce", Kind: workflowv1.NodeKind_NODE_KIND_REACTION, ProviderId: "discord", ComponentId: "send_message",
+				Params: params(map[string]any{"message": "New bug #{{ trigger.issue_number }}: {{ trigger.title }}"}),
+			},
+			{
+				Id: "answer", Kind: workflowv1.NodeKind_NODE_KIND_REACTION, ProviderId: "github", ComponentId: "comment_issue",
 				Params: params(map[string]any{
 					"repository":   "{{ trigger.repository }}",
 					"issue_number": "{{ trigger.issue_number }}",
 					"body":         "Thanks, we are on it.",
-				})},
+				}),
+			},
 		},
 		Edges: []*workflowv1.Edge{
 			{From: "trigger", To: "condition", Branch: workflowv1.Branch_BRANCH_NEXT},

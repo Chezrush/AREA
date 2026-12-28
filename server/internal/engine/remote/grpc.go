@@ -2,6 +2,7 @@ package remote
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 	"uuid"
@@ -48,7 +49,7 @@ func (c *GRPCConnector) Poll(ctx context.Context, req PollRequest) (PollResult, 
 	result := PollResult{NextCursor: resp.GetNextCursor(), HasMore: resp.GetHasMore()}
 	for _, e := range resp.GetEvents() {
 		if e.GetExternalId() == "" || e.GetOccurredAt() == nil {
-			return PollResult{}, fmt.Errorf("connector: poll: event without external_id or occurred_at")
+			return PollResult{}, errors.New("connector: poll: event without external_id or occurred_at")
 		}
 		result.Events = append(result.Events, ingest.Event{
 			ExternalID: e.GetExternalId(),

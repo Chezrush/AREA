@@ -88,9 +88,11 @@ func (e *env) start(ctx context.Context, t *testing.T, trigger map[string]any, n
 // startGraph is start with the edges given: the trigger is node "t".
 func (e *env) startGraph(ctx context.Context, t *testing.T, trigger map[string]any, nodes []remote.Node, edges []remote.Edge) uuid.UUID {
 	t.Helper()
-	v := remote.Version{ID: uuid.NewV7(), WorkflowID: uuid.NewV7(), Number: 1,
+	v := remote.Version{
+		ID: uuid.NewV7(), WorkflowID: uuid.NewV7(), Number: 1,
 		Nodes: append([]remote.Node{{ID: "t", Kind: remote.Trigger, ProviderID: "github", ComponentID: "new_issue"}}, nodes...),
-		Edges: edges}
+		Edges: edges,
+	}
 	e.workflows.Add(e.user, v)
 
 	hookID := uuid.NewV7()
@@ -235,7 +237,7 @@ func TestTriggerAndTwoReactionsSucceed(t *testing.T) {
 		t.Fatalf("%d effects, want 2", len(effects))
 	}
 	a, b := effects[0], effects[1]
-	if a.Params["text"] != "New issue: Bug #7" || a.Params["silent"] != true || a.IdempotencyKey != runID.String()+":a" || a.UserID != e.user {
+	if a.Params["text"] != "New issue: Bug #7" || a.Params["silent"] != any(true) || a.IdempotencyKey != runID.String()+":a" || a.UserID != e.user {
 		t.Errorf("first effect = %+v", a)
 	}
 	if b.Params["message"] != "m-send_message" || b.Params["tags"].([]any)[0] != "Bug" || b.IdempotencyKey != runID.String()+":b" {
@@ -589,8 +591,6 @@ func (e *env) conditional(ctx context.Context, t *testing.T, labels any, test re
 	return e.startGraph(ctx, t, trigger, nodes, edges)
 }
 
-func lit(s string) *string { return &s }
-
 func TestConditionTakesOneBranch(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -598,8 +598,8 @@ func TestConditionTakesOneBranch(t *testing.T) {
 		test   remote.Test
 		ran    string
 	}{
-		{"holds", "bug,ui", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Contains, CompareTo: lit("bug")}, "yes"},
-		{"does not hold", "feature", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Contains, CompareTo: lit("bug")}, "no"},
+		{"holds", "bug,ui", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Contains, CompareTo: new("bug")}, "yes"},
+		{"does not hold", "feature", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Contains, CompareTo: new("bug")}, "no"},
 		{"exists on a missing value", nil, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Exists}, "no"},
 	}
 	for _, tt := range tests {
@@ -627,7 +627,7 @@ func TestConditionTakesOneBranch(t *testing.T) {
 
 func orEmpty(s *string) *string {
 	if s == nil {
-		return lit("")
+		return new("")
 	}
 	return s
 }
@@ -635,7 +635,7 @@ func orEmpty(s *string) *string {
 func TestEmptyBranchSucceeds(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
-	runID := e.conditional(ctx, t, "feature", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Equals, CompareTo: lit("bug")}, false)
+	runID := e.conditional(ctx, t, "feature", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Equals, CompareTo: new("bug")}, false)
 	e.drain(ctx, t)
 	if s := e.state(ctx, t, runID); s.status != "succeeded" || !s.finished || len(s.steps) != 2 {
 		t.Fatalf("run = %+v", s)
@@ -652,8 +652,8 @@ func TestUndecidableConditionFailsTheRun(t *testing.T) {
 		test   remote.Test
 		code   string
 	}{
-		{"not a number", "many", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.GreaterThan, CompareTo: lit("3")}, condition.CodeNotANumber},
-		{"missing value", nil, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Equals, CompareTo: lit("bug")}, "template.missing_value"},
+		{"not a number", "many", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.GreaterThan, CompareTo: new("3")}, condition.CodeNotANumber},
+		{"missing value", nil, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Equals, CompareTo: new("bug")}, "template.missing_value"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
