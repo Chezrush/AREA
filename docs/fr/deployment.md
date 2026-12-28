@@ -144,7 +144,8 @@ déploiement : quand seul l'APK échoue, le job est rouge, son message le dit, e
 **Les migrations de la base ne sont jamais annulées**, ni par ce workflow ni par le retour automatique à
 la version précédente. Chaque migration doit donc laisser un schéma que la version précédente sait encore
 utiliser : ajouter d'abord, et ne supprimer une colonne ou une table que dans une version postérieure à
-celle qui a cessé de s'en servir.
+celle qui a cessé de s'en servir. Quand une migration a abîmé les données,
+[restaurer une sauvegarde](backups.md#restaurer).
 
 ## Sur l'hôte
 
@@ -170,6 +171,6 @@ docker compose -p area-staging --env-file .env --env-file release.env \
   remplit.
 - Une connexion coupée pendant un déploiement peut le laisser à moitié fait : le relancer. S'il échoue, la
   dernière version qui répondait est remise en place.
-- Rien ne sauvegarde la base de données.
+- Les [sauvegardes](backups.md) de la base de données restent sur le même hôte.
 - Le Traefik de l'hôte peut journaliser le callback OAuth avec son code dans la query. Le proxy du
   produit, lui, ne le fait pas.
