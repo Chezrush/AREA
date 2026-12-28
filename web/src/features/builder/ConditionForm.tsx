@@ -1,7 +1,6 @@
 import type { Schema } from '@area/api-client';
+import { Select, TextField } from '@area/ui';
 import { useTranslation } from 'react-i18next';
-import { Select } from '@/components/Select';
-import { TextField } from '@/components/TextField';
 import { type Condition, type Draft, updateCondition } from '@/features/builder/draft';
 import { outputGroups } from '@/features/builder/outputGroups';
 import type { ErrorOf } from '@/features/builder/saveErrors';
@@ -33,6 +32,7 @@ export function ConditionForm({
     <>
       <Select
         isRequired
+        requiredLabel={t('select.required.default')}
         label={t('builder.condition.value')}
         error={errorOf(`${condition.id}/condition/value`)}
         placeholder={t(
@@ -44,9 +44,11 @@ export function ConditionForm({
       />
       <Select
         isRequired
+        requiredLabel={t('select.required.default')}
         label={t('builder.condition.operator')}
+        placeholder={t('builder.condition.operator')}
         error={errorOf(`${condition.id}/condition/operator`)}
-        options={OPERATORS.map((id) => ({ id, name: t(`builder.operator.${id}`) }))}
+        options={OPERATORS.map((id) => ({ id, label: t(`builder.operator.${id}`) }))}
         value={condition.operator}
         onChange={(id) => {
           const operator = OPERATORS.find((known) => known === id);

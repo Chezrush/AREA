@@ -46,3 +46,11 @@ func TestConfigRefusesAHealthTimeoutThatCannotWork(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlyProductionHidesTheDocs(t *testing.T) {
+	for environment, want := range map[string]bool{"production": true, "staging": false, "development": false} {
+		if got := (Config{Environment: environment}).hidesDocs(); got != want {
+			t.Errorf("%s hides the docs: %t, want %t", environment, got, want)
+		}
+	}
+}

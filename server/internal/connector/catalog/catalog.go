@@ -134,7 +134,7 @@ func Build(modules []Module) (*connectorv1.GetCatalogResponse, error) {
 	response := &connectorv1.GetCatalogResponse{SchemaVersion: schemaVersion, Providers: providers}
 	content, err := proto.MarshalOptions{Deterministic: true}.Marshal(response)
 	if err != nil {
-		return nil, fmt.Errorf("serialise the catalogue: %w", err)
+		return nil, fmt.Errorf("serialize the catalogue: %w", err)
 	}
 	response.CatalogVersion = hex.EncodeToString(crypto.Digest(content))
 	return response, nil
@@ -200,7 +200,7 @@ func (t text) proto() *connectorv1.LocalizedText {
 func (p params) proto() (*structpb.Struct, error) {
 	// The contract requires properties, even without any parameter.
 	if p.Properties == nil {
-		p.Properties = map[string]param{}
+		p.Properties = map[string]param{} //nolint:revive // modifies-value-receiver: only the copy that is encoded takes the default
 	}
 	encoded, err := json.Marshal(p)
 	if err != nil {

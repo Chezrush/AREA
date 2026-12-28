@@ -91,7 +91,7 @@ func send(ctx context.Context, call catalog.Call, method, path string, body io.R
 		if bytes.Contains(answer, []byte("QUOTA_EXCEEDED")) {
 			return nil, apperr.Wrap(apperr.ProviderRejected, cause, "The Spotify quota of the product is used up.")
 		}
-		return nil, catalog.RateLimited{RetryAfter: retryAfter(resp.Header)}
+		return nil, catalog.RateLimitedError{RetryAfter: retryAfter(resp.Header)}
 	case resp.StatusCode >= http.StatusInternalServerError:
 		return nil, apperr.Wrap(apperr.ProviderUnavailable, cause, "Spotify fails for now.")
 	default:

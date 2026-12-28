@@ -69,6 +69,10 @@ essai de requête) ou Scalar (essai de requêtes, exemples de code, recherche).
 **Négatives, compromis assumés**
 
 - `/docs` a besoin d'un accès réseau à jsDelivr. `/openapi.yaml` fonctionne sans.
+- La production répond `404` sur les deux : ils servent aux développeurs, qui ont le staging et leur machine.
+  Cela ne cache rien de secret, puisque le contrat est dans le dépôt public ; les routes restent protégées par
+  la session et la validation. L'interface navigable que demande le sujet se montre sur le staging ou sur la
+  pile locale.
 - OpenAPI 3.0 et non 3.1 : oapi-codegen ne gère pas encore complètement la 3.1.
 - Chaque réponse doit redéclarer l'en-tête `X-Request-ID` et la réponse `default` dans le contrat :
   c'est verbeux, mais exact.

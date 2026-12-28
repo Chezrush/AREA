@@ -56,4 +56,10 @@ describe('AreaStack', () => {
     const items = within(screen.getByRole('list', { name: 'All AREAs' })).getAllByRole('listitem');
     expect(items.map((item) => item.style.zIndex)).toEqual(['2', '1']);
   });
+
+  it('takes the level of its title and the id of its link', () => {
+    render(<AreaCard name="Digest" level={2} linkId="area-1" href="/areas/1" chain={null} />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Digest' })).toBeDefined();
+    expect(screen.getByRole('link', { name: 'Digest' }).id).toBe('area-1');
+  });
 });

@@ -69,7 +69,8 @@ describe('LoginForm', () => {
     render(<LoginForm onSubmit={onSubmit} />);
 
     const user = await sendWithKeyboard();
-    await user.click(await screen.findByRole('button', { name: 'Logging in…' }));
+    expect(await screen.findByRole('progressbar', { name: 'Logging in…' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
     await user.type(password(), '{Enter}');
 
     expect(onSubmit).toHaveBeenCalledOnce();

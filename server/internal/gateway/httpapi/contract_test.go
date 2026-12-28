@@ -199,6 +199,7 @@ func eachOperation(t *testing.T, test func(t *testing.T, id, method, url string)
 func TestOnlyThePublicOperationsWorkWithoutASession(t *testing.T) {
 	router := loadContract(t)
 	eachOperation(t, func(t *testing.T, id, method, url string) {
+		t.Helper()
 		res := serveBody(t, router, fakeChecker{report: health.Report{OK: true}}, method, url, validBodies[id])
 		if !public[id] {
 			assertProblem(t, res, http.StatusUnauthorized, "auth.unauthenticated")
@@ -214,6 +215,7 @@ func TestOnlyThePublicOperationsWorkWithoutASession(t *testing.T) {
 func TestUnimplementedOperationsMatchContract(t *testing.T) {
 	router := loadContract(t)
 	eachOperation(t, func(t *testing.T, id, method, url string) {
+		t.Helper()
 		if !implemented[id] {
 			res := serveSignedIn(t, router, method, url, validBodies[id])
 			assertProblem(t, res, http.StatusNotImplemented, "server.not_implemented")
@@ -266,5 +268,15 @@ func TestOpenAPIAndDocsAreServed(t *testing.T) {
 		if res.status != http.StatusOK || res.header.Get("Content-Type") != ct {
 			t.Errorf("%s: status %d, Content-Type %q", path, res.status, res.header.Get("Content-Type"))
 		}
+	}
+}
+
+func TestDocsCanBeHidden(t *testing.T) {
+	router := loadContract(t)
+	server := newServer(fakeChecker{}, &fakeIdentity{})
+	server.HideDocs = true
+	for _, path := range []string{"/openapi.yaml", "/docs"} {
+		res := serveRequest(t, router, server, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+		assertProblem(t, res, http.StatusNotFound, "request.not_found")
 	}
 }

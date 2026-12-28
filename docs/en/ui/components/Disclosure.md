@@ -14,6 +14,8 @@ A part the reader opens when they need it, such as the raw error of a failed ste
 
 - `title`: What is hidden.
 - `defaultExpanded`: Open at first. Closed by default.
+- `level`: Level of the title in the page, 3 by default.
+- `onExpandedChange`: Told when it opens or closes, such as to load the content only then.
 
 ## Notes
 

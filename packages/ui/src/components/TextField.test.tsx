@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TextField } from './TextField';
 
@@ -40,5 +41,12 @@ describe('TextField with a hidden label', () => {
     render(<TextField label="Store address" isLabelHidden />);
     expect(screen.getByRole('textbox', { name: 'Store address' })).toBeDefined();
     expect(screen.getByText('Store address').className).toContain('sr-only');
+  });
+
+  it('gives access to the field and says which keyboard fits', () => {
+    const field = createRef<HTMLInputElement>();
+    render(<TextField label="Hour" inputRef={field} inputMode="numeric" />);
+    expect(field.current).toBe(screen.getByRole('textbox', { name: 'Hour' }));
+    expect(field.current?.inputMode).toBe('numeric');
   });
 });

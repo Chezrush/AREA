@@ -72,7 +72,7 @@ graph storage itself belongs to the engine model ([ADR 0003](0003-modele-moteur-
 **What exists.** `platform/crypto/envelope.go`: AES-256-GCM (`KeySize` 32, line 14), a fresh data key
 and nonce per value (lines 51-56), the data key sealed by the key-encryption key, a format version byte
 (lines 17, 60). The additional data binds a value to its column and row
-(`connector/store/aad/aad.go:9-26`), so a value copied elsewhere does not open. The key comes from
+(`connector/aad/aad.go:9-26`), so a value copied elsewhere does not open. The key comes from
 `CONNECTOR_TOKEN_KEY`, 32 bytes in base64 (`connector/config.go:85-92`). The public key of
 `.env.example` is refused unless `CONNECTOR_ENVIRONMENT` is `development` (`config.go:89-90`);
 `compose.prod.yaml:108` sets it from `AREA_ENVIRONMENT`, which is required (`compose.prod.yaml:8`), and

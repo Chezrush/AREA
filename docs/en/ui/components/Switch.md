@@ -14,6 +14,7 @@ An immediate on or off.
 - `showLabel`: Writes the label next to the control.
 - `isSelected, defaultSelected, onChange, isDisabled`: Value and state.
 - `isLabelFirst`: Shows the label before the switch; on a line of its own the switch goes to the far end.
+- `isReadOnly`: Keeps the state and the focus, such as while the server answers.
 
 ## Notes
 

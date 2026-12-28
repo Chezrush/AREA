@@ -1,6 +1,7 @@
 import type { Schema } from '@area/api-client';
+import { ToolButton } from '@area/ui';
+import { ArrowDown, ArrowUp, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/Button';
 import { AddReaction } from '@/features/builder/AddReaction';
 import {
   chooseComponent,
@@ -11,10 +12,10 @@ import {
 } from '@/features/builder/draft';
 import { StepCard } from '@/features/builder/StepCard';
 import { StepForm } from '@/features/builder/StepForm';
+import { StepMark } from '@/features/builder/StepMark';
 import type { ErrorOf } from '@/features/builder/saveErrors';
 import { reactionName } from '@/features/builder/stepName';
 import type { DraftEditor } from '@/features/builder/useDraftEditor';
-import styles from '@/features/builder/WorkflowSteps.module.css';
 
 interface ReactionItemsProps {
   services: Schema<'Service'>[];
@@ -42,40 +43,38 @@ export function ReactionItems({
     const step = reactionName(t, list, index);
     const isLast = index === reactions.length - 1;
     return (
-      <li key={id} className={styles.step}>
+      <li key={id} className="flex flex-col items-center">
         <StepCard
           id={id}
           title={step}
+          mark={<StepMark services={services} step={reaction} />}
           level={list === 'main' ? 2 : 3}
           actions={
             <>
               {index > 0 && (
-                <Button
+                <ToolButton
                   id={`up-${id}`}
-                  variant="secondary"
-                  aria-label={t('builder.up.label', { step })}
+                  icon={ArrowUp}
+                  label={t('builder.up.default')}
+                  context={step}
                   onPress={() => editor.move(list, index, index - 1)}
-                >
-                  {t('builder.up.default')}
-                </Button>
+                />
               )}
               {!isLast && (
-                <Button
+                <ToolButton
                   id={`down-${id}`}
-                  variant="secondary"
-                  aria-label={t('builder.down.label', { step })}
+                  icon={ArrowDown}
+                  label={t('builder.down.default')}
+                  context={step}
                   onPress={() => editor.move(list, index, index + 1)}
-                >
-                  {t('builder.down.default')}
-                </Button>
+                />
               )}
-              <Button
-                variant="secondary"
-                aria-label={t('builder.remove.label', { step })}
+              <ToolButton
+                icon={Trash2}
+                label={t('builder.remove.default')}
+                context={step}
                 onPress={() => editor.remove(list, index)}
-              >
-                {t('builder.remove.default')}
-              </Button>
+              />
             </>
           }
         >

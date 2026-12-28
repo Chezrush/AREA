@@ -1,53 +1,306 @@
-# Configuration de golangci-lint (v2), lancée en local (`make lint`) et dans la CI.
-# Ne pas désactiver une règle pour faire passer la CI : corriger la cause, ou justifier
-# l'exception sur la ligne concernée avec `//nolint:<linter> // raison`.
+# golangci-lint v2 configuration, run by `make lint` and by CI.
+#
+# Sources: Effective Go, Go Code Review Comments, the Google Go Style Guide, the
+# Uber Go Style Guide, and docs/en/CODE_CONTRACT.md § 6.
+#
+# Never relax a rule to make CI pass: fix the cause, or justify the exception on
+# its line with `//nolint:<linter> // reason`.
 version: "2"
 
+run:
+  timeout: 5m
+  relative-path-mode: gomod # same paths whatever the folder of the config
+  modules-download-mode: readonly
+
 linters:
-  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  default: none
   enable:
-    - bodyclose # corps de réponse HTTP toujours fermé
-    - containedctx # pas de context.Context stocké dans une struct
-    - contextcheck # le contexte de l'appelant est propagé
-    - depguard # authkit never imports the server (ADR 0027)
-    - errorlint # comparaison d'erreurs avec errors.Is / errors.As
-    - forbidigo # no default HTTP client: the server gives the client (contract § 6)
-    - gosec # règles de sécurité (secrets, injections, crypto faible)
-    - noctx # requêtes HTTP toujours liées à un contexte
-    - nolintlint # chaque //nolint est ciblé et justifié
-    - sloglint # usage cohérent de log/slog
-    - testifylint
+    # --- Promised by the contract (§ 6) ---
+    - govet
+    - staticcheck # includes stylecheck (ST*) and gosimple (S*)
+    - errcheck
+    - gosec
+    - errorlint
+    - bodyclose
+    - noctx
+    - sqlclosecheck
+    - contextcheck
+    - gocritic
+    - misspell
+    - revive
+    - depguard # service, layer and library boundaries
+    - forbidigo # outbound HTTP, clock, panic, process state
+
+    # --- Correctness ---
+    - unused
+    - ineffassign
+    - containedctx
+    - durationcheck
+    - errchkjson
+    - exhaustive
+    - fatcontext
+    - forcetypeassert
+    - makezero
+    - nilerr
+    - nilnesserr
+    - nilnil
+    - nosprintfhostport
+    - protogetter
+    - reassign # package variables are never reassigned (no mutable global state)
+    - recvcheck
+    - rowserrcheck
+    - spancheck
+    - wastedassign
+    - wrapcheck
+
+    # --- Security of the source itself ---
+    - asciicheck
+    - bidichk
+    - gocheckcompilerdirectives
+    - gomoddirectives
+
+    # --- Naming, API and idiom ---
+    - copyloopvar
+    - errname
+    - funcorder
+    - gochecknoinits
+    - godoclint
+    - godot
+    - iface
+    - inamedparam
+    - intrange
+    - mirror
+    - modernize
+    - nolintlint
+    - predeclared
+    - sloglint
+    - unconvert
+    - unparam
     - usestdlibvars
+    - whitespace
+
+    # --- Tests ---
+    - prealloc
+    - thelper
+    - tparallel
+    - usetesting
+
   settings:
     depguard:
       rules:
         server:
-          files:
-            - "$all"
+          files: ["$all"]
           deny:
-            - pkg: github.com/Chezrush/AREA/server
-              desc: "authkit imports nothing from the server: it asks for what it needs through interfaces (ADR 0027)"
+            - {pkg: github.com/Chezrush/AREA/server, desc: "authkit imports nothing from the server: it asks through interfaces (ADR 0027)"}
+
+        # The server gives encryption, randomness and hashing (contract § 17).
+        crypto:
+          list-mode: lax # the longer "allow" wins over the "deny"
+          files: ["$all", "!$test"]
+          allow:
+            - crypto/tls # transport settings, not an operation on data
+          deny:
+            - {pkg: crypto/, desc: "ask the server through an interface (contract § 17)"}
+            - {pkg: golang.org/x/crypto, desc: "ask the server through an interface (contract § 17)"}
+        banned:
+          files: ["$all"]
+          deny:
+            - {pkg: log$, desc: "use log/slog (contract § 6)"}
+            - {pkg: math/rand$, desc: "ask the server for secrets, or math/rand/v2 for non-security needs"}
+            - {pkg: io/ioutil, desc: "deprecated"}
+            - {pkg: github.com/pkg/errors, desc: "use errors and fmt.Errorf with %w"}
+            - {pkg: github.com/google/uuid, desc: "use the standard uuid package (contract § 6)"}
+            - {pkg: github.com/stretchr/testify, desc: "use testing and google/go-cmp (contract § 6)"}
+
+    errcheck:
+      exclude-functions:
+        - (io.Closer).Close
+
+    exhaustive:
+      default-signifies-exhaustive: true
+
     forbidigo:
-      analyze-types: true # catches the call through an import alias too
+      analyze-types: true # sees through an import alias
       forbid:
         - pattern: ^http\.(DefaultClient|DefaultTransport|Get|Head|Post|PostForm)$
           pkg: ^net/http$
           msg: "the server gives the HTTP client (contract § 6)"
+        - pattern: ^time\.(Now|Since|Until)$
+          pkg: ^time$
+          msg: "the server gives the clock (contract § 6)"
+        - pattern: ^os\.(Getenv|LookupEnv|Environ)$
+          pkg: ^os$
+          msg: "the server gives the configuration (contract § 15)"
+        - pattern: ^fmt\.Print(f|ln)?$
+          pkg: ^fmt$
+          msg: "log with the injected slog.Logger"
+        - pattern: ^slog\.(Debug|Info|Warn|Error|Log)(Context)?$|^slog\.(Default|SetDefault)$
+          pkg: ^log/slog$
+          msg: "log with the injected slog.Logger"
+        - pattern: ^panic$
+          msg: "return an error: panic is for start-up only (contract § 6)"
+
+    funcorder:
+      constructor: true # a constructor follows its type
+      struct-method: false # exported before unexported would split a caller from its helper
+
+    gocritic:
+      enabled-tags: [diagnostic, style, performance, experimental, opinionated]
+      disabled-checks:
+        - hugeParam # values are passed on purpose; measure before switching to pointers
+        - rangeValCopy # same
+        - importShadow # `status`, `version`... are the natural local names
+        - unnamedResult # Go Code Review Comments: name results only when it clarifies
+        - regexpSimplify # [0-9] says ASCII digits, \d makes the reader check
+        - evalOrder # false positives on `return x, decode(&x)`
+        - whyNoLint # covered by nolintlint
+
+    gosec:
+      excludes:
+        - G104 # unchecked errors: errcheck
+
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment # order fields for the reader, not for a few bytes
+        - shadow # `if err := …` in an inner scope is idiomatic
+
+    iface:
+      enable: [identical, unused, opaque, unexported] # `unused`: an interface belongs to its consumer
+
+    misspell:
+      locale: US
+      # Project term, and the name of a River job state: never let --fix rewrite them.
+      ignore-rules: [catalogue, catalogues, cancelled]
+
     nolintlint:
       require-explanation: true
       require-specific: true
+
+    reassign:
+      patterns: [".*"]
+
+    revive:
+      severity: warning
+      rules:
+        # golint defaults
+        - {name: blank-imports}
+        - {name: context-as-argument}
+        - {name: context-keys-type}
+        - {name: dot-imports}
+        - {name: error-naming}
+        - {name: error-return}
+        - {name: error-strings}
+        - {name: errorf}
+        - {name: exported}
+        - {name: increment-decrement}
+        - {name: indent-error-flow}
+        - {name: package-comments}
+        - {name: range}
+        - {name: receiver-naming}
+        - {name: redefines-builtin-id}
+        - {name: superfluous-else}
+        - {name: time-naming}
+        - {name: unexported-return}
+        - {name: unreachable-code}
+        - {name: unused-parameter}
+        - {name: var-declaration}
+        - {name: var-naming}
+        # beyond the defaults
+        - {name: atomic}
+        - {name: bare-return}
+        - {name: bool-literal-in-expr}
+        - {name: confusing-results}
+        - {name: constant-logical-expr}
+        - {name: datarace}
+        - {name: deep-exit}
+        - {name: defer, arguments: [[call-chain, loop, method-call, immediate-recover, return]]}
+        - {name: duplicated-imports}
+        - {name: early-return, arguments: [preserveScope]}
+        - {name: empty-block}
+        - {name: get-return}
+        - {name: identical-branches}
+        - {name: import-alias-naming}
+        - {name: modifies-parameter}
+        - {name: modifies-value-receiver}
+        - {name: optimize-operands-order}
+        - {name: string-of-int}
+        - {name: struct-tag}
+        - {name: unconditional-recursion}
+        - {name: unnecessary-format}
+        - {name: unnecessary-stmt}
+        - {name: use-any}
+        - {name: use-errors-new}
+        - {name: useless-break}
+        - {name: waitgroup-by-value}
+
     sloglint:
-      attr-only: true # slog.String("clé", v) plutôt que paires clé/valeur libres
+      attr-only: true
+      no-global: all
+      static-msg: true
+      context: scope # *Context variants when a ctx is in scope: that is what links a log to its trace
+      msg-style: lowercased
+      key-naming-case: snake
+      forbidden-keys: [time, level, msg, source]
+
+    spancheck:
+      checks: [end]
+      extra-start-span-signatures:
+        - "riverq.startJobSpan:opentelemetry"
+
+    staticcheck:
+      checks: [all]
+
+    unparam:
+      check-exported: false
+
+    wrapcheck:
+      # Inside the module, the callee has already added the context; wrapping
+      # again at each layer repeats it. What crosses the module is wrapped.
+      ignore-package-globs:
+        - github.com/Chezrush/AREA/authkit/*
+      # Pass-through implementations of a standard interface, and errors made for the caller.
+      extra-ignore-sigs:
+        - .Close() error
+        - .Err() error
+        - .Check(
+        - .Handle(
+        - .RoundTrip(
+        - .Write([]byte)
+        - status.Error(
+        - river.JobCancel(
+
   exclusions:
     generated: strict
-    presets:
-      - std-error-handling
+    warn-unused: true
+    rules:
+      # A test may wait on the real clock and stop on a failed assertion.
+      - path: _test\.go$
+        linters: [errchkjson, forcetypeassert, nilnil, prealloc, unparam, wrapcheck]
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: "^use of `(time\\.|panic|slog\\.Default)"
+      # Test helpers live in ordinary files.
+      - path: pgtest/
+        linters: [forbidigo]
+        text: "^use of `(time\\.|panic)"
 
 formatters:
   enable:
-    - gofmt
+    - gofumpt
     - goimports
   settings:
+    gofumpt:
+      module-path: github.com/Chezrush/AREA/authkit
+      extra:
+        group-params: true
     goimports:
       local-prefixes:
         - github.com/Chezrush/AREA/authkit
+  exclusions:
+    generated: strict
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false # one line can break two rules: show both

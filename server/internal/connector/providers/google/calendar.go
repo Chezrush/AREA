@@ -2,7 +2,6 @@ package google
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 )
 
 // defaultMinutes is the duration of an event when none is given.
@@ -44,8 +44,7 @@ func CreateEvent(ctx context.Context, call catalog.Call, key string) (map[string
 	title, _ := call.Params["title"].(string)
 	description, _ := call.Params["description"].(string)
 	// Hexadecimal digits are among the characters that Google accepts in an id.
-	sum := sha256.Sum256([]byte(key))
-	id := hex.EncodeToString(sum[:])
+	id := hex.EncodeToString(crypto.Digest([]byte(key)))
 	payload, err := json.Marshal(calendarEvent{
 		ID: id, Summary: title, Description: description,
 		Start: eventTime{start.Format(time.RFC3339)},

@@ -95,7 +95,7 @@ func user(ctx context.Context) (uuid.UUID, error) {
 func (s *Server) apiError(ctx context.Context, operation string, err error) error {
 	var known *apperr.Error
 	if !errors.As(err, &known) {
-		s.logger.ErrorContext(ctx, operation+" failed", slog.Any("error", err))
+		s.logger.ErrorContext(ctx, "call failed", slog.String("operation", operation), slog.Any("error", err))
 	}
 	converted := apperr.ToGRPC(errorDomain, err)
 	if known == nil || known.Code != apperr.ProviderRateLimited {
@@ -103,7 +103,7 @@ func (s *Server) apiError(ctx context.Context, operation string, err error) erro
 	}
 	// The contract gives the delay with every rate limit; zero when the provider
 	// named none.
-	var limited catalog.RateLimited
+	var limited catalog.RateLimitedError
 	errors.As(err, &limited)
 	detailed, detailErr := status.Convert(converted).WithDetails(&errdetails.RetryInfo{RetryDelay: durationpb.New(limited.RetryAfter)})
 	if detailErr != nil {

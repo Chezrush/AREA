@@ -141,7 +141,8 @@ only the APK fails, the job is red, its message says so, and the release runs.
 
 **Database migrations are never undone**, by this workflow or by the automatic return to the previous
 release. Every migration must therefore leave a schema that the previous release can still use: add
-first, and remove a column or a table only in a release after the one that stopped using it.
+first, and remove a column or a table only in a release after the one that stopped using it. When a
+migration has damaged the data, [restore a backup](backups.md#restore).
 
 ## On the host
 
@@ -164,6 +165,6 @@ docker compose -p area-staging --env-file .env --env-file release.env \
 - Images of earlier releases stay on the disk of the host: remove them by hand when it fills up.
 - A connection lost during a deployment can leave it half done: run it again. If it fails, the last
   release that answered is put back.
-- Nothing backs up the database.
+- The [backups](backups.md) of the database stay on the same host.
 - The Traefik of the host may log the OAuth callback with its code in the query. The proxy of the
   product does not.

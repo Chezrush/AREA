@@ -35,8 +35,7 @@ func migratedPool(t *testing.T) *pgxpool.Pool {
 }
 
 func pgCode(err error) string {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) {
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok {
 		return pgErr.Code
 	}
 	return ""
@@ -210,8 +209,10 @@ func TestGrafanaReadsTheViewsAndNoTable(t *testing.T) {
 	}
 	defer func() { _, _ = conn.Exec(ctx, `RESET ROLE`) }()
 
-	for _, view := range []string{"stats_run_totals", "stats_run_duration_buckets", "stats_runs_daily",
-		"stats_workflow_failures_daily", "stats_provider_daily", "stats_run_history"} {
+	for _, view := range []string{
+		"stats_run_totals", "stats_run_duration_buckets", "stats_runs_daily",
+		"stats_workflow_failures_daily", "stats_provider_daily", "stats_run_history",
+	} {
 		if _, err := conn.Exec(ctx, "SELECT * FROM "+view); err != nil {
 			t.Errorf("%s: %v", view, err)
 		}
