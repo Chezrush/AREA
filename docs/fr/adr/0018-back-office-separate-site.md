@@ -21,7 +21,7 @@ avec une matrice des permissions, une file d'approbations en attente et un journ
 
 Ce que le dépôt offre aujourd'hui :
 
-- `identity` stocke `users`, `email_confirmations` et `sessions` (`server/internal/identity/store/migrations/`).
+- `identity` stocke `users`, `email_confirmations` et `sessions` (`authkit/storage/postgres/migrations/`).
   Il n'y a ni rôle, ni second facteur, ni liste de cibles de redirection : une URL de confirmation
   (`IDENTITY_CONFIRMATION_URL`) et une page après OAuth (`GATEWAY_SERVICES_PAGE_URL`). Une session dure
   168 heures par défaut (`IDENTITY_SESSION_TTL`).

@@ -9,6 +9,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Changed
 
 - Seven back-end functions over the size and complexity limits are split, with the same behaviour (#702): the Gmail, GitHub and Spotify triggers, the start and stop of a service, the poll of a hook, the engine configuration and the check of workflow edges.
+- The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.
 
 ## [0.3.0] - 2026-12-28
 

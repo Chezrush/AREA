@@ -1,5 +1,5 @@
-// Package store_test checks the identity queries and constraints on a real PostgreSQL.
-package store_test
+// Package postgres_test checks the identity queries and constraints on a real PostgreSQL.
+package postgres_test
 
 import (
 	"bytes"
@@ -14,28 +14,16 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/jackc/pgx/v5/stdlib"
-	"github.com/pressly/goose/v3"
 
-	"github.com/Chezrush/AREA/server/internal/identity/store/db"
-	"github.com/Chezrush/AREA/server/internal/identity/store/migrations"
-	"github.com/Chezrush/AREA/server/internal/platform/pgtest"
+	"github.com/Chezrush/AREA/authkit/internal/pgtest"
+	"github.com/Chezrush/AREA/authkit/storage/postgres/db"
 )
 
 var now = time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
 
 func newStore(t *testing.T) (*pgxpool.Pool, *db.Queries) {
 	t.Helper()
-	pool := pgtest.NewPool(t)
-	sqlDB := stdlib.OpenDBFromPool(pool)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	p, err := goose.NewProvider(goose.DialectPostgres, sqlDB, migrations.FS)
-	if err != nil {
-		t.Fatalf("goose: %v", err)
-	}
-	if _, err := p.Up(context.Background()); err != nil {
-		t.Fatalf("up: %v", err)
-	}
+	pool := pgtest.NewMigratedPool(t)
 	return pool, db.New(pool)
 }
 

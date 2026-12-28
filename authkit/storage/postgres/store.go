@@ -1,5 +1,5 @@
-// Package store persists the identity data in PostgreSQL.
-package store
+// Package postgres implements storage on PostgreSQL.
+package postgres
 
 import (
 	"context"
@@ -13,8 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/Chezrush/AREA/server/internal/identity/app"
-	"github.com/Chezrush/AREA/server/internal/identity/store/db"
+	"github.com/Chezrush/AREA/authkit/storage"
+	"github.com/Chezrush/AREA/authkit/storage/postgres/db"
 )
 
 const (
@@ -22,13 +22,13 @@ const (
 	emailIndex      = "uq_users_email"
 )
 
-// Store implements app.Store.
+// Store implements storage.Store.
 type Store struct {
 	pool    *pgxpool.Pool
 	queries *db.Queries
 }
 
-var _ app.Store = (*Store)(nil)
+var _ storage.Store = (*Store)(nil)
 
 // New returns the store on pool.
 func New(pool *pgxpool.Pool) *Store {
@@ -36,15 +36,15 @@ func New(pool *pgxpool.Pool) *Store {
 }
 
 // Account returns the account of email.
-func (s *Store) Account(ctx context.Context, email string) (app.Account, error) {
+func (s *Store) Account(ctx context.Context, email string) (storage.Account, error) {
 	row, err := s.queries.GetUserByEmail(ctx, email)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return app.Account{}, app.ErrNotFound
+		return storage.Account{}, storage.ErrNotFound
 	}
 	if err != nil {
-		return app.Account{}, fmt.Errorf("read account: %w", err)
+		return storage.Account{}, fmt.Errorf("read account: %w", err)
 	}
-	return app.Account{
+	return storage.Account{
 		User:             user(row),
 		PasswordHash:     row.PasswordHash,
 		RegistrationKey:  row.RegistrationKey.String,
@@ -53,7 +53,7 @@ func (s *Store) Account(ctx context.Context, email string) (app.Account, error) 
 }
 
 // CreateAccount stores the account and its confirmation token in one transaction.
-func (s *Store) CreateAccount(ctx context.Context, account app.NewAccount) (app.User, error) {
+func (s *Store) CreateAccount(ctx context.Context, account storage.NewAccount) (storage.User, error) {
 	var created db.User
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
@@ -77,10 +77,10 @@ func (s *Store) CreateAccount(ctx context.Context, account app.NewAccount) (app.
 	})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == emailIndex {
-		return app.User{}, app.ErrEmailTaken
+		return storage.User{}, storage.ErrEmailTaken
 	}
 	if err != nil {
-		return app.User{}, fmt.Errorf("create account: %w", err)
+		return storage.User{}, fmt.Errorf("create account: %w", err)
 	}
 	return user(created), nil
 }
@@ -105,7 +105,7 @@ func (s *Store) RemoveUnconfirmed(ctx context.Context, userID uuid.UUID) error {
 func (s *Store) ConfirmationPasswordHash(ctx context.Context, tokenHash []byte, now time.Time) (string, error) {
 	hash, err := s.queries.GetConfirmationPasswordHash(ctx, db.GetConfirmationPasswordHashParams{TokenHash: tokenHash, Now: timestamp(now)})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", app.ErrNotFound
+		return "", storage.ErrNotFound
 	}
 	if err != nil {
 		return "", fmt.Errorf("read confirmation: %w", err)
@@ -117,7 +117,7 @@ func (s *Store) ConfirmationPasswordHash(ctx context.Context, tokenHash []byte, 
 func (s *Store) ConfirmEmail(ctx context.Context, tokenHash []byte, now time.Time) error {
 	_, err := s.queries.ConfirmEmail(ctx, db.ConfirmEmailParams{TokenHash: tokenHash, Now: timestamp(now)})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return app.ErrNotFound
+		return storage.ErrNotFound
 	}
 	if err != nil {
 		return fmt.Errorf("confirm email: %w", err)
@@ -126,7 +126,7 @@ func (s *Store) ConfirmEmail(ctx context.Context, tokenHash []byte, now time.Tim
 }
 
 // CreateSession stores a session and the last login of its user.
-func (s *Store) CreateSession(ctx context.Context, session app.NewSession) error {
+func (s *Store) CreateSession(ctx context.Context, session storage.NewSession) error {
 	err := s.queries.CreateSession(ctx, db.CreateSessionParams{
 		ID:        id(session.ID),
 		UserID:    id(session.UserID),
@@ -141,15 +141,15 @@ func (s *Store) CreateSession(ctx context.Context, session app.NewSession) error
 }
 
 // Session returns the live session of a token hash, without its token.
-func (s *Store) Session(ctx context.Context, tokenHash []byte, now time.Time) (app.Session, error) {
+func (s *Store) Session(ctx context.Context, tokenHash []byte, now time.Time) (storage.Session, error) {
 	row, err := s.queries.GetSessionUser(ctx, db.GetSessionUserParams{TokenHash: tokenHash, Now: timestamp(now)})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return app.Session{}, app.ErrNotFound
+		return storage.Session{}, storage.ErrNotFound
 	}
 	if err != nil {
-		return app.Session{}, fmt.Errorf("read session: %w", err)
+		return storage.Session{}, fmt.Errorf("read session: %w", err)
 	}
-	return app.Session{
+	return storage.Session{
 		User: user(db.User{
 			ID:               row.ID,
 			Email:            row.Email,
@@ -172,8 +172,8 @@ func id(u uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: u, Valid: true} }
 
 func timestamp(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
 
-func user(u db.User) app.User {
-	return app.User{
+func user(u db.User) storage.User {
+	return storage.User{
 		ID:        u.ID.Bytes,
 		Email:     u.Email,
 		Confirmed: u.EmailConfirmedAt.Valid,

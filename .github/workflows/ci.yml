@@ -132,13 +132,15 @@ jobs:
       - run: make proto
       # Typed Go code from the SQL queries.
       - run: make sqlc
+      - run: make sqlc
+        working-directory: authkit
       - name: Check that the committed generated code is up to date
         run: |
           # git status sees changed files, deleted files and files the repository does not have yet.
-          if [[ -n "$(git status --porcelain -- .)" ]]; then
-            git status --short -- .
-            git diff -- .
-            echo "::error::Stale generated code: run 'make generate' in server/ and commit the result."
+          if [[ -n "$(git status --porcelain -- . ../authkit)" ]]; then
+            git status --short -- . ../authkit
+            git diff -- . ../authkit
+            echo "::error::Stale generated code: run 'make generate' in server/ and authkit/ and commit the result."
             exit 1
           fi
 
