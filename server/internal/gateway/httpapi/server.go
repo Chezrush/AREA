@@ -34,6 +34,7 @@ type Server struct {
 	oauth            OAuthSettings
 	workflows        Workflows
 	workflowTimeout  time.Duration
+	templates        Templates
 	files            WorkflowFiles
 	runs             Runs
 	runsTimeout      time.Duration

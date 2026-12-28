@@ -389,6 +389,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/store/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The templates of the official Store
+         * @description The published templates that match every given filter, the featured ones first. Codes:
+         *     `auth.unauthenticated`.
+         */
+        get: operations["listTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/templates/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["TemplateSlug"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What a template does and what it needs from the user
+         * @description The services come with what the user has of each, so no second call is needed. Codes:
+         *     `auth.unauthenticated`, `store.not_found` (unknown or unpublished).
+         */
+        get: operations["getTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workflows/{workflowId}": {
         parameters: {
             query?: never;
@@ -1272,6 +1316,71 @@ export interface components {
             label: components["schemas"]["LocalizedText"];
             required: boolean;
         };
+        /** @example share-your-sound */
+        TemplateSlug: string;
+        /**
+         * @description `dev`, `streaming`, `music` or `organization`. A later version may add one: a client shows an
+         *     unknown category without a filter of its own.
+         * @example music
+         */
+        TemplateCategory: string;
+        TemplatePage: {
+            items: components["schemas"]["Template"][];
+            /** @description Absent on the last page. */
+            nextCursor?: string;
+            /** @description Templates that match, over all the pages. */
+            total: number;
+        };
+        Template: {
+            slug: components["schemas"]["TemplateSlug"];
+            name: components["schemas"]["LocalizedText"];
+            summary: components["schemas"]["LocalizedText"];
+            category: components["schemas"]["TemplateCategory"];
+            /**
+             * @description Name of a colour token of the clients.
+             * @enum {string}
+             */
+            color: "mandarine" | "curacao" | "litchi" | "pistache" | "grenadine" | "orgeat" | "cassis";
+            featured: boolean;
+            /** @description Service of each step, in order. The same one may come back. */
+            serviceIds: components["schemas"]["CatalogId"][];
+            /** @description Raised by each change of the template. */
+            version: number;
+            /**
+             * Format: date
+             * @description Day of the last change.
+             */
+            updatedOn: string;
+        };
+        TemplateDetail: {
+            template: components["schemas"]["Template"];
+            description: components["schemas"]["LocalizedText"];
+            steps: components["schemas"]["TemplateStep"][];
+            /** @description The services of the template, each once, in the order of the steps. */
+            requiredServices: components["schemas"]["RequiredService"][];
+            /** @description What the user fills in. */
+            settings: components["schemas"]["TemplateSetting"][];
+        };
+        /** @description A node of the template. `serviceId` and `componentId` are absent for a condition. */
+        TemplateStep: {
+            nodeId: components["schemas"]["NodeId"];
+            /** @enum {string} */
+            kind: "trigger" | "reaction" | "condition";
+            serviceId?: components["schemas"]["CatalogId"];
+            componentId?: components["schemas"]["CatalogId"];
+            title: components["schemas"]["LocalizedText"];
+        };
+        /** @description A setting has either a `suggestion` or an `example`. */
+        TemplateSetting: {
+            nodeId: components["schemas"]["NodeId"];
+            param: string;
+            label: components["schemas"]["LocalizedText"];
+            required: boolean;
+            /** @description Value used when the user gives none. It may hold references. */
+            suggestion?: components["schemas"]["LocalizedText"];
+            /** @description Shape of a value that only the user knows. */
+            example?: string;
+        };
         Run: {
             /** Format: uuid */
             id: string;
@@ -1710,6 +1819,7 @@ export interface components {
         IdempotencyKey: string;
         WorkflowId: string;
         WorkflowVersionNumber: number;
+        TemplateSlug: components["schemas"]["TemplateSlug"];
     };
     requestBodies: {
         WorkflowInput: {
@@ -2365,6 +2475,66 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: {
+                /** @description Text to look for in the name and the summary, in both languages, whatever the case. */
+                q?: string;
+                category?: components["schemas"]["TemplateCategory"];
+                /** @description Service used by any step of the template. */
+                serviceId?: components["schemas"]["CatalogId"];
+                limit?: components["parameters"]["Limit"];
+                /** @description `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of templates. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplatePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["TemplateSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["Error"];
         };
     };

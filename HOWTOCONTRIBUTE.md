@@ -139,6 +139,10 @@ Run `docker compose up --build`, then `curl http://localhost:8080/api/about.json
 
 _To be written: web client and mobile client._
 
+## Add an official template
+
+Add one JSON file to `server/templates/`: the format and the checks are in [the official templates](docs/en/server/official-templates.md). A template only uses actions and reactions of the catalogue, and the tests save each one with the real validation. Changing a manifest that a template uses may require changing the template in the same pull request.
+
 ## Add a UI component
 
 In `packages/ui` (see its [README](packages/ui/README.md)):

@@ -54,6 +54,7 @@ import (
 	wfstore "github.com/Chezrush/AREA/server/internal/workflow/store"
 	wfmigrations "github.com/Chezrush/AREA/server/internal/workflow/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/workflow/validation"
+	"github.com/Chezrush/AREA/server/templates"
 )
 
 // The development keys of .env.example, accepted in development only.
@@ -162,7 +163,8 @@ func newGateway(t *testing.T, user string, workflow *grpc.ClientConn, engine eng
 	t.Helper()
 	handler, err := httpapi.NewHandler(httpapi.NewServer(nil, signedIn{user: user}, callTimeout, nil, callTimeout,
 		workflowv1.NewWorkflowServiceClient(workflow), callTimeout, engine, callTimeout, httpapi.OAuthSettings{}, httpapi.AuthLimits{}).
-		WithFiles(workflowv1.NewWorkflowFileServiceClient(workflow)), logger)
+		WithFiles(workflowv1.NewWorkflowFileServiceClient(workflow)).
+		WithTemplates(workflowv1.NewTemplateServiceClient(workflow)), logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -371,6 +373,11 @@ func startWorkflow(t *testing.T, connectorAddr, engineAddr string, verifier *aut
 	workflowv1.RegisterWorkflowServiceServer(srv, server)
 	files := portable.New(workflows, services.New(connector, callTimeout))
 	workflowv1.RegisterWorkflowFileServiceServer(srv, wfgrpc.NewFileServer(files, server))
+	official, err := portable.NewTemplates(templates.FS, files, wfstore.New(pool))
+	if err != nil {
+		t.Fatal(err)
+	}
+	workflowv1.RegisterTemplateServiceServer(srv, wfgrpc.NewTemplateServer(official, server))
 	return serve(t, srv, listen(t))
 }
 

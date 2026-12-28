@@ -257,7 +257,8 @@ func run(cfg Config) error {
 			TrustedProxyHops: cfg.TrustedProxyHops,
 			Logger:           logger,
 		}).
-		WithFiles(workflowv1.NewWorkflowFileServiceClient(workflowConn))
+		WithFiles(workflowv1.NewWorkflowFileServiceClient(workflowConn)).
+		WithTemplates(workflowv1.NewTemplateServiceClient(workflowConn))
 	api.HideDocs = cfg.hidesDocs()
 	handler, err := httpapi.NewHandler(api, logger)
 	if err != nil {

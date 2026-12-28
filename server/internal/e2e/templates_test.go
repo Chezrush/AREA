@@ -1,0 +1,107 @@
+package e2e
+
+import (
+	"encoding/json"
+	"net/http"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
+	"github.com/Chezrush/AREA/server/templates"
+)
+
+// officialTemplate is what these tests need of a file: its graph has the fields of
+// the public API.
+type officialTemplate struct {
+	Name, Summary map[string]string
+	Settings      []struct {
+		NodeID     string `json:"nodeId"`
+		Param      string
+		Suggestion map[string]string
+		Example    string
+	}
+	Graph httpapi.Graph
+}
+
+func readTemplate(t *testing.T, name string) officialTemplate {
+	t.Helper()
+	content, err := templates.FS.ReadFile(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var read officialTemplate
+	if err := json.Unmarshal(content, &read); err != nil {
+		t.Fatal(err)
+	}
+	return read
+}
+
+// Every official template, in each language, is saved through the real validation
+// with the real catalogue: a change of the catalogue that breaks one fails here.
+func TestEveryOfficialTemplateIsAValidWorkflow(t *testing.T) {
+	s := newStack(t, nil)
+	files, err := templates.FS.ReadDir(".")
+	if err != nil || len(files) == 0 {
+		t.Fatalf("%d templates, %v", len(files), err)
+	}
+	for _, file := range files {
+		for _, language := range []string{"en", "fr"} {
+			official := readTemplate(t, file.Name())
+			for _, setting := range official.Settings {
+				i := slices.IndexFunc(official.Graph.Nodes, func(n httpapi.Node) bool { return n.Id == setting.NodeID })
+				value := setting.Example
+				if suggested := setting.Suggestion[language]; suggested != "" {
+					value = suggested
+				}
+				(*official.Graph.Nodes[i].Params)[setting.Param] = value
+			}
+			body, err := json.Marshal(map[string]any{
+				"name": official.Name[language], "description": official.Summary[language], "enabled": false, "graph": official.Graph,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if res := s.call(t, http.MethodPost, "/v1/workflows", body); res.Code != http.StatusCreated {
+				t.Errorf("%s in %s: status %d: %s", file.Name(), language, res.Code, res.Body)
+			}
+		}
+	}
+}
+
+// GitHub and Discord are connected in the stack, Google is not.
+func TestATemplateTellsWhatTheUserHasToConnectAndToFillIn(t *testing.T) {
+	s := newStack(t, nil)
+	res := s.call(t, http.MethodGet, "/v1/store/templates/book-the-hour", nil)
+	var detail httpapi.TemplateDetail
+	if err := json.Unmarshal(res.Body.Bytes(), &detail); err != nil || res.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", res.Code, res.Body)
+	}
+	states := map[string]httpapi.RequiredServiceState{}
+	for _, service := range detail.RequiredServices {
+		states[service.ServiceId] = service.State
+	}
+	if len(states) != 2 || states["github"] != httpapi.RequiredServiceStateConnected || states["google"] != httpapi.RequiredServiceStateMissing {
+		t.Errorf("services = %v", states)
+	}
+	if len(detail.Steps) != 2 || detail.Steps[0].Title.Fr != "Une issue est ouverte" || *detail.Steps[1].ServiceId != "google" {
+		t.Errorf("steps = %+v", detail.Steps)
+	}
+	if len(detail.Settings) != 2 || !detail.Settings[0].Required || detail.Settings[0].Param != "repository" || detail.Settings[1].Suggestion == nil {
+		t.Errorf("settings = %+v", detail.Settings)
+	}
+
+	var page httpapi.TemplatePage
+	res = s.call(t, http.MethodGet, "/v1/store/templates?category=dev&limit=1", nil)
+	if err := json.Unmarshal(res.Body.Bytes(), &page); err != nil || res.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", res.Code, res.Body)
+	}
+	if len(page.Items) != 1 || !page.Items[0].Featured || page.Total != 3 || page.NextCursor == nil {
+		t.Errorf("page = %+v", page)
+	}
+
+	res = s.call(t, http.MethodGet, "/v1/store/templates/unknown", nil)
+	if res.Code != http.StatusNotFound || !strings.Contains(res.Body.String(), "store.not_found") {
+		t.Errorf("unknown template: status %d: %s", res.Code, res.Body)
+	}
+}

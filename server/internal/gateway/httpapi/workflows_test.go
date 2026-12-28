@@ -245,7 +245,7 @@ func workflowsCall(t *testing.T, workflows *fakeWorkflows, method, path, body st
 	}
 	identity := &fakeIdentity{live: map[string]bool{"live": true}}
 	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{}, time.Second, workflows, time.Second, &fakeRuns{}, time.Second, oauthSettings, noLimits()).
-		WithFiles(fakeFiles{workflows})
+		WithFiles(fakeFiles{workflows}).WithTemplates(fakeTemplates{workflows})
 	return serveRequest(t, loadContract(t), server, req)
 }
 

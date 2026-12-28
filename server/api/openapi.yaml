@@ -15,7 +15,7 @@ info:
     - every error is `application/problem+json` (RFC 9457) with a stable `code` that clients translate;
     - every request is checked against this document before it is handled;
     - a request that cannot be parsed (JSON, path, query or header), whose path, query or header
-      breaks its schema, or whose body is missing or larger than 16 KiB (1 MiB for a workflow graph),
+      breaks its schema, or whose body is missing or larger than 16 KiB (1 MiB for a workflow graph or file),
       is a `400`; a JSON body that parses but breaks its schema is a `422` with one `errors` entry
       per field (20 at most, the first one only for a body over 16 KiB), coded
       `validation.required`, `validation.format`, `validation.too_short`, `validation.too_long` or
@@ -39,6 +39,8 @@ tags:
   - name: Connections
     description: Delegated OAuth 2.0 access to third-party services
   - name: Workflows
+  - name: Store
+    description: Official templates of workflows
   - name: Runs
 security:
   - cookieSession: []
@@ -669,6 +671,66 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/store/templates:
+    get:
+      operationId: listTemplates
+      tags: [Store]
+      summary: The templates of the official Store
+      description: |
+        The published templates that match every given filter, the featured ones first. Codes:
+        `auth.unauthenticated`.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Text to look for in the name and the summary, in both languages, whatever the case.
+          schema: { type: string, maxLength: 100 }
+        - name: category
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/TemplateCategory" }
+        - name: serviceId
+          in: query
+          required: false
+          description: Service used by any step of the template.
+          schema: { $ref: "#/components/schemas/CatalogId" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of templates.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplatePage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/store/templates/{slug}:
+    parameters:
+      - $ref: "#/components/parameters/TemplateSlug"
+    get:
+      operationId: getTemplate
+      tags: [Store]
+      summary: What a template does and what it needs from the user
+      description: |
+        The services come with what the user has of each, so no second call is needed. Codes:
+        `auth.unauthenticated`, `store.not_found` (unknown or unpublished).
+      responses:
+        "200":
+          description: The template.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplateDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
   /v1/workflows/{workflowId}:
@@ -1332,6 +1394,12 @@ components:
       in: path
       required: true
       schema: { type: integer, format: int32, minimum: 1 }
+
+    TemplateSlug:
+      name: slug
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/TemplateSlug" }
   requestBodies:
     WorkflowInput:
       required: true
@@ -1999,6 +2067,91 @@ components:
         param: { type: string }
         label: { $ref: "#/components/schemas/LocalizedText" }
         required: { type: boolean }
+    TemplateSlug:
+      type: string
+      pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+      maxLength: 64
+      example: share-your-sound
+    TemplateCategory:
+      type: string
+      description: |
+        `dev`, `streaming`, `music` or `organization`. A later version may add one: a client shows an
+        unknown category without a filter of its own.
+      pattern: "^[a-z][a-z0-9_]{0,63}$"
+      example: music
+    TemplatePage:
+      type: object
+      required: [items, total]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Template" }
+        nextCursor: { type: string, description: Absent on the last page. }
+        total: { type: integer, minimum: 0, description: "Templates that match, over all the pages." }
+    Template:
+      type: object
+      required: [slug, name, summary, category, color, featured, serviceIds, version, updatedOn]
+      additionalProperties: false
+      properties:
+        slug: { $ref: "#/components/schemas/TemplateSlug" }
+        name: { $ref: "#/components/schemas/LocalizedText" }
+        summary: { $ref: "#/components/schemas/LocalizedText" }
+        category: { $ref: "#/components/schemas/TemplateCategory" }
+        color:
+          type: string
+          description: Name of a colour token of the clients.
+          enum: [mandarine, curacao, litchi, pistache, grenadine, orgeat, cassis]
+        featured: { type: boolean }
+        serviceIds:
+          type: array
+          description: Service of each step, in order. The same one may come back.
+          items: { $ref: "#/components/schemas/CatalogId" }
+        version: { type: integer, minimum: 1, description: Raised by each change of the template. }
+        updatedOn: { type: string, format: date, description: Day of the last change. }
+    TemplateDetail:
+      type: object
+      required: [template, description, steps, requiredServices, settings]
+      additionalProperties: false
+      properties:
+        template: { $ref: "#/components/schemas/Template" }
+        description: { $ref: "#/components/schemas/LocalizedText" }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/TemplateStep" }
+        requiredServices:
+          type: array
+          description: The services of the template, each once, in the order of the steps.
+          items: { $ref: "#/components/schemas/RequiredService" }
+        settings:
+          type: array
+          description: What the user fills in.
+          items: { $ref: "#/components/schemas/TemplateSetting" }
+    TemplateStep:
+      type: object
+      description: "A node of the template. `serviceId` and `componentId` are absent for a condition."
+      required: [nodeId, kind, title]
+      additionalProperties: false
+      properties:
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        kind: { type: string, enum: [trigger, reaction, condition] }
+        serviceId: { $ref: "#/components/schemas/CatalogId" }
+        componentId: { $ref: "#/components/schemas/CatalogId" }
+        title: { $ref: "#/components/schemas/LocalizedText" }
+    TemplateSetting:
+      type: object
+      description: A setting has either a `suggestion` or an `example`.
+      required: [nodeId, param, label, required]
+      additionalProperties: false
+      properties:
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        param: { type: string }
+        label: { $ref: "#/components/schemas/LocalizedText" }
+        required: { type: boolean }
+        suggestion:
+          allOf: [{ $ref: "#/components/schemas/LocalizedText" }]
+          description: Value used when the user gives none. It may hold references.
+        example: { type: string, description: Shape of a value that only the user knows. }
     Run:
       type: object
       required: [id, workflowId, workflowVersion, status, createdAt]

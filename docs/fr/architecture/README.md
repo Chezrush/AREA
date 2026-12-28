@@ -333,6 +333,9 @@ par les contrôles de 4.1, et l'utilisateur qui l'importe doit avoir connecté c
 `workflow` demande ces connexions à `connector` avec le jeton gateway de la requête, qu'il transmet tel quel :
 il ne peut pas en signer un pour un autre utilisateur.
 
+Le Store (`GET /v1/store/templates`) sert les [modèles officiels](../server/official-templates.md) : des
+fichiers du dépôt, embarqués dans `workflow`, que la table `template_listings` peut dépublier ou mettre à la une.
+
 ## 5. La vie d'un run (Construit)
 
 D'après l'[ADR 0006](../adr/0006-hooks-detection-deduplication.md),
@@ -383,7 +386,7 @@ tables des quatre schémas sont **construites**.
 |---|---|
 | `identity` | `users`, `email_confirmations`, `sessions` |
 | `connector` | `connections`, `connection_tokens` (chiffrés), `oauth_states`, `executions` |
-| `workflow` | `workflows`, `workflow_versions` (jamais modifiées), `idempotency_keys` |
+| `workflow` | `workflows`, `workflow_versions` (jamais modifiées), `idempotency_keys`, `template_listings` |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, tables de la file de tâches |
 
 - Les clés sont des UUIDv7 créés par l'application. Les énumérations sont des `text` avec `CHECK`.
