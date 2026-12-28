@@ -24,6 +24,8 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - The Go checks of `server/` and `authkit/` share `go.mk`. The `Lint`, `Tests` and `Vulnérabilités` CI jobs now run once per module (#669).
 - The Go code of the server is in English (#680): comments, log messages, errors and test messages. Log messages such as `appel gRPC` or `requête HTTP` are now `gRPC call` and `HTTP request`, the internal error sent to gRPC callers is `internal error`, and the API documentation page declares `lang="en"`.
 - `@area/ui` (#592): grouped choices in `Select` and `Menu`, an account panel in `SideNav`, and small options that the web client needs (title levels, ids, `inputRef`, `inputMode`, `aria-label`).
+- Web client (#592, #248, #249): the frame of the pages and the sign-in pages use the component library `@area/ui` and its tokens. A user has a side navigation, which becomes a rail on a tablet and two bars on a phone.
+- Web client (#248): a dark theme, which follows the system. The browser accessibility checks also run in it.
 
 ### Fixed
 

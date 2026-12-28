@@ -11,7 +11,7 @@ const unavailable = () => new Response('Bad Gateway', { status: 502 });
 const heading = (name: string, timeout = 1000) =>
   screen.findByRole('heading', { level: 1, name }, { timeout });
 
-const accountButton = () => screen.findByRole('button', { name: 'Account' });
+const accountButton = () => screen.findByRole('button', { name: /^Account/ });
 
 /** Server that remembers who is logged in, as the real one does. */
 function answerWithSession(isLoggedIn: boolean) {
@@ -94,11 +94,21 @@ describe('header', () => {
     answerAuth({ me: visitor });
     renderAt('/confirm-email');
 
-    const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }));
+    const nav = within(await screen.findByRole('navigation', { name: 'Main navigation' }));
     expect(await nav.findByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
     expect(nav.getByRole('link', { name: 'Create an account' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Language/ })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Account/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps the navigation and the account of a user who opens a confirmation link', async () => {
+    answerAuth({ me: loggedIn });
+    renderAt('/confirm-email#token=t');
+
+    expect(await accountButton()).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'My workflows' })).toBeInTheDocument();
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(await heading('Confirm your account')).toBeInTheDocument();
   });
 
   it('starts with a link that skips the header', async () => {
@@ -162,7 +172,7 @@ describe('header', () => {
 
     const login = await heading('Log in');
     await waitFor(() => expect(login).toHaveFocus());
-    expect(screen.queryByRole('button', { name: 'Account' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Account/ })).not.toBeInTheDocument();
     await waitFor(() => expect(router.state.location.state).toBeNull());
   });
 

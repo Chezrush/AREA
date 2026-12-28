@@ -31,5 +31,5 @@ web/src/
 - Show translated error messages from the API `code`, never the raw `detail`.
 - Every exported function, hook, component and type has a TSDoc comment; inside a body, a comment gives a non-obvious reason, never a paraphrase of the code (contract §§ 4 and 10).
 - Styling: **Tailwind CSS v4** through `@area/ui` (ADR 0019). A screen not migrated yet keeps its **CSS Module**: the styles sit next to the component in `Component.module.css`, with `Component.module.d.css.ts` listing its classes, so a wrong class name fails to compile.
-- `@area/ui` (component library) is installed; only its `theme.css` is loaded, and no page uses its components yet. `index.html` pins `data-theme="light"` until the pages use its tokens.
-- Colours, text sizes, spacing and radii come from the tokens in `styles/tokens.css`; never a raw colour for text, background or border. Which colour may go on which background: `docs/en/ui/design-system.md`, shared with mobile.
+- `app/main.tsx` loads `@area/ui/styles.css`, and both themes follow the system. The shell and the sign-in pages use the library; the other pages follow (#593).
+- Colours, text sizes, spacing and radii come from the tokens of `packages/ui-tokens`; never a raw colour. `styles/tokens.css` gives their first names to the pages that are not migrated yet. Guide: `docs/en/ui/design-system.md`.

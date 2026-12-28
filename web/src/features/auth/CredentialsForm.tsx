@@ -1,11 +1,8 @@
+import { Button, FormMessage, TextField } from '@area/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
-import { TextField } from '@/components/TextField';
-import styles from '@/features/auth/CredentialsForm.module.css';
 import { errorMessage } from '@/i18n/errorMessage';
 
 // Zod compiles its schemas with new Function(), which the Content-Security-Policy refuses.
@@ -65,8 +62,8 @@ export function CredentialsForm({
   });
 
   return (
-    <form className={styles.form} noValidate onSubmit={submit}>
-      {formError && <Alert>{errorMessage(t, formError)}</Alert>}
+    <form className="flex flex-col gap-[18px]" noValidate onSubmit={submit}>
+      {formError && <FormMessage>{errorMessage(t, formError)}</FormMessage>}
       <Controller
         control={control}
         name="email"
@@ -93,16 +90,20 @@ export function CredentialsForm({
             autoComplete={passwordAutoComplete}
             isRequired
             label={t('fields.password.default')}
-            description={passwordHint}
+            hint={passwordHint}
             error={
               fieldState.error?.message && errorMessage(t, fieldState.error.message, 'password')
             }
           />
         )}
       />
-      <Button type="submit" isPending={formState.isSubmitting} pendingLabel={pendingLabel}>
-        {submitLabel}
-      </Button>
+      <Button
+        type="submit"
+        isFullWidth
+        label={submitLabel}
+        isPending={formState.isSubmitting}
+        pendingLabel={pendingLabel}
+      />
     </form>
   );
 }
