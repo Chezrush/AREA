@@ -21,11 +21,11 @@ import (
 	"google.golang.org/grpc" //nolint:depguard // the call options of the generated engine client, which this package consumes
 	"google.golang.org/protobuf/proto"
 
+	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
-	"github.com/Chezrush/AREA/server/internal/workflow/validation"
 )
 
 const (
@@ -76,6 +76,8 @@ type Draft struct {
 	// if every service it uses is connected, paused otherwise.
 	Enabled *bool
 	Graph   *workflowv1.Graph
+	// Catalogue is the one to check the graph against. Nil: it is read when needed.
+	Catalogue *connectorv1.GetCatalogResponse
 }
 
 // Change is what to change in a workflow besides its graph. A nil field keeps
@@ -217,7 +219,7 @@ type answer func(first Creation, current *Workflow) (Workflow, error)
 func (s *Service) createOnce(ctx context.Context, userID uuid.UUID, key string, request []byte, draftOf func() (Draft, error), again answer) (Workflow, error) {
 	var idempotency *Key
 	if key != "" {
-		if invalidKey(key) {
+		if utf8.RuneCountInString(key) > maxKeyLength || strings.ContainsRune(key, 0) {
 			return Workflow{}, apperr.New(apperr.RequestInvalid, "The idempotency key is at most 255 characters, without a null one.")
 		}
 		idempotency = &Key{Value: key, Digest: crypto.Digest(request)}
@@ -230,7 +232,7 @@ func (s *Service) createOnce(ctx context.Context, userID uuid.UUID, key string, 
 	if err != nil {
 		return Workflow{}, err
 	}
-	if err := s.check(ctx, Change{Name: &draft.Name, Description: &draft.Description}, draft.Graph); err != nil {
+	if err := s.checkDraft(ctx, draft); err != nil {
 		return Workflow{}, err
 	}
 	enabled, err := s.startsEnabled(ctx, userID, draft)
@@ -475,11 +477,7 @@ func (s *Service) check(ctx context.Context, change Change, graph *workflowv1.Gr
 	if err != nil {
 		return err
 	}
-	violations = append(violations, found...)
-	if len(violations) == 0 {
-		return nil
-	}
-	return &InvalidGraphError{Violations: violations[:min(len(violations), validation.MaxViolations)]}
+	return Refusal(append(violations, found...))
 }
 
 // sendHook gives engine the whole state of the hook of w.

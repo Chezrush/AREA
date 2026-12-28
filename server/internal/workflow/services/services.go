@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	"google.golang.org/grpc"
@@ -39,11 +40,30 @@ func New(connector Connector, timeout time.Duration) *Reader {
 
 // Catalogue returns every service with its components.
 func (r *Reader) Catalogue(ctx context.Context) (portable.Catalogue, error) {
+	_, catalogue, err := r.catalogue(ctx)
+	return catalogue, err
+}
+
+// Known reads both at once: a request waits for connector one time only.
+func (r *Reader) Known(ctx context.Context) (portable.Known, error) {
+	var known portable.Known
+	var catalogueErr, accountsErr error
+	var reads sync.WaitGroup
+	reads.Go(func() { known.Source, known.Catalogue, catalogueErr = r.catalogue(ctx) })
+	reads.Go(func() { known.Accounts, accountsErr = r.accounts(ctx) })
+	reads.Wait()
+	if catalogueErr != nil {
+		return portable.Known{}, catalogueErr
+	}
+	return known, accountsErr
+}
+
+func (r *Reader) catalogue(ctx context.Context) (*connectorv1.GetCatalogResponse, portable.Catalogue, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
 	response, err := r.connector.GetCatalog(ctx, &connectorv1.GetCatalogRequest{})
 	if err != nil {
-		return nil, apperr.Wrap(apperr.ServerUnavailable, err, "The service catalogue cannot be read.")
+		return nil, nil, apperr.Wrap(apperr.ServerUnavailable, err, "The service catalogue cannot be read.")
 	}
 	catalogue := portable.Catalogue{}
 	for _, provider := range response.GetProviders() {
@@ -53,25 +73,25 @@ func (r *Reader) Catalogue(ctx context.Context) (portable.Catalogue, error) {
 		}
 		for _, action := range provider.GetActions() {
 			if service.Actions[action.GetId()], err = component(action.GetParamsSchema()); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 		for _, reaction := range provider.GetReactions() {
 			if service.Reactions[reaction.GetId()], err = component(reaction.GetParamsSchema()); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 		catalogue[provider.GetId()] = service
 	}
-	return catalogue, nil
+	return response, catalogue, nil
 }
 
 // maxAccounts is the largest page of connector. A user has one connection per
 // service, so one page holds them all while the catalogue has fewer services.
 const maxAccounts = 100
 
-// Accounts asks connector for the user of the call, with the token of that call.
-func (r *Reader) Accounts(ctx context.Context) (map[string]portable.Account, error) {
+// accounts asks connector for the user of the call, with the token of that call.
+func (r *Reader) accounts(ctx context.Context) (map[string]portable.Account, error) {
 	ctx, cancel := context.WithTimeout(authtoken.Forward(ctx), r.timeout)
 	defer cancel()
 	response, err := r.connector.ListConnections(ctx, &connectorv1.ListConnectionsRequest{Limit: maxAccounts})

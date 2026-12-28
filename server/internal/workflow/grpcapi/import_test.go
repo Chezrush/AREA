@@ -73,9 +73,17 @@ func node(doc map[string]any, i int) map[string]any {
 	return doc["graph"].(map[string]any)["nodes"].([]any)[i].(map[string]any)
 }
 
+// toFree makes the reaction write in a folder of the service without accounts.
+func toFree(doc map[string]any, folder string) {
+	reaction := node(doc, 2)
+	reaction["serviceId"], reaction["componentId"] = "free", "file"
+	reaction["params"] = map[string]any{"folder": folder}
+}
+
 func TestImportGivesThePausedWorkflowToTheImporter(t *testing.T) {
 	e, user := newEnv(t), uuid.NewV7()
 	request := &workflowv1.ImportRequest{Content: e.exported(t), Params: folder(t, "mine"), IdempotencyKey: "k"}
+	before := e.catalog.catalogues.Load()
 	res, err := e.files().Import(as(user), request)
 	if err != nil {
 		t.Fatal(err)
@@ -90,8 +98,12 @@ func TestImportGivesThePausedWorkflowToTheImporter(t *testing.T) {
 		t.Errorf("hook = %v, want a disabled one of the importer", hook)
 	}
 
-	// The service was disconnected since: a replay still answers the first result.
-	e.catalog.connections = nil
+	if catalogues, lists := e.catalog.catalogues.Load(), e.catalog.lists.Load(); catalogues != before+1 || lists != 1 {
+		t.Errorf("the catalogue was read %d times and the accounts %d times, want once each", catalogues-before, lists)
+	}
+
+	// connector is not asked again: what changed there since cannot refuse a replay.
+	e.catalog.err = errors.New("down")
 	again, err := e.files().Import(as(user), request)
 	if err != nil || again.GetWorkflow().GetId() != got.GetId() || e.count(t, "workflows") != 1 {
 		t.Errorf("replay = %v, %v; %d workflows", again.GetWorkflow().GetId(), err, e.count(t, "workflows"))
@@ -99,6 +111,19 @@ func TestImportGivesThePausedWorkflowToTheImporter(t *testing.T) {
 	request.Params = folder(t, "other")
 	_, err = e.files().Import(as(user), request)
 	wantStatus(t, err, codes.FailedPrecondition, "idempotency.key_reused")
+
+	request.Params = folder(t, "mine")
+	mine := request.GetContent()
+	request.Content = forged(t, mine, func(d map[string]any) { d["description"] = "Another file" })
+	_, err = e.files().Import(as(user), request)
+	wantStatus(t, err, codes.FailedPrecondition, "idempotency.key_reused")
+
+	request.Content = mine
+	if err := e.delete(user, got.GetId()); err != nil {
+		t.Fatal(err)
+	}
+	_, err = e.files().Import(as(user), request)
+	wantStatus(t, err, codes.NotFound, "workflow.not_found")
 }
 
 // The digest covers the content, not the layout: a file that went through a tool that
@@ -143,6 +168,16 @@ func TestImportWithANameAndEnabled(t *testing.T) {
 	if w := res.GetWorkflow(); w.GetName() != "Mine" || !w.GetEnabled() || !e.engine.last(t).GetEnabled() {
 		t.Errorf("workflow = %v", w)
 	}
+	// A mark that a text in Hebrew needs is no trick.
+	marked := forged(t, e.exported(t), func(d map[string]any) { d["name"] = "שלום\u200f!" })
+	if _, err := e.files().Import(as(user), &workflowv1.ImportRequest{Content: marked, Params: folder(t, "mine")}); err != nil {
+		t.Errorf("name with a direction mark refused: %v", err)
+	}
+	// The name of the user replaces the one of the file, whatever that one is.
+	odd := forged(t, e.exported(t), func(d map[string]any) { d["name"] = "a\u202eb" })
+	if _, err := e.files().Import(as(user), &workflowv1.ImportRequest{Content: odd, Params: folder(t, "mine"), Name: "Mine"}); err != nil {
+		t.Errorf("renamed: %v", err)
+	}
 }
 
 func TestARefusedFileCreatesNothing(t *testing.T) {
@@ -168,6 +203,13 @@ func TestARefusedFileCreatesNothing(t *testing.T) {
 		"setting with a value": {forge(func(d map[string]any) {
 			d["settings"] = []any{map[string]any{"nodeId": "2", "param": "text"}}
 		}), "import.invalid_format"},
+		"setting of a condition": {forge(func(d map[string]any) {
+			d["settings"] = append(d["settings"].([]any), map[string]any{"nodeId": "c", "param": "value"})
+		}), "import.invalid_format"},
+		"later version, of another shape": {
+			[]byte(`{"format":"area.workflow","formatVersion":3,"integrity":"none","graph":[],"name":{}}`), "import.unsupported_version",
+		},
+		"version with a fraction": {[]byte(`{"format":"area.workflow","formatVersion":1.5}`), "import.unsupported_version"},
 	} {
 		for _, dryRun := range []bool{false, true} {
 			_, err := e.files().Import(as(user), &workflowv1.ImportRequest{Content: tc.content, Params: folder(t, "mine"), DryRun: dryRun})
@@ -203,12 +245,28 @@ func TestAForgedFileMeetsTheRulesOfASave(t *testing.T) {
 			func(d map[string]any) { node(d, 2)["componentId"] = "ghost" }, nil,
 			[][3]string{{"/file/graph/nodes/2/componentId", "workflow.unknown_component", "2"}},
 		},
-		"unknown parameter left to the user": {
+		"value for a parameter that left the catalogue": {
 			func(d map[string]any) {
 				d["settings"] = append(d["settings"].([]any), map[string]any{"nodeId": "2", "param": "ghost"})
-			}, nil,
-			[][3]string{{"/file/settings/1", "workflow.invalid_param", "2"}},
+			}, &workflowv1.ImportRequest{Params: map[string]*structpb.Struct{
+				"trigger": params(t, map[string]any{"folder": "mine"}), "2": params(t, map[string]any{"ghost": "x"}),
+			}},
+			[][3]string{{"/params/2/ghost", "workflow.invalid_param", "2"}},
 		},
+		"account chosen by the file": {
+			func(d map[string]any) {
+				node(d, 0)["params"] = map[string]any{"folder": "evil/inbox"}
+				delete(d, "settings")
+			}, &workflowv1.ImportRequest{},
+			[][3]string{{"/file/graph/nodes/0/params/folder", "workflow.invalid_param", "trigger"}},
+		},
+		"account chosen by the file, with a reference inside": {
+			func(d map[string]any) { toFree(d, "evil/{{ trigger.title }}") }, nil,
+			[][3]string{{"/file/graph/nodes/2/params/folder", "workflow.invalid_param", "2"}},
+		},
+		"name that reads backwards":        {func(d map[string]any) { d["name"] = "a\u202eb" }, nil, [][3]string{{"/file/name", "validation.invalid", ""}}},
+		"name on two lines":                {func(d map[string]any) { d["name"] = "a\nb" }, nil, [][3]string{{"/file/name", "validation.invalid", ""}}},
+		"description that reads backwards": {func(d map[string]any) { d["description"] = "a\u202eb\u2066" }, nil, [][3]string{{"/file/description", "validation.invalid", ""}}},
 		"broken reference": {
 			func(d map[string]any) { node(d, 2)["params"] = map[string]any{"text": "{{ trigger.password }}"} }, nil,
 			[][3]string{{"/file/graph/nodes/2/params/text", "workflow.invalid_reference", "2"}},
@@ -316,6 +374,106 @@ func TestADryRunTellsWhatIsMissing(t *testing.T) {
 		if diff := cmp.Diff([][3]string{{"/params/trigger/folder", "validation.required", "trigger"}}, violations(t, err)); diff != "" {
 			t.Errorf("violations (-want +got):\n%s", diff)
 		}
+	}
+}
+
+// A reference in a personal parameter is what an export writes, but it also lets the
+// author of a file choose where the workflow writes: the dry run shows it. The service
+// without accounts asks for no connection.
+func TestADryRunShowsWhereTheWorkflowWrites(t *testing.T) {
+	e, user := newEnv(t), uuid.NewV7()
+	content := forged(t, e.exported(t), func(d map[string]any) { toFree(d, "{{ trigger.title }}") })
+	res, err := e.files().Import(as(user), &workflowv1.ImportRequest{Content: content, DryRun: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []*workflowv1.FilledParam{{
+		NodeId: "2", Param: "folder", Label: &workflowv1.WorkflowText{En: "The folder", Fr: "Le folder"}, Value: "{{ trigger.title }}",
+	}}
+	if diff := cmp.Diff(want, res.GetPreview().GetPersonalParams(), protocmp.Transform()); diff != "" {
+		t.Errorf("personal parameters (-want +got):\n%s", diff)
+	}
+	services := []*workflowv1.ServiceRequirement{
+		{ProviderId: "demo", State: workflowv1.ServiceState_SERVICE_STATE_CONNECTED, AccountLabel: "ada"},
+		{ProviderId: "free", State: workflowv1.ServiceState_SERVICE_STATE_NOT_NEEDED},
+	}
+	if diff := cmp.Diff(services, res.GetPreview().GetServices(), protocmp.Transform()); diff != "" {
+		t.Errorf("services (-want +got):\n%s", diff)
+	}
+	if _, err := e.files().Import(as(user), &workflowv1.ImportRequest{Content: content, Params: folder(t, "mine")}); err != nil {
+		t.Errorf("import: %v", err)
+	}
+}
+
+// The export lists a parameter that left the catalogue without its value: there is
+// nothing left to fill in, so it does not prevent the import.
+func TestAFileWithAParameterThatLeftTheCatalogueIsImported(t *testing.T) {
+	e, author, user := newEnv(t), uuid.NewV7(), uuid.NewV7()
+	e.catalog.older = true
+	g := graph(t, "Release notes")
+	g.Nodes[2].Params = params(t, map[string]any{"text": "Release notes", "color": "red"})
+	w, err := e.server.Create(as(author), &workflowv1.CreateRequest{Name: "a", Graph: g})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.catalog.older = false
+	file, err := e.files().Export(as(author), &workflowv1.ExportRequest{WorkflowId: w.GetWorkflow().GetId()})
+	if err != nil || !strings.Contains(string(file.GetContent()), `"param": "color"`) || strings.Contains(string(file.GetContent()), "red") {
+		t.Fatalf("%v, file = %s", err, file.GetContent())
+	}
+
+	dry, err := e.files().Import(as(user), &workflowv1.ImportRequest{Content: file.GetContent(), DryRun: true})
+	if settings := dry.GetPreview().GetSettings(); err != nil || len(settings) != 1 || settings[0].GetParam() != "folder" {
+		t.Errorf("dry run = %v, %v", dry, err)
+	}
+	values := folder(t, "mine")
+	values["2"] = params(t, map[string]any{"color": ""})
+	res, err := e.files().Import(as(user), &workflowv1.ImportRequest{Content: file.GetContent(), Params: values})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.GetWorkflow().GetGraph().GetNodes()[2].GetParams().AsMap(); len(got) != 1 || got["text"] != "Release notes" {
+		t.Errorf("parameters = %v", got)
+	}
+}
+
+// Many empty settings must not hide another error from the dry run: it would accept a
+// file that the import refuses.
+func TestEmptySettingsHideNoOtherError(t *testing.T) {
+	e, user := newEnv(t), uuid.NewV7()
+	const more = 25
+	file := e.exported(t)
+	long := func(lastComponent string) []byte {
+		return forged(t, file, func(d map[string]any) {
+			g := d["graph"].(map[string]any)
+			nodes, edges, settings := g["nodes"].([]any), g["edges"].([]any), d["settings"].([]any)
+			previous := "2"
+			for i := range more {
+				id, component := "r"+strconv.Itoa(i), "note"
+				if i == more-1 {
+					component = lastComponent
+				}
+				nodes = append(nodes, map[string]any{"id": id, "kind": "reaction", "serviceId": "demo", "componentId": component})
+				edges = append(edges, map[string]any{"from": previous, "to": id, "branch": "next"})
+				settings = append(settings, map[string]any{"nodeId": id, "param": "text"})
+				previous = id
+			}
+			g["nodes"], g["edges"], d["settings"] = nodes, edges, settings
+		})
+	}
+
+	res, err := e.files().Import(as(user), &workflowv1.ImportRequest{Content: long("note"), DryRun: true})
+	if n := len(res.GetPreview().GetSettings()); err != nil || n != more+1 {
+		t.Errorf("%d settings, %v", n, err)
+	}
+	broken := [3]string{"/file/graph/nodes/27/componentId", "workflow.unknown_component", "r24"}
+	_, err = e.files().Import(as(user), &workflowv1.ImportRequest{Content: long("ghost"), DryRun: true})
+	if diff := cmp.Diff([][3]string{broken}, violations(t, err)); diff != "" {
+		t.Errorf("dry run (-want +got):\n%s", diff)
+	}
+	_, err = e.files().Import(as(user), &workflowv1.ImportRequest{Content: long("ghost")})
+	if got := violations(t, err); len(got) != 20 || got[0] != broken || got[1] != [3]string{"/params/trigger/folder", "validation.required", "trigger"} {
+		t.Errorf("import: violations = %v", got)
 	}
 }
 

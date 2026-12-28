@@ -76,7 +76,21 @@ message ImportPreview {
   // One entry per service of the graph, in the order of the nodes.
   repeated ServiceRequirement services = 3;
   // The settings of the file, in its order.
+  // One that left the catalogue is not listed.
   repeated WorkflowSetting settings = 4;
+  // The personal parameters that the file fills itself, with a reference. A file
+  // that gives one any other value is refused.
+  repeated FilledParam personal_params = 5;
+}
+
+// FilledParam is a parameter with the value that a file gives it.
+message FilledParam {
+  string node_id = 1;
+  string param = 2;
+  // Label of the parameter in the catalogue.
+  WorkflowText label = 3;
+  // One reference, such as "{{ trigger.repository }}".
+  string value = 4;
 }
 
 // ServiceState is what the user has of a service.

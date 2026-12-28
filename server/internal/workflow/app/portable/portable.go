@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 	"uuid"
 
+	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	"github.com/Chezrush/AREA/server/internal/platform/template"
 	"github.com/Chezrush/AREA/server/internal/workflow/app"
 )
@@ -22,16 +23,23 @@ const (
 // Workflows is what this package needs of the workflows of a user.
 type Workflows interface {
 	Get(ctx context.Context, userID, id uuid.UUID) (app.Workflow, error)
-	Check(ctx context.Context, draft app.Draft) error
-	Created(ctx context.Context, userID uuid.UUID, key string) (bool, error)
-	Create(ctx context.Context, userID uuid.UUID, draft app.Draft, key string) (app.Workflow, error)
+	CreateOnce(ctx context.Context, userID uuid.UUID, key string, request []byte, draftOf func() (app.Draft, error)) (app.Workflow, error)
 }
 
 // Services is what connector knows of the services.
 type Services interface {
 	Catalogue(ctx context.Context) (Catalogue, error)
-	// Accounts gives the connected services of the user of the call, by service id.
-	Accounts(ctx context.Context) (map[string]Account, error)
+	// Known reads the catalogue and the accounts of the user of the call at the same time.
+	Known(ctx context.Context) (Known, error)
+}
+
+// Known is what one request reads from connector.
+type Known struct {
+	Catalogue Catalogue
+	// Source is what Catalogue was read from, for the rules of a save.
+	Source *connectorv1.GetCatalogResponse
+	// Accounts holds the connected services of the user, by service id.
+	Accounts map[string]Account
 }
 
 // Account is what a user connected to a service.

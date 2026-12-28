@@ -2,34 +2,49 @@ package app
 
 import (
 	"context"
-	"errors"
-	"strings"
-	"unicode/utf8"
 	"uuid"
+
+	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
+	"github.com/Chezrush/AREA/server/internal/workflow/validation"
 )
 
-// Check applies the rules of a save to a draft and stores nothing. It returns an
-// InvalidGraphError with every rule that the draft breaks.
-func (s *Service) Check(ctx context.Context, draft Draft) error {
-	return s.check(ctx, Change{Name: &draft.Name, Description: &draft.Description}, draft.Graph)
+// CreateOnce saves the workflow that draftOf makes, through the rules of Create. With
+// a key that already created one from the same request, draftOf is not called: the
+// answer is that workflow as it is now, or workflow.not_found when it was deleted.
+// What draftOf reads may change before a repetition, so request must not depend on it.
+func (s *Service) CreateOnce(ctx context.Context, userID uuid.UUID, key string, request []byte, draftOf func() (Draft, error)) (Workflow, error) {
+	return s.createOnce(ctx, userID, key, request, draftOf, func(_ Creation, current *Workflow) (Workflow, error) {
+		if current == nil {
+			return Workflow{}, storeError(ErrNotFound)
+		}
+		return *current, nil
+	})
 }
 
-// Created tells whether the user has already created a workflow with that key, so
-// that a caller with checks of its own does not refuse a replay.
-func (s *Service) Created(ctx context.Context, userID uuid.UUID, key string) (bool, error) {
-	if key == "" || invalidKey(key) {
-		return false, nil
-	}
-	switch _, err := s.store.Creation(ctx, userID, key); {
-	case errors.Is(err, ErrNotFound):
-		return false, nil
-	case err != nil:
-		return false, storeError(err)
-	}
-	return true, nil
+// CheckDraft applies the rules of a save to a draft that carries its catalogue. A
+// required parameter without a value is in empty when isOpen accepts it, and in
+// broken like the other violations otherwise.
+func CheckDraft(draft Draft, isOpen func(nodeID, param string) bool) (broken, empty []*workflowv1.Violation, err error) {
+	broken = Change{Name: &draft.Name, Description: &draft.Description}.violations()
+	found, empty, err := validation.Check(draft.Graph, draft.Catalogue, isOpen)
+	return append(broken, found...), empty, err
 }
 
-// invalidKey refuses what the store cannot keep.
-func invalidKey(key string) bool {
-	return utf8.RuneCountInString(key) > maxKeyLength || strings.ContainsRune(key, 0)
+// Refusal is the error of a draft with these violations, nil when there is none.
+func Refusal(violations []*workflowv1.Violation) error {
+	if len(violations) == 0 {
+		return nil
+	}
+	return &InvalidGraphError{Violations: violations[:min(len(violations), validation.MaxViolations)]}
+}
+
+func (s *Service) checkDraft(ctx context.Context, draft Draft) error {
+	if draft.Catalogue == nil {
+		return s.check(ctx, Change{Name: &draft.Name, Description: &draft.Description}, draft.Graph)
+	}
+	broken, _, err := CheckDraft(draft, nil)
+	if err != nil {
+		return err
+	}
+	return Refusal(broken)
 }

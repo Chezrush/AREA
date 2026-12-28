@@ -154,11 +154,15 @@ func (t Text) in(language string) string {
 // source is the template as a workflow to create, with its texts in language.
 func (t *official) source(language string) source {
 	settings := make([]setting, len(t.Settings))
+	suggested := map[setting]string{}
 	for i, s := range t.Settings {
 		settings[i] = setting{NodeID: s.NodeID, Param: s.Param}
+		if s.Suggestion != (Text{}) {
+			suggested[settings[i]] = s.Suggestion.in(language)
+		}
 	}
 	return source{
-		name: t.Name.in(language), description: t.Summary.in(language), graph: t.Graph, settings: settings,
+		name: t.Name.in(language), description: t.Summary.in(language), graph: t.Graph, settings: settings, suggested: suggested,
 		missing: apperr.StoreServiceMissing,
 	}
 }

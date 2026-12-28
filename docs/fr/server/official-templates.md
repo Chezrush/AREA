@@ -57,8 +57,9 @@ changent pas : ce sont des workflows ordinaires.
 
 `POST /v1/store/templates/{slug}/install` prend `{ "params", "language", "name", "enabled" }` et crée un
 workflow ordinaire avec le code d'un [import](area-file-format.md) : les règles d'un enregistrement, puis les
-services, puis la création, en pause sauf si `enabled` vaut true. Un refus ne crée rien, et
-`Idempotency-Key` fonctionne comme pour une création.
+services, puis la création, en pause sauf si `enabled` vaut true. Un refus ne crée rien.
+Avec une `Idempotency-Key`, une répétition rend le workflow tel qu'il est maintenant, même si le modèle a changé
+ou quitté le Store depuis, ou `404 workflow.not_found` si le workflow a été supprimé.
 
 - `language` (`en` par défaut) choisit le nom, la description (le résumé du modèle) et les suggestions.
 - Un réglage absent prend sa suggestion. Un réglage envoyé vide reste vide : s'il est obligatoire, la réponse

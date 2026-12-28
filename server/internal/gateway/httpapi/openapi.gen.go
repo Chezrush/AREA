@@ -923,6 +923,24 @@ type FieldError struct {
 	ServiceId *CatalogId `json:"serviceId,omitempty"`
 }
 
+// FilledParam defines model for FilledParam.
+type FilledParam struct {
+	Label LocalizedText `json:"label"`
+
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId NodeId `json:"nodeId"`
+	Param  string `json:"param"`
+
+	// Value One reference to an earlier step.
+	//
+	// Example: {{ trigger.repository }}
+	Value string `json:"value"`
+}
+
 // Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
 // workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
 type Graph struct {
@@ -957,6 +975,11 @@ type ImportPreview struct {
 	// Example: Tell the team on Discord when a bug is reported
 	Description *WorkflowDescription `json:"description,omitempty"`
 	Name        string               `json:"name"`
+
+	// PersonalParams The parameters that belong to an account and that the file fills itself, such as the repository
+	// of a comment. Show them before the import: the author of the file chose where the workflow
+	// writes, not the user.
+	PersonalParams []FilledParam `json:"personalParams"`
 
 	// RequiredServices The services of the workflow, in the order of its nodes.
 	RequiredServices []RequiredService `json:"requiredServices"`
@@ -8590,6 +8613,31 @@ func (response ImportWorkflow401ApplicationProblemPlusJSONResponse) VisitImportW
 		}
 	}
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflow404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ImportWorkflow404ApplicationProblemPlusJSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }

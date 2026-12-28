@@ -16,22 +16,29 @@ import (
 // with a file of another version or a damaged one.
 func decode(content []byte) (document, error) {
 	var head struct {
-		Format        string    `json:"format"`
-		FormatVersion *int      `json:"formatVersion"`
-		Integrity     integrity `json:"integrity"`
+		Format string `json:"format"`
+		// Any number is a version, 1.5 and 1e9 too.
+		FormatVersion *float64 `json:"formatVersion"`
 	}
 	if err := json.Unmarshal(content, &head); err != nil || head.Format != formatName || head.FormatVersion == nil {
 		return document{}, invalidFormat(err, "This is not a workflow file.")
 	}
 	if *head.FormatVersion != formatVersion {
 		return document{}, apperr.New(apperr.ImportUnsupportedVersion,
-			fmt.Sprintf("The file has version %d of the format; this server reads version %d.", *head.FormatVersion, formatVersion))
+			fmt.Sprintf("The file has version %v of the format; this server reads version %d.", *head.FormatVersion, formatVersion))
+	}
+	// Only now: another version may write its integrity in another way.
+	var sealed struct {
+		Integrity integrity `json:"integrity"`
+	}
+	if err := json.Unmarshal(content, &sealed); err != nil {
+		return document{}, invalidFormat(err, "The file does not follow version 1 of the format.")
 	}
 	sum, err := digest(content)
 	if err != nil {
 		return document{}, invalidFormat(err, "This is not a workflow file.")
 	}
-	if head.Integrity.Algorithm != digestAlgorithm || head.Integrity.Digest != sum {
+	if sealed.Integrity.Algorithm != digestAlgorithm || sealed.Integrity.Digest != sum {
 		return document{}, apperr.New(apperr.ImportIntegrityFailed, "The file is not the one that was exported: its digest does not match its content.")
 	}
 	var doc document
@@ -45,18 +52,15 @@ func invalidFormat(cause error, message string) error {
 	return apperr.Wrap(apperr.ImportInvalidFormat, cause, message)
 }
 
-// checkSettings refuses a setting that no export writes: of a missing node, given
-// twice, or that has a value.
+// checkSettings refuses a setting that no export writes: of a missing node or of a
+// condition, given twice, or that has a value.
 func checkSettings(g graph, settings []setting) error {
-	params := map[string]map[string]any{}
-	for _, n := range g.Nodes {
-		params[n.ID] = n.Params
-	}
+	nodes := g.byID()
 	seen := map[setting]bool{}
 	for i, s := range settings {
-		values, exists := params[s.NodeID]
-		if _, filled := values[s.Param]; !exists || filled || seen[s] {
-			return invalidFormat(nil, fmt.Sprintf("The setting %d names a missing node, or a parameter that already has a value or a setting.", i))
+		n, exists := nodes[s.NodeID]
+		if _, filled := n.Params[s.Param]; !exists || n.Kind == kindCondition || filled || seen[s] {
+			return invalidFormat(nil, fmt.Sprintf("The setting %d names a missing node, a condition, or a parameter that already has a value or a setting.", i))
 		}
 		seen[s] = true
 	}

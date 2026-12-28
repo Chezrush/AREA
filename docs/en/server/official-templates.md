@@ -56,8 +56,9 @@ it are not affected: they are ordinary workflows.
 
 `POST /v1/store/templates/{slug}/install` takes `{ "params", "language", "name", "enabled" }` and creates an
 ordinary workflow with the code of an [import](area-file-format.md): the rules of a save, then the services,
-then the creation, paused unless `enabled` is true. A refusal creates nothing, and `Idempotency-Key` works as
-for a creation.
+then the creation, paused unless `enabled` is true. A refusal creates nothing. With an
+`Idempotency-Key`, a repetition returns the workflow as it is now, even if the template changed or left the
+Store since, or `404 workflow.not_found` when the workflow was deleted.
 
 - `language` (`en` by default) chooses the name, the description (the summary of the template) and the
   suggestions.

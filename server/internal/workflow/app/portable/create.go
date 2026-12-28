@@ -2,18 +2,18 @@ package portable
 
 import (
 	"context"
-	"errors"
+	"encoding/json/v2"
 	"fmt"
 	"maps"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 	"uuid"
 
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/workflow/app"
-	"github.com/Chezrush/AREA/server/internal/workflow/validation"
 )
 
 const (
@@ -32,11 +32,28 @@ type Order struct {
 	Key string
 }
 
+// request tells the order for this source apart from any other one with the same key.
+func (o Order) request(source ...string) ([]byte, error) {
+	content, err := json.Marshal(struct {
+		Source  []string
+		Values  map[string]map[string]any
+		Name    string
+		Enabled bool
+	}{source, o.Values, o.Name, o.Enabled}, json.Deterministic(true))
+	if err != nil {
+		return nil, fmt.Errorf("digest the request: %w", err)
+	}
+	return content, nil
+}
+
 // Preview is what a creation would make, and what it still needs.
 type Preview struct {
 	Name, Description string
 	Services          []Requirement
 	Settings          []Setting
+	// Filled are the personal parameters that the source fills itself: the user must
+	// see where the workflow writes before they accept it.
+	Filled []Filled
 }
 
 // Setting is a parameter that the user fills in.
@@ -44,6 +61,13 @@ type Setting struct {
 	NodeID, Param string
 	Label         Text
 	Required      bool
+}
+
+// Filled is a personal parameter whose value is a reference to an earlier node.
+type Filled struct {
+	NodeID, Param string
+	Label         Text
+	Value         string
 }
 
 // Requirement is a service that a workflow uses.
@@ -73,6 +97,8 @@ type source struct {
 	name, description string
 	graph             graph
 	settings          []setting
+	// suggested are the values of the settings that the order does not name.
+	suggested map[setting]string
 	// path is where the request holds the source, for the errors. It is empty for a
 	// template, which the request only names.
 	path string
@@ -82,38 +108,32 @@ type source struct {
 
 // create makes the workflow through a save, once every rule is met. A refusal creates
 // nothing. When engine cannot be told, the workflow stays saved, as for any creation.
-func (s *Service) create(ctx context.Context, userID uuid.UUID, from source, order Order) (app.Workflow, error) {
-	draft, err := from.draft(order)
-	if err != nil {
-		return app.Workflow{}, err
-	}
-	// Before the checks: a service disconnected since must not refuse a replay.
-	replayed, err := s.workflows.Created(ctx, userID, order.Key)
-	if err != nil {
-		return app.Workflow{}, err
-	}
-	if !replayed {
-		checked, err := s.check(ctx, from, order, draft)
+// The source is only read when the key of the order has created nothing yet: it may
+// have changed since.
+func (s *Service) create(ctx context.Context, userID uuid.UUID, request []byte, order Order, sourceOf func() (source, error)) (app.Workflow, error) {
+	return s.workflows.CreateOnce(ctx, userID, order.Key, request, func() (app.Draft, error) {
+		from, err := sourceOf()
 		if err != nil {
-			return app.Workflow{}, err
+			return app.Draft{}, err
 		}
-		if err := refusal(append(checked.broken, checked.empty...)); err != nil {
-			return app.Workflow{}, err
-		}
-		needs, err := s.requirements(ctx, checked.catalogue, from.graph)
+		draft, err := from.draft(order)
 		if err != nil {
-			return app.Workflow{}, err
+			return app.Draft{}, err
 		}
-		if err := from.refuseMissing(needs); err != nil {
-			return app.Workflow{}, err
+		known, err := s.services.Known(ctx)
+		if err != nil {
+			return app.Draft{}, err
 		}
-	}
-	w, err := s.workflows.Create(ctx, userID, draft, order.Key)
-	if invalid, ok := errors.AsType[*app.InvalidGraphError](err); ok {
-		// The catalogue changed since the check.
-		return w, refusal(from.located(invalid.Violations, order))
-	}
-	return w, err
+		draft.Catalogue = known.Source
+		broken, empty, err := from.check(known.Catalogue, order, draft)
+		if err != nil {
+			return app.Draft{}, err
+		}
+		if err := app.Refusal(append(broken, empty...)); err != nil {
+			return app.Draft{}, err
+		}
+		return draft, from.refuseMissing(from.requirements(known))
+	})
 }
 
 // preview tells what create would need. An empty setting and a service that is not
@@ -123,69 +143,99 @@ func (s *Service) preview(ctx context.Context, from source, order Order) (Previe
 	if err != nil {
 		return Preview{}, err
 	}
-	checked, err := s.check(ctx, from, order, draft)
+	known, err := s.services.Known(ctx)
 	if err != nil {
 		return Preview{}, err
 	}
-	if err := refusal(checked.broken); err != nil {
-		return Preview{}, err
-	}
-	needs, err := s.requirements(ctx, checked.catalogue, from.graph)
+	draft.Catalogue = known.Source
+	broken, _, err := from.check(known.Catalogue, order, draft)
 	if err != nil {
 		return Preview{}, err
 	}
-	return Preview{Name: draft.Name, Description: draft.Description, Services: needs, Settings: from.described(checked.catalogue)}, nil
-}
-
-// checked is the result of the rules of a save.
-type checked struct {
-	catalogue Catalogue
-	// empty holds the required settings without a value, broken the other rules.
-	broken, empty []*workflowv1.Violation
-}
-
-func (s *Service) check(ctx context.Context, from source, order Order, draft app.Draft) (checked, error) {
-	catalogue, err := s.services.Catalogue(ctx)
-	if err != nil {
-		return checked{}, err
+	if err := app.Refusal(broken); err != nil {
+		return Preview{}, err
 	}
-	result := checked{catalogue: catalogue}
-	err = s.workflows.Check(ctx, draft)
-	invalid, ok := errors.AsType[*app.InvalidGraphError](err)
-	if err != nil && !ok {
-		return checked{}, err
-	}
-	if ok {
-		for _, v := range from.located(invalid.Violations, order) {
-			if v.GetCode() == string(apperr.ValidationRequired) && strings.HasPrefix(v.GetField(), settingsPath) {
-				result.empty = append(result.empty, v)
-			} else {
-				result.broken = append(result.broken, v)
-			}
+	preview := Preview{Name: draft.Name, Description: draft.Description, Services: from.requirements(known)}
+	nodes := from.graph.byID()
+	for _, s := range from.settings {
+		if described, declared := s.describe(known.Catalogue, nodes); declared {
+			preview.Settings = append(preview.Settings, described)
 		}
 	}
-	nodes := from.graph.byID()
-	for i, setting := range from.settings {
-		component := catalogue.component(nodes[setting.NodeID])
-		if _, declared := component[setting.Param]; component != nil && !declared {
-			result.broken = append(result.broken, &workflowv1.Violation{
-				Field: from.at("/settings/" + strconv.Itoa(i)), NodeId: setting.NodeID,
-				Code: string(apperr.WorkflowInvalidParam), Message: "The component has no such parameter.",
+	for _, p := range from.personal(known.Catalogue) {
+		// Any other value was refused.
+		if value, isText := p.value.(string); isText {
+			preview.Filled = append(preview.Filled, Filled{NodeID: from.graph.Nodes[p.node].ID, Param: p.name, Label: p.label, Value: value})
+		}
+	}
+	return preview, nil
+}
+
+// check applies the rules of a save to the draft made from the source, then those of
+// a text written by somebody else. empty holds the required settings without a value.
+func (from source) check(catalogue Catalogue, order Order, draft app.Draft) (broken, empty []*workflowv1.Violation, err error) {
+	broken, empty, err = app.CheckDraft(draft, func(nodeID, param string) bool {
+		return slices.Contains(from.settings, setting{NodeID: nodeID, Param: param})
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	broken, empty = from.located(broken, order), from.located(empty, order)
+	if order.Name == "" && strings.ContainsFunc(from.name, misleads) {
+		broken = append(broken, &workflowv1.Violation{
+			Field: from.at(namePath), Code: string(apperr.ValidationInvalid), Message: "The name holds a control character or changes the direction of the text.",
+		})
+	}
+	// A save refuses the control characters of a description.
+	if strings.ContainsFunc(from.description, reverses) {
+		broken = append(broken, &workflowv1.Violation{
+			Field: from.at("/description"), Code: string(apperr.ValidationInvalid), Message: "The description changes the direction of the text.",
+		})
+	}
+	for _, p := range from.personal(catalogue) {
+		if !isReference(p.value) {
+			broken = append(broken, &workflowv1.Violation{
+				Field:  from.at("/graph/nodes/" + strconv.Itoa(p.node) + "/params/" + escaper.Replace(p.name)),
+				NodeId: from.graph.Nodes[p.node].ID, Code: string(apperr.WorkflowInvalidParam),
+				Message: "The value belongs to an account: an export leaves it out, for the user to fill in.",
 			})
 		}
 	}
-	return result, nil
+	return broken, empty, nil
 }
 
-func refusal(violations []*workflowv1.Violation) error {
-	if len(violations) == 0 {
-		return nil
+// misleads tells whether a character can make a name look like another one.
+func misleads(r rune) bool { return unicode.IsControl(r) || reverses(r) }
+
+// reverses tells whether a character changes the direction of a text. The marks that a
+// text in Arabic or in Hebrew needs do not: they are accepted.
+func reverses(r rune) bool {
+	return r >= '\u202a' && r <= '\u202e' || r >= '\u2066' && r <= '\u2069'
+}
+
+// personalParam is a personal parameter that the source fills itself.
+type personalParam struct {
+	node  int
+	name  string
+	label Text
+	value any
+}
+
+func (from source) personal(catalogue Catalogue) []personalParam {
+	var filled []personalParam
+	for i, n := range from.graph.Nodes {
+		component := catalogue.component(n)
+		for _, name := range slices.Sorted(maps.Keys(component)) {
+			if value, given := n.Params[name]; given && component[name].Personal {
+				filled = append(filled, personalParam{node: i, name: name, label: component[name].Label, value: value})
+			}
+		}
 	}
-	return &app.InvalidGraphError{Violations: violations[:min(len(violations), validation.MaxViolations)]}
+	return filled
 }
 
-// draft fills the settings with the values of the order. Only a setting can be
-// filled: the rest of the source is not the user's to change here.
+// draft fills the settings with the values of the order, or else with the suggestions.
+// Only a setting can be filled: the rest of the source is not the user's to change here.
 func (from source) draft(order Order) (app.Draft, error) {
 	left := map[setting]bool{}
 	for _, s := range from.settings {
@@ -201,13 +251,19 @@ func (from source) draft(order Order) (app.Draft, error) {
 			}
 		}
 	}
-	if err := refusal(refused); err != nil {
+	if err := app.Refusal(refused); err != nil {
 		return app.Draft{}, err
 	}
 
 	filled := graph{Nodes: slices.Clone(from.graph.Nodes), Edges: from.graph.Edges}
 	for i, n := range filled.Nodes {
-		values := maps.Clone(order.Values[n.ID])
+		values := map[string]any{}
+		for s, suggestion := range from.suggested {
+			if s.NodeID == n.ID {
+				values[s.Param] = suggestion
+			}
+		}
+		maps.Copy(values, order.Values[n.ID])
 		// An empty field of a form is a parameter left out.
 		maps.DeleteFunc(values, func(_ string, value any) bool { return value == nil || value == "" })
 		if len(values) > 0 {
@@ -237,9 +293,6 @@ func (from source) located(violations []*workflowv1.Violation, order Order) []*w
 		switch {
 		case isSetting:
 			to.Field = settingPath(s.NodeID, s.Param)
-			if value := order.Values[s.NodeID][s.Param]; value == nil || value == "" {
-				to.Code, to.Message = string(apperr.ValidationRequired), "This setting is required."
-			}
 		case v.GetField() == namePath && order.Name != "":
 			to.Field = namePath
 		}
@@ -269,35 +322,27 @@ func (from source) at(field string) string {
 	return from.path + field
 }
 
-// described gives the settings with their label, in the order of the source.
-func (from source) described(catalogue Catalogue) []Setting {
-	nodes := from.graph.byID()
-	described := make([]Setting, len(from.settings))
-	for i, s := range from.settings {
-		param := catalogue.component(nodes[s.NodeID])[s.Param]
-		described[i] = Setting{NodeID: s.NodeID, Param: s.Param, Label: param.Label, Required: param.Required}
-	}
-	return described
+// describe gives a setting with its label. One that left the catalogue is not declared:
+// there is nothing to fill in any more.
+func (s setting) describe(catalogue Catalogue, nodes map[string]node) (described Setting, declared bool) {
+	param, declared := catalogue.component(nodes[s.NodeID])[s.Param]
+	return Setting{NodeID: s.NodeID, Param: s.Param, Label: param.Label, Required: param.Required}, declared
 }
 
-// requirements lists the services of a graph, in the order of its nodes, with what
+// requirements lists the services of the graph, in the order of its nodes, with what
 // the user has of each.
-func (s *Service) requirements(ctx context.Context, catalogue Catalogue, g graph) ([]Requirement, error) {
-	accounts, err := s.services.Accounts(ctx)
-	if err != nil {
-		return nil, err
-	}
+func (from source) requirements(known Known) []Requirement {
 	var needs []Requirement
 	seen := map[string]bool{}
-	for i, n := range g.Nodes {
+	for i, n := range from.graph.Nodes {
 		if n.ServiceID == "" || seen[n.ServiceID] {
 			continue
 		}
 		seen[n.ServiceID] = true
 		need := Requirement{ServiceID: n.ServiceID, node: i}
-		account, connected := accounts[n.ServiceID]
+		account, connected := known.Accounts[n.ServiceID]
 		switch {
-		case !catalogue[n.ServiceID].NeedsAccount:
+		case !known.Catalogue[n.ServiceID].NeedsAccount:
 			need.State = StateNotNeeded
 		case connected && account.NeedsReauth:
 			need.State, need.AccountLabel = StateNeedsReauth, account.Label
@@ -306,7 +351,7 @@ func (s *Service) requirements(ctx context.Context, catalogue Catalogue, g graph
 		}
 		needs = append(needs, need)
 	}
-	return needs, nil
+	return needs
 }
 
 // refuseMissing names every service that the user has to connect first.

@@ -6,7 +6,6 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io/fs"
-	"maps"
 	"slices"
 	"strings"
 	"uuid"
@@ -145,24 +144,21 @@ func (t *Templates) Get(ctx context.Context, slug string) (Detail, error) {
 	if err != nil {
 		return Detail{}, err
 	}
-	catalogue, err := t.service.services.Catalogue(ctx)
+	known, err := t.service.services.Known(ctx)
 	if err != nil {
 		return Detail{}, err
 	}
-	needs, err := t.service.requirements(ctx, catalogue, found.Graph)
-	if err != nil {
-		return Detail{}, err
-	}
-	detail := Detail{Card: card, Description: found.Description, Needs: needs}
+	detail := Detail{Card: card, Description: found.Description, Needs: found.source(English).requirements(known)}
 	for _, n := range found.Graph.Nodes {
 		detail.Steps = append(detail.Steps, Step{
 			NodeID: n.ID, Kind: n.Kind, ServiceID: n.ServiceID, ComponentID: n.ComponentID, Title: found.Steps[n.ID],
 		})
 	}
-	for i, described := range found.source(English).described(catalogue) {
-		declared := found.Settings[i]
-		described.Label = declared.Label
-		detail.Settings = append(detail.Settings, TemplateSetting{Setting: described, Suggestion: declared.Suggestion, Example: declared.Example})
+	nodes := found.Graph.byID()
+	for _, s := range found.Settings {
+		described, _ := setting{NodeID: s.NodeID, Param: s.Param}.describe(known.Catalogue, nodes)
+		described.Label = s.Label
+		detail.Settings = append(detail.Settings, TemplateSetting{Setting: described, Suggestion: s.Suggestion, Example: s.Example})
 	}
 	return detail, nil
 }
@@ -174,25 +170,18 @@ func (t *Templates) Install(ctx context.Context, userID uuid.UUID, slug, languag
 	if language != English && language != French {
 		return app.Workflow{}, apperr.New(apperr.RequestInvalid, "The language is en or fr.")
 	}
-	found, _, err := t.find(ctx, slug)
+	// Before the suggestions, which another version of the template may change.
+	request, err := order.request("install", slug, language)
 	if err != nil {
 		return app.Workflow{}, err
 	}
-	values := map[string]map[string]any{}
-	for node, given := range order.Values {
-		values[node] = maps.Clone(given)
-	}
-	for _, s := range found.Settings {
-		if _, given := values[s.NodeID][s.Param]; given || s.Suggestion == (Text{}) {
-			continue
+	return t.service.create(ctx, userID, request, order, func() (source, error) {
+		found, _, err := t.find(ctx, slug)
+		if err != nil {
+			return source{}, err
 		}
-		if values[s.NodeID] == nil {
-			values[s.NodeID] = map[string]any{}
-		}
-		values[s.NodeID][s.Param] = s.Suggestion.in(language)
-	}
-	order.Values = values
-	return t.service.create(ctx, userID, found.source(language), order)
+		return found.source(language), nil
+	})
 }
 
 func (t *Templates) find(ctx context.Context, slug string) (*official, Card, error) {

@@ -42,8 +42,11 @@ const (
 	branchPrefix   = "BRANCH_"
 )
 
-// kindTrigger is the kind of the trigger node.
-const kindTrigger = "trigger"
+// Kinds of the nodes that this package treats apart.
+const (
+	kindTrigger   = "trigger"
+	kindCondition = "condition"
+)
 
 func enumName(value interface{ String() string }, prefix string) string {
 	return strings.ToLower(strings.TrimPrefix(value.String(), prefix))

@@ -1,6 +1,8 @@
 package grpcapi_test
 
 import (
+	"errors"
+	"strings"
 	"testing"
 	"testing/fstest"
 	"uuid"
@@ -8,6 +10,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/testing/protocmp"
 	"google.golang.org/protobuf/types/known/structpb"
 
@@ -40,7 +43,12 @@ const noteTemplate = `{
 
 func (e *env) templates(t *testing.T) *grpcapi.TemplateServer {
 	t.Helper()
-	files := fstest.MapFS{"notes.json": {Data: []byte(noteTemplate)}}
+	return e.templatesOf(t, noteTemplate)
+}
+
+func (e *env) templatesOf(t *testing.T, content string) *grpcapi.TemplateServer {
+	t.Helper()
+	files := fstest.MapFS{"notes.json": {Data: []byte(content)}}
 	official, err := portable.NewTemplates(files, e.portable(), e.store)
 	if err != nil {
 		t.Fatal(err)
@@ -65,10 +73,6 @@ func TestInstallGivesAPausedWorkflowToTheUser(t *testing.T) {
 		t.Errorf("workflow = %v", got)
 	}
 
-	again, err := e.templates(t).InstallTemplate(as(user), request)
-	if err != nil || again.GetWorkflow().GetId() != got.GetId() || e.count(t, "workflows") != 1 {
-		t.Errorf("replay = %v, %v; %d workflows", again.GetWorkflow().GetId(), err, e.count(t, "workflows"))
-	}
 	second, err := e.templates(t).InstallTemplate(as(user), &workflowv1.InstallTemplateRequest{
 		Slug: "notes", Language: "en", Name: "Mine", Enabled: true,
 		Params: map[string]*structpb.Struct{"trigger": params(t, map[string]any{"folder": "a"}), "2": params(t, map[string]any{"text": "b"})},
@@ -78,6 +82,52 @@ func TestInstallGivesAPausedWorkflowToTheUser(t *testing.T) {
 	}
 	if w := second.GetWorkflow(); w.GetName() != "Mine" || !w.GetEnabled() || w.GetGraph().GetNodes()[2].GetParams().AsMap()["text"] != "b" {
 		t.Errorf("workflow = %v", w)
+	}
+}
+
+// The key is looked up before the template: a retry finds the first workflow whatever
+// became of the template, and another request with the same key is refused.
+func TestARetriedInstallGivesTheFirstWorkflow(t *testing.T) {
+	e, user := newEnv(t), uuid.NewV7()
+	request := func(change func(*workflowv1.InstallTemplateRequest)) *workflowv1.InstallTemplateRequest {
+		r := &workflowv1.InstallTemplateRequest{Slug: "notes", Language: "fr", Params: folder(t, "mine"), IdempotencyKey: "k"}
+		change(r)
+		return r
+	}
+	same := func(*workflowv1.InstallTemplateRequest) {}
+	first, err := e.templates(t).InstallTemplate(as(user), request(same))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if catalogues, lists := e.catalog.catalogues.Load(), e.catalog.lists.Load(); catalogues != 1 || lists != 1 {
+		t.Errorf("the catalogue was read %d times and the accounts %d times, want once each", catalogues, lists)
+	}
+
+	e.catalog.err = errors.New("down")
+	changed := e.templatesOf(t, strings.NewReplacer(`"version": 1`, `"version": 2`, "Vu {{", "Lu {{", "Des notes", "Mes notes").Replace(noteTemplate))
+	if again, err := changed.InstallTemplate(as(user), request(same)); err != nil || !proto.Equal(first, again) {
+		t.Errorf("after a change of the template: %v, %v", again, err)
+	}
+	if _, err := e.pool.Exec(t.Context(), "INSERT INTO template_listings (id, slug, published) VALUES (uuidv7(), 'notes', false)"); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := e.templates(t).InstallTemplate(as(user), request(same)); err != nil || !proto.Equal(first, again) {
+		t.Errorf("after the template left the Store: %v, %v", again, err)
+	}
+
+	for name, change := range map[string]func(*workflowv1.InstallTemplateRequest){
+		"slug":     func(r *workflowv1.InstallTemplateRequest) { r.Slug = "other" },
+		"language": func(r *workflowv1.InstallTemplateRequest) { r.Language = "en" },
+		"params":   func(r *workflowv1.InstallTemplateRequest) { r.Params = folder(t, "other") },
+		"name":     func(r *workflowv1.InstallTemplateRequest) { r.Name = "Mine" },
+		"enabled":  func(r *workflowv1.InstallTemplateRequest) { r.Enabled = true },
+	} {
+		_, err := e.templates(t).InstallTemplate(as(user), request(change))
+		t.Log(name)
+		wantStatus(t, err, codes.FailedPrecondition, "idempotency.key_reused")
+	}
+	if n := e.count(t, "workflows"); n != 1 {
+		t.Errorf("%d workflows", n)
 	}
 }
 
