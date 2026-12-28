@@ -72,3 +72,16 @@ category. A manifest now declares them, so that no client holds a table of the s
   the text says what the scope gives, not only what the product does with it.
 
 All three are required in a manifest and optional in `/about.json`: `schema_version` stays 1.
+
+## Update of 2026-12-27: the choices of a parameter
+
+A parameter such as a repository or a playlist is picked in a list that only the provider knows (#485).
+A manifest declares its lists under `option_sources`, and a parameter names one with the keyword
+`options` (`source`, and `dependsOn` when the list depends on another parameter). Like `label`, it is
+not standard JSON Schema and changes nothing to the validation: a typed value or a `{{ reference }}`
+stays valid, so a client that ignores it, or that gets an error, keeps its text field.
+
+Each source has a handler in the module of its provider, as the components have. `connector` reads it
+with the connection of the user, page by page, searches in the pages, and keeps them for
+`CONNECTOR_OPTIONS_CACHE_TTL` (60 s) in the memory of the process. The connection is read first at every
+request: a connection that is missing or lost is answered as such, never with choices kept earlier.

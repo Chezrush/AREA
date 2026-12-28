@@ -9,6 +9,7 @@ import (
 
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	"github.com/Chezrush/AREA/server/internal/connector/app"
+	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
@@ -16,6 +17,7 @@ import (
 type Runner interface {
 	Poll(ctx context.Context, trigger app.Component, cursor []byte) (app.Batch, error)
 	Execute(ctx context.Context, reaction app.Component, idempotencyKey string) (*structpb.Struct, error)
+	Options(ctx context.Context, ask app.OptionQuery) ([]catalog.Option, string, error)
 }
 
 // Poll implements ConnectorService. The user is named by the calling service

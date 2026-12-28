@@ -38,6 +38,7 @@ type fakeConnections struct {
 	get      *connectorv1.GetConnectionRequest
 	start    *connectorv1.StartConnectionRequest
 	complete *connectorv1.CompleteConnectionRequest
+	options  *connectorv1.ListOptionsRequest
 	// user is the user that the context of the last call carried.
 	user string
 	err  error
@@ -73,6 +74,14 @@ func (f *fakeConnections) GetConnection(ctx context.Context, in *connectorv1.Get
 		StatusReason: connectorv1.ConnectionStatusReason_CONNECTION_STATUS_REASON_REVOKED,
 		Permissions:  []*connectorv1.Permission{{Scope: "public_repo", Description: &connectorv1.LocalizedText{En: "Read", Fr: "Lire"}}},
 	}}, nil
+}
+
+func (f *fakeConnections) ListOptions(ctx context.Context, in *connectorv1.ListOptionsRequest, _ ...grpc.CallOption) (*connectorv1.ListOptionsResponse, error) {
+	f.options, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &connectorv1.ListOptionsResponse{Options: []*connectorv1.Option{{Value: "octo/repo", Label: "repo"}}, NextCursor: "next"}, nil
 }
 
 func (f *fakeConnections) StartConnection(ctx context.Context, in *connectorv1.StartConnectionRequest, _ ...grpc.CallOption) (*connectorv1.StartConnectionResponse, error) {

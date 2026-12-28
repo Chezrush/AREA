@@ -213,6 +213,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/services/{serviceId}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Choices for a parameter, read at the service
+         * @description For a parameter whose schema has `options`: the repositories of the user, their playlists... They
+         *     are read with the user's connection to the service and kept for a minute.
+         *
+         *     Codes: `auth.unauthenticated`, `connection.not_found` (the service is not connected),
+         *     `connection.needs_reauth`, `options.unknown_source` (unknown service, or one without this
+         *     source), `provider.rejected` (the service refuses, for example because the user did not grant the
+         *     permission), `provider.rate_limited`, `provider.unavailable`.
+         */
+        get: operations["listServiceOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/oauth/callback": {
         parameters: {
             query?: never;
@@ -859,6 +885,27 @@ export interface components {
              *     file leaves it out, and whoever imports the file fills it in. Absent when false.
              */
             personal?: boolean;
+            options?: components["schemas"]["ParamOptions"];
+        };
+        /**
+         * @description The value can be chosen in a list, read with `GET /v1/services/{serviceId}/options`. A value out
+         *     of the list stays valid, as a `{{ reference }}` does.
+         */
+        ParamOptions: {
+            /** @example github.repositories */
+            source: string;
+            /** @description Parameter of the same component whose value is the `parent` of the list. */
+            dependsOn?: string;
+        };
+        OptionPage: {
+            items: components["schemas"]["Option"][];
+            nextCursor?: string;
+        };
+        Option: {
+            /** @description What the parameter takes. */
+            value: string;
+            /** @description Name to show. It comes from the service and is not translated. */
+            label: string;
         };
         User: {
             /** Format: uuid */
@@ -1455,6 +1502,41 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The user has to connect the service again (`connection.needs_reauth`). */
+        NeedsReauth: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestID"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description No such list of choices (`options.unknown_source`), or the third-party service refuses to give it
+         *     (`provider.rejected`).
+         */
+        OptionsRefused: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestID"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The third-party service refuses more requests for now (`provider.rate_limited`). */
+        ProviderRateLimited: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestID"];
+                /** @description Seconds to wait before the next attempt. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description A service that the request needs cannot answer. */
         Unavailable: {
             headers: {
@@ -1899,6 +1981,53 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listServiceOptions: {
+        parameters: {
+            query: {
+                /** @description `options.source` of the parameter. */
+                source: string;
+                /**
+                 * @description Value of the parameter that `options.dependsOn` names. Required when there is one (code
+                 *     `request.invalid` otherwise), ignored when there is none.
+                 */
+                parent?: string;
+                /** @description Keeps the choices whose label or value holds this text, whatever the case. */
+                q?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                serviceId: components["schemas"]["CatalogId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The choices, in the order of the service. A page can hold fewer items than `limit`, even none,
+             *     and still have a `nextCursor`: a search reads a bounded part of the service at a time.
+             */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["NeedsReauth"];
+            422: components["responses"]["OptionsRefused"];
+            429: components["responses"]["ProviderRateLimited"];
+            503: components["responses"]["Unavailable"];
             default: components["responses"]["Error"];
         };
     };

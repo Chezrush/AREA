@@ -29,20 +29,31 @@ type RunSettings struct {
 	Lease time.Duration
 	// Retention is how long the outputs of a reaction are kept.
 	Retention time.Duration
+	// OptionsTimeout bounds one request for the choices of a parameter: a user is
+	// waiting for it.
+	OptionsTimeout time.Duration
+	// OptionsTTL is how long the choices are kept, and OptionsCapacity how many.
+	OptionsTTL      time.Duration
+	OptionsCapacity int
 }
 
-// Runner runs the actions and reactions of the providers.
+// Runner runs the actions and reactions of the providers, and lists the choices
+// of their parameters.
 type Runner struct {
 	connections *Connections
 	executions  Executions
 	providers   map[string]catalog.Provider
 	settings    RunSettings
+	options     *optionCache
 }
 
 // NewRunner returns the use cases that run the components of providers, with
 // the connections, the client and the clock of connections.
 func NewRunner(connections *Connections, executions Executions, providers map[string]catalog.Provider, settings RunSettings) *Runner {
-	return &Runner{connections: connections, executions: executions, providers: providers, settings: settings}
+	return &Runner{
+		connections: connections, executions: executions, providers: providers, settings: settings,
+		options: newOptionCache(settings.OptionsTTL, settings.OptionsCapacity),
+	}
 }
 
 // Component names one action or reaction, and who it runs for.

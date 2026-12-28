@@ -61,6 +61,8 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
    permissions:              # what each scope allows, in words; a scope without wording is refused
      - scope: read
        description: { en: Read the items, fr: Lire les éléments }
+   option_sources:           # optional: lists of choices for the parameters, read at the provider
+     - source: example.folders # <provider id>.<name>; `needs_parent: true` when it depends on another parameter
    actions:
      - id: new_item
        description: { en: An item appears, fr: Un élément apparaît }
@@ -70,7 +72,7 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
          type: object
          required: [folder]
          properties:
-           folder: { type: string, label: { en: Folder, fr: Dossier }, minLength: 1 }
+           folder: { type: string, label: { en: Folder, fr: Dossier }, minLength: 1, options: { source: example.folders } }
        outputs: { title: string, created_at: datetime }
    reactions:
      - id: add_note
@@ -117,6 +119,15 @@ An Action is a component of a Service: add an entry under `actions:` in the mani
 ## Add a REAction
 
 A REAction is a component of a Service: add an entry under `reactions:` in the manifest (step 1 of [Add a Service](#add-a-service)), with `side_effect`, `idempotency` and its `outputs`, and register its `catalog.Execute` handler in `all.go` (step 3). Errors follow the rules of step 3.
+
+## Add an option source
+
+An option source gives the choices of a parameter, such as the repositories of the user, through `GET /api/v1/services/{serviceId}/options`.
+
+1. Declare it under `option_sources:` in the manifest (step 1 of [Add a Service](#add-a-service)), named `<provider id>.<name>`. With `needs_parent: true`, the choices depend on another parameter (the labels of a repository).
+2. On each parameter that takes them, a string without `enum`, add `options: { source: example.folders }`, and `dependsOn: <parameter>` when the source needs a parent. The value is not checked against the list: a user can always type one.
+3. Write a `catalog.ListOptions` handler and register it in `all.go`: `Options: map[string]catalog.ListOptions{"example.folders": example.Folders}`. It returns one page of the provider and the name of the next one; `connector` does the search, the page size and the cache. `parent` and `cursor` come from the client: refuse with `request.invalid` what is not of the expected form, and escape them in a URL. Errors follow the rules of step 3 of [Add a Service](#add-a-service).
+4. Use only scopes that the manifest already asks for: a new scope makes every connected user connect again.
 
 ## Add a node type
 

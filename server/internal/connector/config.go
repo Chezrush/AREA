@@ -35,6 +35,12 @@ type Config struct {
 	ExecutionLease time.Duration `env:"EXECUTION_LEASE" envDefault:"1m"`
 	// ExecutionRetention is how long the outputs of a reaction are kept.
 	ExecutionRetention time.Duration `env:"EXECUTION_RETENTION" envDefault:"72h"`
+	// OptionsTimeout bounds one request for the choices of a parameter.
+	OptionsTimeout time.Duration `env:"OPTIONS_TIMEOUT" envDefault:"4s"`
+	// OptionsCacheTTL is how long the choices are kept in memory, and
+	// OptionsCacheSize how many of them.
+	OptionsCacheTTL  time.Duration `env:"OPTIONS_CACHE_TTL"  envDefault:"60s"`
+	OptionsCacheSize int           `env:"OPTIONS_CACHE_SIZE" envDefault:"50000"`
 }
 
 // maxBatchBytes stays below the message limit of gRPC, 4 MiB, with room for
@@ -75,6 +81,15 @@ func (c Config) Validate() error {
 	}
 	if c.ExecutionRetention <= c.ExecutionLease {
 		errs = append(errs, errors.New("CONNECTOR_EXECUTION_RETENTION must be longer than CONNECTOR_EXECUTION_LEASE"))
+	}
+	if c.OptionsTimeout <= 0 {
+		errs = append(errs, errors.New("CONNECTOR_OPTIONS_TIMEOUT must be positive"))
+	}
+	if c.OptionsCacheTTL <= 0 {
+		errs = append(errs, errors.New("CONNECTOR_OPTIONS_CACHE_TTL must be positive"))
+	}
+	if c.OptionsCacheSize <= 0 {
+		errs = append(errs, errors.New("CONNECTOR_OPTIONS_CACHE_SIZE must be positive"))
 	}
 	return errors.Join(errs...)
 }

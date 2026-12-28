@@ -361,6 +361,58 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/services/{serviceId}/options:
+    get:
+      operationId: listServiceOptions
+      tags: [Catalogue]
+      summary: Choices for a parameter, read at the service
+      description: |
+        For a parameter whose schema has `options`: the repositories of the user, their playlists... They
+        are read with the user's connection to the service and kept for a minute.
+
+        Codes: `auth.unauthenticated`, `connection.not_found` (the service is not connected),
+        `connection.needs_reauth`, `options.unknown_source` (unknown service, or one without this
+        source), `provider.rejected` (the service refuses, for example because the user did not grant the
+        permission), `provider.rate_limited`, `provider.unavailable`.
+      parameters:
+        - { name: serviceId, in: path, required: true, schema: { $ref: "#/components/schemas/CatalogId" } }
+        - name: source
+          in: query
+          required: true
+          description: "`options.source` of the parameter."
+          schema: { type: string, minLength: 1, maxLength: 129 }
+        - name: parent
+          in: query
+          required: false
+          description: |
+            Value of the parameter that `options.dependsOn` names. Required when there is one (code
+            `request.invalid` otherwise), ignored when there is none.
+          schema: { type: string, maxLength: 512 }
+        - name: q
+          in: query
+          required: false
+          description: Keeps the choices whose label or value holds this text, whatever the case.
+          schema: { type: string, maxLength: 100 }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: |
+            The choices, in the order of the service. A page can hold fewer items than `limit`, even none,
+            and still have a `nextCursor`: a search reads a bounded part of the service at a time.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OptionPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/NeedsReauth" }
+        "422": { $ref: "#/components/responses/OptionsRefused" }
+        "429": { $ref: "#/components/responses/ProviderRateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
   /v1/oauth/callback:
     get:
       operationId: oauthCallback
@@ -1217,6 +1269,32 @@ components:
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
+    NeedsReauth:
+      description: The user has to connect the service again (`connection.needs_reauth`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    OptionsRefused:
+      description: |
+        No such list of choices (`options.unknown_source`), or the third-party service refuses to give it
+        (`provider.rejected`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ProviderRateLimited:
+      description: The third-party service refuses more requests for now (`provider.rate_limited`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        Retry-After:
+          description: Seconds to wait before the next attempt.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
     Unavailable:
       description: A service that the request needs cannot answer.
       headers:
@@ -1410,6 +1488,35 @@ components:
           description: |
             The value is secret or belongs to the account of the user, such as a repository: an exported
             file leaves it out, and whoever imports the file fills it in. Absent when false.
+        options: { $ref: "#/components/schemas/ParamOptions" }
+    ParamOptions:
+      type: object
+      description: |
+        The value can be chosen in a list, read with `GET /v1/services/{serviceId}/options`. A value out
+        of the list stays valid, as a `{{ reference }}` does.
+      required: [source]
+      additionalProperties: false
+      properties:
+        source: { type: string, example: github.repositories }
+        dependsOn:
+          description: Parameter of the same component whose value is the `parent` of the list.
+          type: string
+    OptionPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Option" }
+        nextCursor: { type: string }
+    Option:
+      type: object
+      required: [value, label]
+      additionalProperties: false
+      properties:
+        value: { type: string, description: What the parameter takes. }
+        label: { type: string, description: Name to show. It comes from the service and is not translated. }
     User:
       type: object
       required: [id, email, emailConfirmed, createdAt]

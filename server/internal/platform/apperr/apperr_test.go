@@ -9,11 +9,13 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/durationpb"
 
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
@@ -192,5 +194,19 @@ func TestWriteProblem(t *testing.T) {
 				t.Fatalf("problem (-want +got):\n%s", diff)
 			}
 		})
+	}
+}
+
+// The delay of a rate limit of a provider reaches the Retry-After of the gateway.
+func TestTheDelayCrossesAServiceBoundary(t *testing.T) {
+	st, err := status.Convert(apperr.ToGRPC("area.connector", apperr.New(apperr.ProviderRateLimited, "wait"))).
+		WithDetails(&errdetails.RetryInfo{RetryDelay: durationpb.New(1500 * time.Millisecond)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	apperr.WriteProblem(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil), st.Err())
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "2" {
+		t.Errorf("status %d, Retry-After %q", rec.Code, rec.Header().Get("Retry-After"))
 	}
 }
