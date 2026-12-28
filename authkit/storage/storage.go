@@ -37,6 +37,7 @@ type NewAccount struct {
 	Email           string
 	PasswordHash    string
 	RegistrationKey string
+	Locale          string // language of the account
 	ConfirmationID  uuid.UUID
 	TokenHash       []byte
 	TokenExpiresAt  time.Time

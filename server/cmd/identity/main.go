@@ -7,20 +7,25 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Chezrush/AREA/authkit/events"
 	"github.com/Chezrush/AREA/authkit/session"
 	"github.com/Chezrush/AREA/authkit/storage/postgres"
-	"github.com/Chezrush/AREA/authkit/storage/postgres/migrations"
 
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/identity"
 	"github.com/Chezrush/AREA/server/internal/identity/app"
+	"github.com/Chezrush/AREA/server/internal/identity/eventjobs"
 	"github.com/Chezrush/AREA/server/internal/identity/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/identity/mail"
+	"github.com/Chezrush/AREA/server/internal/identity/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
+	"github.com/Chezrush/AREA/server/internal/platform/queue"
+	"github.com/Chezrush/AREA/server/internal/platform/queue/riverq"
 	"github.com/Chezrush/AREA/server/internal/platform/service"
 )
 
@@ -43,7 +48,7 @@ func main() {
 		EnvPrefix:  "IDENTITY_",
 		Version:    version,
 		Commit:     commit,
-		Migrations: migrations.FS,
+		Migrations: migrations.FS(),
 		Setup:      setup,
 		// gateway calls these before it knows the user: a session is named by
 		// its token.
@@ -89,7 +94,13 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if err != nil {
 		return service.Process{}, fmt.Errorf("identity: %w", err)
 	}
-	accounts := app.New(postgres.New(pool), sender, clock.System{}, app.Settings{
+	store := postgres.New(pool)
+	jobs, err := eventQueue(pool, cfg, events.NewHandler(store, sender, clock.System{}, cfg.SMTPTimeout), rt.Logger)
+	if err != nil {
+		pool.Close()
+		return service.Process{}, err
+	}
+	accounts := app.New(store, sender, clock.System{}, app.Settings{
 		Sessions: session.Settings{
 			User:       session.Lifetimes{Idle: cfg.SessionIdleTTL, Max: cfg.SessionMaxTTL},
 			BackOffice: session.Lifetimes{Idle: cfg.BackOfficeSessionIdleTTL, Max: cfg.BackOfficeSessionMaxTTL},
@@ -99,5 +110,29 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		HashConcurrency: cfg.HashConcurrency,
 	}, rt.Logger)
 	identityv1.RegisterIdentityServiceServer(rt.GRPC, grpcapi.New(accounts, rt.Logger))
-	return service.Process{Close: pool.Close}, nil
+	return service.Process{
+		Run:   func(ctx context.Context) error { return jobs.Run(ctx, rt.ShutdownTimeout) },
+		Close: pool.Close,
+	}, nil
+}
+
+const (
+	// jobMargin is the time an event job has for its database work, on top of its e-mail: it covers
+	// the read of the event and the bounded record of the sending.
+	jobMargin = 15 * time.Second
+	// rescueMargin lets a job cancelled at its timeout record its result before it counts as lost.
+	rescueMargin = time.Minute
+)
+
+// eventQueue returns the queue that handles the identity events.
+func eventQueue(pool *pgxpool.Pool, cfg identity.Config, handler eventjobs.Handler, logger *slog.Logger) (*riverq.Queue, error) {
+	workers := riverq.NewWorkers()
+	riverq.AddWorker(workers, eventjobs.NewWorker(handler, logger))
+	timeout := cfg.SMTPTimeout + jobMargin
+	return riverq.New(pool, queue.Config{
+		Concurrency:        cfg.EventConcurrency,
+		DefaultMaxAttempts: cfg.EventMaxAttempts,
+		JobTimeout:         timeout,
+		RescueAfter:        timeout + rescueMargin,
+	}, workers)
 }

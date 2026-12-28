@@ -916,7 +916,7 @@ export interface operations {
                  *     `409 idempotency.in_progress`.
                  */
                 "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-                /** @description Preferred languages. The confirmation email is in French or in English (default). */
+                /** @description Preferred languages. The account keeps French or English (default), the language of its emails. */
                 "Accept-Language"?: string;
             };
             path?: never;

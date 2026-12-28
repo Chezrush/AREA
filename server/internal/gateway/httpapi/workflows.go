@@ -189,7 +189,7 @@ func graphRefusal(err error) error {
 		if !ok {
 			continue
 		}
-		var fields []apperr.Field
+		fields := make([]apperr.Field, 0, len(refused.GetViolations()))
 		for _, v := range refused.GetViolations() {
 			fields = append(fields, apperr.Field{Pointer: v.GetField(), Code: apperr.Code(v.GetCode()), Message: v.GetMessage(), NodeID: v.GetNodeId()})
 		}

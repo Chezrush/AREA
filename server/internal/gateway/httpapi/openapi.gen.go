@@ -843,7 +843,7 @@ type RegisterParams struct {
 	// `409 idempotency.in_progress`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 
-	// AcceptLanguage Preferred languages. The confirmation email is in French or in English (default).
+	// AcceptLanguage Preferred languages. The account keeps French or English (default), the language of its emails.
 	AcceptLanguage *string `json:"Accept-Language,omitempty"`
 }
 

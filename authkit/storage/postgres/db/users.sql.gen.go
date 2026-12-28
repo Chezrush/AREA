@@ -28,9 +28,9 @@ func (q *Queries) CompleteRegistration(ctx context.Context, arg CompleteRegistra
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO users (id, email, password_hash, registration_key, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $5)
-RETURNING id, email, password_hash, email_confirmed_at, created_at, updated_at, registration_key, registration_completed_at, last_login_at
+INSERT INTO users (id, email, password_hash, registration_key, locale, created_at, updated_at)
+VALUES ($1, $2, $3, $4, COALESCE($5, 'en'), $6, $6)
+RETURNING id, email, password_hash, email_confirmed_at, created_at, updated_at, registration_key, registration_completed_at, last_login_at, locale
 `
 
 type CreateUserParams struct {
@@ -38,6 +38,7 @@ type CreateUserParams struct {
 	Email           string
 	PasswordHash    string
 	RegistrationKey pgtype.Text
+	Locale          interface{}
 	Now             pgtype.Timestamptz
 }
 
@@ -47,6 +48,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.Email,
 		arg.PasswordHash,
 		arg.RegistrationKey,
+		arg.Locale,
 		arg.Now,
 	)
 	var i User
@@ -60,6 +62,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.RegistrationKey,
 		&i.RegistrationCompletedAt,
 		&i.LastLoginAt,
+		&i.Locale,
 	)
 	return i, err
 }
@@ -76,7 +79,7 @@ func (q *Queries) DeleteUnconfirmedUser(ctx context.Context, id pgtype.UUID) err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash, email_confirmed_at, created_at, updated_at, registration_key, registration_completed_at, last_login_at FROM users
+SELECT id, email, password_hash, email_confirmed_at, created_at, updated_at, registration_key, registration_completed_at, last_login_at, locale FROM users
 WHERE lower(email) = lower($1)
 `
 
@@ -93,6 +96,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.RegistrationKey,
 		&i.RegistrationCompletedAt,
 		&i.LastLoginAt,
+		&i.Locale,
 	)
 	return i, err
 }

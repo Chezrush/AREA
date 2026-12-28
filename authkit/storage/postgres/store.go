@@ -63,6 +63,7 @@ func (s *Store) CreateAccount(ctx context.Context, account storage.NewAccount) (
 			Email:           account.Email,
 			PasswordHash:    account.PasswordHash,
 			RegistrationKey: pgtype.Text{String: account.RegistrationKey, Valid: account.RegistrationKey != ""},
+			Locale:          pgtype.Text{String: account.Locale, Valid: account.Locale != ""},
 			Now:             timestamp(account.CreatedAt),
 		})
 		if err != nil {

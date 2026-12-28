@@ -109,7 +109,15 @@ func newFixture(t *testing.T) *fixture {
 
 // on returns the use cases of the fixture on another store.
 func (f *fixture) on(s password.Store) *password.Accounts {
-	return password.New(s, f.secrets, f.mailer, f.clock, password.Settings{ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4},
+	return password.New(s, f.secrets, f.mailer, f.clock, password.Settings{
+		ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4,
+		Language: func(tag string) string {
+			if tag == "fr" || tag == "fr-FR" {
+				return "fr"
+			}
+			return "en"
+		},
+	},
 		slog.New(slog.NewJSONHandler(f.logs, nil)))
 }
 
@@ -561,4 +569,30 @@ func TestTooLongAnIdempotencyKeyIsRefused(t *testing.T) {
 	r.IdempotencyKey = strings.Repeat("k", 256)
 	_, err := f.accounts.Register(context.Background(), r)
 	wantError(t, err, password.ErrKeyTooLong)
+}
+
+func TestTheAccountKeepsItsLanguage(t *testing.T) {
+	f := newFixture(t)
+	unset := password.New(f.store, f.secrets, f.mailer, f.clock,
+		password.Settings{ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4}, slog.New(slog.DiscardHandler))
+	for _, tt := range []struct {
+		accounts            *password.Accounts
+		email, locale, want string
+	}{
+		{f.accounts, "fr@example.org", "fr-FR", "fr"},
+		{f.accounts, "de@example.org", "de", "en"},
+		{f.accounts, "none@example.org", "", "en"},
+		{unset, "unset@example.org", "fr", "en"},
+	} {
+		if _, err := tt.accounts.Register(t.Context(), password.Registration{Email: tt.email, Password: secret, Locale: tt.locale}); err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		if err := f.pool.QueryRow(t.Context(), "SELECT locale FROM users WHERE email = $1", tt.email).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != tt.want {
+			t.Errorf("%q: locale %q, want %q", tt.locale, got, tt.want)
+		}
+	}
 }

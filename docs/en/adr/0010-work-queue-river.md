@@ -7,6 +7,7 @@
 - **Supersedes**: partially [ADR 0011](0011-architecture-microservices-grpc.md): only its "work queue" choice (Asynq on Redis). The rest of ADR 0011 stands.
 - **Superseded by**: -
 - **Updated**: 2026-12-14, result of the verification (last section); the decision does not change
+- **Updated**: 2026-12-28, `identity` has its own queue (last section); the decision does not change
 - **Updated**: 2026-12-21, Redis is now used by the gateway; run metrics and the Google idempotency (last section); the decision does not change
 
 ## Context
@@ -129,3 +130,11 @@ gone, and the event, the run and its first job written in one transaction (`inge
   simulated in the job table), `TestWorkerRunsPollsOfBothQueuesAndSteps` (app).
 - **Limits**: providers still share the poll workers, so a slow one delays the polls of the others, and
   slow reactions still delay other steps. No limit applies per user.
+
+## Update of 2026-12-28: the queue of `identity`
+
+`identity` now enqueues and works jobs: the e-mail of an identity event (#675, ADR 0027). This
+replaces "other services never enqueue" and "jobs live in the `engine` schema" in the decision. It has
+its own River tables, in the `identity` schema under the `identity` role
+(`server/internal/identity/store/migrations/`), still goes through `internal/platform/queue`, and no
+service reads the queue of another.

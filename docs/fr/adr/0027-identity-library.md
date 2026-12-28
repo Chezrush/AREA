@@ -5,7 +5,7 @@
 - **Statut** : Proposé
 - **Date** : 2026-12-26
 - **Décideurs** : Chezrush ; le groupe doit encore confirmer
-- **Jalon** : Final Product (implémenté : le module, #669 ; comptes, confirmation et mots de passe, #670)
+- **Jalon** : Final Product (implémenté : le module, #669 ; comptes, confirmation et mots de passe, #670 ; sessions, #671 ; rôles de plateforme, #672 ; fournisseurs de connexion sans leurs parcours, #674 ; événements, #675)
 - **Remplace** : à l'acceptation, des parties du [0018](0018-back-office-separate-site.md) (décisions 3 et 4) et du [0021](0021-assisted-account-access.md) (seconde validation des modifications)
 - **Remplacé par** : -
 
@@ -147,7 +147,7 @@ e-mail. Un membre du personnel ne peut pas retirer son dernier facteur.
 
 Jetons opaques stockés hachés, comme aujourd'hui (ADR 0024) ; aucun cache de session dans un cookie, une
 session révoquée s'arrête donc à la requête suivante. Utilisateurs : 30 jours glissants, 90 jours au
-maximum (aujourd'hui : 7 jours fixes). Back office et outils de développement : 8 heures au maximum,
+maximum (avant #671 : 7 jours fixes). Back office et outils de développement : 8 heures au maximum,
 30 minutes d'inactivité.
 
 ## Conséquences

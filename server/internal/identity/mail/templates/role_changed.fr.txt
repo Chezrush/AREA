@@ -1,0 +1,9 @@
+Les rôles de votre compte AREA ont changé
+Bonjour,
+
+Les rôles de plateforme de votre compte AREA ont changé.
+{{if .Added}}
+Rôles ajoutés : {{.Added}}{{end}}{{if .Removed}}
+Rôles retirés : {{.Removed}}{{end}}
+
+Si vous ne vous attendiez pas à ce changement, contactez l'équipe AREA.

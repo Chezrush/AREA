@@ -9,6 +9,7 @@
 - **Remplace** : partiellement l'[ADR 0011](0011-architecture-microservices-grpc.md) : seulement son choix de « file de travail » (Asynq sur Redis). Le reste de l'ADR 0011 reste en vigueur.
 - **Remplacé par** : -
 - **Mis à jour** : 2026-12-14, résultat de la vérification (dernière section) ; la décision ne change pas
+- **Mis à jour** : 2026-12-28, `identity` a sa propre file (dernière section) ; la décision ne change pas
 - **Mis à jour** : 2026-12-21, Redis est désormais utilisé par la gateway ; métriques de run et idempotence de Google (dernière section) ; la décision ne change pas
 
 ## Contexte
@@ -147,3 +148,11 @@ Asynq abandonné, et l'événement, le run et son premier job écrits dans une s
 - **Limites** : les fournisseurs partagent toujours les workers des polls, donc un fournisseur lent retarde
   les polls des autres, et des réactions lentes retardent toujours les autres étapes. Aucune limite ne
   s'applique par utilisateur.
+
+## Mise à jour du 2026-12-28 : la file d'`identity`
+
+`identity` met désormais des jobs en file et les traite : l'e-mail d'un événement d'identité (#675, ADR 0027). Cela
+remplace « les autres services ne mettent jamais de job en file » et « les jobs vivent dans le schéma
+`engine` » dans la décision. Il a ses propres tables River, dans le schéma `identity` et sous le rôle
+`identity` (`server/internal/identity/store/migrations/`), passe toujours par `internal/platform/queue`,
+et aucun service ne lit la file d'un autre.

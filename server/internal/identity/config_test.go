@@ -27,6 +27,8 @@ func TestInvalidValuesAreRefused(t *testing.T) {
 
 		"IDENTITY_BACKOFFICE_SESSION_IDLE_TTL": "0s",
 		"IDENTITY_BACKOFFICE_SESSION_MAX_TTL":  "1m",
+		"IDENTITY_EVENT_MAX_ATTEMPTS":          "0",
+		"IDENTITY_EVENT_CONCURRENCY":           "0",
 		"IDENTITY_CONFIRMATION_TTL":            "23h",
 		"IDENTITY_CONFIRMATION_URL":            "javascript:alert(1)",
 	} {
