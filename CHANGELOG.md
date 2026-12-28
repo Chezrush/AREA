@@ -16,6 +16,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - `POST /v1/workflows/{workflowId}/duplicate` copies a workflow into a new one, paused (#477).
 - The versions of a workflow can be listed, read and restored (#478): `GET /v1/workflows/{workflowId}/versions`, `GET .../versions/{version}` and `POST .../versions/{version}/restore`, which saves the old graph as a new version.
 - `engine` filters runs by status, group, period and a set of workflows, counts them (`CountRuns`) and stores when a run will be retried; `workflow` describes many versions in one call (`DescribeVersions`) and finds workflows by name (`FindByName`) (#480).
+- `GET /v1/runs` lists the runs of every workflow of the user, filtered by status, group (`attention`, `review`), workflow, period and workflow name, and `GET /v1/runs/counts` counts them (#480). A run also gives its `workflowName`, `durationMs`, `nextRetryAt`, `lastNodeId`, `nothingToDo` and `nodes`; every existing field is unchanged.
 
 ### Changed
 

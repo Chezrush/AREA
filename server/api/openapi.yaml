@@ -709,6 +709,91 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/runs:
+    get:
+      operationId: listAllRuns
+      tags: [Runs]
+      summary: Execution history of all the workflows of the user, newest first
+      description: |
+        Filters combine: a run is listed when it passes all of them. Codes: `auth.unauthenticated`,
+        `request.validation_failed` (`from` after `to`).
+
+        What a history shows, and where it is:
+
+        | Shown | Status of the run |
+        |---|---|
+        | Nothing to do | `succeeded` with `nothingToDo` |
+        | Retry planned | `retrying`, for `nextRetryAt` |
+        | Waiting for a review | `suspended` |
+        | Refused in review | `rejected` |
+        | Review timed out | `expired` |
+
+        The runs of a deleted workflow stay listed, without `workflowName`, `workflowVersion`,
+        `nodes` and `nothingToDo`; `GET /v1/runs/{runId}` answers `404` for them.
+      parameters:
+        - $ref: "#/components/parameters/RunWorkflow"
+        - name: status
+          in: query
+          required: false
+          description: Only the runs in one of these states. Repeat the parameter to give several.
+          schema:
+            type: array
+            maxItems: 8
+            items: { $ref: "#/components/schemas/RunStatus" }
+        - name: group
+          in: query
+          required: false
+          description: |
+            - `attention`: the user has something to do. The run is `suspended`, or it is `failed` with
+              the code `connection.needs_reauth` or `connection.not_found`. Such a failed run stays in
+              the group once the service is connected again.
+            - `review`: the run is `suspended`, `rejected` or `expired`.
+          schema: { type: string, enum: [attention, review] }
+        - $ref: "#/components/parameters/RunsFrom"
+        - $ref: "#/components/parameters/RunsTo"
+        - $ref: "#/components/parameters/RunSearch"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of runs.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunSummaryPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/runs/counts:
+    get:
+      operationId: countRuns
+      tags: [Runs]
+      summary: Number of runs per status and per group
+      description: |
+        For the filters of `GET /v1/runs`: with the same `workflowId`, `from`, `to` and `q`, each count
+        is the number of runs that the list gives for that `status` or `group` over all its pages.
+        Codes: `auth.unauthenticated`, `request.validation_failed` (`from` after `to`).
+      parameters:
+        - $ref: "#/components/parameters/RunWorkflow"
+        - $ref: "#/components/parameters/RunsFrom"
+        - $ref: "#/components/parameters/RunsTo"
+        - $ref: "#/components/parameters/RunSearch"
+      responses:
+        "200":
+          description: The counts.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunCounts" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/stats:
     get:
       operationId: getRunStats
@@ -796,6 +881,34 @@ components:
       required: false
       description: "`nextCursor` of the previous page."
       schema: { type: string, maxLength: 512 }
+    RunWorkflow:
+      name: workflowId
+      in: query
+      required: false
+      description: Only the runs of this workflow. Another user's workflow has none.
+      schema: { type: string, format: uuid }
+    RunsFrom:
+      name: from
+      in: query
+      required: false
+      description: |
+        Only the runs created at this time or later, in RFC 3339. Midnight of the user gives the runs
+        of their day. An offset is written `%2B02:00`: a bare `+` is a space in a URL.
+      schema: { type: string, format: date-time }
+    RunsTo:
+      name: to
+      in: query
+      required: false
+      description: Only the runs created before this time.
+      schema: { type: string, format: date-time }
+    RunSearch:
+      name: q
+      in: query
+      required: false
+      description: |
+        Only the runs of the workflows whose current name contains this text, whatever the case and the
+        accents.
+      schema: { type: string, minLength: 1, maxLength: 100 }
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -1305,14 +1418,20 @@ components:
         id: { type: string, format: uuid }
         workflowId: { type: string, format: uuid }
         workflowVersion: { type: integer, minimum: 1 }
-        status:
+        workflowName:
           type: string
-          enum: [queued, running, retrying, suspended, succeeded, failed, rejected, expired]
+          description: Current name of the workflow.
+        status: { $ref: "#/components/schemas/RunStatus" }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
         startedAt: { $ref: "#/components/schemas/Timestamp" }
         finishedAt: { $ref: "#/components/schemas/Timestamp" }
+        durationMs: { $ref: "#/components/schemas/RunDuration" }
+        nextRetryAt: { $ref: "#/components/schemas/NextRetryAt" }
         failedNodeId: { $ref: "#/components/schemas/NodeId" }
+        lastNodeId: { $ref: "#/components/schemas/NodeId" }
         errorCode: { $ref: "#/components/schemas/ErrorCode" }
+        nothingToDo: { $ref: "#/components/schemas/NothingToDo" }
+        nodes: { $ref: "#/components/schemas/RunNodes" }
         steps:
           type: array
           description: Nodes reached, in order. Only in `GET /v1/runs/{runId}`.
@@ -1406,3 +1525,95 @@ components:
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Run" } }
         nextCursor: { type: string }
+    RunStatus:
+      type: string
+      enum: [queued, running, retrying, suspended, succeeded, failed, rejected, expired]
+    RunDuration:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Milliseconds from the creation to the final status. Absent until the run finishes.
+    NextRetryAt:
+      type: string
+      format: date-time
+      description: |
+        When the next attempt is due, only while the status is `retrying`. It is in the past while that
+        attempt runs.
+    NothingToDo:
+      type: boolean
+      description: |
+        True when the run succeeded without a reaction after its condition: the branch it took is empty.
+    RunNodes:
+      type: array
+      description: |
+        Nodes of the version that ran, in order, the branch where the condition holds first. Those after
+        `lastNodeId` have not run yet, or never will.
+      items: { $ref: "#/components/schemas/RunNode" }
+    RunNode:
+      type: object
+      required: [nodeId, kind]
+      additionalProperties: false
+      properties:
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        kind: { type: string, enum: [trigger, reaction, condition] }
+        serviceId: { $ref: "#/components/schemas/CatalogId" }
+        componentId: { $ref: "#/components/schemas/CatalogId" }
+        branch:
+          type: string
+          enum: ["true", "false"]
+          description: Branch of the condition that leads to this node. Absent before the condition.
+    RunSummary:
+      type: object
+      required: [id, workflowId, status, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        workflowId: { type: string, format: uuid }
+        workflowName:
+          type: string
+          description: Current name of the workflow. Absent when it has been deleted.
+        workflowVersion:
+          type: integer
+          minimum: 1
+          description: Version that ran. Absent when the workflow has been deleted.
+        status: { $ref: "#/components/schemas/RunStatus" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        startedAt: { $ref: "#/components/schemas/Timestamp" }
+        finishedAt: { $ref: "#/components/schemas/Timestamp" }
+        durationMs: { $ref: "#/components/schemas/RunDuration" }
+        nextRetryAt: { $ref: "#/components/schemas/NextRetryAt" }
+        failedNodeId: { $ref: "#/components/schemas/NodeId" }
+        lastNodeId: { $ref: "#/components/schemas/NodeId" }
+        errorCode: { $ref: "#/components/schemas/ErrorCode" }
+        nothingToDo: { $ref: "#/components/schemas/NothingToDo" }
+        nodes: { $ref: "#/components/schemas/RunNodes" }
+    RunSummaryPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/RunSummary" } }
+        nextCursor: { type: string }
+    RunCounts:
+      type: object
+      required:
+        [total, queued, running, retrying, suspended, succeeded, failed, rejected, expired, attention, review]
+      additionalProperties: false
+      properties:
+        total: { type: integer, minimum: 0 }
+        queued: { type: integer, minimum: 0 }
+        running: { type: integer, minimum: 0 }
+        retrying: { type: integer, minimum: 0 }
+        suspended: { type: integer, minimum: 0 }
+        succeeded: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0 }
+        rejected: { type: integer, minimum: 0 }
+        expired: { type: integer, minimum: 0 }
+        attention:
+          type: integer
+          minimum: 0
+          description: Runs of the group `attention`.
+        review:
+          type: integer
+          minimum: 0
+          description: Runs of the group `review`.

@@ -29,7 +29,6 @@ import (
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
-	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/health"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
 	"github.com/Chezrush/AREA/server/internal/gateway/ratelimit"
@@ -117,6 +116,8 @@ var operationCodes = map[string]map[int][]string{
 	"exportWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"listRuns":       {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"getRun":         {401: {"auth.unauthenticated"}, 404: {"run.not_found"}},
+	"listAllRuns":    {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
+	"countRuns":      {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
 	"getRunStats": {
 		401: {"auth.unauthenticated"},
 		404: {"workflow.not_found"},
@@ -243,8 +244,8 @@ func workingFakes(t *testing.T) *fakes {
 			live: map[string]bool{"live": true},
 		},
 		connector: fakeConnector{fakeConnections: &fakeConnections{}, catalog: someCatalog(t)},
-		workflows: &fakeWorkflows{versions: map[string]*workflowv1.WorkflowVersion{"current": {Version: 2, Graph: storedGraph()}}},
-		runs:      &fakeRuns{runs: []*enginev1.Run{runWithEveryField(t)}, next: "after", stats: statsWithEveryField()},
+		workflows: &fakeWorkflows{versions: map[string]int32{"current": 2}},
+		runs:      &fakeRuns{runs: []*enginev1.Run{runWithEveryField(t)}, next: "after", stats: statsWithEveryField(), counts: &enginev1.CountRunsResponse{Total: 1, Failed: 1}},
 		limits:    noLimits(),
 	}
 }
@@ -258,6 +259,7 @@ func runWithEveryField(t *testing.T) *enginev1.Run {
 	run := aRun("current")
 	at := timestamppb.New(run.GetCreatedAt().AsTime())
 	run.Status, run.FailedNodeId, run.ErrorCode = enginev1.RunStatus_RUN_STATUS_FAILED, "2", "provider.rejected"
+	run.LastNodeId, run.NextRetryAt = "2", at
 	run.Steps = []*enginev1.Step{
 		{NodeId: "trigger", Status: enginev1.StepStatus_STEP_STATUS_SUCCEEDED, Attempt: 1, StartedAt: at, FinishedAt: at},
 		{NodeId: "c", Status: enginev1.StepStatus_STEP_STATUS_SUCCEEDED, Attempt: 1, Outputs: result},
@@ -361,6 +363,7 @@ func contractCases(t *testing.T) []contractCase {
 	noWorkflow := apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowNotFound, "No such workflow."))
 	noVersion := apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowVersionNotFound, "The workflow has no such version."))
 	keyReused := apperr.ToGRPC("area.workflow", apperr.New(apperr.IdempotencyKeyReused, "reused"))
+	invalidPeriod := apperr.ToGRPC("area.engine", apperr.Invalid(apperr.Field{Pointer: "/from", Code: apperr.ValidationInvalid}))
 	unauthenticated := func(operation string) contractCase {
 		return contractCase{operation: operation, status: 401, code: apperr.AuthUnauthenticated, anonymous: true}
 	}
@@ -520,13 +523,32 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "listRuns", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(
 			apperr.ToGRPC("area.engine", apperr.New(apperr.EngineUnavailable, "retry later")))},
 
+		{operation: "listAllRuns", status: 200},
+		{operation: "listAllRuns", status: 200, query: "status=failed&status=expired&group=attention&from=2026-12-01T00:00:00%2B01:00&to=2026-12-23T00:00:00Z&limit=50&workflowId=" + workflowID},
+		{operation: "listAllRuns", status: 200, arrange: func(f *fakes) { f.workflows.versions = nil }},
+		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "status=lost"},
+		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "group=lost"},
+		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "from=yesterday"},
+		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "q="},
+		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "q=%ff"},
+		unauthenticated("listAllRuns"),
+		{operation: "listAllRuns", status: 422, code: apperr.RequestValidationFailed, arrange: engineAnswers(invalidPeriod)},
+		{operation: "listAllRuns", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+		{operation: "listAllRuns", status: 503, code: apperr.ServerUnavailable, query: "q=a", arrange: workflowAnswers(down)},
+
+		{operation: "countRuns", status: 200},
+		{operation: "countRuns", status: 200, query: "q=a&from=2026-12-01T00:00:00Z&to=2026-12-23T00:00:00Z&workflowId=" + workflowID},
+		{operation: "countRuns", status: 400, code: apperr.RequestInvalid, query: "workflowId=x"},
+		unauthenticated("countRuns"),
+		{operation: "countRuns", status: 422, code: apperr.RequestValidationFailed, arrange: engineAnswers(invalidPeriod)},
+		{operation: "countRuns", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
 		{operation: "getRunStats", status: 200},
 		{operation: "getRunStats", status: 200, query: "from=2026-12-01&to=2026-12-23&workflowId=" + workflowID},
 		{operation: "getRunStats", status: 400, code: apperr.RequestInvalid, query: "from=yesterday"},
 		unauthenticated("getRunStats"),
 		{operation: "getRunStats", status: 404, code: apperr.WorkflowNotFound, query: "workflowId=" + workflowID, arrange: workflowAnswers(noWorkflow)},
-		{operation: "getRunStats", status: 422, code: apperr.RequestValidationFailed, arrange: engineAnswers(
-			apperr.ToGRPC("area.engine", apperr.Invalid(apperr.Field{Pointer: "/from", Code: apperr.ValidationInvalid})))},
+		{operation: "getRunStats", status: 422, code: apperr.RequestValidationFailed, arrange: engineAnswers(invalidPeriod)},
 		{operation: "getRunStats", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
 
 		{operation: "getRun", status: 200},

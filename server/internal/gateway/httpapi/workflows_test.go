@@ -36,22 +36,42 @@ type fakeWorkflows struct {
 	graph *workflowv1.Graph
 	// description is that of the workflow answered.
 	description string
-	// versions answers GetVersion, which records who asked for which.
-	versions     map[string]*workflowv1.WorkflowVersion
-	versionsRead []string
-	versionUser  string
-	versionErr   error
 	// dependentsAsked counts the calls to ListDependents, which never answers if hangs.
 	dependentsAsked int
 	hangs           bool
+	// versions gives the number of each version that DescribeVersions knows, on
+	// the nodes of storedGraph. described records what each call asked for.
+	versions    map[string]int32
+	described   [][]string
+	describer   string
+	describeErr error
+	// found answers FindByName, which records the text.
+	found    []string
+	searched string
 }
 
-func (f *fakeWorkflows) GetVersion(_ context.Context, in *workflowv1.GetVersionRequest, _ ...grpc.CallOption) (*workflowv1.GetVersionResponse, error) {
-	f.versionsRead, f.versionUser = append(f.versionsRead, in.GetVersionId()), in.GetUserId()
-	if f.versionErr != nil {
-		return nil, f.versionErr
+func (f *fakeWorkflows) DescribeVersions(ctx context.Context, in *workflowv1.DescribeVersionsRequest, _ ...grpc.CallOption) (*workflowv1.DescribeVersionsResponse, error) {
+	f.described, f.describer = append(f.described, in.GetVersionIds()), userOf(ctx)
+	if f.describeErr != nil {
+		return nil, f.describeErr
 	}
-	return &workflowv1.GetVersionResponse{Version: f.versions[in.GetVersionId()]}, nil
+	response := &workflowv1.DescribeVersionsResponse{}
+	for _, id := range in.GetVersionIds() {
+		if number, ok := f.versions[id]; ok {
+			response.Versions = append(response.Versions, &workflowv1.VersionDescription{
+				VersionId: id, WorkflowId: workflowID, WorkflowName: "a", Version: number, Nodes: storedNodes(),
+			})
+		}
+	}
+	return response, nil
+}
+
+func (f *fakeWorkflows) FindByName(ctx context.Context, in *workflowv1.FindByNameRequest, _ ...grpc.CallOption) (*workflowv1.FindByNameResponse, error) {
+	f.searched = in.GetText()
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.FindByNameResponse{WorkflowIds: f.found}, nil
 }
 
 func (f *fakeWorkflows) record(ctx context.Context, in proto.Message) error {
@@ -155,6 +175,16 @@ func storedGraph() *workflowv1.Graph {
 			{From: "c", To: "d", Branch: workflowv1.Branch_BRANCH_TRUE},
 			{From: "c", To: "2", Branch: workflowv1.Branch_BRANCH_FALSE},
 		},
+	}
+}
+
+// storedNodes describes the nodes of storedGraph.
+func storedNodes() []*workflowv1.NodeDescription {
+	return []*workflowv1.NodeDescription{
+		{Id: "trigger", Kind: workflowv1.NodeKind_NODE_KIND_TRIGGER, ProviderId: "github", ComponentId: "new_issue"},
+		{Id: "c", Kind: workflowv1.NodeKind_NODE_KIND_CONDITION},
+		{Id: "d", Kind: workflowv1.NodeKind_NODE_KIND_CONDITION, Branch: workflowv1.Branch_BRANCH_TRUE},
+		{Id: "2", Kind: workflowv1.NodeKind_NODE_KIND_REACTION, ProviderId: "discord", ComponentId: "send", Branch: workflowv1.Branch_BRANCH_FALSE},
 	}
 }
 
