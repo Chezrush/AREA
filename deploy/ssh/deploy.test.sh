@@ -49,6 +49,7 @@ if [[ " $* " == *" exec "* ]] && (($(grep -c " exec " "$FAKE_LOG") <= ${FAKE_HEA
 fi
 exit 0
 FAKE
+printf '#!/usr/bin/env bash\n[[ -z ${FAKE_LOCKED:-} ]]\n' >"$bin/flock"
 # The pauses between two health checks take no time here.
 printf '#!/usr/bin/env bash\n' >"$bin/sleep"
 chmod +x "$bin"/*
@@ -101,6 +102,10 @@ grep -q -- "--project-name area-staging .* up " "$FAKE_LOG" || fail "deployment:
 for path in / /api/about.json /api/health; do
   grep -q "http://edge$path\$" "$FAKE_LOG" || fail "deployment: $path not requested"
 done
+
+reset
+FAKE_LOCKED=1 check "during a restore" 1 staging "$sha"
+[[ $(live) == old && ! -s $FAKE_LOG ]] || fail "during a restore: the deployment started"
 
 reset first
 check "first deployment" 0 staging "$sha"

@@ -110,7 +110,7 @@ describe('WorkflowsPage', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Show more' }));
 
-    expect(await screen.findByRole('heading', { name: 'Old one' })).toHaveFocus();
+    expect(await screen.findByRole('link', { name: 'Old one' })).toHaveFocus();
     expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
     expect(requests.at(-1)?.url).toContain('cursor=next');
   });

@@ -48,10 +48,10 @@ type Violation struct {
 	Reason Reason
 }
 
-// Invalid lists the values that are refused, the email first.
-type Invalid []Violation
+// ValidationError lists the values that are refused, the email first.
+type ValidationError []Violation
 
-func (v Invalid) Error() string {
+func (v ValidationError) Error() string {
 	parts := make([]string, len(v))
 	for i, violation := range v {
 		parts[i] = string(violation.Field) + " " + string(violation.Reason)
@@ -59,7 +59,7 @@ func (v Invalid) Error() string {
 	return "password: invalid values: " + strings.Join(parts, ", ")
 }
 
-func emailTaken() error { return Invalid{{FieldEmail, Taken}} }
+func emailTaken() error { return ValidationError{{FieldEmail, Taken}} }
 
 // notFound tells whether a store has nothing for the request.
 func notFound(err error) bool { return errors.Is(err, storage.ErrNotFound) }

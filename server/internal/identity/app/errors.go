@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/Chezrush/AREA/authkit/password"
+
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
@@ -36,8 +37,7 @@ var fieldErrors = map[password.Violation]apperr.Field{
 // apiError gives err its code of the API. An error that is not a refusal is
 // returned as it is: an internal error.
 func apiError(err error) error {
-	var invalid password.Invalid
-	if errors.As(err, &invalid) {
+	if invalid, ok := errors.AsType[password.ValidationError](err); ok {
 		fields := make([]apperr.Field, len(invalid))
 		for i, violation := range invalid {
 			fields[i] = fieldErrors[violation]

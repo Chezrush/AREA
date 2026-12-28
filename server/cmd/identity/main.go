@@ -10,6 +10,7 @@ import (
 
 	"github.com/Chezrush/AREA/authkit/storage/postgres"
 	"github.com/Chezrush/AREA/authkit/storage/postgres/migrations"
+
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/identity"
 	"github.com/Chezrush/AREA/server/internal/identity/app"
@@ -64,6 +65,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		From:            cfg.SMTPFrom,
 		ConfirmationURL: cfg.ConfirmationURL,
 		ConfirmationTTL: cfg.ConfirmationTTL,
+		Clock:           clock.System{},
 	})
 	if err != nil {
 		return service.Process{}, err

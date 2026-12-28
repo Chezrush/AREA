@@ -1,47 +1,37 @@
-/// <reference types="node" />
-
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { describe, expect, it } from '@jest/globals';
 
 import { tokens } from './tokens';
 
-const webTokens = readFileSync(join(__dirname, '../../../web/src/styles/tokens.css'), 'utf8');
-
-/** Reads `--name: value;` from the web tokens. */
-function webToken(name: string): string {
-  const match = new RegExp(`--${name}:\\s*([^;]+);`).exec(webTokens);
-  if (!match?.[1]) {
-    throw new Error(`--${name} is missing from web/src/styles/tokens.css`);
-  }
-  return match[1].trim();
+// Relative luminance and contrast ratio, as defined by WCAG 2.2.
+function luminance(hex: string): number {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((start) => {
+    const channel = Number.parseInt(hex.slice(start, start + 2), 16) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-/** `colorTextMuted` → `color-text-muted`, `space4` → `space-4`. */
-function webName(name: string): string {
-  return name
-    .replace(/([A-Z])/g, '-$1')
-    .replace(/(\d+)/, '-$1')
-    .toLowerCase();
+function contrast(foreground: string, background: string): number {
+  const [light = 0, dark = 0] = [luminance(foreground), luminance(background)].sort(
+    (a, b) => b - a,
+  );
+  return (light + 0.05) / (dark + 0.05);
 }
 
-/** rem on the web are 16 px at the default font size, the same as dp on Android. */
-function toDp(value: string): number {
-  return value.endsWith('rem') ? Number.parseFloat(value) * 16 : Number.parseFloat(value);
-}
+const TEXT = 4.5; // WCAG 1.4.3, normal text.
+const NON_TEXT = 3; // WCAG 1.4.11, focus rings, borders and controls.
 
 describe('tokens', () => {
-  it.each(Object.entries(tokens).filter(([name]) => name.startsWith('color')))(
-    '%s has the value of the web client',
-    (name, value) => {
-      expect(String(value).toLowerCase()).toBe(webToken(webName(name)).toLowerCase());
-    },
-  );
-
-  it.each(
-    Object.entries(tokens).filter(([name]) => /^(fontSize|space|radius|lineHeight)/.test(name)),
-  )('%s has the value of the web client', (name, value) => {
-    expect(value).toBe(toDp(webToken(webName(name))));
+  it.each([
+    ['colorText', 'colorBackground', TEXT],
+    ['colorText', 'colorSurface', TEXT],
+    ['colorTextMuted', 'colorBackground', TEXT],
+    ['colorPrimary', 'colorBackground', TEXT],
+    ['colorOnPrimary', 'colorPrimary', TEXT],
+    ['colorAccent', 'colorBackground', NON_TEXT],
+    ['colorAccent', 'colorSurface', NON_TEXT],
+    ['colorTextMuted', 'colorSurface', NON_TEXT],
+  ] as const)('%s on %s reaches %s:1', (foreground, background, minimum) => {
+    expect(contrast(tokens[foreground], tokens[background])).toBeGreaterThanOrEqual(minimum);
   });
 });

@@ -219,7 +219,7 @@ func (a *Accounts) ConfirmEmail(ctx context.Context, token, password string) err
 		return err
 	}
 	if !right {
-		return Invalid{{FieldPassword, Wrong}}
+		return ValidationError{{FieldPassword, Wrong}}
 	}
 	// The account may have been replaced since: its token is then gone.
 	err = a.store.ConfirmEmail(ctx, tokenHash, a.clock.Now())

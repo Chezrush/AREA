@@ -51,8 +51,6 @@ export default defineConfig(({ mode }) => {
       // The files of e2e/ belong to Playwright.
       include: ['src/**/*.test.{ts,tsx}'],
       setupFiles: ['./src/test/setup.ts'],
-      // Vitest empties CSS files by default; the contrast test reads the real tokens.
-      css: { include: [/styles\/tokens\.css/] },
     },
   };
 });

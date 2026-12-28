@@ -115,8 +115,7 @@ func SendMessage(ctx context.Context, call catalog.Call, _ string) (map[string]a
 	resp, err := call.Client.Do(req)
 	if err != nil {
 		// The error of Do quotes the URL, which is the secret: keep only its cause.
-		var quoted *url.Error
-		if errors.As(err, &quoted) {
+		if quoted, ok := errors.AsType[*url.Error](err); ok {
 			err = quoted.Err
 		}
 		return nil, apperr.Wrap(apperr.ProviderUnavailable, err, "Discord cannot be reached for now.")
@@ -167,7 +166,7 @@ func refusal(resp *http.Response) error {
 	case resp.StatusCode == http.StatusUnauthorized, resp.StatusCode == http.StatusNotFound:
 		return catalog.ErrTokenRejected
 	case resp.StatusCode == http.StatusTooManyRequests:
-		return catalog.RateLimited{RetryAfter: retryAfter(resp)}
+		return catalog.RateLimitedError{RetryAfter: retryAfter(resp)}
 	case resp.StatusCode >= http.StatusInternalServerError:
 		return apperr.Wrap(apperr.ProviderUnavailable, cause, "Discord cannot post the message for now.")
 	default:

@@ -71,7 +71,7 @@ func PlayingTrack(ctx context.Context, call catalog.Call, raw []byte) (catalog.B
 		// After a gap, a track that went back is a new listening, not a resume.
 		if !state.On || state.Gap && current.Progress < state.Progress {
 			state.Starts++
-			batch.Events = []catalog.Event{started(state, *current.Item)}
+			batch.Events = []catalog.Event{started(state, *current.Item, call.Now)}
 		}
 		state.On, state.Gap, state.Progress = true, false, current.Progress
 	}
@@ -96,11 +96,11 @@ func currentlyPlaying(ctx context.Context, call catalog.Call) (nowPlaying, error
 	return current, decode(resp, &current)
 }
 
-func started(state playback, item track) catalog.Event {
+func started(state playback, item track, now time.Time) catalog.Event {
 	return catalog.Event{
 		// The same poll of the same cursor names the same occurrence.
 		ExternalID: fmt.Sprintf("%s:%d", state.Base, state.Starts),
-		OccurredAt: time.Now().UTC(),
+		OccurredAt: now.UTC(),
 		Outputs: map[string]any{
 			"title":     item.Name,
 			"artists":   item.artistNames(),

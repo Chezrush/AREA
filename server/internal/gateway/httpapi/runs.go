@@ -61,7 +61,7 @@ func (s *Server) ListRuns(ctx context.Context, request ListRunsRequestObject) (L
 	}
 	// engine lists nothing for a workflow that is not the caller's: the 404
 	// comes from workflow.
-	current, err := s.workflows.Get(ctx, &workflowv1.GetRequest{WorkflowId: ask.WorkflowId})
+	current, err := s.workflows.Get(ctx, &workflowv1.GetRequest{WorkflowId: ask.GetWorkflowId()})
 	if err != nil {
 		return nil, err
 	}

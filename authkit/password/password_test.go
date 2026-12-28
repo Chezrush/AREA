@@ -170,7 +170,7 @@ func wantError(t *testing.T, err, want error) {
 
 func wantFields(t *testing.T, err error, want ...string) {
 	t.Helper()
-	var invalid password.Invalid
+	var invalid password.ValidationError
 	if !errors.As(err, &invalid) {
 		t.Fatalf("err = %v, want invalid values", err)
 	}

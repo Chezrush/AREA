@@ -93,7 +93,7 @@
       "not_connected": "Non connecté",
       "not_needed": "Aucun compte nécessaire"
     },
-    "account": { "default": "compte {{account}}" },
+    "account": { "default": "Compte {{account}}" },
     "connect": {
       "not_connected": "Connecter {{service}}",
       "needs_reauth": "Reconnecter {{service}}",
@@ -149,15 +149,15 @@
     },
     "branch": { "yes": "Si oui", "no": "Si non" },
     "param": { "optional": "{{label}} (facultatif)", "placeholder": "Choisir une valeur" },
-    "reference": { "default": "Insérer une donnée", "label": "Insérer une donnée : {{field}}" },
+    "reference": { "default": "Insérer une donnée" },
     "add": {
       "default": "Ajouter une réaction",
       "first": "Ajouter une réaction au début : {{step}}",
       "after": "Ajouter une réaction après : {{step}}"
     },
-    "up": { "default": "Monter", "label": "Monter : {{step}}" },
-    "down": { "default": "Descendre", "label": "Descendre : {{step}}" },
-    "remove": { "default": "Retirer", "label": "Retirer : {{step}}" },
+    "up": { "default": "Monter" },
+    "down": { "default": "Descendre" },
+    "remove": { "default": "Retirer" },
     "announce": {
       "added": "Étape ajoutée : {{step}}.",
       "moved": "Étape déplacée : {{step}}.",

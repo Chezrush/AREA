@@ -1,7 +1,7 @@
+import { FormMessage } from '@area/ui';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router';
-import styles from '@/features/workflows/SavedMessage.module.css';
 
 /** Says that the workflow was saved, when the builder sends the user to this page. */
 export function SavedMessage() {
@@ -16,9 +16,5 @@ export function SavedMessage() {
   }, [state, navigate, pathname]);
 
   if (typeof saved !== 'string') return null;
-  return (
-    <p role="status" className={styles.saved}>
-      {t('workflows.saved.default', { name: saved })}
-    </p>
-  );
+  return <FormMessage kind="success">{t('workflows.saved.default', { name: saved })}</FormMessage>;
 }

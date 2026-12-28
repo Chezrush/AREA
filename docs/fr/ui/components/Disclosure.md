@@ -14,6 +14,8 @@ Une partie que le lecteur ouvre quand il en a besoin, comme l'erreur brute d'une
 
 - `title` : ce qui est masqué.
 - `defaultExpanded` : ouvert au départ. Fermé par défaut.
+- `level` : niveau du titre dans la page, 3 par défaut.
+- `onExpandedChange` : prévenu à l’ouverture et à la fermeture, par exemple pour ne charger le contenu qu’à ce moment.
 
 ## Remarques
 

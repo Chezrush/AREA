@@ -3,10 +3,12 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"uuid"
 
 	"github.com/Chezrush/AREA/authkit/storage"
 	"github.com/Chezrush/AREA/authkit/verification"
+
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 )
@@ -29,7 +31,7 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 		ExpiresAt: expiresAt,
 	})
 	if err != nil {
-		return Session{}, err
+		return Session{}, fmt.Errorf("log in: %w", err)
 	}
 	return Session{User: user, Token: token.Value, ExpiresAt: expiresAt}, nil
 }
@@ -45,7 +47,7 @@ func (a *Accounts) ValidateSession(ctx context.Context, token string) (Session, 
 		return Session{}, unauthenticated
 	}
 	if err != nil {
-		return Session{}, err
+		return Session{}, fmt.Errorf("validate session: %w", err)
 	}
 	return Session{User: session.User, ExpiresAt: session.ExpiresAt}, nil
 }
@@ -55,5 +57,8 @@ func (a *Accounts) Logout(ctx context.Context, token string) error {
 	if !verification.Plausible(token) {
 		return nil
 	}
-	return a.store.DeleteSession(ctx, crypto.HashToken(token))
+	if err := a.store.DeleteSession(ctx, crypto.HashToken(token)); err != nil {
+		return fmt.Errorf("log out: %w", err)
+	}
+	return nil
 }

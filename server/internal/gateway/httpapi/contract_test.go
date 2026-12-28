@@ -34,13 +34,13 @@ func loadDocument(t *testing.T) *openapi3.T {
 	t.Helper()
 	doc, err := openapi3.NewLoader().LoadFromData(api.OpenAPI)
 	if err != nil {
-		t.Fatalf("chargement du contrat: %v", err)
+		t.Fatalf("load the contract: %v", err)
 	}
 	if err := doc.Validate(t.Context()); err != nil {
-		t.Fatalf("contrat invalide: %v", err)
+		t.Fatalf("invalid contract: %v", err)
 	}
-	// Le contrat déclare le serveur « /api » (préfixe ajouté par Traefik) ; la gateway, elle, sert
-	// ses routes à la racine.
+	// The contract declares the server "/api" (prefix added by Traefik); the gateway itself serves its
+	// routes at the root.
 	doc.Servers = openapi3.Servers{{URL: "/"}}
 	return doc
 }
@@ -54,14 +54,14 @@ func loadContract(t *testing.T) routers.Router {
 	return router
 }
 
-// response est une réponse de la gateway, déjà lue.
+// response is a response of the gateway, already read.
 type response struct {
 	status int
 	header http.Header
 	body   []byte
 }
 
-// serve envoie une requête à la gateway et vérifie la réponse contre le contrat.
+// serve sends a request to the gateway and checks the response against the contract.
 func serve(t *testing.T, router routers.Router, checker httpapi.HealthChecker, method, path string) response {
 	t.Helper()
 	return serveBody(t, router, checker, method, path, "")
@@ -93,12 +93,12 @@ func serveRequest(t *testing.T, router routers.Router, server *httpapi.Server, r
 	res := response{status: sent.StatusCode, header: sent.Header, body: rec.Body.Bytes()}
 
 	if res.header.Get(requestid.Header) == "" {
-		t.Errorf("%s %s : en-tête %s absent", method, path, requestid.Header)
+		t.Errorf("%s %s: header %s is missing", method, path, requestid.Header)
 	}
 
 	route, params, err := router.FindRoute(req)
 	if err != nil {
-		return res // route hors contrat (404, /docs...) : vérifiée par le test qui l'appelle
+		return res // route outside the contract (404, /docs...): checked by the test that calls it
 	}
 	for _, divergence := range divergences(t.Context(), req, route, params, res) {
 		t.Errorf("%s %s: the response diverges from the contract: %s", method, path, divergence)
@@ -113,7 +113,7 @@ func TestHealthOKMatchesContract(t *testing.T) {
 	}}}
 	res := serve(t, router, checker, http.MethodGet, "/health")
 	if res.status != http.StatusOK {
-		t.Fatalf("statut %d, attendu 200", res.status)
+		t.Fatalf("status %d, want 200", res.status)
 	}
 }
 
@@ -124,32 +124,32 @@ func TestHealthFailMatchesContract(t *testing.T) {
 	}}}
 	res := serve(t, router, checker, http.MethodGet, "/health")
 	if res.status != http.StatusServiceUnavailable {
-		t.Fatalf("statut %d, attendu 503", res.status)
+		t.Fatalf("status %d, want 503", res.status)
 	}
 	var report httpapi.HealthReport
 	if err := json.Unmarshal(res.body, &report); err != nil {
 		t.Fatal(err)
 	}
 	if report.Status != httpapi.HealthStatusFail || report.Checks["identity"].Error == nil {
-		t.Fatalf("rapport inattendu : %+v", report)
+		t.Fatalf("unexpected report: %+v", report)
 	}
 }
 
 func TestUnknownRouteIsProblemJSON(t *testing.T) {
 	router := loadContract(t)
-	res := serve(t, router, fakeChecker{}, http.MethodGet, "/nexiste-pas")
+	res := serve(t, router, fakeChecker{}, http.MethodGet, "/does-not-exist")
 	if res.status != http.StatusNotFound {
-		t.Fatalf("statut %d, attendu 404", res.status)
+		t.Fatalf("status %d, want 404", res.status)
 	}
 	if ct := res.header.Get("Content-Type"); ct != "application/problem+json" {
-		t.Fatalf("Content-Type %q, attendu application/problem+json", ct)
+		t.Fatalf("Content-Type %q, want application/problem+json", ct)
 	}
 	var p httpapi.Problem
 	if err := json.Unmarshal(res.body, &p); err != nil {
 		t.Fatal(err)
 	}
 	if p.Status != http.StatusNotFound || p.Type != "about:blank" || p.Code != "request.not_found" || p.RequestId == nil {
-		t.Fatalf("problem inattendu : %+v", p)
+		t.Fatalf("unexpected problem: %+v", p)
 	}
 }
 
@@ -199,6 +199,7 @@ func eachOperation(t *testing.T, test func(t *testing.T, id, method, url string)
 func TestOnlyThePublicOperationsWorkWithoutASession(t *testing.T) {
 	router := loadContract(t)
 	eachOperation(t, func(t *testing.T, id, method, url string) {
+		t.Helper()
 		res := serveBody(t, router, fakeChecker{report: health.Report{OK: true}}, method, url, validBodies[id])
 		if !public[id] {
 			assertProblem(t, res, http.StatusUnauthorized, "auth.unauthenticated")
@@ -214,6 +215,7 @@ func TestOnlyThePublicOperationsWorkWithoutASession(t *testing.T) {
 func TestUnimplementedOperationsMatchContract(t *testing.T) {
 	router := loadContract(t)
 	eachOperation(t, func(t *testing.T, id, method, url string) {
+		t.Helper()
 		if !implemented[id] {
 			res := serveSignedIn(t, router, method, url, validBodies[id])
 			assertProblem(t, res, http.StatusNotImplemented, "server.not_implemented")
@@ -264,7 +266,17 @@ func TestOpenAPIAndDocsAreServed(t *testing.T) {
 	for path, ct := range map[string]string{"/openapi.yaml": "application/yaml", "/docs": "text/html; charset=utf-8"} {
 		res := serve(t, router, fakeChecker{}, http.MethodGet, path)
 		if res.status != http.StatusOK || res.header.Get("Content-Type") != ct {
-			t.Errorf("%s : statut %d, Content-Type %q", path, res.status, res.header.Get("Content-Type"))
+			t.Errorf("%s: status %d, Content-Type %q", path, res.status, res.header.Get("Content-Type"))
 		}
+	}
+}
+
+func TestDocsCanBeHidden(t *testing.T) {
+	router := loadContract(t)
+	server := newServer(fakeChecker{}, &fakeIdentity{})
+	server.HideDocs = true
+	for _, path := range []string{"/openapi.yaml", "/docs"} {
+		res := serveRequest(t, router, server, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+		assertProblem(t, res, http.StatusNotFound, "request.not_found")
 	}
 }

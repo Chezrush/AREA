@@ -140,18 +140,20 @@ The two second-factor libraries, checked on 2026-12-27 (ADR 0027):
 - Constructors are wired by hand in `main.go`; no dependency-injection framework.
 - Interfaces are declared by the consumer and stay small (one to three methods). Test doubles are hand-written fakes.
 - **Boundaries.** `internal/<service>` may import `internal/platform`, never another `internal/<service>`. Services talk to each other through gRPC clients. Enforced by `depguard`.
-- **Identity library.** `authkit/` imports nothing from `server/`. `identity` imports all of it; `gateway`, `workflow`, `engine` and `connector` import only `authkit/principal` and `authkit/access`. It gets storage, password hashing, randomness, encryption, the clock, outbound HTTP and e-mail through small interfaces that the server implements. The separate `go.mod` enforces the first rule; the second is checked in review until `depguard` carries it.
+- **Identity library.** `authkit/` imports nothing from `server/`. `identity` imports all of it; `gateway`, `workflow`, `engine` and `connector` import only `authkit/principal` and `authkit/access`. It gets storage, password hashing, randomness, encryption, the clock, outbound HTTP and e-mail through small interfaces that the server implements. The separate `go.mod` enforces the first rule, `depguard` the second.
 - **Errors.**
   - Wrap with `fmt.Errorf("...: %w", err)`.
   - Domain errors use `apperr.Error{Code, Message, Cause}`.
   - One mapping table turns an `apperr` code into a gRPC status, then into an HTTP `problem+json` response.
-- **Time** comes from an injected `platform/clock`. Calling `time.Now()` directly in domain code (`internal/<service>/app` and `store`) is forbidden.
+- **Time** comes from an injected `platform/clock`. Calling `time.Now()`, `time.Since` or `time.Until` is forbidden (`forbidigo`), outside `platform/clock`, the latency measures listed in `server/.golangci.yml` and tests.
 - **No `panic`** outside start-up. **No mutable global state**, except registries filled at start-up.
 - **Outbound HTTP** goes only through `platform/egress`. `http.DefaultClient`, `http.Get` and similar calls are forbidden (`forbidigo`). The loopback probe behind `-healthcheck` uses its own `http.Client` with a timeout and is the only exception.
 - Generated code (sqlc, oapi-codegen, buf) is committed. CI fails if it is stale.
 - **Documentation comments.** Every exported identifier has a doc comment, and every package has a package comment (`revive`: `exported`, `package-comments`). Inside a function body, a comment is allowed only for a non-obvious reason; it never restates the code.
 - **Tooling.**
-  - golangci-lint v2 (`server/.golangci.yml`) runs `govet`, `staticcheck`, `errcheck`, `gosec`, `errorlint`, `bodyclose`, `noctx`, `sqlclosecheck`, `contextcheck`, `gocritic`, `misspell`, `revive`, `depguard`, `forbidigo`. This is the target set up by FND-6: today the file enables only part of it, so the rules above that rely on `depguard`, `forbidigo` or `revive` are checked in review until then.
+  - golangci-lint v2 runs the linters listed in `server/.golangci.yml` and `authkit/.golangci.yml`, among them `govet`, `staticcheck`, `errcheck`, `gosec`, `errorlint`, `bodyclose`, `noctx`, `sqlclosecheck`, `contextcheck`, `gocritic`, `misspell`, `revive`, `depguard`, `forbidigo` and `wrapcheck`. `depguard` also holds the layers of `app`, `grpcapi` and the providers (`server/CONVENTIONS.md`); the other packages of `engine` are not split into layers and have no such rule.
+  - Size and complexity linters are not enabled yet: the code has to be refactored first.
+  - An exception sits on its line, as `//nolint:<linter> // reason`, or in the `exclusions` of the file with its reason.
   - Formatting uses `gofumpt` and `goimports`.
   - `go test -race` runs in CI.
 
@@ -218,7 +220,7 @@ The two second-factor libraries, checked on 2026-12-27 (ADR 0027):
 
 - React 19.2+, Vite 8, `@vitejs/plugin-react` v6, React Router 8 (library mode).
 - **Components**: React Aria Components. Shared components live in `packages/ui` (`@area/ui`) and follow the names and props of the handover inventory (ADR 0019).
-- **Styling**: Tailwind CSS v4 with `tailwind-variants`. Colours, spacing, radii, text sizes and shadows come from `packages/ui-tokens`, never from a literal value. The CSS Modules of `web/` are migrated one screen per pull request; no new one is added for a migrated screen.
+- **Styling**: Tailwind CSS v4 with `tailwind-variants`. Colours, spacing, radii, text sizes and shadows come from `packages/ui-tokens`, never from a literal value. `web/` has no CSS Module any more; none is added.
 - **Builder**: a guided vertical flow. The trigger comes first, the reactions follow one under the other, and the condition is one step that opens two vertical branches (yes and otherwise) which never merge, each ending with an explicit "End". There is no free canvas, zoom or dragging. A read-only graph view (`@xyflow/react`) may come later.
 - **Back-office** (ADR 0018): a second SPA built with the same stack and the same components as `web`. It has its own container, its own address, its own content security policy and its own redirect target in the list that `identity` accepts, and it appears nowhere in the web application.
 - **Security**:

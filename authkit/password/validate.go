@@ -17,8 +17,8 @@ const (
 
 // checkLogin returns one entry per value that no account can have. The password
 // has no minimum here: a short one is only wrong.
-func checkLogin(email, password string) Invalid {
-	var invalid Invalid
+func checkLogin(email, password string) ValidationError {
+	var invalid ValidationError
 	switch {
 	case email == "":
 		invalid = append(invalid, Violation{FieldEmail, Required})
@@ -33,19 +33,19 @@ func checkLogin(email, password string) Invalid {
 
 // checkPassword checks a password that is compared to a stored one, not chosen:
 // the minimum length of registration does not apply.
-func checkPassword(password string) Invalid {
+func checkPassword(password string) ValidationError {
 	switch {
 	case password == "":
-		return Invalid{{FieldPassword, Required}}
+		return ValidationError{{FieldPassword, Required}}
 	case utf8.RuneCountInString(password) > maxPasswordLength:
-		return Invalid{{FieldPassword, TooLong}}
+		return ValidationError{{FieldPassword, TooLong}}
 	}
 	return nil
 }
 
 // checkRegistration returns one entry per invalid value.
-func checkRegistration(email, password string) Invalid {
-	var invalid Invalid
+func checkRegistration(email, password string) ValidationError {
+	var invalid ValidationError
 	switch address, err := mail.ParseAddress(email); {
 	case email == "":
 		invalid = append(invalid, Violation{FieldEmail, Required})

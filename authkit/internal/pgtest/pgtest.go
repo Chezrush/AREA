@@ -26,39 +26,39 @@ const Image = "postgres:18-alpine"
 var (
 	once     sync.Once
 	adminURL string
-	startErr error
+	errStart error
 	seq      atomic.Int64
 )
 
 // NewURL creates an empty database and returns its connection URL.
-func NewURL(t testing.TB) string {
-	t.Helper()
+func NewURL(tb testing.TB) string {
+	tb.Helper()
 	ctx := context.Background()
 	once.Do(func() {
 		c, err := postgres.Run(ctx, Image, postgres.WithUsername("postgres"), postgres.WithPassword("postgres"), postgres.BasicWaitStrategies())
 		if err != nil {
-			startErr = err
+			errStart = err
 			return
 		}
-		adminURL, startErr = c.ConnectionString(ctx, "sslmode=disable")
+		adminURL, errStart = c.ConnectionString(ctx, "sslmode=disable")
 	})
-	if startErr != nil {
-		t.Fatalf("pgtest: start PostgreSQL: %v", startErr)
+	if errStart != nil {
+		tb.Fatalf("pgtest: start PostgreSQL: %v", errStart)
 	}
 
 	name := fmt.Sprintf("test_%d", seq.Add(1))
 	admin, err := pgx.Connect(ctx, adminURL)
 	if err != nil {
-		t.Fatalf("pgtest: %v", err)
+		tb.Fatalf("pgtest: %v", err)
 	}
 	defer func() { _ = admin.Close(ctx) }()
 	if _, err := admin.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()); err != nil {
-		t.Fatalf("pgtest: create database: %v", err)
+		tb.Fatalf("pgtest: create database: %v", err)
 	}
 
 	u, err := url.Parse(adminURL)
 	if err != nil {
-		t.Fatalf("pgtest: %v", err)
+		tb.Fatalf("pgtest: %v", err)
 	}
 	u.Path = "/" + name
 	return u.String()
@@ -66,28 +66,28 @@ func NewURL(t testing.TB) string {
 
 // NewPool creates an empty database and returns a pool on it, closed when the
 // test ends.
-func NewPool(t testing.TB) *pgxpool.Pool {
-	t.Helper()
-	pool, err := pgxpool.New(context.Background(), NewURL(t))
+func NewPool(tb testing.TB) *pgxpool.Pool {
+	tb.Helper()
+	pool, err := pgxpool.New(context.Background(), NewURL(tb))
 	if err != nil {
-		t.Fatalf("pgtest: %v", err)
+		tb.Fatalf("pgtest: %v", err)
 	}
-	t.Cleanup(pool.Close)
+	tb.Cleanup(pool.Close)
 	return pool
 }
 
 // NewMigratedPool is NewPool with the tables of authkit.
-func NewMigratedPool(t testing.TB) *pgxpool.Pool {
-	t.Helper()
-	pool := NewPool(t)
+func NewMigratedPool(tb testing.TB) *pgxpool.Pool {
+	tb.Helper()
+	pool := NewPool(tb)
 	sqlDB := stdlib.OpenDBFromPool(pool)
-	t.Cleanup(func() { _ = sqlDB.Close() })
+	tb.Cleanup(func() { _ = sqlDB.Close() })
 	p, err := goose.NewProvider(goose.DialectPostgres, sqlDB, migrations.FS)
 	if err != nil {
-		t.Fatalf("pgtest: goose: %v", err)
+		tb.Fatalf("pgtest: goose: %v", err)
 	}
 	if _, err := p.Up(context.Background()); err != nil {
-		t.Fatalf("pgtest: up: %v", err)
+		tb.Fatalf("pgtest: up: %v", err)
 	}
 	return pool
 }

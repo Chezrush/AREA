@@ -53,10 +53,15 @@ const server = {
   '/v1/runs/r2': () => Response.json(failure),
 };
 const opener = (name: RegExp) => screen.findByRole('button', { name });
+/** Text of each step, without the letters that draw its service. */
 const steps = () =>
   within(screen.getByRole('group'))
     .getAllByRole('listitem')
-    .map((item) => item.textContent);
+    .map((item) => {
+      const copy = item.cloneNode(true) as HTMLElement;
+      for (const drawing of copy.querySelectorAll('[aria-hidden]')) drawing.remove();
+      return copy.textContent;
+    });
 
 describe('RunsPage', () => {
   afterEach(() => vi.useRealTimers());
@@ -69,7 +74,7 @@ describe('RunsPage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'History: Rainy days' }),
     ).toBeInTheDocument();
-    const button = await opener(/Succeeded · Dec 14, 2026/);
+    const button = await opener(/^Succeeded Dec 14, 2026/);
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(requests.some(({ url }) => url.includes('/runs/r1'))).toBe(false);
 
@@ -90,11 +95,11 @@ describe('RunsPage', () => {
 
     await user.click(await opener(/Failed/));
     expect(await screen.findByText(/Connect it again on the Services page/)).toBeInTheDocument();
-    expect(steps()[1]).toMatch(/^ReactionLamp · Light the lamp.*3 attempts⚠ Failed$/);
+    expect(steps()[1]).toMatch(/^ReactionLamp · Light the lampFailed3 attempts.*Connect it again/);
 
     await act(() => i18n.changeLanguage('fr'));
-    expect(steps()[1]).toMatch(/^RéactionLampe · Allumer la lampe.*3 tentatives⚠ Échoué$/);
-    expect(await opener(/Échoué · 14 déc\. 2026/)).toBeInTheDocument();
+    expect(steps()[1]).toMatch(/^RéactionLampe · Allumer la lampeÉchoué3 tentatives/);
+    expect(await opener(/^Échoué 14 déc\. 2026/)).toBeInTheDocument();
   });
 
   it('gives the reason of a failure that belongs to no step', async () => {

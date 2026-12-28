@@ -20,6 +20,8 @@ export type AuthLayoutProps = {
   cardLabel: string;
   /** The content of the card: the form or the message. */
   children: ReactNode;
+  /** Id of the main part, where a "skip to content" link leads. */
+  mainId?: string;
 } & (
   | {
       /** The logo and the card alone, such as for an invitation. */
@@ -73,11 +75,15 @@ export function AuthSeparator({ label }: { label: string }) {
 
 /** The pages of a person who is not signed in. */
 export function AuthLayout(props: AuthLayoutProps) {
-  const { logo, cardLabel, children } = props;
+  const { logo, cardLabel, children, mainId } = props;
+  const target = mainId !== undefined && { id: mainId, tabIndex: -1 };
   if (props.isCentered && props.admin) {
     const { brandTag, environment, footer, title, intro, back } = props.admin;
     return (
-      <main className="relative flex min-h-dvh flex-col items-center justify-center bg-ground px-4 py-[56px] text-ink">
+      <main
+        {...target}
+        className="outline-none relative flex min-h-dvh flex-col items-center justify-center bg-ground px-4 py-[56px] text-ink"
+      >
         <span
           aria-hidden="true"
           className={`absolute inset-x-0 top-0 h-[6px] ${environment.env === 'production' ? 'bg-grenadine' : 'bg-curacao'}`}
@@ -116,7 +122,10 @@ export function AuthLayout(props: AuthLayoutProps) {
   }
   if (props.isCentered) {
     return (
-      <main className="flex min-h-dvh flex-col items-center justify-center bg-ground px-4 py-[56px] text-ink">
+      <main
+        {...target}
+        className="outline-none flex min-h-dvh flex-col items-center justify-center bg-ground px-4 py-[56px] text-ink"
+      >
         <div className="flex w-full max-w-[560px] flex-col gap-5">
           <div>{logo}</div>
           <section
@@ -136,7 +145,10 @@ export function AuthLayout(props: AuthLayoutProps) {
         {logo}
         {toolbar}
       </header>
-      <main className="mx-auto flex w-full max-w-[1400px] flex-1 flex-wrap justify-between gap-x-[56px] gap-y-[40px] px-[clamp(20px,4vw,56px)] pt-[30px] pb-8">
+      <main
+        {...target}
+        className="outline-none mx-auto flex w-full max-w-[1400px] flex-1 flex-wrap justify-between gap-x-[56px] gap-y-[40px] px-[clamp(20px,4vw,56px)] pt-[30px] pb-8"
+      >
         <div className="flex min-w-0 flex-[1_1_560px] flex-col justify-between gap-[40px]">
           <div className="[container-type:inline-size]">
             <PosterTitle size={props.isTitleLarge ? 'signIn' : 'auth'}>{title}</PosterTitle>

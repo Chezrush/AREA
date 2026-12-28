@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/Chezrush/AREA/authkit/storage"
+
 	"github.com/Chezrush/AREA/server/internal/identity/app"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -195,11 +196,11 @@ func (s failingSessions) Session(context.Context, []byte, time.Time) (storage.Se
 
 func (s failingSessions) DeleteSession(context.Context, []byte) error { return s.err }
 
-func (s failingSessions) Account(ctx context.Context, email string) (storage.Account, error) {
+func (s failingSessions) Account(_ context.Context, email string) (storage.Account, error) {
 	if email == "down@example.org" {
 		return storage.Account{}, s.err
 	}
-	return storage.Account{User: app.User{ID: uuid.NewV7(), Confirmed: true}, PasswordHash: accountHash}, nil
+	return storage.Account{ID: uuid.NewV7(), Confirmed: true, PasswordHash: accountHash}, nil
 }
 
 func TestAStoreFailureIsNotARefusal(t *testing.T) {

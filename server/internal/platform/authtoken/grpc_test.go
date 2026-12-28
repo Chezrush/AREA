@@ -99,10 +99,7 @@ func TestACallWithoutAValidTokenIsRefused(t *testing.T) {
 		"session cookie": {"Bearer session-secret"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			ctx := t.Context()
-			for _, v := range values {
-				ctx = metadata.AppendToOutgoingContext(ctx, "authorization", v)
-			}
+			ctx := metadata.NewOutgoingContext(t.Context(), metadata.MD{"authorization": values})
 			_, err := client.GetRun(ctx, &enginev1.GetRunRequest{})
 			if status.Code(err) != codes.Unauthenticated {
 				t.Fatalf("GetRun() = %v", err)

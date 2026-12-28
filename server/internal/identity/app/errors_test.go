@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Chezrush/AREA/authkit/password"
+
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
@@ -21,7 +22,7 @@ func TestEveryViolationHasItsAPICode(t *testing.T) {
 		{Field: password.FieldPassword, Reason: password.TooLong}:  apperr.ValidationTooLong,
 		{Field: password.FieldPassword, Reason: password.Wrong}:    apperr.AuthInvalidCredentials,
 	} {
-		got := apperr.From(apiError(password.Invalid{violation}))
+		got := apperr.From(apiError(password.ValidationError{violation}))
 		if got.Code != apperr.RequestValidationFailed || len(got.Fields) != 1 || got.Fields[0].Code != want ||
 			got.Fields[0].Pointer != "/"+string(violation.Field) || got.Fields[0].Message == "" {
 			t.Errorf("%v gives %s %+v, want %s", violation, got.Code, got.Fields, want)

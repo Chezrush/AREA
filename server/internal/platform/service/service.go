@@ -88,7 +88,7 @@ type Process struct {
 func Main(spec Spec) {
 	if err := execute(spec, os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		os.Exit(1) //nolint:revive // deep-exit: Main is what each main() calls
 	}
 }
 
@@ -96,7 +96,7 @@ func execute(spec Spec, args []string) error {
 	flags := flag.NewFlagSet(spec.Name, flag.ContinueOnError)
 	healthcheck := flags.Bool("healthcheck", false, "check that the service is serving, then exit")
 	if err := flags.Parse(args); err != nil {
-		return err
+		return fmt.Errorf("read the command line: %w", err)
 	}
 	cfg, err := config.Load[Config](spec.EnvPrefix)
 	if err != nil {
