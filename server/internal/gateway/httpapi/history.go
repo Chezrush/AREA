@@ -60,7 +60,7 @@ func (s *Server) ListAllRuns(ctx context.Context, request ListAllRunsRequestObje
 		if err != nil {
 			return nil, err
 		}
-		described, err := s.describe(ctx, res.GetRuns())
+		described, err := describe(ctx, s, res.GetRuns())
 		if err != nil {
 			return nil, err
 		}

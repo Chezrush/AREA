@@ -32,6 +32,7 @@ type fakeRuns struct {
 	runs    []*enginev1.Run
 	stats   *enginev1.GetRunStatsResponse
 	counts  *enginev1.CountRunsResponse
+	letters []*enginev1.DeadLetter
 	next    string
 	err     error
 }
@@ -66,6 +67,22 @@ func (f *fakeRuns) GetRun(ctx context.Context, in *enginev1.GetRunRequest, _ ...
 		return nil, f.err
 	}
 	return &enginev1.GetRunResponse{Run: f.runs[0]}, nil
+}
+
+func (f *fakeRuns) ListDeadLetters(ctx context.Context, in *enginev1.ListDeadLettersRequest, _ ...grpc.CallOption) (*enginev1.ListDeadLettersResponse, error) {
+	f.request, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &enginev1.ListDeadLettersResponse{DeadLetters: f.letters, NextCursor: f.next}, nil
+}
+
+func (f *fakeRuns) GetDeadLetter(ctx context.Context, in *enginev1.GetDeadLetterRequest, _ ...grpc.CallOption) (*enginev1.GetDeadLetterResponse, error) {
+	f.request, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &enginev1.GetDeadLetterResponse{DeadLetter: f.letters[0]}, nil
 }
 
 func (f *fakeRuns) GetRunStats(ctx context.Context, in *enginev1.GetRunStatsRequest, _ ...grpc.CallOption) (*enginev1.GetRunStatsResponse, error) {

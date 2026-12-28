@@ -162,6 +162,7 @@ var implemented = map[string]bool{
 	"setWorkflowEnabled": true, "deleteWorkflow": true, "duplicateWorkflow": true, "exportWorkflow": true,
 	"listWorkflowVersions": true, "getWorkflowVersion": true, "restoreWorkflowVersion": true,
 	"listRuns": true, "startRun": true, "listAllRuns": true, "countRuns": true, "getRun": true, "getRunStats": true,
+	"listDeadLetters": true, "getDeadLetter": true,
 }
 
 // validBodies holds a request body that the contract accepts, per operation.

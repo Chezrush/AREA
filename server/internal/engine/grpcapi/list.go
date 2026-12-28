@@ -90,12 +90,9 @@ func filter(req *enginev1.ListRunsRequest) (f runs.Filter, err error) {
 	if f.Selection, err = selection(req); err != nil {
 		return f, err
 	}
-	f.Limit, f.Cursor = int(req.GetLimit()), req.GetCursor()
-	if f.Limit == 0 {
-		f.Limit = runs.DefaultLimit
-	}
-	if f.Limit < 1 || f.Limit > runs.MaxLimit {
-		return f, errors.New("limit must be between 1 and 100")
+	f.Cursor = req.GetCursor()
+	if f.Limit, err = pageLimit(req.GetLimit()); err != nil {
+		return f, err
 	}
 	for _, wanted := range req.GetStatuses() {
 		name := ""
@@ -115,6 +112,18 @@ func filter(req *enginev1.ListRunsRequest) (f runs.Filter, err error) {
 	}
 	f.Group = group
 	return f, nil
+}
+
+// pageLimit is the size of the page asked for, the default one for 0.
+func pageLimit(asked int32) (int, error) {
+	switch limit := int(asked); {
+	case limit == 0:
+		return runs.DefaultLimit, nil
+	case limit < 1 || limit > runs.MaxLimit:
+		return 0, errors.New("limit must be between 1 and 100")
+	default:
+		return limit, nil
+	}
 }
 
 // selector is what ListRunsRequest and CountRunsRequest have in common.

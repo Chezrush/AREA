@@ -19,13 +19,15 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	EngineService_SetHook_FullMethodName      = "/area.engine.v1.EngineService/SetHook"
-	EngineService_RecordEvents_FullMethodName = "/area.engine.v1.EngineService/RecordEvents"
-	EngineService_StartRun_FullMethodName     = "/area.engine.v1.EngineService/StartRun"
-	EngineService_ListRuns_FullMethodName     = "/area.engine.v1.EngineService/ListRuns"
-	EngineService_CountRuns_FullMethodName    = "/area.engine.v1.EngineService/CountRuns"
-	EngineService_GetRun_FullMethodName       = "/area.engine.v1.EngineService/GetRun"
-	EngineService_GetRunStats_FullMethodName  = "/area.engine.v1.EngineService/GetRunStats"
+	EngineService_SetHook_FullMethodName         = "/area.engine.v1.EngineService/SetHook"
+	EngineService_RecordEvents_FullMethodName    = "/area.engine.v1.EngineService/RecordEvents"
+	EngineService_StartRun_FullMethodName        = "/area.engine.v1.EngineService/StartRun"
+	EngineService_ListRuns_FullMethodName        = "/area.engine.v1.EngineService/ListRuns"
+	EngineService_CountRuns_FullMethodName       = "/area.engine.v1.EngineService/CountRuns"
+	EngineService_GetRun_FullMethodName          = "/area.engine.v1.EngineService/GetRun"
+	EngineService_ListDeadLetters_FullMethodName = "/area.engine.v1.EngineService/ListDeadLetters"
+	EngineService_GetDeadLetter_FullMethodName   = "/area.engine.v1.EngineService/GetDeadLetter"
+	EngineService_GetRunStats_FullMethodName     = "/area.engine.v1.EngineService/GetRunStats"
 )
 
 // EngineServiceClient is the client API for EngineService service.
@@ -88,6 +90,17 @@ type EngineServiceClient interface {
 	// GetRun returns one run of the caller with its steps. Another user's run
 	// is NOT_FOUND, never PERMISSION_DENIED.
 	GetRun(ctx context.Context, in *GetRunRequest, opts ...grpc.CallOption) (*GetRunResponse, error)
+	// ListDeadLetters lists the failed runs of the caller that the store keeps,
+	// newest first, cursor-paginated. A run enters it in the transaction that
+	// fails it: a transient failure once its attempts have run out, any other at
+	// once.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: limit or cursor),
+	// UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+	ListDeadLetters(ctx context.Context, in *ListDeadLettersRequest, opts ...grpc.CallOption) (*ListDeadLettersResponse, error)
+	// GetDeadLetter returns one dead letter of the caller with the inputs of the
+	// failed step. Another user's is NOT_FOUND (dead_letter.not_found).
+	GetDeadLetter(ctx context.Context, in *GetDeadLetterRequest, opts ...grpc.CallOption) (*GetDeadLetterResponse, error)
 	// GetRunStats counts the caller's runs over a period of UTC days, from the
 	// same rows as the history. A run counts on the day it was created.
 	//
@@ -169,6 +182,26 @@ func (c *engineServiceClient) GetRun(ctx context.Context, in *GetRunRequest, opt
 	return out, nil
 }
 
+func (c *engineServiceClient) ListDeadLetters(ctx context.Context, in *ListDeadLettersRequest, opts ...grpc.CallOption) (*ListDeadLettersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDeadLettersResponse)
+	err := c.cc.Invoke(ctx, EngineService_ListDeadLetters_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *engineServiceClient) GetDeadLetter(ctx context.Context, in *GetDeadLetterRequest, opts ...grpc.CallOption) (*GetDeadLetterResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetDeadLetterResponse)
+	err := c.cc.Invoke(ctx, EngineService_GetDeadLetter_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *engineServiceClient) GetRunStats(ctx context.Context, in *GetRunStatsRequest, opts ...grpc.CallOption) (*GetRunStatsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetRunStatsResponse)
@@ -239,6 +272,17 @@ type EngineServiceServer interface {
 	// GetRun returns one run of the caller with its steps. Another user's run
 	// is NOT_FOUND, never PERMISSION_DENIED.
 	GetRun(context.Context, *GetRunRequest) (*GetRunResponse, error)
+	// ListDeadLetters lists the failed runs of the caller that the store keeps,
+	// newest first, cursor-paginated. A run enters it in the transaction that
+	// fails it: a transient failure once its attempts have run out, any other at
+	// once.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: limit or cursor),
+	// UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+	ListDeadLetters(context.Context, *ListDeadLettersRequest) (*ListDeadLettersResponse, error)
+	// GetDeadLetter returns one dead letter of the caller with the inputs of the
+	// failed step. Another user's is NOT_FOUND (dead_letter.not_found).
+	GetDeadLetter(context.Context, *GetDeadLetterRequest) (*GetDeadLetterResponse, error)
 	// GetRunStats counts the caller's runs over a period of UTC days, from the
 	// same rows as the history. A run counts on the day it was created.
 	//
@@ -277,6 +321,12 @@ func (UnimplementedEngineServiceServer) CountRuns(context.Context, *CountRunsReq
 }
 func (UnimplementedEngineServiceServer) GetRun(context.Context, *GetRunRequest) (*GetRunResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetRun not implemented")
+}
+func (UnimplementedEngineServiceServer) ListDeadLetters(context.Context, *ListDeadLettersRequest) (*ListDeadLettersResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListDeadLetters not implemented")
+}
+func (UnimplementedEngineServiceServer) GetDeadLetter(context.Context, *GetDeadLetterRequest) (*GetDeadLetterResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetDeadLetter not implemented")
 }
 func (UnimplementedEngineServiceServer) GetRunStats(context.Context, *GetRunStatsRequest) (*GetRunStatsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetRunStats not implemented")
@@ -410,6 +460,42 @@ func _EngineService_GetRun_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EngineService_ListDeadLetters_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDeadLettersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).ListDeadLetters(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_ListDeadLetters_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).ListDeadLetters(ctx, req.(*ListDeadLettersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EngineService_GetDeadLetter_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetDeadLetterRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).GetDeadLetter(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_GetDeadLetter_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).GetDeadLetter(ctx, req.(*GetDeadLetterRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EngineService_GetRunStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetRunStatsRequest)
 	if err := dec(in); err != nil {
@@ -458,6 +544,14 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetRun",
 			Handler:    _EngineService_GetRun_Handler,
+		},
+		{
+			MethodName: "ListDeadLetters",
+			Handler:    _EngineService_ListDeadLetters_Handler,
+		},
+		{
+			MethodName: "GetDeadLetter",
+			Handler:    _EngineService_GetDeadLetter_Handler,
 		},
 		{
 			MethodName: "GetRunStats",

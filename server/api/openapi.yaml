@@ -905,6 +905,51 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/dead-letters:
+    get:
+      operationId: listDeadLetters
+      tags: [Runs]
+      summary: The failed runs of the user, kept to be inspected
+      description: |
+        Newest first. Every run that fails leaves one dead letter: after its last attempt when the error
+        was transient, at once otherwise. The run itself stays in the history as `failed`. Codes:
+        `auth.unauthenticated`, `request.invalid` (unknown cursor).
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of dead letters.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeadLetterPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/dead-letters/{deadLetterId}:
+    get:
+      operationId: getDeadLetter
+      tags: [Runs]
+      summary: A dead letter with the inputs of its failed step
+      description: "Codes: `auth.unauthenticated`, `dead_letter.not_found`."
+      parameters:
+        - { name: deadLetterId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The dead letter.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeadLetter" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
 components:
   securitySchemes:
     cookieSession: { type: apiKey, in: cookie, name: __Host-area_session }
@@ -1704,6 +1749,41 @@ components:
         errorCode: { $ref: "#/components/schemas/ErrorCode" }
         nothingToDo: { $ref: "#/components/schemas/NothingToDo" }
         nodes: { $ref: "#/components/schemas/RunNodes" }
+    DeadLetter:
+      type: object
+      required: [id, runId, workflowId, nodeId, attempts, errorCode, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        workflowId: { type: string, format: uuid }
+        workflowName:
+          type: string
+          description: Current name of the workflow. Absent when it has been deleted.
+        workflowVersion:
+          type: integer
+          minimum: 1
+          description: Version that ran. Absent when the workflow has been deleted.
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        node: { $ref: "#/components/schemas/RunNode" }
+        attempts:
+          type: integer
+          minimum: 1
+          description: Attempts made at the failed node.
+        errorCode: { $ref: "#/components/schemas/ErrorCode" }
+        errorDetail: { $ref: "#/components/schemas/StepErrorDetail" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        inputs:
+          type: object
+          additionalProperties: true
+          description: Parameters of the last attempt, once their references were replaced. Absent from the list.
+    DeadLetterPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/DeadLetter" } }
+        nextCursor: { type: string }
     RunSummaryPage:
       type: object
       required: [items]

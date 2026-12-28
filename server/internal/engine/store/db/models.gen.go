@@ -8,6 +8,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type DeadLetter struct {
+	ID        pgtype.UUID
+	RunID     pgtype.UUID
+	UserID    pgtype.UUID
+	NodeID    string
+	CreatedAt pgtype.Timestamptz
+}
+
 type Hook struct {
 	ID                pgtype.UUID
 	WorkflowID        pgtype.UUID
