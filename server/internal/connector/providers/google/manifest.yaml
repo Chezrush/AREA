@@ -24,6 +24,8 @@ permissions:
     description: { en: "Gmail: read the headers (sender, recipients, subject, date and others) and the labels of the emails, never their content", fr: "Gmail : lire les en-têtes (expéditeur, destinataires, objet, date et autres) et les libellés des e-mails, jamais leur contenu" }
   - scope: https://www.googleapis.com/auth/calendar.events.owned
     description: { en: "Calendar: see, create, change and delete the events of the calendars that you own", fr: "Agenda : voir, créer, modifier et supprimer les événements des agendas dont vous êtes propriétaire" }
+option_sources:
+  - { source: google.mail_labels }
 actions:
   - id: new_email
     description: { en: "I receive a new email", fr: "Je reçois un nouvel email" }

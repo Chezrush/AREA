@@ -58,6 +58,13 @@ the secret. The single-use `state` bound to the session protects the flow.
 `GET /me`, which names the connected account, needs no scope. A refresh token lasts six months from
 the authorization: the connection must then be authorized again.
 
+## Lists of choices
+
+**Not offered: the playlists.** Spotify requires `playlist-read-private` for `GET /me/playlists`
+([scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes)), which the product does
+not ask for: adding it would make every connected user connect again. The playlist is given by its link,
+its URI or its id.
+
 ## Failures
 
 | Spotify answers | Outcome |

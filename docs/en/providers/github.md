@@ -50,6 +50,15 @@ left unused for a year, and keeps ten tokens at most per user, application and s
 again beyond that revokes the oldest one. A revoked token is found when GitHub refuses it (401): the
 connection must then be authorized again.
 
+## Lists of choices
+
+| Source | Endpoint | Notes |
+| --- | --- | --- |
+| `github.repositories` | `GET /user/repos` | the public repositories of the user, those they collaborate on and those of their organizations, last pushed first; `repository` proposes them |
+| `github.labels` | `GET /repos/{owner}/{repo}/labels` | the parent is a repository; no component has a label parameter yet |
+
+Both need no more than `public_repo`. A repository that is not the user's is typed.
+
 ## Failures
 
 | GitHub answers | Outcome |

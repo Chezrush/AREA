@@ -3,8 +3,10 @@ package providers_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
@@ -42,6 +44,22 @@ func TestEveryProviderKeepsTheStatusOfARefusal(t *testing.T) {
 func TestEveryRegisteredManifestIsValid(t *testing.T) {
 	if _, err := catalog.Build(providers.All()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// What the screens propose for a parameter is read at the provider: a provider
+// without a list has none to ask, and connector answers options.unknown_source.
+func TestTheOptionSourcesOfEachProvider(t *testing.T) {
+	handlers, err := catalog.Registry(providers.All())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string][]string{
+		"discord": nil, "github": {"github.labels", "github.repositories"}, "google": {"google.mail_labels"}, "spotify": nil,
+	} {
+		if got := slices.Sorted(maps.Keys(handlers[id].Options)); !slices.Equal(got, want) {
+			t.Errorf("%s: %q, want %q", id, got, want)
+		}
 	}
 }
 
