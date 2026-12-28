@@ -1,13 +1,16 @@
+import { ThemeProvider, useTheme } from '@area/ui-native';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { ServerAddressProvider, useServerAddress } from '@/features/server/ServerAddressProvider';
 import { retryApiCall } from '@/features/workflows/workflowsApi';
 import { followDeviceLanguage } from '@/i18n';
+import { ThemePreferenceProvider, useThemePreference } from '@/theme/ThemePreferenceProvider';
 
-/** Root of the app: the data client, the server address, the navigator and the status bar. */
+/** Root of the app: the data client, the theme, the server address, the navigator and the status bar. */
 export default function RootLayout() {
   useEffect(followDeviceLanguage, []);
   const [queryClient] = useState(
@@ -16,14 +19,30 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ServerAddressProvider>
-        <SessionProvider>
-          <RootStack />
-        </SessionProvider>
-      </ServerAddressProvider>
-      {/* The app only has a light theme: "auto" would draw white icons on the white header in dark mode. */}
-      <StatusBar style="dark" />
+      <ThemePreferenceProvider>
+        <ChosenTheme>
+          <ServerAddressProvider>
+            <SessionProvider>
+              <RootStack />
+            </SessionProvider>
+          </ServerAddressProvider>
+          <StatusBar style="auto" />
+        </ChosenTheme>
+      </ThemePreferenceProvider>
     </QueryClientProvider>
+  );
+}
+
+/**
+ * Gives the chosen theme to AREA UI. The system reports a forced theme one step late, so the choice
+ * is passed directly.
+ */
+function ChosenTheme({ children }: { children: ReactNode }) {
+  const { preference } = useThemePreference();
+  return (
+    <ThemeProvider {...(preference !== 'system' && { scheme: preference })}>
+      {children}
+    </ThemeProvider>
   );
 }
 
@@ -32,15 +51,31 @@ export default function RootLayout() {
  * then the app. The server screen stays reachable to change the address.
  */
 function RootStack() {
+  const theme = useThemePreference();
+  const { colors, scheme } = useTheme();
   const server = useServerAddress();
   const session = useSession();
-  if (!server.ready || !session.ready) {
+  const [fontLoaded, fontError] = useFonts({
+    'AREAPoster-Black': require('@area/ui-native/fonts/AREAPoster-Black.ttf'),
+  });
+  // Without its poster font the app still works, with the font of the system.
+  const hasFont = fontLoaded || fontError !== null;
+  if (!theme.ready || !server.ready || !session.ready || !hasFont) {
     return null;
   }
   const hasServer = server.address !== null;
 
   return (
-    <Stack>
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.ground },
+        headerTintColor: colors.ink,
+        headerShadowVisible: false,
+        // iOS draws the buttons of the header for this theme, light when it is not told.
+        headerUserInterfaceStyle: scheme,
+        contentStyle: { backgroundColor: colors.ground },
+      }}
+    >
       <Stack.Protected
         guard={hasServer && session.signedIn}
         redirectTo={hasServer ? 'login' : 'server'}

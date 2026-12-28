@@ -1,10 +1,9 @@
+import { FormMessage, Link } from '@area/ui-native';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
-import { Alert } from '@/components/Alert';
+import { Screen } from '@/components/Screen';
 import { errorMessage } from '@/i18n/errorMessage';
-import { tokens } from '@/theme/tokens';
 
 import { login } from './auth';
 import { CredentialsForm } from './CredentialsForm';
@@ -17,9 +16,11 @@ export function LoginScreen() {
   const session = useSession();
 
   return (
-    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+    <Screen>
       <Stack.Screen options={{ title: t('login.title.default') }} />
-      {session.endedBecause ? <Alert>{errorMessage(t, session.endedBecause)}</Alert> : null}
+      {session.endedBecause ? (
+        <FormMessage>{errorMessage(t, session.endedBecause)}</FormMessage>
+      ) : null}
       <CredentialsForm
         submitLabel={t('login.submit.default')}
         pendingLabel={t('login.submit.pending')}
@@ -36,31 +37,9 @@ export function LoginScreen() {
           return undefined;
         }}
       />
-      <TextLink onPress={() => router.push('/register')}>{t('login.toRegister.default')}</TextLink>
-    </ScrollView>
+      <Link href="/register" onPress={() => router.push('/register')}>
+        {t('login.toRegister.default')}
+      </Link>
+    </Screen>
   );
 }
-
-/** Secondary action shown as a link, still at least 48 dp high. */
-export function TextLink({ children, onPress }: { children: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="link" onPress={onPress} style={styles.link}>
-      <Text style={styles.linkText}>{children}</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  screen: {
-    flexGrow: 1,
-    gap: tokens.space4,
-    padding: tokens.space4,
-    backgroundColor: tokens.colorBackground,
-  },
-  link: { minHeight: tokens.targetMin, justifyContent: 'center', alignItems: 'center' },
-  linkText: {
-    color: tokens.colorPrimary,
-    fontSize: tokens.fontSizeMd,
-    textDecorationLine: 'underline',
-  },
-});

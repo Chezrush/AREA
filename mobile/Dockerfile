@@ -37,11 +37,15 @@ RUN npm install -g --no-fund "$(node -p "require('./package.json').packageManage
 
 COPY mobile/package.json mobile/
 COPY packages/api-client/package.json packages/api-client/
-# "mobile..." also installs the workspace packages the app depends on (the shared API client).
+COPY packages/ui-native/package.json packages/ui-native/
+COPY packages/ui-tokens/package.json packages/ui-tokens/
+# "mobile..." also installs the workspace packages the app depends on (the API client and AREA UI).
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
     pnpm install --frozen-lockfile --filter "mobile..." --store-dir /pnpm-store
 
 COPY packages/api-client/ packages/api-client/
+COPY packages/ui-native/ packages/ui-native/
+COPY packages/ui-tokens/ packages/ui-tokens/
 COPY mobile/ mobile/
 
 WORKDIR /repo/mobile

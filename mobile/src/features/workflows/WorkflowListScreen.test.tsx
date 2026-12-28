@@ -54,7 +54,7 @@ describe('WorkflowListScreen', () => {
     });
     await renderList();
 
-    await fireEvent(await screen.findByLabelText('Enable Playlist'), 'valueChange', true);
+    await fireEvent.press(await screen.findByRole('switch', { name: 'Enable Playlist' }));
 
     expect(await screen.findByText('Enabled')).toBeTruthy();
     const patch = server.mock.calls
@@ -70,7 +70,7 @@ describe('WorkflowListScreen', () => {
     });
     await renderList();
 
-    await fireEvent(await screen.findByLabelText('Enable Playlist'), 'valueChange', true);
+    await fireEvent.press(await screen.findByRole('switch', { name: 'Enable Playlist' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/Playlist could not be changed/);
     await waitFor(() => expect(screen.getByText('Disabled')).toBeTruthy());
