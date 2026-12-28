@@ -313,6 +313,24 @@ func TestUnknownWorkflowIsNotFound(t *testing.T) {
 	}
 }
 
+func TestEveryOperatorIsTranslatedBothWays(t *testing.T) {
+	for number, name := range workflowv1.Operator_name {
+		if number == 0 {
+			continue
+		}
+		graph := storedGraph()
+		graph.Nodes[1].Condition.Operator = workflowv1.Operator(number)
+		operator := strings.ToLower(strings.TrimPrefix(name, "OPERATOR_"))
+		body := `{"name":"a","graph":` + strings.Replace(graphJSON, `"equals"`, `"`+operator+`"`, 1) + `}`
+		workflows := &fakeWorkflows{graph: graph}
+		res := workflowsCall(t, workflows, http.MethodPost, "/v1/workflows", body)
+		if res.status != http.StatusCreated || !strings.Contains(string(res.body), `"operator":"`+operator+`"`) {
+			t.Fatalf("%s: status %d: %s", operator, res.status, res.body)
+		}
+		wantRequest(t, workflows, &workflowv1.CreateRequest{Name: "a", Graph: graph})
+	}
+}
+
 // refusedGraph is the error of workflow for a second condition.
 func refusedGraph(t *testing.T) error {
 	t.Helper()

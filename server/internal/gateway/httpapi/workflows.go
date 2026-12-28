@@ -38,11 +38,13 @@ var (
 		NodeKindCondition: workflowv1.NodeKind_NODE_KIND_CONDITION,
 	}
 	operators = map[ConditionOperator]workflowv1.Operator{
-		ConditionOperatorEquals:   workflowv1.Operator_OPERATOR_EQUALS,
-		ConditionOperatorContains: workflowv1.Operator_OPERATOR_CONTAINS,
-		ConditionOperatorGt:       workflowv1.Operator_OPERATOR_GT,
-		ConditionOperatorLt:       workflowv1.Operator_OPERATOR_LT,
-		ConditionOperatorExists:   workflowv1.Operator_OPERATOR_EXISTS,
+		ConditionOperatorEquals:    workflowv1.Operator_OPERATOR_EQUALS,
+		ConditionOperatorNotEquals: workflowv1.Operator_OPERATOR_NOT_EQUALS,
+		ConditionOperatorContains:  workflowv1.Operator_OPERATOR_CONTAINS,
+		ConditionOperatorGt:        workflowv1.Operator_OPERATOR_GT,
+		ConditionOperatorLt:        workflowv1.Operator_OPERATOR_LT,
+		ConditionOperatorExists:    workflowv1.Operator_OPERATOR_EXISTS,
+		ConditionOperatorIsEmpty:   workflowv1.Operator_OPERATOR_IS_EMPTY,
 	}
 	branches = map[EdgeBranch]workflowv1.Branch{
 		EdgeBranchNext:  workflowv1.Branch_BRANCH_NEXT,

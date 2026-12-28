@@ -87,6 +87,9 @@ const (
 	Operator_OPERATOR_GT          Operator = 3
 	Operator_OPERATOR_LT          Operator = 4
 	Operator_OPERATOR_EXISTS      Operator = 5
+	Operator_OPERATOR_NOT_EQUALS  Operator = 6
+	// True for a missing value and for an empty text.
+	Operator_OPERATOR_IS_EMPTY Operator = 7
 )
 
 // Enum value maps for Operator.
@@ -98,6 +101,8 @@ var (
 		3: "OPERATOR_GT",
 		4: "OPERATOR_LT",
 		5: "OPERATOR_EXISTS",
+		6: "OPERATOR_NOT_EQUALS",
+		7: "OPERATOR_IS_EMPTY",
 	}
 	Operator_value = map[string]int32{
 		"OPERATOR_UNSPECIFIED": 0,
@@ -106,6 +111,8 @@ var (
 		"OPERATOR_GT":          3,
 		"OPERATOR_LT":          4,
 		"OPERATOR_EXISTS":      5,
+		"OPERATOR_NOT_EQUALS":  6,
+		"OPERATOR_IS_EMPTY":    7,
 	}
 )
 
@@ -196,11 +203,11 @@ func (Branch) EnumDescriptor() ([]byte, []int) {
 type Condition struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Exactly one reference, looked up and not rendered: when it has no value,
-	// OPERATOR_EXISTS is false and the other operators fail the step with
-	// template.missing_value.
+	// OPERATOR_EXISTS is false, OPERATOR_IS_EMPTY is true and the other operators
+	// fail the step with template.missing_value.
 	Value    string   `protobuf:"bytes,1,opt,name=value,proto3" json:"value,omitempty"`
 	Operator Operator `protobuf:"varint,2,opt,name=operator,proto3,enum=area.workflow.v1.Operator" json:"operator,omitempty"`
-	// Literal, unset with OPERATOR_EXISTS. An empty string is a value.
+	// Literal, unset with OPERATOR_EXISTS and OPERATOR_IS_EMPTY. An empty string is a value.
 	CompareTo     *string `protobuf:"bytes,3,opt,name=compare_to,json=compareTo,proto3,oneof" json:"compare_to,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1846,14 +1853,16 @@ const file_area_workflow_v1_workflow_proto_rawDesc = "" +
 	"\x15NODE_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11NODE_KIND_TRIGGER\x10\x01\x12\x16\n" +
 	"\x12NODE_KIND_REACTION\x10\x02\x12\x17\n" +
-	"\x13NODE_KIND_CONDITION\x10\x03*\x87\x01\n" +
+	"\x13NODE_KIND_CONDITION\x10\x03*\xb7\x01\n" +
 	"\bOperator\x12\x18\n" +
 	"\x14OPERATOR_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fOPERATOR_EQUALS\x10\x01\x12\x15\n" +
 	"\x11OPERATOR_CONTAINS\x10\x02\x12\x0f\n" +
 	"\vOPERATOR_GT\x10\x03\x12\x0f\n" +
 	"\vOPERATOR_LT\x10\x04\x12\x13\n" +
-	"\x0fOPERATOR_EXISTS\x10\x05*T\n" +
+	"\x0fOPERATOR_EXISTS\x10\x05\x12\x17\n" +
+	"\x13OPERATOR_NOT_EQUALS\x10\x06\x12\x15\n" +
+	"\x11OPERATOR_IS_EMPTY\x10\a*T\n" +
 	"\x06Branch\x12\x16\n" +
 	"\x12BRANCH_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vBRANCH_NEXT\x10\x01\x12\x0f\n" +

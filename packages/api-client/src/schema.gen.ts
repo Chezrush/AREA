@@ -559,13 +559,18 @@ export interface components {
         Condition: {
             /**
              * @description Exactly one reference, looked up and not rendered: when it has no value, `exists` is
-             *     false and the other operators fail the step with `template.missing_value`.
+             *     false, `is_empty` is true and the other operators fail the step with
+             *     `template.missing_value`.
              * @example {{ trigger.title }}
              */
             value: string;
-            /** @enum {string} */
-            operator: "equals" | "contains" | "gt" | "lt" | "exists";
-            /** @description Literal, absent with `exists`. */
+            /**
+             * @description `is_empty` is true for a missing value and for an empty text; an empty text `exists`. More
+             *     operators may be added: a client shows one that it does not know as it is.
+             * @enum {string}
+             */
+            operator: "equals" | "not_equals" | "contains" | "gt" | "lt" | "exists" | "is_empty";
+            /** @description Literal, absent with `exists` and `is_empty`. */
             compareTo?: string;
         };
         Edge: {

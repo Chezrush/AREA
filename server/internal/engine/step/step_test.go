@@ -600,6 +600,9 @@ func TestConditionTakesOneBranch(t *testing.T) {
 	}{
 		{"holds", "bug,ui", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Contains, CompareTo: new("bug")}, "yes"},
 		{"does not hold", "feature", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Contains, CompareTo: new("bug")}, "no"},
+		{"a pre-release is not equal to false", true, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.NotEquals, CompareTo: new("false")}, "yes"},
+		{"a release is equal to false", false, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.NotEquals, CompareTo: new("false")}, "no"},
+		{"is empty on a missing value", nil, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.IsEmpty}, "yes"},
 		{"exists on a missing value", nil, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Exists}, "no"},
 	}
 	for _, tt := range tests {

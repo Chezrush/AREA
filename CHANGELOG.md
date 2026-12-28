@@ -9,6 +9,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Added
 
 - A workflow can be created paused (`enabled: false`) and have a `description` of at most 280 characters, and `PATCH /v1/workflows/{workflowId}` also changes the name and the description, without a new version (#473). `PUT` keeps the description and the state that it does not receive.
+- Two condition operators (#479): `not_equals`, and `is_empty`, true for a missing value and for an empty text.
 
 ### Changed
 

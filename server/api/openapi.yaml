@@ -948,10 +948,16 @@ components:
           type: string
           description: |
             Exactly one reference, looked up and not rendered: when it has no value, `exists` is
-            false and the other operators fail the step with `template.missing_value`.
+            false, `is_empty` is true and the other operators fail the step with
+            `template.missing_value`.
           example: "{{ trigger.title }}"
-        operator: { type: string, enum: [equals, contains, gt, lt, exists] }
-        compareTo: { type: string, description: "Literal, absent with `exists`." }
+        operator:
+          type: string
+          enum: [equals, not_equals, contains, gt, lt, exists, is_empty]
+          description: |
+            `is_empty` is true for a missing value and for an empty text; an empty text `exists`. More
+            operators may be added: a client shows one that it does not know as it is.
+        compareTo: { type: string, description: "Literal, absent with `exists` and `is_empty`." }
     Edge:
       type: object
       required: [from, to, branch]
