@@ -65,7 +65,7 @@ consentement de Discord, pas dans un workflow.
 
 | Réponse de Discord | Résultat |
 | --- | --- |
-| 401 ou 404 (webhook supprimé) | la connexion doit être autorisée de nouveau |
+| 401 ou 404 (webhook supprimé) | le message est renvoyé une fois après un rafraîchissement, comme pour chaque fournisseur ; refusé encore, la connexion doit être autorisée de nouveau |
 | 429 | réessayé après le délai que Discord indique |
 | 5xx, erreur réseau | `provider.unavailable`, réessayé |
 | tout autre statut | `provider.rejected`, non réessayé |

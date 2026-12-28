@@ -31,6 +31,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
+- A provider that refuses an access token before it expires no longer disconnects the service: `connector` refreshes the token once and repeats the call. The user is asked to connect again only when the refresh or the new token is refused too.
 - `connector` answers `provider.unavailable` at the deadline of its caller when a token refresh is slow, and the refresh goes on. A rate limit of a token endpoint now always comes with a delay (#485).
 - The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.
 

@@ -418,8 +418,13 @@ tables des quatre schémas sont **construites**.
   s'ajoute à la liste sans changer le code. (**Construit**)
 - Un jeton d'accès est rafraîchi quand il sert et qu'il va expirer, la connexion étant verrouillée
   pour que deux appels ne le rafraîchissent pas en même temps. Un fournisseur qui répond
-  `invalid_grant` fait passer la connexion en `needs_reauth`, de même qu'un fournisseur qui refuse le
-  jeton pendant un poll ou une réaction ; une panne la laisse connectée. (**Construit**)
+  `invalid_grant` fait passer la connexion en `needs_reauth` ; une panne la laisse connectée. (**Construit**)
+- Un fournisseur peut refuser un jeton avant son expiration. Le poll, la réaction ou la liste de choix
+  qui le découvre rafraîchit le jeton une fois, sous le même verrou, et s'exécute une fois de plus ; un
+  appel refusé au même moment prend le nouveau jeton au lieu de rafraîchir encore. La connexion ne passe
+  en `needs_reauth` que s'il n'y a pas de refresh token, si le rafraîchissement est refusé, ou si le
+  nouveau jeton l'est aussi. Une réaction peut être répétée ici parce que le fournisseur a refusé la
+  première requête : rien n'a été fait. `connector` ne retente aucun autre échec. (**Construit**)
 - Une connexion perdue garde sa raison et sa date. `revoked` : le fournisseur refuse l'accès, retiré par
   l'utilisateur ou par le fournisseur, qu'aucun ne distingue. `expired` : l'accès est arrivé à son terme
   et le fournisseur n'a pas donné de refresh token. La première perte est gardée jusqu'à ce que

@@ -398,8 +398,13 @@ tables of all four schemas are **built**.
   be added to the list without a change of code. (**Built**)
 - An access token is refreshed when it is used and about to expire, with the connection locked so
   that two calls never refresh it at once. A provider that answers `invalid_grant` puts the
-  connection in `needs_reauth`, as does a provider that refuses the token during a poll or a
-  reaction; an outage leaves it connected. (**Built**)
+  connection in `needs_reauth`; an outage leaves it connected. (**Built**)
+- A provider may refuse a token before it expires. The poll, the reaction or the list of choices that
+  finds it refreshes the token once, under the same lock, and runs once more; a call refused at the same
+  time takes the new token instead of refreshing again. The connection only becomes `needs_reauth` when
+  there is no refresh token, when the refresh is refused, or when the new token is refused too. A
+  reaction can be repeated here because the provider refused the first request: nothing was done. No
+  other failure is retried by `connector`. (**Built**)
 - A lost connection keeps why and since when. `revoked`: the provider refuses the access, whether the
   user or the provider withdrew it, which no provider tells apart. `expired`: the access has run out and
   the provider gave no refresh token. The first loss is kept until the user connects again. (**Built**)

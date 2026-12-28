@@ -339,6 +339,20 @@ func TestOptionsWithoutAUsableConnection(t *testing.T) {
 	}
 }
 
+func TestOptionsWithATokenThatIsRefusedOnce(t *testing.T) {
+	l := newListing(t)
+	l.connect(t, "fake")
+	l.list = func(ctx context.Context, call catalog.Call, parent, cursor string) (catalog.OptionPage, error) {
+		if call.AccessToken == "access-1" {
+			return catalog.OptionPage{}, catalog.ErrTokenRejected
+		}
+		return threePages(ctx, call, parent, cursor)
+	}
+	if got, _ := l.options(t, l.ask()); got != "a,b,c,d,e,f" {
+		t.Errorf("options: %s", got)
+	}
+}
+
 func TestOptionsThatCannotBeAsked(t *testing.T) {
 	l := newListing(t)
 	l.connect(t, "fake")

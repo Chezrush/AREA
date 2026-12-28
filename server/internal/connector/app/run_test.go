@@ -358,8 +358,8 @@ func TestARejectedTokenAsksForANewAuthorization(t *testing.T) {
 	}
 	_, err = r.runner.Poll(context.Background(), r.trigger(), nil)
 	wantCode(t, err, apperr.ConnectionNeedsReauth)
-	// The refused call is not tried again with a refreshed token.
-	if refreshes := r.provider.usedRefreshTokens(); r.sent.Load() != 1 || len(refreshes) != 0 {
+	// The refused call was tried once more with a new token, which was refused too.
+	if refreshes := r.provider.usedRefreshTokens(); r.sent.Load() != 2 || len(refreshes) != 1 {
 		t.Errorf("%d calls, refreshes %v", r.sent.Load(), refreshes)
 	}
 }
@@ -460,14 +460,16 @@ func TestARejectedRefreshedTokenIsMarkedToo(t *testing.T) {
 	r := newRunning(t, limits)
 	r.connect(t, "fake")
 	r.clock.Advance(2 * time.Hour)
+	var used []string
 	r.poll = func(call catalog.Call, _ []byte) (catalog.Batch, error) {
-		if call.AccessToken != "access-2" || call.Secret != webhookURL {
-			t.Errorf("after a refresh: %q %q", call.AccessToken, call.Secret)
-		}
+		used = append(used, call.AccessToken+" "+call.Secret)
 		return catalog.Batch{}, catalog.ErrTokenRejected
 	}
 	_, err := r.runner.Poll(context.Background(), r.trigger(), nil)
 	wantCode(t, err, apperr.ConnectionNeedsReauth)
+	if !slices.Equal(used, []string{"access-2 " + webhookURL, "access-3 " + webhookURL}) {
+		t.Errorf("calls: %q", used)
+	}
 }
 
 func TestHandlerErrors(t *testing.T) {

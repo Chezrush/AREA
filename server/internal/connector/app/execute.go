@@ -12,6 +12,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/structpb"
 
+	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
@@ -123,9 +124,14 @@ func (r *Runner) run(ctx context.Context, reaction Component, key string) (*stru
 	if err != nil {
 		return nil, err
 	}
-	values, err := component.Handler(ctx, s.call, key)
+	var values map[string]any
+	err = r.attempt(ctx, reaction, s, func(call catalog.Call) error {
+		var err error
+		values, err = component.Handler(ctx, call, key)
+		return err
+	})
 	if err != nil {
-		return nil, r.failure(ctx, reaction, s, err)
+		return nil, err
 	}
 	outputs, err := publish(component.Outputs, values)
 	if err != nil {

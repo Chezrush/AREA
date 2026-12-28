@@ -162,13 +162,18 @@ func (r *Runner) optionPage(ctx context.Context, component Component, s session,
 	if page, ok := r.options.get(string(key), r.connections.clock.Now()); ok {
 		return page, nil
 	}
-	page, err := handler(ctx, s.call, parent, cursor)
-	if err != nil {
+	var page catalog.OptionPage
+	err = r.attempt(ctx, component, s, func(call catalog.Call) error {
+		var err error
+		page, err = handler(ctx, call, parent, cursor)
 		if limited, ok := rateLimit(err); ok && limited.RetryAfter <= 0 {
 			// The API always says how long to wait.
-			err = catalog.RateLimitedError{RetryAfter: defaultRetryAfter}
+			return catalog.RateLimitedError{RetryAfter: defaultRetryAfter}
 		}
-		return catalog.OptionPage{}, r.failure(ctx, component, s, err)
+		return err
+	})
+	if err != nil {
+		return catalog.OptionPage{}, err
 	}
 	page.Options = usableOptions(page.Options)
 	r.options.put(string(key), page, r.connections.clock.Now())

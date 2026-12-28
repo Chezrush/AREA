@@ -75,7 +75,7 @@ Les deux ne demandent rien de plus que `public_repo`. Un dépôt qui n'est pas �
 
 | Réponse de GitHub | Résultat |
 | --- | --- |
-| 401 | la connexion doit être autorisée de nouveau |
+| 401 | le jeton est rafraîchi et la requête renvoyée une fois ; refusée encore, ou sans refresh token, la connexion doit être autorisée de nouveau |
 | 429, ou 403 pour une limite de requêtes | réessayé après le délai que GitHub indique, une minute sans délai |
 | 5xx, erreur réseau | `provider.unavailable`, réessayé |
 | tout autre statut (dépôt absent ou renommé, issues désactivées, issue verrouillée) | `provider.rejected`, non réessayé |

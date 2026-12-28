@@ -61,7 +61,7 @@ consent screen of Discord, not in a workflow.
 
 | Discord answers | Outcome |
 | --- | --- |
-| 401 or 404 (webhook deleted) | the connection must be authorized again |
+| 401 or 404 (webhook deleted) | the message is sent once more after a refresh, like for every provider; refused again, the connection must be authorized again |
 | 429 | retried after the delay that Discord gives |
 | 5xx, network error | `provider.unavailable`, retried |
 | any other status | `provider.rejected`, not retried |

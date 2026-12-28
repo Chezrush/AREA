@@ -42,15 +42,14 @@ func (c *Connections) AccessToken(ctx context.Context, userID uuid.UUID, provide
 // usable is AccessToken that also returns the state of the connection the token
 // comes from. A connectionID that is not empty must name that connection.
 func (c *Connections) usable(ctx context.Context, userID uuid.UUID, providerID, connectionID string) (Stored, string, error) {
-	notConnected := apperr.New(apperr.ConnectionNotFound, "The service is not connected.")
 	stored, err := c.store.Tokens(ctx, userID, providerID)
 	switch {
 	case errors.Is(err, ErrNotFound):
-		return Stored{}, "", notConnected
+		return Stored{}, "", notConnected()
 	case err != nil:
 		return Stored{}, "", err
 	case connectionID != "" && !sameID(connectionID, stored.ConnectionID):
-		return Stored{}, "", notConnected
+		return Stored{}, "", notConnected()
 	case stored.Status == StatusNeedsReauth:
 		return Stored{}, "", needsReauth()
 	case c.fresh(stored.Tokens.ExpiresAt):
@@ -58,13 +57,44 @@ func (c *Connections) usable(ctx context.Context, userID uuid.UUID, providerID, 
 		return stored, token, err
 	}
 
+	return c.renewed(ctx, userID, providerID, func(ctx context.Context, current Stored) (string, Update, error) {
+		return c.refresh(ctx, providerID, current)
+	})
+}
+
+// replacement is a token to use instead of the one of refused, which the provider
+// no longer accepts although it has not expired. The token is refreshed once,
+// whoever asks: a call that was refused the same one takes the new one.
+func (c *Connections) replacement(ctx context.Context, userID uuid.UUID, providerID string, refused Stored) (Stored, string, error) {
+	return c.renewed(ctx, userID, providerID, func(ctx context.Context, current Stored) (string, Update, error) {
+		switch {
+		case current.Status == StatusNeedsReauth:
+			return "", Update{}, nil
+		case current.ConnectionID != refused.ConnectionID || current.AccountID != refused.AccountID:
+			// The call was prepared for another account: only its caller can start it again.
+			return "", Update{}, renewedMeanwhile()
+		case !bytes.Equal(current.Tokens.Access, refused.Tokens.Access):
+			token, err := c.openAccess(current)
+			return token, Update{}, err
+		case current.Tokens.Refresh == nil:
+			return "", Update{NeedsReauth: ReasonRevoked}, nil
+		}
+		return c.sendRefresh(ctx, providerID, current)
+	})
+}
+
+// renewed runs refresh while no other call can, and returns the token it gives
+// with the state of the connection the token comes from.
+func (c *Connections) renewed(ctx context.Context, userID uuid.UUID, providerID string,
+	refresh func(context.Context, Stored) (string, Update, error),
+) (Stored, string, error) {
 	var token string
 	var used Stored
 	var lost bool
-	err = c.renew(ctx, userID, providerID, func(ctx context.Context, current Stored) (Update, error) {
+	err := c.renew(ctx, userID, providerID, func(ctx context.Context, current Stored) (Update, error) {
 		var update Update
 		var err error
-		token, update, err = c.refresh(ctx, providerID, current)
+		token, update, err = refresh(ctx, current)
 		lost = update.NeedsReauth != "" || current.Status == StatusNeedsReauth
 		used = current
 		if update.Tokens != nil {
@@ -74,7 +104,7 @@ func (c *Connections) usable(ctx context.Context, userID uuid.UUID, providerID, 
 	})
 	switch {
 	case errors.Is(err, ErrNotFound):
-		return Stored{}, "", notConnected
+		return Stored{}, "", notConnected()
 	case err != nil:
 		return Stored{}, "", err
 	case lost:
@@ -84,7 +114,7 @@ func (c *Connections) usable(ctx context.Context, userID uuid.UUID, providerID, 
 }
 
 // reject marks the connection of used as needing a new authorization, after the
-// provider refused its access token. A connection that got another token in the
+// provider refused its access token and the one that replaced it. A connection that got another token in the
 // meantime is left alone: the caller only has to try again.
 func (c *Connections) reject(ctx context.Context, userID uuid.UUID, providerID string, used Stored) error {
 	var replaced bool
@@ -101,7 +131,7 @@ func (c *Connections) reject(ctx context.Context, userID uuid.UUID, providerID s
 			slog.String("connection_id", used.ConnectionID.String()), slog.Any("error", err))
 	}
 	if replaced {
-		return apperr.New(apperr.ProviderUnavailable, "The access to the service was renewed meanwhile.")
+		return renewedMeanwhile()
 	}
 	return needsReauth()
 }
@@ -168,7 +198,11 @@ func (c *Connections) refresh(ctx context.Context, providerID string, current St
 		}
 		return "", Update{NeedsReauth: ReasonExpired}, nil
 	}
+	return c.sendRefresh(ctx, providerID, current)
+}
 
+// sendRefresh exchanges the refresh token of a connection that is held.
+func (c *Connections) sendRefresh(ctx context.Context, providerID string, current Stored) (string, Update, error) {
 	unavailable := apperr.New(apperr.ProviderUnavailable, "The service cannot renew the access for now.")
 	p, known := c.providers[providerID]
 	if !known || !p.configured {
@@ -245,6 +279,14 @@ func (c *Connections) expiry(token *oauth2.Token) time.Time {
 		return c.clock.Now().Add(time.Duration(token.ExpiresIn) * time.Second)
 	}
 	return token.Expiry
+}
+
+func notConnected() error {
+	return apperr.New(apperr.ConnectionNotFound, "The service is not connected.")
+}
+
+func renewedMeanwhile() error {
+	return apperr.New(apperr.ProviderUnavailable, "The access to the service was renewed meanwhile.")
 }
 
 func needsReauth() error {
