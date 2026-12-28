@@ -5,16 +5,16 @@
   "color": "grenadine",
   "name": {"en": "The email that cannot wait", "fr": "Le mail qui ne peut pas attendre"},
   "summary": {
-    "en": "An email whose subject says “urgent” is announced on Discord.",
-    "fr": "Un mail dont l’objet dit « urgent » est annoncé sur Discord."
+    "en": "An email whose subject contains “urgent”, in lower case, is announced on Discord.",
+    "fr": "Un mail dont l’objet contient « urgent », en minuscules, est annoncé sur Discord."
   },
   "description": {
-    "en": "When you receive an email whose subject contains “urgent”, its sender and its subject go to the Discord channel that you connected. The content of the email is never sent.",
-    "fr": "Quand tu reçois un mail dont l’objet contient « urgent », son expéditeur et son objet partent dans le salon Discord que tu as connecté. Le contenu du mail n’est jamais envoyé."
+    "en": "When you receive an email whose subject contains “urgent”, in lower case, its sender and its subject go to the Discord channel that you connected. Capital letters count: “Urgent” or “URGENT” sends nothing. The content of the email is never sent.",
+    "fr": "Quand tu reçois un mail dont l’objet contient « urgent », en minuscules, son expéditeur et son objet partent dans le salon Discord que tu as connecté. Les majuscules comptent : « Urgent » ou « URGENT » n’envoie rien. Le contenu du mail n’est jamais envoyé."
   },
   "steps": {
     "trigger": {"en": "An email arrives", "fr": "Un mail arrive"},
-    "condition": {"en": "The subject contains “urgent”", "fr": "L’objet contient « urgent »"},
+    "condition": {"en": "The subject contains “urgent”, in lower case", "fr": "L’objet contient « urgent », en minuscules"},
     "announce": {"en": "Send a message", "fr": "Envoyer un message"}
   },
   "settings": [

@@ -28,7 +28,10 @@ texte trop long arrête `workflow` au démarrage.
 
 Une `suggestion` est une valeur qui marche telle quelle, comme le texte d'un message. Un `example` montre la
 forme d'une valeur que seul l'utilisateur connaît, comme le nom d'un dépôt. Chaque paramètre marqué `personal`
-dans le manifeste de son service doit être un réglage : cela se vérifie en relecture.
+dans le manifeste de son service doit être un réglage : le test ci-dessous le vérifie.
+
+Une condition compare les textes tels quels : `contains` avec `bug` ne trouve pas `Bug`. Un modèle qui en utilise
+une le dit dans son résumé, dans sa description et dans le titre de l'étape.
 
 ## Ajouter un modèle
 
@@ -70,7 +73,7 @@ ou quitté le Store depuis, ou `404 workflow.not_found` si le workflow a été s
 
 ## Recherche
 
-`q` est cherché dans le nom et dans le résumé, dans les deux langues, sans tenir compte de la casse. Les accents
-comptent : `like` ne trouve pas `liké`. Les modèles sont cherchés en mémoire : ce sont quelques dizaines de
+`q` est cherché dans le nom et dans le résumé, dans les deux langues. La casse, les accents et la forme de
+l'apostrophe ne comptent pas : `like` trouve `liké`, et `l'heure` trouve `l’heure`. Les modèles sont cherchés en mémoire : ce sont quelques dizaines de
 fichiers, déjà chargés. `category` et `serviceId` réduisent la liste. Les modèles à la une viennent d'abord,
 puis les slugs dans l'ordre.

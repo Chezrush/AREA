@@ -3,6 +3,7 @@
   "updatedAt": "2026-12-27",
   "category": "dev",
   "color": "curacao",
+  "featured": true,
   "name": {"en": "Tell everyone", "fr": "Préviens tout le monde"},
   "summary": {
     "en": "Every new GitHub issue is announced on Discord.",

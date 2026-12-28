@@ -2159,7 +2159,7 @@ type GetRunStatsParams struct {
 
 // ListTemplatesParams defines parameters for ListTemplates.
 type ListTemplatesParams struct {
-	// Q Text to look for in the name and the summary, in both languages, whatever the case.
+	// Q Text to look for in the name and the summary, in both languages, whatever the case and the accents.
 	Q        *string           `form:"q,omitempty" json:"q,omitempty"`
 	Category *TemplateCategory `form:"category,omitempty" json:"category,omitempty"`
 

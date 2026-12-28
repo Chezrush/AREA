@@ -690,7 +690,7 @@ paths:
         - name: q
           in: query
           required: false
-          description: Text to look for in the name and the summary, in both languages, whatever the case.
+          description: Text to look for in the name and the summary, in both languages, whatever the case and the accents.
           schema: { type: string, maxLength: 100 }
         - name: category
           in: query

@@ -2535,7 +2535,7 @@ export interface operations {
     listTemplates: {
         parameters: {
             query?: {
-                /** @description Text to look for in the name and the summary, in both languages, whatever the case. */
+                /** @description Text to look for in the name and the summary, in both languages, whatever the case and the accents. */
                 q?: string;
                 category?: components["schemas"]["TemplateCategory"];
                 /** @description Service used by any step of the template. */

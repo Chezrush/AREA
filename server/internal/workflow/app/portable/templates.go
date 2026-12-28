@@ -8,7 +8,10 @@ import (
 	"io/fs"
 	"slices"
 	"strings"
+	"unicode"
 	"uuid"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/workflow/app"
@@ -43,7 +46,8 @@ func NewTemplates(files fs.FS, service *Service, listings Listings) (*Templates,
 
 // Search selects templates. An empty field selects them all.
 type Search struct {
-	// Text is looked for in the name and the summary, in every language.
+	// Text is looked for in the name and the summary, in every language, whatever the
+	// case and the accents.
 	Text                string
 	Category, ServiceID string
 	Limit               int
@@ -132,10 +136,25 @@ func (c Card) position() string {
 }
 
 func (s Search) matches(c Card) bool {
-	texts := strings.ToLower(strings.Join([]string{c.Name.En, c.Name.Fr, c.Summary.En, c.Summary.Fr}, "\n"))
+	texts := searchable(strings.Join([]string{c.Name.En, c.Name.Fr, c.Summary.En, c.Summary.Fr}, "\n"))
 	return (s.Category == "" || s.Category == c.Category) &&
 		(s.ServiceID == "" || slices.Contains(c.Services, s.ServiceID)) &&
-		strings.Contains(texts, strings.ToLower(strings.TrimSpace(s.Text)))
+		strings.Contains(texts, searchable(strings.TrimSpace(s.Text)))
+}
+
+// searchable keeps what counts in a search: neither the case nor the accents, whether
+// they are typed as one character or two, nor the shape of an apostrophe.
+func searchable(text string) string {
+	bare := strings.Map(func(r rune) rune {
+		switch {
+		case unicode.Is(unicode.Mn, r):
+			return -1
+		case r == '’':
+			return '\''
+		}
+		return r
+	}, norm.NFD.String(strings.ToLower(text)))
+	return norm.NFC.String(bare)
 }
 
 // Get returns a published template, with what the user of the call has of each service.

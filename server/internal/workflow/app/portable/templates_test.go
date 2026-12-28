@@ -41,16 +41,21 @@ func slugs(t *testing.T, from *portable.Templates, search portable.Search) []str
 
 func TestSearch(t *testing.T) {
 	official := store(t, nil)
+	// Without its accent, the French "liké" is also the English "like" of another template.
 	for name, tc := range map[string]struct {
 		search portable.Search
 		want   []string
 	}{
 		"english name":             {portable.Search{Text: "SHARE your"}, []string{"share-your-sound"}},
 		"french name":              {portable.Search{Text: "partage ton"}, []string{"share-your-sound"}},
-		"french summary, accents":  {portable.Search{Text: " LIKÉ "}, []string{"liked-to-playlist"}},
+		"french summary, accents":  {portable.Search{Text: " LIKÉ "}, []string{"liked-to-playlist", "share-your-sound"}},
+		"without its accent":       {portable.Search{Text: "like"}, []string{"liked-to-playlist", "share-your-sound"}},
+		"accent in two characters": {portable.Search{Text: "like\u0301"}, []string{"liked-to-playlist", "share-your-sound"}},
+		"straight apostrophe":      {portable.Search{Text: "BLOQUE L'HEURE"}, []string{"book-the-hour"}},
+		"curly apostrophe":         {portable.Search{Text: "bloque l’heure"}, []string{"book-the-hour"}},
 		"category":                 {portable.Search{Category: "music"}, []string{"liked-to-playlist", "share-your-sound", "your-anthem"}},
 		"service and category":     {portable.Search{Category: "music", ServiceID: "discord"}, []string{"share-your-sound", "your-anthem"}},
-		"service, featured before": {portable.Search{Category: "dev", ServiceID: "discord"}, []string{"no-bug-unnoticed", "tell-everyone"}},
+		"service, featured before": {portable.Search{Category: "dev", ServiceID: "discord"}, []string{"tell-everyone", "no-bug-unnoticed"}},
 		"nothing":                  {portable.Search{Text: "carburateur"}, nil},
 	} {
 		if got := slugs(t, official, tc.search); !slices.Equal(got, tc.want) {
@@ -62,7 +67,7 @@ func TestSearch(t *testing.T) {
 func TestPagesHoldEachTemplateOnce(t *testing.T) {
 	official := store(t, fakeListings{"your-anthem": {Published: true, Featured: true}})
 	all := slugs(t, official, portable.Search{})
-	if len(all) != 9 || !slices.Equal(all[:2], []string{"no-bug-unnoticed", "your-anthem"}) {
+	if len(all) != 9 || !slices.Equal(all[:2], []string{"tell-everyone", "your-anthem"}) {
 		t.Fatalf("list = %v, want the featured ones first", all)
 	}
 	var paged []string
