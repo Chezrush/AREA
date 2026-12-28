@@ -54,6 +54,6 @@ reactions:
       type: object
       required: [playlist, track_uri]
       properties:
-        playlist: { type: string, label: { en: "Playlist (link, URI or id)", fr: "Playlist (lien, URI ou identifiant)" }, pattern: '^(spotify:playlist:|https://open\.spotify\.com/(intl-[a-z]{2}(-[A-Za-z]{2})?/)?playlist/)?[A-Za-z0-9]{1,64}(\?[A-Za-z0-9=&_\-]*)?$' }
+        playlist: { type: string, label: { en: "Playlist (link, URI or id)", fr: "Playlist (lien, URI ou identifiant)" }, personal: true, pattern: '^(spotify:playlist:|https://open\.spotify\.com/(intl-[a-z]{2}(-[A-Za-z]{2})?/)?playlist/)?[A-Za-z0-9]{1,64}(\?[A-Za-z0-9=&_\-]*)?$' }
         track_uri: { type: string, label: { en: "Track URI", fr: "URI du titre" }, pattern: '^spotify:track:[A-Za-z0-9]{1,64}$' }
     outputs: { snapshot_id: string }

@@ -17,7 +17,9 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/service"
 	"github.com/Chezrush/AREA/server/internal/workflow"
 	"github.com/Chezrush/AREA/server/internal/workflow/app"
+	"github.com/Chezrush/AREA/server/internal/workflow/app/portable"
 	"github.com/Chezrush/AREA/server/internal/workflow/grpcapi"
+	"github.com/Chezrush/AREA/server/internal/workflow/services"
 	"github.com/Chezrush/AREA/server/internal/workflow/store"
 	"github.com/Chezrush/AREA/server/internal/workflow/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/workflow/validation"
@@ -70,10 +72,14 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		pool.Close()
 		return service.Process{}, err
 	}
-	validator := validation.New(connectorv1.NewConnectorServiceClient(connector), cfg.ConnectorTimeout)
+	connectorClient := connectorv1.NewConnectorServiceClient(connector)
+	validator := validation.New(connectorClient, cfg.ConnectorTimeout)
 	workflows := app.New(store.New(pool), validator, enginev1.NewEngineServiceClient(engine), clock.System{}, cfg.EngineTimeout)
 	workflows.LimitPerUser(cfg.MaxPerUser)
-	workflowv1.RegisterWorkflowServiceServer(rt.GRPC, grpcapi.New(workflows, validator, rt.Logger))
+	server := grpcapi.New(workflows, validator, rt.Logger)
+	workflowv1.RegisterWorkflowServiceServer(rt.GRPC, server)
+	files := portable.New(workflows, services.New(connectorClient, cfg.ConnectorTimeout))
+	workflowv1.RegisterWorkflowFileServiceServer(rt.GRPC, grpcapi.NewFileServer(files, server))
 	return service.Process{Close: func() {
 		_ = connector.Close()
 		_ = engine.Close()

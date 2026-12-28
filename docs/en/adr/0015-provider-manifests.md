@@ -43,7 +43,9 @@ embedded in the binary, and one line in `providers/all.go`.
 Parameters are a small subset of JSON Schema (`type`, `required`, `properties`, and per property
 `label`, `enum`, `format`, `minLength`, `maxLength`, `minimum`, `maximum`, `pattern`), the one the API
 contract publishes. `label` is not standard JSON Schema: it is required, so that a client can show a
-form for a new service in both languages without any change.
+form for a new service in both languages without any change. `personal: true` is not standard either: it
+marks a value that is secret or belongs to the account of the user, which an
+[exported workflow](../server/area-file-format.md) leaves out.
 
 ## Consequences
 

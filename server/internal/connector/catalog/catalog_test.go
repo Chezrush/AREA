@@ -124,6 +124,17 @@ func TestBuildPublishesWhatTheManifestsDeclare(t *testing.T) {
 	}
 }
 
+// workflow reads the flag in the schema, to leave the value out of an exported file.
+func TestBuildMarksAPersonalParameter(t *testing.T) {
+	marked := strings.Replace(spotify, "minLength: 1", "minLength: 1, personal: true", 1)
+	for manifest, want := range map[string]any{spotify: nil, marked: true} {
+		properties := mustBuild(t, manifest).GetProviders()[0].GetActions()[0].GetParamsSchema().AsMap()["properties"]
+		if got := properties.(map[string]any)["artist_name"].(map[string]any)["personal"]; got != want {
+			t.Errorf("personal = %v, want %v", got, want)
+		}
+	}
+}
+
 func TestBuildWithoutProvider(t *testing.T) {
 	response := mustBuild(t)
 	if len(response.GetProviders()) != 0 || response.GetCatalogVersion() == "" {

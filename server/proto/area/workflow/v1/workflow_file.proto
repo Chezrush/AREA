@@ -1,0 +1,32 @@
+syntax = "proto3";
+
+package area.workflow.v1;
+
+// WorkflowFileService turns a workflow into a file that another user can take.
+// The format of the file is described in docs/en/server/area-file-format.md.
+//
+// Caller: gateway. Every method reads the user from the signed internal token,
+// never from the request. Errors follow the rules of WorkflowService.
+service WorkflowFileService {
+  // Export returns the current version of a workflow as a file, without any
+  // connection, token or user identifier. A parameter that the catalogue marks as
+  // personal is left out. The same version gives the same bytes as long as the
+  // catalogue marks the same parameters.
+  //
+  // Errors: NOT_FOUND (workflow.not_found), INVALID_ARGUMENT, UNAVAILABLE (the
+  // catalogue cannot be read: nothing tells which parameters to leave out).
+  rpc Export(ExportRequest) returns (ExportResponse);
+}
+
+// ExportRequest names the workflow to export.
+message ExportRequest {
+  string workflow_id = 1;
+}
+
+// ExportResponse is the file.
+message ExportResponse {
+  // JSON, in UTF-8.
+  bytes content = 1;
+  // Name of the workflow made safe for a file, with the extension ".area.json".
+  string file_name = 2;
+}

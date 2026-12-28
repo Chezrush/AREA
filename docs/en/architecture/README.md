@@ -215,6 +215,13 @@ stays saved. Repeating the request sends the state again:
 watching the previous state, so a workflow shown as disabled can still run. A workflow is removed only
 after `engine` accepted its disabled hook. Idempotency keys are kept without expiry: no purge exists yet.
 
+### 4.3 Sharing a workflow
+
+**Built**. `GET /v1/workflows/{workflowId}/export` gives the current version as a file, without any account
+and without the values that the catalogue marks as personal. `workflow` reads the catalogue for that: when
+it cannot, nothing is exported. The format, what its digest proves and its limits are in
+[the workflow file](../server/area-file-format.md).
+
 ## 5. Life of a run (Built)
 
 From [ADR 0006](../adr/0006-hooks-detection-deduplication.md),

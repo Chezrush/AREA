@@ -365,6 +365,36 @@ func (e ServiceDisplayColor) Valid() bool {
 	}
 }
 
+// Defines values for WorkflowFileFormat.
+const (
+	WorkflowFileFormatAreaWorkflow WorkflowFileFormat = "area.workflow"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowFileFormat enum.
+func (e WorkflowFileFormat) Valid() bool {
+	switch e {
+	case WorkflowFileFormatAreaWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowFileIntegrityAlgorithm.
+const (
+	WorkflowFileIntegrityAlgorithmSha256 WorkflowFileIntegrityAlgorithm = "sha256"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowFileIntegrityAlgorithm enum.
+func (e WorkflowFileIntegrityAlgorithm) Valid() bool {
+	switch e {
+	case WorkflowFileIntegrityAlgorithmSha256:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoginJSONBodySession.
 const (
 	LoginJSONBodySessionBearer LoginJSONBodySession = "bearer"
@@ -624,13 +654,17 @@ type ParamSchema struct {
 	Format *string   `json:"format,omitempty"`
 
 	// Label Field label, given by the server so that a new service needs no client change.
-	Label     *LocalizedText  `json:"label,omitempty"`
-	MaxLength *int            `json:"maxLength,omitempty"`
-	Maximum   *float64        `json:"maximum,omitempty"`
-	MinLength *int            `json:"minLength,omitempty"`
-	Minimum   *float64        `json:"minimum,omitempty"`
-	Pattern   *string         `json:"pattern,omitempty"`
-	Type      ParamSchemaType `json:"type"`
+	Label     *LocalizedText `json:"label,omitempty"`
+	MaxLength *int           `json:"maxLength,omitempty"`
+	Maximum   *float64       `json:"maximum,omitempty"`
+	MinLength *int           `json:"minLength,omitempty"`
+	Minimum   *float64       `json:"minimum,omitempty"`
+	Pattern   *string        `json:"pattern,omitempty"`
+
+	// Personal The value is secret or belongs to the account of the user, such as a repository: an exported
+	// file leaves it out, and whoever imports the file fills it in. Absent when false.
+	Personal *bool           `json:"personal,omitempty"`
+	Type     ParamSchemaType `json:"type"`
 }
 
 // ParamSchemaType defines model for ParamSchema.Type.
@@ -895,6 +929,47 @@ type Workflow struct {
 //
 // Example: Tell the team on Discord when a bug is reported
 type WorkflowDescription = string
+
+// WorkflowFile An exported workflow, version 1 of the format.
+type WorkflowFile struct {
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description   *WorkflowDescription `json:"description,omitempty"`
+	Format        WorkflowFileFormat   `json:"format"`
+	FormatVersion int                  `json:"formatVersion"`
+
+	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
+	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
+	Graph Graph `json:"graph"`
+
+	// Integrity SHA-256 of the file without this field, in canonical JSON (RFC 8785). It shows a file
+	// damaged or edited by hand. It is not a signature: it does not say who wrote the file.
+	Integrity struct {
+		Algorithm WorkflowFileIntegrityAlgorithm `json:"algorithm"`
+		Digest    string                         `json:"digest"`
+	} `json:"integrity"`
+	Name string `json:"name"`
+
+	// Settings The parameters that the file leaves to whoever imports it. Absent when there is none.
+	Settings *[]struct {
+		// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+		// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+		//
+		//
+		// Example: 2
+		NodeId NodeId `json:"nodeId"`
+		Param  string `json:"param"`
+	} `json:"settings,omitempty"`
+}
+
+// WorkflowFileFormat defines model for WorkflowFile.Format.
+type WorkflowFileFormat string
+
+// WorkflowFileIntegrityAlgorithm defines model for WorkflowFile.Integrity.Algorithm.
+type WorkflowFileIntegrityAlgorithm string
 
 // WorkflowPage defines model for WorkflowPage.
 type WorkflowPage struct {
@@ -1206,6 +1281,9 @@ type ServerInterface interface {
 	// DuplicateWorkflow Copy a workflow into a new one, paused
 	// (POST /v1/workflows/{workflowId}/duplicate)
 	DuplicateWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params DuplicateWorkflowParams)
+	// ExportWorkflow The current version of a workflow as a file to share
+	// (GET /v1/workflows/{workflowId}/export)
+	ExportWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
 	// ListRuns Execution history of a workflow, newest first
 	// (GET /v1/workflows/{workflowId}/runs)
 	ListRuns(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params ListRunsParams)
@@ -1901,6 +1979,32 @@ func (siw *ServerInterfaceWrapper) DuplicateWorkflow(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ExportWorkflow operation middleware
+func (siw *ServerInterfaceWrapper) ExportWorkflow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowId WorkflowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportWorkflow(w, r, workflowId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRuns operation middleware
 func (siw *ServerInterfaceWrapper) ListRuns(w http.ResponseWriter, r *http.Request) {
 
@@ -2095,6 +2199,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.SetWorkflowEnabled)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.UpdateWorkflow)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workflows/{workflowId}/duplicate", wrapper.DuplicateWorkflow)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workflows/{workflowId}/export", wrapper.ExportWorkflow)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workflows/{workflowId}/runs", wrapper.ListRuns)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/stats", wrapper.GetRunStats)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/runs/{runId}", wrapper.GetRun)
@@ -5102,6 +5207,154 @@ func (response DuplicateWorkflowdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ExportWorkflowRequestObject struct {
+	WorkflowId WorkflowId `json:"workflowId"`
+}
+
+type ExportWorkflowResponseObject interface {
+	VisitExportWorkflowResponse(w http.ResponseWriter) error
+}
+
+type ExportWorkflow200ResponseHeaders struct {
+	ContentDisposition string
+	XRequestID         *string
+}
+
+type ExportWorkflow200ApplicationVndAreaWorkflowPlusJSONResponse struct {
+	Body    WorkflowFile
+	Headers ExportWorkflow200ResponseHeaders
+}
+
+func (response ExportWorkflow200ApplicationVndAreaWorkflowPlusJSONResponse) VisitExportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.area.workflow+json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkflow400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportWorkflow400ApplicationProblemPlusJSONResponse) VisitExportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkflow401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportWorkflow401ApplicationProblemPlusJSONResponse) VisitExportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkflow404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportWorkflow404ApplicationProblemPlusJSONResponse) VisitExportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkflowdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ExportWorkflowdefaultApplicationProblemPlusJSONResponse) VisitExportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRunsRequestObject struct {
 	WorkflowId WorkflowId `json:"workflowId"`
 	Params     ListRunsParams
@@ -5308,6 +5561,9 @@ type StrictServerInterface interface {
 	// DuplicateWorkflow Copy a workflow into a new one, paused
 	// (POST /v1/workflows/{workflowId}/duplicate)
 	DuplicateWorkflow(ctx context.Context, request DuplicateWorkflowRequestObject) (DuplicateWorkflowResponseObject, error)
+	// ExportWorkflow The current version of a workflow as a file to share
+	// (GET /v1/workflows/{workflowId}/export)
+	ExportWorkflow(ctx context.Context, request ExportWorkflowRequestObject) (ExportWorkflowResponseObject, error)
 	// ListRuns Execution history of a workflow, newest first
 	// (GET /v1/workflows/{workflowId}/runs)
 	ListRuns(ctx context.Context, request ListRunsRequestObject) (ListRunsResponseObject, error)
@@ -5932,6 +6188,32 @@ func (sh *strictHandler) DuplicateWorkflow(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DuplicateWorkflowResponseObject); ok {
 		if err := validResponse.VisitDuplicateWorkflowResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportWorkflow operation middleware
+func (sh *strictHandler) ExportWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId) {
+	var request ExportWorkflowRequestObject
+
+	request.WorkflowId = workflowId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportWorkflow(ctx, request.(ExportWorkflowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportWorkflow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportWorkflowResponseObject); ok {
+		if err := validResponse.VisitExportWorkflowResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

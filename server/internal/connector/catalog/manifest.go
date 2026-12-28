@@ -109,6 +109,9 @@ type param struct {
 	Minimum   *float64 `yaml:"minimum" json:"minimum,omitempty"`
 	Maximum   *float64 `yaml:"maximum" json:"maximum,omitempty"`
 	Pattern   string   `yaml:"pattern" json:"pattern,omitempty"`
+	// Personal marks a value that is secret or only makes sense for the account of
+	// its author: workflow leaves it out of an exported file.
+	Personal bool `yaml:"personal" json:"personal,omitempty"`
 }
 
 // parse reads one manifest. A key it does not know is an error, so that a typo

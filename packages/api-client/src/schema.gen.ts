@@ -344,6 +344,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workflows/{workflowId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The current version of a workflow as a file to share
+         * @description The file holds the steps, their order, the condition and the texts. It never holds an account, a
+         *     connection, a token or the history. A parameter marked `personal` in the catalogue is left out
+         *     and listed in `settings`, unless it is a reference. The texts, and the value that a condition
+         *     compares with, are exported as typed: warn the user before the file is shared. The same version gives the same bytes, as
+         *     long as the catalogue marks the same parameters. The format is described in
+         *     `docs/en/server/area-file-format.md`.
+         *
+         *     Codes: `auth.unauthenticated`, `workflow.not_found`.
+         */
+        get: operations["exportWorkflow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workflows/{workflowId}/runs": {
         parameters: {
             query?: never;
@@ -557,6 +586,11 @@ export interface components {
             /** Format: double */
             maximum?: number;
             pattern?: string;
+            /**
+             * @description The value is secret or belongs to the account of the user, such as a repository: an exported
+             *     file leaves it out, and whoever imports the file fills it in. Absent when false.
+             */
+            personal?: boolean;
         };
         User: {
             /** Format: uuid */
@@ -691,6 +725,29 @@ export interface components {
         WorkflowPage: {
             items: components["schemas"]["Workflow"][];
             nextCursor?: string;
+        };
+        /** @description An exported workflow, version 1 of the format. */
+        WorkflowFile: {
+            /** @enum {string} */
+            format: "area.workflow";
+            formatVersion: number;
+            name: string;
+            description?: components["schemas"]["WorkflowDescription"];
+            graph: components["schemas"]["Graph"];
+            /** @description The parameters that the file leaves to whoever imports it. Absent when there is none. */
+            settings?: {
+                nodeId: components["schemas"]["NodeId"];
+                param: string;
+            }[];
+            /**
+             * @description SHA-256 of the file without this field, in canonical JSON (RFC 8785). It shows a file
+             *     damaged or edited by hand. It is not a signature: it does not say who wrote the file.
+             */
+            integrity: {
+                /** @enum {string} */
+                algorithm: "sha256";
+                digest: string;
+            };
         };
         Run: {
             /** Format: uuid */
@@ -1531,6 +1588,35 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    exportWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, named after the workflow and ending with `.area.json`. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    /** @description `attachment`, with the name of the file. */
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.area.workflow+json": components["schemas"]["WorkflowFile"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["Error"];
         };
     };

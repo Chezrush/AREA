@@ -159,7 +159,7 @@ var implemented = map[string]bool{
 	"login": true, "logout": true, "getMe": true, "getAbout": true,
 	"listConnections": true, "getConnection": true, "startConnection": true, "oauthCallback": true,
 	"listWorkflows": true, "createWorkflow": true, "getWorkflow": true, "updateWorkflow": true,
-	"setWorkflowEnabled": true, "deleteWorkflow": true, "duplicateWorkflow": true,
+	"setWorkflowEnabled": true, "deleteWorkflow": true, "duplicateWorkflow": true, "exportWorkflow": true,
 	"listRuns": true, "getRun": true, "getRunStats": true,
 }
 

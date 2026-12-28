@@ -576,6 +576,39 @@ paths:
         "422": { $ref: "#/components/responses/ValidationFailed" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/workflows/{workflowId}/export:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    get:
+      operationId: exportWorkflow
+      tags: [Workflows]
+      summary: The current version of a workflow as a file to share
+      description: |
+        The file holds the steps, their order, the condition and the texts. It never holds an account, a
+        connection, a token or the history. A parameter marked `personal` in the catalogue is left out
+        and listed in `settings`, unless it is a reference. The texts, and the value that a condition
+        compares with, are exported as typed: warn the user before the file is shared. The same version gives the same bytes, as
+        long as the catalogue marks the same parameters. The format is described in
+        `docs/en/server/area-file-format.md`.
+
+        Codes: `auth.unauthenticated`, `workflow.not_found`.
+      responses:
+        "200":
+          description: The file, named after the workflow and ending with `.area.json`.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Content-Disposition:
+              required: true
+              description: "`attachment`, with the name of the file."
+              schema: { type: string }
+          content:
+            application/vnd.area.workflow+json:
+              schema: { $ref: "#/components/schemas/WorkflowFile" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/workflows/{workflowId}/runs:
     parameters:
       - $ref: "#/components/parameters/WorkflowId"
@@ -962,6 +995,11 @@ components:
         minimum: { type: number, format: double }
         maximum: { type: number, format: double }
         pattern: { type: string }
+        personal:
+          type: boolean
+          description: |
+            The value is secret or belongs to the account of the user, such as a repository: an exported
+            file leaves it out, and whoever imports the file fills it in. Absent when false.
     User:
       type: object
       required: [id, email, emailConfirmed, createdAt]
@@ -1124,6 +1162,37 @@ components:
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Workflow" } }
         nextCursor: { type: string }
+    WorkflowFile:
+      type: object
+      description: An exported workflow, version 1 of the format.
+      required: [format, formatVersion, name, graph, integrity]
+      additionalProperties: false
+      properties:
+        format: { type: string, enum: [area.workflow] }
+        formatVersion: { type: integer, minimum: 1, maximum: 1 }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { $ref: "#/components/schemas/WorkflowDescription" }
+        graph: { $ref: "#/components/schemas/Graph" }
+        settings:
+          type: array
+          description: The parameters that the file leaves to whoever imports it. Absent when there is none.
+          items:
+            type: object
+            required: [nodeId, param]
+            additionalProperties: false
+            properties:
+              nodeId: { $ref: "#/components/schemas/NodeId" }
+              param: { type: string }
+        integrity:
+          type: object
+          description: |
+            SHA-256 of the file without this field, in canonical JSON (RFC 8785). It shows a file
+            damaged or edited by hand. It is not a signature: it does not say who wrote the file.
+          required: [algorithm, digest]
+          additionalProperties: false
+          properties:
+            algorithm: { type: string, enum: [sha256] }
+            digest: { type: string, pattern: "^[0-9a-f]{64}$" }
     Run:
       type: object
       required: [id, workflowId, workflowVersion, status, createdAt]

@@ -104,6 +104,7 @@ var operationCodes = map[string]map[int][]string{
 		422: {"request.validation_failed"},
 	},
 	"deleteWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
+	"exportWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"listRuns":       {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"getRun":         {401: {"auth.unauthenticated"}, 404: {"run.not_found"}},
 	"getRunStats": {
@@ -476,6 +477,12 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "deleteWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
 		{operation: "deleteWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
+		{operation: "exportWorkflow", status: 200},
+		{operation: "exportWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("exportWorkflow"),
+		{operation: "exportWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "exportWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
 		{operation: "listRuns", status: 200},
 		{operation: "listRuns", status: 400, code: apperr.RequestInvalid, badID: true},
 		unauthenticated("listRuns"),
@@ -563,7 +570,8 @@ func TestResponsesMatchContract(t *testing.T) {
 			if c.arrange != nil {
 				c.arrange(f)
 			}
-			server := httpapi.NewServer(f.health, f.identity, time.Second, f.connector, time.Second, f.workflows, time.Second, f.runs, time.Second, oauthSettings, f.limits)
+			server := httpapi.NewServer(f.health, f.identity, time.Second, f.connector, time.Second, f.workflows, time.Second, f.runs, time.Second, oauthSettings, f.limits).
+				WithFiles(fakeFiles{f.workflows})
 			req := c.request(t, to)
 			// serveRequest skips a request that matches no route of the contract.
 			if found, _, err := router.FindRoute(req); err != nil || found.Operation.OperationID != c.operation {

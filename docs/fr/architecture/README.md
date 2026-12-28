@@ -226,6 +226,13 @@ surveille toujours l'état précédent : un workflow affiché désactivé peut e
 n'est supprimé qu'après acceptation de son hook désactivé par `engine`. Les clés d'idempotence sont
 gardées sans expiration : aucune purge n'existe encore.
 
+### 4.3 Partager un workflow
+
+**Construit**. `GET /v1/workflows/{workflowId}/export` donne la version courante sous la forme d'un fichier,
+sans aucun compte et sans les valeurs que le catalogue marque comme personnelles. `workflow` lit le
+catalogue pour cela : quand il ne peut pas, rien n'est exporté. Le format, ce que prouve son empreinte et
+ses limites sont dans [le fichier d'un workflow](../server/area-file-format.md).
+
 ## 5. La vie d'un run (Construit)
 
 D'après l'[ADR 0006](../adr/0006-hooks-detection-deduplication.md),
