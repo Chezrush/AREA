@@ -65,7 +65,7 @@ The APK is signed with the debug key Expo generates: it installs on any device, 
 | `src/features/<feature>/` | One folder per feature: its screens, logic and tests. A route in `app/` only re-exports a screen, since Expo Router treats every file there, tests included, as a route |
 | `src/components/` | What the screens share and the library does not have: `Screen`, `Loading`, `LoadError`. The other components come from [`@area/ui-native`](../packages/ui-native/), the tokens from `@area/ui-tokens` |
 | `src/theme/` | The chosen theme (system, light or dark), saved on the phone; `theme.test.ts` checks the contrasts |
-| `src/i18n/` | `en.json`, `fr.json` and the i18next setup; every visible text goes through `t()` |
+| `src/i18n/` | `en.json`, `fr.json`, the i18next setup and the chosen language, saved on the phone; every visible text goes through `t()` |
 | `app.json` | Expo configuration (name, Android id, `area://` scheme, plugins) |
 | `assets/` | Icons and the word of the launch screen, drawn from `app-icon.svg` and `logo.svg` of `design/design-system/passation/`. The two Android icons keep the drawing inside the central circle (66 of 108 dp), since each phone cuts its own shape |
 | `src/features/launch/` | The opening: 2.8 s at first launch, 0.9 s later, the still word when motion is reduced. It follows the launch screen of the system, set in `app.json`, which Expo Go does not show. iOS keeps the memory of the first launch when the app is deleted |

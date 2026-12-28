@@ -183,23 +183,43 @@
   },
   "settings": {
     "title": {
-      "default": "Réglages"
+      "default": "Profil"
     },
     "open": {
-      "default": "Réglages"
-    },
-    "signedInAs": {
-      "default": "Connecté en tant que {{email}}"
-    },
-    "server": {
-      "default": "Serveur : {{address}}"
+      "default": "Profil"
     },
     "changeServer": {
       "default": "Changer de serveur"
     },
     "logout": {
       "default": "Se déconnecter",
-      "pending": "Déconnexion…"
+      "pending": "Déconnexion…",
+      "question": "Se déconnecter ?",
+      "message": "Vous serez déconnecté de ce téléphone. Vos AREA continuent de tourner sur le serveur."
+    },
+    "language": {
+      "default": "Langue",
+      "system": "Système"
+    },
+    "theme": {
+      "default": "Thème",
+      "system": "Système",
+      "light": "Clair",
+      "dark": "Sombre"
+    },
+    "section": {
+      "settings": "Réglages",
+      "server": "Serveur",
+      "account": "Compte"
+    },
+    "cancel": {
+      "default": "Annuler"
+    },
+    "ok": {
+      "default": "OK"
+    },
+    "version": {
+      "default": "AREA {{version}}"
     }
   },
   "runs": {

@@ -8,13 +8,16 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
+- Mobile client (#294): the settings become the profile, with the account, the language (system, English or French), the theme (system, light or dark), the server address and a confirmation before logging out. The two choices are kept on the phone. On iOS, the writing of the system bar follows the chosen theme.
+- The `Menu` of `@area/ui-native` stands out from the rows it covers: lighter in the dark theme, over a dimmed screen, and it grows from its control. It keeps its place while it closes, where it flashed in the top left corner on iOS.
+- The scrim of a `Dialog` or a `Sheet` of `@area/ui-native` covers the system bars of Android, and a long `value` of `ListRow` leaves room for the title.
 - Mobile client (#285, #287): the list shows each AREA as a card with its chain of services, and puts first the ones whose service must be connected. It is read again when the user comes back to the app. The screen of an AREA shows its switch, its steps and its runs by day. When the server stops answering, the list read before stays on screen.
 - A `FlowChain` of `@area/ui-native` with few steps no longer leaves an empty space above and below it.
 - Mobile client (#298, #295): the server, login and registration screens follow the AREA UI design. The server screen lists the services it found, and checks by itself the address set at build time with `EXPO_PUBLIC_SERVER_ADDRESS`, if any. The login screen names the server, and a password can be shown.
 - Mobile client: what was read for an account is forgotten when its session ends, and leaving the server screen during a check gives up the change.
 - `HeroPanel` of `@area/ui-native` takes `refreshControl` and `sideInset`, keeps a field above the keyboard and never lets its header fill the screen; the arrow of `AppBar` takes the ink of the colour behind it on Android; a password shown by `TextField` is no longer capitalised by the keyboard.
 - Mobile client (#299): the AREA icon replaces the one of the Expo template, with the adaptive and themed icons of Android. The app opens on the AREA splash screen: animated for 2.8 s at first launch and 0.9 s later, still when the phone asks for less motion.
-- Mobile client (#282): the screens use `@area/ui-native` and the tokens of `@area/ui-tokens` instead of their own components and palette. The app has a light and a dark theme and follows the phone; a saved choice is supported, with no screen to change it yet. What the screens do does not change.
+- Mobile client (#282): the screens use `@area/ui-native` and the tokens of `@area/ui-tokens` instead of their own components and palette. The app has a light and a dark theme and follows the phone. What the screens do does not change.
 - `TextField` of `@area/ui-native` takes `onSubmit` and `returnKey`. A pending `Button` is one stop for a screen reader, a `Notice` is announced on iOS too, and the target of `Switch` is 48 dp on Android. `debug` no longer pulls `supports-color`, which installed React Native twice in the workspace.
 - The mobile client has an iOS bundle identifier (`com.area.mobile`), so that it can be installed on an iPhone from Xcode, for development.
 - The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.

@@ -17,7 +17,6 @@ import {
 import { space } from '@area/ui-tokens';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import {
   CircleAlert,
   CircleCheck,
@@ -30,6 +29,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DarkStatusBar } from '@/components/DarkStatusBar';
 import { serviceMark } from '@/features/services/serviceMark';
 
 import { checkServer, type ServerCheckFailure } from './checkServer';
@@ -121,8 +121,7 @@ export function ServerScreen() {
       sideInset={Math.max(insets.left, insets.right)}
       header={
         <>
-          {/* The colour behind the system bar is light in both themes. */}
-          <StatusBar style="dark" />
+          <DarkStatusBar />
           {router.canGoBack() ? (
             <AppBar
               onBack={() => router.back()}

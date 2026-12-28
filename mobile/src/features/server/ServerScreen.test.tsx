@@ -8,7 +8,10 @@ import { ServerScreen } from './ServerScreen';
 import { saveServerAddress } from './serverAddressStore';
 
 const mockRouter = { canGoBack: jest.fn(() => false), back: jest.fn(), replace: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({
+  useRouter: () => mockRouter,
+  Stack: { Screen: () => null },
+}));
 jest.mock('./serverAddressStore', () => ({
   loadServerAddress: jest.fn(async () => null),
   saveServerAddress: jest.fn(async () => {}),

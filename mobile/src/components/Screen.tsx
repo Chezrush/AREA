@@ -11,15 +11,13 @@ export interface ScreenProps {
   banner?: ReactNode;
   /** Pull to refresh, for a screen that shows data of the server. */
   refresh?: { isRefreshing: boolean; onRefresh: () => void };
-  /** The navigator draws the header of this screen, and leaves the room of the system bar. */
-  hasHeader?: boolean;
 }
 
 /** The scrolling ground of a screen, with its margins. */
-export function Screen({ children, banner, refresh, hasHeader = false }: ScreenProps) {
+export function Screen({ children, banner, refresh }: ScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const top = (hasHeader ? 0 : insets.top) + space['3'];
+  const top = insets.top + space['3'];
   const sides = {
     paddingLeft: insets.left + space['4'],
     paddingRight: insets.right + space['4'],
