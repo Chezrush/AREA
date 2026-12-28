@@ -36,6 +36,28 @@
     }
   },
   "login": {
+    "secondStep": {
+      "title": {
+        "default": "Seconde étape"
+      },
+      "totp": {
+        "label": "Code de votre application",
+        "hint": "Les 6 chiffres affichés par votre application d’authentification.",
+        "use": "Utiliser mon application d’authentification"
+      },
+      "recovery_code": {
+        "label": "Code de secours",
+        "hint": "Un des codes que vous avez gardés. Chacun sert une fois.",
+        "use": "Utiliser un code de secours"
+      },
+      "submit": {
+        "default": "Vérifier",
+        "pending": "Vérification…"
+      },
+      "back": {
+        "default": "Revenir au mot de passe"
+      }
+    },
     "submit": {
       "default": "Se connecter",
       "pending": "Connexion en cours…"
@@ -76,6 +98,8 @@
   },
   "errors": {
     "auth": {
+      "challenge_expired": "Cette connexion a expiré. Saisissez à nouveau votre mot de passe.",
+      "invalid_second_step": "Ce code est faux, trop ancien ou déjà utilisé.",
       "email_taken": "Un compte utilise déjà cet e-mail. Connectez-vous ou utilisez une autre adresse.",
       "invalid_credentials": "L'e-mail ou le mot de passe est incorrect.",
       "email_not_confirmed": "Votre compte n'est pas encore confirmé. Ouvrez le lien reçu par e-mail. S'il a expiré, inscrivez-vous de nouveau avec la même adresse.",

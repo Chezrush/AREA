@@ -19,6 +19,7 @@ export interface TextFieldProps
     | 'secureTextEntry'
     | 'returnKeyType'
     | 'editable'
+    | 'autoFocus'
   > {
   /** Visible label above the field, also its accessible name. */
   label: string;

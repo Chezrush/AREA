@@ -1,4 +1,5 @@
 import { Stack, useRouter } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
@@ -6,20 +7,58 @@ import { Alert } from '@/components/Alert';
 import { errorMessage } from '@/i18n/errorMessage';
 import { tokens } from '@/theme/tokens';
 
-import { login } from './auth';
+import { type Challenge, login, secondStep } from './auth';
 import { CredentialsForm } from './CredentialsForm';
+import { SecondStepForm } from './SecondStepForm';
 import { useSession } from './SessionProvider';
 
-/** Login with an email and a password; the session token goes to secure storage. */
+/**
+ * Login with an email and a password, then the second step of an account that has one; the session
+ * token goes to secure storage.
+ */
 export function LoginScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const session = useSession();
+  const [challenge, setChallenge] = useState<Challenge>();
+  const [isExpired, setExpired] = useState(false);
+
+  if (challenge) {
+    return (
+      <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ title: t('login.secondStep.title.default') }} />
+        <SecondStepForm
+          challenge={challenge}
+          onBack={() => setChallenge(undefined)}
+          onSubmit={async (method, code) => {
+            if (!session.api) {
+              return 'unknown.default';
+            }
+            const result = await secondStep(session.api, {
+              challenge: challenge.challenge,
+              method,
+              code,
+            });
+            if (result.ok) {
+              await session.signIn(result.token);
+            } else if (result.code === 'auth.challenge_expired') {
+              setExpired(true);
+              setChallenge(undefined);
+            } else {
+              return result.code;
+            }
+            return undefined;
+          }}
+        />
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
       <Stack.Screen options={{ title: t('login.title.default') }} />
       {session.endedBecause ? <Alert>{errorMessage(t, session.endedBecause)}</Alert> : null}
+      {isExpired ? <Alert>{errorMessage(t, 'auth.challenge_expired')}</Alert> : null}
       <CredentialsForm
         submitLabel={t('login.submit.default')}
         pendingLabel={t('login.submit.pending')}
@@ -28,11 +67,16 @@ export function LoginScreen() {
           if (!session.api) {
             return { form: 'unknown.default' };
           }
+          setExpired(false);
           const result = await login(session.api, credentials);
           if (!result.ok) {
             return result.errors;
           }
-          await session.signIn(result.token);
+          if ('challenge' in result) {
+            setChallenge(result.challenge);
+          } else {
+            await session.signIn(result.token);
+          }
           return undefined;
         }}
       />

@@ -5,7 +5,7 @@ The second factor of an account ([ADR 0027](adr/0027-identity-library.md)): the 
 
 **What exists today**: a signed-in user can enroll an authenticator application, get recovery codes,
 replace them and remove the application. Once a factor is enabled, signing in asks for a second step: a code
-of the application or a recovery code, on the web client (mobile follows). No client screen manages the factors
+of the application or a recovery code, on the web and mobile clients. No client screen manages the factors
 yet (#508, #512). Staff enrollment at sign-in is #673.
 
 **Passkeys are in the library only** (`authkit/secondfactor/passkey`, #505 and #506): registration,

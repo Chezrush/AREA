@@ -5,8 +5,8 @@ Le second facteur d'un compte ([ADR 0027](adr/0027-identity-library.md)) : la bi
 
 **Ce qui existe aujourd'hui** : un utilisateur connecté peut enrôler une application d'authentification,
 obtenir des codes de secours, les remplacer et retirer l'application. Dès qu'un facteur est activé, la
-connexion demande une seconde étape : un code de l'application ou un code de secours, sur le client web (le
-mobile suit). Aucun écran client ne gère encore les facteurs (#508, #512). L'enrôlement de l'équipe à la
+connexion demande une seconde étape : un code de l'application ou un code de secours, sur les clients web et
+mobile. Aucun écran client ne gère encore les facteurs (#508, #512). L'enrôlement de l'équipe à la
 connexion est #673.
 
 **Les passkeys sont dans la bibliothèque seulement** (`authkit/secondfactor/passkey`, #505 et #506) :

@@ -13,8 +13,17 @@ export interface CredentialsErrors {
   form?: string;
 }
 
-/** Outcome of {@link login}. */
-export type LoginResult = { ok: true; token: string } | { ok: false; errors: CredentialsErrors };
+/** A login that waits for its second step. */
+export type Challenge = Schema<'SecondStepRequired'>;
+
+/** Outcome of {@link login}: a session, a challenge for {@link secondStep}, or a refusal. */
+export type LoginResult =
+  | { ok: true; token: string }
+  | { ok: true; challenge: Challenge }
+  | { ok: false; errors: CredentialsErrors };
+
+/** Outcome of {@link secondStep}; `code` is the error code of a refusal. */
+export type SecondStepResult = { ok: true; token: string } | { ok: false; code: string };
 
 /** Outcome of {@link register}. */
 export type RegisterResult = { ok: true } | { ok: false; errors: CredentialsErrors };
@@ -50,12 +59,33 @@ export async function login(api: ApiClient, credentials: Credentials): Promise<L
     const { data, error } = await api.POST('/v1/auth/login', {
       body: { ...credentials, session: 'bearer' },
     });
-    if (data && 'token' in data && data.token) {
+    if (data && 'challenge' in data) {
+      return { ok: true, challenge: data };
+    }
+    if (data?.token) {
       return { ok: true, token: data.token };
     }
     return { ok: false, errors: credentialsErrors(error) };
   } catch {
     return { ok: false, errors: UNREACHABLE };
+  }
+}
+
+/** Passes the second step of a challenge and opens a bearer session. */
+export async function secondStep(
+  api: ApiClient,
+  proof: { challenge: string; method: Schema<'SecondStepMethod'>; code: string },
+): Promise<SecondStepResult> {
+  try {
+    const { data, error } = await api.POST('/v1/auth/login/second-step', {
+      body: { ...proof, session: 'bearer' },
+    });
+    if (data?.token) {
+      return { ok: true, token: data.token };
+    }
+    return { ok: false, code: error?.code ?? 'unknown.default' };
+  } catch {
+    return { ok: false, code: 'server.unavailable' };
   }
 }
 
