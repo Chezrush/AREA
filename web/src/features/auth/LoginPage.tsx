@@ -1,6 +1,6 @@
+import { Link, Text } from '@area/ui';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
-import { usePageTitle } from '@/components/usePageTitle';
+import { AuthPage } from '@/features/auth/AuthPage';
 import { credentialsErrors, useLogin } from '@/features/auth/accountActions';
 import { LoginForm } from '@/features/auth/LoginForm';
 
@@ -8,19 +8,20 @@ import { LoginForm } from '@/features/auth/LoginForm';
 export function LoginPage() {
   const { t } = useTranslation();
   const login = useLogin();
-  usePageTitle(t('login.title.default'));
 
   return (
-    <>
-      <h1 tabIndex={-1}>{t('login.title.default')}</h1>
+    <AuthPage title={t('login.title.default')}>
       <LoginForm
         onSubmit={(credentials) =>
           login.mutateAsync(credentials).then(() => undefined, credentialsErrors)
         }
       />
-      <p>
-        {t('login.noAccount.default')} <Link to="/register">{t('register.title.default')}</Link>
-      </p>
-    </>
+      <div className="flex flex-wrap items-baseline justify-center gap-x-2">
+        <Text as="span" variant="label" tone="muted">
+          {t('login.noAccount.default')}
+        </Text>
+        <Link href="/register">{t('register.title.default')}</Link>
+      </div>
+    </AuthPage>
   );
 }

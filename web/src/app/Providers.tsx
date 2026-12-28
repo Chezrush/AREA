@@ -1,3 +1,4 @@
+import { ThemeProvider } from '@area/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 import { I18nProvider } from 'react-aria-components';
@@ -8,7 +9,7 @@ interface ProvidersProps {
   children: ReactNode;
 }
 
-/** Context shared by the whole application: server data, translations and React Aria's locale. */
+/** Context shared by the whole application: server data, translations, theme and React Aria's locale. */
 export function Providers({ children }: ProvidersProps) {
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: 1 } } }),
@@ -17,7 +18,9 @@ export function Providers({ children }: ProvidersProps) {
   return (
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18n}>
-        <AriaLocale>{children}</AriaLocale>
+        <ThemeProvider>
+          <AriaLocale>{children}</AriaLocale>
+        </ThemeProvider>
       </I18nextProvider>
     </QueryClientProvider>
   );

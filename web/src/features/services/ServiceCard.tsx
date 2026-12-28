@@ -1,8 +1,17 @@
 import type { Schema } from '@area/api-client';
+import { PointList, StatusBadge, Text, ServiceCard as UiServiceCard } from '@area/ui';
+import { CircleCheck, CircleDashed, Plug } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import styles from '@/features/services/ServiceCard.module.css';
 import { ServiceConnection } from '@/features/services/ServiceConnection';
+import { ServiceMark } from '@/features/services/ServiceMark';
 import { useLocalizedText } from '@/i18n/useLocalizedText';
+
+const badges = {
+  connected: { kind: 'ok', icon: CircleCheck },
+  needs_reauth: { kind: 'warn', icon: Plug },
+  not_connected: { kind: 'neutral', icon: CircleDashed },
+  not_needed: { kind: 'neutral', icon: CircleCheck },
+} as const;
 
 interface ServiceCardProps {
   service: Schema<'Service'>;
@@ -14,42 +23,47 @@ interface ServiceCardProps {
 export function ServiceCard({ service, connections }: ServiceCardProps) {
   const { t } = useTranslation();
   const localized = useLocalizedText();
+  const name = localized(service.name);
+  const connection = connections?.find(({ serviceId }) => serviceId === service.id);
+  const needsAccount = service.auth.type === 'oauth2';
+  const status = needsAccount
+    ? connections && (connection?.status ?? 'not_connected')
+    : 'not_needed';
+  const pointsOf = (components: Schema<'Component'>[]) =>
+    components.map(({ id, description }) => ({ id, text: localized(description) }));
 
   return (
-    <article className={styles.card}>
-      <h2 className={styles.name}>{localized(service.name)}</h2>
-      {service.description && <p className={styles.text}>{localized(service.description)}</p>}
-      {service.auth.type === 'none' && <p>{t('services.status.not_needed')}</p>}
-      {service.auth.type === 'oauth2' && connections && (
-        <ServiceConnection
-          serviceId={service.id}
-          serviceName={localized(service.name)}
-          connection={connections.find(({ serviceId }) => serviceId === service.id)}
+    <UiServiceCard
+      level={2}
+      name={name}
+      mark={<ServiceMark serviceId={service.id} name={name} />}
+      {...(connection?.accountLabel && {
+        account: t('services.account.default', { account: connection.accountLabel }),
+      })}
+      {...(status && {
+        status: <StatusBadge {...badges[status]} label={t(`services.status.${status}`)} />,
+      })}
+      {...(needsAccount &&
+        status &&
+        status !== 'not_needed' && {
+          actions: <ServiceConnection serviceId={service.id} serviceName={name} status={status} />,
+        })}
+    >
+      {service.description && <Text tone="muted">{localized(service.description)}</Text>}
+      {service.actions.length > 0 && (
+        <PointList
+          titleLevel={3}
+          title={t('services.actions.default')}
+          points={pointsOf(service.actions)}
         />
       )}
-      <ComponentList title={t('services.actions.default')} components={service.actions} />
-      <ComponentList title={t('services.reactions.default')} components={service.reactions} />
-    </article>
-  );
-}
-
-interface ComponentListProps {
-  title: string;
-  components: Schema<'Component'>[];
-}
-
-function ComponentList({ title, components }: ComponentListProps) {
-  const localized = useLocalizedText();
-  if (components.length === 0) return null;
-
-  return (
-    <>
-      <h3 className={styles.subtitle}>{title}</h3>
-      <ul className={styles.components}>
-        {components.map(({ id, description }) => (
-          <li key={id}>{localized(description)}</li>
-        ))}
-      </ul>
-    </>
+      {service.reactions.length > 0 && (
+        <PointList
+          titleLevel={3}
+          title={t('services.reactions.default')}
+          points={pointsOf(service.reactions)}
+        />
+      )}
+    </UiServiceCard>
   );
 }

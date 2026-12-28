@@ -18,6 +18,7 @@ A labelled text input, of one line or several.
 - `isMultiline`: Renders a text area.
 - `type, name, autoComplete, isReadOnly, onBlur`: As on an input.
 - `isDisabled, isRequired`: States.
+- `inputRef`: The field itself, such as to move the focus there. `inputMode`: The keyboard of a phone.
 
 ## Notes
 

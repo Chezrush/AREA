@@ -14,6 +14,7 @@ Le résultat de l’envoi d’un formulaire entier.
 
 - `children` : Le message.
 - `kind` : `error` (défaut, `role="alert"`) ou `success` (`role="status"`).
+- `isAnnounced` : `false` dans une région qui annonce déjà ce qui y apparaît.
 
 ## Notes
 
