@@ -268,3 +268,13 @@ func TestOpenAPIAndDocsAreServed(t *testing.T) {
 		}
 	}
 }
+
+func TestDocsCanBeHidden(t *testing.T) {
+	router := loadContract(t)
+	server := newServer(fakeChecker{}, &fakeIdentity{})
+	server.HideDocs = true
+	for _, path := range []string{"/openapi.yaml", "/docs"} {
+		res := serveRequest(t, router, server, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+		assertProblem(t, res, http.StatusNotFound, "request.not_found")
+	}
+}

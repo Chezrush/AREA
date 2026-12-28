@@ -151,6 +151,10 @@ func main() {
 	}
 }
 
+// hidesDocs tells whether /docs and /openapi.yaml answer 404. They are for developers, who have staging
+// and their own machine.
+func (c Config) hidesDocs() bool { return c.Environment == "production" }
+
 func run(cfg Config) error {
 	if err := cfg.validate(); err != nil {
 		return err
@@ -248,6 +252,7 @@ func run(cfg Config) error {
 			TrustedProxyHops: cfg.TrustedProxyHops,
 			Logger:           logger,
 		})
+	api.HideDocs = cfg.hidesDocs()
 	handler, err := httpapi.NewHandler(api, logger)
 	if err != nil {
 		return err
