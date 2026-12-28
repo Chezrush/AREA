@@ -31,6 +31,9 @@ func TestEveryProviderKeepsTheStatusOfARefusal(t *testing.T) {
 		}
 	}
 	for _, module := range providers.All() {
+		if module.Account == nil { // no account to ask for, as Text
+			continue
+		}
 		_, err := module.Account(context.Background(), client, "token")
 		check("account", err)
 	}

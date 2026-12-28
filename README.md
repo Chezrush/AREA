@@ -120,7 +120,7 @@ The server serves an **OpenAPI** description of its HTTP API, with a browsable i
 | OpenAPI description | http://localhost:8080/api/openapi.yaml (source: [`server/api/openapi.yaml`](server/api/openapi.yaml)) |
 | Browsable API interface (Scalar) | http://localhost:8080/api/docs |
 | State of the server and its services | http://localhost:8080/api/health |
-| Service description (`about.json`) | http://localhost:8080/api/about.json (public, with an `ETag`; lists Discord, GitHub, Google and Spotify) |
+| Service description (`about.json`) | http://localhost:8080/api/about.json (public, with an `ETag`; lists Discord, GitHub, Google, Spotify and Text) |
 
 Errors follow the `application/problem+json` format (RFC 9457), and every response carries an `X-Request-ID` header that makes it possible to find the request in the logs ([ADR 0012](docs/en/adr/0012-api-http-openapi-scalar.md)).
 
@@ -148,7 +148,7 @@ curl -i http://localhost:8080/api/v1/auth/me -H 'Authorization: Bearer <token>'
 curl -i -X POST http://localhost:8080/api/v1/auth/logout -H 'Authorization: Bearer <token>'
 ```
 
-A service is connected from a browser that holds the session cookie: `POST /api/v1/connections` with `{"serviceId":"<id>"}` answers the `authorizationUrl` to open, and the provider sends the browser back to `/api/v1/oauth/callback`. The registered providers are [Discord](docs/en/providers/discord.md), [GitHub](docs/en/providers/github.md), [Google](docs/en/providers/google.md) and [Spotify](docs/en/providers/spotify.md). Each one needs its client id and secret in `server/cmd/connector/.env`, and the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL` registered on its side.
+A service is connected from a browser that holds the session cookie: `POST /api/v1/connections` with `{"serviceId":"<id>"}` answers the `authorizationUrl` to open, and the provider sends the browser back to `/api/v1/oauth/callback`. The registered providers are [Discord](docs/en/providers/discord.md), [GitHub](docs/en/providers/github.md), [Google](docs/en/providers/google.md) and [Spotify](docs/en/providers/spotify.md). Each one needs its client id and secret in `server/cmd/connector/.env`, and the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL` registered on its side. [Text](docs/en/providers/text.md) needs no account: it composes a text for the next steps, and does not count towards the number of services because it reaches no third party.
 
 The [MVP demo](docs/en/demo/mvp-demo.md) walks through a whole workflow: a GitHub issue, a condition and two reactions.
 

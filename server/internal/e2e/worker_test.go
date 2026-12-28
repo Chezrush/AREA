@@ -13,7 +13,7 @@ import (
 // are opened. Nothing moves until it starts again; then every run completes and
 // every reaction happens once.
 func TestAStoppedWorkerLosesNoWork(t *testing.T) {
-	s := newStack(t, map[string]string{
+	s := newStack(t, bugTriage(t), map[string]string{
 		"ENGINE_STEP_MAX_ATTEMPTS":    "10",
 		"ENGINE_STEP_RETRY_DELAY":     "1s",
 		"ENGINE_STEP_RETRY_FACTOR":    "1",
