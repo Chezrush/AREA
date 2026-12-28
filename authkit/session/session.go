@@ -87,6 +87,8 @@ type Opening struct {
 	// the session: an account has both kinds.
 	BackOffice   bool
 	SecondFactor *SecondFactor // nil gives a session of one step
+	// ChallengeID is the login challenge that this session uses up, zero without one.
+	ChallengeID uuid.UUID
 }
 
 // Open starts a session.
@@ -104,6 +106,7 @@ func (s *Sessions) Open(ctx context.Context, opening Opening) (Opened, error) {
 		ExpiresAt:    opened.ExpiresAt,
 		BackOffice:   opening.BackOffice,
 		SecondFactor: opening.SecondFactor,
+		ChallengeID:  opening.ChallengeID,
 	})
 	if err != nil {
 		return Opened{}, fmt.Errorf("open session: %w", err)

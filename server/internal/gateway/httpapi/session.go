@@ -3,11 +3,13 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
@@ -72,6 +74,9 @@ func (m guardedMux) HandleFunc(pattern string, handler func(http.ResponseWriter,
 
 type accountKey struct{}
 
+// secondStepKey keeps when the session passed its second step, a *timestamppb.Timestamp.
+type secondStepKey struct{}
+
 // authenticator returns the middleware that asks identity for the user of the
 // session, on every operation of the contract that does not say `security: []`.
 // The calls made for the request then carry that user. A public operation that
@@ -83,19 +88,20 @@ func (s *Server) authenticator(doc *openapi3.T, refuse func(http.ResponseWriter,
 				next.ServeHTTP(w, r)
 				return
 			}
-			account, err := s.account(r.Context())
+			live, err := s.session(r.Context())
 			if err != nil {
 				refuse(w, r, err)
 				return
 			}
-			ctx := context.WithValue(r.Context(), accountKey{}, account)
-			next.ServeHTTP(w, r.WithContext(authtoken.WithUser(ctx, account.GetId())))
+			ctx := context.WithValue(r.Context(), accountKey{}, live.GetUser())
+			ctx = context.WithValue(ctx, secondStepKey{}, live.GetSecondFactorAt())
+			next.ServeHTTP(w, r.WithContext(authtoken.WithUser(ctx, live.GetUser().GetId())))
 		})
 	}
 }
 
-// account asks identity for the user of the session that the request carries.
-func (s *Server) account(ctx context.Context) (*identityv1.User, error) {
+// session asks identity for the session that the request carries, and its user.
+func (s *Server) session(ctx context.Context) (*identityv1.ValidateSessionResponse, error) {
 	given, _ := ctx.Value(credentialKey{}).(credential)
 	// A header may hold any byte, a protobuf string only UTF-8. No token we give
 	// is anything else.
@@ -108,7 +114,7 @@ func (s *Server) account(ctx context.Context) (*identityv1.User, error) {
 	if err != nil {
 		return nil, err
 	}
-	return res.GetUser(), nil
+	return res, nil
 }
 
 // Login implements POST /v1/auth/login.
@@ -120,27 +126,73 @@ func (s *Server) Login(ctx context.Context, request LoginRequestObject) (LoginRe
 	callCtx, cancel := context.WithTimeout(ctx, s.identityTimeout)
 	defer cancel()
 	res, err := s.identity.Login(callCtx, &identityv1.LoginRequest{Email: request.Body.Email, Password: request.Body.Password})
+	if res.GetSecondStep() != nil {
+		attempt.success = "second_step_required"
+	}
 	attempt.done(ctx, err, userAttrs(res.GetUser())...)
 	if err != nil {
 		return nil, err
 	}
-	user, err := userBody(res.GetUser())
+	id := requestid.FromContext(ctx)
+	if second := res.GetSecondStep(); second != nil {
+		body := SecondStepRequired{Challenge: second.GetChallenge(), ExpiresAt: second.GetExpiresAt().AsTime(), Methods: []SecondStepMethod{}}
+		for _, method := range second.GetMethods() {
+			body.Methods = append(body.Methods, SecondStepMethod(method))
+		}
+		return Login202JSONResponse{Body: body, Headers: Login202ResponseHeaders{XRequestID: &id}}, nil
+	}
+	body, cookie, err := openedSession(res, request.Body.Session == LoginJSONBodySessionBearer)
+	if err != nil {
+		return nil, err
+	}
+	return Login200JSONResponse{Body: body, Headers: Login200ResponseHeaders{XRequestID: &id, SetCookie: cookie}}, nil
+}
+
+// LoginSecondStep implements POST /v1/auth/login/second-step. identity bounds the attempts on one
+// challenge; they are only logged here.
+func (s *Server) LoginSecondStep(ctx context.Context, request LoginSecondStepRequestObject) (LoginSecondStepResponseObject, error) {
+	addr, _ := ctx.Value(clientAddrKey{}).(netip.Addr)
+	req := &identityv1.CompleteSecondStepRequest{Challenge: request.Body.Challenge, Method: string(request.Body.Method)}
+	if request.Body.Code != nil {
+		req.Code = *request.Body.Code
+	}
+	callCtx, cancel := context.WithTimeout(ctx, s.identityTimeout)
+	defer cancel()
+	res, err := s.identity.CompleteSecondStep(callCtx, req)
+	attempt{limits: s.auth, operation: operationSecondStep, addr: addr}.done(ctx, err, userAttrs(res.GetUser())...)
+	if err != nil {
+		return nil, err
+	}
+	body, cookie, err := openedSession(res, request.Body.Session == LoginSecondStepJSONBodySessionBearer)
 	if err != nil {
 		return nil, err
 	}
 	id := requestid.FromContext(ctx)
-	response := Login200JSONResponse{
-		Body:    Session{User: user, ExpiresAt: res.GetExpiresAt().AsTime()},
-		Headers: Login200ResponseHeaders{XRequestID: &id},
+	return LoginSecondStep200JSONResponse{Body: body, Headers: LoginSecondStep200ResponseHeaders{XRequestID: &id, SetCookie: cookie}}, nil
+}
+
+// opened is what identity returns for a session just opened.
+type opened interface {
+	GetUser() *identityv1.User
+	GetSessionToken() string
+	GetExpiresAt() *timestamppb.Timestamp
+	GetMaxExpiresAt() *timestamppb.Timestamp
+}
+
+// openedSession gives the body of a session just opened and, for the web, its cookie.
+func openedSession(res opened, bearer bool) (Session, *string, error) {
+	user, err := userBody(res.GetUser())
+	if err != nil {
+		return Session{}, nil, err
 	}
+	body := Session{User: user, ExpiresAt: res.GetExpiresAt().AsTime()}
 	token := res.GetSessionToken()
-	if request.Body.Session == LoginJSONBodySessionBearer {
-		response.Body.Token = &token
-		return response, nil
+	if bearer {
+		body.Token = &token
+		return body, nil, nil
 	}
 	// identity ends an unused session itself: the cookie must not end a used one first.
-	response.Headers.SetCookie = setCookie(token, res.GetMaxExpiresAt().AsTime(), 0)
-	return response, nil
+	return body, setCookie(token, res.GetMaxExpiresAt().AsTime(), 0), nil
 }
 
 // Reauthenticate implements POST /v1/auth/reauthenticate. A wrong password here
@@ -192,6 +244,18 @@ func (s *Server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponse
 	if err != nil {
 		return nil, err
 	}
+	callCtx, cancel, token := s.identityCall(ctx)
+	defer cancel()
+	factors, err := s.identity.GetFactors(callCtx, &identityv1.GetFactorsRequest{SessionToken: token})
+	if err != nil {
+		return nil, err
+	}
+	body := Me{Id: user.Id, Email: user.Email, EmailConfirmed: user.EmailConfirmed, CreatedAt: user.CreatedAt}
+	body.SecondStep.Enabled = factors.GetSecondStepEnabled()
+	if at, _ := ctx.Value(secondStepKey{}).(*timestamppb.Timestamp); at != nil {
+		passedAt := at.AsTime()
+		body.SecondStep.PassedAt = &passedAt
+	}
 	id := requestid.FromContext(ctx)
-	return GetMe200JSONResponse{Body: user, Headers: GetMe200ResponseHeaders{XRequestID: &id}}, nil
+	return GetMe200JSONResponse{Body: body, Headers: GetMe200ResponseHeaders{XRequestID: &id}}, nil
 }

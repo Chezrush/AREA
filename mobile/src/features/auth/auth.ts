@@ -50,7 +50,7 @@ export async function login(api: ApiClient, credentials: Credentials): Promise<L
     const { data, error } = await api.POST('/v1/auth/login', {
       body: { ...credentials, session: 'bearer' },
     });
-    if (data?.token) {
+    if (data && 'token' in data && data.token) {
       return { ok: true, token: data.token };
     }
     return { ok: false, errors: credentialsErrors(error) };

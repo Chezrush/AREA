@@ -30,7 +30,7 @@ func (f *fakeIdentity) GetFactors(ctx context.Context, in *identityv1.GetFactors
 		return nil, err
 	}
 	return &identityv1.GetFactorsResponse{
-		TotpEnabled: true, TotpEnabledAt: timestamppb.New(time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)), RecoveryCodesRemaining: 9,
+		TotpEnabled: true, TotpEnabledAt: timestamppb.New(time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)), RecoveryCodesRemaining: 9, SecondStepEnabled: true,
 	}, nil
 }
 

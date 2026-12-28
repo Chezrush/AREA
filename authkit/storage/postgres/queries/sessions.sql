@@ -1,13 +1,25 @@
--- name: CreateSession :exec
+-- name: CreateSession :execrows
 -- A new session is a login, whatever checked who the user is. One statement, so that the time of
--- the last login is that of a session that exists.
-WITH login AS (
-    UPDATE users SET last_login_at = sqlc.arg(now) WHERE users.id = sqlc.arg(user_id)
+-- the last login is that of a session that exists, and that a login challenge opens one session at
+-- most: with a challenge that is no longer there, nothing is written. The account is locked before
+-- the challenge, in the order of the use of a recovery code (LockFactors): two cannot deadlock.
+WITH account AS (
+    SELECT users.id FROM users WHERE users.id = sqlc.arg(user_id)::uuid FOR NO KEY UPDATE
+), spent AS (
+    DELETE FROM login_challenges
+    WHERE login_challenges.id = sqlc.narg(challenge_id)::uuid AND EXISTS (SELECT 1 FROM account)
+    RETURNING login_challenges.id
+), granted AS (
+    SELECT 1 WHERE sqlc.narg(challenge_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM spent)
+), login AS (
+    UPDATE users SET last_login_at = sqlc.arg(now)::timestamptz FROM granted WHERE users.id = sqlc.arg(user_id)::uuid
 )
 INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at, last_used_at,
                       back_office, aal, second_factor_at, second_factor_method)
-VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(token_hash), sqlc.arg(expires_at), sqlc.arg(now), sqlc.arg(now),
-        sqlc.arg(back_office), sqlc.arg(aal), sqlc.narg(second_factor_at), sqlc.narg(second_factor_method));
+SELECT sqlc.arg(id)::uuid, sqlc.arg(user_id)::uuid, sqlc.arg(token_hash)::bytea, sqlc.arg(expires_at)::timestamptz,
+       sqlc.arg(now)::timestamptz, sqlc.arg(now)::timestamptz, sqlc.arg(back_office)::boolean, sqlc.arg(aal)::smallint,
+       sqlc.narg(second_factor_at)::timestamptz, sqlc.narg(second_factor_method)::text
+FROM granted;
 
 -- name: GetSessionUser :one
 -- The password hash is left out on purpose: this runs on every authenticated request.

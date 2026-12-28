@@ -21,7 +21,7 @@ import "google/protobuf/timestamp.proto";
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token
 //	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials,
-//	                     auth.invalid_second_step
+//	                     auth.invalid_second_step, auth.challenge_expired
 //	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required,
 //	                     auth.factor_required
 //	RESOURCE_EXHAUSTED   auth.rate_limited, with a google.rpc.RetryInfo
@@ -62,7 +62,9 @@ service IdentityService {
   // validation.required or validation.too_long on /password).
   rpc ConfirmEmail(ConfirmEmailRequest) returns (ConfirmEmailResponse);
 
-  // Login checks a password and opens a session.
+  // Login checks a password and opens a session. For an account with a second
+  // factor it opens none: the response holds second_step alone, a login
+  // challenge for CompleteSecondStep.
   //
   // Errors: UNAUTHENTICATED (auth.invalid_credentials, the same for an unknown
   // email and for a wrong password), PERMISSION_DENIED
@@ -72,6 +74,16 @@ service IdentityService {
   // An unknown email costs the same hashing work, and counts against the same
   // per-email limit, as a known one.
   rpc Login(LoginRequest) returns (LoginResponse);
+
+  // CompleteSecondStep passes the second step of a login challenge and opens a
+  // session of assurance level 2. A challenge lasts 5 minutes, opens one
+  // session and takes 5 attempts.
+  //
+  // Errors: UNAUTHENTICATED (auth.invalid_second_step: wrong or already used
+  // code, or a method that the account does not have; auth.challenge_expired:
+  // unknown, expired, used or worn out challenge, give the password again),
+  // INVALID_ARGUMENT (request.validation_failed).
+  rpc CompleteSecondStep(CompleteSecondStepRequest) returns (CompleteSecondStepResponse);
 
   // ValidateSession returns the user of a session and its assurance level. The
   // gateway calls it on each authenticated request. It records that the session
@@ -198,6 +210,37 @@ message LoginResponse {
   // When it ends at the latest, however much it is used: how long a cookie that
   // holds the token has to live.
   google.protobuf.Timestamp max_expires_at = 4;
+  // Set instead of every other field when the account has a second factor.
+  SecondStepChallenge second_step = 5;
+}
+
+// SecondStepChallenge is what a right password opens before the second step.
+message SecondStepChallenge {
+  // Opaque secret, given only here: identity keeps its SHA-256 hash.
+  string challenge = 1;
+  // "totp", "recovery_code": the methods that the account can use. Empty when
+  // its factors are not offered here yet and no recovery code is left.
+  repeated string methods = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+// CompleteSecondStepRequest is the proof of the second step.
+message CompleteSecondStepRequest {
+  string challenge = 1;
+  // One of the methods of the challenge.
+  string method = 2;
+  // The code of the method. A later method may use another field.
+  string code = 3;
+  // Address of the end client, as in RegisterRequest.
+  string client_ip = 4;
+}
+
+// CompleteSecondStepResponse is the session opened, as in LoginResponse.
+message CompleteSecondStepResponse {
+  User user = 1;
+  string session_token = 2;
+  google.protobuf.Timestamp expires_at = 3;
+  google.protobuf.Timestamp max_expires_at = 4;
 }
 
 // ValidateSessionRequest names a session by its token.
@@ -250,6 +293,8 @@ message GetFactorsResponse {
   // Unset while TOTP is not enabled.
   google.protobuf.Timestamp totp_enabled_at = 2;
   int32 recovery_codes_remaining = 3;
+  // Signing in asks for a second step, whatever the method.
+  bool second_step_enabled = 4;
 }
 
 // StartTotpEnrolmentRequest names a session by its token.

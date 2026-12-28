@@ -386,7 +386,9 @@ type LoginResponse struct {
 	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	// When it ends at the latest, however much it is used: how long a cookie that
 	// holds the token has to live.
-	MaxExpiresAt  *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=max_expires_at,json=maxExpiresAt,proto3" json:"max_expires_at,omitempty"`
+	MaxExpiresAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=max_expires_at,json=maxExpiresAt,proto3" json:"max_expires_at,omitempty"`
+	// Set instead of every other field when the account has a second factor.
+	SecondStep    *SecondStepChallenge `protobuf:"bytes,5,opt,name=second_step,json=secondStep,proto3" json:"second_step,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -449,6 +451,218 @@ func (x *LoginResponse) GetMaxExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *LoginResponse) GetSecondStep() *SecondStepChallenge {
+	if x != nil {
+		return x.SecondStep
+	}
+	return nil
+}
+
+// SecondStepChallenge is what a right password opens before the second step.
+type SecondStepChallenge struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Opaque secret, given only here: identity keeps its SHA-256 hash.
+	Challenge string `protobuf:"bytes,1,opt,name=challenge,proto3" json:"challenge,omitempty"`
+	// "totp", "recovery_code": the methods that the account can use. Empty when
+	// its factors are not offered here yet and no recovery code is left.
+	Methods       []string               `protobuf:"bytes,2,rep,name=methods,proto3" json:"methods,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SecondStepChallenge) Reset() {
+	*x = SecondStepChallenge{}
+	mi := &file_area_identity_v1_identity_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SecondStepChallenge) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SecondStepChallenge) ProtoMessage() {}
+
+func (x *SecondStepChallenge) ProtoReflect() protoreflect.Message {
+	mi := &file_area_identity_v1_identity_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SecondStepChallenge.ProtoReflect.Descriptor instead.
+func (*SecondStepChallenge) Descriptor() ([]byte, []int) {
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SecondStepChallenge) GetChallenge() string {
+	if x != nil {
+		return x.Challenge
+	}
+	return ""
+}
+
+func (x *SecondStepChallenge) GetMethods() []string {
+	if x != nil {
+		return x.Methods
+	}
+	return nil
+}
+
+func (x *SecondStepChallenge) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+// CompleteSecondStepRequest is the proof of the second step.
+type CompleteSecondStepRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Challenge string                 `protobuf:"bytes,1,opt,name=challenge,proto3" json:"challenge,omitempty"`
+	// One of the methods of the challenge.
+	Method string `protobuf:"bytes,2,opt,name=method,proto3" json:"method,omitempty"`
+	// The code of the method. A later method may use another field.
+	Code string `protobuf:"bytes,3,opt,name=code,proto3" json:"code,omitempty"`
+	// Address of the end client, as in RegisterRequest.
+	ClientIp      string `protobuf:"bytes,4,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteSecondStepRequest) Reset() {
+	*x = CompleteSecondStepRequest{}
+	mi := &file_area_identity_v1_identity_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteSecondStepRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteSecondStepRequest) ProtoMessage() {}
+
+func (x *CompleteSecondStepRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_area_identity_v1_identity_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteSecondStepRequest.ProtoReflect.Descriptor instead.
+func (*CompleteSecondStepRequest) Descriptor() ([]byte, []int) {
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *CompleteSecondStepRequest) GetChallenge() string {
+	if x != nil {
+		return x.Challenge
+	}
+	return ""
+}
+
+func (x *CompleteSecondStepRequest) GetMethod() string {
+	if x != nil {
+		return x.Method
+	}
+	return ""
+}
+
+func (x *CompleteSecondStepRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *CompleteSecondStepRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
+	}
+	return ""
+}
+
+// CompleteSecondStepResponse is the session opened, as in LoginResponse.
+type CompleteSecondStepResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	SessionToken  string                 `protobuf:"bytes,2,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	MaxExpiresAt  *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=max_expires_at,json=maxExpiresAt,proto3" json:"max_expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CompleteSecondStepResponse) Reset() {
+	*x = CompleteSecondStepResponse{}
+	mi := &file_area_identity_v1_identity_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CompleteSecondStepResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CompleteSecondStepResponse) ProtoMessage() {}
+
+func (x *CompleteSecondStepResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_area_identity_v1_identity_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CompleteSecondStepResponse.ProtoReflect.Descriptor instead.
+func (*CompleteSecondStepResponse) Descriptor() ([]byte, []int) {
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *CompleteSecondStepResponse) GetUser() *User {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+func (x *CompleteSecondStepResponse) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *CompleteSecondStepResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *CompleteSecondStepResponse) GetMaxExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.MaxExpiresAt
+	}
+	return nil
+}
+
 // ValidateSessionRequest names a session by its token.
 type ValidateSessionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -459,7 +673,7 @@ type ValidateSessionRequest struct {
 
 func (x *ValidateSessionRequest) Reset() {
 	*x = ValidateSessionRequest{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[7]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -471,7 +685,7 @@ func (x *ValidateSessionRequest) String() string {
 func (*ValidateSessionRequest) ProtoMessage() {}
 
 func (x *ValidateSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[7]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -484,7 +698,7 @@ func (x *ValidateSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateSessionRequest.ProtoReflect.Descriptor instead.
 func (*ValidateSessionRequest) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{7}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ValidateSessionRequest) GetSessionToken() string {
@@ -510,7 +724,7 @@ type ValidateSessionResponse struct {
 
 func (x *ValidateSessionResponse) Reset() {
 	*x = ValidateSessionResponse{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[8]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -522,7 +736,7 @@ func (x *ValidateSessionResponse) String() string {
 func (*ValidateSessionResponse) ProtoMessage() {}
 
 func (x *ValidateSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[8]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -535,7 +749,7 @@ func (x *ValidateSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateSessionResponse.ProtoReflect.Descriptor instead.
 func (*ValidateSessionResponse) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{8}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ValidateSessionResponse) GetUser() *User {
@@ -576,7 +790,7 @@ type LogoutRequest struct {
 
 func (x *LogoutRequest) Reset() {
 	*x = LogoutRequest{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[9]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -588,7 +802,7 @@ func (x *LogoutRequest) String() string {
 func (*LogoutRequest) ProtoMessage() {}
 
 func (x *LogoutRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[9]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -601,7 +815,7 @@ func (x *LogoutRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogoutRequest.ProtoReflect.Descriptor instead.
 func (*LogoutRequest) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{9}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *LogoutRequest) GetSessionToken() string {
@@ -620,7 +834,7 @@ type LogoutResponse struct {
 
 func (x *LogoutResponse) Reset() {
 	*x = LogoutResponse{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[10]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -632,7 +846,7 @@ func (x *LogoutResponse) String() string {
 func (*LogoutResponse) ProtoMessage() {}
 
 func (x *LogoutResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[10]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -645,7 +859,7 @@ func (x *LogoutResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogoutResponse.ProtoReflect.Descriptor instead.
 func (*LogoutResponse) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{10}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{13}
 }
 
 // ReauthenticateRequest names a session and carries one proof of its user.
@@ -664,7 +878,7 @@ type ReauthenticateRequest struct {
 
 func (x *ReauthenticateRequest) Reset() {
 	*x = ReauthenticateRequest{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[11]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -676,7 +890,7 @@ func (x *ReauthenticateRequest) String() string {
 func (*ReauthenticateRequest) ProtoMessage() {}
 
 func (x *ReauthenticateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[11]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -689,7 +903,7 @@ func (x *ReauthenticateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReauthenticateRequest.ProtoReflect.Descriptor instead.
 func (*ReauthenticateRequest) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{11}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ReauthenticateRequest) GetSessionToken() string {
@@ -736,7 +950,7 @@ type ReauthenticateResponse struct {
 
 func (x *ReauthenticateResponse) Reset() {
 	*x = ReauthenticateResponse{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[12]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -748,7 +962,7 @@ func (x *ReauthenticateResponse) String() string {
 func (*ReauthenticateResponse) ProtoMessage() {}
 
 func (x *ReauthenticateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[12]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -761,7 +975,7 @@ func (x *ReauthenticateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReauthenticateResponse.ProtoReflect.Descriptor instead.
 func (*ReauthenticateResponse) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{12}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ReauthenticateResponse) GetReauthenticatedUntil() *timestamppb.Timestamp {
@@ -781,7 +995,7 @@ type GetFactorsRequest struct {
 
 func (x *GetFactorsRequest) Reset() {
 	*x = GetFactorsRequest{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[13]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -793,7 +1007,7 @@ func (x *GetFactorsRequest) String() string {
 func (*GetFactorsRequest) ProtoMessage() {}
 
 func (x *GetFactorsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[13]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -806,7 +1020,7 @@ func (x *GetFactorsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFactorsRequest.ProtoReflect.Descriptor instead.
 func (*GetFactorsRequest) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{13}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetFactorsRequest) GetSessionToken() string {
@@ -823,13 +1037,15 @@ type GetFactorsResponse struct {
 	// Unset while TOTP is not enabled.
 	TotpEnabledAt          *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=totp_enabled_at,json=totpEnabledAt,proto3" json:"totp_enabled_at,omitempty"`
 	RecoveryCodesRemaining int32                  `protobuf:"varint,3,opt,name=recovery_codes_remaining,json=recoveryCodesRemaining,proto3" json:"recovery_codes_remaining,omitempty"`
-	unknownFields          protoimpl.UnknownFields
-	sizeCache              protoimpl.SizeCache
+	// Signing in asks for a second step, whatever the method.
+	SecondStepEnabled bool `protobuf:"varint,4,opt,name=second_step_enabled,json=secondStepEnabled,proto3" json:"second_step_enabled,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *GetFactorsResponse) Reset() {
 	*x = GetFactorsResponse{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[14]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -841,7 +1057,7 @@ func (x *GetFactorsResponse) String() string {
 func (*GetFactorsResponse) ProtoMessage() {}
 
 func (x *GetFactorsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[14]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -854,7 +1070,7 @@ func (x *GetFactorsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetFactorsResponse.ProtoReflect.Descriptor instead.
 func (*GetFactorsResponse) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{14}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetFactorsResponse) GetTotpEnabled() bool {
@@ -878,6 +1094,13 @@ func (x *GetFactorsResponse) GetRecoveryCodesRemaining() int32 {
 	return 0
 }
 
+func (x *GetFactorsResponse) GetSecondStepEnabled() bool {
+	if x != nil {
+		return x.SecondStepEnabled
+	}
+	return false
+}
+
 // StartTotpEnrolmentRequest names a session by its token.
 type StartTotpEnrolmentRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -888,7 +1111,7 @@ type StartTotpEnrolmentRequest struct {
 
 func (x *StartTotpEnrolmentRequest) Reset() {
 	*x = StartTotpEnrolmentRequest{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[15]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -900,7 +1123,7 @@ func (x *StartTotpEnrolmentRequest) String() string {
 func (*StartTotpEnrolmentRequest) ProtoMessage() {}
 
 func (x *StartTotpEnrolmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[15]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -913,7 +1136,7 @@ func (x *StartTotpEnrolmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTotpEnrolmentRequest.ProtoReflect.Descriptor instead.
 func (*StartTotpEnrolmentRequest) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{15}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *StartTotpEnrolmentRequest) GetSessionToken() string {
@@ -936,7 +1159,7 @@ type StartTotpEnrolmentResponse struct {
 
 func (x *StartTotpEnrolmentResponse) Reset() {
 	*x = StartTotpEnrolmentResponse{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[16]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -948,7 +1171,7 @@ func (x *StartTotpEnrolmentResponse) String() string {
 func (*StartTotpEnrolmentResponse) ProtoMessage() {}
 
 func (x *StartTotpEnrolmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[16]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -961,7 +1184,7 @@ func (x *StartTotpEnrolmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartTotpEnrolmentResponse.ProtoReflect.Descriptor instead.
 func (*StartTotpEnrolmentResponse) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{16}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *StartTotpEnrolmentResponse) GetUri() string {
@@ -989,7 +1212,7 @@ type ConfirmTotpEnrolmentRequest struct {
 
 func (x *ConfirmTotpEnrolmentRequest) Reset() {
 	*x = ConfirmTotpEnrolmentRequest{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[17]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1001,7 +1224,7 @@ func (x *ConfirmTotpEnrolmentRequest) String() string {
 func (*ConfirmTotpEnrolmentRequest) ProtoMessage() {}
 
 func (x *ConfirmTotpEnrolmentRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[17]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1014,7 +1237,7 @@ func (x *ConfirmTotpEnrolmentRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmTotpEnrolmentRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmTotpEnrolmentRequest) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{17}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ConfirmTotpEnrolmentRequest) GetSessionToken() string {
@@ -1041,7 +1264,7 @@ type ConfirmTotpEnrolmentResponse struct {
 
 func (x *ConfirmTotpEnrolmentResponse) Reset() {
 	*x = ConfirmTotpEnrolmentResponse{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[18]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1053,7 +1276,7 @@ func (x *ConfirmTotpEnrolmentResponse) String() string {
 func (*ConfirmTotpEnrolmentResponse) ProtoMessage() {}
 
 func (x *ConfirmTotpEnrolmentResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[18]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1066,7 +1289,7 @@ func (x *ConfirmTotpEnrolmentResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmTotpEnrolmentResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmTotpEnrolmentResponse) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{18}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ConfirmTotpEnrolmentResponse) GetRecoveryCodes() []string {
@@ -1086,7 +1309,7 @@ type DisableTotpRequest struct {
 
 func (x *DisableTotpRequest) Reset() {
 	*x = DisableTotpRequest{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[19]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1098,7 +1321,7 @@ func (x *DisableTotpRequest) String() string {
 func (*DisableTotpRequest) ProtoMessage() {}
 
 func (x *DisableTotpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[19]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1111,7 +1334,7 @@ func (x *DisableTotpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisableTotpRequest.ProtoReflect.Descriptor instead.
 func (*DisableTotpRequest) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{19}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DisableTotpRequest) GetSessionToken() string {
@@ -1130,7 +1353,7 @@ type DisableTotpResponse struct {
 
 func (x *DisableTotpResponse) Reset() {
 	*x = DisableTotpResponse{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[20]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1142,7 +1365,7 @@ func (x *DisableTotpResponse) String() string {
 func (*DisableTotpResponse) ProtoMessage() {}
 
 func (x *DisableTotpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[20]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1155,7 +1378,7 @@ func (x *DisableTotpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisableTotpResponse.ProtoReflect.Descriptor instead.
 func (*DisableTotpResponse) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{20}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{23}
 }
 
 // RegenerateRecoveryCodesRequest names a session by its token.
@@ -1168,7 +1391,7 @@ type RegenerateRecoveryCodesRequest struct {
 
 func (x *RegenerateRecoveryCodesRequest) Reset() {
 	*x = RegenerateRecoveryCodesRequest{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[21]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1180,7 +1403,7 @@ func (x *RegenerateRecoveryCodesRequest) String() string {
 func (*RegenerateRecoveryCodesRequest) ProtoMessage() {}
 
 func (x *RegenerateRecoveryCodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[21]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1193,7 +1416,7 @@ func (x *RegenerateRecoveryCodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegenerateRecoveryCodesRequest.ProtoReflect.Descriptor instead.
 func (*RegenerateRecoveryCodesRequest) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{21}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *RegenerateRecoveryCodesRequest) GetSessionToken() string {
@@ -1213,7 +1436,7 @@ type RegenerateRecoveryCodesResponse struct {
 
 func (x *RegenerateRecoveryCodesResponse) Reset() {
 	*x = RegenerateRecoveryCodesResponse{}
-	mi := &file_area_identity_v1_identity_proto_msgTypes[22]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1225,7 +1448,7 @@ func (x *RegenerateRecoveryCodesResponse) String() string {
 func (*RegenerateRecoveryCodesResponse) ProtoMessage() {}
 
 func (x *RegenerateRecoveryCodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_identity_v1_identity_proto_msgTypes[22]
+	mi := &file_area_identity_v1_identity_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1238,7 +1461,7 @@ func (x *RegenerateRecoveryCodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegenerateRecoveryCodesResponse.ProtoReflect.Descriptor instead.
 func (*RegenerateRecoveryCodesResponse) Descriptor() ([]byte, []int) {
-	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{22}
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *RegenerateRecoveryCodesResponse) GetRecoveryCodes() []string {
@@ -1274,8 +1497,26 @@ const file_area_identity_v1_identity_proto_rawDesc = "" +
 	"\fLoginRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1b\n" +
-	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\"\xdd\x01\n" +
+	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\"\xa5\x02\n" +
 	"\rLoginResponse\x12*\n" +
+	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\x12#\n" +
+	"\rsession_token\x18\x02 \x01(\tR\fsessionToken\x129\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12@\n" +
+	"\x0emax_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fmaxExpiresAt\x12F\n" +
+	"\vsecond_step\x18\x05 \x01(\v2%.area.identity.v1.SecondStepChallengeR\n" +
+	"secondStep\"\x88\x01\n" +
+	"\x13SecondStepChallenge\x12\x1c\n" +
+	"\tchallenge\x18\x01 \x01(\tR\tchallenge\x12\x18\n" +
+	"\amethods\x18\x02 \x03(\tR\amethods\x129\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x82\x01\n" +
+	"\x19CompleteSecondStepRequest\x12\x1c\n" +
+	"\tchallenge\x18\x01 \x01(\tR\tchallenge\x12\x16\n" +
+	"\x06method\x18\x02 \x01(\tR\x06method\x12\x12\n" +
+	"\x04code\x18\x03 \x01(\tR\x04code\x12\x1b\n" +
+	"\tclient_ip\x18\x04 \x01(\tR\bclientIp\"\xea\x01\n" +
+	"\x1aCompleteSecondStepResponse\x12*\n" +
 	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\x12#\n" +
 	"\rsession_token\x18\x02 \x01(\tR\fsessionToken\x129\n" +
 	"\n" +
@@ -1299,11 +1540,12 @@ const file_area_identity_v1_identity_proto_rawDesc = "" +
 	"\x16ReauthenticateResponse\x12O\n" +
 	"\x15reauthenticated_until\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x14reauthenticatedUntil\"8\n" +
 	"\x11GetFactorsRequest\x12#\n" +
-	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"\xb5\x01\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"\xe5\x01\n" +
 	"\x12GetFactorsResponse\x12!\n" +
 	"\ftotp_enabled\x18\x01 \x01(\bR\vtotpEnabled\x12B\n" +
 	"\x0ftotp_enabled_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\rtotpEnabledAt\x128\n" +
-	"\x18recovery_codes_remaining\x18\x03 \x01(\x05R\x16recoveryCodesRemaining\"@\n" +
+	"\x18recovery_codes_remaining\x18\x03 \x01(\x05R\x16recoveryCodesRemaining\x12.\n" +
+	"\x13second_step_enabled\x18\x04 \x01(\bR\x11secondStepEnabled\"@\n" +
 	"\x19StartTotpEnrolmentRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"F\n" +
 	"\x1aStartTotpEnrolmentResponse\x12\x10\n" +
@@ -1320,11 +1562,12 @@ const file_area_identity_v1_identity_proto_rawDesc = "" +
 	"\x1eRegenerateRecoveryCodesRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"H\n" +
 	"\x1fRegenerateRecoveryCodesResponse\x12%\n" +
-	"\x0erecovery_codes\x18\x01 \x03(\tR\rrecoveryCodes2\xc4\b\n" +
+	"\x0erecovery_codes\x18\x01 \x03(\tR\rrecoveryCodes2\xb5\t\n" +
 	"\x0fIdentityService\x12Q\n" +
 	"\bRegister\x12!.area.identity.v1.RegisterRequest\x1a\".area.identity.v1.RegisterResponse\x12]\n" +
 	"\fConfirmEmail\x12%.area.identity.v1.ConfirmEmailRequest\x1a&.area.identity.v1.ConfirmEmailResponse\x12H\n" +
-	"\x05Login\x12\x1e.area.identity.v1.LoginRequest\x1a\x1f.area.identity.v1.LoginResponse\x12f\n" +
+	"\x05Login\x12\x1e.area.identity.v1.LoginRequest\x1a\x1f.area.identity.v1.LoginResponse\x12o\n" +
+	"\x12CompleteSecondStep\x12+.area.identity.v1.CompleteSecondStepRequest\x1a,.area.identity.v1.CompleteSecondStepResponse\x12f\n" +
 	"\x0fValidateSession\x12(.area.identity.v1.ValidateSessionRequest\x1a).area.identity.v1.ValidateSessionResponse\x12K\n" +
 	"\x06Logout\x12\x1f.area.identity.v1.LogoutRequest\x1a .area.identity.v1.LogoutResponse\x12c\n" +
 	"\x0eReauthenticate\x12'.area.identity.v1.ReauthenticateRequest\x1a(.area.identity.v1.ReauthenticateResponse\x12W\n" +
@@ -1348,7 +1591,7 @@ func file_area_identity_v1_identity_proto_rawDescGZIP() []byte {
 	return file_area_identity_v1_identity_proto_rawDescData
 }
 
-var file_area_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_area_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_area_identity_v1_identity_proto_goTypes = []any{
 	(*User)(nil),                            // 0: area.identity.v1.User
 	(*RegisterRequest)(nil),                 // 1: area.identity.v1.RegisterRequest
@@ -1357,62 +1600,72 @@ var file_area_identity_v1_identity_proto_goTypes = []any{
 	(*ConfirmEmailResponse)(nil),            // 4: area.identity.v1.ConfirmEmailResponse
 	(*LoginRequest)(nil),                    // 5: area.identity.v1.LoginRequest
 	(*LoginResponse)(nil),                   // 6: area.identity.v1.LoginResponse
-	(*ValidateSessionRequest)(nil),          // 7: area.identity.v1.ValidateSessionRequest
-	(*ValidateSessionResponse)(nil),         // 8: area.identity.v1.ValidateSessionResponse
-	(*LogoutRequest)(nil),                   // 9: area.identity.v1.LogoutRequest
-	(*LogoutResponse)(nil),                  // 10: area.identity.v1.LogoutResponse
-	(*ReauthenticateRequest)(nil),           // 11: area.identity.v1.ReauthenticateRequest
-	(*ReauthenticateResponse)(nil),          // 12: area.identity.v1.ReauthenticateResponse
-	(*GetFactorsRequest)(nil),               // 13: area.identity.v1.GetFactorsRequest
-	(*GetFactorsResponse)(nil),              // 14: area.identity.v1.GetFactorsResponse
-	(*StartTotpEnrolmentRequest)(nil),       // 15: area.identity.v1.StartTotpEnrolmentRequest
-	(*StartTotpEnrolmentResponse)(nil),      // 16: area.identity.v1.StartTotpEnrolmentResponse
-	(*ConfirmTotpEnrolmentRequest)(nil),     // 17: area.identity.v1.ConfirmTotpEnrolmentRequest
-	(*ConfirmTotpEnrolmentResponse)(nil),    // 18: area.identity.v1.ConfirmTotpEnrolmentResponse
-	(*DisableTotpRequest)(nil),              // 19: area.identity.v1.DisableTotpRequest
-	(*DisableTotpResponse)(nil),             // 20: area.identity.v1.DisableTotpResponse
-	(*RegenerateRecoveryCodesRequest)(nil),  // 21: area.identity.v1.RegenerateRecoveryCodesRequest
-	(*RegenerateRecoveryCodesResponse)(nil), // 22: area.identity.v1.RegenerateRecoveryCodesResponse
-	(*timestamppb.Timestamp)(nil),           // 23: google.protobuf.Timestamp
+	(*SecondStepChallenge)(nil),             // 7: area.identity.v1.SecondStepChallenge
+	(*CompleteSecondStepRequest)(nil),       // 8: area.identity.v1.CompleteSecondStepRequest
+	(*CompleteSecondStepResponse)(nil),      // 9: area.identity.v1.CompleteSecondStepResponse
+	(*ValidateSessionRequest)(nil),          // 10: area.identity.v1.ValidateSessionRequest
+	(*ValidateSessionResponse)(nil),         // 11: area.identity.v1.ValidateSessionResponse
+	(*LogoutRequest)(nil),                   // 12: area.identity.v1.LogoutRequest
+	(*LogoutResponse)(nil),                  // 13: area.identity.v1.LogoutResponse
+	(*ReauthenticateRequest)(nil),           // 14: area.identity.v1.ReauthenticateRequest
+	(*ReauthenticateResponse)(nil),          // 15: area.identity.v1.ReauthenticateResponse
+	(*GetFactorsRequest)(nil),               // 16: area.identity.v1.GetFactorsRequest
+	(*GetFactorsResponse)(nil),              // 17: area.identity.v1.GetFactorsResponse
+	(*StartTotpEnrolmentRequest)(nil),       // 18: area.identity.v1.StartTotpEnrolmentRequest
+	(*StartTotpEnrolmentResponse)(nil),      // 19: area.identity.v1.StartTotpEnrolmentResponse
+	(*ConfirmTotpEnrolmentRequest)(nil),     // 20: area.identity.v1.ConfirmTotpEnrolmentRequest
+	(*ConfirmTotpEnrolmentResponse)(nil),    // 21: area.identity.v1.ConfirmTotpEnrolmentResponse
+	(*DisableTotpRequest)(nil),              // 22: area.identity.v1.DisableTotpRequest
+	(*DisableTotpResponse)(nil),             // 23: area.identity.v1.DisableTotpResponse
+	(*RegenerateRecoveryCodesRequest)(nil),  // 24: area.identity.v1.RegenerateRecoveryCodesRequest
+	(*RegenerateRecoveryCodesResponse)(nil), // 25: area.identity.v1.RegenerateRecoveryCodesResponse
+	(*timestamppb.Timestamp)(nil),           // 26: google.protobuf.Timestamp
 }
 var file_area_identity_v1_identity_proto_depIdxs = []int32{
-	23, // 0: area.identity.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	26, // 0: area.identity.v1.User.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: area.identity.v1.RegisterResponse.user:type_name -> area.identity.v1.User
 	0,  // 2: area.identity.v1.LoginResponse.user:type_name -> area.identity.v1.User
-	23, // 3: area.identity.v1.LoginResponse.expires_at:type_name -> google.protobuf.Timestamp
-	23, // 4: area.identity.v1.LoginResponse.max_expires_at:type_name -> google.protobuf.Timestamp
-	0,  // 5: area.identity.v1.ValidateSessionResponse.user:type_name -> area.identity.v1.User
-	23, // 6: area.identity.v1.ValidateSessionResponse.expires_at:type_name -> google.protobuf.Timestamp
-	23, // 7: area.identity.v1.ValidateSessionResponse.second_factor_at:type_name -> google.protobuf.Timestamp
-	23, // 8: area.identity.v1.ReauthenticateResponse.reauthenticated_until:type_name -> google.protobuf.Timestamp
-	23, // 9: area.identity.v1.GetFactorsResponse.totp_enabled_at:type_name -> google.protobuf.Timestamp
-	1,  // 10: area.identity.v1.IdentityService.Register:input_type -> area.identity.v1.RegisterRequest
-	3,  // 11: area.identity.v1.IdentityService.ConfirmEmail:input_type -> area.identity.v1.ConfirmEmailRequest
-	5,  // 12: area.identity.v1.IdentityService.Login:input_type -> area.identity.v1.LoginRequest
-	7,  // 13: area.identity.v1.IdentityService.ValidateSession:input_type -> area.identity.v1.ValidateSessionRequest
-	9,  // 14: area.identity.v1.IdentityService.Logout:input_type -> area.identity.v1.LogoutRequest
-	11, // 15: area.identity.v1.IdentityService.Reauthenticate:input_type -> area.identity.v1.ReauthenticateRequest
-	13, // 16: area.identity.v1.IdentityService.GetFactors:input_type -> area.identity.v1.GetFactorsRequest
-	15, // 17: area.identity.v1.IdentityService.StartTotpEnrolment:input_type -> area.identity.v1.StartTotpEnrolmentRequest
-	17, // 18: area.identity.v1.IdentityService.ConfirmTotpEnrolment:input_type -> area.identity.v1.ConfirmTotpEnrolmentRequest
-	19, // 19: area.identity.v1.IdentityService.DisableTotp:input_type -> area.identity.v1.DisableTotpRequest
-	21, // 20: area.identity.v1.IdentityService.RegenerateRecoveryCodes:input_type -> area.identity.v1.RegenerateRecoveryCodesRequest
-	2,  // 21: area.identity.v1.IdentityService.Register:output_type -> area.identity.v1.RegisterResponse
-	4,  // 22: area.identity.v1.IdentityService.ConfirmEmail:output_type -> area.identity.v1.ConfirmEmailResponse
-	6,  // 23: area.identity.v1.IdentityService.Login:output_type -> area.identity.v1.LoginResponse
-	8,  // 24: area.identity.v1.IdentityService.ValidateSession:output_type -> area.identity.v1.ValidateSessionResponse
-	10, // 25: area.identity.v1.IdentityService.Logout:output_type -> area.identity.v1.LogoutResponse
-	12, // 26: area.identity.v1.IdentityService.Reauthenticate:output_type -> area.identity.v1.ReauthenticateResponse
-	14, // 27: area.identity.v1.IdentityService.GetFactors:output_type -> area.identity.v1.GetFactorsResponse
-	16, // 28: area.identity.v1.IdentityService.StartTotpEnrolment:output_type -> area.identity.v1.StartTotpEnrolmentResponse
-	18, // 29: area.identity.v1.IdentityService.ConfirmTotpEnrolment:output_type -> area.identity.v1.ConfirmTotpEnrolmentResponse
-	20, // 30: area.identity.v1.IdentityService.DisableTotp:output_type -> area.identity.v1.DisableTotpResponse
-	22, // 31: area.identity.v1.IdentityService.RegenerateRecoveryCodes:output_type -> area.identity.v1.RegenerateRecoveryCodesResponse
-	21, // [21:32] is the sub-list for method output_type
-	10, // [10:21] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	26, // 3: area.identity.v1.LoginResponse.expires_at:type_name -> google.protobuf.Timestamp
+	26, // 4: area.identity.v1.LoginResponse.max_expires_at:type_name -> google.protobuf.Timestamp
+	7,  // 5: area.identity.v1.LoginResponse.second_step:type_name -> area.identity.v1.SecondStepChallenge
+	26, // 6: area.identity.v1.SecondStepChallenge.expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 7: area.identity.v1.CompleteSecondStepResponse.user:type_name -> area.identity.v1.User
+	26, // 8: area.identity.v1.CompleteSecondStepResponse.expires_at:type_name -> google.protobuf.Timestamp
+	26, // 9: area.identity.v1.CompleteSecondStepResponse.max_expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 10: area.identity.v1.ValidateSessionResponse.user:type_name -> area.identity.v1.User
+	26, // 11: area.identity.v1.ValidateSessionResponse.expires_at:type_name -> google.protobuf.Timestamp
+	26, // 12: area.identity.v1.ValidateSessionResponse.second_factor_at:type_name -> google.protobuf.Timestamp
+	26, // 13: area.identity.v1.ReauthenticateResponse.reauthenticated_until:type_name -> google.protobuf.Timestamp
+	26, // 14: area.identity.v1.GetFactorsResponse.totp_enabled_at:type_name -> google.protobuf.Timestamp
+	1,  // 15: area.identity.v1.IdentityService.Register:input_type -> area.identity.v1.RegisterRequest
+	3,  // 16: area.identity.v1.IdentityService.ConfirmEmail:input_type -> area.identity.v1.ConfirmEmailRequest
+	5,  // 17: area.identity.v1.IdentityService.Login:input_type -> area.identity.v1.LoginRequest
+	8,  // 18: area.identity.v1.IdentityService.CompleteSecondStep:input_type -> area.identity.v1.CompleteSecondStepRequest
+	10, // 19: area.identity.v1.IdentityService.ValidateSession:input_type -> area.identity.v1.ValidateSessionRequest
+	12, // 20: area.identity.v1.IdentityService.Logout:input_type -> area.identity.v1.LogoutRequest
+	14, // 21: area.identity.v1.IdentityService.Reauthenticate:input_type -> area.identity.v1.ReauthenticateRequest
+	16, // 22: area.identity.v1.IdentityService.GetFactors:input_type -> area.identity.v1.GetFactorsRequest
+	18, // 23: area.identity.v1.IdentityService.StartTotpEnrolment:input_type -> area.identity.v1.StartTotpEnrolmentRequest
+	20, // 24: area.identity.v1.IdentityService.ConfirmTotpEnrolment:input_type -> area.identity.v1.ConfirmTotpEnrolmentRequest
+	22, // 25: area.identity.v1.IdentityService.DisableTotp:input_type -> area.identity.v1.DisableTotpRequest
+	24, // 26: area.identity.v1.IdentityService.RegenerateRecoveryCodes:input_type -> area.identity.v1.RegenerateRecoveryCodesRequest
+	2,  // 27: area.identity.v1.IdentityService.Register:output_type -> area.identity.v1.RegisterResponse
+	4,  // 28: area.identity.v1.IdentityService.ConfirmEmail:output_type -> area.identity.v1.ConfirmEmailResponse
+	6,  // 29: area.identity.v1.IdentityService.Login:output_type -> area.identity.v1.LoginResponse
+	9,  // 30: area.identity.v1.IdentityService.CompleteSecondStep:output_type -> area.identity.v1.CompleteSecondStepResponse
+	11, // 31: area.identity.v1.IdentityService.ValidateSession:output_type -> area.identity.v1.ValidateSessionResponse
+	13, // 32: area.identity.v1.IdentityService.Logout:output_type -> area.identity.v1.LogoutResponse
+	15, // 33: area.identity.v1.IdentityService.Reauthenticate:output_type -> area.identity.v1.ReauthenticateResponse
+	17, // 34: area.identity.v1.IdentityService.GetFactors:output_type -> area.identity.v1.GetFactorsResponse
+	19, // 35: area.identity.v1.IdentityService.StartTotpEnrolment:output_type -> area.identity.v1.StartTotpEnrolmentResponse
+	21, // 36: area.identity.v1.IdentityService.ConfirmTotpEnrolment:output_type -> area.identity.v1.ConfirmTotpEnrolmentResponse
+	23, // 37: area.identity.v1.IdentityService.DisableTotp:output_type -> area.identity.v1.DisableTotpResponse
+	25, // 38: area.identity.v1.IdentityService.RegenerateRecoveryCodes:output_type -> area.identity.v1.RegenerateRecoveryCodesResponse
+	27, // [27:39] is the sub-list for method output_type
+	15, // [15:27] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_area_identity_v1_identity_proto_init() }
@@ -1420,7 +1673,7 @@ func file_area_identity_v1_identity_proto_init() {
 	if File_area_identity_v1_identity_proto != nil {
 		return
 	}
-	file_area_identity_v1_identity_proto_msgTypes[11].OneofWrappers = []any{
+	file_area_identity_v1_identity_proto_msgTypes[14].OneofWrappers = []any{
 		(*ReauthenticateRequest_Password)(nil),
 	}
 	type x struct{}
@@ -1429,7 +1682,7 @@ func file_area_identity_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_area_identity_v1_identity_proto_rawDesc), len(file_area_identity_v1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   23,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

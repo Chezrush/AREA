@@ -6,7 +6,8 @@ const SESSION_KEY = ['session'];
 
 /** Gives the logged-in user, `null` for a visitor, or an error when the server cannot answer. */
 export function useSession() {
-  return useQuery({
+  // Typed as a User: what login gives has no second step, unlike the answer of /v1/auth/me.
+  return useQuery<Schema<'User'> | null>({
     queryKey: SESSION_KEY,
     queryFn: async ({ signal }) => {
       const { data, response } = await api.GET('/v1/auth/me', { signal });

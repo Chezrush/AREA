@@ -162,7 +162,7 @@ var implemented = map[string]bool{
 	"setWorkflowEnabled": true, "deleteWorkflow": true,
 	"listRuns": true, "getRun": true, "getRunStats": true,
 	"getFactors": true, "startTotpEnrolment": true, "confirmTotpEnrolment": true, "disableTotp": true,
-	"regenerateRecoveryCodes": true,
+	"regenerateRecoveryCodes": true, "loginSecondStep": true,
 }
 
 // validBodies holds a request body that the contract accepts, per operation.
@@ -182,7 +182,7 @@ const workflowBody = `{"name":"a","graph":{"nodes":[{"id":"trigger","kind":"trig
 // it to the attack surface.
 var public = map[string]bool{
 	"getHealth": true, "getAbout": true, "register": true, "confirmEmail": true,
-	"login": true, "oauthCallback": true,
+	"login": true, "loginSecondStep": true, "oauthCallback": true,
 }
 
 // eachOperation runs test once for every operation of the contract, with a URL

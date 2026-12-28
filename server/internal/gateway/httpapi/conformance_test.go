@@ -70,6 +70,10 @@ var operationCodes = map[string]map[int][]string{
 		422: {"request.validation_failed"},
 		429: {"auth.rate_limited"},
 	},
+	"loginSecondStep": {
+		401: {"auth.invalid_second_step", "auth.challenge_expired"},
+		422: {"request.validation_failed"},
+	},
 	"reauthenticate": {
 		401: {"auth.unauthenticated", "auth.invalid_credentials"},
 		422: {"request.validation_failed"},
@@ -249,7 +253,8 @@ func workingFakes(t *testing.T) *fakes {
 	return &fakes{
 		health: fakeChecker{health.Report{OK: true, Checks: map[string]health.Result{"identity": {OK: true}, health.DatabaseName: {OK: true}}}},
 		identity: &fakeIdentity{
-			live: map[string]bool{"live": true},
+			live:     map[string]bool{"live": true},
+			passedAt: timestamppb.Now(),
 		},
 		connector: fakeConnector{fakeConnections: &fakeConnections{}, catalog: someCatalog(t)},
 		workflows: &fakeWorkflows{versions: map[string]*workflowv1.WorkflowVersion{"current": {Version: 2, Graph: storedGraph()}}},
@@ -334,6 +339,14 @@ func factorsAnswer(code apperr.Code) func(*fakes) {
 	}
 }
 
+func passwordAsksASecondStep(f *fakes) { f.identity = &fakeIdentity{secondStep: true} }
+
+func secondStepAnswers(code apperr.Code) func(*fakes) {
+	return func(f *fakes) {
+		f.identity = &fakeIdentity{stepErr: apperr.ToGRPC("area.identity", apperr.New(code, "refused"))}
+	}
+}
+
 func connectorAnswers(err error) func(*fakes) {
 	return func(f *fakes) { f.connector = fakeConnector{fakeConnections: &fakeConnections{err: err}, err: err} }
 }
@@ -365,10 +378,11 @@ type contractCase struct {
 
 // requestBodies holds a valid body for the operations that validBodies leaves out.
 var requestBodies = map[string]string{
-	"register":       registerBody,
-	"confirmEmail":   `{"token":"tok-123","password":"correct horse battery"}`,
-	"login":          loginBody("cookie"),
-	"reauthenticate": reauthBody,
+	"register":        registerBody,
+	"confirmEmail":    `{"token":"tok-123","password":"correct horse battery"}`,
+	"login":           loginBody("cookie"),
+	"loginSecondStep": secondStepBody("cookie"),
+	"reauthenticate":  reauthBody,
 }
 
 // unreachable lists the responses that the contract declares and that no request can obtain yet.
@@ -423,6 +437,16 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "login", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
 		{operation: "login", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
 		{operation: "login", status: 503, code: apperr.ServerUnavailable, arrange: identityAnswers(apperr.ServerUnavailable)},
+
+		{operation: "login", status: 202, arrange: passwordAsksASecondStep},
+
+		{operation: "loginSecondStep", status: 200},
+		{operation: "loginSecondStep", status: 200, body: secondStepBody("bearer")},
+		{operation: "loginSecondStep", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "loginSecondStep", status: 401, code: apperr.AuthInvalidSecondStep, arrange: secondStepAnswers(apperr.AuthInvalidSecondStep)},
+		{operation: "loginSecondStep", status: 401, code: apperr.AuthChallengeExpired, arrange: secondStepAnswers(apperr.AuthChallengeExpired)},
+		{operation: "loginSecondStep", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "loginSecondStep", status: 503, code: apperr.ServerUnavailable, arrange: secondStepAnswers(apperr.ServerUnavailable)},
 
 		{operation: "reauthenticate", status: 200},
 		{operation: "reauthenticate", status: 400, code: apperr.RequestInvalid, body: "{"},
@@ -690,7 +714,7 @@ func TestEveryListedCodeHasADeclaredResponse(t *testing.T) {
 func TestADivergenceFromTheContractIsReported(t *testing.T) {
 	router := loadContract(t)
 	routes := operations(t)
-	const me = `{"id":"0198c0de-0000-7000-8000-000000000000","email":"ada@example.org","emailConfirmed":true,"createdAt":"2026-12-13T12:00:00Z"}`
+	const me = `{"id":"0198c0de-0000-7000-8000-000000000000","email":"ada@example.org","emailConfirmed":true,"createdAt":"2026-12-13T12:00:00Z","secondStep":{"enabled":false}}`
 	problem := func(status int, code string) string {
 		return fmt.Sprintf(`{"type":"about:blank","title":"t","status":%d,"code":%q}`, status, code)
 	}

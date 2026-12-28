@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -97,6 +98,7 @@ type attempt struct {
 	operation string
 	addr      netip.Addr
 	rules     []ratelimit.Rule
+	success   string // outcome to log when the attempt did not fail, "success" when empty
 }
 
 // allow counts an attempt on email, or refuses it with auth.rate_limited. It
@@ -146,6 +148,7 @@ func (l AuthLimits) allow(ctx context.Context, operation string, limit AttemptLi
 const (
 	operationLogin          = "login"
 	operationReauthenticate = "reauthenticate"
+	operationSecondStep     = "second_step"
 	operationRegister       = "register"
 	operationConfirm        = "confirm"
 )
@@ -166,7 +169,7 @@ func (a attempt) done(ctx context.Context, err error, attrs ...slog.Attr) {
 // log writes the line of an attempt. It names neither the password nor the
 // email address (code contract, section 16).
 func (a attempt) log(ctx context.Context, err error, attrs ...slog.Attr) {
-	outcome, level := "success", slog.LevelInfo
+	outcome, level := cmp.Or(a.success, "success"), slog.LevelInfo
 	if err != nil {
 		outcome = string(apperr.From(err).Code)
 		if outcome == string(apperr.AuthRateLimited) {

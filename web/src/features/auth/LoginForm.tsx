@@ -3,10 +3,11 @@ import { CredentialsForm, type SubmitCredentials } from '@/features/auth/Credent
 
 interface LoginFormProps {
   onSubmit: SubmitCredentials;
+  hasInitialFocus?: boolean;
 }
 
 /** Form to log in with an email and a password. */
-export function LoginForm({ onSubmit }: LoginFormProps) {
+export function LoginForm({ onSubmit, hasInitialFocus = false }: LoginFormProps) {
   const { t } = useTranslation();
 
   return (
@@ -14,6 +15,7 @@ export function LoginForm({ onSubmit }: LoginFormProps) {
       submitLabel={t('login.submit.default')}
       pendingLabel={t('login.submit.pending')}
       passwordAutoComplete="current-password"
+      hasInitialFocus={hasInitialFocus}
       onSubmit={onSubmit}
     />
   );

@@ -1,6 +1,6 @@
 {{if .FactorRemains}}An authenticator application was removed from your AREA account{{else}}The second step of your AREA account is disabled{{end}}
 Hello,
 
-{{if .FactorRemains}}The authenticator application was removed from your AREA account. Your passkey still protects it, and your recovery codes still work.{{else}}The authenticator application was removed from your AREA account, and its recovery codes no longer work.{{end}}
+{{if .FactorRemains}}The authenticator application was removed from your AREA account. Your passkey still protects it, and your recovery codes still work.{{else}}The authenticator application was removed from your AREA account, and its recovery codes no longer work. Signing in no longer asks for its code.{{end}}
 
 If you did not do this, contact the AREA team.

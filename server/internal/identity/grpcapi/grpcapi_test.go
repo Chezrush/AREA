@@ -15,6 +15,8 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/Chezrush/AREA/authkit/secondfactor"
+
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/identity/app"
 	"github.com/Chezrush/AREA/server/internal/identity/grpcapi"
@@ -41,6 +43,11 @@ func (a *accounts) Login(_ context.Context, email, password string) (app.Session
 	return a.session, a.err
 }
 
+func (a *accounts) CompleteSecondStep(_ context.Context, challenge, method, code string) (app.Session, error) {
+	a.given = []string{challenge, method, code}
+	return a.session, a.err
+}
+
 func (a *accounts) ValidateSession(_ context.Context, token string) (app.Session, error) {
 	a.given = []string{token}
 	return a.session, a.err
@@ -54,6 +61,31 @@ func (a *accounts) Logout(_ context.Context, token string) error {
 func (a *accounts) Reauthenticate(_ context.Context, token, password string) (time.Time, error) {
 	a.given = []string{token, password}
 	return a.session.ExpiresAt, a.err
+}
+
+func TestTheSecondStepMapsTheChallengeAndTheSession(t *testing.T) {
+	expires := time.Date(2026, 12, 29, 12, 5, 0, 0, time.UTC)
+	fake := &accounts{session: app.Session{SecondStep: &secondfactor.Challenge{Token: "c", Methods: []string{"totp"}, ExpiresAt: expires}}}
+	server := grpcapi.New(fake, slog.New(slog.DiscardHandler))
+
+	login, err := server.Login(t.Context(), &identityv1.LoginRequest{})
+	second := login.GetSecondStep()
+	if err != nil || login.GetSessionToken() != "" || login.GetUser() != nil || second.GetChallenge() != "c" ||
+		!slices.Equal(second.GetMethods(), []string{"totp"}) || !second.GetExpiresAt().AsTime().Equal(expires) {
+		t.Fatalf("Login() = %v, %v", login, err)
+	}
+	fake.session = app.Session{User: app.User{ID: uuid.NewV7()}, Token: "secret", ExpiresAt: expires, MaxExpiresAt: expires}
+	request := &identityv1.CompleteSecondStepRequest{Challenge: "c", Method: "totp", Code: "123456"}
+	done, err := server.CompleteSecondStep(t.Context(), request)
+	if err != nil || done.GetSessionToken() != "secret" || done.GetUser().GetId() != fake.session.User.ID.String() ||
+		!slices.Equal(fake.given, []string{"c", "totp", "123456"}) {
+		t.Fatalf("CompleteSecondStep() failed: %v", err)
+	}
+	fake.err = apperr.New(apperr.AuthChallengeExpired, "over")
+	_, err = server.CompleteSecondStep(t.Context(), request)
+	if status.Code(err) != codes.Unauthenticated || apperr.From(err).Code != apperr.AuthChallengeExpired {
+		t.Fatalf("CompleteSecondStep() = %v", err)
+	}
 }
 
 func TestReauthenticateMapsTheProofAndItsRefusals(t *testing.T) {

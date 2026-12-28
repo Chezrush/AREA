@@ -290,6 +290,24 @@ func (e RunStepStatus) Valid() bool {
 	}
 }
 
+// Defines values for SecondStepMethod.
+const (
+	SecondStepMethodRecoveryCode SecondStepMethod = "recovery_code"
+	SecondStepMethodTotp         SecondStepMethod = "totp"
+)
+
+// Valid indicates whether the value is a known member of the SecondStepMethod enum.
+func (e SecondStepMethod) Valid() bool {
+	switch e {
+	case SecondStepMethodRecoveryCode:
+		return true
+	case SecondStepMethodTotp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServiceAuthType.
 const (
 	ServiceAuthTypeNone   ServiceAuthType = "none"
@@ -320,6 +338,24 @@ func (e LoginJSONBodySession) Valid() bool {
 	case LoginJSONBodySessionBearer:
 		return true
 	case LoginJSONBodySessionCookie:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoginSecondStepJSONBodySession.
+const (
+	LoginSecondStepJSONBodySessionBearer LoginSecondStepJSONBodySession = "bearer"
+	LoginSecondStepJSONBodySessionCookie LoginSecondStepJSONBodySession = "cookie"
+)
+
+// Valid indicates whether the value is a known member of the LoginSecondStepJSONBodySession enum.
+func (e LoginSecondStepJSONBodySession) Valid() bool {
+	switch e {
+	case LoginSecondStepJSONBodySessionBearer:
+		return true
+	case LoginSecondStepJSONBodySessionCookie:
 		return true
 	default:
 		return false
@@ -501,6 +537,22 @@ type HealthStatus string
 type LocalizedText struct {
 	En string `json:"en"`
 	Fr string `json:"fr"`
+}
+
+// Me defines model for Me.
+type Me struct {
+	// CreatedAt RFC 3339, in UTC.
+	CreatedAt      Timestamp          `json:"createdAt"`
+	Email          string             `json:"email"`
+	EmailConfirmed bool               `json:"emailConfirmed"`
+	Id             openapi_types.UUID `json:"id"`
+	SecondStep     struct {
+		// Enabled Signing in asks for a second step.
+		Enabled bool `json:"enabled"`
+
+		// PassedAt When this session passed it; absent for a session of one step.
+		PassedAt *Timestamp `json:"passedAt,omitempty"`
+	} `json:"secondStep"`
 }
 
 // Node `trigger` and `reaction` nodes carry `serviceId`, `componentId` and `params`; a `condition`
@@ -722,6 +774,19 @@ type RunStepKind string
 // RunStepStatus defines model for RunStep.Status.
 type RunStepStatus string
 
+// SecondStepMethod defines model for SecondStepMethod.
+type SecondStepMethod string
+
+// SecondStepRequired defines model for SecondStepRequired.
+type SecondStepRequired struct {
+	// Challenge Opaque, single use.
+	Challenge string `json:"challenge"`
+
+	// ExpiresAt RFC 3339, in UTC.
+	ExpiresAt Timestamp          `json:"expiresAt"`
+	Methods   []SecondStepMethod `json:"methods"`
+}
+
 // Service defines model for Service.
 type Service struct {
 	Actions []Component `json:"actions"`
@@ -869,6 +934,19 @@ type LoginJSONBody struct {
 // LoginJSONBodySession defines model for LoginJSONBody.Session.
 type LoginJSONBodySession string
 
+// LoginSecondStepJSONBody defines body for LoginSecondStep for application/json ContentType.
+type LoginSecondStepJSONBody struct {
+	Challenge string `json:"challenge"`
+
+	// Code Required with `totp` and `recovery_code`.
+	Code    *string                        `json:"code,omitempty"`
+	Method  SecondStepMethod               `json:"method"`
+	Session LoginSecondStepJSONBodySession `json:"session"`
+}
+
+// LoginSecondStepJSONBodySession defines model for LoginSecondStepJSONBody.Session.
+type LoginSecondStepJSONBodySession string
+
 // ReauthenticateJSONBody defines body for Reauthenticate for application/json ContentType.
 type ReauthenticateJSONBody struct {
 	Password string `json:"password"`
@@ -984,6 +1062,9 @@ type ConfirmTotpEnrolmentJSONRequestBody ConfirmTotpEnrolmentJSONBody
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody LoginJSONBody
 
+// LoginSecondStepJSONRequestBody defines body for LoginSecondStep for application/json ContentType.
+type LoginSecondStepJSONRequestBody LoginSecondStepJSONBody
+
 // ReauthenticateJSONRequestBody defines body for Reauthenticate for application/json ContentType.
 type ReauthenticateJSONRequestBody ReauthenticateJSONBody
 
@@ -1031,6 +1112,9 @@ type ServerInterface interface {
 	// Login Open a session
 	// (POST /v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
+	// LoginSecondStep Pass the second step and open the session
+	// (POST /v1/auth/login/second-step)
+	LoginSecondStep(w http.ResponseWriter, r *http.Request)
 	// Logout Close the current session
 	// (POST /v1/auth/logout)
 	Logout(w http.ResponseWriter, r *http.Request)
@@ -1237,6 +1321,20 @@ func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Login(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LoginSecondStep operation middleware
+func (siw *ServerInterfaceWrapper) LoginSecondStep(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LoginSecondStep(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1949,6 +2047,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/register", wrapper.Register)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/confirm", wrapper.ConfirmEmail)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/login", wrapper.Login)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/login/second-step", wrapper.LoginSecondStep)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/logout", wrapper.Logout)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/reauthenticate", wrapper.Reauthenticate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/auth/me", wrapper.GetMe)
@@ -3130,6 +3229,36 @@ func (response Login200JSONResponse) VisitLoginResponse(w http.ResponseWriter) e
 	return err
 }
 
+type Login202ResponseHeaders struct {
+	XRequestID *string
+}
+
+type Login202JSONResponse struct {
+	Body    SecondStepRequired
+	Headers Login202ResponseHeaders
+}
+
+func (response Login202JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type Login400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
@@ -3291,6 +3420,156 @@ func (response LogindefaultApplicationProblemPlusJSONResponse) VisitLoginRespons
 	return err
 }
 
+type LoginSecondStepRequestObject struct {
+	Body *LoginSecondStepJSONRequestBody
+}
+
+type LoginSecondStepResponseObject interface {
+	VisitLoginSecondStepResponse(w http.ResponseWriter) error
+}
+
+type LoginSecondStep200ResponseHeaders struct {
+	SetCookie  *string
+	XRequestID *string
+}
+
+type LoginSecondStep200JSONResponse struct {
+	Body    Session
+	Headers LoginSecondStep200ResponseHeaders
+}
+
+func (response LoginSecondStep200JSONResponse) VisitLoginSecondStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginSecondStep400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response LoginSecondStep400ApplicationProblemPlusJSONResponse) VisitLoginSecondStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginSecondStep401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response LoginSecondStep401ApplicationProblemPlusJSONResponse) VisitLoginSecondStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginSecondStep422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response LoginSecondStep422ApplicationProblemPlusJSONResponse) VisitLoginSecondStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoginSecondStepdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response LoginSecondStepdefaultApplicationProblemPlusJSONResponse) VisitLoginSecondStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LogoutRequestObject struct {
 }
 
@@ -3394,7 +3673,7 @@ type GetMe200ResponseHeaders struct {
 }
 
 type GetMe200JSONResponse struct {
-	Body    User
+	Body    Me
 	Headers GetMe200ResponseHeaders
 }
 
@@ -5667,6 +5946,9 @@ type StrictServerInterface interface {
 	// Login Open a session
 	// (POST /v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
+	// LoginSecondStep Pass the second step and open the session
+	// (POST /v1/auth/login/second-step)
+	LoginSecondStep(ctx context.Context, request LoginSecondStepRequestObject) (LoginSecondStepResponseObject, error)
 	// Logout Close the current session
 	// (POST /v1/auth/logout)
 	Logout(ctx context.Context, request LogoutRequestObject) (LogoutResponseObject, error)
@@ -5994,6 +6276,37 @@ func (sh *strictHandler) Login(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LoginResponseObject); ok {
 		if err := validResponse.VisitLoginResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LoginSecondStep operation middleware
+func (sh *strictHandler) LoginSecondStep(w http.ResponseWriter, r *http.Request) {
+	var request LoginSecondStepRequestObject
+
+	var body LoginSecondStepJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LoginSecondStep(ctx, request.(LoginSecondStepRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LoginSecondStep")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoginSecondStepResponseObject); ok {
+		if err := validResponse.VisitLoginSecondStepResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

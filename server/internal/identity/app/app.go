@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Chezrush/AREA/authkit/password"
+	"github.com/Chezrush/AREA/authkit/secondfactor"
 	"github.com/Chezrush/AREA/authkit/secondfactor/recovery"
 	"github.com/Chezrush/AREA/authkit/secondfactor/totp"
 	"github.com/Chezrush/AREA/authkit/session"
@@ -33,6 +34,8 @@ type Session struct {
 	MaxExpiresAt   time.Time
 	Level          session.Level
 	SecondFactorAt time.Time // zero without a second step
+	// SecondStep is set by Login alone, instead of a session, when the account has a second factor.
+	SecondStep *secondfactor.Challenge
 }
 
 // Secrets gives authkit the cryptography of platform/crypto (contract § 17).
@@ -75,6 +78,7 @@ type Store interface {
 	storage.Store
 	totp.Store
 	recovery.Store
+	secondfactor.Store
 }
 
 // Accounts runs the use cases.
@@ -84,6 +88,7 @@ type Accounts struct {
 	reauth   *session.Reauthentication
 	totp     *totp.Authenticator
 	codes    *recovery.Codes
+	second   *secondfactor.Login
 }
 
 // New returns the use cases. cipher seals the TOTP secrets.
@@ -96,10 +101,13 @@ func New(store Store, cipher totp.Cipher, mailer password.Mailer, clock password
 	}, logger)
 	sessions := session.New(store, Secrets{}, clock, settings.Sessions)
 	reauth := session.NewReauthentication(sessions, store, settings.ReauthWindow)
+	authenticator := totp.New(store, cipher, Secrets{}, clock, totpIssuer, logger)
+	codes := recovery.New(store, Secrets{}, clock, logger)
+	second := secondfactor.New(store, sessions, Secrets{}, clock, logger,
+		secondfactor.TOTP(authenticator), secondfactor.RecoveryCodes(codes))
 	return &Accounts{
 		accounts: accounts, sessions: sessions, reauth: reauth,
-		totp:  totp.New(store, cipher, Secrets{}, clock, totpIssuer, logger),
-		codes: recovery.New(store, Secrets{}, clock, logger),
+		totp: authenticator, codes: codes, second: second,
 	}
 }
 

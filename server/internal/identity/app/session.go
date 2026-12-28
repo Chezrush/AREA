@@ -4,15 +4,26 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/Chezrush/AREA/authkit/secondfactor"
 	"github.com/Chezrush/AREA/authkit/session"
+
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
 // Login checks a password and opens a session. An unknown email and a wrong
-// password give the same error, after the same hashing work.
+// password give the same error, after the same hashing work. An account with a second factor gets
+// a login challenge and no session: CompleteSecondStep opens it.
 func (a *Accounts) Login(ctx context.Context, email, password string) (Session, error) {
 	user, err := a.accounts.Authenticate(ctx, email, password)
 	if err != nil {
 		return Session{}, apiError(err)
+	}
+	challenge, err := a.second.Challenge(ctx, user.ID)
+	if err != nil {
+		return Session{}, fmt.Errorf("log in: %w", err)
+	}
+	if challenge != nil {
+		return Session{SecondStep: challenge}, nil
 	}
 	// Never for the back-office: it has no sign-in route yet.
 	opened, err := a.sessions.Open(ctx, session.Opening{UserID: user.ID})
@@ -22,6 +33,21 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 	return Session{
 		User: user, Token: opened.Token, ExpiresAt: opened.ExpiresAt, MaxExpiresAt: opened.MaxExpiresAt,
 		Level: session.OneStep,
+	}, nil
+}
+
+// CompleteSecondStep passes the second step of a login challenge and opens its session.
+func (a *Accounts) CompleteSecondStep(ctx context.Context, challenge, method, code string) (Session, error) {
+	if code == "" {
+		return Session{}, apperr.Invalid(apperr.Field{Pointer: "/code", Code: apperr.ValidationRequired, Message: "The code is required."})
+	}
+	done, err := a.second.Complete(ctx, challenge, method, secondfactor.Proof{Code: code})
+	if err != nil {
+		return Session{}, apiError(err)
+	}
+	return Session{
+		User: done.User, Token: done.Token, ExpiresAt: done.ExpiresAt, MaxExpiresAt: done.MaxExpiresAt,
+		Level: session.TwoSteps, SecondFactorAt: done.SecondFactor.At,
 	}, nil
 }
 

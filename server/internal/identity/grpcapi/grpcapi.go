@@ -21,6 +21,7 @@ type Accounts interface {
 	Register(ctx context.Context, r app.Registration) (app.User, error)
 	ConfirmEmail(ctx context.Context, token, password string) error
 	Login(ctx context.Context, email, password string) (app.Session, error)
+	CompleteSecondStep(ctx context.Context, challenge, method, code string) (app.Session, error)
 	ValidateSession(ctx context.Context, token string) (app.Session, error)
 	Logout(ctx context.Context, token string) error
 	Reauthenticate(ctx context.Context, token, password string) (time.Time, error)
@@ -67,7 +68,26 @@ func (s *Server) Login(ctx context.Context, req *identityv1.LoginRequest) (*iden
 	if err != nil {
 		return nil, s.apiError(ctx, "login", err)
 	}
+	if second := session.SecondStep; second != nil {
+		return &identityv1.LoginResponse{SecondStep: &identityv1.SecondStepChallenge{
+			Challenge: second.Token, Methods: second.Methods, ExpiresAt: timestamppb.New(second.ExpiresAt),
+		}}, nil
+	}
 	return &identityv1.LoginResponse{
+		User:         userMessage(session.User),
+		SessionToken: session.Token,
+		ExpiresAt:    timestamppb.New(session.ExpiresAt),
+		MaxExpiresAt: timestamppb.New(session.MaxExpiresAt),
+	}, nil
+}
+
+// CompleteSecondStep opens the session of a login challenge.
+func (s *Server) CompleteSecondStep(ctx context.Context, req *identityv1.CompleteSecondStepRequest) (*identityv1.CompleteSecondStepResponse, error) {
+	session, err := s.accounts.CompleteSecondStep(ctx, req.GetChallenge(), req.GetMethod(), req.GetCode())
+	if err != nil {
+		return nil, s.apiError(ctx, "complete second step", err)
+	}
+	return &identityv1.CompleteSecondStepResponse{
 		User:         userMessage(session.User),
 		SessionToken: session.Token,
 		ExpiresAt:    timestamppb.New(session.ExpiresAt),

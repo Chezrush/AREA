@@ -29,6 +29,7 @@ func (s *Server) GetFactors(ctx context.Context, req *identityv1.GetFactorsReque
 	res := &identityv1.GetFactorsResponse{
 		TotpEnabled:            factors.TOTP.Enabled,
 		RecoveryCodesRemaining: int32(factors.RecoveryCodes), //nolint:gosec // at most one set of codes
+		SecondStepEnabled:      factors.SecondStep,
 	}
 	if factors.TOTP.Enabled {
 		res.TotpEnabledAt = timestamppb.New(factors.TOTP.Since)

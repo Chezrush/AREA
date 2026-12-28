@@ -199,6 +199,10 @@ paths:
 
         A session ends when it has not been used for 30 days, and at the latest 90 days after it was
         opened. The server sets both.
+
+        When the account has a second factor, a right password answers `202` with a login challenge
+        instead: no session, no cookie and no token. Send it with a code to
+        `/v1/auth/login/second-step`.
       security: []
       requestBody:
         required: true
@@ -223,11 +227,59 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Session" }
+        "202":
+          description: The password is right and the account has a second factor; no session yet.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SecondStepRequired" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/Forbidden" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/login/second-step:
+    post:
+      operationId: loginSecondStep
+      tags: [Authentication]
+      summary: Pass the second step and open the session
+      description: |
+        Opens the session of a login challenge, once a code is accepted. A challenge lasts 5 minutes,
+        opens one session and takes 5 attempts; then give the password again. A code of the
+        authenticator application works once. `session` is as on `/v1/auth/login`. Clients ignore the
+        methods they do not know. Codes: `auth.invalid_second_step` (wrong or already used code, or
+        a method that the account does not have), `auth.challenge_expired`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge, method, session]
+              additionalProperties: false
+              properties:
+                challenge: { type: string, minLength: 1, maxLength: 128 }
+                method: { $ref: "#/components/schemas/SecondStepMethod" }
+                code: { type: string, maxLength: 64, description: "Required with `totp` and `recovery_code`." }
+                session: { type: string, enum: [cookie, bearer] }
+      responses:
+        "200":
+          description: Session opened.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Set-Cookie:
+              description: "`__Host-area_session`, only with `session: cookie`."
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Session" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
         default: { $ref: "#/components/responses/Error" }
 
   /v1/auth/logout:
@@ -293,7 +345,7 @@ paths:
             X-Request-ID: { $ref: "#/components/headers/RequestID" }
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/User" }
+              schema: { $ref: "#/components/schemas/Me" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         default: { $ref: "#/components/responses/Error" }
 
@@ -815,7 +867,7 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     Unauthorized:
-      description: No valid session, wrong credentials, or a wrong second-step code.
+      description: No valid session, wrong credentials, a wrong second-step code, or a login challenge that is over.
       headers:
         X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
@@ -1037,6 +1089,37 @@ components:
           allOf: [{ $ref: "#/components/schemas/Timestamp" }]
           description: When the session ends unless it is used before; each use extends it, up to a maximum.
         token: { type: string, description: "Only with `session: bearer`." }
+    Me:
+      type: object
+      required: [id, email, emailConfirmed, createdAt, secondStep]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        emailConfirmed: { type: boolean }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        secondStep:
+          type: object
+          required: [enabled]
+          additionalProperties: false
+          properties:
+            enabled: { type: boolean, description: Signing in asks for a second step. }
+            passedAt:
+              allOf: [{ $ref: "#/components/schemas/Timestamp" }]
+              description: When this session passed it; absent for a session of one step.
+    SecondStepMethod:
+      type: string
+      enum: [totp, recovery_code]
+    SecondStepRequired:
+      type: object
+      required: [challenge, methods, expiresAt]
+      additionalProperties: false
+      properties:
+        challenge: { type: string, description: "Opaque, single use." }
+        methods:
+          type: array
+          items: { $ref: "#/components/schemas/SecondStepMethod" }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
     Reauthentication:
       type: object
       required: [reauthenticatedUntil]

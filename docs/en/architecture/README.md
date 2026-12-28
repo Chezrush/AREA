@@ -249,7 +249,7 @@ tables of all four schemas are **built**.
 
 | Schema | Main tables |
 |---|---|
-| `identity` | `users`, `email_confirmations`, `sessions`, `staff_roles`, `outbox_events`, job queue tables |
+| `identity` | `users`, `email_confirmations`, `sessions`, `login_challenges`, `staff_roles`, `outbox_events`, job queue tables |
 | `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys` |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, job queue tables |
@@ -279,8 +279,8 @@ tables of all four schemas are **built**.
   without use (30 days by default), and at the latest `IDENTITY_SESSION_MAX_TTL` after the sign-in
   (90 days). A use is written at most once a minute. A session records its assurance level and the time
   and method of its second factor; an authenticator application can be enrolled (**Built**:
-  [second factor](../second-factor.md)), but signing in does not ask for it yet (**Planned**), so every session has
-  level 1. A session records at its opening
+  [second factor](../second-factor.md)). Signing in to such an account opens a login challenge, and the session
+  only after the second step, with level 2 (**Built**: `authkit/secondfactor`). A session records at its opening
   whether it is a back-office one, which then gets `IDENTITY_BACKOFFICE_SESSION_IDLE_TTL` (30 minutes)
   and `IDENTITY_BACKOFFICE_SESSION_MAX_TTL` (8 hours); the other sessions of the same account keep
   theirs. No route opens a back-office session yet (**Planned**).

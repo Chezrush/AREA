@@ -11,14 +11,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const createSession = `-- name: CreateSession :exec
-WITH login AS (
-    UPDATE users SET last_login_at = $5 WHERE users.id = $2
+const createSession = `-- name: CreateSession :execrows
+WITH account AS (
+    SELECT users.id FROM users WHERE users.id = $2::uuid FOR NO KEY UPDATE
+), spent AS (
+    DELETE FROM login_challenges
+    WHERE login_challenges.id = $10::uuid AND EXISTS (SELECT 1 FROM account)
+    RETURNING login_challenges.id
+), granted AS (
+    SELECT 1 WHERE $10::uuid IS NULL OR EXISTS (SELECT 1 FROM spent)
+), login AS (
+    UPDATE users SET last_login_at = $5::timestamptz FROM granted WHERE users.id = $2::uuid
 )
 INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at, last_used_at,
                       back_office, aal, second_factor_at, second_factor_method)
-VALUES ($1, $2, $3, $4, $5, $5,
-        $6, $7, $8, $9)
+SELECT $1::uuid, $2::uuid, $3::bytea, $4::timestamptz,
+       $5::timestamptz, $5::timestamptz, $6::boolean, $7::smallint,
+       $8::timestamptz, $9::text
+FROM granted
 `
 
 type CreateSessionParams struct {
@@ -31,12 +41,15 @@ type CreateSessionParams struct {
 	Aal                int16
 	SecondFactorAt     pgtype.Timestamptz
 	SecondFactorMethod pgtype.Text
+	ChallengeID        pgtype.UUID
 }
 
 // A new session is a login, whatever checked who the user is. One statement, so that the time of
-// the last login is that of a session that exists.
-func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
-	_, err := q.db.Exec(ctx, createSession,
+// the last login is that of a session that exists, and that a login challenge opens one session at
+// most: with a challenge that is no longer there, nothing is written. The account is locked before
+// the challenge, in the order of the use of a recovery code (LockFactors): two cannot deadlock.
+func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, createSession,
 		arg.ID,
 		arg.UserID,
 		arg.TokenHash,
@@ -46,8 +59,12 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.Aal,
 		arg.SecondFactorAt,
 		arg.SecondFactorMethod,
+		arg.ChallengeID,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteSession = `-- name: DeleteSession :execrows

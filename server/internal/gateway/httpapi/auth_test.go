@@ -39,6 +39,11 @@ type fakeIdentity struct {
 	// user that its context carried, confirmCode the code given, and factorErr their answer.
 	factorToken, factorUser, confirmCode string
 	factorErr                            error
+	// secondStep makes Login answer a challenge instead of a session.
+	secondStep bool
+	complete   *identityv1.CompleteSecondStepRequest
+	stepErr    error
+	passedAt   *timestamppb.Timestamp
 }
 
 func (f *fakeIdentity) Register(_ context.Context, in *identityv1.RegisterRequest, _ ...grpc.CallOption) (*identityv1.RegisterResponse, error) {
@@ -192,6 +197,11 @@ func (f *fakeIdentity) Login(_ context.Context, in *identityv1.LoginRequest, _ .
 	}
 	at, _ := time.Parse(time.RFC3339, sessionExpiry)
 	end, _ := time.Parse(time.RFC3339, sessionEnd)
+	if f.secondStep {
+		return &identityv1.LoginResponse{SecondStep: &identityv1.SecondStepChallenge{
+			Challenge: "challenge-secret", Methods: []string{"totp", "recovery_code"}, ExpiresAt: timestamppb.New(at),
+		}}, nil
+	}
 	f.live = map[string]bool{"session-secret": true}
 	return &identityv1.LoginResponse{
 		User: account(), SessionToken: "session-secret", ExpiresAt: timestamppb.New(at), MaxExpiresAt: timestamppb.New(end),
@@ -202,7 +212,11 @@ func (f *fakeIdentity) ValidateSession(_ context.Context, in *identityv1.Validat
 	if !f.live[in.GetSessionToken()] {
 		return nil, apperr.ToGRPC("area.identity", apperr.New(apperr.AuthUnauthenticated, "no live session"))
 	}
-	return &identityv1.ValidateSessionResponse{User: account()}, f.err
+	res := &identityv1.ValidateSessionResponse{User: account()}
+	if f.passedAt != nil {
+		res.SecondFactorAt = f.passedAt
+	}
+	return res, f.err
 }
 
 func (f *fakeIdentity) Logout(ctx context.Context, in *identityv1.LogoutRequest, _ ...grpc.CallOption) (*identityv1.LogoutResponse, error) {

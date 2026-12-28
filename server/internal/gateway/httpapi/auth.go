@@ -23,6 +23,7 @@ type Identity interface {
 	ConfirmEmail(ctx context.Context, in *identityv1.ConfirmEmailRequest, opts ...grpc.CallOption) (*identityv1.ConfirmEmailResponse, error)
 	Login(ctx context.Context, in *identityv1.LoginRequest, opts ...grpc.CallOption) (*identityv1.LoginResponse, error)
 	ValidateSession(ctx context.Context, in *identityv1.ValidateSessionRequest, opts ...grpc.CallOption) (*identityv1.ValidateSessionResponse, error)
+	CompleteSecondStep(ctx context.Context, in *identityv1.CompleteSecondStepRequest, opts ...grpc.CallOption) (*identityv1.CompleteSecondStepResponse, error)
 	Logout(ctx context.Context, in *identityv1.LogoutRequest, opts ...grpc.CallOption) (*identityv1.LogoutResponse, error)
 	Reauthenticate(ctx context.Context, in *identityv1.ReauthenticateRequest, opts ...grpc.CallOption) (*identityv1.ReauthenticateResponse, error)
 	IdentityFactors

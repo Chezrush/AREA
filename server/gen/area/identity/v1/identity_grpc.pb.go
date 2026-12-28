@@ -22,6 +22,7 @@ const (
 	IdentityService_Register_FullMethodName                = "/area.identity.v1.IdentityService/Register"
 	IdentityService_ConfirmEmail_FullMethodName            = "/area.identity.v1.IdentityService/ConfirmEmail"
 	IdentityService_Login_FullMethodName                   = "/area.identity.v1.IdentityService/Login"
+	IdentityService_CompleteSecondStep_FullMethodName      = "/area.identity.v1.IdentityService/CompleteSecondStep"
 	IdentityService_ValidateSession_FullMethodName         = "/area.identity.v1.IdentityService/ValidateSession"
 	IdentityService_Logout_FullMethodName                  = "/area.identity.v1.IdentityService/Logout"
 	IdentityService_Reauthenticate_FullMethodName          = "/area.identity.v1.IdentityService/Reauthenticate"
@@ -53,7 +54,7 @@ const (
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token
 //	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials,
-//	                     auth.invalid_second_step
+//	                     auth.invalid_second_step, auth.challenge_expired
 //	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required,
 //	                     auth.factor_required
 //	RESOURCE_EXHAUSTED   auth.rate_limited, with a google.rpc.RetryInfo
@@ -92,7 +93,9 @@ type IdentityServiceClient interface {
 	// or already used; request.validation_failed with auth.invalid_credentials,
 	// validation.required or validation.too_long on /password).
 	ConfirmEmail(ctx context.Context, in *ConfirmEmailRequest, opts ...grpc.CallOption) (*ConfirmEmailResponse, error)
-	// Login checks a password and opens a session.
+	// Login checks a password and opens a session. For an account with a second
+	// factor it opens none: the response holds second_step alone, a login
+	// challenge for CompleteSecondStep.
 	//
 	// Errors: UNAUTHENTICATED (auth.invalid_credentials, the same for an unknown
 	// email and for a wrong password), PERMISSION_DENIED
@@ -102,6 +105,15 @@ type IdentityServiceClient interface {
 	// An unknown email costs the same hashing work, and counts against the same
 	// per-email limit, as a known one.
 	Login(ctx context.Context, in *LoginRequest, opts ...grpc.CallOption) (*LoginResponse, error)
+	// CompleteSecondStep passes the second step of a login challenge and opens a
+	// session of assurance level 2. A challenge lasts 5 minutes, opens one
+	// session and takes 5 attempts.
+	//
+	// Errors: UNAUTHENTICATED (auth.invalid_second_step: wrong or already used
+	// code, or a method that the account does not have; auth.challenge_expired:
+	// unknown, expired, used or worn out challenge, give the password again),
+	// INVALID_ARGUMENT (request.validation_failed).
+	CompleteSecondStep(ctx context.Context, in *CompleteSecondStepRequest, opts ...grpc.CallOption) (*CompleteSecondStepResponse, error)
 	// ValidateSession returns the user of a session and its assurance level. The
 	// gateway calls it on each authenticated request. It records that the session
 	// was used, which extends it up to its hard maximum.
@@ -192,6 +204,16 @@ func (c *identityServiceClient) Login(ctx context.Context, in *LoginRequest, opt
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(LoginResponse)
 	err := c.cc.Invoke(ctx, IdentityService_Login_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) CompleteSecondStep(ctx context.Context, in *CompleteSecondStepRequest, opts ...grpc.CallOption) (*CompleteSecondStepResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CompleteSecondStepResponse)
+	err := c.cc.Invoke(ctx, IdentityService_CompleteSecondStep_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +321,7 @@ func (c *identityServiceClient) RegenerateRecoveryCodes(ctx context.Context, in 
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token
 //	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials,
-//	                     auth.invalid_second_step
+//	                     auth.invalid_second_step, auth.challenge_expired
 //	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required,
 //	                     auth.factor_required
 //	RESOURCE_EXHAUSTED   auth.rate_limited, with a google.rpc.RetryInfo
@@ -338,7 +360,9 @@ type IdentityServiceServer interface {
 	// or already used; request.validation_failed with auth.invalid_credentials,
 	// validation.required or validation.too_long on /password).
 	ConfirmEmail(context.Context, *ConfirmEmailRequest) (*ConfirmEmailResponse, error)
-	// Login checks a password and opens a session.
+	// Login checks a password and opens a session. For an account with a second
+	// factor it opens none: the response holds second_step alone, a login
+	// challenge for CompleteSecondStep.
 	//
 	// Errors: UNAUTHENTICATED (auth.invalid_credentials, the same for an unknown
 	// email and for a wrong password), PERMISSION_DENIED
@@ -348,6 +372,15 @@ type IdentityServiceServer interface {
 	// An unknown email costs the same hashing work, and counts against the same
 	// per-email limit, as a known one.
 	Login(context.Context, *LoginRequest) (*LoginResponse, error)
+	// CompleteSecondStep passes the second step of a login challenge and opens a
+	// session of assurance level 2. A challenge lasts 5 minutes, opens one
+	// session and takes 5 attempts.
+	//
+	// Errors: UNAUTHENTICATED (auth.invalid_second_step: wrong or already used
+	// code, or a method that the account does not have; auth.challenge_expired:
+	// unknown, expired, used or worn out challenge, give the password again),
+	// INVALID_ARGUMENT (request.validation_failed).
+	CompleteSecondStep(context.Context, *CompleteSecondStepRequest) (*CompleteSecondStepResponse, error)
 	// ValidateSession returns the user of a session and its assurance level. The
 	// gateway calls it on each authenticated request. It records that the session
 	// was used, which extends it up to its hard maximum.
@@ -422,6 +455,9 @@ func (UnimplementedIdentityServiceServer) ConfirmEmail(context.Context, *Confirm
 }
 func (UnimplementedIdentityServiceServer) Login(context.Context, *LoginRequest) (*LoginResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Login not implemented")
+}
+func (UnimplementedIdentityServiceServer) CompleteSecondStep(context.Context, *CompleteSecondStepRequest) (*CompleteSecondStepResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CompleteSecondStep not implemented")
 }
 func (UnimplementedIdentityServiceServer) ValidateSession(context.Context, *ValidateSessionRequest) (*ValidateSessionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ValidateSession not implemented")
@@ -518,6 +554,24 @@ func _IdentityService_Login_Handler(srv interface{}, ctx context.Context, dec fu
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(IdentityServiceServer).Login(ctx, req.(*LoginRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_CompleteSecondStep_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CompleteSecondStepRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).CompleteSecondStep(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_CompleteSecondStep_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).CompleteSecondStep(ctx, req.(*CompleteSecondStepRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -684,6 +738,10 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Login",
 			Handler:    _IdentityService_Login_Handler,
+		},
+		{
+			MethodName: "CompleteSecondStep",
+			Handler:    _IdentityService_CompleteSecondStep_Handler,
 		},
 		{
 			MethodName: "ValidateSession",
