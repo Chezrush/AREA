@@ -121,7 +121,7 @@ service IdentityService {
   // (auth.enrolment_not_started, auth.factor_already_enabled).
   rpc ConfirmTotpEnrolment(ConfirmTotpEnrolmentRequest) returns (ConfirmTotpEnrolmentResponse);
 
-  // DisableTotp removes the authenticator application and the recovery codes.
+  // DisableTotp removes the authenticator application, and the recovery codes unless a passkey is left.
   // A sensitive operation.
   //
   // Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED

@@ -19,12 +19,15 @@ var _ storage.RecoveryCodes = (*Store)(nil)
 func (s *Store) ReplaceRecoveryCodes(ctx context.Context, userID uuid.UUID, codeHashes [][]byte, now time.Time) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
-		_, err := q.LockConfirmedTOTP(ctx, id(userID))
-		if errors.Is(err, pgx.ErrNoRows) {
-			return storage.ErrNotFound
+		if err := lockFactors(ctx, q, userID); err != nil {
+			return err
 		}
+		enabled, err := q.HasSecondFactor(ctx, id(userID))
 		if err != nil {
 			return err
+		}
+		if !enabled.Bool {
+			return storage.ErrNotFound
 		}
 		return replaceCodes(ctx, q, userID, codeHashes, now)
 	})
@@ -48,6 +51,10 @@ func (s *Store) CountRecoveryCodes(ctx context.Context, userID uuid.UUID) (int, 
 func (s *Store) UseRecoveryCode(ctx context.Context, userID uuid.UUID, codeHash []byte, now time.Time, then func(context.Context, storage.SessionCreator) error) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
+		// Before the code: then updates the account to open the session.
+		if err := lockFactors(ctx, q, userID); err != nil {
+			return err
+		}
 		if err := useCode(ctx, q, userID, codeHash, now); err != nil {
 			return err
 		}
@@ -87,4 +94,14 @@ func useCode(ctx context.Context, q *db.Queries, userID uuid.UUID, codeHash []by
 		return storage.ErrNotFound
 	}
 	return nil
+}
+
+// lockFactors holds the second factors of an account until the transaction ends. It returns
+// ErrNotFound when the account is gone.
+func lockFactors(ctx context.Context, q *db.Queries, userID uuid.UUID) error {
+	_, err := q.LockFactors(ctx, id(userID))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return storage.ErrNotFound
+	}
+	return err
 }

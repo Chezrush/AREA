@@ -27,13 +27,5 @@ UPDATE totp_credentials
 SET last_used_step = sqlc.arg(step)
 WHERE user_id = sqlc.arg(user_id) AND confirmed_at IS NOT NULL AND last_used_step < sqlc.arg(step);
 
--- name: LockTOTP :one
--- Every change of the codes and of the secret locks the secret first: two cannot deadlock.
-SELECT user_id FROM totp_credentials WHERE user_id = $1 FOR UPDATE;
-
--- name: LockConfirmedTOTP :one
--- Serialises the changes of the recovery codes of an account.
-SELECT user_id FROM totp_credentials WHERE user_id = $1 AND confirmed_at IS NOT NULL FOR UPDATE;
-
 -- name: DeleteConfirmedTOTP :execrows
 DELETE FROM totp_credentials WHERE user_id = $1 AND confirmed_at IS NOT NULL;

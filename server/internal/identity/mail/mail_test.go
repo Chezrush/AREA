@@ -190,6 +190,8 @@ func TestEventEmailsInBothLanguages(t *testing.T) {
 		{"enabled fr", "fr", events.Event{Kind: events.FactorEnabled}, "La seconde étape de votre compte AREA est activée", "10 codes de secours", ""},
 		{"disabled en", "en", events.Event{Kind: events.FactorDisabled}, "The second step of your AREA account is disabled", "was removed", ""},
 		{"disabled fr", "fr", events.Event{Kind: events.FactorDisabled}, "La seconde étape de votre compte AREA est désactivée", "a été retirée", ""},
+		{"disabled, passkey left en", "en", events.Event{Kind: events.FactorDisabled, FactorRemains: true}, "An authenticator application was removed from your AREA account", "recovery codes still work", "no longer work"},
+		{"disabled, passkey left fr", "fr", events.Event{Kind: events.FactorDisabled, FactorRemains: true}, "Une application d'authentification a été retirée de votre compte AREA", "fonctionnent toujours", "ne fonctionnent plus"},
 		{"roles en", "", roles, "The roles of your AREA account changed", "Roles added: support, ops", "Roles removed"},
 		{"roles fr", "fr", removed, "Les rôles de votre compte AREA ont changé", "Rôles retirés : support", "Rôles ajoutés"},
 	}

@@ -228,7 +228,7 @@ export interface paths {
         post: operations["startTotpEnrolment"];
         /**
          * Remove the authenticator application
-         * @description Removes the secret and the recovery codes. Asks for a recent re-authentication. A staff
+         * @description Removes the secret, and the recovery codes unless the account has a passkey. Asks for a recent re-authentication. A staff
          *     member cannot remove it. Codes: `auth.unauthenticated`, `auth.reauthentication_required`,
          *     `auth.factor_required`, `auth.factor_not_enabled`.
          */

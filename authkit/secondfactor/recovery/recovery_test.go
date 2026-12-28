@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
@@ -251,6 +252,35 @@ func TestSessionsOpenInTheTransactionOfTheirCode(t *testing.T) {
 	}
 	if passed != len(codes) || count() != len(codes) {
 		t.Fatalf("%d uses passed and %d sessions, want %d of each", passed, count(), len(codes))
+	}
+}
+
+// A use updates the account to open its session, a new set locks it: they must not deadlock.
+func TestUsingACodeWhileRegenerating(t *testing.T) {
+	ctx := context.Background()
+	_, store, service := newCodes(t)
+	ada := enrolled(t, store)
+	for range 30 {
+		codes, err := service.Regenerate(ctx, ada)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var group sync.WaitGroup
+		var used, regenerated error
+		group.Go(func() {
+			used = service.Use(ctx, ada, codes[0], func(ctx context.Context, tx storage.SessionCreator) error {
+				return tx.CreateSession(ctx, storage.NewSession{
+					ID: uuid.NewV7(), UserID: ada, TokenHash: secrets{}.HashToken(codes[0]),
+					CreatedAt: now, ExpiresAt: now.Add(time.Hour),
+				})
+			})
+		})
+		group.Go(func() { _, regenerated = service.Regenerate(ctx, ada) })
+		group.Wait()
+		// The code may be replaced before it is used; nothing else may fail.
+		if regenerated != nil || (used != nil && !errors.Is(used, recovery.ErrInvalidCode)) {
+			t.Fatalf("use = %v, regenerate = %v", used, regenerated)
+		}
 	}
 }
 

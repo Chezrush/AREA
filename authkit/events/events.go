@@ -19,7 +19,7 @@ const (
 	RoleChanged Kind = "role_changed" // the platform roles of an account changed
 
 	FactorEnabled  Kind = "factor_enabled"  // a second factor was enabled
-	FactorDisabled Kind = "factor_disabled" // the second factor was removed by its user
+	FactorDisabled Kind = "factor_disabled" // a second factor was removed by its user
 )
 
 // ErrInvalid refuses an event that cannot be handled.
@@ -35,7 +35,10 @@ type Event struct {
 	Key          string
 	RolesAdded   []string // RoleChanged only
 	RolesRemoved []string // RoleChanged only
-	OccurredAt   time.Time
+	// FactorRemains says, for FactorDisabled only, that the account still has another second
+	// factor, so that its sign-in and its recovery codes are unchanged.
+	FactorRemains bool
+	OccurredAt    time.Time
 }
 
 // Validate returns ErrInvalid when the event lacks what its kind needs.
