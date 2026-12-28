@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -23,6 +24,9 @@ type Config struct {
 	// every provider.
 	OAuthRedirectURL string        `env:"OAUTH_REDIRECT_URL" envDefault:"http://localhost:8080/api/v1/oauth/callback"`
 	OAuthStateTTL    time.Duration `env:"OAUTH_STATE_TTL"    envDefault:"10m"`
+	// MobileReturnURLs are the only links that an authorization started by the
+	// app may come back to.
+	MobileReturnURLs []string `env:"MOBILE_RETURN_URLS" envDefault:"area://services"`
 	// TokenRefreshMargin refreshes a token that expires within it.
 	TokenRefreshMargin time.Duration `env:"TOKEN_REFRESH_MARGIN" envDefault:"1m"`
 	// ProviderTimeout bounds one call to a provider.
@@ -52,6 +56,13 @@ const (
 	maxBatchEvents = 1000
 )
 
+// isAppLink accepts the custom scheme of an app, or an https link that it is
+// associated with. Without an authority, a scheme such as javascript would pass.
+func isAppLink(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.Scheme != "" && u.Scheme != "http" && u.Host != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == ""
+}
+
 // Validate refuses a configuration that the authorization flow cannot work with.
 func (c Config) Validate() error {
 	var errs []error
@@ -60,6 +71,9 @@ func (c Config) Validate() error {
 	}
 	if c.OAuthStateTTL <= 0 {
 		errs = append(errs, errors.New("CONNECTOR_OAUTH_STATE_TTL must be positive"))
+	}
+	if len(c.MobileReturnURLs) == 0 || slices.ContainsFunc(c.MobileReturnURLs, func(link string) bool { return !isAppLink(link) }) {
+		errs = append(errs, errors.New("CONNECTOR_MOBILE_RETURN_URLS must be links such as area://services, separated by commas, without query, fragment or http"))
 	}
 	if c.TokenRefreshMargin < 0 {
 		errs = append(errs, errors.New("CONNECTOR_TOKEN_REFRESH_MARGIN cannot be negative"))

@@ -377,6 +377,25 @@ tables of all four schemas are **built**.
   not supported yet: rows sealed with the old one could no longer be read.
 - An OAuth state is stored as a SHA-256 hash, is bound to the user who started the flow, expires
   and is deleted when it is used. (**Built**)
+- The browser that the mobile app opens has no session, so the callback cannot check who came back.
+  `POST /api/v1/connections` with `client: mobile` (#290) starts a flow that ends in two steps:
+  1. the callback consumes the state, keeps the code of the provider encrypted, connects nothing, and
+     opens the app with a one-time `ticket`, valid two minutes;
+  2. the app sends the ticket to `POST /api/v1/oauth/finish` with its session. Only the user who started
+     the flow can use it: then the code is exchanged and the connection saved.
+
+  With one step, the state alone would decide whose account it is: an attacker could send their own
+  authorization URL and have the reader's account connected to theirs. Here the attacker never sees the
+  ticket, and the reader's app is refused with `connection.invalid_state`. An app that intercepts the
+  link holds a ticket that only the session of that user can use. A replayed callback finds no
+  state, since the first one replaced it by the ticket. (**Built** on the server)
+- The app is only opened by the links of `CONNECTOR_MOBILE_RETURN_URLS` (`area://services` by default),
+  compared exactly. Whoever deploys the server controls the list; a client only picks one of them
+  (`returnTo`), and `connector` refuses to start with an `http` link or one with a query. The custom
+  scheme is the fallback: a verified link (Android App Links, iOS Universal Links) needs
+  `/.well-known/assetlinks.json` and `apple-app-site-association` to name the certificate and the team
+  that sign the app for the host of the server, which the project has not set. Such an `https` link can
+  be added to the list without a change of code. (**Built**)
 - An access token is refreshed when it is used and about to expire, with the connection locked so
   that two calls never refresh it at once. A provider that answers `invalid_grant` puts the
   connection in `needs_reauth`, as does a provider that refuses the token during a poll or a

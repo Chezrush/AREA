@@ -29,7 +29,9 @@ type Connections interface {
 	Get(ctx context.Context, userID uuid.UUID, connectionID string) (app.Connection, error)
 	Check(ctx context.Context, userID uuid.UUID, providerIDs []string) ([]app.Status, error)
 	Disconnect(ctx context.Context, userID uuid.UUID, connectionID string) error
-	Start(ctx context.Context, userID uuid.UUID, providerID string) (string, error)
+	Start(ctx context.Context, userID uuid.UUID, providerID string, back app.Return) (string, error)
+	ReturnToApp(ctx context.Context, state, code, providerError string) (string, error)
+	Finish(ctx context.Context, userID uuid.UUID, ticket string) (string, error)
 	Complete(ctx context.Context, userID uuid.UUID, state, code, providerError string) (string, error)
 }
 
@@ -120,7 +122,9 @@ func (s *Server) StartConnection(ctx context.Context, req *connectorv1.StartConn
 	if err != nil {
 		return nil, s.apiError(ctx, "start connection", err)
 	}
-	url, err := s.connections.Start(ctx, userID, req.GetProviderId())
+	url, err := s.connections.Start(ctx, userID, req.GetProviderId(), app.Return{
+		ToApp: req.GetClient() == connectorv1.ClientKind_CLIENT_KIND_MOBILE, URL: req.GetReturnTo(),
+	})
 	if err != nil {
 		return nil, s.apiError(ctx, "start connection", err)
 	}
@@ -138,6 +142,29 @@ func (s *Server) CompleteConnection(ctx context.Context, req *connectorv1.Comple
 		return nil, s.apiError(ctx, "complete connection", err)
 	}
 	return &connectorv1.CompleteConnectionResponse{ProviderId: providerID}, nil
+}
+
+// ReturnToApp implements ConnectorService. It names no user: the browser of the
+// app has no session.
+func (s *Server) ReturnToApp(ctx context.Context, req *connectorv1.ReturnToAppRequest) (*connectorv1.ReturnToAppResponse, error) {
+	link, err := s.connections.ReturnToApp(ctx, req.GetState(), req.GetCode(), req.GetError())
+	if err != nil {
+		return nil, s.apiError(ctx, "return to app", err)
+	}
+	return &connectorv1.ReturnToAppResponse{AppUrl: link}, nil
+}
+
+// FinishConnection implements ConnectorService.
+func (s *Server) FinishConnection(ctx context.Context, req *connectorv1.FinishConnectionRequest) (*connectorv1.FinishConnectionResponse, error) {
+	userID, err := user(ctx)
+	if err != nil {
+		return nil, s.apiError(ctx, "finish connection", err)
+	}
+	providerID, err := s.connections.Finish(ctx, userID, req.GetTicket())
+	if err != nil {
+		return nil, s.apiError(ctx, "finish connection", err)
+	}
+	return &connectorv1.FinishConnectionResponse{ProviderId: providerID}, nil
 }
 
 // user is the user of the verified gateway token.

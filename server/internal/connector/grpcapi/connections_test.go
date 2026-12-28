@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -22,7 +23,11 @@ type fakeConnections struct {
 	user uuid.UUID
 	// provider is the filter of the last list, and id the last connection asked.
 	provider, id string
-	err          error
+	// back is where the last authorization returns, and answered what the
+	// provider sent.
+	back     app.Return
+	answered []string
+	err      error
 }
 
 func (f *fakeConnections) Get(_ context.Context, userID uuid.UUID, id string) (app.Connection, error) {
@@ -51,8 +56,18 @@ func (f *fakeConnections) Check(_ context.Context, userID uuid.UUID, _ []string)
 	return []app.Status{app.StatusConnected, app.StatusNeedsReauth, app.StatusMissing}, f.err
 }
 
-func (f *fakeConnections) Start(_ context.Context, userID uuid.UUID, providerID string) (string, error) {
-	f.user = userID
+func (f *fakeConnections) ReturnToApp(_ context.Context, state, code, providerError string) (string, error) {
+	f.answered = []string{state, code, providerError}
+	return "area://services?ticket=t", f.err
+}
+
+func (f *fakeConnections) Finish(_ context.Context, userID uuid.UUID, ticket string) (string, error) {
+	f.user, f.id = userID, ticket
+	return "github", f.err
+}
+
+func (f *fakeConnections) Start(_ context.Context, userID uuid.UUID, providerID string, back app.Return) (string, error) {
+	f.user, f.back = userID, back
 	return "https://provider.example/" + providerID, f.err
 }
 
@@ -122,6 +137,34 @@ func TestDeleteConnection(t *testing.T) {
 	connections.err = apperr.New(apperr.ConnectionNotFound, "No such connection.")
 	if _, err := server(connections).DeleteConnection(ctx, &connectorv1.DeleteConnectionRequest{}); status.Code(err) != codes.NotFound {
 		t.Errorf("unknown connection: %v", err)
+	}
+}
+
+func TestAFlowOfTheApp(t *testing.T) {
+	connections := &fakeConnections{}
+	userID := uuid.NewV7()
+	ctx := authtoken.WithUser(context.Background(), userID.String())
+	for request, want := range map[*connectorv1.StartConnectionRequest]app.Return{
+		{ProviderId: "github"}: {},
+		{ProviderId: "github", Client: connectorv1.ClientKind_CLIENT_KIND_WEB, ReturnTo: "area://a"}:    {URL: "area://a"},
+		{ProviderId: "github", Client: connectorv1.ClientKind_CLIENT_KIND_MOBILE, ReturnTo: "area://a"}: {ToApp: true, URL: "area://a"},
+	} {
+		if _, err := server(connections).StartConnection(ctx, request); err != nil || connections.back != want {
+			t.Errorf("StartConnection(%v): %+v, %v", request, connections.back, err)
+		}
+	}
+
+	// The browser of the app has no session.
+	link, err := server(connections).ReturnToApp(context.Background(), &connectorv1.ReturnToAppRequest{State: "s", Code: "c", Error: "e"})
+	if err != nil || link.GetAppUrl() != "area://services?ticket=t" || !slices.Equal(connections.answered, []string{"s", "c", "e"}) {
+		t.Errorf("ReturnToApp() = %v, %v for %q", link, err, connections.answered)
+	}
+	done, err := server(connections).FinishConnection(ctx, &connectorv1.FinishConnectionRequest{Ticket: "t"})
+	if err != nil || done.GetProviderId() != "github" || connections.user != userID || connections.id != "t" {
+		t.Errorf("FinishConnection() = %v, %v for %+v", done, err, connections)
+	}
+	if _, err := server(connections).FinishConnection(context.Background(), &connectorv1.FinishConnectionRequest{Ticket: "t"}); status.Code(err) != codes.Unauthenticated {
+		t.Errorf("without a session: %v", err)
 	}
 }
 

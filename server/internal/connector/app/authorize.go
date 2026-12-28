@@ -19,8 +19,8 @@ import (
 const accessDenied = "access_denied"
 
 // Start begins the authorization of a provider and returns where to send the
-// browser of the user.
-func (c *Connections) Start(ctx context.Context, userID uuid.UUID, providerID string) (string, error) {
+// browser of the user, who then comes back to back.
+func (c *Connections) Start(ctx context.Context, userID uuid.UUID, providerID string, back Return) (string, error) {
 	p, known := c.providers[providerID]
 	if !known {
 		return "", apperr.Invalid(apperr.Field{
@@ -31,6 +31,10 @@ func (c *Connections) Start(ctx context.Context, userID uuid.UUID, providerID st
 	if !p.configured {
 		return "", apperr.New(apperr.ProviderUnavailable, "The server is not registered at this service.")
 	}
+	returnURL, err := c.returnURL(back)
+	if err != nil {
+		return "", err
+	}
 
 	now := c.clock.Now()
 	// Abandoned flows are removed here: no job is needed for them.
@@ -38,12 +42,16 @@ func (c *Connections) Start(ctx context.Context, userID uuid.UUID, providerID st
 		return "", err
 	}
 	token := crypto.NewToken()
+	if returnURL != "" {
+		token = appPrefix + token
+	}
 	state := State{
 		ID:         uuid.NewV7(),
 		Hash:       crypto.HashToken(token),
 		UserID:     userID,
 		ProviderID: providerID,
 		ExpiresAt:  now.Add(c.settings.StateTTL),
+		ReturnURL:  returnURL,
 	}
 	options := make([]oauth2.AuthCodeOption, 0, len(p.params)+1)
 	for name, value := range p.params {
@@ -75,14 +83,36 @@ func (c *Connections) Complete(ctx context.Context, userID uuid.UUID, stateToken
 	if err != nil {
 		return "", err
 	}
-	p, known := c.providers[state.ProviderID]
-	log := c.logger.With(slog.String("provider", state.ProviderID), slog.String("user_id", userID.String()))
-	failed := apperr.New(apperr.ConnectionExchangeFailed, "The service did not give access.")
+	if err := c.refused(ctx, state, code, providerError); err != nil {
+		return "", err
+	}
+	return c.exchange(ctx, state, code)
+}
+
+// refused is the error of an authorization that ended without a code.
+func (c *Connections) refused(ctx context.Context, state State, code, providerError string) error {
 	switch {
 	case providerError == accessDenied:
-		return "", apperr.New(apperr.ConnectionConsentRefused, "Access was refused.")
-	case providerError != "" || code == "" || !known || !p.configured:
-		log.WarnContext(ctx, "authorization ended without a usable code")
+		return apperr.New(apperr.ConnectionConsentRefused, "Access was refused.")
+	case providerError != "" || code == "":
+		c.logger.WarnContext(ctx, "authorization ended without a usable code",
+			slog.String("provider", state.ProviderID), slog.String("user_id", state.UserID.String()))
+		return exchangeFailed()
+	}
+	return nil
+}
+
+func exchangeFailed() error {
+	return apperr.New(apperr.ConnectionExchangeFailed, "The service did not give access.")
+}
+
+// exchange turns the code of a consumed state into a connection of its user.
+func (c *Connections) exchange(ctx context.Context, state State, code string) (string, error) {
+	p, known := c.providers[state.ProviderID]
+	log := c.logger.With(slog.String("provider", state.ProviderID), slog.String("user_id", state.UserID.String()))
+	failed := exchangeFailed()
+	if !known || !p.configured {
+		log.WarnContext(ctx, "the provider of an authorization is no longer registered")
 		return "", failed
 	}
 
@@ -117,7 +147,7 @@ func (c *Connections) Complete(ctx context.Context, userID uuid.UUID, stateToken
 	}
 	err = c.store.SaveConnection(ctx, Connection{
 		ID:           uuid.NewV7(),
-		UserID:       userID,
+		UserID:       state.UserID,
 		ProviderID:   state.ProviderID,
 		AccountID:    account.ID,
 		AccountLabel: account.Label,

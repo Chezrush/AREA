@@ -549,6 +549,24 @@ func (e LoginJSONBodySession) Valid() bool {
 	}
 }
 
+// Defines values for StartConnectionJSONBodyClient.
+const (
+	StartConnectionJSONBodyClientMobile StartConnectionJSONBodyClient = "mobile"
+	StartConnectionJSONBodyClientWeb    StartConnectionJSONBodyClient = "web"
+)
+
+// Valid indicates whether the value is a known member of the StartConnectionJSONBodyClient enum.
+func (e StartConnectionJSONBodyClient) Valid() bool {
+	switch e {
+	case StartConnectionJSONBodyClientMobile:
+		return true
+	case StartConnectionJSONBodyClientWeb:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAllRunsParamsGroup.
 const (
 	ListAllRunsParamsGroupAttention ListAllRunsParamsGroup = "attention"
@@ -1611,6 +1629,9 @@ type Conflict = Problem
 // Error RFC 9457 Problem Details.
 type Error = Problem
 
+// ExchangeFailed RFC 9457 Problem Details.
+type ExchangeFailed = Problem
+
 // Forbidden RFC 9457 Problem Details.
 type Forbidden = Problem
 
@@ -1709,11 +1730,21 @@ type ListConnectionsParams struct {
 
 // StartConnectionJSONBody defines body for StartConnection for application/json ContentType.
 type StartConnectionJSONBody struct {
+	// Client Client that the browser comes back to. Without it, `web`.
+	Client *StartConnectionJSONBodyClient `json:"client,omitempty"`
+
+	// ReturnTo Link of the app to come back to, for `mobile` only: exactly one of those that the
+	// server allows. Without it, the first of them, `area://services` by default.
+	ReturnTo *string `json:"returnTo,omitempty"`
+
 	// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
 	//
 	// Example: github
 	ServiceId CatalogId `json:"serviceId"`
 }
+
+// StartConnectionJSONBodyClient defines model for StartConnectionJSONBody.Client.
+type StartConnectionJSONBodyClient string
 
 // ListDeadLettersParams defines parameters for ListDeadLetters.
 type ListDeadLettersParams struct {
@@ -1741,6 +1772,11 @@ type OauthCallbackParams struct {
 	State *string `form:"state,omitempty" json:"state,omitempty"`
 	Code  *string `form:"code,omitempty" json:"code,omitempty"`
 	Error *string `form:"error,omitempty" json:"error,omitempty"`
+}
+
+// FinishConnectionJSONBody defines body for FinishConnection for application/json ContentType.
+type FinishConnectionJSONBody struct {
+	Ticket string `json:"ticket"`
 }
 
 // ListAllRunsParams defines parameters for ListAllRuns.
@@ -1967,6 +2003,9 @@ type RegisterJSONRequestBody RegisterJSONBody
 // StartConnectionJSONRequestBody defines body for StartConnection for application/json ContentType.
 type StartConnectionJSONRequestBody StartConnectionJSONBody
 
+// FinishConnectionJSONRequestBody defines body for FinishConnection for application/json ContentType.
+type FinishConnectionJSONRequestBody FinishConnectionJSONBody
+
 // CreateWorkflowJSONRequestBody defines body for CreateWorkflow for application/json ContentType.
 type CreateWorkflowJSONRequestBody CreateWorkflowJSONBody
 
@@ -2026,6 +2065,9 @@ type ServerInterface interface {
 	// OauthCallback Redirect URI registered at the providers
 	// (GET /v1/oauth/callback)
 	OauthCallback(w http.ResponseWriter, r *http.Request, params OauthCallbackParams)
+	// FinishConnection End in the mobile app an authorization that it started
+	// (POST /v1/oauth/finish)
+	FinishConnection(w http.ResponseWriter, r *http.Request)
 	// ListAllRuns Execution history of all the workflows of the user, newest first
 	// (GET /v1/runs)
 	ListAllRuns(w http.ResponseWriter, r *http.Request, params ListAllRunsParams)
@@ -2575,6 +2617,20 @@ func (siw *ServerInterfaceWrapper) OauthCallback(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.OauthCallback(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishConnection operation middleware
+func (siw *ServerInterfaceWrapper) FinishConnection(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishConnection(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3702,6 +3758,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/connections/{connectionId}", wrapper.GetConnection)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/services/{serviceId}/options", wrapper.ListServiceOptions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/oauth/callback", wrapper.OauthCallback)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/oauth/finish", wrapper.FinishConnection)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workflows", wrapper.ListWorkflows)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workflows", wrapper.CreateWorkflow)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.DeleteWorkflow)
@@ -3752,6 +3809,15 @@ type ErrorApplicationProblemPlusJSONResponse struct {
 	Body Problem
 
 	Headers ErrorResponseHeaders
+}
+
+type ExchangeFailedResponseHeaders struct {
+	XRequestID *string
+}
+type ExchangeFailedApplicationProblemPlusJSONResponse struct {
+	Body Problem
+
+	Headers ExchangeFailedResponseHeaders
 }
 
 type ForbiddenResponseHeaders struct {
@@ -5801,6 +5867,201 @@ type OauthCallbackdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response OauthCallbackdefaultApplicationProblemPlusJSONResponse) VisitOauthCallbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishConnectionRequestObject struct {
+	Body *FinishConnectionJSONRequestBody
+}
+
+type FinishConnectionResponseObject interface {
+	VisitFinishConnectionResponse(w http.ResponseWriter) error
+}
+
+type FinishConnection200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type FinishConnection200JSONResponse struct {
+	Body struct {
+		// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
+		//
+		// Example: github
+		ServiceId CatalogId `json:"serviceId"`
+	}
+	Headers FinishConnection200ResponseHeaders
+}
+
+func (response FinishConnection200JSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishConnection400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response FinishConnection400ApplicationProblemPlusJSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishConnection401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response FinishConnection401ApplicationProblemPlusJSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishConnection422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response FinishConnection422ApplicationProblemPlusJSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishConnection502ApplicationProblemPlusJSONResponse struct {
+	ExchangeFailedApplicationProblemPlusJSONResponse
+}
+
+func (response FinishConnection502ApplicationProblemPlusJSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishConnection503ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response FinishConnection503ApplicationProblemPlusJSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishConnectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response FinishConnectiondefaultApplicationProblemPlusJSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -9063,6 +9324,9 @@ type StrictServerInterface interface {
 	// OauthCallback Redirect URI registered at the providers
 	// (GET /v1/oauth/callback)
 	OauthCallback(ctx context.Context, request OauthCallbackRequestObject) (OauthCallbackResponseObject, error)
+	// FinishConnection End in the mobile app an authorization that it started
+	// (POST /v1/oauth/finish)
+	FinishConnection(ctx context.Context, request FinishConnectionRequestObject) (FinishConnectionResponseObject, error)
 	// ListAllRuns Execution history of all the workflows of the user, newest first
 	// (GET /v1/runs)
 	ListAllRuns(ctx context.Context, request ListAllRunsRequestObject) (ListAllRunsResponseObject, error)
@@ -9564,6 +9828,37 @@ func (sh *strictHandler) OauthCallback(w http.ResponseWriter, r *http.Request, p
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(OauthCallbackResponseObject); ok {
 		if err := validResponse.VisitOauthCallbackResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FinishConnection operation middleware
+func (sh *strictHandler) FinishConnection(w http.ResponseWriter, r *http.Request) {
+	var request FinishConnectionRequestObject
+
+	var body FinishConnectionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FinishConnection(ctx, request.(FinishConnectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FinishConnection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FinishConnectionResponseObject); ok {
+		if err := validResponse.VisitFinishConnectionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -10,12 +10,12 @@ import "google/protobuf/timestamp.proto";
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
 // Callers: gateway (GetCatalog, ListConnections, GetConnection, DeleteConnection,
-// StartConnection, CompleteConnection, ListOptions, IngestWebhook), workflow
-// (GetCatalog, CheckConnections), engine (GetCatalog, Poll, Execute, Subscribe,
-// Unsubscribe).
+// StartConnection, CompleteConnection, ReturnToApp, FinishConnection, ListOptions,
+// IngestWebhook), workflow (GetCatalog, CheckConnections), engine (GetCatalog,
+// Poll, Execute, Subscribe, Unsubscribe).
 //
-// ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection and
-// ListOptions act for the user that the gateway token names: no request carries a user_id.
+// ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection,
+// FinishConnection and ListOptions act for the user that the gateway token names: no request carries a user_id.
 //
 // Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
@@ -88,7 +88,8 @@ service ConnectorService {
   // expires.
   //
   // Errors: INVALID_ARGUMENT (request.validation_failed with the field code
-  // connection.unknown_service: unknown provider or one without OAuth),
+  // connection.unknown_service: unknown provider or one without OAuth, or
+  // connection.unknown_return: return_to is not one of the links of the app),
   // UNAUTHENTICATED, UNAVAILABLE (provider.unavailable: the server has no client
   // registration at this provider).
   rpc StartConnection(StartConnectionRequest) returns (StartConnectionResponse);
@@ -101,6 +102,25 @@ service ConnectorService {
   // or another user's state; connection.consent_refused), UNAUTHENTICATED,
   // FAILED_PRECONDITION (connection.exchange_failed).
   rpc CompleteConnection(CompleteConnectionRequest) returns (CompleteConnectionResponse);
+
+  // ReturnToApp is the first half of the end of a flow started by the mobile
+  // app, whose browser has no session. It takes what the provider sent to the
+  // redirect URI and returns the link that opens the app, with a ticket or an
+  // error code. It connects nothing: it cannot tell who holds the browser. It
+  // needs no user.
+  //
+  // Errors: UNAVAILABLE. A state that is unknown, used or expired is an error
+  // code in the link.
+  rpc ReturnToApp(ReturnToAppRequest) returns (ReturnToAppResponse);
+
+  // FinishConnection is the second half: the app gives the ticket back with the
+  // session of its user, who must be the one who started the flow. Then it does
+  // what CompleteConnection does.
+  //
+  // Errors: INVALID_ARGUMENT (connection.invalid_state: unknown, used, expired
+  // or another user's ticket), UNAUTHENTICATED, FAILED_PRECONDITION
+  // (connection.exchange_failed).
+  rpc FinishConnection(FinishConnectionRequest) returns (FinishConnectionResponse);
 
   // ListOptions returns the choices of a parameter whose schema names a source
   // (the keyword options), read at the provider with the connection of the user.
@@ -534,6 +554,20 @@ message DeleteConnectionResponse {}
 // StartConnectionRequest names the provider to authorize.
 message StartConnectionRequest {
   string provider_id = 1;
+  // Unspecified is the web client.
+  ClientKind client = 2;
+  // Link of the app to come back to, one of CONNECTOR_MOBILE_RETURN_URLS. Empty:
+  // the first of them. Refused for the web client.
+  string return_to = 3;
+}
+
+// ClientKind says how the browser of a flow comes back.
+enum ClientKind {
+  CLIENT_KIND_UNSPECIFIED = 0;
+  // The browser holds the session: the callback ends the flow.
+  CLIENT_KIND_WEB = 1;
+  // The app holds the session and its browser has none.
+  CLIENT_KIND_MOBILE = 2;
 }
 
 // StartConnectionResponse says where to send the browser.
@@ -548,6 +582,29 @@ message CompleteConnectionRequest {
   string code = 2;
   // Set when the provider refused, for example access_denied.
   string error = 3;
+}
+
+// ReturnToAppRequest is the query of the redirect URI.
+message ReturnToAppRequest {
+  string state = 1;
+  string code = 2;
+  string error = 3;
+}
+
+// ReturnToAppResponse says where to send the browser.
+message ReturnToAppResponse {
+  // Empty when the app did not start this flow: CompleteConnection ends it.
+  string app_url = 1;
+}
+
+// FinishConnectionRequest is what the link gave to the app.
+message FinishConnectionRequest {
+  string ticket = 1;
+}
+
+// FinishConnectionResponse names the provider that was connected.
+message FinishConnectionResponse {
+  string provider_id = 1;
 }
 
 // CompleteConnectionResponse names the provider that was connected.

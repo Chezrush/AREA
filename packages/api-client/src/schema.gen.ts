@@ -178,7 +178,11 @@ export interface paths {
          * Start the OAuth 2.0 authorization of a service
          * @description The client sends the browser to `authorizationUrl`. The provider then calls
          *     `/v1/oauth/callback`. A user has at most one connection per service: authorizing again
-         *     replaces it. Field code: `connection.unknown_service`.
+         *     replaces it. Field codes: `connection.unknown_service`, `connection.unknown_return` (`returnTo`
+         *     is not one of the links of the app, or the client is not `mobile`).
+         *
+         *     The mobile app sends `client: mobile`, opens `authorizationUrl` in the system browser, and is
+         *     opened again by its link with `?ticket=` or `?error=`: see `/v1/oauth/finish`.
          *     `503 provider.unavailable` when the server is not registered at the service.
          */
         post: operations["startConnection"];
@@ -256,10 +260,38 @@ export interface paths {
          * @description Reached by a browser redirect, not called by client code. The server checks that `state` is
          *     unused, unexpired and belongs to the session of the browser, exchanges `code`, then redirects
          *     to the web client. It answers `303` in success and in failure.
+         *
+         *     The browser of the mobile app has no session. For a flow that the app started, nothing is
+         *     connected yet: the redirect opens the app, which calls `/v1/oauth/finish`.
          */
         get: operations["oauthCallback"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End in the mobile app an authorization that it started
+         * @description The app sends the `ticket` of the link that opened it, with its session. The ticket works once,
+         *     within two minutes, and only for the user who started the flow: a ticket received by someone
+         *     else connects nothing.
+         *
+         *     Codes: `auth.unauthenticated`, `connection.invalid_state` (`400`: unknown, used, expired or
+         *     another user's ticket), `connection.exchange_failed` (`502`: start again).
+         */
+        post: operations["finishConnection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1542,6 +1574,16 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
+        /** @description The third-party service did not give access (`connection.exchange_failed`). */
+        ExchangeFailed: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestID"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
         /** @description A service that the request needs cannot answer. */
         Unavailable: {
             headers: {
@@ -1913,6 +1955,16 @@ export interface operations {
             content: {
                 "application/json": {
                     serviceId: components["schemas"]["CatalogId"];
+                    /**
+                     * @description Client that the browser comes back to. Without it, `web`.
+                     * @enum {string}
+                     */
+                    client?: "web" | "mobile";
+                    /**
+                     * @description Link of the app to come back to, for `mobile` only: exactly one of those that the
+                     *     server allows. Without it, the first of them, `area://services` by default.
+                     */
+                    returnTo?: string;
                 };
             };
         };
@@ -2049,20 +2101,56 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Back to the web client. */
+            /** @description Back to the client that started the flow. */
             303: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];
                     /**
                      * @description Web page of the services, with `?connected=<serviceId>` or `?error=<code>`, where
                      *     code is `connection.consent_refused`, `connection.invalid_state` or
-                     *     `connection.exchange_failed`.
+                     *     `connection.exchange_failed`. For the app, its link with `?ticket=<ticket>` or the same
+                     *     `?error=<code>`.
                      */
                     Location: string;
                     [name: string]: unknown;
                 };
                 content?: never;
             };
+            default: components["responses"]["Error"];
+        };
+    };
+    finishConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ticket: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Service connected. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        serviceId: components["schemas"]["CatalogId"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            502: components["responses"]["ExchangeFailed"];
+            503: components["responses"]["Unavailable"];
             default: components["responses"]["Error"];
         };
     };

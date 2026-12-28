@@ -202,7 +202,14 @@ func connectionBody(c *connectorv1.Connection) (Connection, error) {
 func (s *Server) StartConnection(ctx context.Context, request StartConnectionRequestObject) (StartConnectionResponseObject, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.connectorTimeout)
 	defer cancel()
-	res, err := s.connector.StartConnection(ctx, &connectorv1.StartConnectionRequest{ProviderId: request.Body.ServiceId})
+	ask := &connectorv1.StartConnectionRequest{ProviderId: request.Body.ServiceId}
+	if client := request.Body.Client; client != nil && *client == StartConnectionJSONBodyClientMobile {
+		ask.Client = connectorv1.ClientKind_CLIENT_KIND_MOBILE
+	}
+	if request.Body.ReturnTo != nil {
+		ask.ReturnTo = *request.Body.ReturnTo
+	}
+	res, err := s.connector.StartConnection(ctx, ask)
 	if err != nil {
 		return nil, err
 	}
@@ -213,8 +220,12 @@ func (s *Server) StartConnection(ctx context.Context, request StartConnectionReq
 }
 
 // OauthCallback implements GET /v1/oauth/callback. It is reached by a browser,
-// so it sends it back to the web client whatever happens.
+// so it sends it back to the client that started the flow whatever happens.
 func (s *Server) OauthCallback(ctx context.Context, request OauthCallbackRequestObject) (OauthCallbackResponseObject, error) {
+	id := requestid.FromContext(ctx)
+	if link := s.returnToApp(ctx, request.Params); link != "" {
+		return OauthCallback303Response{Headers: OauthCallback303ResponseHeaders{Location: link, XRequestID: &id}}, nil
+	}
 	providerID, err := s.completeConnection(ctx, request.Params)
 	name, value := "connected", providerID
 	if err != nil {
@@ -227,8 +238,57 @@ func (s *Server) OauthCallback(ctx context.Context, request OauthCallbackRequest
 	query := page.Query()
 	query.Set(name, value)
 	page.RawQuery = query.Encode()
-	id := requestid.FromContext(ctx)
 	return OauthCallback303Response{Headers: OauthCallback303ResponseHeaders{Location: page.String(), XRequestID: &id}}, nil
+}
+
+// returnToApp is the link that opens the mobile app, or "" for a flow of the web
+// client. When connector does not answer it is one too: its call fails as well,
+// and the services page says so.
+func (s *Server) returnToApp(ctx context.Context, params OauthCallbackParams) string {
+	ctx, cancel := context.WithTimeout(ctx, s.connectorTimeout)
+	defer cancel()
+	ask := &connectorv1.ReturnToAppRequest{}
+	if !readCallback(params, &ask.State, &ask.Code, &ask.Error) || ask.GetState() == "" {
+		return ""
+	}
+	res, err := s.connector.ReturnToApp(ctx, ask)
+	if err != nil {
+		s.oauth.Logger.WarnContext(ctx, "cannot tell whether an authorization came from the app", slog.String("code", string(apperr.From(err).Code)))
+		return ""
+	}
+	return res.GetAppUrl()
+}
+
+// readCallback copies the query of the redirect URI, and refuses text that gRPC
+// cannot carry.
+func readCallback(params OauthCallbackParams, state, code, providerError *string) bool {
+	for _, field := range []struct {
+		from *string
+		to   *string
+	}{{params.State, state}, {params.Code, code}, {params.Error, providerError}} {
+		if field.from == nil {
+			continue
+		}
+		if !utf8.ValidString(*field.from) {
+			return false
+		}
+		*field.to = *field.from
+	}
+	return true
+}
+
+// FinishConnection implements POST /v1/oauth/finish, called by the mobile app.
+func (s *Server) FinishConnection(ctx context.Context, request FinishConnectionRequestObject) (FinishConnectionResponseObject, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.oauth.Timeout)
+	defer cancel()
+	res, err := s.connector.FinishConnection(ctx, &connectorv1.FinishConnectionRequest{Ticket: request.Body.Ticket})
+	if err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	response := FinishConnection200JSONResponse{Headers: FinishConnection200ResponseHeaders{XRequestID: &id}}
+	response.Body.ServiceId = res.GetProviderId()
+	return response, nil
 }
 
 // completeConnection ends a flow for the user of the session cookie: the
@@ -241,17 +301,8 @@ func (s *Server) completeConnection(ctx context.Context, params OauthCallbackPar
 		return "", err
 	}
 	ask := &connectorv1.CompleteConnectionRequest{}
-	for _, field := range []struct {
-		from *string
-		to   *string
-	}{{params.State, &ask.State}, {params.Code, &ask.Code}, {params.Error, &ask.Error}} {
-		if field.from == nil {
-			continue
-		}
-		if !utf8.ValidString(*field.from) {
-			return "", apperr.New(apperr.ConnectionInvalidState, "The answer is unreadable.")
-		}
-		*field.to = *field.from
+	if !readCallback(params, &ask.State, &ask.Code, &ask.Error) {
+		return "", apperr.New(apperr.ConnectionInvalidState, "The answer is unreadable.")
 	}
 	res, err := s.connector.CompleteConnection(authtoken.WithUser(ctx, account.GetId()), ask)
 	if err != nil {
