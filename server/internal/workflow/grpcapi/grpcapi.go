@@ -57,6 +57,19 @@ func (s *Server) Create(ctx context.Context, req *workflowv1.CreateRequest) (*wo
 	return &workflowv1.CreateResponse{Workflow: workflowProto(w)}, nil
 }
 
+// Duplicate implements WorkflowService.
+func (s *Server) Duplicate(ctx context.Context, req *workflowv1.DuplicateRequest) (*workflowv1.DuplicateResponse, error) {
+	user, id, err := callerAndWorkflow(ctx, req.GetWorkflowId())
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	w, err := s.workflows.Duplicate(ctx, user, id, req.GetIdempotencyKey())
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	return &workflowv1.DuplicateResponse{Workflow: workflowProto(w)}, nil
+}
+
 // Update implements WorkflowService.
 func (s *Server) Update(ctx context.Context, req *workflowv1.UpdateRequest) (*workflowv1.UpdateResponse, error) {
 	user, id, err := callerAndWorkflow(ctx, req.GetWorkflowId())

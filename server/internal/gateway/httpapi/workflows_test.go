@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -72,6 +73,13 @@ func (f *fakeWorkflows) Create(ctx context.Context, in *workflowv1.CreateRequest
 		return nil, err
 	}
 	return &workflowv1.CreateResponse{Workflow: f.workflow()}, nil
+}
+
+func (f *fakeWorkflows) Duplicate(ctx context.Context, in *workflowv1.DuplicateRequest, _ ...grpc.CallOption) (*workflowv1.DuplicateResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.DuplicateResponse{Workflow: f.workflow()}, nil
 }
 
 func (f *fakeWorkflows) Update(ctx context.Context, in *workflowv1.UpdateRequest, _ ...grpc.CallOption) (*workflowv1.UpdateResponse, error) {
@@ -303,6 +311,27 @@ func TestReadAndChangeAWorkflow(t *testing.T) {
 		t.Fatalf("status %d: %s", res.status, res.body)
 	}
 	wantRequest(t, workflows, &workflowv1.DeleteRequest{WorkflowId: workflowID})
+}
+
+func TestDuplicateWorkflow(t *testing.T) {
+	workflows := &fakeWorkflows{}
+	path := "/v1/workflows/0198c0de-0000-7000-8000-00000000000b/duplicate"
+	res := workflowsCall(t, workflows, http.MethodPost, path, "", "Idempotency-Key", "key-1")
+	if res.status != http.StatusCreated {
+		t.Fatalf("status %d: %s", res.status, res.body)
+	}
+	base, err := url.Parse(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if location, err := base.Parse(res.header.Get("Location")); err != nil || location.Path != "/v1/workflows/"+workflowID {
+		t.Errorf("Location %q leads to %v, %v", res.header.Get("Location"), location, err)
+	}
+	wantRequest(t, workflows, &workflowv1.DuplicateRequest{WorkflowId: "0198c0de-0000-7000-8000-00000000000b", IdempotencyKey: "key-1"})
+	wantGraph(t, res.body)
+
+	res = workflowsCall(t, &fakeWorkflows{}, http.MethodPost, path, "", "Idempotency-Key", "\xff")
+	assertProblem(t, res, http.StatusBadRequest, "request.invalid")
 }
 
 func TestListWorkflows(t *testing.T) {

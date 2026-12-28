@@ -543,6 +543,39 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/workflows/{workflowId}/duplicate:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    post:
+      operationId: duplicateWorkflow
+      tags: [Workflows]
+      summary: Copy a workflow into a new one, paused
+      description: |
+        The copy has the current graph and the description of the workflow, its name followed by
+        ` (copy)`, and no run history. The graph is checked as at the creation: a `422` points into the
+        graph of the workflow copied.
+
+        Codes: `auth.unauthenticated`, `workflow.not_found`, `workflow.limit_reached`. Repeating the
+        request with the same `Idempotency-Key` returns the first copy as it is now, or
+        `workflow.not_found` when it was deleted.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201":
+          description: The copy, at version 1 when it has just been created.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workflow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/workflows/{workflowId}/runs:
     parameters:
       - $ref: "#/components/parameters/WorkflowId"

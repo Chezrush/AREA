@@ -48,6 +48,15 @@ service WorkflowService {
   // this key still running), UNAVAILABLE.
   rpc Create(CreateRequest) returns (CreateResponse);
 
+  // Duplicate creates a disabled copy of a workflow at version 1, from its
+  // current graph and with the checks of Create.
+  //
+  // The idempotency key works as in Create, but repeating the call returns the
+  // copy as it is now: NOT_FOUND when it was deleted.
+  //
+  // Errors: those of Create, and NOT_FOUND.
+  rpc Duplicate(DuplicateRequest) returns (DuplicateResponse);
+
   // Update checks the graph, then saves it as the next version, with the name
   // and the other fields given. Earlier versions are unchanged, so a run already
   // created keeps its own.
@@ -232,7 +241,8 @@ message Violation {
   string node_id = 4;
 }
 
-// GraphViolations is the status detail of a refused Create, Update or Patch.
+// GraphViolations is the status detail of a refused Create, Duplicate, Update or
+// Patch.
 message GraphViolations {
   repeated Violation violations = 1;
 }
@@ -252,6 +262,18 @@ message CreateRequest {
 
 // CreateResponse is the workflow saved.
 message CreateResponse {
+  Workflow workflow = 1;
+}
+
+// DuplicateRequest names the workflow to copy.
+message DuplicateRequest {
+  string workflow_id = 1;
+  // Optional: the Idempotency-Key of the HTTP request.
+  string idempotency_key = 2;
+}
+
+// DuplicateResponse is the copy.
+message DuplicateResponse {
   Workflow workflow = 1;
 }
 

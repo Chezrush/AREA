@@ -186,25 +186,48 @@ func (s *Service) LimitPerUser(limit int) { s.maxPerUser = limit }
 // Create saves a new workflow as version 1. With a key, repeating the call
 // creates nothing and returns the first result.
 func (s *Service) Create(ctx context.Context, userID uuid.UUID, draft Draft, key string) (Workflow, error) {
+	request := &workflowv1.CreateRequest{Name: draft.Name, Description: draft.Description, Graph: draft.Graph}
+	if !draft.Enabled {
+		// Only then: asking for the default is the same request as leaving it out.
+		request.Enabled = &draft.Enabled
+	}
+	content, err := proto.MarshalOptions{Deterministic: true}.Marshal(request)
+	if err != nil {
+		return Workflow{}, fmt.Errorf("digest the request: %w", err)
+	}
+	return s.createOnce(ctx, userID, key, content,
+		func() (Draft, error) { return draft, nil },
+		func(first Creation, _ *Workflow) (Workflow, error) {
+			return Workflow{
+				ID: first.WorkflowID, UserID: userID, Name: draft.Name, Description: draft.Description, Enabled: draft.Enabled,
+				Version: 1, VersionID: first.VersionID, Revision: 1, Graph: draft.Graph,
+				CreatedAt: first.CreatedAt, UpdatedAt: first.CreatedAt,
+			}, nil
+		})
+}
+
+// answer is the result of a creation that already took place: current is the
+// workflow as it is now, nil when it was deleted since.
+type answer func(first Creation, current *Workflow) (Workflow, error)
+
+// createOnce saves the draft as version 1 of a new workflow. With a key that
+// already created one from the same request, it gives that answer instead and
+// does not ask for the draft.
+func (s *Service) createOnce(ctx context.Context, userID uuid.UUID, key string, request []byte, draftOf func() (Draft, error), again answer) (Workflow, error) {
 	var idempotency *Key
 	if key != "" {
 		if utf8.RuneCountInString(key) > maxKeyLength || strings.ContainsRune(key, 0) {
 			return Workflow{}, apperr.New(apperr.RequestInvalid, "The idempotency key is at most 255 characters, without a null one.")
 		}
-		request := &workflowv1.CreateRequest{Name: draft.Name, Description: draft.Description, Graph: draft.Graph}
-		if !draft.Enabled {
-			// Only then: asking for the default is the same request as leaving it out.
-			request.Enabled = &draft.Enabled
-		}
-		content, err := proto.MarshalOptions{Deterministic: true}.Marshal(request)
-		if err != nil {
-			return Workflow{}, fmt.Errorf("digest the request: %w", err)
-		}
-		idempotency = &Key{Value: key, Digest: crypto.Digest(content)}
+		idempotency = &Key{Value: key, Digest: crypto.Digest(request)}
 		// Before the checks: a catalogue changed since must not refuse a replay.
-		if first, found, err := s.replay(ctx, userID, draft, *idempotency); found || err != nil {
+		if first, found, err := s.replay(ctx, userID, *idempotency, again); found || err != nil {
 			return first, err
 		}
+	}
+	draft, err := draftOf()
+	if err != nil {
+		return Workflow{}, err
 	}
 	if err := s.check(ctx, Change{Name: &draft.Name, Description: &draft.Description}, draft.Graph); err != nil {
 		return Workflow{}, err
@@ -220,7 +243,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, draft Draft, key
 		return Workflow{}, apperr.New(apperr.IdempotencyInProgress, "The first request with this key is still running.")
 	case errors.Is(err, ErrKeyUsed):
 		// Another call committed since the first look.
-		first, found, err := s.replay(ctx, userID, draft, *idempotency)
+		first, found, err := s.replay(ctx, userID, *idempotency, again)
 		if !found && err == nil {
 			err = apperr.New(apperr.IdempotencyInProgress, "The first request with this key is still running.")
 		}
@@ -234,7 +257,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, draft Draft, key
 }
 
 // replay answers a creation whose key was already used.
-func (s *Service) replay(ctx context.Context, userID uuid.UUID, draft Draft, key Key) (Workflow, bool, error) {
+func (s *Service) replay(ctx context.Context, userID uuid.UUID, key Key, again answer) (Workflow, bool, error) {
 	first, err := s.store.Creation(ctx, userID, key.Value)
 	switch {
 	case errors.Is(err, ErrNotFound):
@@ -246,20 +269,19 @@ func (s *Service) replay(ctx context.Context, userID uuid.UUID, draft Draft, key
 	}
 	// The first call may have failed to send the hook. A workflow deleted since
 	// has nothing left to send.
-	current, err := s.store.Get(ctx, userID, first.WorkflowID)
+	var current *Workflow
+	stored, err := s.store.Get(ctx, userID, first.WorkflowID)
 	switch {
 	case err == nil:
-		if err := s.sendHook(ctx, current); err != nil {
+		if err := s.sendHook(ctx, stored); err != nil {
 			return Workflow{}, false, err
 		}
+		current = &stored
 	case !errors.Is(err, ErrNotFound):
 		return Workflow{}, false, storeError(err)
 	}
-	return Workflow{
-		ID: first.WorkflowID, UserID: userID, Name: draft.Name, Description: draft.Description, Enabled: draft.Enabled,
-		Version: 1, VersionID: first.VersionID, Revision: 1, Graph: draft.Graph,
-		CreatedAt: first.CreatedAt, UpdatedAt: first.CreatedAt,
-	}, true, nil
+	w, err := again(first, current)
+	return w, err == nil, err
 }
 
 // Update saves the graph as the next version, with the change.

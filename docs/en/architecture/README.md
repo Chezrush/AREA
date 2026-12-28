@@ -197,6 +197,10 @@ replaces the name and the graph and creates a version; a `description` or an `en
 its value, so a paused workflow stays paused. `PATCH` changes `enabled`, `name` or `description` without a
 version, and calls `engine` only when `enabled` is sent.
 
+`POST /v1/workflows/{workflowId}/duplicate` creates a paused workflow at version 1 from the current graph,
+with the checks and the limits of a creation. Its idempotency key covers the identifier alone, so a
+repetition returns the first copy even when the original changed.
+
 When `engine` cannot be told, the request fails with `503 server.unavailable` and what was saved
 stays saved. Repeating the request sends the state again:
 
