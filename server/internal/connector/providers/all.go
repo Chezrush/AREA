@@ -7,6 +7,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/connector/providers/github"
 	"github.com/Chezrush/AREA/server/internal/connector/providers/google"
 	"github.com/Chezrush/AREA/server/internal/connector/providers/spotify"
+	"github.com/Chezrush/AREA/server/internal/connector/providers/twitch"
 )
 
 // All lists every provider of the product.
@@ -16,5 +17,6 @@ func All() []catalog.Module {
 		{Manifest: github.Manifest, Account: github.Account, Revoke: github.Revoke, Actions: map[string]catalog.Poll{"new_issue": github.NewIssue}, Reactions: map[string]catalog.Execute{"comment_issue": github.CommentIssue}, Options: map[string]catalog.ListOptions{"github.repositories": github.Repositories, "github.labels": github.Labels}},
 		{Manifest: google.Manifest, Account: google.Account, Revoke: google.Revoke, Actions: map[string]catalog.Poll{"new_email": google.NewEmail}, Reactions: map[string]catalog.Execute{"create_event": google.CreateEvent}, Options: map[string]catalog.ListOptions{"google.mail_labels": google.MailLabels}},
 		{Manifest: spotify.Manifest, Account: spotify.Account, Actions: map[string]catalog.Poll{"saved_track": spotify.SavedTracks, "playing_track": spotify.PlayingTrack}, Reactions: map[string]catalog.Execute{"add_to_playlist": spotify.AddToPlaylist}},
+		{Manifest: twitch.Manifest, Account: twitch.Account, Actions: map[string]catalog.Poll{"stream_online": twitch.StreamOnline, "new_follower": twitch.NewFollower}, Reactions: map[string]catalog.Execute{"send_chat_message": twitch.SendChatMessage, "update_channel": twitch.UpdateChannel}},
 	}
 }
