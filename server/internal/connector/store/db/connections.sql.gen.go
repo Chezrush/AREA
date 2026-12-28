@@ -11,6 +11,36 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getConnection = `-- name: GetConnection :one
+SELECT id, user_id, provider_id, status, account_id, account_label, scopes, created_at, updated_at, status_reason, status_changed_at
+FROM connections
+WHERE id = $1 AND user_id = $2
+`
+
+type GetConnectionParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+func (q *Queries) GetConnection(ctx context.Context, arg GetConnectionParams) (Connection, error) {
+	row := q.db.QueryRow(ctx, getConnection, arg.ID, arg.UserID)
+	var i Connection
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.ProviderID,
+		&i.Status,
+		&i.AccountID,
+		&i.AccountLabel,
+		&i.Scopes,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.StatusReason,
+		&i.StatusChangedAt,
+	)
+	return i, err
+}
+
 const getTokens = `-- name: GetTokens :one
 SELECT connections.id, connections.status, connections.account_id, connection_tokens.key_id, connection_tokens.access_token,
     connection_tokens.refresh_token, connection_tokens.expires_at, connection_tokens.secret
@@ -53,22 +83,29 @@ func (q *Queries) GetTokens(ctx context.Context, arg GetTokensParams) (GetTokens
 }
 
 const listConnections = `-- name: ListConnections :many
-SELECT id, user_id, provider_id, status, account_id, account_label, scopes, created_at, updated_at
+SELECT id, user_id, provider_id, status, account_id, account_label, scopes, created_at, updated_at, status_reason, status_changed_at
 FROM connections
 WHERE user_id = $1 AND ($2::uuid IS NULL OR id > $2::uuid)
+    AND ($3::text IS NULL OR provider_id = $3::text)
 ORDER BY id
-LIMIT $3
+LIMIT $4
 `
 
 type ListConnectionsParams struct {
-	UserID   pgtype.UUID
-	After    pgtype.UUID
-	PageSize int32
+	UserID     pgtype.UUID
+	After      pgtype.UUID
+	ProviderID pgtype.Text
+	PageSize   int32
 }
 
 // Oldest first: identifiers are UUIDv7, ordered by creation.
 func (q *Queries) ListConnections(ctx context.Context, arg ListConnectionsParams) ([]Connection, error) {
-	rows, err := q.db.Query(ctx, listConnections, arg.UserID, arg.After, arg.PageSize)
+	rows, err := q.db.Query(ctx, listConnections,
+		arg.UserID,
+		arg.After,
+		arg.ProviderID,
+		arg.PageSize,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -86,6 +123,8 @@ func (q *Queries) ListConnections(ctx context.Context, arg ListConnectionsParams
 			&i.Scopes,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.StatusReason,
+			&i.StatusChangedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -142,17 +181,19 @@ func (q *Queries) LockTokens(ctx context.Context, arg LockTokensParams) (LockTok
 
 const markNeedsReauth = `-- name: MarkNeedsReauth :exec
 UPDATE connections
-SET status = 'needs_reauth', updated_at = $1
-WHERE id = $2
+SET status = 'needs_reauth', status_reason = $1::text, status_changed_at = $2, updated_at = $2
+WHERE id = $3 AND status <> 'needs_reauth'
 `
 
 type MarkNeedsReauthParams struct {
-	Now pgtype.Timestamptz
-	ID  pgtype.UUID
+	Reason string
+	Now    pgtype.Timestamptz
+	ID     pgtype.UUID
 }
 
+// The first loss is the one to tell: a later one changes neither its reason nor its time.
 func (q *Queries) MarkNeedsReauth(ctx context.Context, arg MarkNeedsReauthParams) error {
-	_, err := q.db.Exec(ctx, markNeedsReauth, arg.Now, arg.ID)
+	_, err := q.db.Exec(ctx, markNeedsReauth, arg.Reason, arg.Now, arg.ID)
 	return err
 }
 
@@ -223,15 +264,17 @@ func (q *Queries) SaveTokens(ctx context.Context, arg SaveTokensParams) error {
 }
 
 const upsertConnection = `-- name: UpsertConnection :one
-INSERT INTO connections (id, user_id, provider_id, account_id, account_label, scopes, created_at, updated_at)
+INSERT INTO connections (id, user_id, provider_id, account_id, account_label, scopes, status_changed_at, created_at, updated_at)
 VALUES (
     $1, $2, $3, $4, $5,
-    COALESCE($6::text[], '{}'), $7, $7
+    COALESCE($6::text[], '{}'), $7, $7, $7
 )
 ON CONFLICT (user_id, provider_id) DO UPDATE
-SET status = 'connected', account_id = excluded.account_id, account_label = excluded.account_label,
+SET status = 'connected', status_reason = NULL,
+    status_changed_at = CASE WHEN connections.status = 'connected' THEN connections.status_changed_at ELSE excluded.status_changed_at END,
+    account_id = excluded.account_id, account_label = excluded.account_label,
     scopes = excluded.scopes, updated_at = excluded.updated_at
-RETURNING id, user_id, provider_id, status, account_id, account_label, scopes, created_at, updated_at
+RETURNING id, user_id, provider_id, status, account_id, account_label, scopes, created_at, updated_at, status_reason, status_changed_at
 `
 
 type UpsertConnectionParams struct {
@@ -266,6 +309,8 @@ func (q *Queries) UpsertConnection(ctx context.Context, arg UpsertConnectionPara
 		&i.Scopes,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.StatusReason,
+		&i.StatusChangedAt,
 	)
 	return i, err
 }

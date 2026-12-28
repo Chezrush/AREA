@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
+	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
@@ -41,6 +42,9 @@ func (s *Server) ListConnections(ctx context.Context, request ListConnectionsReq
 		}
 		ask.Cursor = *cursor
 	}
+	if serviceID := request.Params.ServiceId; serviceID != nil {
+		ask.ProviderId = *serviceID
+	}
 	res, err := s.connector.ListConnections(ctx, ask)
 	if err != nil {
 		return nil, err
@@ -53,11 +57,78 @@ func (s *Server) ListConnections(ctx context.Context, request ListConnectionsReq
 		}
 		page.Items = append(page.Items, item)
 	}
+	page.Items = s.withDependents(ctx, page.Items)
 	if next := res.GetNextCursor(); next != "" {
 		page.NextCursor = &next
 	}
 	id := requestid.FromContext(ctx)
 	return ListConnections200JSONResponse{Body: page, Headers: ListConnections200ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// GetConnection implements GET /v1/connections/{connectionId}.
+func (s *Server) GetConnection(ctx context.Context, request GetConnectionRequestObject) (GetConnectionResponseObject, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.connectorTimeout)
+	defer cancel()
+	res, err := s.connector.GetConnection(ctx, &connectorv1.GetConnectionRequest{ConnectionId: uuid.UUID(request.ConnectionId).String()})
+	if err != nil {
+		return nil, err
+	}
+	body, err := connectionBody(res.GetConnection())
+	if err != nil {
+		return nil, err
+	}
+	body = s.withDependents(ctx, []Connection{body})[0]
+	id := requestid.FromContext(ctx)
+	return GetConnection200JSONResponse{Body: body, Headers: GetConnection200ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// dependentsTimeout bounds the wait for an optional part of the answer: the
+// connections must not become as slow as a workflow service in trouble.
+const dependentsTimeout = time.Second
+
+// withDependents gives each connection the workflows that use it. The connections
+// are still worth showing when workflow does not answer: the fields are then
+// left out.
+func (s *Server) withDependents(ctx context.Context, connections []Connection) []Connection {
+	if len(connections) == 0 {
+		return connections
+	}
+	ask := &workflowv1.ListDependentsRequest{}
+	for _, c := range connections {
+		ask.ProviderIds = append(ask.ProviderIds, c.ServiceId)
+	}
+	asking, cancel := context.WithTimeout(ctx, dependentsTimeout)
+	defer cancel()
+	res, err := s.workflows.ListDependents(asking, ask)
+	if err != nil {
+		s.oauth.Logger.WarnContext(ctx, "reading the dependents of the connections failed", slog.Any("error", err))
+		return connections
+	}
+	found := map[string]*workflowv1.ProviderDependents{}
+	for _, provider := range res.GetProviders() {
+		found[provider.GetProviderId()] = provider
+	}
+	completed := make([]Connection, 0, len(connections))
+	for _, c := range connections {
+		provider := found[c.ServiceId]
+		count, dependents := int(provider.GetTotal()), []Dependent{}
+		for _, w := range provider.GetWorkflows() {
+			id, err := uuid.Parse(w.GetWorkflowId())
+			if err != nil {
+				s.oauth.Logger.ErrorContext(ctx, "workflow sent an unreadable identifier", slog.Any("error", err))
+				continue
+			}
+			dependents = append(dependents, Dependent{WorkflowId: [16]byte(id), Name: w.GetName(), Enabled: w.GetEnabled()})
+		}
+		c.DependentCount, c.Dependents = &count, &dependents
+		completed = append(completed, c)
+	}
+	return completed
+}
+
+var statusReasons = map[connectorv1.ConnectionStatusReason]ConnectionStatusReason{
+	connectorv1.ConnectionStatusReason_CONNECTION_STATUS_REASON_REVOKED: ConnectionStatusReasonRevoked,
+	connectorv1.ConnectionStatusReason_CONNECTION_STATUS_REASON_EXPIRED: ConnectionStatusReasonExpired,
 }
 
 func connectionBody(c *connectorv1.Connection) (Connection, error) {
@@ -69,7 +140,14 @@ func connectionBody(c *connectorv1.Connection) (Connection, error) {
 		Id:        [16]byte(id),
 		ServiceId: c.GetProviderId(),
 		CreatedAt: c.GetCreatedAt().AsTime(),
+
+		StatusChangedAt: optionalTime(c.GetStatusChangedAt()),
+		Permissions:     permissionsBody(c.GetPermissions()),
 	}
+	if reason, known := statusReasons[c.GetStatusReason()]; known {
+		body.StatusReason = &reason
+	}
+
 	switch c.GetStatus() {
 	case connectorv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED:
 		body.Status = ConnectionStatusConnected

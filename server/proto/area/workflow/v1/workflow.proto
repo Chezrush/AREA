@@ -96,6 +96,13 @@ service WorkflowService {
   // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
   rpc Delete(DeleteRequest) returns (DeleteResponse);
 
+  // ListDependents returns, for each given provider, the caller's workflows whose
+  // current version has a trigger or a reaction of it, paused ones included.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: more than 100 providers),
+  // UNAVAILABLE.
+  rpc ListDependents(ListDependentsRequest) returns (ListDependentsResponse);
+
   // Validate runs the checks of Create on a graph and stores nothing. An
   // invalid graph is a successful call that returns violations. The HTTP API
   // has no route for it.
@@ -347,4 +354,30 @@ message ValidateRequest {
 message ValidateResponse {
   // Empty when the graph is valid.
   repeated Violation violations = 1;
+}
+
+// ListDependentsRequest names the providers to look for.
+message ListDependentsRequest {
+  repeated string provider_ids = 1;
+}
+
+// ListDependentsResponse has one entry per provider that a workflow uses.
+message ListDependentsResponse {
+  repeated ProviderDependents providers = 1;
+}
+
+// ProviderDependents is the workflows that use one provider.
+message ProviderDependents {
+  string provider_id = 1;
+  // How many use it.
+  int32 total = 2;
+  // Newest first, 50 at most.
+  repeated Dependent workflows = 3;
+}
+
+// Dependent is a workflow without its graph.
+message Dependent {
+  string workflow_id = 1;
+  string name = 2;
+  bool enabled = 3;
 }

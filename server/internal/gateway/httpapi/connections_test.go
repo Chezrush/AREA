@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,9 +16,12 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
+	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
@@ -31,6 +35,7 @@ const userOfLiveSession = "0198c0de-0000-7000-8000-000000000000"
 // fakeConnections records what the gateway asks connector about connections.
 type fakeConnections struct {
 	list     *connectorv1.ListConnectionsRequest
+	get      *connectorv1.GetConnectionRequest
 	start    *connectorv1.StartConnectionRequest
 	complete *connectorv1.CompleteConnectionRequest
 	// user is the user that the context of the last call carried.
@@ -54,6 +59,20 @@ func (f *fakeConnections) ListConnections(ctx context.Context, in *connectorv1.L
 			Status: connectorv1.ConnectionStatus_CONNECTION_STATUS_NEEDS_REAUTH, CreatedAt: at,
 		}},
 	}, nil
+}
+
+func (f *fakeConnections) GetConnection(ctx context.Context, in *connectorv1.GetConnectionRequest, _ ...grpc.CallOption) (*connectorv1.GetConnectionResponse, error) {
+	f.get, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	at := timestamppb.New(time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC))
+	return &connectorv1.GetConnectionResponse{Connection: &connectorv1.Connection{
+		Id: in.GetConnectionId(), ProviderId: "github", AccountLabel: "octocat", CreatedAt: at, StatusChangedAt: at,
+		Status:       connectorv1.ConnectionStatus_CONNECTION_STATUS_NEEDS_REAUTH,
+		StatusReason: connectorv1.ConnectionStatusReason_CONNECTION_STATUS_REASON_REVOKED,
+		Permissions:  []*connectorv1.Permission{{Scope: "public_repo", Description: &connectorv1.LocalizedText{En: "Read", Fr: "Lire"}}},
+	}}, nil
 }
 
 func (f *fakeConnections) StartConnection(ctx context.Context, in *connectorv1.StartConnectionRequest, _ ...grpc.CallOption) (*connectorv1.StartConnectionResponse, error) {
@@ -81,6 +100,11 @@ func userOf(ctx context.Context) string {
 // is set.
 func connectionsCall(t *testing.T, connections *fakeConnections, method, path, body string, cookie bool) response {
 	t.Helper()
+	return connectionsCallWith(t, connections, &fakeWorkflows{}, method, path, body, cookie)
+}
+
+func connectionsCallWith(t *testing.T, connections *fakeConnections, workflows *fakeWorkflows, method, path, body string, cookie bool) response {
+	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
@@ -89,13 +113,13 @@ func connectionsCall(t *testing.T, connections *fakeConnections, method, path, b
 		req.Header.Set("Cookie", "__Host-area_session=live")
 	}
 	identity := &fakeIdentity{live: map[string]bool{"live": true}}
-	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{fakeConnections: connections}, time.Second, &fakeWorkflows{}, time.Second, &fakeRuns{}, time.Second, oauthSettings, noLimits())
+	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{fakeConnections: connections}, time.Second, workflows, time.Second, &fakeRuns{}, time.Second, oauthSettings, noLimits())
 	return serveRequest(t, loadContract(t), server, req)
 }
 
 func TestListConnections(t *testing.T) {
 	connections := &fakeConnections{}
-	res := connectionsCall(t, connections, http.MethodGet, "/v1/connections?limit=2&cursor=c", "", true)
+	res := connectionsCall(t, connections, http.MethodGet, "/v1/connections?limit=2&cursor=c&serviceId=github", "", true)
 	if res.status != http.StatusOK {
 		t.Fatalf("status %d: %s", res.status, res.body)
 	}
@@ -109,8 +133,78 @@ func TestListConnections(t *testing.T) {
 	if page.Items[0].AccountLabel == nil || page.Items[1].AccountLabel != nil || page.Items[1].Status != httpapi.ConnectionStatusNeedsReauth {
 		t.Errorf("items: %s", res.body)
 	}
-	if connections.list.GetLimit() != 2 || connections.list.GetCursor() != "c" || connections.user != userOfLiveSession {
+	if connections.list.GetLimit() != 2 || connections.list.GetCursor() != "c" || connections.list.GetProviderId() != "github" || connections.user != userOfLiveSession {
 		t.Errorf("asked %v for %q", connections.list, connections.user)
+	}
+}
+
+func TestGetConnection(t *testing.T) {
+	const id = "0198c0de-0000-7000-8000-000000000001"
+	connections := &fakeConnections{}
+	res := connectionsCall(t, connections, http.MethodGet, "/v1/connections/"+id, "", true)
+	var c httpapi.Connection
+	if err := json.Unmarshal(res.body, &c); err != nil || res.status != http.StatusOK {
+		t.Fatalf("status %d, %v: %s", res.status, err, res.body)
+	}
+	if connections.get.GetConnectionId() != id || connections.user != userOfLiveSession {
+		t.Errorf("asked %v for %q", connections.get, connections.user)
+	}
+	if c.StatusReason == nil || *c.StatusReason != httpapi.ConnectionStatusReasonRevoked || c.StatusChangedAt == nil {
+		t.Errorf("status: %s", res.body)
+	}
+	if c.Permissions == nil || len(*c.Permissions) != 1 || (*c.Permissions)[0].Description.Fr != "Lire" {
+		t.Errorf("permissions: %s", res.body)
+	}
+	if c.DependentCount == nil || *c.DependentCount != 60 || c.Dependents == nil || len(*c.Dependents) != 1 ||
+		(*c.Dependents)[0].WorkflowId.String() != workflowID || (*c.Dependents)[0].Name != "Triage" || !(*c.Dependents)[0].Enabled {
+		t.Errorf("dependents: %s", res.body)
+	}
+}
+
+// One call to workflow serves the whole page, and a service that no workflow
+// uses says so.
+func TestDependentsOfAPage(t *testing.T) {
+	workflows := &fakeWorkflows{}
+	res := connectionsCallWith(t, &fakeConnections{}, workflows, http.MethodGet, "/v1/connections", "", true)
+	var page httpapi.ConnectionPage
+	if err := json.Unmarshal(res.body, &page); err != nil || len(page.Items) != 2 {
+		t.Fatalf("%v: %s", err, res.body)
+	}
+	if first := page.Items[0]; first.DependentCount == nil || *first.DependentCount != 60 {
+		t.Errorf("first: %s", res.body)
+	}
+	ask, _ := workflows.request.(*workflowv1.ListDependentsRequest)
+	if want := []string{page.Items[0].ServiceId, page.Items[1].ServiceId}; !slices.Equal(ask.GetProviderIds(), want) || workflows.user != userOfLiveSession || workflows.dependentsAsked != 1 {
+		t.Errorf("asked %v for %q in %d calls, want %v in one", ask.GetProviderIds(), workflows.user, workflows.dependentsAsked, want)
+	}
+	if second := page.Items[1]; second.DependentCount == nil || *second.DependentCount != 0 || second.Dependents == nil || len(*second.Dependents) != 0 {
+		t.Errorf("second: %s", res.body)
+	}
+}
+
+// The connections are still shown when workflow is down.
+func TestConnectionsWithoutTheirDependents(t *testing.T) {
+	workflows := &fakeWorkflows{err: status.Error(codes.Unavailable, "down")}
+	for _, path := range []string{"/v1/connections", "/v1/connections/0198c0de-0000-7000-8000-000000000001"} {
+		res := connectionsCallWith(t, &fakeConnections{}, workflows, http.MethodGet, path, "", true)
+		if res.status != http.StatusOK || strings.Contains(string(res.body), "dependent") {
+			t.Errorf("%s: status %d: %s", path, res.status, res.body)
+		}
+	}
+}
+
+// A workflow service that hangs costs the page a second, not the whole time
+// given to connector.
+func TestConnectionsDoNotWaitForTheirDependents(t *testing.T) {
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/connections", nil)
+	req.Header.Set("Cookie", "__Host-area_session=live")
+	identity := &fakeIdentity{live: map[string]bool{"live": true}}
+	connector := fakeConnector{fakeConnections: &fakeConnections{}}
+	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, connector, 10*time.Second, &fakeWorkflows{hangs: true}, 10*time.Second, &fakeRuns{}, time.Second, oauthSettings, noLimits())
+	start := time.Now()
+	res := serveRequest(t, loadContract(t), server, req)
+	if waited := time.Since(start); res.status != http.StatusOK || strings.Contains(string(res.body), "dependent") || waited > 3*time.Second {
+		t.Errorf("status %d after %v: %s", res.status, waited, res.body)
 	}
 }
 

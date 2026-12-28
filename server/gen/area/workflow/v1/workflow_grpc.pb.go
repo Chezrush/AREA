@@ -19,15 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WorkflowService_Create_FullMethodName     = "/area.workflow.v1.WorkflowService/Create"
-	WorkflowService_Update_FullMethodName     = "/area.workflow.v1.WorkflowService/Update"
-	WorkflowService_Get_FullMethodName        = "/area.workflow.v1.WorkflowService/Get"
-	WorkflowService_GetVersion_FullMethodName = "/area.workflow.v1.WorkflowService/GetVersion"
-	WorkflowService_List_FullMethodName       = "/area.workflow.v1.WorkflowService/List"
-	WorkflowService_Patch_FullMethodName      = "/area.workflow.v1.WorkflowService/Patch"
-	WorkflowService_SetEnabled_FullMethodName = "/area.workflow.v1.WorkflowService/SetEnabled"
-	WorkflowService_Delete_FullMethodName     = "/area.workflow.v1.WorkflowService/Delete"
-	WorkflowService_Validate_FullMethodName   = "/area.workflow.v1.WorkflowService/Validate"
+	WorkflowService_Create_FullMethodName         = "/area.workflow.v1.WorkflowService/Create"
+	WorkflowService_Update_FullMethodName         = "/area.workflow.v1.WorkflowService/Update"
+	WorkflowService_Get_FullMethodName            = "/area.workflow.v1.WorkflowService/Get"
+	WorkflowService_GetVersion_FullMethodName     = "/area.workflow.v1.WorkflowService/GetVersion"
+	WorkflowService_List_FullMethodName           = "/area.workflow.v1.WorkflowService/List"
+	WorkflowService_Patch_FullMethodName          = "/area.workflow.v1.WorkflowService/Patch"
+	WorkflowService_SetEnabled_FullMethodName     = "/area.workflow.v1.WorkflowService/SetEnabled"
+	WorkflowService_Delete_FullMethodName         = "/area.workflow.v1.WorkflowService/Delete"
+	WorkflowService_ListDependents_FullMethodName = "/area.workflow.v1.WorkflowService/ListDependents"
+	WorkflowService_Validate_FullMethodName       = "/area.workflow.v1.WorkflowService/Validate"
 )
 
 // WorkflowServiceClient is the client API for WorkflowService service.
@@ -117,6 +118,12 @@ type WorkflowServiceClient interface {
 	//
 	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
 	Delete(ctx context.Context, in *DeleteRequest, opts ...grpc.CallOption) (*DeleteResponse, error)
+	// ListDependents returns, for each given provider, the caller's workflows whose
+	// current version has a trigger or a reaction of it, paused ones included.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: more than 100 providers),
+	// UNAVAILABLE.
+	ListDependents(ctx context.Context, in *ListDependentsRequest, opts ...grpc.CallOption) (*ListDependentsResponse, error)
 	// Validate runs the checks of Create on a graph and stores nothing. An
 	// invalid graph is a successful call that returns violations. The HTTP API
 	// has no route for it.
@@ -208,6 +215,16 @@ func (c *workflowServiceClient) Delete(ctx context.Context, in *DeleteRequest, o
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteResponse)
 	err := c.cc.Invoke(ctx, WorkflowService_Delete_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) ListDependents(ctx context.Context, in *ListDependentsRequest, opts ...grpc.CallOption) (*ListDependentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDependentsResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_ListDependents_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -311,6 +328,12 @@ type WorkflowServiceServer interface {
 	//
 	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
 	Delete(context.Context, *DeleteRequest) (*DeleteResponse, error)
+	// ListDependents returns, for each given provider, the caller's workflows whose
+	// current version has a trigger or a reaction of it, paused ones included.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: more than 100 providers),
+	// UNAVAILABLE.
+	ListDependents(context.Context, *ListDependentsRequest) (*ListDependentsResponse, error)
 	// Validate runs the checks of Create on a graph and stores nothing. An
 	// invalid graph is a successful call that returns violations. The HTTP API
 	// has no route for it.
@@ -351,6 +374,9 @@ func (UnimplementedWorkflowServiceServer) SetEnabled(context.Context, *SetEnable
 }
 func (UnimplementedWorkflowServiceServer) Delete(context.Context, *DeleteRequest) (*DeleteResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Delete not implemented")
+}
+func (UnimplementedWorkflowServiceServer) ListDependents(context.Context, *ListDependentsRequest) (*ListDependentsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListDependents not implemented")
 }
 func (UnimplementedWorkflowServiceServer) Validate(context.Context, *ValidateRequest) (*ValidateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Validate not implemented")
@@ -520,6 +546,24 @@ func _WorkflowService_Delete_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkflowService_ListDependents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDependentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).ListDependents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_ListDependents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).ListDependents(ctx, req.(*ListDependentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkflowService_Validate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ValidateRequest)
 	if err := dec(in); err != nil {
@@ -576,6 +620,10 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Delete",
 			Handler:    _WorkflowService_Delete_Handler,
+		},
+		{
+			MethodName: "ListDependents",
+			Handler:    _WorkflowService_ListDependents_Handler,
 		},
 		{
 			MethodName: "Validate",

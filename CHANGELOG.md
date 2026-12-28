@@ -10,6 +10,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 - A workflow can be created paused (`enabled: false`) and have a `description` of at most 280 characters, and `PATCH /v1/workflows/{workflowId}` also changes the name and the description, without a new version (#473). `PUT` keeps the description and the state that it does not receive.
 - Two condition operators (#479): `not_equals`, and `is_empty`, true for a missing value and for an empty text.
+- `GET /v1/connections/{connectionId}` returns one connection (#484), and it as well as the list now say what the user allowed, why and since when a connection is lost (`revoked` or `expired`), and which workflows depend on it. The list takes an optional `serviceId`.
 - `/about.json` says how to show each service (#483): what each permission allows in English and French, a two-letter mark with a colour token, and a category. Manifests declare them, and one that asks for a scope without wording stops `connector` at start-up.
 
 ### Changed

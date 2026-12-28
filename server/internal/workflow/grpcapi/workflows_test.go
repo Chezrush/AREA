@@ -59,6 +59,8 @@ func (f *fakeCatalog) GetCatalog(context.Context, *connectorv1.GetCatalogRequest
 			Outputs: map[string]connectorv1.OutputType{"title": connectorv1.OutputType_OUTPUT_TYPE_STRING},
 		}},
 		Reactions: []*connectorv1.Reaction{{Id: "note", ParamsSchema: schema("text")}},
+	}, {
+		Id: "former", Reactions: []*connectorv1.Reaction{{Id: "note", ParamsSchema: schema("text")}},
 	}}}, nil
 }
 

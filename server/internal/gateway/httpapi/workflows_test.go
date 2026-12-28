@@ -40,6 +40,9 @@ type fakeWorkflows struct {
 	versionsRead []string
 	versionUser  string
 	versionErr   error
+	// dependentsAsked counts the calls to ListDependents, which never answers if hangs.
+	dependentsAsked int
+	hangs           bool
 }
 
 func (f *fakeWorkflows) GetVersion(_ context.Context, in *workflowv1.GetVersionRequest, _ ...grpc.CallOption) (*workflowv1.GetVersionResponse, error) {
@@ -90,6 +93,20 @@ func (f *fakeWorkflows) List(ctx context.Context, in *workflowv1.ListRequest, _ 
 		return nil, err
 	}
 	return &workflowv1.ListResponse{Workflows: []*workflowv1.Workflow{f.workflow()}, NextCursor: "next"}, nil
+}
+
+func (f *fakeWorkflows) ListDependents(ctx context.Context, in *workflowv1.ListDependentsRequest, _ ...grpc.CallOption) (*workflowv1.ListDependentsResponse, error) {
+	f.dependentsAsked++
+	if f.hangs {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.ListDependentsResponse{Providers: []*workflowv1.ProviderDependents{
+		{ProviderId: "github", Total: 60, Workflows: []*workflowv1.Dependent{{WorkflowId: workflowID, Name: "Triage", Enabled: true}}},
+	}}, nil
 }
 
 func (f *fakeWorkflows) Patch(ctx context.Context, in *workflowv1.PatchRequest, _ ...grpc.CallOption) (*workflowv1.PatchResponse, error) {

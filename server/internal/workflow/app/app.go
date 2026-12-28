@@ -147,6 +147,7 @@ type Store interface {
 	Version(ctx context.Context, userID, versionID uuid.UUID) (Version, error)
 	// List returns at most limit workflows, newest first, after before.
 	List(ctx context.Context, userID uuid.UUID, before *Cursor, limit int) ([]Workflow, error)
+	DependentStore
 }
 
 // Validator checks a graph and returns the rules it breaks.
