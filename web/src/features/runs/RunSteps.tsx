@@ -1,10 +1,14 @@
 import type { Schema } from '@area/api-client';
+import { FormMessage, RunTimeline, ServiceDrop, Text } from '@area/ui';
+import { Split } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Loading } from '@/components/Loading';
 import { RetryAlert } from '@/components/RetryAlert';
-import styles from '@/features/runs/RunSteps.module.css';
 import { useRun } from '@/features/runs/useRuns';
+import { ServiceMark } from '@/features/services/ServiceMark';
 import { useComponentName } from '@/features/services/useComponentName';
 import { errorMessage } from '@/i18n/errorMessage';
+import { useLocalizedText } from '@/i18n/useLocalizedText';
 
 interface RunStepsProps {
   runId: string;
@@ -16,21 +20,14 @@ export function RunSteps({ runId, services }: RunStepsProps) {
   const { t } = useTranslation();
   const run = useRun(runId);
   const nameOf = useComponentName(services);
+  const localized = useLocalizedText();
 
-  if (run.isPending) {
-    return (
-      <p role="status" className={styles.message}>
-        {t('session.loading.default')}
-      </p>
-    );
-  }
+  if (run.isPending) return <Loading>{t('session.loading.default')}</Loading>;
   if (!run.data) {
     return (
-      <div className={styles.message}>
-        <RetryAlert isRetrying={run.isFetching} onRetry={run.refetch}>
-          {errorMessage(t, run.error.message)}
-        </RetryAlert>
-      </div>
+      <RetryAlert isRetrying={run.isFetching} onRetry={run.refetch}>
+        {errorMessage(t, run.error.message)}
+      </RetryAlert>
     );
   }
 
@@ -41,32 +38,42 @@ export function RunSteps({ runId, services }: RunStepsProps) {
     }
     return branch && t(branch === 'true' ? 'builder.branch.yes' : 'builder.branch.no');
   };
+  const markOf = ({ kind, serviceId = '' }: Schema<'RunStep'>) => {
+    if (kind === 'condition') return <ServiceDrop mark="" icon={Split} color="litchi" />;
+    const service = services.find(({ id }) => id === serviceId);
+    const name = service ? localized(service.name) : serviceId;
+    return <ServiceMark serviceId={serviceId} name={name} size="md" />;
+  };
   // A run can fail outside the steps that the server lists.
   const isExplained = steps.some((step) => step.errorCode);
 
   return (
-    <>
-      <ol className={styles.steps}>
-        {steps.map((step) => (
-          <li key={step.nodeId} className={styles.step}>
-            <div className={styles.text}>
-              <strong>{t(`runs.step.${step.kind}`)}</strong>
-              <span>{describe(step)}</span>
-              {step.errorCode && (
-                <span className={styles.error}>{errorMessage(t, step.errorCode)}</span>
-              )}
-              {step.attempts > 1 && (
-                <span>{t('runs.attempts.default', { number: step.attempts })}</span>
-              )}
-            </div>
-            <span>
-              {step.status === 'failed' && <span aria-hidden="true">⚠ </span>}
-              {t(`runs.status.${step.status}`)}
-            </span>
-          </li>
-        ))}
-      </ol>
-      {errorCode && !isExplained && <p className={styles.message}>{errorMessage(t, errorCode)}</p>}
-    </>
+    <div className="flex flex-col gap-4">
+      <RunTimeline
+        label={t('runs.title.default')}
+        steps={steps.map((step) => {
+          const subtitle = describe(step);
+          return {
+            id: step.nodeId,
+            title: t(`runs.step.${step.kind}`),
+            mark: markOf(step),
+            state: step.status,
+            stateLabel: t(`runs.status.${step.status}`),
+            ...(subtitle && { subtitle }),
+            ...(step.attempts > 1 && {
+              attempts: t('runs.attempts.default', { number: step.attempts }),
+            }),
+            ...(step.errorCode && {
+              detail: (
+                <Text variant="label" tone="danger">
+                  {errorMessage(t, step.errorCode)}
+                </Text>
+              ),
+            }),
+          };
+        })}
+      />
+      {errorCode && !isExplained && <FormMessage>{errorMessage(t, errorCode)}</FormMessage>}
+    </div>
   );
 }

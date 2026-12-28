@@ -12,6 +12,7 @@ Short lines of facts, such as permissions.
 
 - `title`: Above the list, and its name.
 - `points`: `{ id, text, marker?, icon?, markerLabel? }`; `icon` draws what the line is about, instead of a tick or a cross.
+- `titleLevel`: Makes the title a heading, 3 or 4.
 
 ## Notes
 

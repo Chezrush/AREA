@@ -15,6 +15,7 @@ Un service : le compte lié, ce qu’il permet et ses actions.
 - `name`, `mark`, `account`, `detail`, `status` : l’en-tête.
 - `children` : des PointList, les puces des AREA qui en dépendent.
 - `actions` : les boutons, gardés en bas.
+- `level` : niveau du titre, 3 par défaut.
 
 ## Notes
 

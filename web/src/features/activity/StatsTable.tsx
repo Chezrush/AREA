@@ -1,46 +1,31 @@
-import { type ReactNode, useId } from 'react';
-import styles from '@/features/activity/ActivityPage.module.css';
+import { DataTable, Panel } from '@area/ui';
+import type { ReactNode } from 'react';
 
 interface StatsTableProps {
   title: string;
   /** Headings of the columns, the one that names the rows first. */
   columns: string[];
-  rows: { key: string; name: ReactNode; values: number[] }[];
+  rows: { key: string; name: ReactNode; textValue?: string; values: number[] }[];
 }
 
-/** A titled table of counts. On a narrow screen it scrolls sideways, with the keyboard too. */
+/** A titled table of counts. */
 export function StatsTable({ title, columns, rows }: StatsTableProps) {
-  const titleId = useId();
-
   return (
-    <>
-      <h2 id={titleId} className={styles.heading}>
-        {title}
-      </h2>
-      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable area must take focus (WCAG 2.1.1). */}
-      <section className={styles.scroll} aria-labelledby={titleId} tabIndex={0}>
-        <table className={styles.table} aria-labelledby={titleId}>
-          <thead>
-            <tr>
-              {columns.map((column) => (
-                <th key={column} scope="col">
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ key, name, values }) => (
-              <tr key={key}>
-                <th scope="row">{name}</th>
-                {values.map((value, index) => (
-                  <td key={columns[index + 1]}>{value}</td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-    </>
+    <Panel title={title} isBare>
+      <DataTable
+        label={title}
+        emptyLabel=""
+        columns={columns.map((label, index) => ({
+          key: String(index),
+          label,
+          align: index === 0 ? 'start' : 'end',
+        }))}
+        rows={rows.map(({ key, name, textValue, values }) => ({
+          id: key,
+          ...(textValue !== undefined && { textValue }),
+          cells: Object.fromEntries([name, ...values].map((cell, index) => [index, cell])),
+        }))}
+      />
+    </Panel>
   );
 }

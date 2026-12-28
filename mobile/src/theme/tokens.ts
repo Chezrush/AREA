@@ -1,7 +1,7 @@
 /**
- * Design tokens shared with the web client (`web/src/styles/tokens.css`, `docs/en/ui/design-system.md`):
- * same names in camelCase, same values. Sizes are density-independent pixels; text sizes still scale
- * with the system font size.
+ * Design tokens of the mobile client (`docs/en/ui/design-system.md`), until it takes those of
+ * `packages/ui-tokens` as the web client does. Sizes are density-independent pixels; text sizes
+ * still scale with the system font size.
  */
 export const tokens = {
   colorBackground: '#FAFAFA',

@@ -18,4 +18,14 @@ describe('Switch', () => {
     expect(screen.getByText('Active').className).not.toContain('sr-only');
     expect(screen.getByRole('switch', { name: 'Active' })).toBeDefined();
   });
+
+  it('keeps its state and its focus while it is read only', async () => {
+    const onChange = vi.fn();
+    render(<Switch label="Enable" isSelected isReadOnly onChange={onChange} />);
+    const control = screen.getByRole('switch', { name: 'Enable' });
+    await userEvent.click(control);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(control.getAttribute('aria-readonly')).toBe('true');
+    expect(document.activeElement).toBe(control);
+  });
 });

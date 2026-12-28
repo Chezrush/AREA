@@ -1,4 +1,5 @@
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
+import { AppLayout } from '@/components/AppLayout';
 import { Layout } from '@/components/Layout';
 import { ActivityPage } from '@/features/activity/ActivityPage';
 import { ConfirmEmailPage } from '@/features/auth/ConfirmEmailPage';
@@ -18,14 +19,20 @@ export const routes: RouteObject[] = [
     element: <Layout />,
     children: [
       {
-        element: <RequireAuth />,
+        element: <AppLayout />,
         children: [
-          { index: true, element: <Navigate to="/workflows" replace /> },
-          { path: 'activity', element: <ActivityPage /> },
-          { path: 'services', element: <ServicesPage /> },
-          { path: 'workflows', element: <WorkflowsPage /> },
-          { path: 'workflows/new', element: <BuilderPage /> },
-          { path: 'workflows/:workflowId/runs', element: <RunsPage /> },
+          {
+            element: <RequireAuth />,
+            children: [
+              { index: true, element: <Navigate to="/workflows" replace /> },
+              { path: 'activity', element: <ActivityPage /> },
+              { path: 'services', element: <ServicesPage /> },
+              { path: 'workflows', element: <WorkflowsPage /> },
+              { path: 'workflows/new', element: <BuilderPage /> },
+              { path: 'workflows/:workflowId/runs', element: <RunsPage /> },
+            ],
+          },
+          { path: '*', element: <NotFoundPage /> },
         ],
       },
       {
@@ -36,7 +43,6 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'confirm-email', element: <ConfirmEmailPage /> },
-      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ];

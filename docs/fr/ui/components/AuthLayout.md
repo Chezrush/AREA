@@ -19,6 +19,7 @@ Les pages d’une personne non connectée, et `AuthSeparator`.
 - `isCentered` : le logo et la carte seuls.
 - `admin` (avec `isCentered`) : les pages du back-office hors connexion. `brandTag`, `environment`, `title`, `intro?`, `back?` et `footer?` : une carte de 460 px, la barre de couleur de l’environnement et son badge.
 - `AuthSeparator` : `label`, un trait avec des mots.
+- `mainId` : identifiant de la partie principale, où mène un lien « Aller au contenu ».
 
 ## Notes
 
