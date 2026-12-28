@@ -15,6 +15,8 @@ const minConfirmationTTL = 24 * time.Hour
 
 // Config is the configuration of identity, read from IDENTITY_* variables.
 type Config struct {
+	SignInConfig
+
 	SMTPAddr     string `env:"SMTP_ADDR"     envDefault:"mailpit:1025"`
 	SMTPUsername string `env:"SMTP_USERNAME"`
 	SMTPPassword string `env:"SMTP_PASSWORD"`
@@ -66,5 +68,6 @@ func (c Config) Validate() error {
 	if u, err := url.Parse(c.ConfirmationURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Fragment != "" {
 		errs = append(errs, errors.New("IDENTITY_CONFIRMATION_URL must be an http or https URL without a fragment"))
 	}
+	errs = append(errs, c.validateSignIn())
 	return errors.Join(errs...)
 }

@@ -9,6 +9,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Added
 
 - Platform roles of the staff in `authkit/` (#672, ADR 0027): `principal` and `access` (the permission matrix and who may act on whom, no database needed), the `identity.staff_roles` table with at most one owner, and `identity staff set-owner|transfer-owner|grant|revoke` to set them from the server. No route checks a role yet. See `docs/en/platform-roles.md`.
+- Sign-in providers in `authkit/` (#674): `federation` (provider interface, registry, redacted secrets) and `providers/{google,microsoft}` (discovery, issuer and tenant checks). `identity` reads `IDENTITY_GOOGLE_*`, `IDENTITY_MICROSOFT_*` and `IDENTITY_PROVIDER_*` and calls providers only through `platform/egress`. Nobody can sign in with them yet (#527 to #530). See [sign-in providers](docs/en/providers/sign-in.md).
 
 ### Changed
 
