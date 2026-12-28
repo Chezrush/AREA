@@ -18,6 +18,8 @@ The main navigation of the web application.
 - `secondaryItems`: Links apart from the main ones, such as the settings: at the bottom, or as icons in the top bar.
 - `account`: `{ name, detail?, initials, src?, href }`, the signed in person. Only the avatar shows in the rail and on a phone.
 - `account.isCurrent`: The account page is the current one.
+- `isInside`: The page shown is inside `current`, such as a record of its list (`aria-current="true"`).
+- `account.panel`: Instead of `href`, a function that receives `close` and returns the content of a panel, such as the language and signing out.
 
 ## Notes
 
