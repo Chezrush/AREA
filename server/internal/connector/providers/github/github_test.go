@@ -365,3 +365,14 @@ func TestNetworkFailure(t *testing.T) {
 		t.Errorf("error = %v", err)
 	}
 }
+
+func TestNewIssueWithAnUnreadableAnswer(t *testing.T) {
+	f := &fake{status: http.StatusOK, answer: "{"}
+	_, err := github.NewIssue(context.Background(), catalog.Call{
+		Client: f.client(t), AccessToken: "access", Params: map[string]any{"repository": "octo/repo"},
+	}, nil)
+	// The code alone would also match a failure to reach GitHub.
+	if e := apperr.From(err); e.Code != apperr.ProviderUnavailable || !strings.Contains(e.Message, "unreadable") {
+		t.Errorf("error = %v", err)
+	}
+}

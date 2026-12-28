@@ -300,3 +300,41 @@ func TestUnreachableOrUnreadable(t *testing.T) {
 		})
 	}
 }
+
+func TestNewEmailReadsOnceAndStopsAtItsPageBound(t *testing.T) {
+	f := &fake{}
+	poll := poller(t, f)
+	cursor := poll(nil).Cursor
+	// Many history records of one email: the bound on emails is never reached.
+	for range 90 {
+		f.receive(email{id: "same"})
+	}
+	batch := poll(cursor)
+	if diff := cmp.Diff([]string{"same"}, ids(batch)); diff != "" {
+		t.Errorf("events (-want +got):\n%s", diff)
+	}
+	if !batch.HasMore {
+		t.Error("the pages left unread are forgotten")
+	}
+}
+
+func TestNewEmailKeepsTheCursorWhenAnEmailFails(t *testing.T) {
+	f := &fake{broken: []string{"broken"}}
+	poll := poller(t, f)
+	cursor := poll(nil).Cursor
+	f.receive(email{id: "kept"}, email{id: "broken"})
+	batch, err := google.NewEmail(context.Background(), catalog.Call{Client: f.client(t), AccessToken: "access"}, cursor)
+	if err == nil || len(batch.Cursor) != 0 || len(batch.Events) != 0 {
+		t.Fatalf("NewEmail() = %+v, %v, want an error and nothing else", batch, err)
+	}
+}
+
+func TestNewEmailReportsAFailureOfTheHistory(t *testing.T) {
+	f := &fake{}
+	cursor := poller(t, f)(nil).Cursor
+	f.status = http.StatusInternalServerError
+	batch, err := google.NewEmail(context.Background(), catalog.Call{Client: f.client(t), AccessToken: "access"}, cursor)
+	if err == nil || len(batch.Cursor) != 0 {
+		t.Fatalf("NewEmail() = %+v, %v, want an error and no cursor", batch, err)
+	}
+}

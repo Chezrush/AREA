@@ -62,42 +62,65 @@ func NewIssue(ctx context.Context, call catalog.Call, raw []byte) (catalog.Batch
 	if baseline {
 		previous = cursor{}
 	}
-	next := cursor{Last: previous.Last}
-	var fresh []issue
+	found, err := listIssues(ctx, call, path, previous, baseline)
+	if err != nil {
+		return catalog.Batch{}, err
+	}
+	if found.unchanged {
+		return catalog.Batch{Cursor: raw}, nil
+	}
+	fresh, next := found.fresh, found.next
+	batch := catalog.Batch{}
+	if len(fresh) > pageSize {
+		fresh = fresh[:pageSize]
+		// No ETag: the next poll has to read the rest, though nothing changed.
+		next = cursor{Last: fresh[len(fresh)-1].Number}
+		batch.HasMore = true
+	}
+	for _, item := range fresh {
+		batch.Events = append(batch.Events, issueEvent(name, item))
+	}
+	batch.Cursor, err = json.Marshal(next)
+	if err != nil {
+		return catalog.Batch{}, fmt.Errorf("github: encode the cursor: %w", err)
+	}
+	return batch, nil
+}
+
+// issueList is what one poll reads of the newest issues.
+type issueList struct {
+	// unchanged: GitHub answered that the first page is the one already read.
+	unchanged bool
+	next      cursor
+	// fresh holds the issues opened since the cursor, oldest first.
+	fresh []issue
+}
+
+// listIssues reads the pages of issues down to the last one already seen.
+func listIssues(ctx context.Context, call catalog.Call, path string, previous cursor, baseline bool) (issueList, error) {
+	found := issueList{next: cursor{Last: previous.Last}}
 	for page := 1; page <= maxPages; page++ {
 		etag := ""
 		if page == 1 {
 			etag = previous.ETag
 		}
-		query := fmt.Sprintf("/issues?state=all&sort=created&direction=desc&per_page=%d&page=%d", pageSize, page)
-		resp, err := send(ctx, call, http.MethodGet, path+query, nil, etag)
+		read, err := readIssuePage(ctx, call, path, page, etag)
 		if err != nil {
-			return catalog.Batch{}, err
+			return issueList{}, err
 		}
-		if resp.StatusCode == http.StatusNotModified {
-			_ = resp.Body.Close()
-			return catalog.Batch{Cursor: raw}, nil
-		}
-		var items []issue
-		err = json.NewDecoder(resp.Body).Decode(&items)
-		_ = resp.Body.Close()
-		if errors.Is(err, egress.ErrResponseTooLarge) {
-			// The same page would be too large again: retrying cannot succeed.
-			return catalog.Batch{}, apperr.Wrap(apperr.ProviderRejected, err, "The answer of GitHub is too large to be read.")
-		}
-		if err != nil {
-			return catalog.Batch{}, apperr.Wrap(apperr.ProviderUnavailable, err, "The answer of GitHub is unreadable.")
+		if read.unchanged {
+			return issueList{unchanged: true}, nil
 		}
 		if page == 1 {
-			next.ETag = resp.Header.Get("ETag")
+			found.next.ETag = read.etag
 		}
-		reached := len(items) < pageSize
-		for _, item := range items {
-			next.Last = max(next.Last, item.Number)
+		reached := len(read.items) < pageSize
+		for _, item := range read.items {
+			found.next.Last = max(found.next.Last, item.Number)
 			if item.Number <= previous.Last {
 				reached = true
 			} else if item.PullRequest == nil && !baseline {
-				fresh = append(fresh, item)
+				found.fresh = append(found.fresh, item)
 			}
 		}
 		if baseline || reached {
@@ -107,35 +130,53 @@ func NewIssue(ctx context.Context, call catalog.Call, raw []byte) (catalog.Batch
 
 	// Oldest first. An issue opened between two pages shifts one of them to the
 	// next page, where it is read a second time.
-	slices.SortFunc(fresh, func(a, b issue) int { return cmp.Compare(a.Number, b.Number) })
-	fresh = slices.CompactFunc(fresh, func(a, b issue) bool { return a.Number == b.Number })
-	batch := catalog.Batch{}
-	if len(fresh) > pageSize {
-		fresh = fresh[:pageSize]
-		// No ETag: the next poll has to read the rest, though nothing changed.
-		next = cursor{Last: fresh[len(fresh)-1].Number}
-		batch.HasMore = true
-	}
-	for _, item := range fresh {
-		batch.Events = append(batch.Events, catalog.Event{
-			ExternalID: strconv.FormatInt(item.ID, 10),
-			OccurredAt: item.CreatedAt,
-			Outputs: map[string]any{
-				"repository":   name,
-				"issue_number": strconv.FormatInt(item.Number, 10),
-				"title":        storable(item.Title),
-				"body":         storable(item.Body),
-				"author":       item.User.Login,
-				"url":          item.URL,
-				"created_at":   item.CreatedAt.UTC().Format(time.RFC3339),
-			},
-		})
-	}
-	batch.Cursor, err = json.Marshal(next)
+	slices.SortFunc(found.fresh, func(a, b issue) int { return cmp.Compare(a.Number, b.Number) })
+	found.fresh = slices.CompactFunc(found.fresh, func(a, b issue) bool { return a.Number == b.Number })
+	return found, nil
+}
+
+type issuePage struct {
+	unchanged bool
+	etag      string
+	items     []issue
+}
+
+func readIssuePage(ctx context.Context, call catalog.Call, path string, page int, etag string) (issuePage, error) {
+	query := fmt.Sprintf("/issues?state=all&sort=created&direction=desc&per_page=%d&page=%d", pageSize, page)
+	resp, err := send(ctx, call, http.MethodGet, path+query, nil, etag)
 	if err != nil {
-		return catalog.Batch{}, fmt.Errorf("github: encode the cursor: %w", err)
+		return issuePage{}, err
 	}
-	return batch, nil
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotModified {
+		return issuePage{unchanged: true}, nil
+	}
+	read := issuePage{etag: resp.Header.Get("ETag")}
+	err = json.NewDecoder(resp.Body).Decode(&read.items)
+	if errors.Is(err, egress.ErrResponseTooLarge) {
+		// The same page would be too large again: retrying cannot succeed.
+		return issuePage{}, apperr.Wrap(apperr.ProviderRejected, err, "The answer of GitHub is too large to be read.")
+	}
+	if err != nil {
+		return issuePage{}, apperr.Wrap(apperr.ProviderUnavailable, err, "The answer of GitHub is unreadable.")
+	}
+	return read, nil
+}
+
+func issueEvent(repositoryName string, item issue) catalog.Event {
+	return catalog.Event{
+		ExternalID: strconv.FormatInt(item.ID, 10),
+		OccurredAt: item.CreatedAt,
+		Outputs: map[string]any{
+			"repository":   repositoryName,
+			"issue_number": strconv.FormatInt(item.Number, 10),
+			"title":        storable(item.Title),
+			"body":         storable(item.Body),
+			"author":       item.User.Login,
+			"url":          item.URL,
+			"created_at":   item.CreatedAt.UTC().Format(time.RFC3339),
+		},
+	}
 }
 
 // storable drops U+0000, which the database cannot keep.

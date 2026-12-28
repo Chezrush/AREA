@@ -24,6 +24,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
+- Seven back-end functions over the size and complexity limits are split, with the same behaviour (#702): the Gmail, GitHub and Spotify triggers, the start and stop of a service, the poll of a hook, the engine configuration and the check of workflow edges.
 - Lint enforces the code contract (#681), in `server/` and `authkit/`: boundaries between services and layers (`depguard`), no `time.Now`, `panic` or global logger (`forbidigo`), wrapped errors and about forty other linters. Size and complexity linters stay off. `connector` hands the time of a call to its providers (`catalog.Call.Now`), and the additional data of its sealed columns moved from `connector/store/aad` to `connector/aad`.
 - The Go checks of `server/` and `authkit/` share `go.mk`. The `Lint`, `Tests` and `Vulnérabilités` CI jobs now run once per module (#669).
 - The Go code of the server is in English (#680): comments, log messages, errors and test messages. Log messages such as `appel gRPC` or `requête HTTP` are now `gRPC call` and `HTTP request`, the internal error sent to gRPC callers is `internal error`, and the API documentation page declares `lang="en"`.
