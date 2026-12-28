@@ -559,6 +559,7 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "listAllRuns", status: 200},
 		{operation: "listAllRuns", status: 200, query: "status=failed&status=expired&group=attention&from=2026-12-01T00:00:00%2B01:00&to=2026-12-23T00:00:00Z&limit=50&workflowId=" + workflowID},
 		{operation: "listAllRuns", status: 200, arrange: func(f *fakes) { f.workflows.versions = nil }},
+		{operation: "listAllRuns", status: 200, arrange: func(f *fakes) { f.workflows.describeErr = down }},
 		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "status=lost"},
 		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "group=lost"},
 		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "from=yesterday"},

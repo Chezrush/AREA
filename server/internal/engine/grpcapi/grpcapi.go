@@ -227,6 +227,7 @@ func runProto(r runs.Run) (*enginev1.Run, error) {
 		LastNodeId:        r.LastNodeID,
 		NextRetryAt:       timestamp(r.NextRetryAt),
 		ReplayOf:          optionalID(r.ReplayOf),
+		ReplayRunId:       optionalID(r.ReplayRunID),
 	}
 	for _, st := range r.Steps {
 		inputs, err := structpb.NewStruct(st.Inputs)

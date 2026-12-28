@@ -38,6 +38,7 @@ var now = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 
 type env struct {
 	pool      *pgxpool.Pool
+	queue     queue.Enqueuer
 	ingest    *ingest.Ingest
 	connector *remotetest.Connector
 	workflows *remotetest.Workflows
@@ -63,7 +64,7 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{pool: pool, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, user: uuid.NewV7(), logs: &bytes.Buffer{}}
+	e := &env{pool: pool, queue: q, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, user: uuid.NewV7(), logs: &bytes.Buffer{}}
 	e.worker = step.New(pool, q, e.connector, e.workflows, retry, clock.NewFake(now), slog.New(slog.NewTextHandler(e.logs, nil)))
 	return e
 }
@@ -697,6 +698,58 @@ func TestUndecidableConditionFailsTheRun(t *testing.T) {
 
 // A step delivered twice at once: the run is finished by the other execution
 // while this one calls the provider.
+// Two workers got the same attempt: the slower one drops what it did, whatever
+// that is, and queues nothing more.
+func TestAnAttemptRecordedMeanwhileIsNotRecordedAgain(t *testing.T) {
+	for name, outcome := range map[string]error{"success": nil, "transient failure": remotetest.Error(apperr.ProviderUnavailable)} {
+		for _, status := range []string{"retrying", "succeeded"} {
+			t.Run(name+" after "+status, func(t *testing.T) {
+				ctx := context.Background()
+				e := newEnv(t)
+				run := e.start(ctx, t, map[string]any{}, reaction("a", "send_message", map[string]any{}), reaction("b", "send_message", map[string]any{}))
+				if err := e.work(ctx, run.String(), "t", 1); err != nil {
+					t.Fatal(err)
+				}
+				var before string
+				e.connector.ExecuteFunc = func(remote.ExecuteRequest) (map[string]any, error) {
+					if _, err := e.pool.Exec(ctx, `INSERT INTO run_steps (id, run_id, node_id, status, outputs) VALUES (gen_random_uuid(), $1, 'a', $2, '{"by": "the other"}')`, run.String(), status); err != nil {
+						return nil, err
+					}
+					before = e.rows(ctx, t, run)
+					return map[string]any{}, outcome
+				}
+				if err := e.work(ctx, run.String(), "a", 1); err != nil {
+					t.Fatalf("work = %v, want no error", err)
+				}
+				if after := e.rows(ctx, t, run); after != before {
+					t.Errorf("the run changed:\n%s\n%s", before, after)
+				}
+				var queued int
+				err := e.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE args->>'node_id' = 'b' OR (args->>'attempt')::int > 1`).Scan(&queued)
+				if err != nil || queued != 0 {
+					t.Errorf("%d jobs queued, %v, want none", queued, err)
+				}
+			})
+		}
+	}
+}
+
+// Without the graph, engine cannot name the nodes that follow: gateway does.
+func TestARunWhoseWorkflowStaysDownFailsWithItsStepOnly(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	run := e.start(ctx, t, map[string]any{}, reaction("a", "send_message", map[string]any{}))
+	e.workflows.Err = remotetest.Error(apperr.ServerUnavailable)
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		if err := e.work(ctx, run.String(), "t", attempt); err != nil {
+			t.Fatalf("attempt %d: %v", attempt, err)
+		}
+	}
+	if s := e.state(ctx, t, run); s.status != "failed" || s.code != string(apperr.ServerUnavailable) || len(s.steps) != 1 || s.steps["t"].status != "failed" {
+		t.Errorf("run = %+v", s)
+	}
+}
+
 func TestAStepWhoseRunFinishedMeanwhileRecordsNothing(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)

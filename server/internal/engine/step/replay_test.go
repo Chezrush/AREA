@@ -3,12 +3,13 @@ package step_test
 import (
 	"context"
 	"errors"
-	"sync"
+	"slices"
 	"testing"
 	"uuid"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
 	"github.com/Chezrush/AREA/server/internal/engine/remote"
@@ -16,6 +17,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/engine/runs"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
+	"github.com/Chezrush/AREA/server/internal/platform/pgtest"
 	"github.com/Chezrush/AREA/server/internal/platform/queue"
 )
 
@@ -112,7 +114,10 @@ func TestAReplayStartsAtTheFailedNode(t *testing.T) {
 	if diff := cmp.Diff(map[string]bool{"t": true, "a": true, "b": false, "c": false}, reused); diff != "" {
 		t.Errorf("reused steps (-want +got):\n%s", diff)
 	}
-	if first, err := store.Get(ctx, e.user, original); err != nil || first.ReplayOf != nil {
+	if got.ReplayRunID != nil {
+		t.Errorf("the last run is replayed by %s", got.ReplayRunID)
+	}
+	if first, err := store.Get(ctx, e.user, original); err != nil || first.ReplayOf != nil || first.ReplayRunID == nil || *first.ReplayRunID != second {
 		t.Errorf("original = %+v, %v", first, err)
 	}
 
@@ -183,15 +188,10 @@ func TestARunIsReplayedOnce(t *testing.T) {
 		t.Errorf("another user: %v", err)
 	}
 
-	// A double click: both requests get the same run.
-	ids, errs := make([]uuid.UUID, 2), make([]error, 2)
-	var both sync.WaitGroup
-	for i := range ids {
-		both.Go(func() { ids[i], errs[i] = e.ingest.Replay(ctx, ask) })
-	}
-	both.Wait()
-	if errors.Join(errs...) != nil || ids[0] != ids[1] {
-		t.Errorf("double click: runs %v, errors %v", ids, errs)
+	// The same click eight times at once: every request gets the same run.
+	ids, errs := e.replayTogether(ctx, t, ask)
+	if err := errors.Join(errs...); err != nil || slices.ContainsFunc(ids, func(id uuid.UUID) bool { return id != ids[0] }) {
+		t.Errorf("one key: runs %v, errors %v", ids, err)
 	}
 	for _, key := range []string{"", "another"} {
 		if _, err := e.ingest.Replay(ctx, ingest.Replay{UserID: e.user, RunID: run, Key: key}); !errors.Is(err, ingest.ErrAlreadyReplayed) {
@@ -201,6 +201,114 @@ func TestARunIsReplayedOnce(t *testing.T) {
 	var stored int
 	if err := e.pool.QueryRow(ctx, `SELECT count(*) FROM runs`).Scan(&stored); err != nil || stored != 2 {
 		t.Errorf("%d runs, %v, want the original and one replay", stored, err)
+	}
+}
+
+// replayTogether sends the same request eight times at once.
+func (e *env) replayTogether(ctx context.Context, t *testing.T, ask ingest.Replay) ([]uuid.UUID, []error) {
+	t.Helper()
+	ids, errs := make([]uuid.UUID, 8), make([]error, 8)
+	pgtest.Together(ctx, t, e.pool, len(ids), func(pool *pgxpool.Pool, i int) {
+		ids[i], errs[i] = ingest.New(pool, e.queue).Replay(ctx, ask)
+	})
+	return ids, errs
+}
+
+// Without a key, one request replays the run and the others are told so, not
+// that the database refused them.
+func TestRequestsWithoutAKeyReplayARunOnce(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.failing()
+	run := e.start(ctx, t, map[string]any{}, reaction("b", "pin_message", map[string]any{}))
+	e.drain(ctx, t)
+	_, errs := e.replayTogether(ctx, t, ingest.Replay{UserID: e.user, RunID: run})
+	replayed, refused := 0, 0
+	for _, err := range errs {
+		switch {
+		case err == nil:
+			replayed++
+		case errors.Is(err, ingest.ErrAlreadyReplayed):
+			refused++
+		}
+	}
+	if replayed != 1 || refused != 7 {
+		t.Errorf("%d replays and %d refusals, want 1 and 7: %v", replayed, refused, errors.Join(errs...))
+	}
+}
+
+// A worker of an earlier version ends a run without writing its dead letter.
+func TestAFailedRunWithoutItsDeadLetterIsReplayed(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.failing()
+	run := e.start(ctx, t, map[string]any{}, reaction("b", "pin_message", map[string]any{}))
+	e.drain(ctx, t)
+	if _, err := e.pool.Exec(ctx, `DELETE FROM dead_letters`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.ingest.Replay(ctx, ingest.Replay{UserID: uuid.NewV7(), RunID: run}); !errors.Is(err, ingest.ErrRunNotFound) {
+		t.Errorf("another user: %v", err)
+	}
+	_, errs := e.replayTogether(ctx, t, ingest.Replay{UserID: e.user, RunID: run, Key: "click"})
+	if err := errors.Join(errs...); err != nil {
+		t.Fatal(err)
+	}
+	letters, _, err := runs.New(e.pool, clock.System{}).DeadLetters(ctx, e.user, 10, "", nil)
+	if err != nil || len(letters) != 1 || letters[0].RunID != run || letters[0].NodeID != "b" || letters[0].ReplayRunID == nil {
+		t.Errorf("dead letters = %+v, %v", letters, err)
+	}
+}
+
+// The account of a user goes with every run (SEC-GDPR), here oldest first.
+func TestAReplayedChainCanBeDeleted(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	e.failing()
+	chain := []uuid.UUID{e.start(ctx, t, map[string]any{}, reaction("b", "pin_message", map[string]any{}))}
+	e.drain(ctx, t)
+	for range 2 {
+		chain = append(chain, e.replay(ctx, t, chain[len(chain)-1], ""))
+		e.drain(ctx, t)
+	}
+	// Finished runs are immutable: only the owner of the tables can lift that.
+	remove := func(ids []uuid.UUID) error {
+		return pgx.BeginFunc(ctx, e.pool, func(tx pgx.Tx) error {
+			lift := func(verb string) error {
+				for table, trigger := range map[string]string{
+					"runs": "trg_runs_refuse_finished_change", "run_steps": "trg_run_steps_refuse_finished_run",
+					"run_step_attempts": "trg_run_step_attempts_refuse_finished_run",
+				} {
+					if _, err := tx.Exec(ctx, "ALTER TABLE "+table+" "+verb+" TRIGGER "+trigger); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+			if err := lift("DISABLE"); err != nil {
+				return err
+			}
+			for _, id := range ids {
+				if _, err := tx.Exec(ctx, `DELETE FROM runs WHERE id = $1`, id.String()); err != nil {
+					return err
+				}
+			}
+			if _, err := tx.Exec(ctx, `SET CONSTRAINTS ALL IMMEDIATE`); err != nil {
+				return err
+			}
+			return lift("ENABLE")
+		})
+	}
+	if err := remove(chain[:1]); err == nil {
+		t.Error("the original was deleted under its replays")
+	}
+	if err := remove(chain); err != nil {
+		t.Fatalf("delete the chain: %v", err)
+	}
+	var left int
+	err := e.pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM runs) + (SELECT count(*) FROM run_steps) + (SELECT count(*) FROM dead_letters)`).Scan(&left)
+	if err != nil || left != 0 {
+		t.Errorf("%d rows left, %v", left, err)
 	}
 }
 

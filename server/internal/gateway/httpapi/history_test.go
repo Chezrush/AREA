@@ -15,6 +15,7 @@ import (
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
 const deletedVersion = "0198c0de-0000-7000-8000-0000000000c2"
@@ -70,6 +71,31 @@ func TestListAllRunsDescribesEachRun(t *testing.T) {
 	}
 	if runs.user == "" || workflows.describer != runs.user {
 		t.Errorf("user of the calls: engine %q, workflow %q", runs.user, workflows.describer)
+	}
+}
+
+// The history does not depend on workflow, down or slow.
+func TestListAllRunsWithoutWorkflow(t *testing.T) {
+	for name, workflows := range map[string]*fakeWorkflows{
+		"down": {describeErr: apperr.ToGRPC("area.workflow", apperr.New(apperr.ServerUnavailable, "down"))},
+		"slow": {hangs: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			identity := &fakeIdentity{live: map[string]bool{"live": true}}
+			runs := &fakeRuns{runs: []*enginev1.Run{aRun("current")}, next: "after"}
+			server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{}, time.Second, workflows, time.Second, runs, time.Minute, oauthSettings, noLimits())
+			started := time.Now()
+			page := summaries(t, serveRequest(t, loadContract(t), server, signedInRequest(t, "/v1/runs")))
+			if waited := time.Since(started); waited > 10*time.Second {
+				t.Errorf("answered after %s", waited)
+			}
+			if len(page.Items) != 1 || page.Items[0].Id.String() != runID || *page.NextCursor != "after" {
+				t.Fatalf("page = %+v", page)
+			}
+			if run := page.Items[0]; run.WorkflowName != nil || run.WorkflowVersion != nil || run.Nodes != nil || run.NothingToDo != nil {
+				t.Errorf("run = %+v", run)
+			}
+		})
 	}
 }
 

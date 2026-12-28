@@ -275,9 +275,23 @@ func TestEarlierFailuresBecomeDeadLetters(t *testing.T) {
 			t.Fatalf("run %d: %v", i, err)
 		}
 	}
+	if _, err := p.UpTo(ctx, 20261228090000); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	countLetters(ctx, t, pool)
+	// An earlier worker, back on this schema, fails runs without a dead letter: the next one repairs it.
+	if _, err := pool.Exec(ctx, `DELETE FROM dead_letters`); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := p.Up(ctx); err != nil {
 		t.Fatalf("up: %v", err)
 	}
+	countLetters(ctx, t, pool)
+}
+
+// countLetters wants the one dead letter of the run that failed.
+func countLetters(ctx context.Context, t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
 	var total, right int
 	err := pool.QueryRow(ctx, `
 SELECT count(*), count(*) FILTER (WHERE d.node_id = 'b' AND r.status = 'failed' AND d.user_id = r.user_id AND d.created_at = r.finished_at)

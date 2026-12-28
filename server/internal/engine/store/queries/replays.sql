@@ -1,3 +1,12 @@
+-- name: KeepMissingDeadLetter :exec
+-- A worker of an earlier version fails a run without its dead letter.
+INSERT INTO dead_letters (id, run_id, user_id, node_id, created_at)
+SELECT gen_random_uuid(), r.id, r.user_id, s.node_id, r.finished_at
+FROM runs r
+JOIN run_steps s ON s.run_id = r.id AND s.status = 'failed'
+WHERE r.id = $1 AND r.user_id = $2 AND r.status = 'failed' AND r.finished_at IS NOT NULL
+ON CONFLICT ON CONSTRAINT uq_dead_letters_run_id DO NOTHING;
+
 -- name: LockDeadLetterOfRun :one
 -- Held until the replay is stored: two requests go one after the other.
 SELECT id, node_id, replay_run_id, replay_key

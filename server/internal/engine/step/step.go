@@ -104,12 +104,8 @@ func (w *Worker) Work(ctx context.Context, job *queue.Job[jobs.StepArgs]) error 
 	if err != nil {
 		return fmt.Errorf("step: load run: %w", err)
 	}
-	st, err := q.GetStep(ctx, db.GetStepParams{RunID: pgUUID(runID), NodeID: nodeID})
-	if err == nil && (st.Status != "retrying" || int(st.Attempt) >= attempt) {
-		return nil
-	}
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return fmt.Errorf("step: load step: %w", err)
+	if done, err := recorded(ctx, q, runID, nodeID, attempt); err != nil || done {
+		return err
 	}
 
 	started := w.clock.Now()
@@ -131,6 +127,18 @@ func (w *Worker) Work(ctx context.Context, job *queue.Job[jobs.StepArgs]) error 
 	return w.save(ctx, runID, nodeID, attempt, started, res, version)
 }
 
+// recorded tells whether the step is finished, or already has this attempt.
+func recorded(ctx context.Context, q *db.Queries, runID uuid.UUID, nodeID string, attempt int) (bool, error) {
+	st, err := q.GetStep(ctx, db.GetStepParams{RunID: pgUUID(runID), NodeID: nodeID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("step: load step: %w", err)
+	}
+	return st.Status != "retrying" || int(st.Attempt) >= attempt, nil
+}
+
 // failed handles an error of connector or workflow: on shutdown the job runs
 // again later; a transient error with attempts left schedules the next
 // attempt; anything else fails the step and the run with its code.
@@ -148,7 +156,7 @@ func (w *Worker) failed(ctx context.Context, runID uuid.UUID, nodeID string, att
 	wait := w.retry.delay(attempt, asked)
 	w.logger.InfoContext(ctx, "step will be retried", slog.String("run_id", runID.String()), slog.String("node_id", nodeID),
 		slog.Int("attempt", attempt), slog.String("code", res.failCode), slog.Duration("in", wait))
-	return w.inRunTx(ctx, runID, func(tx pgx.Tx, q *db.Queries, now pgtype.Timestamptz) error {
+	return w.inRunTx(ctx, runID, nodeID, attempt, func(tx pgx.Tx, q *db.Queries, now pgtype.Timestamptz) error {
 		if err := w.saveStep(ctx, q, runID, nodeID, attempt, "retrying", started, now, res); err != nil {
 			return err
 		}
@@ -259,7 +267,7 @@ func (w *Worker) save(ctx context.Context, runID uuid.UUID, nodeID string, attem
 	// Set only when this execution finishes the run, and logged once that is committed.
 	var done *db.FinishRunRow
 	var finishedAt time.Time
-	err := w.inRunTx(ctx, runID, func(tx pgx.Tx, q *db.Queries, now pgtype.Timestamptz) error {
+	err := w.inRunTx(ctx, runID, nodeID, attempt, func(tx pgx.Tx, q *db.Queries, now pgtype.Timestamptz) error {
 		if err := w.saveStep(ctx, q, runID, nodeID, attempt, status, started, now, res); err != nil {
 			return err
 		}
@@ -375,9 +383,10 @@ func optionalInt(n int) pgtype.Int4 {
 	return pgtype.Int4{Int32: int32(n), Valid: true}
 }
 
-// inRunTx runs fn in one transaction holding the run, unless it has finished
-// meanwhile: another execution of the same step has then recorded it.
-func (w *Worker) inRunTx(ctx context.Context, runID uuid.UUID, fn func(pgx.Tx, *db.Queries, pgtype.Timestamptz) error) error {
+// inRunTx runs fn in one transaction holding the run, unless the run finished or
+// the attempt was recorded meanwhile, by another execution of the same step. The
+// outcome of this one is then dropped: the run already goes on from the other.
+func (w *Worker) inRunTx(ctx context.Context, runID uuid.UUID, nodeID string, attempt int, fn func(pgx.Tx, *db.Queries, pgtype.Timestamptz) error) error {
 	return w.inTx(ctx, func(tx pgx.Tx, q *db.Queries, now pgtype.Timestamptz) error {
 		status, err := q.LockRun(ctx, pgUUID(runID))
 		if err != nil {
@@ -385,6 +394,9 @@ func (w *Worker) inRunTx(ctx context.Context, runID uuid.UUID, fn func(pgx.Tx, *
 		}
 		if finished(status) {
 			return nil
+		}
+		if done, err := recorded(ctx, q, runID, nodeID, attempt); err != nil || done {
+			return err
 		}
 		return fn(tx, q, now)
 	})

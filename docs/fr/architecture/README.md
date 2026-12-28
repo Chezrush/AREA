@@ -114,7 +114,9 @@ production).
     résout avec `FindByName`) ; les filtres se cumulent. Le groupe `attention` réunit les runs qui
     attendent l'utilisateur ou ont échoué sur une connexion à renouveler, et `review` ceux qui sont
     suspendus, refusés ou expirés. `GET /v1/runs/counts` compte les mêmes runs (`CountRuns`), sans les
-    filtres de statut et de groupe. Un run d'un workflow supprimé reste dans les deux, sans nom. Un run
+    filtres de statut et de groupe. Un run d'un workflow supprimé reste dans les deux, sans nom. Quand
+    `workflow` ne répond pas en une seconde, `GET /v1/runs` liste les runs sans noms, versions ni nœuds ; seul
+    `q` en a besoin, et répond alors `503`. Un run
     qui sera réessayé porte `nextRetryAt`, stocké dans `runs.next_retry_at`.
 13. `engine worker` traite un poll : il appelle `Poll` sur `connector` hors de toute transaction, puis
     enregistre les nouveaux événements, leurs runs et leurs premières étapes avec le curseur suivant dans
@@ -128,7 +130,10 @@ production).
     sont enregistrés `skipped` dans la même transaction, avec la raison : `previous_failed`, ou
     `branch_not_taken` pour l'autre branche d'une condition. Quand le fournisseur a répondu, l'étape garde
     le statut HTTP, un code d'une liste fermée et l'attente demandée : `connector` les envoie dans un
-    détail `ProviderFailure`, et jamais le texte du fournisseur, qui peut citer un jeton.
+    détail `ProviderFailure`, et jamais le texte du fournisseur, qui peut citer un jeton. Quand le graphe
+    lui-même n'a pas pu être lu, le run en échec n'a aucune étape `skipped` : `gateway` complète `skippedSteps`
+    avec les nœuds qui n'en ont pas. Deux exécutions du même essai sont départagées sous le verrou du run : la
+    seconde à finir n'enregistre rien et ne met rien en file.
 15. `engine worker` tranche une condition : il cherche la valeur de son unique référence, la compare au
     littéral (`equals`, `not_equals`, `contains`, `gt` et `lt` sur des nombres finis, `exists`, `is_empty`) et
     suit l'arête `true` ou `false`. `is_empty` est vrai pour une valeur manquante et pour un texte vide. Une
@@ -143,7 +148,9 @@ production).
     son dernier essai ou tout de suite pour une erreur qu'un nouvel essai ne peut pas corriger, la transaction
     qui le termine écrit aussi une ligne de `dead_letters` : le run et le nœud en échec. L'erreur, les essais et
     les entrées restent dans `run_steps`, où mène la ligne. `GET /v1/dead-letters` les liste et
-    `GET /v1/dead-letters/{deadLetterId}` ajoute les entrées.
+    `GET /v1/dead-letters/{deadLetterId}` ajoute les entrées. Un worker d'une version antérieure à cette table,
+    de retour après un retour arrière, fait échouer des runs sans cette ligne : rejouer un tel run la crée, et
+    d'ici là la liste ne le montre pas.
 17. `engine api` sert les métriques des runs sur `GET /metrics` au format Prometheus
     (`ENGINE_METRICS_ADDR`) : `area_runs_total{status}` et `area_run_duration_seconds{status}`, de la
     création du run à sa fin. Elles sont lues à chaque collecte dans les runs enregistrés, par les vues
@@ -183,12 +190,15 @@ production).
 21. `POST /v1/runs/{runId}/replay` et `POST /v1/dead-letters/{deadLetterId}/replay` rejouent un run en échec
     (`ReplayRun`). Une transaction crée un nouveau run de la même version (`replay_of`), copie les étapes qui
     avaient réussi (`reused`), met en file le nœud en échec et ferme la dead letter ; le run en échec ne change
-    pas. Un run est rejoué une seule fois, et un rejeu qui échoue laisse sa propre dead letter. Les réactions
+    pas, et son détail nomme le rejeu (`replayRunId`). Un run est rejoué une seule fois, et un rejeu qui échoue laisse sa propre dead letter. Les réactions
     gardent la clé du premier run, `<id du premier run>:<node_id>`, tout au long de la chaîne : si une réponse
     s'est perdue au retour, `connector` rend les sorties qu'il a gardées au lieu d'agir de nouveau. **Limites** :
     `connector` garde ces sorties pendant `CONNECTOR_EXECUTION_RETENTION` (72 h) ; et quand le fournisseur
     lui-même n'a pas répondu, personne ne sait si une réaction sans idempotence native a eu lieu : la rejouer
-    peut donc la répéter, comme un essai automatique.
+    peut donc la répéter, comme un essai automatique. Un worker d'une version antérieure aux rejeux ignore la
+    clé du premier run : il ne doit pas tourner à côté de celui-ci. Les liens entre un run et ses rejeux sont
+    vérifiés à la validation de la transaction : une transaction peut supprimer toute une chaîne dans n'importe
+    quel ordre, mais pas une partie que d'autres nomment encore.
 22. `identity`, `connector`, `workflow` et `engine` publient des vues d'agrégats (`stats_*`) dans leur
     propre schéma, accordées au rôle en lecture seule `grafana`, qui ne lit aucune table : comptes
     (`users.last_login_at` est écrit à chaque connexion et alimente le compte des 7 derniers jours),

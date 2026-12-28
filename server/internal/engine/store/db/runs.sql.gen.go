@@ -78,6 +78,19 @@ func (q *Queries) CountRuns(ctx context.Context, arg CountRunsParams) (CountRuns
 	return i, err
 }
 
+const getReplay = `-- name: GetReplay :one
+SELECT id
+FROM runs
+WHERE replay_of = $1::uuid
+`
+
+func (q *Queries) GetReplay(ctx context.Context, runID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getReplay, runID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getRun = `-- name: GetRun :one
 SELECT id, workflow_id, workflow_version_id, status, trigger_outputs, error_code,
        created_at, started_at, finished_at, next_retry_at, replay_of,

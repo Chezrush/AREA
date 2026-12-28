@@ -1012,7 +1012,10 @@ type Run struct {
 	// Last node that recorded a result, retries included; empty before the first.
 	LastNodeId string `protobuf:"bytes,13,opt,name=last_node_id,json=lastNodeId,proto3" json:"last_node_id,omitempty"`
 	// The failed run that this one replays; empty for another run.
-	ReplayOf      string `protobuf:"bytes,14,opt,name=replay_of,json=replayOf,proto3" json:"replay_of,omitempty"`
+	ReplayOf string `protobuf:"bytes,14,opt,name=replay_of,json=replayOf,proto3" json:"replay_of,omitempty"`
+	// The run that replays this one; empty when none does. Empty in ListRuns,
+	// filled by GetRun.
+	ReplayRunId   string `protobuf:"bytes,15,opt,name=replay_run_id,json=replayRunId,proto3" json:"replay_run_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1141,6 +1144,13 @@ func (x *Run) GetLastNodeId() string {
 func (x *Run) GetReplayOf() string {
 	if x != nil {
 		return x.ReplayOf
+	}
+	return ""
+}
+
+func (x *Run) GetReplayRunId() string {
+	if x != nil {
+		return x.ReplayRunId
 	}
 	return ""
 }
@@ -2715,7 +2725,7 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\battempts\x18\n" +
 	" \x03(\v2\x1b.area.engine.v1.StepAttemptR\battempts\x125\n" +
 	"\afailure\x18\v \x01(\v2\x1b.area.engine.v1.StepFailureR\afailure\x12\x16\n" +
-	"\x06reused\x18\f \x01(\bR\x06reused\"\xfe\x04\n" +
+	"\x06reused\x18\f \x01(\bR\x06reused\"\xa2\x05\n" +
 	"\x03Run\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
@@ -2737,7 +2747,8 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\rnext_retry_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vnextRetryAt\x12 \n" +
 	"\flast_node_id\x18\r \x01(\tR\n" +
 	"lastNodeId\x12\x1b\n" +
-	"\treplay_of\x18\x0e \x01(\tR\breplayOf\"\xc6\x02\n" +
+	"\treplay_of\x18\x0e \x01(\tR\breplayOf\x12\"\n" +
+	"\rreplay_run_id\x18\x0f \x01(\tR\vreplayRunId\"\xc6\x02\n" +
 	"\x0fListRunsRequest\x12\x1f\n" +
 	"\vworkflow_id\x18\x01 \x01(\tR\n" +
 	"workflowId\x12\x14\n" +

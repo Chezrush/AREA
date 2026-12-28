@@ -44,6 +44,7 @@ type Run struct {
 	NextRetryAt       *time.Time // set while the run is retrying
 	LastNodeID        string     // last node that recorded a result; empty before the first
 	ReplayOf          *uuid.UUID // the failed run that this one replays
+	ReplayRunID       *uuid.UUID // the run that replays this one; set by Get only
 	Steps             []Step     // set by Get only
 }
 
@@ -167,6 +168,12 @@ func (s *Store) Get(ctx context.Context, userID, runID uuid.UUID) (Run, error) {
 		return Run{}, err
 	}
 
+	replay, err := q.GetReplay(ctx, row.ID)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return Run{}, fmt.Errorf("runs: replay: %w", err)
+	}
+	run.ReplayRunID = optionalID(replay)
+
 	steps, err := q.ListRunSteps(ctx, row.ID)
 	if err != nil {
 		return Run{}, fmt.Errorf("runs: steps: %w", err)
@@ -236,8 +243,11 @@ func toRun(r db.GetRunRow) (Run, error) {
 		CreatedAt:         r.CreatedAt.Time,
 		StartedAt:         optionalTime(r.StartedAt),
 		FinishedAt:        optionalTime(r.FinishedAt),
-		NextRetryAt:       optionalTime(r.NextRetryAt),
 		ReplayOf:          optionalID(r.ReplayOf),
+	}
+	// An earlier version of the worker leaves the date when the run goes on.
+	if r.Status == "retrying" {
+		run.NextRetryAt = optionalTime(r.NextRetryAt)
 	}
 	if err := json.Unmarshal(r.TriggerOutputs, &run.TriggerOutputs); err != nil {
 		return Run{}, fmt.Errorf("runs: trigger outputs of %s: %w", run.ID, err)

@@ -304,6 +304,9 @@ message Run {
   string last_node_id = 13;
   // The failed run that this one replays; empty for another run.
   string replay_of = 14;
+  // The run that replays this one; empty when none does. Empty in ListRuns,
+  // filled by GetRun.
+  string replay_run_id = 15;
 }
 
 // ListRunsRequest filters and paginates the caller's runs.

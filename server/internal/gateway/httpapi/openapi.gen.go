@@ -888,8 +888,12 @@ type Run struct {
 	// ReplayOf The failed run that this one replays. Absent on another run.
 	ReplayOf *ReplayOf `json:"replayOf,omitempty"`
 
+	// ReplayRunId Run that replays this one. Absent when none does: a failed run can then be replayed. Only in
+	// `GET /v1/runs/{runId}`.
+	ReplayRunId *openapi_types.UUID `json:"replayRunId,omitempty"`
+
 	// SkippedSteps Nodes that the run did not and will not reach, with the reason. Only in `GET /v1/runs/{runId}`.
-	// It is empty for a run that finished before this field existed.
+	// Of the runs that finished before this field existed, only the failed ones have it.
 	SkippedSteps *[]SkippedStep `json:"skippedSteps,omitempty"`
 
 	// StartedAt RFC 3339, in UTC.
@@ -1126,10 +1130,10 @@ type RunSummary struct {
 	Status     RunStatus          `json:"status"`
 	WorkflowId openapi_types.UUID `json:"workflowId"`
 
-	// WorkflowName Current name of the workflow. Absent when it has been deleted.
+	// WorkflowName Current name of the workflow. Absent when it has been deleted or cannot be read now.
 	WorkflowName *string `json:"workflowName,omitempty"`
 
-	// WorkflowVersion Version that ran. Absent when the workflow has been deleted.
+	// WorkflowVersion Version that ran. Absent when the workflow has been deleted or cannot be read now.
 	WorkflowVersion *int `json:"workflowVersion,omitempty"`
 }
 
