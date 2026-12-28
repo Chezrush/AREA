@@ -57,17 +57,19 @@ func (q *Queries) CreateIdempotencyKey(ctx context.Context, arg CreateIdempotenc
 }
 
 const createWorkflow = `-- name: CreateWorkflow :one
-INSERT INTO workflows (id, user_id, name, enabled, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $5)
-RETURNING id, user_id, name, enabled, version, revision, created_at, updated_at
+INSERT INTO workflows (id, user_id, name, description, enabled, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5,
+    $6, $6)
+RETURNING id, user_id, name, enabled, version, revision, created_at, updated_at, description
 `
 
 type CreateWorkflowParams struct {
-	ID      pgtype.UUID
-	UserID  pgtype.UUID
-	Name    string
-	Enabled bool
-	Now     pgtype.Timestamptz
+	ID          pgtype.UUID
+	UserID      pgtype.UUID
+	Name        string
+	Description string
+	Enabled     bool
+	Now         pgtype.Timestamptz
 }
 
 // Followed by CreateWorkflowVersion in the same transaction: the commit fails without it.
@@ -76,6 +78,7 @@ func (q *Queries) CreateWorkflow(ctx context.Context, arg CreateWorkflowParams) 
 		arg.ID,
 		arg.UserID,
 		arg.Name,
+		arg.Description,
 		arg.Enabled,
 		arg.Now,
 	)
@@ -89,6 +92,7 @@ func (q *Queries) CreateWorkflow(ctx context.Context, arg CreateWorkflowParams) 
 		&i.Revision,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Description,
 	)
 	return i, err
 }
@@ -137,8 +141,8 @@ type DeleteWorkflowParams struct {
 	Revision int64
 }
 
-// Removes every version with it, only at the revision the caller disabled: a change committed
-// since then would leave its hook enabled in engine, so nothing is deleted.
+// Removes every version with it, only at the revision the caller disabled: a new hook committed
+// since then would stay enabled in engine, so nothing is deleted.
 func (q *Queries) DeleteWorkflow(ctx context.Context, arg DeleteWorkflowParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteWorkflow, arg.ID, arg.UserID, arg.Revision)
 	if err != nil {
@@ -172,7 +176,7 @@ func (q *Queries) GetIdempotencyKey(ctx context.Context, arg GetIdempotencyKeyPa
 }
 
 const getWorkflow = `-- name: GetWorkflow :one
-SELECT workflows.id, workflows.user_id, workflows.name, workflows.enabled, workflows.version, workflows.revision, workflows.created_at, workflows.updated_at, workflow_versions.id, workflow_versions.workflow_id, workflow_versions.version, workflow_versions.graph, workflow_versions.created_at
+SELECT workflows.id, workflows.user_id, workflows.name, workflows.enabled, workflows.version, workflows.revision, workflows.created_at, workflows.updated_at, workflows.description, workflow_versions.id, workflow_versions.workflow_id, workflow_versions.version, workflow_versions.graph, workflow_versions.created_at
 FROM workflows
 JOIN workflow_versions
     ON workflow_versions.workflow_id = workflows.id AND workflow_versions.version = workflows.version
@@ -201,6 +205,7 @@ func (q *Queries) GetWorkflow(ctx context.Context, arg GetWorkflowParams) (GetWo
 		&i.Workflow.Revision,
 		&i.Workflow.CreatedAt,
 		&i.Workflow.UpdatedAt,
+		&i.Workflow.Description,
 		&i.WorkflowVersion.ID,
 		&i.WorkflowVersion.WorkflowID,
 		&i.WorkflowVersion.Version,
@@ -236,7 +241,7 @@ func (q *Queries) GetWorkflowVersion(ctx context.Context, arg GetWorkflowVersion
 }
 
 const listWorkflows = `-- name: ListWorkflows :many
-SELECT workflows.id, workflows.user_id, workflows.name, workflows.enabled, workflows.version, workflows.revision, workflows.created_at, workflows.updated_at, workflow_versions.id, workflow_versions.workflow_id, workflow_versions.version, workflow_versions.graph, workflow_versions.created_at
+SELECT workflows.id, workflows.user_id, workflows.name, workflows.enabled, workflows.version, workflows.revision, workflows.created_at, workflows.updated_at, workflows.description, workflow_versions.id, workflow_versions.workflow_id, workflow_versions.version, workflow_versions.graph, workflow_versions.created_at
 FROM workflows
 JOIN workflow_versions
     ON workflow_versions.workflow_id = workflows.id AND workflow_versions.version = workflows.version
@@ -286,6 +291,7 @@ func (q *Queries) ListWorkflows(ctx context.Context, arg ListWorkflowsParams) ([
 			&i.Workflow.Revision,
 			&i.Workflow.CreatedAt,
 			&i.Workflow.UpdatedAt,
+			&i.Workflow.Description,
 			&i.WorkflowVersion.ID,
 			&i.WorkflowVersion.WorkflowID,
 			&i.WorkflowVersion.Version,
@@ -324,23 +330,32 @@ func (q *Queries) LockWorkflowCreation(ctx context.Context, owner string) error 
 	return err
 }
 
-const setWorkflowEnabled = `-- name: SetWorkflowEnabled :one
+const patchWorkflow = `-- name: PatchWorkflow :one
 UPDATE workflows
-SET enabled = $1, revision = revision + 1, updated_at = $2
-WHERE id = $3 AND user_id = $4
-RETURNING id, user_id, name, enabled, version, revision, created_at, updated_at
+SET name = COALESCE($1, name),
+    description = COALESCE($2, description),
+    enabled = COALESCE($3, enabled),
+    revision = revision + CASE WHEN $3::boolean IS NULL THEN 0 ELSE 1 END,
+    updated_at = $4
+WHERE id = $5 AND user_id = $6
+RETURNING id, user_id, name, enabled, version, revision, created_at, updated_at, description
 `
 
-type SetWorkflowEnabledParams struct {
-	Enabled bool
-	Now     pgtype.Timestamptz
-	ID      pgtype.UUID
-	UserID  pgtype.UUID
+type PatchWorkflowParams struct {
+	Name        pgtype.Text
+	Description pgtype.Text
+	Enabled     pgtype.Bool
+	Now         pgtype.Timestamptz
+	ID          pgtype.UUID
+	UserID      pgtype.UUID
 }
 
-// No new version. The revision is raised even when the state is the same, to send the hook again.
-func (q *Queries) SetWorkflowEnabled(ctx context.Context, arg SetWorkflowEnabledParams) (Workflow, error) {
-	row := q.db.QueryRow(ctx, setWorkflowEnabled,
+// No new version. A null argument keeps the stored value. With enabled, the revision is raised even
+// when the state is the same, to send the hook again.
+func (q *Queries) PatchWorkflow(ctx context.Context, arg PatchWorkflowParams) (Workflow, error) {
+	row := q.db.QueryRow(ctx, patchWorkflow,
+		arg.Name,
+		arg.Description,
 		arg.Enabled,
 		arg.Now,
 		arg.ID,
@@ -356,29 +371,38 @@ func (q *Queries) SetWorkflowEnabled(ctx context.Context, arg SetWorkflowEnabled
 		&i.Revision,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Description,
 	)
 	return i, err
 }
 
 const updateWorkflow = `-- name: UpdateWorkflow :one
 UPDATE workflows
-SET name = $1, version = version + 1, revision = revision + 1, updated_at = $2
-WHERE id = $3 AND user_id = $4
-RETURNING id, user_id, name, enabled, version, revision, created_at, updated_at
+SET name = COALESCE($1, name),
+    description = COALESCE($2, description),
+    enabled = COALESCE($3, enabled),
+    version = version + 1, revision = revision + 1, updated_at = $4
+WHERE id = $5 AND user_id = $6
+RETURNING id, user_id, name, enabled, version, revision, created_at, updated_at, description
 `
 
 type UpdateWorkflowParams struct {
-	Name   string
-	Now    pgtype.Timestamptz
-	ID     pgtype.UUID
-	UserID pgtype.UUID
+	Name        pgtype.Text
+	Description pgtype.Text
+	Enabled     pgtype.Bool
+	Now         pgtype.Timestamptz
+	ID          pgtype.UUID
+	UserID      pgtype.UUID
 }
 
 // Takes the next version number. The row stays locked until the transaction ends, so two saves
-// never take the same one. Followed by CreateWorkflowVersion in the same transaction.
+// never take the same one. Followed by CreateWorkflowVersion in the same transaction. A null
+// argument keeps the stored value.
 func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) (Workflow, error) {
 	row := q.db.QueryRow(ctx, updateWorkflow,
 		arg.Name,
+		arg.Description,
+		arg.Enabled,
 		arg.Now,
 		arg.ID,
 		arg.UserID,
@@ -393,6 +417,7 @@ func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) 
 		&i.Revision,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Description,
 	)
 	return i, err
 }

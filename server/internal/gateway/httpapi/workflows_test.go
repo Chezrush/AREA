@@ -33,6 +33,8 @@ type fakeWorkflows struct {
 	err     error
 	// graph is that of the workflow answered; nil answers storedGraph.
 	graph *workflowv1.Graph
+	// description is that of the workflow answered.
+	description string
 	// versions answers GetVersion, which records who asked for which.
 	versions     map[string]*workflowv1.WorkflowVersion
 	versionsRead []string
@@ -59,7 +61,7 @@ func (f *fakeWorkflows) workflow() *workflowv1.Workflow {
 		graph = storedGraph()
 	}
 	at := timestamppb.New(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
-	return &workflowv1.Workflow{Id: workflowID, Name: "a", Enabled: true, Version: 2, VersionId: "current", Graph: graph, CreatedAt: at, UpdatedAt: at}
+	return &workflowv1.Workflow{Id: workflowID, Name: "a", Description: f.description, Enabled: true, Version: 2, VersionId: "current", Graph: graph, CreatedAt: at, UpdatedAt: at}
 }
 
 func (f *fakeWorkflows) Create(ctx context.Context, in *workflowv1.CreateRequest, _ ...grpc.CallOption) (*workflowv1.CreateResponse, error) {
@@ -90,11 +92,11 @@ func (f *fakeWorkflows) List(ctx context.Context, in *workflowv1.ListRequest, _ 
 	return &workflowv1.ListResponse{Workflows: []*workflowv1.Workflow{f.workflow()}, NextCursor: "next"}, nil
 }
 
-func (f *fakeWorkflows) SetEnabled(ctx context.Context, in *workflowv1.SetEnabledRequest, _ ...grpc.CallOption) (*workflowv1.SetEnabledResponse, error) {
+func (f *fakeWorkflows) Patch(ctx context.Context, in *workflowv1.PatchRequest, _ ...grpc.CallOption) (*workflowv1.PatchResponse, error) {
 	if err := f.record(ctx, in); err != nil {
 		return nil, err
 	}
-	return &workflowv1.SetEnabledResponse{Workflow: f.workflow()}, nil
+	return &workflowv1.PatchResponse{Workflow: f.workflow()}, nil
 }
 
 func (f *fakeWorkflows) Delete(ctx context.Context, in *workflowv1.DeleteRequest, _ ...grpc.CallOption) (*workflowv1.DeleteResponse, error) {
@@ -205,15 +207,68 @@ func TestCreateWorkflow(t *testing.T) {
 	wantGraph(t, res.body)
 }
 
+func TestCreateWorkflowPausedWithADescription(t *testing.T) {
+	workflows, off := &fakeWorkflows{description: "why"}, false
+	res := workflowsCall(t, workflows, http.MethodPost, "/v1/workflows", `{"name":"a","description":"why","enabled":false,"graph":`+graphJSON+`}`)
+	if res.status != http.StatusCreated {
+		t.Fatalf("status %d: %s", res.status, res.body)
+	}
+	wantRequest(t, workflows, &workflowv1.CreateRequest{Name: "a", Description: "why", Graph: storedGraph(), Enabled: &off})
+	if got := descriptionOf(t, res); got != "why" {
+		t.Errorf("description = %v", got)
+	}
+}
+
+// descriptionOf is the description of the workflow answered, nil when it is omitted.
+func descriptionOf(t *testing.T, res response) any {
+	t.Helper()
+	var body map[string]any
+	if err := json.Unmarshal(res.body, &body); err != nil {
+		t.Fatal(err)
+	}
+	return body["description"]
+}
+
+func TestAWorkflowWithoutDescriptionOmitsIt(t *testing.T) {
+	res := workflowsCall(t, &fakeWorkflows{}, http.MethodGet, "/v1/workflows/"+workflowID, "")
+	if got := descriptionOf(t, res); res.status != http.StatusOK || got != nil {
+		t.Errorf("status %d, description %v", res.status, got)
+	}
+}
+
+func TestAnInvalidPatchNeverReachesWorkflow(t *testing.T) {
+	for body, want := range map[string]string{
+		`{}`: " validation.required",
+		`{"name":"` + strings.Repeat("a", 101) + `"}`: "/name validation.too_long",
+		`{"name":""}`: "/name validation.required",
+		`{"description":"` + strings.Repeat("a", 281) + `"}`: "/description validation.too_long",
+		`{"enabled":null}`: "/enabled validation.invalid",
+		`{"graph":{}}`:     "/graph validation.invalid",
+	} {
+		workflows := &fakeWorkflows{}
+		res := workflowsCall(t, workflows, http.MethodPatch, "/v1/workflows/"+workflowID, body)
+		if got := strings.Join(fieldErrors(t, res), ", "); got != want || workflows.request != nil {
+			t.Errorf("%.40s: errors %q, want %q; sent %v", body, got, want, workflows.request)
+		}
+	}
+}
+
 func TestReadAndChangeAWorkflow(t *testing.T) {
 	const path = "/v1/workflows/" + workflowID
+	off, name, description := false, "b", "why"
 	for _, tc := range []struct {
 		method, body string
 		want         proto.Message
 	}{
 		{http.MethodGet, "", &workflowv1.GetRequest{WorkflowId: workflowID}},
 		{http.MethodPut, `{"name":"b","graph":` + graphJSON + `}`, &workflowv1.UpdateRequest{WorkflowId: workflowID, Name: "b", Graph: storedGraph()}},
-		{http.MethodPatch, `{"enabled":false}`, &workflowv1.SetEnabledRequest{WorkflowId: workflowID}},
+		{
+			http.MethodPut, `{"name":"b","description":"why","enabled":false,"graph":` + graphJSON + `}`,
+			&workflowv1.UpdateRequest{WorkflowId: workflowID, Name: "b", Description: &description, Enabled: &off, Graph: storedGraph()},
+		},
+		{http.MethodPatch, `{"enabled":false}`, &workflowv1.PatchRequest{WorkflowId: workflowID, Enabled: &off}},
+		{http.MethodPatch, `{"name":"b"}`, &workflowv1.PatchRequest{WorkflowId: workflowID, Name: &name}},
+		{http.MethodPatch, `{"name":"b","description":"why"}`, &workflowv1.PatchRequest{WorkflowId: workflowID, Name: &name, Description: &description}},
 	} {
 		t.Run(tc.method, func(t *testing.T) {
 			workflows := &fakeWorkflows{}

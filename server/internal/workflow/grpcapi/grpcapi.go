@@ -46,7 +46,11 @@ func (s *Server) Create(ctx context.Context, req *workflowv1.CreateRequest) (*wo
 	if req.GetGraph() == nil {
 		return nil, s.fail(ctx, noGraph())
 	}
-	w, err := s.workflows.Create(ctx, user, req.GetName(), req.GetGraph(), req.GetIdempotencyKey())
+	w, err := s.workflows.Create(ctx, user, app.Draft{
+		Name: req.GetName(), Description: req.GetDescription(), Graph: req.GetGraph(),
+		// A new workflow runs without a second request, unless told otherwise.
+		Enabled: req.Enabled == nil || req.GetEnabled(),
+	}, req.GetIdempotencyKey())
 	if err != nil {
 		return nil, s.fail(ctx, err)
 	}
@@ -62,7 +66,7 @@ func (s *Server) Update(ctx context.Context, req *workflowv1.UpdateRequest) (*wo
 	if req.GetGraph() == nil {
 		return nil, s.fail(ctx, noGraph())
 	}
-	w, err := s.workflows.Update(ctx, user, id, req.GetName(), req.GetGraph())
+	w, err := s.workflows.Update(ctx, user, id, app.Change{Name: &req.Name, Description: req.Description, Enabled: req.Enabled}, req.GetGraph())
 	if err != nil {
 		return nil, s.fail(ctx, err)
 	}
@@ -118,6 +122,19 @@ func (s *Server) List(ctx context.Context, req *workflowv1.ListRequest) (*workfl
 		response.Workflows = append(response.Workflows, workflowProto(w))
 	}
 	return response, nil
+}
+
+// Patch implements WorkflowService.
+func (s *Server) Patch(ctx context.Context, req *workflowv1.PatchRequest) (*workflowv1.PatchResponse, error) {
+	user, id, err := callerAndWorkflow(ctx, req.GetWorkflowId())
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	w, err := s.workflows.Patch(ctx, user, id, app.Change{Name: req.Name, Description: req.Description, Enabled: req.Enabled})
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	return &workflowv1.PatchResponse{Workflow: workflowProto(w)}, nil
 }
 
 // SetEnabled implements WorkflowService.
@@ -214,7 +231,7 @@ func noGraph() error { return apperr.New(apperr.RequestInvalid, "A graph is requ
 
 func workflowProto(w app.Workflow) *workflowv1.Workflow {
 	return &workflowv1.Workflow{
-		Id: w.ID.String(), Name: w.Name, Enabled: w.Enabled, Version: w.Version, VersionId: w.VersionID.String(),
+		Id: w.ID.String(), Name: w.Name, Description: w.Description, Enabled: w.Enabled, Version: w.Version, VersionId: w.VersionID.String(),
 		Graph: w.Graph, CreatedAt: timestamppb.New(w.CreatedAt), UpdatedAt: timestamppb.New(w.UpdatedAt),
 	}
 }

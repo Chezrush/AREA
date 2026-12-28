@@ -22,7 +22,7 @@ type Workflows interface {
 	Update(ctx context.Context, in *workflowv1.UpdateRequest, opts ...grpc.CallOption) (*workflowv1.UpdateResponse, error)
 	Get(ctx context.Context, in *workflowv1.GetRequest, opts ...grpc.CallOption) (*workflowv1.GetResponse, error)
 	List(ctx context.Context, in *workflowv1.ListRequest, opts ...grpc.CallOption) (*workflowv1.ListResponse, error)
-	SetEnabled(ctx context.Context, in *workflowv1.SetEnabledRequest, opts ...grpc.CallOption) (*workflowv1.SetEnabledResponse, error)
+	Patch(ctx context.Context, in *workflowv1.PatchRequest, opts ...grpc.CallOption) (*workflowv1.PatchResponse, error)
 	Delete(ctx context.Context, in *workflowv1.DeleteRequest, opts ...grpc.CallOption) (*workflowv1.DeleteResponse, error)
 	GetVersion(ctx context.Context, in *workflowv1.GetVersionRequest, opts ...grpc.CallOption) (*workflowv1.GetVersionResponse, error)
 }
@@ -90,7 +90,10 @@ func (s *Server) CreateWorkflow(ctx context.Context, request CreateWorkflowReque
 	if err != nil {
 		return nil, err
 	}
-	ask := &workflowv1.CreateRequest{Name: request.Body.Name, Graph: graph}
+	ask := &workflowv1.CreateRequest{Name: request.Body.Name, Graph: graph, Enabled: request.Body.Enabled}
+	if description := request.Body.Description; description != nil {
+		ask.Description = *description
+	}
 	if key := request.Params.IdempotencyKey; key != nil {
 		// A header may hold any byte, a protobuf string only UTF-8.
 		if !utf8.ValidString(*key) {
@@ -140,6 +143,7 @@ func (s *Server) UpdateWorkflow(ctx context.Context, request UpdateWorkflowReque
 	defer cancel()
 	res, err := s.workflows.Update(ctx, &workflowv1.UpdateRequest{
 		WorkflowId: uuid.UUID(request.WorkflowId).String(), Name: request.Body.Name, Graph: graph,
+		Description: request.Body.Description, Enabled: request.Body.Enabled,
 	})
 	if err != nil {
 		return nil, graphRefusal(err)
@@ -156,8 +160,9 @@ func (s *Server) UpdateWorkflow(ctx context.Context, request UpdateWorkflowReque
 func (s *Server) SetWorkflowEnabled(ctx context.Context, request SetWorkflowEnabledRequestObject) (SetWorkflowEnabledResponseObject, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
 	defer cancel()
-	res, err := s.workflows.SetEnabled(ctx, &workflowv1.SetEnabledRequest{
-		WorkflowId: uuid.UUID(request.WorkflowId).String(), Enabled: request.Body.Enabled,
+	res, err := s.workflows.Patch(ctx, &workflowv1.PatchRequest{
+		WorkflowId: uuid.UUID(request.WorkflowId).String(),
+		Name:       request.Body.Name, Description: request.Body.Description, Enabled: request.Body.Enabled,
 	})
 	if err != nil {
 		return nil, err
@@ -240,10 +245,14 @@ func workflowBodyOf(w *workflowv1.Workflow) (Workflow, error) {
 	if err != nil {
 		return Workflow{}, fmt.Errorf("workflow %s: %w", w.GetId(), err)
 	}
-	return Workflow{
+	body := Workflow{
 		Id: [16]byte(id), Name: w.GetName(), Enabled: w.GetEnabled(), Version: int(w.GetVersion()), Graph: graph,
 		CreatedAt: w.GetCreatedAt().AsTime(), UpdatedAt: w.GetUpdatedAt().AsTime(),
-	}, nil
+	}
+	if description := w.GetDescription(); description != "" {
+		body.Description = &description
+	}
+	return body, nil
 }
 
 func graphBody(graph *workflowv1.Graph) (Graph, error) {

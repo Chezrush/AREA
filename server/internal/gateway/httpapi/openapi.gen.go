@@ -741,7 +741,14 @@ type User struct {
 type Workflow struct {
 	// CreatedAt RFC 3339, in UTC.
 	CreatedAt Timestamp `json:"createdAt"`
-	Enabled   bool      `json:"enabled"`
+
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description *WorkflowDescription `json:"description,omitempty"`
+	Enabled     bool                 `json:"enabled"`
 
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
 	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
@@ -753,6 +760,12 @@ type Workflow struct {
 	UpdatedAt Timestamp `json:"updatedAt"`
 	Version   int       `json:"version"`
 }
+
+// WorkflowDescription What the workflow is for, on one line: no control character. An empty text removes it, and a
+// workflow without one omits the field.
+//
+// Example: Tell the team on Discord when a bug is reported
+type WorkflowDescription = string
 
 // WorkflowPage defines model for WorkflowPage.
 type WorkflowPage struct {
@@ -801,6 +814,16 @@ type ValidationFailed = Problem
 
 // WorkflowInput defines model for WorkflowInput.
 type WorkflowInput struct {
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description *WorkflowDescription `json:"description,omitempty"`
+
+	// Enabled Omitted, a new workflow is enabled and an existing one keeps its state.
+	Enabled *bool `json:"enabled,omitempty"`
+
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
 	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
 	Graph Graph  `json:"graph"`
@@ -892,6 +915,16 @@ type ListWorkflowsParams struct {
 
 // CreateWorkflowJSONBody defines body for CreateWorkflow for application/json ContentType.
 type CreateWorkflowJSONBody struct {
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description *WorkflowDescription `json:"description,omitempty"`
+
+	// Enabled Omitted, a new workflow is enabled and an existing one keeps its state.
+	Enabled *bool `json:"enabled,omitempty"`
+
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
 	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
 	Graph Graph  `json:"graph"`
@@ -910,11 +943,28 @@ type CreateWorkflowParams struct {
 
 // SetWorkflowEnabledJSONBody defines body for SetWorkflowEnabled for application/json ContentType.
 type SetWorkflowEnabledJSONBody struct {
-	Enabled bool `json:"enabled"`
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description *WorkflowDescription `json:"description,omitempty"`
+	Enabled     *bool                `json:"enabled,omitempty"`
+	Name        *string              `json:"name,omitempty"`
 }
 
 // UpdateWorkflowJSONBody defines body for UpdateWorkflow for application/json ContentType.
 type UpdateWorkflowJSONBody struct {
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description *WorkflowDescription `json:"description,omitempty"`
+
+	// Enabled Omitted, a new workflow is enabled and an existing one keeps its state.
+	Enabled *bool `json:"enabled,omitempty"`
+
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
 	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
 	Graph Graph  `json:"graph"`
@@ -1003,7 +1053,7 @@ type ServerInterface interface {
 	// GetWorkflow A workflow with the graph of its current version
 	// (GET /v1/workflows/{workflowId})
 	GetWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
-	// SetWorkflowEnabled Enable or disable a workflow, without creating a version
+	// SetWorkflowEnabled Enable, disable, rename or describe a workflow, without creating a version
 	// (PATCH /v1/workflows/{workflowId})
 	SetWorkflowEnabled(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
 	// UpdateWorkflow Save a new version of a workflow
@@ -4669,7 +4719,7 @@ type StrictServerInterface interface {
 	// GetWorkflow A workflow with the graph of its current version
 	// (GET /v1/workflows/{workflowId})
 	GetWorkflow(ctx context.Context, request GetWorkflowRequestObject) (GetWorkflowResponseObject, error)
-	// SetWorkflowEnabled Enable or disable a workflow, without creating a version
+	// SetWorkflowEnabled Enable, disable, rename or describe a workflow, without creating a version
 	// (PATCH /v1/workflows/{workflowId})
 	SetWorkflowEnabled(ctx context.Context, request SetWorkflowEnabledRequestObject) (SetWorkflowEnabledResponseObject, error)
 	// UpdateWorkflow Save a new version of a workflow

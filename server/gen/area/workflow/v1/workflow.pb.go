@@ -477,10 +477,12 @@ type Workflow struct {
 	// Number of the current version, from 1, raised by each Update.
 	Version int32 `protobuf:"varint,4,opt,name=version,proto3" json:"version,omitempty"`
 	// Identifier of the current version, for GetVersion.
-	VersionId     string                 `protobuf:"bytes,5,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
-	Graph         *Graph                 `protobuf:"bytes,6,opt,name=graph,proto3" json:"graph,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	VersionId string                 `protobuf:"bytes,5,opt,name=version_id,json=versionId,proto3" json:"version_id,omitempty"`
+	Graph     *Graph                 `protobuf:"bytes,6,opt,name=graph,proto3" json:"graph,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Empty when the workflow has none.
+	Description   string `protobuf:"bytes,9,opt,name=description,proto3" json:"description,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -569,6 +571,13 @@ func (x *Workflow) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *Workflow) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
 }
 
 // WorkflowVersion is one saved graph, never modified.
@@ -725,7 +734,7 @@ func (x *Violation) GetNodeId() string {
 	return ""
 }
 
-// GraphViolations is the status detail of a refused Create or Update.
+// GraphViolations is the status detail of a refused Create, Update or Patch.
 type GraphViolations struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Violations    []*Violation           `protobuf:"bytes,1,rep,name=violations,proto3" json:"violations,omitempty"`
@@ -778,8 +787,12 @@ type CreateRequest struct {
 	Graph *Graph `protobuf:"bytes,2,opt,name=graph,proto3" json:"graph,omitempty"`
 	// Optional: the Idempotency-Key of the HTTP request.
 	IdempotencyKey string `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// At most 280 characters, without a control one.
+	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
+	// Unset: the workflow is enabled.
+	Enabled       *bool `protobuf:"varint,5,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateRequest) Reset() {
@@ -833,6 +846,20 @@ func (x *CreateRequest) GetIdempotencyKey() string {
 	return ""
 }
 
+func (x *CreateRequest) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *CreateRequest) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
 // CreateResponse is the workflow saved.
 type CreateResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -878,13 +905,17 @@ func (x *CreateResponse) GetWorkflow() *Workflow {
 	return nil
 }
 
-// UpdateRequest replaces the name and the graph of a workflow.
+// UpdateRequest replaces the name and the graph of a workflow. An unset field
+// keeps its value.
 type UpdateRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	WorkflowId string                 `protobuf:"bytes,1,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
 	// 1 to 100 characters.
-	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Graph         *Graph `protobuf:"bytes,3,opt,name=graph,proto3" json:"graph,omitempty"`
+	Name  string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Graph *Graph `protobuf:"bytes,3,opt,name=graph,proto3" json:"graph,omitempty"`
+	// As in CreateRequest. Empty removes it.
+	Description   *string `protobuf:"bytes,4,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Enabled       *bool   `protobuf:"varint,5,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -938,6 +969,20 @@ func (x *UpdateRequest) GetGraph() *Graph {
 		return x.Graph
 	}
 	return nil
+}
+
+func (x *UpdateRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *UpdateRequest) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
 }
 
 // UpdateResponse is the workflow at its new version.
@@ -1285,6 +1330,122 @@ func (x *ListResponse) GetNextCursor() string {
 	return ""
 }
 
+// PatchRequest holds what to change in a workflow. An unset field keeps its value.
+type PatchRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	WorkflowId string                 `protobuf:"bytes,1,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	// 1 to 100 characters.
+	Name *string `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
+	// As in CreateRequest. Empty removes it.
+	Description   *string `protobuf:"bytes,3,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	Enabled       *bool   `protobuf:"varint,4,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PatchRequest) Reset() {
+	*x = PatchRequest{}
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PatchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PatchRequest) ProtoMessage() {}
+
+func (x *PatchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PatchRequest.ProtoReflect.Descriptor instead.
+func (*PatchRequest) Descriptor() ([]byte, []int) {
+	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *PatchRequest) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
+}
+
+func (x *PatchRequest) GetName() string {
+	if x != nil && x.Name != nil {
+		return *x.Name
+	}
+	return ""
+}
+
+func (x *PatchRequest) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	return ""
+}
+
+func (x *PatchRequest) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
+// PatchResponse is the workflow with its changes.
+type PatchResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Workflow      *Workflow              `protobuf:"bytes,1,opt,name=workflow,proto3" json:"workflow,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PatchResponse) Reset() {
+	*x = PatchResponse{}
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PatchResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PatchResponse) ProtoMessage() {}
+
+func (x *PatchResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PatchResponse.ProtoReflect.Descriptor instead.
+func (*PatchResponse) Descriptor() ([]byte, []int) {
+	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *PatchResponse) GetWorkflow() *Workflow {
+	if x != nil {
+		return x.Workflow
+	}
+	return nil
+}
+
 // SetEnabledRequest is the wanted state of a workflow.
 type SetEnabledRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1296,7 +1457,7 @@ type SetEnabledRequest struct {
 
 func (x *SetEnabledRequest) Reset() {
 	*x = SetEnabledRequest{}
-	mi := &file_area_workflow_v1_workflow_proto_msgTypes[18]
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1308,7 +1469,7 @@ func (x *SetEnabledRequest) String() string {
 func (*SetEnabledRequest) ProtoMessage() {}
 
 func (x *SetEnabledRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_workflow_proto_msgTypes[18]
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1321,7 +1482,7 @@ func (x *SetEnabledRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEnabledRequest.ProtoReflect.Descriptor instead.
 func (*SetEnabledRequest) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{18}
+	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SetEnabledRequest) GetWorkflowId() string {
@@ -1348,7 +1509,7 @@ type SetEnabledResponse struct {
 
 func (x *SetEnabledResponse) Reset() {
 	*x = SetEnabledResponse{}
-	mi := &file_area_workflow_v1_workflow_proto_msgTypes[19]
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1360,7 +1521,7 @@ func (x *SetEnabledResponse) String() string {
 func (*SetEnabledResponse) ProtoMessage() {}
 
 func (x *SetEnabledResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_workflow_proto_msgTypes[19]
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1373,7 +1534,7 @@ func (x *SetEnabledResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetEnabledResponse.ProtoReflect.Descriptor instead.
 func (*SetEnabledResponse) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{19}
+	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SetEnabledResponse) GetWorkflow() *Workflow {
@@ -1393,7 +1554,7 @@ type DeleteRequest struct {
 
 func (x *DeleteRequest) Reset() {
 	*x = DeleteRequest{}
-	mi := &file_area_workflow_v1_workflow_proto_msgTypes[20]
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1405,7 +1566,7 @@ func (x *DeleteRequest) String() string {
 func (*DeleteRequest) ProtoMessage() {}
 
 func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_workflow_proto_msgTypes[20]
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1418,7 +1579,7 @@ func (x *DeleteRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRequest) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{20}
+	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *DeleteRequest) GetWorkflowId() string {
@@ -1437,7 +1598,7 @@ type DeleteResponse struct {
 
 func (x *DeleteResponse) Reset() {
 	*x = DeleteResponse{}
-	mi := &file_area_workflow_v1_workflow_proto_msgTypes[21]
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1449,7 +1610,7 @@ func (x *DeleteResponse) String() string {
 func (*DeleteResponse) ProtoMessage() {}
 
 func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_workflow_proto_msgTypes[21]
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1462,7 +1623,7 @@ func (x *DeleteResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteResponse.ProtoReflect.Descriptor instead.
 func (*DeleteResponse) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{21}
+	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{23}
 }
 
 // ValidateRequest carries the graph to check.
@@ -1475,7 +1636,7 @@ type ValidateRequest struct {
 
 func (x *ValidateRequest) Reset() {
 	*x = ValidateRequest{}
-	mi := &file_area_workflow_v1_workflow_proto_msgTypes[22]
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1487,7 +1648,7 @@ func (x *ValidateRequest) String() string {
 func (*ValidateRequest) ProtoMessage() {}
 
 func (x *ValidateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_workflow_proto_msgTypes[22]
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1500,7 +1661,7 @@ func (x *ValidateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateRequest.ProtoReflect.Descriptor instead.
 func (*ValidateRequest) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{22}
+	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ValidateRequest) GetGraph() *Graph {
@@ -1521,7 +1682,7 @@ type ValidateResponse struct {
 
 func (x *ValidateResponse) Reset() {
 	*x = ValidateResponse{}
-	mi := &file_area_workflow_v1_workflow_proto_msgTypes[23]
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1533,7 +1694,7 @@ func (x *ValidateResponse) String() string {
 func (*ValidateResponse) ProtoMessage() {}
 
 func (x *ValidateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_workflow_proto_msgTypes[23]
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1546,7 +1707,7 @@ func (x *ValidateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ValidateResponse.ProtoReflect.Descriptor instead.
 func (*ValidateResponse) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{23}
+	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ValidateResponse) GetViolations() []*Violation {
@@ -1581,7 +1742,7 @@ const file_area_workflow_v1_workflow_proto_rawDesc = "" +
 	"\x06branch\x18\x03 \x01(\x0e2\x18.area.workflow.v1.BranchR\x06branch\"c\n" +
 	"\x05Graph\x12,\n" +
 	"\x05nodes\x18\x01 \x03(\v2\x16.area.workflow.v1.NodeR\x05nodes\x12,\n" +
-	"\x05edges\x18\x02 \x03(\v2\x16.area.workflow.v1.EdgeR\x05edges\"\xa6\x02\n" +
+	"\x05edges\x18\x02 \x03(\v2\x16.area.workflow.v1.EdgeR\x05edges\"\xc8\x02\n" +
 	"\bWorkflow\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -1593,7 +1754,8 @@ const file_area_workflow_v1_workflow_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\xc6\x01\n" +
+	"updated_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12 \n" +
+	"\vdescription\x18\t \x01(\tR\vdescription\"\xc6\x01\n" +
 	"\x0fWorkflowVersion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vworkflow_id\x18\x02 \x01(\tR\n" +
@@ -1610,18 +1772,27 @@ const file_area_workflow_v1_workflow_proto_rawDesc = "" +
 	"\x0fGraphViolations\x12;\n" +
 	"\n" +
 	"violations\x18\x01 \x03(\v2\x1b.area.workflow.v1.ViolationR\n" +
-	"violations\"{\n" +
+	"violations\"\xc8\x01\n" +
 	"\rCreateRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12-\n" +
 	"\x05graph\x18\x02 \x01(\v2\x17.area.workflow.v1.GraphR\x05graph\x12'\n" +
-	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\"H\n" +
+	"\x0fidempotency_key\x18\x03 \x01(\tR\x0eidempotencyKey\x12 \n" +
+	"\vdescription\x18\x04 \x01(\tR\vdescription\x12\x1d\n" +
+	"\aenabled\x18\x05 \x01(\bH\x00R\aenabled\x88\x01\x01B\n" +
+	"\n" +
+	"\b_enabled\"H\n" +
 	"\x0eCreateResponse\x126\n" +
-	"\bworkflow\x18\x01 \x01(\v2\x1a.area.workflow.v1.WorkflowR\bworkflow\"s\n" +
+	"\bworkflow\x18\x01 \x01(\v2\x1a.area.workflow.v1.WorkflowR\bworkflow\"\xd5\x01\n" +
 	"\rUpdateRequest\x12\x1f\n" +
 	"\vworkflow_id\x18\x01 \x01(\tR\n" +
 	"workflowId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12-\n" +
-	"\x05graph\x18\x03 \x01(\v2\x17.area.workflow.v1.GraphR\x05graph\"H\n" +
+	"\x05graph\x18\x03 \x01(\v2\x17.area.workflow.v1.GraphR\x05graph\x12%\n" +
+	"\vdescription\x18\x04 \x01(\tH\x00R\vdescription\x88\x01\x01\x12\x1d\n" +
+	"\aenabled\x18\x05 \x01(\bH\x01R\aenabled\x88\x01\x01B\x0e\n" +
+	"\f_descriptionB\n" +
+	"\n" +
+	"\b_enabled\"H\n" +
 	"\x0eUpdateResponse\x126\n" +
 	"\bworkflow\x18\x01 \x01(\v2\x1a.area.workflow.v1.WorkflowR\bworkflow\"-\n" +
 	"\n" +
@@ -1642,7 +1813,19 @@ const file_area_workflow_v1_workflow_proto_rawDesc = "" +
 	"\fListResponse\x128\n" +
 	"\tworkflows\x18\x01 \x03(\v2\x1a.area.workflow.v1.WorkflowR\tworkflows\x12\x1f\n" +
 	"\vnext_cursor\x18\x02 \x01(\tR\n" +
-	"nextCursor\"N\n" +
+	"nextCursor\"\xb3\x01\n" +
+	"\fPatchRequest\x12\x1f\n" +
+	"\vworkflow_id\x18\x01 \x01(\tR\n" +
+	"workflowId\x12\x17\n" +
+	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12%\n" +
+	"\vdescription\x18\x03 \x01(\tH\x01R\vdescription\x88\x01\x01\x12\x1d\n" +
+	"\aenabled\x18\x04 \x01(\bH\x02R\aenabled\x88\x01\x01B\a\n" +
+	"\x05_nameB\x0e\n" +
+	"\f_descriptionB\n" +
+	"\n" +
+	"\b_enabled\"G\n" +
+	"\rPatchResponse\x126\n" +
+	"\bworkflow\x18\x01 \x01(\v2\x1a.area.workflow.v1.WorkflowR\bworkflow\"N\n" +
 	"\x11SetEnabledRequest\x12\x1f\n" +
 	"\vworkflow_id\x18\x01 \x01(\tR\n" +
 	"workflowId\x12\x18\n" +
@@ -1675,14 +1858,15 @@ const file_area_workflow_v1_workflow_proto_rawDesc = "" +
 	"\x12BRANCH_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vBRANCH_NEXT\x10\x01\x12\x0f\n" +
 	"\vBRANCH_TRUE\x10\x02\x12\x10\n" +
-	"\fBRANCH_FALSE\x10\x032\x88\x05\n" +
+	"\fBRANCH_FALSE\x10\x032\xd2\x05\n" +
 	"\x0fWorkflowService\x12K\n" +
 	"\x06Create\x12\x1f.area.workflow.v1.CreateRequest\x1a .area.workflow.v1.CreateResponse\x12K\n" +
 	"\x06Update\x12\x1f.area.workflow.v1.UpdateRequest\x1a .area.workflow.v1.UpdateResponse\x12B\n" +
 	"\x03Get\x12\x1c.area.workflow.v1.GetRequest\x1a\x1d.area.workflow.v1.GetResponse\x12W\n" +
 	"\n" +
 	"GetVersion\x12#.area.workflow.v1.GetVersionRequest\x1a$.area.workflow.v1.GetVersionResponse\x12E\n" +
-	"\x04List\x12\x1d.area.workflow.v1.ListRequest\x1a\x1e.area.workflow.v1.ListResponse\x12W\n" +
+	"\x04List\x12\x1d.area.workflow.v1.ListRequest\x1a\x1e.area.workflow.v1.ListResponse\x12H\n" +
+	"\x05Patch\x12\x1e.area.workflow.v1.PatchRequest\x1a\x1f.area.workflow.v1.PatchResponse\x12W\n" +
 	"\n" +
 	"SetEnabled\x12#.area.workflow.v1.SetEnabledRequest\x1a$.area.workflow.v1.SetEnabledResponse\x12K\n" +
 	"\x06Delete\x12\x1f.area.workflow.v1.DeleteRequest\x1a .area.workflow.v1.DeleteResponse\x12Q\n" +
@@ -1702,7 +1886,7 @@ func file_area_workflow_v1_workflow_proto_rawDescGZIP() []byte {
 }
 
 var file_area_workflow_v1_workflow_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_area_workflow_v1_workflow_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_area_workflow_v1_workflow_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_area_workflow_v1_workflow_proto_goTypes = []any{
 	(NodeKind)(0),                 // 0: area.workflow.v1.NodeKind
 	(Operator)(0),                 // 1: area.workflow.v1.Operator
@@ -1725,28 +1909,30 @@ var file_area_workflow_v1_workflow_proto_goTypes = []any{
 	(*GetVersionResponse)(nil),    // 18: area.workflow.v1.GetVersionResponse
 	(*ListRequest)(nil),           // 19: area.workflow.v1.ListRequest
 	(*ListResponse)(nil),          // 20: area.workflow.v1.ListResponse
-	(*SetEnabledRequest)(nil),     // 21: area.workflow.v1.SetEnabledRequest
-	(*SetEnabledResponse)(nil),    // 22: area.workflow.v1.SetEnabledResponse
-	(*DeleteRequest)(nil),         // 23: area.workflow.v1.DeleteRequest
-	(*DeleteResponse)(nil),        // 24: area.workflow.v1.DeleteResponse
-	(*ValidateRequest)(nil),       // 25: area.workflow.v1.ValidateRequest
-	(*ValidateResponse)(nil),      // 26: area.workflow.v1.ValidateResponse
-	(*structpb.Struct)(nil),       // 27: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil), // 28: google.protobuf.Timestamp
+	(*PatchRequest)(nil),          // 21: area.workflow.v1.PatchRequest
+	(*PatchResponse)(nil),         // 22: area.workflow.v1.PatchResponse
+	(*SetEnabledRequest)(nil),     // 23: area.workflow.v1.SetEnabledRequest
+	(*SetEnabledResponse)(nil),    // 24: area.workflow.v1.SetEnabledResponse
+	(*DeleteRequest)(nil),         // 25: area.workflow.v1.DeleteRequest
+	(*DeleteResponse)(nil),        // 26: area.workflow.v1.DeleteResponse
+	(*ValidateRequest)(nil),       // 27: area.workflow.v1.ValidateRequest
+	(*ValidateResponse)(nil),      // 28: area.workflow.v1.ValidateResponse
+	(*structpb.Struct)(nil),       // 29: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil), // 30: google.protobuf.Timestamp
 }
 var file_area_workflow_v1_workflow_proto_depIdxs = []int32{
 	1,  // 0: area.workflow.v1.Condition.operator:type_name -> area.workflow.v1.Operator
 	0,  // 1: area.workflow.v1.Node.kind:type_name -> area.workflow.v1.NodeKind
-	27, // 2: area.workflow.v1.Node.params:type_name -> google.protobuf.Struct
+	29, // 2: area.workflow.v1.Node.params:type_name -> google.protobuf.Struct
 	3,  // 3: area.workflow.v1.Node.condition:type_name -> area.workflow.v1.Condition
 	2,  // 4: area.workflow.v1.Edge.branch:type_name -> area.workflow.v1.Branch
 	4,  // 5: area.workflow.v1.Graph.nodes:type_name -> area.workflow.v1.Node
 	5,  // 6: area.workflow.v1.Graph.edges:type_name -> area.workflow.v1.Edge
 	6,  // 7: area.workflow.v1.Workflow.graph:type_name -> area.workflow.v1.Graph
-	28, // 8: area.workflow.v1.Workflow.created_at:type_name -> google.protobuf.Timestamp
-	28, // 9: area.workflow.v1.Workflow.updated_at:type_name -> google.protobuf.Timestamp
+	30, // 8: area.workflow.v1.Workflow.created_at:type_name -> google.protobuf.Timestamp
+	30, // 9: area.workflow.v1.Workflow.updated_at:type_name -> google.protobuf.Timestamp
 	6,  // 10: area.workflow.v1.WorkflowVersion.graph:type_name -> area.workflow.v1.Graph
-	28, // 11: area.workflow.v1.WorkflowVersion.created_at:type_name -> google.protobuf.Timestamp
+	30, // 11: area.workflow.v1.WorkflowVersion.created_at:type_name -> google.protobuf.Timestamp
 	9,  // 12: area.workflow.v1.GraphViolations.violations:type_name -> area.workflow.v1.Violation
 	6,  // 13: area.workflow.v1.CreateRequest.graph:type_name -> area.workflow.v1.Graph
 	7,  // 14: area.workflow.v1.CreateResponse.workflow:type_name -> area.workflow.v1.Workflow
@@ -1755,30 +1941,33 @@ var file_area_workflow_v1_workflow_proto_depIdxs = []int32{
 	7,  // 17: area.workflow.v1.GetResponse.workflow:type_name -> area.workflow.v1.Workflow
 	8,  // 18: area.workflow.v1.GetVersionResponse.version:type_name -> area.workflow.v1.WorkflowVersion
 	7,  // 19: area.workflow.v1.ListResponse.workflows:type_name -> area.workflow.v1.Workflow
-	7,  // 20: area.workflow.v1.SetEnabledResponse.workflow:type_name -> area.workflow.v1.Workflow
-	6,  // 21: area.workflow.v1.ValidateRequest.graph:type_name -> area.workflow.v1.Graph
-	9,  // 22: area.workflow.v1.ValidateResponse.violations:type_name -> area.workflow.v1.Violation
-	11, // 23: area.workflow.v1.WorkflowService.Create:input_type -> area.workflow.v1.CreateRequest
-	13, // 24: area.workflow.v1.WorkflowService.Update:input_type -> area.workflow.v1.UpdateRequest
-	15, // 25: area.workflow.v1.WorkflowService.Get:input_type -> area.workflow.v1.GetRequest
-	17, // 26: area.workflow.v1.WorkflowService.GetVersion:input_type -> area.workflow.v1.GetVersionRequest
-	19, // 27: area.workflow.v1.WorkflowService.List:input_type -> area.workflow.v1.ListRequest
-	21, // 28: area.workflow.v1.WorkflowService.SetEnabled:input_type -> area.workflow.v1.SetEnabledRequest
-	23, // 29: area.workflow.v1.WorkflowService.Delete:input_type -> area.workflow.v1.DeleteRequest
-	25, // 30: area.workflow.v1.WorkflowService.Validate:input_type -> area.workflow.v1.ValidateRequest
-	12, // 31: area.workflow.v1.WorkflowService.Create:output_type -> area.workflow.v1.CreateResponse
-	14, // 32: area.workflow.v1.WorkflowService.Update:output_type -> area.workflow.v1.UpdateResponse
-	16, // 33: area.workflow.v1.WorkflowService.Get:output_type -> area.workflow.v1.GetResponse
-	18, // 34: area.workflow.v1.WorkflowService.GetVersion:output_type -> area.workflow.v1.GetVersionResponse
-	20, // 35: area.workflow.v1.WorkflowService.List:output_type -> area.workflow.v1.ListResponse
-	22, // 36: area.workflow.v1.WorkflowService.SetEnabled:output_type -> area.workflow.v1.SetEnabledResponse
-	24, // 37: area.workflow.v1.WorkflowService.Delete:output_type -> area.workflow.v1.DeleteResponse
-	26, // 38: area.workflow.v1.WorkflowService.Validate:output_type -> area.workflow.v1.ValidateResponse
-	31, // [31:39] is the sub-list for method output_type
-	23, // [23:31] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	7,  // 20: area.workflow.v1.PatchResponse.workflow:type_name -> area.workflow.v1.Workflow
+	7,  // 21: area.workflow.v1.SetEnabledResponse.workflow:type_name -> area.workflow.v1.Workflow
+	6,  // 22: area.workflow.v1.ValidateRequest.graph:type_name -> area.workflow.v1.Graph
+	9,  // 23: area.workflow.v1.ValidateResponse.violations:type_name -> area.workflow.v1.Violation
+	11, // 24: area.workflow.v1.WorkflowService.Create:input_type -> area.workflow.v1.CreateRequest
+	13, // 25: area.workflow.v1.WorkflowService.Update:input_type -> area.workflow.v1.UpdateRequest
+	15, // 26: area.workflow.v1.WorkflowService.Get:input_type -> area.workflow.v1.GetRequest
+	17, // 27: area.workflow.v1.WorkflowService.GetVersion:input_type -> area.workflow.v1.GetVersionRequest
+	19, // 28: area.workflow.v1.WorkflowService.List:input_type -> area.workflow.v1.ListRequest
+	21, // 29: area.workflow.v1.WorkflowService.Patch:input_type -> area.workflow.v1.PatchRequest
+	23, // 30: area.workflow.v1.WorkflowService.SetEnabled:input_type -> area.workflow.v1.SetEnabledRequest
+	25, // 31: area.workflow.v1.WorkflowService.Delete:input_type -> area.workflow.v1.DeleteRequest
+	27, // 32: area.workflow.v1.WorkflowService.Validate:input_type -> area.workflow.v1.ValidateRequest
+	12, // 33: area.workflow.v1.WorkflowService.Create:output_type -> area.workflow.v1.CreateResponse
+	14, // 34: area.workflow.v1.WorkflowService.Update:output_type -> area.workflow.v1.UpdateResponse
+	16, // 35: area.workflow.v1.WorkflowService.Get:output_type -> area.workflow.v1.GetResponse
+	18, // 36: area.workflow.v1.WorkflowService.GetVersion:output_type -> area.workflow.v1.GetVersionResponse
+	20, // 37: area.workflow.v1.WorkflowService.List:output_type -> area.workflow.v1.ListResponse
+	22, // 38: area.workflow.v1.WorkflowService.Patch:output_type -> area.workflow.v1.PatchResponse
+	24, // 39: area.workflow.v1.WorkflowService.SetEnabled:output_type -> area.workflow.v1.SetEnabledResponse
+	26, // 40: area.workflow.v1.WorkflowService.Delete:output_type -> area.workflow.v1.DeleteResponse
+	28, // 41: area.workflow.v1.WorkflowService.Validate:output_type -> area.workflow.v1.ValidateResponse
+	33, // [33:42] is the sub-list for method output_type
+	24, // [24:33] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_area_workflow_v1_workflow_proto_init() }
@@ -1787,13 +1976,16 @@ func file_area_workflow_v1_workflow_proto_init() {
 		return
 	}
 	file_area_workflow_v1_workflow_proto_msgTypes[0].OneofWrappers = []any{}
+	file_area_workflow_v1_workflow_proto_msgTypes[8].OneofWrappers = []any{}
+	file_area_workflow_v1_workflow_proto_msgTypes[10].OneofWrappers = []any{}
+	file_area_workflow_v1_workflow_proto_msgTypes[18].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_area_workflow_v1_workflow_proto_rawDesc), len(file_area_workflow_v1_workflow_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   24,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

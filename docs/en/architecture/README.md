@@ -178,16 +178,22 @@ not checked on save. A numeric or boolean parameter takes no reference, since a 
 These sizes are limits of protection, not of the model: they bound what one workflow costs to the
 engine shared by every user. A user also has at most `WORKFLOW_MAX_PER_USER` workflows (100 by default),
 enabled or not: a creation beyond it is refused with `409 workflow.limit_reached`. Workflows saved
-before these limits keep running; saving them again, even to rename them, must respect them. Each save adds a version of the
-graph, and old versions are not pruned yet. `GET /v1/workflows` reads
-graphs by batches of 25 and ends a page before 3 MiB, so a page may hold fewer items than `limit`.
+before these limits keep running; saving their graph again must respect them, renaming them with
+`PATCH` need not. Each save adds a version of the graph, and old versions are not pruned yet.
+`GET /v1/workflows` reads graphs by batches of 25 and ends a page before 3 MiB, so a page may hold
+fewer items than `limit`.
 
 ### 4.2 Saving a workflow and telling the engine
 
 **Built**. `workflow` owns the desired state of each hook. It first commits its own transaction, then
-sends the whole state to `engine` with `SetHook` and a `revision` raised by every change, so a state
-that arrives late is ignored. A new workflow is enabled. The call to `engine` keeps running when the
-client hangs up, within `WORKFLOW_ENGINE_TIMEOUT`.
+sends the whole state to `engine` with `SetHook` and a `revision` raised by every change of the hook,
+so a state that arrives late is ignored. The call to `engine` keeps running when the client hangs up,
+within `WORKFLOW_ENGINE_TIMEOUT`.
+
+A new workflow is enabled, unless `POST` says `enabled: false`: its hook is then sent disabled. `PUT`
+replaces the name and the graph and creates a version; a `description` or an `enabled` left out keeps
+its value, so a paused workflow stays paused. `PATCH` changes `enabled`, `name` or `description` without a
+version, and calls `engine` only when `enabled` is sent.
 
 When `engine` cannot be told, the request fails with `503 server.unavailable` and what was saved
 stays saved. Repeating the request sends the state again:
@@ -196,7 +202,7 @@ stays saved. Repeating the request sends the state again:
 |---|---|---|
 | `POST /v1/workflows` | the workflow is stored | with the same `Idempotency-Key`, creates nothing and sends the hook; without a key, creates a second workflow |
 | `PUT` | the new version is stored | adds one more version and sends the hook |
-| `PATCH` | the new state is stored | sends the hook |
+| `PATCH` with `enabled` | the change is stored | sends the hook |
 | `DELETE` | nothing is removed, the workflow is disabled | sends the hook, then removes the workflow |
 
 **Limit**: nothing resends a state in the background. Until the request is repeated, `engine` keeps
@@ -292,8 +298,8 @@ tables of all four schemas are **built**.
   `CONNECTOR_POLL_BATCH_EVENTS` and `CONNECTOR_POLL_BATCH_BYTES`; an event that could never be sent
   (larger than the byte cap, or without id or time) is dropped with a warning. (**Built**)
 - Access uses `pgx` and `sqlc`; migrations use `goose`, with an `up` and a `down`.
-- A workflow (`workflows`) holds its name, its enabled state, the number of its current version and a
-  `revision`, raised by every change, to order what `SetHook` sends to `engine`. Each save adds a row
+- A workflow (`workflows`) holds its name, its description, its enabled state, the number of its current version and a
+  `revision`, raised by every change of its hook, to order what `SetHook` sends to `engine`. Each save adds a row
   to `workflow_versions` with the whole graph as `jsonb`, in one transaction (**Built**).
 - A version never changes: a trigger refuses any `UPDATE` of its row, and the version number is unique
   within its workflow. It protects against application code; the `workflow` role owns the table and

@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 	"uuid"
 
@@ -30,8 +31,9 @@ import (
 )
 
 const (
-	maxNameLength = 100
-	maxKeyLength  = 255
+	maxNameLength        = 100
+	maxDescriptionLength = 280
+	maxKeyLength         = 255
 
 	// DefaultLimit and MaxLimit bound a page of List.
 	DefaultLimit = 20
@@ -40,15 +42,12 @@ const (
 	// maxPageBytes keeps a page below gRPC's default message limit of 4 MiB.
 	maxPageBytes = 3 << 20
 	// workflowBytes is more than what a workflow weighs besides its graph.
-	workflowBytes = 1 << 10
+	workflowBytes = 2 << 10
 	// listBatch bounds the graphs that List holds beyond a full page.
 	listBatch = 25
 
 	// DefaultMaxPerUser is how many workflows a user may have, unless LimitPerUser changes it.
 	DefaultMaxPerUser = 100
-
-	// A new workflow runs without a second request; SetEnabled turns it off.
-	enabledAtCreation = true
 )
 
 var (
@@ -67,7 +66,9 @@ var (
 type Workflow struct {
 	ID, UserID uuid.UUID
 	Name       string
-	Enabled    bool
+	// Description is empty when the workflow has none.
+	Description string
+	Enabled     bool
 	// Version and VersionID are those of the current version.
 	Version   int32
 	VersionID uuid.UUID
@@ -75,6 +76,20 @@ type Workflow struct {
 	Revision             int64
 	Graph                *workflowv1.Graph
 	CreatedAt, UpdatedAt time.Time
+}
+
+// Draft is a workflow to create.
+type Draft struct {
+	Name, Description string
+	Enabled           bool
+	Graph             *workflowv1.Graph
+}
+
+// Change is what to change in a workflow besides its graph. A nil field keeps
+// its value.
+type Change struct {
+	Name, Description *string
+	Enabled           *bool
 }
 
 // Version is one saved graph, never modified.
@@ -121,10 +136,11 @@ type Store interface {
 	// user already has maxPerUser workflows, and saves nothing.
 	Create(ctx context.Context, w Workflow, key *Key, maxPerUser int) error
 	Creation(ctx context.Context, userID uuid.UUID, key string) (Creation, error)
-	// Update saves the next version and raises the revision.
-	Update(ctx context.Context, userID, id uuid.UUID, name string, graph *workflowv1.Graph, versionID uuid.UUID, now time.Time) (Workflow, error)
-	// SetEnabled raises the revision, even when the state does not change.
-	SetEnabled(ctx context.Context, userID, id uuid.UUID, enabled bool, now time.Time) (Workflow, error)
+	// Update saves the change with the next version and raises the revision.
+	Update(ctx context.Context, userID, id uuid.UUID, change Change, graph *workflowv1.Graph, versionID uuid.UUID, now time.Time) (Workflow, error)
+	// Patch saves the change only. It raises the revision when Enabled is given,
+	// even when the state stays the same.
+	Patch(ctx context.Context, userID, id uuid.UUID, change Change, now time.Time) (Workflow, error)
 	// Delete removes the workflow only if it is still at revision.
 	Delete(ctx context.Context, userID, id uuid.UUID, revision int64) (bool, error)
 	Get(ctx context.Context, userID, id uuid.UUID) (Workflow, error)
@@ -168,37 +184,42 @@ func (s *Service) LimitPerUser(limit int) { s.maxPerUser = limit }
 
 // Create saves a new workflow as version 1. With a key, repeating the call
 // creates nothing and returns the first result.
-func (s *Service) Create(ctx context.Context, userID uuid.UUID, name string, graph *workflowv1.Graph, key string) (Workflow, error) {
+func (s *Service) Create(ctx context.Context, userID uuid.UUID, draft Draft, key string) (Workflow, error) {
 	var idempotency *Key
 	if key != "" {
 		if utf8.RuneCountInString(key) > maxKeyLength || strings.ContainsRune(key, 0) {
 			return Workflow{}, apperr.New(apperr.RequestInvalid, "The idempotency key is at most 255 characters, without a null one.")
 		}
-		content, err := proto.MarshalOptions{Deterministic: true}.Marshal(&workflowv1.CreateRequest{Name: name, Graph: graph})
+		request := &workflowv1.CreateRequest{Name: draft.Name, Description: draft.Description, Graph: draft.Graph}
+		if !draft.Enabled {
+			// Only then: asking for the default is the same request as leaving it out.
+			request.Enabled = &draft.Enabled
+		}
+		content, err := proto.MarshalOptions{Deterministic: true}.Marshal(request)
 		if err != nil {
 			return Workflow{}, fmt.Errorf("digest the request: %w", err)
 		}
 		idempotency = &Key{Value: key, Digest: crypto.Digest(content)}
 		// Before the checks: a catalogue changed since must not refuse a replay.
-		if first, found, err := s.replay(ctx, userID, name, graph, *idempotency); found || err != nil {
+		if first, found, err := s.replay(ctx, userID, draft, *idempotency); found || err != nil {
 			return first, err
 		}
 	}
-	if err := s.check(ctx, name, graph); err != nil {
+	if err := s.check(ctx, Change{Name: &draft.Name, Description: &draft.Description}, draft.Graph); err != nil {
 		return Workflow{}, err
 	}
 
 	now := s.now()
 	w := Workflow{
-		ID: uuid.NewV7(), UserID: userID, Name: name, Enabled: enabledAtCreation,
-		Version: 1, VersionID: uuid.NewV7(), Revision: 1, Graph: graph, CreatedAt: now, UpdatedAt: now,
+		ID: uuid.NewV7(), UserID: userID, Name: draft.Name, Description: draft.Description, Enabled: draft.Enabled,
+		Version: 1, VersionID: uuid.NewV7(), Revision: 1, Graph: draft.Graph, CreatedAt: now, UpdatedAt: now,
 	}
 	switch err := s.store.Create(ctx, w, idempotency, s.maxPerUser); {
 	case errors.Is(err, ErrKeyBusy):
 		return Workflow{}, apperr.New(apperr.IdempotencyInProgress, "The first request with this key is still running.")
 	case errors.Is(err, ErrKeyUsed):
 		// Another call committed since the first look.
-		first, found, err := s.replay(ctx, userID, name, graph, *idempotency)
+		first, found, err := s.replay(ctx, userID, draft, *idempotency)
 		if !found && err == nil {
 			err = apperr.New(apperr.IdempotencyInProgress, "The first request with this key is still running.")
 		}
@@ -212,7 +233,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, name string, gra
 }
 
 // replay answers a creation whose key was already used.
-func (s *Service) replay(ctx context.Context, userID uuid.UUID, name string, graph *workflowv1.Graph, key Key) (Workflow, bool, error) {
+func (s *Service) replay(ctx context.Context, userID uuid.UUID, draft Draft, key Key) (Workflow, bool, error) {
 	first, err := s.store.Creation(ctx, userID, key.Value)
 	switch {
 	case errors.Is(err, ErrNotFound):
@@ -234,35 +255,51 @@ func (s *Service) replay(ctx context.Context, userID uuid.UUID, name string, gra
 		return Workflow{}, false, storeError(err)
 	}
 	return Workflow{
-		ID: first.WorkflowID, UserID: userID, Name: name, Enabled: enabledAtCreation,
-		Version: 1, VersionID: first.VersionID, Revision: 1, Graph: graph,
+		ID: first.WorkflowID, UserID: userID, Name: draft.Name, Description: draft.Description, Enabled: draft.Enabled,
+		Version: 1, VersionID: first.VersionID, Revision: 1, Graph: draft.Graph,
 		CreatedAt: first.CreatedAt, UpdatedAt: first.CreatedAt,
 	}, true, nil
 }
 
-// Update saves the name and the graph as the next version.
-func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, name string, graph *workflowv1.Graph) (Workflow, error) {
+// Update saves the graph as the next version, with the change.
+func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, change Change, graph *workflowv1.Graph) (Workflow, error) {
 	// Before the checks: another user's workflow is not found, whatever is sent for it.
 	if _, err := s.Get(ctx, userID, id); err != nil {
 		return Workflow{}, err
 	}
-	if err := s.check(ctx, name, graph); err != nil {
+	if err := s.check(ctx, change, graph); err != nil {
 		return Workflow{}, err
 	}
-	w, err := s.store.Update(ctx, userID, id, name, graph, uuid.NewV7(), s.now())
+	w, err := s.store.Update(ctx, userID, id, change, graph, uuid.NewV7(), s.now())
 	if err != nil {
 		return Workflow{}, storeError(err)
+	}
+	return w, s.sendHook(ctx, w)
+}
+
+// Patch changes a workflow without creating a version. The hook depends on
+// Enabled only: another change does not need engine.
+func (s *Service) Patch(ctx context.Context, userID, id uuid.UUID, change Change) (Workflow, error) {
+	violations := change.violations()
+	if change == (Change{}) {
+		violations = append(violations, violation("", apperr.ValidationRequired, "At least one field is required."))
+	}
+	if len(violations) > 0 {
+		return Workflow{}, &InvalidGraphError{Violations: violations}
+	}
+	w, err := s.store.Patch(ctx, userID, id, change, s.now())
+	if err != nil {
+		return Workflow{}, storeError(err)
+	}
+	if change.Enabled == nil {
+		return w, nil
 	}
 	return w, s.sendHook(ctx, w)
 }
 
 // SetEnabled enables or disables a workflow without creating a version.
 func (s *Service) SetEnabled(ctx context.Context, userID, id uuid.UUID, enabled bool) (Workflow, error) {
-	w, err := s.store.SetEnabled(ctx, userID, id, enabled, s.now())
-	if err != nil {
-		return Workflow{}, storeError(err)
-	}
-	return w, s.sendHook(ctx, w)
+	return s.Patch(ctx, userID, id, Change{Enabled: &enabled})
 }
 
 // Delete disables the workflow and its hook, then removes it with its versions.
@@ -279,7 +316,7 @@ func (s *Service) Delete(ctx context.Context, userID, id uuid.UUID) error {
 	if deleted {
 		return nil
 	}
-	// Another deletion may have finished first; any other change keeps the workflow.
+	// Another deletion may have finished first; any other change of the hook keeps the workflow.
 	switch _, err := s.store.Get(ctx, userID, id); {
 	case errors.Is(err, ErrNotFound):
 		return nil
@@ -344,21 +381,38 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, limit int, cursor 
 	}
 }
 
-// check refuses a name or a graph that cannot be saved.
-func (s *Service) check(ctx context.Context, name string, graph *workflowv1.Graph) error {
-	var violations []*workflowv1.Violation
-	refuseName := func(code apperr.Code, message string) {
-		violations = append(violations, &workflowv1.Violation{Field: "/name", Code: string(code), Message: message})
+// violations lists the texts of c that cannot be saved.
+func (c Change) violations() []*workflowv1.Violation {
+	var found []*workflowv1.Violation
+	if c.Name != nil {
+		switch length := utf8.RuneCountInString(*c.Name); {
+		case length == 0:
+			found = append(found, violation("/name", apperr.ValidationRequired, "A name is required."))
+		case length > maxNameLength:
+			found = append(found, violation("/name", apperr.ValidationTooLong, "A name is at most 100 characters."))
+		// PostgreSQL stores no U+0000 in text.
+		case strings.ContainsRune(*c.Name, 0):
+			found = append(found, violation("/name", apperr.ValidationInvalid, "The name holds a null character."))
+		}
 	}
-	switch length := utf8.RuneCountInString(name); {
-	case length == 0:
-		refuseName(apperr.ValidationRequired, "A name is required.")
-	case length > maxNameLength:
-		refuseName(apperr.ValidationTooLong, "A name is at most 100 characters.")
-	// PostgreSQL stores no U+0000 in text.
-	case strings.ContainsRune(name, 0):
-		refuseName(apperr.ValidationInvalid, "The name holds a null character.")
+	if c.Description != nil {
+		switch {
+		case utf8.RuneCountInString(*c.Description) > maxDescriptionLength:
+			found = append(found, violation("/description", apperr.ValidationTooLong, "A description is at most 280 characters."))
+		case strings.ContainsFunc(*c.Description, unicode.IsControl):
+			found = append(found, violation("/description", apperr.ValidationInvalid, "The description holds a control character."))
+		}
 	}
+	return found
+}
+
+func violation(field string, code apperr.Code, message string) *workflowv1.Violation {
+	return &workflowv1.Violation{Field: field, Code: string(code), Message: message}
+}
+
+// check refuses a change or a graph that cannot be saved.
+func (s *Service) check(ctx context.Context, change Change, graph *workflowv1.Graph) error {
+	violations := change.violations()
 	found, err := s.validator.Validate(ctx, graph)
 	if err != nil {
 		return err

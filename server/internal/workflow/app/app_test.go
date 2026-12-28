@@ -22,7 +22,7 @@ type cancellingStore struct {
 	cancel context.CancelFunc
 }
 
-func (s cancellingStore) SetEnabled(context.Context, uuid.UUID, uuid.UUID, bool, time.Time) (app.Workflow, error) {
+func (s cancellingStore) Patch(context.Context, uuid.UUID, uuid.UUID, app.Change, time.Time) (app.Workflow, error) {
 	s.cancel()
 	return app.Workflow{Revision: 2}, nil
 }
@@ -53,7 +53,7 @@ func (acceptsAll) Validate(context.Context, *workflowv1.Graph) ([]*workflowv1.Vi
 
 func TestAKeyThatVanishesNeverGivesAnEmptyWorkflow(t *testing.T) {
 	service := app.New(vanishedKeyStore{}, acceptsAll{}, &hooks{}, clock.System{}, time.Second)
-	_, err := service.Create(context.Background(), uuid.NewV7(), "a", &workflowv1.Graph{}, "key")
+	_, err := service.Create(context.Background(), uuid.NewV7(), app.Draft{Name: "a", Graph: &workflowv1.Graph{}}, "key")
 	if got := apperr.From(err).Code; err == nil || got != apperr.IdempotencyInProgress {
 		t.Errorf("error = %v", err)
 	}

@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Added
+
+- A workflow can be created paused (`enabled: false`) and have a `description` of at most 280 characters, and `PATCH /v1/workflows/{workflowId}` also changes the name and the description, without a new version (#473). `PUT` keeps the description and the state that it does not receive.
+
 ### Changed
 
 - The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.

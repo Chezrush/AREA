@@ -24,6 +24,7 @@ const (
 	WorkflowService_Get_FullMethodName        = "/area.workflow.v1.WorkflowService/Get"
 	WorkflowService_GetVersion_FullMethodName = "/area.workflow.v1.WorkflowService/GetVersion"
 	WorkflowService_List_FullMethodName       = "/area.workflow.v1.WorkflowService/List"
+	WorkflowService_Patch_FullMethodName      = "/area.workflow.v1.WorkflowService/Patch"
 	WorkflowService_SetEnabled_FullMethodName = "/area.workflow.v1.WorkflowService/SetEnabled"
 	WorkflowService_Delete_FullMethodName     = "/area.workflow.v1.WorkflowService/Delete"
 	WorkflowService_Validate_FullMethodName   = "/area.workflow.v1.WorkflowService/Validate"
@@ -75,9 +76,9 @@ type WorkflowServiceClient interface {
 	// FAILED_PRECONDITION (same key, other request), ABORTED (first call with
 	// this key still running), UNAVAILABLE.
 	Create(ctx context.Context, in *CreateRequest, opts ...grpc.CallOption) (*CreateResponse, error)
-	// Update checks the graph, then saves the name and the graph as the next
-	// version. Earlier versions are unchanged, so a run already created keeps its
-	// own.
+	// Update checks the graph, then saves it as the next version, with the name
+	// and the other fields given. Earlier versions are unchanged, so a run already
+	// created keeps its own.
 	//
 	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
 	Update(ctx context.Context, in *UpdateRequest, opts ...grpc.CallOption) (*UpdateResponse, error)
@@ -98,9 +99,13 @@ type WorkflowServiceClient interface {
 	// Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
 	// UNAVAILABLE.
 	List(ctx context.Context, in *ListRequest, opts ...grpc.CallOption) (*ListResponse, error)
-	// SetEnabled enables or disables a workflow without creating a version.
-	// Repeating the call is safe and sends the hook to engine again, which
-	// repairs a call that failed.
+	// Patch changes the fields given, at least one, without creating a version.
+	// With enabled, repeating the call is safe and sends the hook to engine again,
+	// which repairs a call that failed. Without it, engine is not called.
+	//
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+	Patch(ctx context.Context, in *PatchRequest, opts ...grpc.CallOption) (*PatchResponse, error)
+	// SetEnabled is Patch with enabled only, for the callers older than Patch.
 	//
 	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
 	SetEnabled(ctx context.Context, in *SetEnabledRequest, opts ...grpc.CallOption) (*SetEnabledResponse, error)
@@ -173,6 +178,16 @@ func (c *workflowServiceClient) List(ctx context.Context, in *ListRequest, opts 
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListResponse)
 	err := c.cc.Invoke(ctx, WorkflowService_List_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) Patch(ctx context.Context, in *PatchRequest, opts ...grpc.CallOption) (*PatchResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PatchResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_Patch_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -255,9 +270,9 @@ type WorkflowServiceServer interface {
 	// FAILED_PRECONDITION (same key, other request), ABORTED (first call with
 	// this key still running), UNAVAILABLE.
 	Create(context.Context, *CreateRequest) (*CreateResponse, error)
-	// Update checks the graph, then saves the name and the graph as the next
-	// version. Earlier versions are unchanged, so a run already created keeps its
-	// own.
+	// Update checks the graph, then saves it as the next version, with the name
+	// and the other fields given. Earlier versions are unchanged, so a run already
+	// created keeps its own.
 	//
 	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
 	Update(context.Context, *UpdateRequest) (*UpdateResponse, error)
@@ -278,9 +293,13 @@ type WorkflowServiceServer interface {
 	// Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
 	// UNAVAILABLE.
 	List(context.Context, *ListRequest) (*ListResponse, error)
-	// SetEnabled enables or disables a workflow without creating a version.
-	// Repeating the call is safe and sends the hook to engine again, which
-	// repairs a call that failed.
+	// Patch changes the fields given, at least one, without creating a version.
+	// With enabled, repeating the call is safe and sends the hook to engine again,
+	// which repairs a call that failed. Without it, engine is not called.
+	//
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+	Patch(context.Context, *PatchRequest) (*PatchResponse, error)
+	// SetEnabled is Patch with enabled only, for the callers older than Patch.
 	//
 	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
 	SetEnabled(context.Context, *SetEnabledRequest) (*SetEnabledResponse, error)
@@ -323,6 +342,9 @@ func (UnimplementedWorkflowServiceServer) GetVersion(context.Context, *GetVersio
 }
 func (UnimplementedWorkflowServiceServer) List(context.Context, *ListRequest) (*ListResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method List not implemented")
+}
+func (UnimplementedWorkflowServiceServer) Patch(context.Context, *PatchRequest) (*PatchResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Patch not implemented")
 }
 func (UnimplementedWorkflowServiceServer) SetEnabled(context.Context, *SetEnabledRequest) (*SetEnabledResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SetEnabled not implemented")
@@ -444,6 +466,24 @@ func _WorkflowService_List_Handler(srv interface{}, ctx context.Context, dec fun
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkflowService_Patch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PatchRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).Patch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_Patch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).Patch(ctx, req.(*PatchRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkflowService_SetEnabled_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SetEnabledRequest)
 	if err := dec(in); err != nil {
@@ -524,6 +564,10 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "List",
 			Handler:    _WorkflowService_List_Handler,
+		},
+		{
+			MethodName: "Patch",
+			Handler:    _WorkflowService_Patch_Handler,
 		},
 		{
 			MethodName: "SetEnabled",

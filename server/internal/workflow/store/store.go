@@ -57,7 +57,7 @@ func (s *Store) Create(ctx context.Context, w app.Workflow, key *app.Key, maxPer
 			return app.ErrLimitReached
 		}
 		if _, err := q.CreateWorkflow(ctx, db.CreateWorkflowParams{
-			ID: id(w.ID), UserID: id(w.UserID), Name: w.Name, Enabled: w.Enabled, Now: timestamp(w.CreatedAt),
+			ID: id(w.ID), UserID: id(w.UserID), Name: w.Name, Description: w.Description, Enabled: w.Enabled, Now: timestamp(w.CreatedAt),
 		}); err != nil {
 			return err
 		}
@@ -106,7 +106,7 @@ func (s *Store) Creation(ctx context.Context, userID uuid.UUID, key string) (app
 }
 
 // Update saves the next version of a workflow of the user.
-func (s *Store) Update(ctx context.Context, userID, workflowID uuid.UUID, name string, graph *workflowv1.Graph, versionID uuid.UUID, now time.Time) (app.Workflow, error) {
+func (s *Store) Update(ctx context.Context, userID, workflowID uuid.UUID, change app.Change, graph *workflowv1.Graph, versionID uuid.UUID, now time.Time) (app.Workflow, error) {
 	encoded, err := encode(graph)
 	if err != nil {
 		return app.Workflow{}, err
@@ -116,7 +116,7 @@ func (s *Store) Update(ctx context.Context, userID, workflowID uuid.UUID, name s
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
 		var err error
-		row, err = q.UpdateWorkflow(ctx, db.UpdateWorkflowParams{ID: id(workflowID), UserID: id(userID), Name: name, Now: timestamp(now)})
+		row, err = q.UpdateWorkflow(ctx, db.UpdateWorkflowParams(changeParams(userID, workflowID, change, now)))
 		if err != nil {
 			return err
 		}
@@ -131,15 +131,13 @@ func (s *Store) Update(ctx context.Context, userID, workflowID uuid.UUID, name s
 	return workflow(row, version)
 }
 
-// SetEnabled changes the state of a workflow of the user, without a version.
-func (s *Store) SetEnabled(ctx context.Context, userID, workflowID uuid.UUID, enabled bool, now time.Time) (app.Workflow, error) {
+// Patch changes a workflow of the user, without a version.
+func (s *Store) Patch(ctx context.Context, userID, workflowID uuid.UUID, change app.Change, now time.Time) (app.Workflow, error) {
 	var row db.GetWorkflowRow
 	// The update locks the row, so the version read after it is the current one.
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
-		if _, err := q.SetWorkflowEnabled(ctx, db.SetWorkflowEnabledParams{
-			ID: id(workflowID), UserID: id(userID), Enabled: enabled, Now: timestamp(now),
-		}); err != nil {
+		if _, err := q.PatchWorkflow(ctx, changeParams(userID, workflowID, change, now)); err != nil {
 			return err
 		}
 		var err error
@@ -147,9 +145,24 @@ func (s *Store) SetEnabled(ctx context.Context, userID, workflowID uuid.UUID, en
 		return err
 	})
 	if err != nil {
-		return app.Workflow{}, readError("set workflow state", err)
+		return app.Workflow{}, readError("patch workflow", err)
 	}
 	return workflow(row.Workflow, row.WorkflowVersion)
+}
+
+// changeParams leaves null what change keeps.
+func changeParams(userID, workflowID uuid.UUID, change app.Change, now time.Time) db.PatchWorkflowParams {
+	params := db.PatchWorkflowParams{ID: id(workflowID), UserID: id(userID), Now: timestamp(now)}
+	if change.Name != nil {
+		params.Name = pgtype.Text{String: *change.Name, Valid: true}
+	}
+	if change.Description != nil {
+		params.Description = pgtype.Text{String: *change.Description, Valid: true}
+	}
+	if change.Enabled != nil {
+		params.Enabled = pgtype.Bool{Bool: *change.Enabled, Valid: true}
+	}
+	return params
 }
 
 // Delete removes a workflow of the user that is still at revision.
@@ -219,7 +232,7 @@ func workflow(row db.Workflow, version db.WorkflowVersion) (app.Workflow, error)
 		return app.Workflow{}, err
 	}
 	return app.Workflow{
-		ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name, Enabled: row.Enabled,
+		ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name, Description: row.Description, Enabled: row.Enabled,
 		Version: row.Version, VersionID: version.ID.Bytes, Revision: row.Revision, Graph: graph,
 		CreatedAt: row.CreatedAt.Time.UTC(), UpdatedAt: row.UpdatedAt.Time.UTC(),
 	}, nil

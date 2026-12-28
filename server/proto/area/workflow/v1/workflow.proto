@@ -48,9 +48,9 @@ service WorkflowService {
   // this key still running), UNAVAILABLE.
   rpc Create(CreateRequest) returns (CreateResponse);
 
-  // Update checks the graph, then saves the name and the graph as the next
-  // version. Earlier versions are unchanged, so a run already created keeps its
-  // own.
+  // Update checks the graph, then saves it as the next version, with the name
+  // and the other fields given. Earlier versions are unchanged, so a run already
+  // created keeps its own.
   //
   // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
   rpc Update(UpdateRequest) returns (UpdateResponse);
@@ -75,9 +75,14 @@ service WorkflowService {
   // UNAVAILABLE.
   rpc List(ListRequest) returns (ListResponse);
 
-  // SetEnabled enables or disables a workflow without creating a version.
-  // Repeating the call is safe and sends the hook to engine again, which
-  // repairs a call that failed.
+  // Patch changes the fields given, at least one, without creating a version.
+  // With enabled, repeating the call is safe and sends the hook to engine again,
+  // which repairs a call that failed. Without it, engine is not called.
+  //
+  // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+  rpc Patch(PatchRequest) returns (PatchResponse);
+
+  // SetEnabled is Patch with enabled only, for the callers older than Patch.
   //
   // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
   rpc SetEnabled(SetEnabledRequest) returns (SetEnabledResponse);
@@ -188,6 +193,8 @@ message Workflow {
   Graph graph = 6;
   google.protobuf.Timestamp created_at = 7;
   google.protobuf.Timestamp updated_at = 8;
+  // Empty when the workflow has none.
+  string description = 9;
 }
 
 // WorkflowVersion is one saved graph, never modified.
@@ -215,7 +222,7 @@ message Violation {
   string node_id = 4;
 }
 
-// GraphViolations is the status detail of a refused Create or Update.
+// GraphViolations is the status detail of a refused Create, Update or Patch.
 message GraphViolations {
   repeated Violation violations = 1;
 }
@@ -227,6 +234,10 @@ message CreateRequest {
   Graph graph = 2;
   // Optional: the Idempotency-Key of the HTTP request.
   string idempotency_key = 3;
+  // At most 280 characters, without a control one.
+  string description = 4;
+  // Unset: the workflow is enabled.
+  optional bool enabled = 5;
 }
 
 // CreateResponse is the workflow saved.
@@ -234,12 +245,16 @@ message CreateResponse {
   Workflow workflow = 1;
 }
 
-// UpdateRequest replaces the name and the graph of a workflow.
+// UpdateRequest replaces the name and the graph of a workflow. An unset field
+// keeps its value.
 message UpdateRequest {
   string workflow_id = 1;
   // 1 to 100 characters.
   string name = 2;
   Graph graph = 3;
+  // As in CreateRequest. Empty removes it.
+  optional string description = 4;
+  optional bool enabled = 5;
 }
 
 // UpdateResponse is the workflow at its new version.
@@ -284,6 +299,21 @@ message ListResponse {
   repeated Workflow workflows = 1;
   // Empty on the last page.
   string next_cursor = 2;
+}
+
+// PatchRequest holds what to change in a workflow. An unset field keeps its value.
+message PatchRequest {
+  string workflow_id = 1;
+  // 1 to 100 characters.
+  optional string name = 2;
+  // As in CreateRequest. Empty removes it.
+  optional string description = 3;
+  optional bool enabled = 4;
+}
+
+// PatchResponse is the workflow with its changes.
+message PatchResponse {
+  Workflow workflow = 1;
 }
 
 // SetEnabledRequest is the wanted state of a workflow.
