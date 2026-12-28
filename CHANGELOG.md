@@ -35,6 +35,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - Microsoft reaction `send_email` (#604): send a text email from the Outlook account of the user to ten recipients at most. Microsoft cannot deduplicate it, so a retry can send twice.
 - Microsoft reaction `create_event` (#605): create an event in the Outlook calendar with a title, a start, a duration and a time zone. A retry carries the same transaction id, which Microsoft uses to avoid a duplicate.
 - Microsoft reaction `save_file` (#606): save a text file in a folder of OneDrive. A path that leaves the folder is refused, and a file that exists is not overwritten.
+- GitHub action `new_pull_request`: a pull request is opened in a repository, with its title, author, branches and link (#611).
+- GitHub action `new_commit`: a commit reaches a branch, in order and once, merges and forced pushes included (#612).
+- GitHub action `new_release`: a release is published, drafts ignored until then (#613).
+- GitHub reaction `create_issue`: open an issue. GitHub has no idempotency key, so a retry after a lost answer can open a second one (#614).
+- GitHub reaction `add_label`: add an existing label to an issue or a pull request; an unknown label is refused, never created (#615).
 - `engine` filters runs by status, group, period and a set of workflows, counts them (`CountRuns`) and stores when a run will be retried; `workflow` describes many versions in one call (`DescribeVersions`) and finds workflows by name (`FindByName`) (#480).
 - `GET /v1/runs` lists the runs of every workflow of the user, filtered by status, group (`attention`, `review`), workflow, period and workflow name, and `GET /v1/runs/counts` counts them (#480). A run also gives its `workflowName`, `durationMs`, `nextRetryAt`, `lastNodeId`, `nothingToDo` and `nodes`; every existing field is unchanged.
 - `GET /v1/runs/{runId}` explains a run (#481): `triggerOutputs`, `skippedSteps` with the reason, `attemptLog` of a retried step, `errorDetail` with the status and a code of the service but never its text, and an `ETag` for clients that poll. `steps` still holds only the nodes reached.
