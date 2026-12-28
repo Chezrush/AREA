@@ -4,11 +4,13 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/Chezrush/AREA/authkit/password"
 	"github.com/Chezrush/AREA/authkit/secondfactor"
+	"github.com/Chezrush/AREA/authkit/secondfactor/passkey"
 	"github.com/Chezrush/AREA/authkit/secondfactor/recovery"
 	"github.com/Chezrush/AREA/authkit/secondfactor/totp"
 	"github.com/Chezrush/AREA/authkit/session"
@@ -71,6 +73,7 @@ type Settings struct {
 	SendTimeout     time.Duration // bound of one confirmation email
 	HashConcurrency int           // password hashes computed at once
 	ReauthWindow    time.Duration // how long a proof of identity is recent
+	RelyingParty    passkey.RelyingParty
 }
 
 // Store is what identity keeps.
@@ -79,6 +82,7 @@ type Store interface {
 	totp.Store
 	recovery.Store
 	secondfactor.Store
+	passkey.Store
 }
 
 // Accounts runs the use cases.
@@ -89,10 +93,12 @@ type Accounts struct {
 	totp     *totp.Authenticator
 	codes    *recovery.Codes
 	second   *secondfactor.Login
+	passkeys *passkey.Passkeys
 }
 
-// New returns the use cases. cipher seals the TOTP secrets.
-func New(store Store, cipher totp.Cipher, mailer password.Mailer, clock password.Clock, settings Settings, logger *slog.Logger) *Accounts {
+// New returns the use cases. cipher seals the TOTP secrets. It refuses a relying party that
+// browsers would not work with.
+func New(store Store, cipher totp.Cipher, mailer password.Mailer, clock password.Clock, settings Settings, logger *slog.Logger) (*Accounts, error) {
 	accounts := password.New(store, Secrets{}, mailer, clock, password.Settings{
 		ConfirmationTTL: settings.ConfirmationTTL,
 		SendTimeout:     settings.SendTimeout,
@@ -105,10 +111,14 @@ func New(store Store, cipher totp.Cipher, mailer password.Mailer, clock password
 	codes := recovery.New(store, Secrets{}, clock, logger)
 	second := secondfactor.New(store, sessions, Secrets{}, clock, logger,
 		secondfactor.TOTP(authenticator), secondfactor.RecoveryCodes(codes))
-	return &Accounts{
-		accounts: accounts, sessions: sessions, reauth: reauth,
-		totp: authenticator, codes: codes, second: second,
+	passkeys, err := passkey.New(settings.RelyingParty, store, Secrets{}, clock, logger)
+	if err != nil {
+		return nil, fmt.Errorf("identity: %w", err)
 	}
+	return &Accounts{
+		accounts: accounts, sessions: sessions, reauth: reauth, passkeys: passkeys,
+		totp: authenticator, codes: codes, second: second,
+	}, nil
 }
 
 // Register creates an unconfirmed account and sends the confirmation email.

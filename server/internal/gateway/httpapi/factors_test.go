@@ -19,6 +19,43 @@ import (
 
 var otpSecret = strings.Repeat("JBSWY3DP", 4)
 
+const (
+	passkeyID           = "0198c0de-0000-7000-8000-000000000001"                                                                //nolint:gosec // G101: an identifier, not a credential
+	registerPasskeyBody = `{"name":"Laptop","credential":{"id":"abc","type":"public-key","response":{"clientDataJSON":"e30"}}}` //nolint:gosec // G101: a made-up answer of an authenticator
+)
+
+func storedPasskey() *identityv1.Passkey {
+	at := timestamppb.New(time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC))
+	return &identityv1.Passkey{Id: passkeyID, Name: "Laptop", CreatedAt: at, LastUsedAt: at, Synced: true}
+}
+
+func (f *fakeIdentity) BeginPasskeyRegistration(ctx context.Context, in *identityv1.BeginPasskeyRegistrationRequest, _ ...grpc.CallOption) (*identityv1.BeginPasskeyRegistrationResponse, error) {
+	if err := f.factorCall(ctx, in.GetSessionToken()); err != nil {
+		return nil, err
+	}
+	return &identityv1.BeginPasskeyRegistrationResponse{
+		OptionsJson: []byte(`{"challenge":"Y2hhbGxlbmdl","rp":{"id":"localhost"}}`), ExpiresAt: storedPasskey().GetCreatedAt(),
+	}, nil
+}
+
+func (f *fakeIdentity) RegisterPasskey(ctx context.Context, in *identityv1.RegisterPasskeyRequest, _ ...grpc.CallOption) (*identityv1.RegisterPasskeyResponse, error) {
+	f.passkeyRequest = in
+	if err := f.factorCall(ctx, in.GetSessionToken()); err != nil {
+		return nil, err
+	}
+	return &identityv1.RegisterPasskeyResponse{Passkey: storedPasskey(), RecoveryCodes: []string{"IIII-JJJJ-KKKK-LLLL"}}, nil
+}
+
+func (f *fakeIdentity) RenamePasskey(ctx context.Context, in *identityv1.RenamePasskeyRequest, _ ...grpc.CallOption) (*identityv1.RenamePasskeyResponse, error) {
+	f.passkeyRequest = in
+	return &identityv1.RenamePasskeyResponse{}, f.factorCall(ctx, in.GetSessionToken())
+}
+
+func (f *fakeIdentity) DeletePasskey(ctx context.Context, in *identityv1.DeletePasskeyRequest, _ ...grpc.CallOption) (*identityv1.DeletePasskeyResponse, error) {
+	f.passkeyRequest = in
+	return &identityv1.DeletePasskeyResponse{}, f.factorCall(ctx, in.GetSessionToken())
+}
+
 func (f *fakeIdentity) factorCall(ctx context.Context, token string) error {
 	f.factorToken = token
 	f.factorUser, _ = authtoken.User(ctx)
@@ -31,6 +68,7 @@ func (f *fakeIdentity) GetFactors(ctx context.Context, in *identityv1.GetFactors
 	}
 	return &identityv1.GetFactorsResponse{
 		TotpEnabled: true, TotpEnabledAt: timestamppb.New(time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)), RecoveryCodesRemaining: 9, SecondStepEnabled: true,
+		Passkeys: []*identityv1.Passkey{storedPasskey()},
 	}, nil
 }
 
@@ -68,7 +106,11 @@ func TestTheFactorRoutesMatchContract(t *testing.T) {
 		status             int
 		want               string
 	}{
-		{http.MethodGet, "/v1/auth/factors", "", 200, `{"recoveryCodes":{"remaining":9},"totp":{"enabled":true,"enabledAt":"2026-12-29T12:00:00Z"}}`},
+		{http.MethodGet, "/v1/auth/factors", "", 200, `"passkeys":[{"createdAt":"2026-12-29T12:00:00Z","id":"` + passkeyID + `","lastUsedAt":"2026-12-29T12:00:00Z","name":"Laptop","synced":true}]`},
+		{http.MethodPost, "/v1/auth/factors/passkeys/options", "", 200, `"publicKey":{"challenge":"Y2hhbGxlbmdl","rp":{"id":"localhost"}}`},
+		{http.MethodPost, "/v1/auth/factors/passkeys", registerPasskeyBody, 201, `"recoveryCodes":["IIII-JJJJ-KKKK-LLLL"]`},
+		{http.MethodPatch, "/v1/auth/factors/passkeys/" + passkeyID, `{"name":"Desk"}`, 204, ""},
+		{http.MethodDelete, "/v1/auth/factors/passkeys/" + passkeyID, "", 204, ""},
 		{http.MethodPost, "/v1/auth/factors/totp", "", 200, otpSecret},
 		{http.MethodPost, "/v1/auth/factors/totp/confirm", `{"code":"123 456"}`, 200, `{"recoveryCodes":["AAAA-BBBB-CCCC-DDDD"]}`},
 		{http.MethodDelete, "/v1/auth/factors/totp", "", 204, ""},
@@ -89,6 +131,20 @@ func TestTheFactorRoutesMatchContract(t *testing.T) {
 		}
 		if c.path == "/v1/auth/factors/totp/confirm" && identity.confirmCode != "123 456" {
 			t.Errorf("code %q", identity.confirmCode)
+		}
+		switch sent := identity.passkeyRequest.(type) {
+		case *identityv1.RegisterPasskeyRequest:
+			if sent.GetName() != "Laptop" || !strings.Contains(string(sent.GetCredentialJson()), `"clientDataJSON":"e30"`) {
+				t.Errorf("identity received the passkey %q %s", sent.GetName(), sent.GetCredentialJson())
+			}
+		case *identityv1.RenamePasskeyRequest:
+			if sent.GetPasskeyId() != passkeyID || sent.GetName() != "Desk" {
+				t.Errorf("identity received the rename %v", sent)
+			}
+		case *identityv1.DeletePasskeyRequest:
+			if sent.GetPasskeyId() != passkeyID {
+				t.Errorf("identity received the removal of %q", sent.GetPasskeyId())
+			}
 		}
 		if c.want != otpSecret && strings.Contains(string(res.body), otpSecret) {
 			t.Errorf("%s %s: the secret is in the response", c.method, c.path)

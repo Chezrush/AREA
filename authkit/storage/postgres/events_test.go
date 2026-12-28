@@ -149,3 +149,57 @@ func TestASecondFactorChangeIsReportedWithIt(t *testing.T) {
 		t.Fatalf("%d events, want one per change", countEvents(t, pool))
 	}
 }
+
+// The removal of a passkey says whether another factor is left.
+func TestAPasskeyChangeIsReportedWithIt(t *testing.T) {
+	ctx := t.Context()
+	pool, plain := newStore(t)
+	user := uuid.UUID(createUser(t, plain, "ada@example.org").ID.Bytes)
+	q := &jobs{}
+	store := postgres.New(pool).WithOutbox(postgres.NewOutbox(q))
+	add := func(credential string) uuid.UUID {
+		passkey := storage.Passkey{
+			ID: uuid.NewV7(), UserID: user, RPID: "localhost", CredentialID: []byte(credential),
+			PublicKey: []byte("key"), Name: credential, CreatedAt: now,
+		}
+		if _, err := store.CreatePasskey(ctx, passkey, [][]byte{[]byte("code")}); err != nil {
+			t.Fatal(err)
+		}
+		return passkey.ID
+	}
+
+	first, second := add("first"), add("second")
+	remove := func(id uuid.UUID) {
+		if err := store.DeletePasskey(ctx, user, "localhost", id, false, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	remove(first)
+	// A secret that was never confirmed is no factor: the codes go with the last passkey.
+	pending := storage.TOTPCredential{UserID: user, SecretSealed: []byte("sealed"), KeyID: "key", CreatedAt: now}
+	if err := store.SavePendingTOTP(ctx, pending); err != nil {
+		t.Fatal(err)
+	}
+	remove(second)
+	var codes int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM recovery_codes").Scan(&codes); err != nil || codes != 0 {
+		t.Fatalf("%d recovery codes left, %v", codes, err)
+	}
+
+	var got []events.Kind
+	var remains []bool
+	for _, id := range q.ids {
+		event, err := store.Event(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, remains = append(got, event.Kind), append(remains, event.FactorRemains)
+	}
+	want := []events.Kind{events.PasskeyAdded, events.PasskeyAdded, events.PasskeyRemoved, events.PasskeyRemoved}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Fatalf("events (-want +got):\n%s", diff)
+	}
+	if diff := cmp.Diff([]bool{false, false, true, false}, remains); diff != "" {
+		t.Fatalf("factor remains (-want +got):\n%s", diff)
+	}
+}

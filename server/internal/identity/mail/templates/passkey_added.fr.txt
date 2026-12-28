@@ -1,0 +1,6 @@
+Une clé d'accès a été ajoutée à votre compte AREA
+Bonjour,
+
+Une clé d'accès ou une clé de sécurité a été ajoutée à votre compte AREA. Si c'est votre premier second facteur, vous avez reçu 10 codes de secours : gardez-les en lieu sûr. Désormais, la connexion par mot de passe demande aussi une seconde étape. Elle ne propose pas encore les passkeys : sans application d'authentification, elle demande l'un de ces codes.
+
+Si vous n'êtes pas à l'origine de ce changement, contactez l'équipe AREA.

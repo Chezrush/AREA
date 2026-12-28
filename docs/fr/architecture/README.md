@@ -272,10 +272,10 @@ tables des quatre schémas sont **construites**.
 - Les suppressions sont définitives, pour le RGPD : supprimer un utilisateur supprime ses
   confirmations et ses sessions. Aucun point d'accès ne supprime encore un compte (**Prévu**). Seul un
   compte non confirmé est supprimé : quand son e-mail de confirmation ne part pas, ou quand son adresse est inscrite de nouveau.
-- Un événement d'identité (second facteur activé, retiré ou réinitialisé, rôles de plateforme modifiés) est écrit dans
+- Un événement d'identité (second facteur activé, retiré ou réinitialisé, passkey ajoutée ou retirée, rôles de plateforme modifiés) est écrit dans
   `outbox_events` dans la transaction du changement, avec sa tâche dans la file d'`identity` : un
   changement annulé n'émet rien (**Construit** : `authkit/events` ; l'activation et le retrait d'une
-  application d'authentification en émettent, les autres types n'ont pas encore d'émetteur). Un seul événement par type et par clé. La tâche envoie l'e-mail et marque l'événement
+  application d'authentification, et l'ajout et le retrait d'une passkey, en émettent, les autres types n'ont pas encore d'émetteur). Un seul événement par type et par clé. La tâche envoie l'e-mail et marque l'événement
   traité. Elle est tentée `IDENTITY_EVENT_MAX_ATTEMPTS` fois (15, environ un jour et demi) ; chaque
   échec est journalisé, le dernier comme une erreur. L'événement reste alors non traité et la tâche
   passe en `discarded` : River supprime ces tâches au bout de 7 jours et **rien ne les rejoue**. La

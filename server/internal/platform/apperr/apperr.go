@@ -42,6 +42,9 @@ const (
 	AuthFactorNotEnabled         Code = "auth.factor_not_enabled"
 	AuthEnrolmentNotStarted      Code = "auth.enrolment_not_started"
 	AuthFactorRequired           Code = "auth.factor_required"
+	AuthPasskeyRejected          Code = "auth.passkey_rejected"           //nolint:gosec // G101: an error code, not a credential
+	AuthPasskeyAlreadyRegistered Code = "auth.passkey_already_registered" //nolint:gosec // G101: an error code, not a credential
+	AuthPasskeyNotFound          Code = "auth.passkey_not_found"          //nolint:gosec // G101: an error code, not a credential
 	ConnectionNotFound           Code = "connection.not_found"
 	ConnectionNeedsReauth        Code = "connection.needs_reauth"
 	ConnectionInvalidState       Code = "connection.invalid_state"
@@ -113,6 +116,9 @@ var table = map[Code]mapping{
 	AuthFactorNotEnabled:         {codes.FailedPrecondition, http.StatusConflict},
 	AuthEnrolmentNotStarted:      {codes.FailedPrecondition, http.StatusConflict},
 	AuthFactorRequired:           {codes.PermissionDenied, http.StatusForbidden},
+	AuthPasskeyRejected:          {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	AuthPasskeyAlreadyRegistered: {codes.FailedPrecondition, http.StatusConflict},
+	AuthPasskeyNotFound:          {codes.NotFound, http.StatusNotFound},
 	ConnectionNotFound:           {codes.NotFound, http.StatusNotFound},
 	ConnectionNeedsReauth:        {codes.FailedPrecondition, http.StatusConflict},
 	ConnectionInvalidState:       {codes.InvalidArgument, http.StatusBadRequest},

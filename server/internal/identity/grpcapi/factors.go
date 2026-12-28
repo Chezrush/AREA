@@ -31,6 +31,9 @@ func (s *Server) GetFactors(ctx context.Context, req *identityv1.GetFactorsReque
 		RecoveryCodesRemaining: int32(factors.RecoveryCodes), //nolint:gosec // at most one set of codes
 		SecondStepEnabled:      factors.SecondStep,
 	}
+	for _, stored := range factors.Passkeys {
+		res.Passkeys = append(res.Passkeys, passkeyMessage(stored))
+	}
 	if factors.TOTP.Enabled {
 		res.TotpEnabledAt = timestamppb.New(factors.TOTP.Since)
 	}

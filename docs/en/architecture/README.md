@@ -258,9 +258,9 @@ tables of all four schemas are **built**.
 - Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions. No
   endpoint deletes an account yet (**Planned**). Only an unconfirmed account is removed: when its
   confirmation email cannot be sent, or when its address is registered again.
-- An identity event (second factor enabled, removed or reset, platform roles changed) is written to `outbox_events` in
+- An identity event (second factor enabled, removed or reset, passkey added or removed, platform roles changed) is written to `outbox_events` in
   the transaction of the change, with its job in the queue of `identity`: a change that is rolled
-  back emits nothing (**Built**: `authkit/events`; enabling and removing an authenticator application emit
+  back emits nothing (**Built**: `authkit/events`; enabling and removing an authenticator application, and adding and removing a passkey, emit
   one, the other kinds have no emitter yet). One event per kind
   and key. The job sends the email and marks the event handled. It is tried
   `IDENTITY_EVENT_MAX_ATTEMPTS` times (15, about a day and a half); each failure is logged, the last

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 
+	"github.com/Chezrush/AREA/authkit/secondfactor/passkey"
 	"github.com/Chezrush/AREA/authkit/secondfactor/totp"
 )
 
@@ -14,6 +15,7 @@ type Factors struct {
 	TOTP          totp.Status
 	RecoveryCodes int  // codes left
 	SecondStep    bool // signing in asks for a second step
+	Passkeys      []passkey.Passkey
 }
 
 // Factors returns the second factors of the user of a session.
@@ -34,7 +36,11 @@ func (a *Accounts) Factors(ctx context.Context, token string) (Factors, error) {
 	if err != nil {
 		return Factors{}, apiError(err)
 	}
-	return Factors{TOTP: status, RecoveryCodes: left, SecondStep: required}, nil
+	passkeys, err := a.passkeys.List(ctx, live.User.ID)
+	if err != nil {
+		return Factors{}, apiError(err)
+	}
+	return Factors{TOTP: status, RecoveryCodes: left, SecondStep: required, Passkeys: passkeys}, nil
 }
 
 // StartTOTPEnrolment gives a new secret to an authenticator application, this once. It asks for a

@@ -26,6 +26,7 @@ type Accounts interface {
 	Logout(ctx context.Context, token string) error
 	Reauthenticate(ctx context.Context, token, password string) (time.Time, error)
 	Factors
+	Passkeys
 }
 
 // Server implements IdentityService.

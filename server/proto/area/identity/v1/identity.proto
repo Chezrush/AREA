@@ -19,14 +19,17 @@ import "google/protobuf/timestamp.proto";
 // the stable code of the HTTP API and whose domain is "area.identity".
 //
 //	gRPC code            reason
-//	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token
+//	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token,
+//	                     auth.passkey_rejected
 //	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials,
 //	                     auth.invalid_second_step, auth.challenge_expired
 //	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required,
 //	                     auth.factor_required
+//	NOT_FOUND            auth.passkey_not_found
 //	RESOURCE_EXHAUSTED   auth.rate_limited, with a google.rpc.RetryInfo
 //	FAILED_PRECONDITION  idempotency.key_reused, auth.factor_already_enabled,
-//	                     auth.factor_not_enabled, auth.enrolment_not_started
+//	                     auth.factor_not_enabled, auth.enrolment_not_started,
+//	                     auth.passkey_already_registered
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
 //	INTERNAL             server.internal
@@ -148,6 +151,40 @@ service IdentityService {
   // (auth.reauthentication_required), FAILED_PRECONDITION
   // (auth.factor_not_enabled).
   rpc RegenerateRecoveryCodes(RegenerateRecoveryCodesRequest) returns (RegenerateRecoveryCodesResponse);
+
+  // BeginPasskeyRegistration returns the options of
+  // navigator.credentials.create, bound to the session for 5 minutes. A
+  // sensitive operation.
+  //
+  // Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+  // (auth.reauthentication_required; auth.factor_required for a staff member
+  // without TOTP).
+  rpc BeginPasskeyRegistration(BeginPasskeyRegistrationRequest) returns (BeginPasskeyRegistrationResponse);
+
+  // RegisterPasskey checks the answer of the authenticator and stores the
+  // passkey. The ceremony is used once, whatever the outcome, except for a
+  // refused name. A sensitive operation.
+  //
+  // Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+  // (auth.reauthentication_required, auth.factor_required), INVALID_ARGUMENT
+  // (auth.passkey_rejected; request.validation_failed on /name),
+  // FAILED_PRECONDITION (auth.enrolment_not_started,
+  // auth.passkey_already_registered).
+  rpc RegisterPasskey(RegisterPasskeyRequest) returns (RegisterPasskeyResponse);
+
+  // RenamePasskey renames a passkey of the user of a session.
+  //
+  // Errors: UNAUTHENTICATED (auth.unauthenticated), NOT_FOUND
+  // (auth.passkey_not_found), INVALID_ARGUMENT (request.validation_failed).
+  rpc RenamePasskey(RenamePasskeyRequest) returns (RenamePasskeyResponse);
+
+  // DeletePasskey removes a passkey, and the recovery codes when no second
+  // factor is left. A sensitive operation.
+  //
+  // Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+  // (auth.reauthentication_required, auth.factor_required), NOT_FOUND
+  // (auth.passkey_not_found).
+  rpc DeletePasskey(DeletePasskeyRequest) returns (DeletePasskeyResponse);
 }
 
 // User is an account, without any secret.
@@ -295,6 +332,8 @@ message GetFactorsResponse {
   int32 recovery_codes_remaining = 3;
   // Signing in asks for a second step, whatever the method.
   bool second_step_enabled = 4;
+  // Those of this host, oldest first.
+  repeated Passkey passkeys = 5;
 }
 
 // StartTotpEnrolmentRequest names a session by its token.
@@ -338,3 +377,60 @@ message RegenerateRecoveryCodesRequest {
 message RegenerateRecoveryCodesResponse {
   repeated string recovery_codes = 1;
 }
+
+// Passkey is a registered passkey, without its key or its credential identifier.
+message Passkey {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp created_at = 3;
+  // Unset until the passkey is used.
+  google.protobuf.Timestamp last_used_at = 4;
+  // It is copied to other devices.
+  bool synced = 5;
+}
+
+// BeginPasskeyRegistrationRequest names a session by its token.
+message BeginPasskeyRegistrationRequest {
+  string session_token = 1;
+}
+
+// BeginPasskeyRegistrationResponse is what the client gives its authenticator.
+message BeginPasskeyRegistrationResponse {
+  // The publicKey object of navigator.credentials.create, in JSON.
+  bytes options_json = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+// RegisterPasskeyRequest carries the answer of the authenticator.
+message RegisterPasskeyRequest {
+  string session_token = 1;
+  string name = 2;
+  // The PublicKeyCredential, in JSON.
+  bytes credential_json = 3;
+}
+
+// RegisterPasskeyResponse is the stored passkey. Never logged.
+message RegisterPasskeyResponse {
+  Passkey passkey = 1;
+  // Given once, when the passkey is the first second factor of the account.
+  repeated string recovery_codes = 2;
+}
+
+// RenamePasskeyRequest renames one passkey.
+message RenamePasskeyRequest {
+  string session_token = 1;
+  string passkey_id = 2;
+  string name = 3;
+}
+
+// RenamePasskeyResponse is empty.
+message RenamePasskeyResponse {}
+
+// DeletePasskeyRequest removes one passkey.
+message DeletePasskeyRequest {
+  string session_token = 1;
+  string passkey_id = 2;
+}
+
+// DeletePasskeyResponse is empty.
+message DeletePasskeyResponse {}

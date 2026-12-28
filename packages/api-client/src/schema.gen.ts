@@ -290,6 +290,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/factors/passkeys/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the registration of a passkey or security key
+         * @description Returns the options of `navigator.credentials.create`, in their JSON form
+         *     (`PublicKeyCredential.parseCreationOptionsFromJSON`). The ceremony is bound to the session,
+         *     lasts 5 minutes and replaces the pending one. The passkeys of the account are excluded.
+         *     Asks for a recent re-authentication. A staff member enables TOTP first. Codes:
+         *     `auth.unauthenticated`, `auth.reauthentication_required`, `auth.factor_required`.
+         */
+        post: operations["beginPasskeyRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/factors/passkeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store the passkey that the authenticator made
+         * @description Checks the answer of the authenticator against the pending ceremony of this session, which
+         *     it uses up, whatever the outcome (a name refused with a 422 on `/name` leaves it pending).
+         *     Asks for a recent re-authentication. There is no `Idempotency-Key` on purpose: a replay must
+         *     not return stored codes. Codes: `auth.unauthenticated`, `auth.reauthentication_required`,
+         *     `auth.factor_required`, `auth.enrolment_not_started` (no live ceremony: begin again),
+         *     `auth.passkey_already_registered`, `auth.passkey_rejected` (wrong origin, host, challenge
+         *     or signature).
+         */
+        post: operations["registerPasskey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/factors/passkeys/{passkeyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                passkeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a passkey
+         * @description Removes the passkey, and the recovery codes when no second factor is left. Asks for a recent
+         *     re-authentication. Codes: `auth.unauthenticated`, `auth.reauthentication_required`,
+         *     `auth.factor_required` (a staff member without TOTP), `auth.passkey_not_found`.
+         */
+        delete: operations["deletePasskey"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a passkey
+         * @description Codes: `auth.unauthenticated`, `auth.passkey_not_found`.
+         */
+        patch: operations["renamePasskey"];
+        trace?: never;
+    };
     "/v1/auth/factors/recovery-codes": {
         parameters: {
             query?: never;
@@ -687,6 +765,8 @@ export interface components {
             reauthenticatedUntil: components["schemas"]["Timestamp"];
         };
         Factors: {
+            /** @description Those of this host, oldest first. */
+            passkeys: components["schemas"]["Passkey"][];
             totp: {
                 enabled: boolean;
                 enabledAt?: components["schemas"]["Timestamp"];
@@ -708,6 +788,27 @@ export interface components {
         RecoveryCodes: {
             /** @description Single-use codes, `XXXX-XXXX-XXXX-XXXX`. */
             recoveryCodes: string[];
+        };
+        Passkey: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            createdAt: components["schemas"]["Timestamp"];
+            lastUsedAt?: components["schemas"]["Timestamp"];
+            /** @description It is copied to other devices. */
+            synced: boolean;
+        };
+        PasskeyOptions: {
+            /** @description `PublicKeyCredentialCreationOptions` in JSON. */
+            publicKey: {
+                [key: string]: unknown;
+            };
+            expiresAt: components["schemas"]["Timestamp"];
+        };
+        RegisteredPasskey: {
+            passkey: components["schemas"]["Passkey"];
+            /** @description Given once, when this is the first second factor of the account. */
+            recoveryCodes?: string[];
         };
         Connection: {
             /** Format: uuid */
@@ -900,7 +1001,8 @@ export interface components {
         /**
          * @description The credentials are valid but the account may not do this. On a sensitive account action,
          *     `auth.reauthentication_required`: confirm who you are on `/v1/auth/reauthenticate`, then retry.
-         *     `auth.factor_required` when a staff member tries to remove their second factor.
+         *     `auth.factor_required` when a staff member tries to remove their second factor, or to use
+         *     passkeys without TOTP.
          */
         Forbidden: {
             headers: {
@@ -934,7 +1036,10 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description A value is invalid (`request.validation_failed`); `errors` has one entry per field. */
+        /**
+         * @description A value is invalid (`request.validation_failed`, with one entry of `errors` per field), or a
+         *     token or passkey answer is refused.
+         */
         ValidationFailed: {
             headers: {
                 "X-Request-ID": components["headers"]["RequestID"];
@@ -1446,6 +1551,127 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    beginPasskeyRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the authenticator needs. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["Error"];
+        };
+    };
+    registerPasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Shown in the list; no control characters. */
+                    name: string;
+                    /** @description The `PublicKeyCredential` of `navigator.credentials.create`, as `toJSON()` gives it. */
+                    credential: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The passkey is registered. */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisteredPasskey"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    deletePasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                passkeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    renamePasskey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                passkeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description No control characters. */
+                    name: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Renamed. */
+            204: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             default: components["responses"]["Error"];
         };

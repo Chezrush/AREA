@@ -38,6 +38,7 @@ type fakeIdentity struct {
 	// factorToken is the session token of the last call about the second factor, factorUser the
 	// user that its context carried, confirmCode the code given, and factorErr their answer.
 	factorToken, factorUser, confirmCode string
+	passkeyRequest                       any // the last request about a passkey that names one
 	factorErr                            error
 	// secondStep makes Login answer a challenge instead of a session.
 	secondStep bool

@@ -53,16 +53,17 @@ type Passkeys interface { //nolint:iface // the port that the adapters implement
 	// it. It returns ErrNotFound when there is none.
 	TakeCeremony(ctx context.Context, userID uuid.UUID, rpID, kind string, bindingHash []byte, now time.Time) ([]byte, error)
 	// CreatePasskey stores a passkey. When the account had no second factor, it stores codeHashes
-	// as its recovery codes in the same transaction and reports it. It returns ErrPasskeyExists.
+	// as its recovery codes in the same transaction and says so. It reports the change in that
+	// transaction. It returns ErrPasskeyExists.
 	CreatePasskey(ctx context.Context, passkey Passkey, codeHashes [][]byte) (bool, error)
 	// Passkeys returns those of an account on one host, oldest first.
 	Passkeys(ctx context.Context, userID uuid.UUID, rpID string) ([]Passkey, error)
 	// RenamePasskey returns ErrNotFound when the account has no such passkey on this host.
 	RenamePasskey(ctx context.Context, userID uuid.UUID, rpID string, passkeyID uuid.UUID, name string) error
-	// DeletePasskey removes a passkey, and the recovery codes when no second factor is left. It
-	// returns ErrNotFound when the account has no such passkey on this host, and, when
+	// DeletePasskey removes a passkey, and the recovery codes when no second factor is left, and
+	// reports the change, all or nothing. It returns ErrNotFound when the account has no such passkey on this host, and, when
 	// requireTOTP is set, ErrTOTPRequired if the account has no confirmed TOTP secret.
-	DeletePasskey(ctx context.Context, userID uuid.UUID, rpID string, passkeyID uuid.UUID, requireTOTP bool) error
+	DeletePasskey(ctx context.Context, userID uuid.UUID, rpID string, passkeyID uuid.UUID, requireTOTP bool, now time.Time) error
 	// HasSecondFactor reports a confirmed TOTP secret or a passkey, on any host.
 	HasSecondFactor(ctx context.Context, userID uuid.UUID) (bool, error)
 }

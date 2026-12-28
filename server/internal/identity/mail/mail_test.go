@@ -192,6 +192,12 @@ func TestEventEmailsInBothLanguages(t *testing.T) {
 		{"disabled fr", "fr", events.Event{Kind: events.FactorDisabled}, "La seconde étape de votre compte AREA est désactivée", "a été retirée", ""},
 		{"disabled, passkey left en", "en", events.Event{Kind: events.FactorDisabled, FactorRemains: true}, "An authenticator application was removed from your AREA account", "recovery codes still work", "no longer work"},
 		{"disabled, passkey left fr", "fr", events.Event{Kind: events.FactorDisabled, FactorRemains: true}, "Une application d'authentification a été retirée de votre compte AREA", "fonctionnent toujours", "ne fonctionnent plus"},
+		{"passkey added en", "en", events.Event{Kind: events.PasskeyAdded}, "A passkey was added to your AREA account", "security key was added", ""},
+		{"passkey added fr", "fr", events.Event{Kind: events.PasskeyAdded}, "Une clé d'accès a été ajoutée à votre compte AREA", "clé de sécurité a été ajoutée", ""},
+		{"passkey removed, last factor en", "en", events.Event{Kind: events.PasskeyRemoved}, "A passkey was removed from your AREA account", "no longer work", "still work"},
+		{"passkey removed, last factor fr", "fr", events.Event{Kind: events.PasskeyRemoved}, "Une clé d'accès a été retirée de votre compte AREA", "ne fonctionnent plus", "toujours"},
+		{"passkey removed, another left en", "en", events.Event{Kind: events.PasskeyRemoved, FactorRemains: true}, "A passkey was removed from your AREA account", "recovery codes still work", "no longer work"},
+		{"passkey removed, another left fr", "fr", events.Event{Kind: events.PasskeyRemoved, FactorRemains: true}, "Une clé d'accès a été retirée de votre compte AREA", "fonctionnent toujours", "ne fonctionnent plus"},
 		{"roles en", "", roles, "The roles of your AREA account changed", "Roles added: support, ops", "Roles removed"},
 		{"roles fr", "fr", removed, "Les rôles de votre compte AREA ont changé", "Rôles retirés : support", "Rôles ajoutés"},
 	}
@@ -231,7 +237,7 @@ func TestEventEmailWithoutTemplate(t *testing.T) {
 // Every supported language has every message: a new one cannot fall back to English unnoticed.
 func TestEverySupportedLanguageHasEveryTemplate(t *testing.T) {
 	for _, language := range lang.Supported() {
-		for _, message := range []string{"confirm", string(events.FactorReset), string(events.RoleChanged), string(events.FactorEnabled), string(events.FactorDisabled)} {
+		for _, message := range []string{"confirm", string(events.FactorReset), string(events.RoleChanged), string(events.FactorEnabled), string(events.FactorDisabled), string(events.PasskeyAdded), string(events.PasskeyRemoved)} {
 			if _, err := fs.Stat(os.DirFS("templates"), message+"."+language+".txt"); err != nil {
 				t.Error(err)
 			}

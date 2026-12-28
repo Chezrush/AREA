@@ -120,6 +120,8 @@ func TestValidate(t *testing.T) {
 		"factor reset":          {valid(events.FactorReset), true},
 		"factor enabled":        {valid(events.FactorEnabled), true},
 		"factor disabled":       {valid(events.FactorDisabled), true},
+		"passkey added":         {valid(events.PasskeyAdded), true},
+		"passkey removed":       {valid(events.PasskeyRemoved), true},
 		"role added":            {added, true},
 		"role removed":          {removed, true},
 		"role change of no one": {valid(events.RoleChanged), false},
