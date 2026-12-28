@@ -89,7 +89,7 @@
       "not_connected": "Not connected",
       "not_needed": "No account needed"
     },
-    "account": { "default": "account {{account}}" },
+    "account": { "default": "Account {{account}}" },
     "connect": {
       "not_connected": "Connect {{service}}",
       "needs_reauth": "Reconnect {{service}}",
