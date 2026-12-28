@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
@@ -55,6 +56,8 @@ func someCatalog(t *testing.T) *connectorv1.GetCatalogResponse {
 		CatalogVersion: "abc",
 		Providers: []*connectorv1.Provider{{
 			Id: "github", Name: text, Description: text, AuthType: connectorv1.AuthType_AUTH_TYPE_OAUTH2,
+			Category: "dev", Display: &connectorv1.Display{Mark: "Gh", Color: "cassis"},
+			Permissions: []*connectorv1.Permission{{Scope: "public_repo", Description: &connectorv1.LocalizedText{En: "Read", Fr: "Lire"}}},
 			Actions: []*connectorv1.Action{{
 				Id: "new_issue", Description: text, ParamsSchema: schema,
 				Outputs: map[string]connectorv1.OutputType{"opened_at": connectorv1.OutputType_OUTPUT_TYPE_DATETIME},
@@ -95,6 +98,15 @@ func TestAboutServesTheCatalogue(t *testing.T) {
 	if github.Auth.Type != httpapi.ServiceAuthTypeOauth2 || len(github.Actions) != 1 || len(github.Reactions) != 1 {
 		t.Fatalf("service: %+v", github)
 	}
+	if github.Category == nil || *github.Category != "dev" || github.Display == nil || *github.Display != (httpapi.ServiceDisplay{Mark: "Gh", Color: httpapi.ServiceDisplayColorCassis}) {
+		t.Errorf("presentation: %s", res.body)
+	}
+	if want := (httpapi.Permission{Scope: "public_repo", Description: httpapi.LocalizedText{En: "Read", Fr: "Lire"}}); github.Permissions == nil || !slices.Equal(*github.Permissions, []httpapi.Permission{want}) {
+		t.Errorf("permissions: %s", res.body)
+	}
+	if clock := body.Services[1]; clock.Category != nil || clock.Display != nil || clock.Permissions != nil {
+		t.Errorf("a service without presentation: %+v", clock)
+	}
 	action := github.Actions[0]
 	if action.Outputs["opened_at"] != httpapi.ComponentOutputsDatetime {
 		t.Errorf("outputs: %v", action.Outputs)
@@ -102,6 +114,17 @@ func TestAboutServesTheCatalogue(t *testing.T) {
 	count := action.Params.Properties["count"]
 	if count.Label == nil || count.Label.Fr != "Nombre" || count.Maximum == nil || *count.Maximum != 16777217 {
 		t.Errorf("parameter: %s", res.body)
+	}
+}
+
+// A color that only a newer connector knows leaves the rest of the catalogue readable.
+func TestAboutWithAnUnknownColor(t *testing.T) {
+	catalog := someCatalog(t)
+	catalog.Providers[0].Display.Color = "menthe"
+	res := about(t, fakeConnector{catalog: catalog}, "")
+	var body httpapi.About
+	if err := json.Unmarshal(res.body, &body); err != nil || res.status != http.StatusOK || body.Services[0].Display != nil {
+		t.Errorf("status %d, %v: %s", res.status, err, res.body)
 	}
 }
 

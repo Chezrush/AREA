@@ -45,6 +45,29 @@ func TestEveryRegisteredManifestIsValid(t *testing.T) {
 	}
 }
 
+// The clients show what a service may do from the catalogue only.
+func TestEveryRequestedScopeIsPutIntoWords(t *testing.T) {
+	built, err := catalog.Build(providers.All())
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared, err := catalog.OAuthProviders(providers.All())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range built.GetProviders() {
+		worded := map[string]bool{}
+		for _, permission := range p.GetPermissions() {
+			worded[permission.GetScope()] = permission.GetDescription().GetEn() != "" && permission.GetDescription().GetFr() != ""
+		}
+		for _, scope := range declared[p.GetId()].Scopes {
+			if !worded[scope] {
+				t.Errorf("%s: the scope %q has no wording in en and fr", p.GetId(), scope)
+			}
+		}
+	}
+}
+
 // A component without handler would be shown to users and fail at run time.
 func TestEveryDeclaredComponentHasAHandler(t *testing.T) {
 	for _, module := range providers.All() {

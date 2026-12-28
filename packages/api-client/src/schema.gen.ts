@@ -461,8 +461,36 @@ export interface components {
                 /** @enum {string} */
                 type: "oauth2" | "none";
             };
+            /**
+             * @description What the service is about: `dev`, `streaming`, `music`, `organization` or `communication`.
+             *     Clients translate it; the list may grow, so an unknown value goes with the others.
+             * @example dev
+             */
+            category?: string;
+            display?: components["schemas"]["ServiceDisplay"];
+            /** @description What connecting the service allows. Absent when it asks for no permission. */
+            permissions?: components["schemas"]["Permission"][];
             actions: components["schemas"]["Component"][];
             reactions: components["schemas"]["Component"][];
+        };
+        /** @description How to draw a service whose logo the client does not have. */
+        ServiceDisplay: {
+            /** @example Gh */
+            mark: string;
+            /**
+             * @description Name of a colour token of the clients, which gives its value in each theme.
+             * @enum {string}
+             */
+            color: "mandarine" | "curacao" | "litchi" | "pistache" | "grenadine" | "orgeat" | "cassis";
+        };
+        /** @description What one scope allows, in words. */
+        Permission: {
+            /**
+             * @description Name of the scope at the service. Several permissions can share it.
+             * @example public_repo
+             */
+            scope: string;
+            description: components["schemas"]["LocalizedText"];
         };
         /** @description An action or a reaction. */
         Component: {

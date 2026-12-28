@@ -77,6 +77,9 @@ func aboutBody(catalog *connectorv1.GetCatalogResponse) (About, error) {
 			Description: optionalText(provider.GetDescription()),
 			Actions:     []Component{},
 			Reactions:   []Component{},
+			Category:    optional(provider.GetCategory()),
+			Display:     displayBody(provider.GetDisplay()),
+			Permissions: permissionsBody(provider.GetPermissions()),
 		}
 		switch provider.GetAuthType() {
 		case connectorv1.AuthType_AUTH_TYPE_OAUTH2:
@@ -103,6 +106,36 @@ func aboutBody(catalog *connectorv1.GetCatalogResponse) (About, error) {
 		body.Services = append(body.Services, service)
 	}
 	return body, nil
+}
+
+// displayBody leaves out a color that this version of the contract does not
+// have: a drawing detail must not take the catalogue down.
+func displayBody(d *connectorv1.Display) *ServiceDisplay {
+	color := ServiceDisplayColor(d.GetColor())
+	if !color.Valid() {
+		return nil
+	}
+	return &ServiceDisplay{Mark: d.GetMark(), Color: color}
+}
+
+// permissionsBody is nil without permission: the field is then left out.
+func permissionsBody(permissions []*connectorv1.Permission) *[]Permission {
+	if len(permissions) == 0 {
+		return nil
+	}
+	body := make([]Permission, len(permissions))
+	for i, p := range permissions {
+		body[i] = Permission{Scope: p.GetScope(), Description: localizedText(p.GetDescription())}
+	}
+	return &body
+}
+
+// optional is nil for an empty text, which the contract leaves out.
+func optional(text string) *string {
+	if text == "" {
+		return nil
+	}
+	return &text
 }
 
 // declaration is what an action and a reaction of the catalogue have in common.

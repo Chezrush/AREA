@@ -3,6 +3,8 @@ id: google
 manifest_version: 1
 name: { en: Google, fr: Google }
 description: { en: "Follow your Gmail inbox and fill your calendar", fr: "Suivre votre boîte Gmail et remplir votre agenda" }
+category: organization
+display: { mark: Go, color: mandarine }
 auth:
   type: oauth2
   authorize_url: https://accounts.google.com/o/oauth2/v2/auth
@@ -17,6 +19,11 @@ auth:
   client_auth: body
   client_id_env: GOOGLE_CLIENT_ID
   client_secret_env: GOOGLE_CLIENT_SECRET
+permissions:
+  - scope: https://www.googleapis.com/auth/gmail.metadata
+    description: { en: "Gmail: read the headers (sender, recipients, subject, date and others) and the labels of the emails, never their content", fr: "Gmail : lire les en-têtes (expéditeur, destinataires, objet, date et autres) et les libellés des e-mails, jamais leur contenu" }
+  - scope: https://www.googleapis.com/auth/calendar.events.owned
+    description: { en: "Calendar: see, create, change and delete the events of the calendars that you own", fr: "Agenda : voir, créer, modifier et supprimer les événements des agendas dont vous êtes propriétaire" }
 actions:
   - id: new_email
     description: { en: "I receive a new email", fr: "Je reçois un nouvel email" }

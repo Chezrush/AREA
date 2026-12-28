@@ -57,3 +57,16 @@ form for a new service in both languages without any change.
   within what both read.
 - An incompatible change of the format or of `/about.json` raises `manifest_version` or
   `schema_version`.
+
+## Update of 2026-12-27: what the screens show
+
+The service screens show what AREA may do at a service, a mark and a colour, and the store sorts by
+category. A manifest now declares them, so that no client holds a table of the services (#483):
+
+- `category`: one of `dev`, `streaming`, `music`, `organization`, `communication`;
+- `display`: a `mark` of two letters and a `color`, the name of a token of `packages/ui-tokens` and not a
+  value, since each theme has its own;
+- `permissions`: what each scope allows, in both languages. Every scope of `auth` needs at least one, and
+  the text says what the scope gives, not only what the product does with it.
+
+All three are required in a manifest and optional in `/about.json`: `schema_version` stays 1.

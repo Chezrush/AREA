@@ -155,6 +155,11 @@ func (f *fakeProvider) manifest(id string) []byte {
 id: ` + id + `
 manifest_version: 1
 name: { en: Fake, fr: Factice }
+category: dev
+display: { mark: Fk, color: cassis }
+permissions:
+  - { scope: read, description: { en: Read, fr: Lire } }
+  - { scope: write, description: { en: Write, fr: Écrire } }
 auth:
   type: oauth2
   authorize_url: ` + f.URL + `/authorize

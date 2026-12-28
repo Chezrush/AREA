@@ -28,6 +28,8 @@ func runManifest(id, auth string) []byte {
 id: ` + id + `
 manifest_version: 1
 name: { en: Fake, fr: Factice }
+category: dev
+display: { mark: Fk, color: cassis }
 auth: ` + auth + `
 actions:
   - id: new_item
