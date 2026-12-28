@@ -139,44 +139,6 @@ func (s *Server) RecordEvents(ctx context.Context, req *enginev1.RecordEventsReq
 	return resp, nil
 }
 
-// ListRuns lists the caller's runs, newest first.
-func (s *Server) ListRuns(ctx context.Context, req *enginev1.ListRunsRequest) (*enginev1.ListRunsResponse, error) {
-	user, err := caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	f := runs.Filter{Limit: int(req.GetLimit()), Cursor: req.GetCursor()}
-	if f.Limit == 0 {
-		f.Limit = runs.DefaultLimit
-	}
-	if f.Limit < 1 || f.Limit > runs.MaxLimit {
-		return nil, apiError(apperr.RequestInvalid, "limit must be between 1 and 100")
-	}
-	if id := req.GetWorkflowId(); id != "" {
-		if f.WorkflowID, err = uuid.Parse(id); err != nil {
-			return nil, apiError(apperr.RequestInvalid, "workflow_id is not a UUID")
-		}
-	}
-
-	list, next, err := s.runs.List(ctx, user, f)
-	switch {
-	case errors.Is(err, runs.ErrInvalidCursor):
-		return nil, apiError(apperr.RequestInvalid, "cursor is invalid")
-	case err != nil:
-		s.logger.ErrorContext(ctx, "list runs failed", slog.Any("error", err))
-		return nil, apiError(apperr.EngineUnavailable, "runs not read, retry later")
-	}
-	resp := &enginev1.ListRunsResponse{Runs: make([]*enginev1.Run, len(list)), NextCursor: next}
-	for i, r := range list {
-		if resp.Runs[i], err = runProto(r); err != nil {
-			return nil, s.unreadable(ctx, r.ID, err)
-		}
-		// GetRun gives them: see the proto.
-		resp.Runs[i].TriggerOutputs = nil
-	}
-	return resp, nil
-}
-
 // GetRun returns one of the caller's runs with its steps.
 func (s *Server) GetRun(ctx context.Context, req *enginev1.GetRunRequest) (*enginev1.GetRunResponse, error) {
 	user, err := caller(ctx)
@@ -257,6 +219,8 @@ func runProto(r runs.Run) (*enginev1.Run, error) {
 		TriggerOutputs:    outputs,
 		ErrorCode:         r.ErrorCode,
 		FailedNodeId:      r.FailedNodeID,
+		LastNodeId:        r.LastNodeID,
+		NextRetryAt:       timestamp(r.NextRetryAt),
 	}
 	for _, st := range r.Steps {
 		inputs, err := structpb.NewStruct(st.Inputs)

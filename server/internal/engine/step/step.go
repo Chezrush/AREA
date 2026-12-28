@@ -150,11 +150,14 @@ func (w *Worker) failed(ctx context.Context, runID uuid.UUID, nodeID string, att
 		if err := w.saveStep(ctx, q, runID, nodeID, attempt, "retrying", started, now, res); err != nil {
 			return err
 		}
-		if err := q.MarkRunRetrying(ctx, db.MarkRunRetryingParams{Now: now, ID: pgUUID(runID)}); err != nil {
+		at := now.Time.Add(wait)
+		if err := q.MarkRunRetrying(ctx, db.MarkRunRetryingParams{
+			Now: now, NextRetryAt: pgtype.Timestamptz{Time: at, Valid: true}, ID: pgUUID(runID),
+		}); err != nil {
 			return fmt.Errorf("step: mark run retrying: %w", err)
 		}
 		next := jobs.StepArgs{RunID: runID.String(), NodeID: nodeID, Attempt: attempt + 1}
-		return w.q.EnqueueTx(ctx, tx, next, queue.InsertOpts{Unique: true, ScheduledAt: now.Time.Add(wait)})
+		return w.q.EnqueueTx(ctx, tx, next, queue.InsertOpts{Unique: true, ScheduledAt: at})
 	})
 }
 

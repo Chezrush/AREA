@@ -72,8 +72,7 @@ service WorkflowService {
 
   // GetVersion returns one immutable version by its identifier: the same
   // identifier gives the same graph, whatever happened to the workflow since,
-  // until the workflow is deleted. gateway calls it too, for the version number
-  // and the node kinds that the HTTP API shows on a run.
+  // until the workflow is deleted.
   //
   // Errors: NOT_FOUND (unknown, deleted or another user's: retrying cannot
   // succeed), INVALID_ARGUMENT, UNAVAILABLE.
@@ -98,6 +97,21 @@ service WorkflowService {
   //
   // Errors: those of GetVersionByNumber and of Update.
   rpc RestoreVersion(RestoreVersionRequest) returns (RestoreVersionResponse);
+
+  // DescribeVersions gives what a list of runs shows of several versions at
+  // once: the workflow's current name and the nodes without their parameters. A
+  // version that is unknown, deleted or another user's is left out.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: more than 100 identifiers, or one
+  // that is not a UUID), UNAVAILABLE.
+  rpc DescribeVersions(DescribeVersionsRequest) returns (DescribeVersionsResponse);
+
+  // FindByName returns the caller's workflows whose name contains a text,
+  // whatever the case and the accents, newest first, 1000 at most.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: text empty, over 100 characters
+  // or with a null one), UNAVAILABLE.
+  rpc FindByName(FindByNameRequest) returns (FindByNameResponse);
 
   // List returns the caller's workflows, newest first, cursor-paginated.
   //
@@ -470,4 +484,49 @@ message Dependent {
   string workflow_id = 1;
   string name = 2;
   bool enabled = 3;
+}
+
+// DescribeVersionsRequest names the versions to describe.
+message DescribeVersionsRequest {
+  repeated string version_ids = 1;
+}
+
+// DescribeVersionsResponse has one entry per version found, in any order.
+message DescribeVersionsResponse {
+  repeated VersionDescription versions = 1;
+}
+
+// VersionDescription is a version without the parameters of its nodes.
+message VersionDescription {
+  string version_id = 1;
+  string workflow_id = 2;
+  // Current name of the workflow, not the one it had at this version.
+  string workflow_name = 3;
+  // Number within the workflow, from 1.
+  int32 version = 4;
+  // In the order they run, the branch where the condition holds first.
+  repeated NodeDescription nodes = 5;
+}
+
+// NodeDescription is a node without its parameters.
+message NodeDescription {
+  string id = 1;
+  NodeKind kind = 2;
+  // Empty on a condition node.
+  string provider_id = 3;
+  // Empty on a condition node.
+  string component_id = 4;
+  // BRANCH_TRUE or BRANCH_FALSE on a node that follows the condition, unset on
+  // the others.
+  Branch branch = 5;
+}
+
+// FindByNameRequest carries the text to look for.
+message FindByNameRequest {
+  string text = 1;
+}
+
+// FindByNameResponse identifies the workflows found.
+message FindByNameResponse {
+  repeated string workflow_ids = 1;
 }

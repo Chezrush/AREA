@@ -142,6 +142,15 @@ func (e *env) work(ctx context.Context, runID, nodeID string, attempt int) error
 	return e.worker.Work(ctx, &queue.Job[jobs.StepArgs]{Attempt: 1, MaxAttempts: 5, Args: jobs.StepArgs{RunID: runID, NodeID: nodeID, Attempt: attempt}})
 }
 
+func (e *env) nextRetry(ctx context.Context, t *testing.T, runID uuid.UUID) *time.Time {
+	t.Helper()
+	var at *time.Time
+	if err := e.pool.QueryRow(ctx, `SELECT next_retry_at FROM runs WHERE id = $1`, runID.String()).Scan(&at); err != nil {
+		t.Fatal(err)
+	}
+	return at
+}
+
 type runState struct {
 	status   string
 	code     string
@@ -423,6 +432,9 @@ func TestTransientErrorIsRetriedWithGrowingDelaysThenFails(t *testing.T) {
 		if args.Attempt != attempt+1 || !at.Equal(now.Add(waits[attempt-1])) {
 			t.Fatalf("after attempt %d: next job %+v at %v, want attempt %d in %v", attempt, args, at, attempt+1, waits[attempt-1])
 		}
+		if told := e.nextRetry(ctx, t, runID); told == nil || !told.Equal(at) {
+			t.Fatalf("after attempt %d: the run announces %v, the job is due at %v", attempt, told, at)
+		}
 		// The same attempt delivered again calls nothing.
 		if err := e.work(ctx, runID.String(), "a", attempt); err != nil {
 			t.Fatal(err)
@@ -439,6 +451,9 @@ func TestTransientErrorIsRetriedWithGrowingDelaysThenFails(t *testing.T) {
 	}
 	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != "provider.unavailable" || !s.finished {
 		t.Fatalf("run = %+v", s)
+	}
+	if told := e.nextRetry(ctx, t, runID); told != nil {
+		t.Fatalf("a failed run announces an attempt at %v", told)
 	}
 	if runs, _ := e.counted(ctx, t, "failed"); runs != 1 {
 		t.Fatalf("%d failed runs counted, want one", runs)

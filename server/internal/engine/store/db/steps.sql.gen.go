@@ -16,7 +16,8 @@ UPDATE runs
 SET status      = $1,
     error_code  = $2,
     started_at  = COALESCE(started_at, $3),
-    finished_at = $3
+    finished_at = $3,
+    next_retry_at = NULL
 WHERE id = $4 AND status NOT IN ('succeeded', 'failed', 'rejected', 'expired')
 RETURNING created_at, trace_id
 `
@@ -144,17 +145,18 @@ func (q *Queries) LockRun(ctx context.Context, id pgtype.UUID) (string, error) {
 
 const markRunRetrying = `-- name: MarkRunRetrying :exec
 UPDATE runs
-SET status = 'retrying', started_at = COALESCE(started_at, $1)
-WHERE id = $2 AND status IN ('queued', 'running')
+SET status = 'retrying', started_at = COALESCE(started_at, $1), next_retry_at = $2
+WHERE id = $3 AND status IN ('queued', 'running', 'retrying')
 `
 
 type MarkRunRetryingParams struct {
-	Now pgtype.Timestamptz
-	ID  pgtype.UUID
+	Now         pgtype.Timestamptz
+	NextRetryAt pgtype.Timestamptz
+	ID          pgtype.UUID
 }
 
 func (q *Queries) MarkRunRetrying(ctx context.Context, arg MarkRunRetryingParams) error {
-	_, err := q.db.Exec(ctx, markRunRetrying, arg.Now, arg.ID)
+	_, err := q.db.Exec(ctx, markRunRetrying, arg.Now, arg.NextRetryAt, arg.ID)
 	return err
 }
 
@@ -209,7 +211,7 @@ func (q *Queries) SaveStep(ctx context.Context, arg SaveStepParams) error {
 
 const startRun = `-- name: StartRun :exec
 UPDATE runs
-SET status = 'running', started_at = COALESCE(started_at, $1)
+SET status = 'running', started_at = COALESCE(started_at, $1), next_retry_at = NULL
 WHERE id = $2 AND status IN ('queued', 'retrying')
 `
 
