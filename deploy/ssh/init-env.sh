@@ -28,6 +28,8 @@ WORKFLOW_DB_PASSWORD=$(openssl rand -hex 32)
 ENGINE_DB_PASSWORD=$(openssl rand -hex 32)
 # Encrypts the third-party tokens: back it up apart from the database, they are lost without it.
 CONNECTOR_TOKEN_KEY=$(openssl rand -base64 32)
+# Encrypts the TOTP secrets: back it up apart from the database, they are lost without it.
+IDENTITY_TOTP_KEY=$(openssl rand -base64 32)
 GATEWAY_TOKEN_SIGNING_KEY=$signing
 GATEWAY_TOKEN_PUBLIC_KEY=$public
 VARS

@@ -164,6 +164,7 @@ services:
       <<: *otel-env
       IDENTITY_GATEWAY_PUBLIC_KEY: *gateway-public-key
       IDENTITY_DATABASE_URL: &identity-db "postgres://identity:${IDENTITY_DB_PASSWORD:?set IDENTITY_DB_PASSWORD in .env (see .env.example)}@postgres:5432/${POSTGRES_DB:-area}?sslmode=disable"
+      IDENTITY_TOTP_KEY: "${IDENTITY_TOTP_KEY:?set IDENTITY_TOTP_KEY in .env (see .env.example)}"
     env_file:
       - path: ./server/cmd/identity/.env
         required: false

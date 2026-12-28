@@ -1,6 +1,8 @@
 package identity_test
 
 import (
+	"encoding/base64"
+	"strings"
 	"testing"
 
 	"github.com/Chezrush/AREA/server/internal/identity"
@@ -41,6 +43,33 @@ func TestInvalidValuesAreRefused(t *testing.T) {
 			}
 			if cfg.Validate() == nil {
 				t.Fatalf("%s=%q was accepted", name, value)
+			}
+		})
+	}
+}
+
+func TestTOTPKey(t *testing.T) {
+	key := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 32)))
+	example := base64.StdEncoding.EncodeToString([]byte("area-dev-only-totp-key-32-bytes!"))
+	for name, test := range map[string]struct {
+		key, environment string
+		accepted         bool
+	}{
+		"a key":                      {key, "production", true},
+		"the example in development": {example, "development", true},
+		"the example in production":  {example, "production", false},
+		"missing":                    {"", "development", false},
+		"not base64":                 {"not a key!", "development", false},
+		"too short":                  {base64.StdEncoding.EncodeToString([]byte("short")), "development", false},
+		"too long":                   {base64.StdEncoding.EncodeToString([]byte(strings.Repeat("k", 33))), "development", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			envelope, err := identity.Config{TOTPKey: test.key, Environment: test.environment}.TOTPEnvelope()
+			if (err == nil) != test.accepted || (envelope != nil) != test.accepted {
+				t.Fatalf("TOTPEnvelope() = %v, %v, want accepted %v", envelope, err, test.accepted)
+			}
+			if err != nil && test.key != "" && strings.Contains(err.Error(), test.key) {
+				t.Fatalf("the error quotes the key: %v", err)
 			}
 		})
 	}

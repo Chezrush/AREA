@@ -73,6 +73,13 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if rt.DatabaseURL == "" {
 		return service.Process{}, errors.New("identity: DATABASE_URL is required")
 	}
+	// Read now, although no route enrolls yet: a missing or wrong key must stop the start-up, not
+	// the first enrolment.
+	totpEnvelope, err := cfg.TOTPEnvelope()
+	if err != nil {
+		return service.Process{}, err
+	}
+	rt.Logger.InfoContext(ctx, "totp encryption key", slog.String("key_id", totpEnvelope.KeyID()))
 	library, err := cfg.NewLibrary()
 	if err != nil {
 		return service.Process{}, err

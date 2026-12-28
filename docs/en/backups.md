@@ -77,7 +77,8 @@ back.
 
 - The OAuth tokens and secrets of the connections are encrypted in the database, so in the copies too. The key,
   `CONNECTOR_TOKEN_KEY`, is in `.env` and never in a copy. **Keep `.env` somewhere else as well**: without the key,
-  a restored product works, but every user must connect their services again.
+  a restored product works, but every user must connect their services again. The same goes for
+  `IDENTITY_TOTP_KEY`, which encrypts the TOTP secrets ([second factor](second-factor.md)).
 - Passwords are argon2id hashes, and sessions and confirmation links are digests.
 - **The rest is readable**: e-mail addresses, workflows and the data of the runs. Only the administrator of the
   host can read the files (mode `600`).

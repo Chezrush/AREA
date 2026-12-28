@@ -2,12 +2,18 @@
 package identity
 
 import (
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net/mail"
 	"net/url"
 	"time"
+
+	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 )
+
+// exampleTOTPKey is the key of .env.example. It is public, so only development may use it.
+const exampleTOTPKey = "area-dev-only-totp-key-32-bytes!"
 
 // minConfirmationTTL is how long the contract keeps an idempotency key: the key
 // goes away with an account that is never confirmed, or that is replaced.
@@ -16,6 +22,10 @@ const minConfirmationTTL = 24 * time.Hour
 // Config is the configuration of identity, read from IDENTITY_* variables.
 type Config struct {
 	SignInConfig
+
+	Environment string `env:"ENVIRONMENT" envDefault:"development"`
+	// TOTPKey encrypts the TOTP secrets: 32 bytes in base64.
+	TOTPKey string `env:"TOTP_KEY"`
 
 	SMTPAddr     string `env:"SMTP_ADDR"     envDefault:"mailpit:1025"`
 	SMTPUsername string `env:"SMTP_USERNAME"`
@@ -86,4 +96,17 @@ func (c Config) Validate() error {
 	}
 	errs = append(errs, c.validateSignIn())
 	return errors.Join(errs...)
+}
+
+// TOTPEnvelope returns the encryption of the TOTP secrets, or why the key cannot be used. The
+// error never quotes the value.
+func (c Config) TOTPEnvelope() (*crypto.Envelope, error) {
+	key, err := base64.StdEncoding.DecodeString(c.TOTPKey)
+	if err != nil || len(key) != crypto.KeySize {
+		return nil, fmt.Errorf("IDENTITY_TOTP_KEY must be %d bytes in base64 (openssl rand -base64 32)", crypto.KeySize)
+	}
+	if string(key) == exampleTOTPKey && c.Environment != "development" {
+		return nil, errors.New("IDENTITY_TOTP_KEY is the public key of .env.example: it is refused outside development")
+	}
+	return crypto.NewEnvelope(key)
 }

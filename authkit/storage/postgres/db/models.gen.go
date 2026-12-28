@@ -26,6 +26,14 @@ type OutboxEvent struct {
 	HandledAt  pgtype.Timestamptz
 }
 
+type RecoveryCode struct {
+	ID        pgtype.UUID
+	UserID    pgtype.UUID
+	CodeHash  []byte
+	UsedAt    pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
+}
+
 type Session struct {
 	ID                 pgtype.UUID
 	UserID             pgtype.UUID
@@ -55,6 +63,15 @@ type StatsUsersDaily struct {
 type StatsUsersTotal struct {
 	Total    int64
 	Active7d int64
+}
+
+type TotpCredential struct {
+	UserID       pgtype.UUID
+	SecretSealed []byte
+	KeyID        string
+	ConfirmedAt  pgtype.Timestamptz
+	LastUsedStep int64
+	CreatedAt    pgtype.Timestamptz
 }
 
 type User struct {
