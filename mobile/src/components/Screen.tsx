@@ -34,6 +34,7 @@ export function Screen({ children, banner, refresh, hasHeader = false }: ScreenP
     >
       {banner ? <View style={{ paddingTop: top, ...sides }}>{banner}</View> : null}
       <ScrollView
+        testID="screen"
         contentContainerStyle={{
           flexGrow: 1,
           gap: space['4'],

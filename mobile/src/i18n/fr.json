@@ -128,20 +128,22 @@
   },
   "workflows": {
     "title": {
-      "default": "Mes workflows"
+      "default": "Mes AREA"
     },
     "state": {
-      "enabled": "Activé",
-      "disabled": "Désactivé"
+      "enabled": "Actif",
+      "disabled": "En pause",
+      "broken": "À reconnecter"
     },
     "toggle": {
       "label": "Activer {{name}}"
     },
     "empty": {
-      "default": "Vous n'avez pas encore de workflow. Créez-les dans l'application web, puis tirez vers le bas ici pour actualiser."
+      "title": "Un AREA se crée sur le web, dans le builder.",
+      "default": "Il apparaîtra ici tout seul. Vous pourrez l'activer, le mettre en pause et voir chaque exécution depuis votre téléphone."
     },
     "loading": {
-      "default": "Chargement de vos workflows…"
+      "default": "Chargement de vos AREA…"
     },
     "more": {
       "default": "Afficher plus",
@@ -152,6 +154,31 @@
     },
     "toggleFailed": {
       "default": "{{name}} n'a pas pu être modifié. {{reason}}"
+    },
+    "allGood": {
+      "default": "Tout roule"
+    },
+    "needs": {
+      "one": "1 AREA a besoin de vous",
+      "other": "{{count}} AREA ont besoin de vous"
+    },
+    "none": {
+      "default": "Pas encore d'AREA"
+    },
+    "stale": {
+      "default": "Voici les dernières informations lues"
+    },
+    "reconnect": {
+      "default": "Reconnecter {{service}}"
+    },
+    "back": {
+      "default": "Retour à Mes AREA"
+    },
+    "web": {
+      "open": "Ouvrir AREA sur le web",
+      "browser": "S'ouvre dans le navigateur",
+      "before": "Pour créer ou modifier un AREA, ouvrez",
+      "after": "sur un ordinateur. Ici, vous les activez, les mettez en pause et les suivez."
     }
   },
   "settings": {
@@ -177,10 +204,10 @@
   },
   "runs": {
     "title": {
-      "default": "Historique"
+      "default": "Dernières exécutions"
     },
     "empty": {
-      "default": "Ce workflow ne s'est pas encore exécuté."
+      "default": "Cet AREA ne s'est pas encore exécuté."
     },
     "loading": {
       "default": "Chargement de l'historique…"
@@ -195,14 +222,25 @@
       "rejected": "Refusé par un validateur",
       "expired": "Expiré sans validation"
     },
-    "startedAt": {
-      "default": "Lancé {{date}}"
-    },
     "failedAt": {
       "default": "Échec à : {{node}}"
     },
-    "summary": {
-      "default": "{{status}}, {{date}}"
+    "day": {
+      "today": "Aujourd'hui",
+      "yesterday": "Hier"
+    }
+  },
+  "steps": {
+    "title": {
+      "default": "La chaîne"
+    },
+    "condition": {
+      "default": "Condition",
+      "mark": "Si",
+      "stops": "Si elle n'est pas remplie, l'AREA s'arrête là."
+    },
+    "otherwise": {
+      "default": "S'exécute quand la condition n'est pas remplie."
     }
   }
 }
