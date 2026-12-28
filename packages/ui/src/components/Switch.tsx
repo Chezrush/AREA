@@ -5,7 +5,7 @@ import { Icon } from './Icon';
 /** Props of {@link Switch}. */
 export type SwitchProps = Pick<
   AriaSwitchProps,
-  'isSelected' | 'defaultSelected' | 'onChange' | 'isDisabled'
+  'isSelected' | 'defaultSelected' | 'onChange' | 'isDisabled' | 'isReadOnly'
 > & {
   /** Says what is switched, such as "Enable Daily digest". */
   label: string;
@@ -26,7 +26,7 @@ export function Switch({ label, showLabel = false, isLabelFirst = false, ...prop
   return (
     <AriaSwitch
       {...props}
-      className={`group min-h-target cursor-pointer items-center gap-3 type-body disabled:cursor-not-allowed disabled:opacity-45 ${
+      className={`group min-h-target cursor-pointer items-center gap-3 type-body disabled:cursor-not-allowed disabled:opacity-45 data-readonly:cursor-progress ${
         isLabelFirst ? 'flex flex-row-reverse justify-between type-body-strong' : 'inline-flex'
       }`}
     >

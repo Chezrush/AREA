@@ -13,8 +13,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/structpb"
 
+	"github.com/Chezrush/AREA/server/internal/connector/aad"
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
-	"github.com/Chezrush/AREA/server/internal/connector/store/aad"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 )
@@ -67,7 +67,7 @@ type session struct {
 // open prepares the call of a handler: a usable token and the secret of the
 // connection of the user.
 func (r *Runner) open(ctx context.Context, component Component, oauth bool) (session, error) {
-	s := session{call: catalog.Call{Client: r.connections.client, Params: component.Params}}
+	s := session{call: catalog.Call{Client: r.connections.client, Params: component.Params, Now: r.connections.clock.Now()}}
 	if !oauth {
 		return s, nil
 	}
@@ -111,8 +111,7 @@ func (r *Runner) failure(ctx context.Context, component Component, s session, er
 		return apperr.New(apperr.ProviderUnavailable, "The service did not answer in time.")
 	}
 	// The URL of a request may be a secret: only the cause is logged.
-	var quoted *url.Error
-	if errors.As(err, &quoted) {
+	if quoted, ok := errors.AsType[*url.Error](err); ok {
 		err = quoted.Err
 	}
 	log.ErrorContext(ctx, "the handler failed", slog.String("error", redact(err.Error(), s.call)))
@@ -120,16 +119,14 @@ func (r *Runner) failure(ctx context.Context, component Component, s session, er
 }
 
 // rateLimit reads a RateLimited error, returned as a value or as a pointer.
-func rateLimit(err error) (catalog.RateLimited, bool) {
-	var value catalog.RateLimited
-	if errors.As(err, &value) {
+func rateLimit(err error) (catalog.RateLimitedError, bool) {
+	if value, ok := errors.AsType[catalog.RateLimitedError](err); ok {
 		return value, true
 	}
-	var pointer *catalog.RateLimited
-	if errors.As(err, &pointer) {
+	if pointer, ok := errors.AsType[*catalog.RateLimitedError](err); ok {
 		return *pointer, true
 	}
-	return catalog.RateLimited{}, false
+	return catalog.RateLimitedError{}, false
 }
 
 // redact hides the credentials of a call that an error may quote.
@@ -182,7 +179,11 @@ func publish(declared map[string]string, outputs map[string]any) (*structpb.Stru
 	if err := json.Unmarshal(encoded, &values); err != nil {
 		return nil, fmt.Errorf("decode the outputs: %w", err)
 	}
-	result, err := structpb.NewStruct(withoutNull(values).(map[string]any))
+	object, ok := withoutNull(values).(map[string]any)
+	if !ok {
+		return nil, errors.New("the outputs are not an object")
+	}
+	result, err := structpb.NewStruct(object)
 	if err != nil {
 		return nil, fmt.Errorf("convert the outputs: %w", err)
 	}

@@ -8,13 +8,14 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Chezrush/AREA/authkit/storage/postgres"
+	"github.com/Chezrush/AREA/authkit/storage/postgres/migrations"
+
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/identity"
 	"github.com/Chezrush/AREA/server/internal/identity/app"
 	"github.com/Chezrush/AREA/server/internal/identity/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/identity/mail"
-	"github.com/Chezrush/AREA/server/internal/identity/store"
-	"github.com/Chezrush/AREA/server/internal/identity/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
 	"github.com/Chezrush/AREA/server/internal/platform/service"
@@ -64,6 +65,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		From:            cfg.SMTPFrom,
 		ConfirmationURL: cfg.ConfirmationURL,
 		ConfirmationTTL: cfg.ConfirmationTTL,
+		Clock:           clock.System{},
 	})
 	if err != nil {
 		return service.Process{}, err
@@ -72,7 +74,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if err != nil {
 		return service.Process{}, fmt.Errorf("identity: %w", err)
 	}
-	accounts := app.New(store.New(pool), sender, clock.System{}, app.Settings{
+	accounts := app.New(postgres.New(pool), sender, clock.System{}, app.Settings{
 		SessionTTL:      cfg.SessionTTL,
 		ConfirmationTTL: cfg.ConfirmationTTL,
 		SendTimeout:     cfg.SMTPTimeout,

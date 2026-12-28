@@ -91,7 +91,7 @@ func failure(resp *http.Response) error {
 	// Google also limits with 403, told apart by the reason.
 	case resp.StatusCode == http.StatusTooManyRequests,
 		resp.StatusCode == http.StatusForbidden && limitReason.Match(answer):
-		return catalog.RateLimited{RetryAfter: retryAfter(resp.Header)}
+		return catalog.RateLimitedError{RetryAfter: retryAfter(resp.Header)}
 	case resp.StatusCode == http.StatusForbidden:
 		return apperr.Wrap(apperr.ProviderRejected, cause,
 			"Google refuses the request: connect the service again and grant every permission.")

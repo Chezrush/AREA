@@ -65,4 +65,14 @@ describe('AuthLayout', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     expect(onToggle).toHaveBeenCalledOnce();
   });
+
+  it('gives its main part the id a skip link leads to', () => {
+    render(
+      <AuthLayout logo={null} title="Sign in" cardLabel="Form" mainId="main">
+        Fields
+      </AuthLayout>,
+    );
+    expect(screen.getByRole('main').id).toBe('main');
+    expect(screen.getByRole('main').tabIndex).toBe(-1);
+  });
 });

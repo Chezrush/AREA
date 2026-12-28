@@ -20,6 +20,8 @@ La navigation principale de l’application web.
 - `secondaryItems` : Liens à part des principaux, comme les réglages : en bas, ou en icônes dans la barre du haut.
 - `account` : `{ name, detail?, initials, src?, href }`, la personne connectée. Seul l’avatar s’affiche dans le rail et sur téléphone.
 - `account.isCurrent` : La page du compte est la page courante.
+- `isInside` : La page affichée est à l’intérieur de `current`, comme une fiche de sa liste (`aria-current="true"`).
+- `account.panel` : À la place de `href`, une fonction qui reçoit `close` et rend le contenu d’un panneau, comme la langue et la déconnexion.
 
 ## Notes
 

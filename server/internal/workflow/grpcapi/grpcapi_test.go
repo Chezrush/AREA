@@ -28,7 +28,7 @@ func server(v fakeValidator) *grpcapi.Server {
 	return grpcapi.New(nil, v, slog.New(slog.DiscardHandler))
 }
 
-func reason(t *testing.T, err error) (codes.Code, string, string) {
+func reason(t *testing.T, err error) (code codes.Code, why, domain string) {
 	t.Helper()
 	st, ok := status.FromError(err)
 	if !ok {

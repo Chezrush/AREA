@@ -31,7 +31,7 @@ func TestAProviderFailureIsLoggedWithItsCause(t *testing.T) {
 		"timeout":   {quoted(context.DeadlineExceeded), `"cause":"timeout"`},
 		"bare":      {context.DeadlineExceeded, `"cause":"timeout"`},
 		"unknown":   {quoted(errors.New("answered access-1")), `"cause":"other"`},
-		"limit":     {catalog.RateLimited{RetryAfter: time.Minute}, `"retry_after":60000000000`},
+		"limit":     {catalog.RateLimitedError{RetryAfter: time.Minute}, `"retry_after":60000000000`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			r.logs.Reset()

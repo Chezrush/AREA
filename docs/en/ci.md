@@ -23,7 +23,7 @@ when they do not apply. A push to `main` counts every area as changed.
 | `Web pages (axe, EN and FR)` | web | Opens the main pages of the production build in Chromium, with a simulated API, in English then in French; fails on a `serious` or `critical` axe violation |
 | `Web Docker image` | web, once `web/Dockerfile` exists | Builds the web image and scans it |
 | `Environment variables documented` | always | Fails when the code or a Compose file reads a variable that the matching `.env.example` does not list, or when a variable has no description ([`check-env.py`](../../.github/scripts/check-env.py)) |
-| `Start from a fresh clone` | server, deployment or web | Copies every `.env.example`, starts the product with Compose and asks for the web page, `/api/health` and `/api/about.json` ([`fresh-start.sh`](../../.github/scripts/fresh-start.sh)) |
+| `Start from a fresh clone` | server, deployment or web | Copies every `.env.example`, starts the product with Compose and asks for the web page, `/api/health` and `/api/about.json`, then destroys the database and restores a [backup](backups.md) ([`fresh-start.sh`](../../.github/scripts/fresh-start.sh)) |
 | `Secret scan (gitleaks)` | always | Scans the history of the branch and its content |
 | `CI gate` | always | Fails if any job above failed or was cancelled |
 
@@ -169,14 +169,12 @@ The actions that every workflow except `mirror.yml` calls are pinned by commit S
 comment, and the gitleaks image, the buf image of the `Protobuf` job and the Trivy image of
 `scan-image.sh` by tag and digest. Dependabot proposes the updates of the actions
 ([dependencies](security/dependencies.md)). Update the images by hand, and keep the buf version of
-`server/Makefile` in step.
+`server/Makefile` in step. The sqlc tag is also in `authkit/Makefile`: change both.
 
 Not pinned that far: `make proto` and `make sqlc` pull their images by tag (`server/Makefile`), and
 `govulncheck-action` installs the latest govulncheck.
 
 ## Not covered yet
 
-- `sqlclosecheck`, `gocritic`, `misspell`, `revive` and `gofumpt`, which the code contract lists in
-  section 6 but neither `server/.golangci.yml` nor `authkit/.golangci.yml` enables.
 - Coverage threshold of the critical packages (section 13).
 - The main journey of the web client against the real server (#37), and the Android APK build.

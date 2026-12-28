@@ -86,6 +86,7 @@ func (c *checker) checkContents() error {
 			}
 		case workflowv1.NodeKind_NODE_KIND_CONDITION:
 			c.checkCondition(i, node.GetCondition())
+		default: // an unknown kind is already reported
 		}
 	}
 	return nil

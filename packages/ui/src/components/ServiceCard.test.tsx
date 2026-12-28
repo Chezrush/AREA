@@ -15,4 +15,9 @@ describe('ServiceCard', () => {
     render(<ServiceCard name="GitHub" mark={null} account="lea" detail="May" separator="-" />);
     expect(screen.getByRole('article').textContent).toContain('lea - May');
   });
+
+  it('takes the level of its title', () => {
+    render(<ServiceCard name="GitHub" mark={null} level={2} />);
+    expect(screen.getByRole('heading', { level: 2, name: 'GitHub' })).toBeDefined();
+  });
 });

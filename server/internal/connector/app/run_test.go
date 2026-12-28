@@ -168,6 +168,9 @@ func TestPollAnswersABaselineThenTheEvents(t *testing.T) {
 		t.Errorf("handler cursors: %q", cursors)
 	}
 	call := calls[0]
+	if !call.Now.Equal(r.clock.Now()) {
+		t.Errorf("call time: %v, want %v", call.Now, r.clock.Now())
+	}
 	if call.AccessToken != "access-1" || call.Secret != webhookURL || call.Client == nil || call.Params["list"] != "inbox" {
 		t.Errorf("call: %+v", call)
 	}
@@ -472,8 +475,8 @@ func TestHandlerErrors(t *testing.T) {
 		err  error
 		want apperr.Code
 	}{
-		"rate limit": {catalog.RateLimited{RetryAfter: time.Minute}, apperr.ProviderRateLimited},
-		"by pointer": {&catalog.RateLimited{RetryAfter: time.Minute}, apperr.ProviderRateLimited},
+		"rate limit": {catalog.RateLimitedError{RetryAfter: time.Minute}, apperr.ProviderRateLimited},
+		"by pointer": {&catalog.RateLimitedError{RetryAfter: time.Minute}, apperr.ProviderRateLimited},
 		"cancelled":  {context.Canceled, apperr.ProviderUnavailable},
 		"quoted URL": {&url.Error{Op: "Post", URL: "https://hooks.example/part-of-a-secret", Err: errors.New("reset")}, apperr.ServerInternal},
 		"refusal":    {apperr.New(apperr.ProviderRejected, "No such channel."), apperr.ProviderRejected},
@@ -486,7 +489,7 @@ func TestHandlerErrors(t *testing.T) {
 			// A failure frees the key: the retry calls the provider again.
 			_, err := r.runner.Execute(context.Background(), r.reaction(), "run:"+name)
 			wantCode(t, err, test.want)
-			var limited catalog.RateLimited
+			var limited catalog.RateLimitedError
 			if errors.As(err, &limited) != (test.want == apperr.ProviderRateLimited) ||
 				(test.want == apperr.ProviderRateLimited && limited.RetryAfter != time.Minute) {
 				t.Errorf("%s: retry delay of %v", name, err)

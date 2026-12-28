@@ -95,8 +95,8 @@ SELECT concat_ws(' ',
 func TestRequestsToConnectorCarryNoCredential(t *testing.T) {
 	credential := regexp.MustCompile(`(?i)token|secret|password|credential|auth|bearer`)
 	for _, typ := range []reflect.Type{reflect.TypeFor[remote.ExecuteRequest](), reflect.TypeFor[remote.PollRequest]()} {
-		for i := range typ.NumField() {
-			if name := typ.Field(i).Name; credential.MatchString(name) {
+		for field := range typ.Fields() {
+			if name := field.Name; credential.MatchString(name) {
 				t.Errorf("%s.%s looks like a credential", typ.Name(), name)
 			}
 		}

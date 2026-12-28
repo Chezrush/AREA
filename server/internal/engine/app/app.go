@@ -8,12 +8,12 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/pgxpool" //nolint:depguard // this package is the composition root of the engine
 
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
-	"github.com/Chezrush/AREA/server/internal/engine/grpcapi"
+	"github.com/Chezrush/AREA/server/internal/engine/grpcapi" //nolint:depguard // this package is the composition root of the engine
 	"github.com/Chezrush/AREA/server/internal/engine/hooks"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
 	"github.com/Chezrush/AREA/server/internal/engine/jobs"
@@ -23,7 +23,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/engine/runs"
 	"github.com/Chezrush/AREA/server/internal/engine/scheduler"
 	"github.com/Chezrush/AREA/server/internal/engine/step"
-	"github.com/Chezrush/AREA/server/internal/engine/store/db"
+	"github.com/Chezrush/AREA/server/internal/engine/store/db" //nolint:depguard // this package is the composition root of the engine
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
 	"github.com/Chezrush/AREA/server/internal/platform/grpcx"
