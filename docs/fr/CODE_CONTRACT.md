@@ -222,7 +222,7 @@ Les deux bibliothèques du second facteur, vérifiées le 2026-12-27 (ADR 0027) 
 
 - React 19.2+, Vite 8, `@vitejs/plugin-react` v6, React Router 8 (mode bibliothèque).
 - **Composants** : React Aria Components. Les composants partagés vivent dans `packages/ui` (`@area/ui`) et reprennent les noms et les props de l'inventaire de la passation (ADR 0019).
-- **Styles** : Tailwind CSS v4 avec `tailwind-variants`. Les couleurs, espacements, rayons, tailles de texte et ombres viennent de `packages/ui-tokens`, jamais d'une valeur écrite en dur. Les CSS Modules de `web/` sont migrés un écran par pull request ; aucun nouveau n'est ajouté pour un écran migré.
+- **Styles** : Tailwind CSS v4 avec `tailwind-variants`. Les couleurs, espacements, rayons, tailles de texte et ombres viennent de `packages/ui-tokens`, jamais d'une valeur écrite en dur. `web/` n'a plus de CSS Module ; on n'en ajoute pas.
 - **Builder** : un flux vertical guidé. Le déclencheur vient en premier, les réactions suivent l'une sous l'autre, et la condition est une étape qui ouvre deux branches verticales (oui et sinon) qui ne se rejoignent jamais, chacune finie par un « Fin » explicite. Pas de canevas libre, de zoom ni de déplacement. Une vue graphique en lecture seule (`@xyflow/react`) pourra venir plus tard.
 - **Back-office** (ADR 0018) : une seconde SPA construite avec la même pile et les mêmes composants que `web`. Elle a son propre conteneur, sa propre adresse, sa propre politique de sécurité de contenu et sa propre cible de redirection dans la liste qu'`identity` accepte, et elle n'apparaît nulle part dans l'application web.
 - **Sécurité** :

@@ -68,7 +68,20 @@ async function expectPage(page: Page, lang: string, title: string) {
   await expect(page.locator('html')).toHaveAttribute('lang', lang);
 }
 
+/** Text that is fading in has a lower contrast than the one people read. */
+async function waitForAnimations(page: Page) {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        ({ playState, effect }) =>
+          playState !== 'running' || effect?.getComputedTiming().endTime === Infinity,
+      ),
+  );
+}
+
 async function expectAccessible(page: Page) {
+  await waitForAnimations(page);
   const { violations } = await new AxeBuilder({ page }).analyze();
   const blocking = violations
     .filter(({ impact }) => impact === 'serious' || impact === 'critical')
@@ -78,22 +91,26 @@ async function expectAccessible(page: Page) {
 
 /** A visitor has the language list in the header, a user has it in the account panel. */
 async function switchToFrench(page: Page, isPublic: boolean) {
-  if (!isPublic) await page.getByRole('button', { name: 'Account' }).click();
+  if (!isPublic) await page.getByRole('button', { name: /^Account/ }).click();
   await page.getByRole('button', { name: /Language/ }).click();
   await page.getByRole('option', { name: 'Français' }).click();
   if (!isPublic) await page.keyboard.press('Escape');
 }
 
 for (const { path, en, fr, isPublic = false, open } of pages) {
-  test(`${path} is accessible in English and in French`, async ({ page }) => {
+  test(`${path} is accessible in English and in French, in both themes`, async ({ page }) => {
     await answerApi(page, !isPublic);
     await page.goto(path);
     await open?.(page);
     await expectPage(page, 'en', en);
     await expectAccessible(page);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expectAccessible(page);
+    await page.emulateMedia({ colorScheme: 'light' });
 
     await switchToFrench(page, isPublic);
     await expectPage(page, 'fr', fr);
+    await page.emulateMedia({ colorScheme: 'dark' });
     await expectAccessible(page);
   });
 }

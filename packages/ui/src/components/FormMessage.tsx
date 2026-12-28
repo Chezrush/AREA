@@ -16,12 +16,15 @@ const message = tv({
 export interface FormMessageProps {
   children: string;
   kind?: 'error' | 'success';
+  /** False inside a region of the page that already announces what appears in it. */
+  isAnnounced?: boolean;
 }
 
 /** The result of sending a whole form. It is announced when it appears. */
-export function FormMessage({ children, kind = 'error' }: FormMessageProps) {
+export function FormMessage({ children, kind = 'error', isAnnounced = true }: FormMessageProps) {
+  const role = kind === 'error' ? 'alert' : 'status';
   return (
-    <p role={kind === 'error' ? 'alert' : 'status'} className={message({ kind })}>
+    <p {...(isAnnounced && { role })} className={message({ kind })}>
       <span
         className={kind === 'error' ? 'flex pt-[2px] text-danger' : 'flex pt-[2px] text-success'}
       >

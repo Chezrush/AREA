@@ -1,6 +1,6 @@
+import { Button, StepConnector } from '@area/ui';
+import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { AddButton } from '@/features/builder/AddButton';
-import styles from '@/features/builder/AddReaction.module.css';
 
 interface AddReactionProps {
   /** Says where the reaction goes. It must contain the visible text of the last button. */
@@ -9,15 +9,24 @@ interface AddReactionProps {
   onPress: () => void;
 }
 
-/** Line below a step, with the button that adds a reaction there. */
+/** Neck below a step, with the button that adds a reaction there. */
 export function AddReaction({ label, isLast, onPress }: AddReactionProps) {
   const { t } = useTranslation();
 
+  if (!isLast) return <StepConnector insertLabel={label} onInsert={onPress} />;
   return (
-    <div className={`${styles.line} ${isLast ? '' : styles.linked}`}>
-      <AddButton label={label} onPress={onPress}>
-        {isLast && t('builder.add.default')}
-      </AddButton>
-    </div>
+    <>
+      <StepConnector isShort />
+      <div className="relative z-[2]">
+        <Button
+          variant="ink"
+          size="sm"
+          icon={Plus}
+          label={t('builder.add.default')}
+          aria-label={label}
+          onPress={onPress}
+        />
+      </div>
+    </>
   );
 }

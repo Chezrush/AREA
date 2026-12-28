@@ -25,6 +25,7 @@ Un AREA dans une liste, comme un grand bloc de son sirop avec des coulures desso
 - `needsAction` : Le bloc passe en grenadine, même en pause.
 - `description, services` : Ce que fait l’AREA, et ses services en mots.
 - `notice, callToAction` : Pourquoi une action est attendue, et le bouton qui la fait.
+- `level` : Niveau du titre, 3 par défaut. `linkId` : Identifiant de son lien, par exemple pour y placer le focus.
 
 `AreaStack` prend `label`, qui nomme la liste, et des éléments `AreaCard` avec une clé comme enfants.
 
