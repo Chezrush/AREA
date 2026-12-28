@@ -33,6 +33,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 - `@area/ui`: a long list or menu scrolls inside a low window, instead of covering its button and choosing an option by itself. The block of an AREA fits a 320 px screen, and the phone bars of `SideNav` scroll away on a very low window.
 
+### Removed
+
+- Web client (#593): the local components, the CSS Modules and the first palette, which nothing uses any more.
+
 ## [0.2.0] - 2026-12-27
 
 ### Security
