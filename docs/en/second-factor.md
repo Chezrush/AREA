@@ -8,9 +8,10 @@ replace them and remove the application. **Signing in asks for no second factor 
 uses a recovery code through the API either. No client screen exists (#508, #512). Staff enrollment at
 sign-in is #673.
 
-**Passkeys are in the library only** (`authkit/secondfactor/passkey`, #505): no route calls them yet, and no
-e-mail tells that one was added or removed. Using a passkey to sign in or re-authenticate is #506. Signing in
-with a passkey and no password (#507) comes later (ADR 0027).
+**Passkeys are in the library only** (`authkit/secondfactor/passkey`, #505 and #506): registration,
+management and the assertions for a second step or a re-authentication exist, but no route calls them yet,
+and no e-mail tells that one was added or removed. Signing in with a passkey and no password (#507) comes
+later (ADR 0027).
 
 ## Routes
 
@@ -91,15 +92,20 @@ A service is made for one host: `passkey.New(passkey.RelyingParty{ID, Name, Orig
 | `HasSecondFactor` | TOTP enabled or a passkey on any host: **the rule that decides whether signing in takes a second step** |
 | `List` | Name, creation, last use and whether it is synced; never the key |
 | `Rename`, `Delete` | Only a passkey of the account, on this host |
+| `BeginSecondStep`, `VerifySecondStep` | The assertion that answers a sign-in challenge |
+| `BeginReauthentication`, `Reauthentication` | The assertion that proves the user of a session again (`session.Proof`) |
 
-- **A ceremony is bound** to the account, its kind and the session token it began with,
+- **A ceremony is bound** to the account, its kind and the session token or sign-in challenge it began with,
   of which only the digest is stored. It lasts 5 minutes and is used once, **even when the answer is
   refused**. Beginning again replaces it.
 - **One host, one set of passkeys**: the relying party ID is stored with each passkey, so the application,
   the back-office and staging never accept each other's.
 - **User verification** (PIN or biometry) is preferred for users and **required for staff**.
+- **Signature counter**: an assertion whose counter did not go up is refused and logged as
+  `passkey.possible_clone`, unless the authenticator has no counter (0 before and after). Synced passkeys
+  usually have none, so a copy of them is not detected this way.
 - **Staff** enable TOTP first: a passkey is an addition. Removing passkeys never removes their TOTP. A
-  user who joins the staff with a passkey only cannot remove it until they enable TOTP.
+  user who joins the staff with a passkey only can neither use nor remove it until they enable TOTP.
 - **A user may have a passkey only.** Their recovery codes are given with the first factor and removed with
   the last one, so that a lost key is not a lost account; enabling TOTP later gives a new set in place of the
   first. Whether an account has a second factor is `HasSecondFactor`, never `List` or `totp.Status` alone.
@@ -157,4 +163,4 @@ step, one code sent eight times at once, secret copied to another account or alt
 `server/internal/identity/app` enroll, confirm and remove through `identity`, with the events, and the
 conformance test of the gateway covers every route and error. Passkeys
 are tested with a virtual authenticator: wrong origin, host or challenge, expired or replayed ceremony,
-passkey of another account, missing user verification for staff.
+passkey of another account, counter going backwards, missing user verification for staff.

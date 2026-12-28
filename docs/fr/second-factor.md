@@ -8,10 +8,10 @@ obtenir des codes de secours, les remplacer et retirer l'application. **La conne
 aucun second facteur** (#502), et rien n'emploie donc un code de secours par l'API. Aucun écran client
 n'existe (#508, #512). L'enrôlement de l'équipe à la connexion est #673.
 
-**Les passkeys sont dans la bibliothèque seulement** (`authkit/secondfactor/passkey`, #505) : aucune route ne
-les appelle encore, et aucun e-mail ne signale leur ajout ou leur retrait. Utiliser une passkey pour se
-connecter ou se réauthentifier est #506. La connexion par passkey sans mot de passe (#507) viendra plus tard
-(ADR 0027).
+**Les passkeys sont dans la bibliothèque seulement** (`authkit/secondfactor/passkey`, #505 et #506) :
+l'enregistrement, la gestion et les assertions pour une seconde étape ou une réauthentification existent, mais
+aucune route ne les appelle encore, et aucun e-mail ne signale leur ajout ou leur retrait. La connexion par
+passkey sans mot de passe (#507) viendra plus tard (ADR 0027).
 
 ## Routes
 
@@ -94,16 +94,21 @@ Un service est construit pour un hôte : `passkey.New(passkey.RelyingParty{ID, N
 | `HasSecondFactor` | TOTP activé ou une passkey sur n'importe quel hôte : **la règle qui décide si la connexion demande une seconde étape** |
 | `List` | Nom, création, dernier usage et synchronisation ; jamais la clé |
 | `Rename`, `Delete` | Seulement une passkey du compte, sur cet hôte |
+| `BeginSecondStep`, `VerifySecondStep` | L'assertion qui répond à un défi de connexion |
+| `BeginReauthentication`, `Reauthentication` | L'assertion qui prouve de nouveau l'utilisateur d'une session (`session.Proof`) |
 
-- **Une cérémonie est liée** au compte, à son type et au jeton de session avec lequel
+- **Une cérémonie est liée** au compte, à son type et au jeton de session ou au défi de connexion avec lequel
   elle a commencé, dont seul le condensat est stocké. Elle dure 5 minutes et sert une fois, **même quand la
   réponse est refusée**. Recommencer la remplace.
 - **Un hôte, ses passkeys** : l'identifiant de la partie de confiance est stocké avec chaque passkey ;
   l'application, le back-office et la préproduction n'acceptent jamais celles des autres.
 - **La vérification de l'utilisateur** (code PIN ou biométrie) est préférée pour les utilisateurs et
   **obligatoire pour l'équipe**.
+- **Compteur de signatures** : une assertion dont le compteur n'a pas augmenté est refusée et journalisée
+  (`passkey.possible_clone`), sauf si l'authentificateur n'a pas de compteur (0 avant et après). Les passkeys
+  synchronisées n'en ont en général pas : leur copie n'est pas détectée ainsi.
 - **L'équipe** active d'abord le TOTP : la passkey est un ajout. Retirer des passkeys ne retire jamais le
-  TOTP. Un utilisateur qui rejoint l'équipe avec seulement une passkey ne peut pas la retirer
+  TOTP. Un utilisateur qui rejoint l'équipe avec seulement une passkey ne peut ni l'utiliser ni la retirer
   avant d'avoir activé le TOTP.
 - **Un utilisateur peut n'avoir qu'une passkey.** Ses codes de secours sont donnés avec le premier facteur et
   supprimés avec le dernier : une clé perdue n'est pas un compte perdu ; activer le TOTP ensuite donne un
@@ -167,4 +172,4 @@ rejoué, un même code envoyé huit fois en même temps, secret recopié sur un 
 octet. Ceux de `server/internal/identity/app` enrôlent, confirment et retirent par `identity`, avec les
 événements, et le test de conformité du gateway couvre chaque route et chaque erreur. Les passkeys
 sont testées avec un authentificateur virtuel : mauvaise origine, mauvais hôte ou mauvais défi, cérémonie
-expirée ou rejouée, passkey d'un autre compte, vérification absente pour l'équipe.
+expirée ou rejouée, passkey d'un autre compte, compteur qui recule, vérification absente pour l'équipe.

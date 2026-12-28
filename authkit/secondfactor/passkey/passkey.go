@@ -64,6 +64,7 @@ var (
 // Store is what passkeys use.
 type Store interface {
 	storage.Passkeys
+	storage.PasskeyAssertions
 	// TOTPCredential returns storage.ErrNotFound when the account has no TOTP secret.
 	TOTPCredential(ctx context.Context, userID uuid.UUID) (storage.TOTPCredential, error)
 	// Roles returns the platform roles of an account, none for a user of the product.
