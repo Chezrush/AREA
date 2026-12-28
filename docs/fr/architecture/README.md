@@ -273,8 +273,16 @@ tables des quatre schémas sont **construites**.
   confirmations et ses sessions. Aucun point d'accès ne supprime encore un compte (**Prévu**). Seul un
   compte non confirmé est supprimé : quand son e-mail de confirmation ne part pas, ou quand son adresse est inscrite de nouveau.
 - Les jetons de confirmation et de session ne sont stockés que sous forme de hachage SHA-256
-  (**Construit**) : les colonnes contiennent 32 octets. Une session dure `IDENTITY_SESSION_TTL`
-  (7 jours par défaut) ; s'en servir ne la prolonge pas.
+  (**Construit**) : les colonnes contiennent 32 octets. Les sessions sont
+  celles de `authkit/session` (**Construit**). Chaque usage prolonge une session : elle s'arrête après
+  `IDENTITY_SESSION_IDLE_TTL` sans usage (30 jours par défaut), et au plus tard
+  `IDENTITY_SESSION_MAX_TTL` après la connexion (90 jours). Un usage est écrit au plus une fois par
+  minute. Une session enregistre son niveau d'assurance ainsi que l'heure et la méthode de son second
+  facteur ; aucun second facteur n'existe encore (**Prévu**), toute session est donc de niveau 1. Une session
+  enregistre à son ouverture si elle est destinée au back-office ; elle a alors
+  `IDENTITY_BACKOFFICE_SESSION_IDLE_TTL` (30 minutes) et `IDENTITY_BACKOFFICE_SESSION_MAX_TTL`
+  (8 heures), et les autres sessions du même compte gardent les leurs. Aucune route n'ouvre encore de
+  session de back-office (**Prévu**).
 - Les jetons tiers, les autres secrets d'une connexion (comme une URL de webhook) et les vérificateurs
   PKCE sont chiffrés par l'application (**Construit** : `platform/crypto`, enveloppe AES-256-GCM, une
   clé de données par valeur). La clé de chiffrement des clés vient de `CONNECTOR_TOKEN_KEY`, jamais de

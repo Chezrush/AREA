@@ -15,16 +15,22 @@ const createSession = `-- name: CreateSession :exec
 WITH login AS (
     UPDATE users SET last_login_at = $5 WHERE users.id = $2
 )
-INSERT INTO sessions (id, user_id, token_hash, expires_at)
-VALUES ($1, $2, $3, $4)
+INSERT INTO sessions (id, user_id, token_hash, expires_at, created_at, last_used_at,
+                      back_office, aal, second_factor_at, second_factor_method)
+VALUES ($1, $2, $3, $4, $5, $5,
+        $6, $7, $8, $9)
 `
 
 type CreateSessionParams struct {
-	ID        pgtype.UUID
-	UserID    pgtype.UUID
-	TokenHash []byte
-	ExpiresAt pgtype.Timestamptz
-	Now       pgtype.Timestamptz
+	ID                 pgtype.UUID
+	UserID             pgtype.UUID
+	TokenHash          []byte
+	ExpiresAt          pgtype.Timestamptz
+	Now                pgtype.Timestamptz
+	BackOffice         bool
+	Aal                int16
+	SecondFactorAt     pgtype.Timestamptz
+	SecondFactorMethod pgtype.Text
 }
 
 // A new session is a login, whatever checked who the user is. One statement, so that the time of
@@ -36,6 +42,10 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 		arg.TokenHash,
 		arg.ExpiresAt,
 		arg.Now,
+		arg.BackOffice,
+		arg.Aal,
+		arg.SecondFactorAt,
+		arg.SecondFactorMethod,
 	)
 	return err
 }
@@ -54,7 +64,9 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) (int64, e
 }
 
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT users.id, users.email, users.email_confirmed_at, users.created_at, sessions.expires_at
+SELECT users.id, users.email, users.email_confirmed_at, users.created_at, sessions.expires_at,
+       sessions.created_at AS opened_at, sessions.last_used_at, sessions.back_office,
+       sessions.aal, sessions.second_factor_at, sessions.second_factor_method
 FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.token_hash = $1 AND sessions.expires_at > $2
@@ -66,11 +78,17 @@ type GetSessionUserParams struct {
 }
 
 type GetSessionUserRow struct {
-	ID               pgtype.UUID
-	Email            string
-	EmailConfirmedAt pgtype.Timestamptz
-	CreatedAt        pgtype.Timestamptz
-	ExpiresAt        pgtype.Timestamptz
+	ID                 pgtype.UUID
+	Email              string
+	EmailConfirmedAt   pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+	ExpiresAt          pgtype.Timestamptz
+	OpenedAt           pgtype.Timestamptz
+	LastUsedAt         pgtype.Timestamptz
+	BackOffice         bool
+	Aal                int16
+	SecondFactorAt     pgtype.Timestamptz
+	SecondFactorMethod pgtype.Text
 }
 
 // The password hash is left out on purpose: this runs on every authenticated request.
@@ -83,6 +101,33 @@ func (q *Queries) GetSessionUser(ctx context.Context, arg GetSessionUserParams) 
 		&i.EmailConfirmedAt,
 		&i.CreatedAt,
 		&i.ExpiresAt,
+		&i.OpenedAt,
+		&i.LastUsedAt,
+		&i.BackOffice,
+		&i.Aal,
+		&i.SecondFactorAt,
+		&i.SecondFactorMethod,
 	)
 	return i, err
+}
+
+const useSession = `-- name: UseSession :execrows
+UPDATE sessions
+SET last_used_at = $1, expires_at = $2
+WHERE token_hash = $3 AND expires_at > $1
+`
+
+type UseSessionParams struct {
+	Now       pgtype.Timestamptz
+	ExpiresAt pgtype.Timestamptz
+	TokenHash []byte
+}
+
+// Changes nothing when the session has been closed or has expired meanwhile.
+func (q *Queries) UseSession(ctx context.Context, arg UseSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, useSession, arg.Now, arg.ExpiresAt, arg.TokenHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

@@ -110,12 +110,14 @@ func TestSessionMethodsMapTheirValues(t *testing.T) {
 	expires := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	fake := &accounts{session: app.Session{
 		User: app.User{ID: uuid.NewV7(), Email: "ada@example.org", Confirmed: true}, Token: "secret", ExpiresAt: expires,
+		MaxExpiresAt: expires.AddDate(0, 2, 0), Level: 1,
 	}}
 	server := grpcapi.New(fake, slog.New(slog.DiscardHandler))
 
 	login, err := server.Login(t.Context(), &identityv1.LoginRequest{Email: "ada@example.org", Password: "pw"})
 	if err != nil || login.GetSessionToken() != "secret" || !login.GetExpiresAt().AsTime().Equal(expires) ||
-		login.GetUser().GetId() != fake.session.User.ID.String() || !login.GetUser().GetEmailConfirmed() {
+		login.GetUser().GetId() != fake.session.User.ID.String() || !login.GetUser().GetEmailConfirmed() ||
+		!login.GetMaxExpiresAt().AsTime().Equal(fake.session.MaxExpiresAt) {
 		t.Fatalf("Login() = %v, %v", login, err)
 	}
 	if !slices.Equal(fake.given, []string{"ada@example.org", "pw"}) {
@@ -124,6 +126,14 @@ func TestSessionMethodsMapTheirValues(t *testing.T) {
 
 	valid, err := server.ValidateSession(t.Context(), &identityv1.ValidateSessionRequest{SessionToken: "one"})
 	if err != nil || valid.GetUser().GetEmail() != "ada@example.org" || !valid.GetExpiresAt().AsTime().Equal(expires) || !slices.Equal(fake.given, []string{"one"}) {
+		t.Fatalf("ValidateSession() = %v, %v", valid, err)
+	}
+	if valid.GetAssuranceLevel() != 1 || valid.GetSecondFactorAt() != nil {
+		t.Fatalf("level %d, second factor at %v", valid.GetAssuranceLevel(), valid.GetSecondFactorAt())
+	}
+	fake.session.Level, fake.session.SecondFactorAt = 2, expires
+	valid, err = server.ValidateSession(t.Context(), &identityv1.ValidateSessionRequest{SessionToken: "one"})
+	if err != nil || valid.GetAssuranceLevel() != 2 || !valid.GetSecondFactorAt().AsTime().Equal(expires) {
 		t.Fatalf("ValidateSession() = %v, %v", valid, err)
 	}
 

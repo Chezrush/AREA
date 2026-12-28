@@ -138,7 +138,8 @@ func (s *Server) Login(ctx context.Context, request LoginRequestObject) (LoginRe
 		response.Body.Token = &token
 		return response, nil
 	}
-	response.Headers.SetCookie = setCookie(token, res.GetExpiresAt().AsTime(), 0)
+	// identity ends an unused session itself: the cookie must not end a used one first.
+	response.Headers.SetCookie = setCookie(token, res.GetMaxExpiresAt().AsTime(), 0)
 	return response, nil
 }
 

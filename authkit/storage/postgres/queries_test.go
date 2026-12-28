@@ -52,6 +52,11 @@ func pgCode(err error) string {
 	return ""
 }
 
+// sessionParams is a session of one step, opened now.
+func sessionParams(user pgtype.UUID, hash []byte, expiry time.Time) db.CreateSessionParams {
+	return db.CreateSessionParams{ID: newID(), UserID: user, TokenHash: hash, ExpiresAt: at(expiry), Now: at(now), Aal: 1}
+}
+
 func TestEmailIsUniqueWhateverItsCase(t *testing.T) {
 	ctx := context.Background()
 	_, q := newStore(t)
@@ -110,9 +115,7 @@ func TestSessionEndsOnExpiryAndDeletion(t *testing.T) {
 	_, q := newStore(t)
 	user := createUser(t, q, "ada@example.org")
 	expiry := now.Add(time.Hour)
-	if err := q.CreateSession(ctx, db.CreateSessionParams{
-		ID: newID(), UserID: user.ID, TokenHash: hashOf("session"), ExpiresAt: at(expiry),
-	}); err != nil {
+	if err := q.CreateSession(ctx, sessionParams(user.ID, hashOf("session"), expiry)); err != nil {
 		t.Fatalf("create session: %v", err)
 	}
 
@@ -141,7 +144,7 @@ func TestTokenColumnsHoldA32ByteDigest(t *testing.T) {
 	user := createUser(t, q, "ada@example.org")
 	raw := bytes.Repeat([]byte("a"), 43)
 
-	err := q.CreateSession(ctx, db.CreateSessionParams{ID: newID(), UserID: user.ID, TokenHash: raw, ExpiresAt: at(now)})
+	err := q.CreateSession(ctx, sessionParams(user.ID, raw, now))
 	if got := pgCode(err); got != "23514" {
 		t.Fatalf("session: code %q, want 23514 (check_violation), err %v", got, err)
 	}
@@ -155,7 +158,7 @@ func TestDeletingAUserRemovesItsRows(t *testing.T) {
 	ctx := context.Background()
 	pool, q := newStore(t)
 	user := createUser(t, q, "ada@example.org")
-	if err := q.CreateSession(ctx, db.CreateSessionParams{ID: newID(), UserID: user.ID, TokenHash: hashOf("s"), ExpiresAt: at(now)}); err != nil {
+	if err := q.CreateSession(ctx, sessionParams(user.ID, hashOf("s"), now)); err != nil {
 		t.Fatalf("create session: %v", err)
 	}
 	if err := q.CreateEmailConfirmation(ctx, db.CreateEmailConfirmationParams{ID: newID(), UserID: user.ID, TokenHash: hashOf("c"), ExpiresAt: at(now)}); err != nil {

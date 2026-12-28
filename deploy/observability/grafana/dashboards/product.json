@@ -150,7 +150,7 @@
     {
       "type": "stat",
       "title": "Active, last 7 days",
-      "description": "Accounts that logged in during the last 7 days, whatever the selected range. A user who only kept an older session is not counted. A low number against Users means people do not come back.",
+      "description": "Accounts that signed in or used a session during the last 7 days, whatever the selected range. A low number against Users means people do not come back.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "postgres"
@@ -559,7 +559,7 @@
     {
       "type": "bargauge",
       "title": "Activation",
-      "description": "Share of accounts that logged in during the last 7 days, and share of existing workflows that are switched on (all time). Low shares mean people sign up or build, then stop.",
+      "description": "Share of accounts that signed in or used a session during the last 7 days, and share of existing workflows that are switched on (all time). Low shares mean people sign up or build, then stop.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "postgres"

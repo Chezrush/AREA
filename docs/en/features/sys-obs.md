@@ -147,8 +147,8 @@ scraped (15 days), which is a sample of this record, not a second source. The Pl
 - `rejected` and `expired` are never produced yet: they belong to the human review, which is not built.
 - A run that has not finished is counted in the total, not in the failure rate.
 - Runs recorded before these columns have no `trace_id` and no provider.
-- "Users active in the last 7 days" counts logins, not the use of an older session, and starts low: logins
-  made before this change were not recorded.
+- "Users active in the last 7 days" counts the accounts that signed in or whose session was used. A closed
+  session counts only through its sign-in.
 - A connection is shown as `needs_reauth` only once a use of its token finds it lost.
 - No alert is configured. The web and mobile clients send no traces.
 - Prometheus keeps 15 days, Loki and Tempo 7 days.

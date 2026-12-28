@@ -1,0 +1,48 @@
+package storage
+
+import (
+	"context"
+	"time"
+	"uuid"
+)
+
+// SecondFactor is the second step of a session.
+type SecondFactor struct {
+	Method string // "totp", "passkey" or "recovery_code"
+	At     time.Time
+}
+
+// Session is a session that has not expired, and its user.
+type Session struct {
+	User       User
+	CreatedAt  time.Time
+	LastUsedAt time.Time
+	ExpiresAt  time.Time
+	BackOffice bool // opened for the back-office
+	// AssuranceLevel is 2 after a second step, 1 without one.
+	AssuranceLevel int
+	SecondFactor   *SecondFactor // nil at level 1
+}
+
+// NewSession is a session to store: the hash of its token, never the token.
+type NewSession struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	TokenHash    []byte
+	CreatedAt    time.Time // also its first use, and the last login of the user
+	ExpiresAt    time.Time
+	BackOffice   bool
+	SecondFactor *SecondFactor // nil: assurance level 1
+}
+
+// Sessions keeps the sessions.
+type Sessions interface {
+	CreateSession(ctx context.Context, session NewSession) error
+	// Session returns ErrNotFound when no session that expires after now has this token.
+	Session(ctx context.Context, tokenHash []byte, now time.Time) (Session, error)
+	// UseSession records a use and the new expiry. It returns ErrNotFound when the
+	// session is gone: it never brings one back.
+	UseSession(ctx context.Context, tokenHash []byte, now, expiresAt time.Time) error
+	// DeleteSession succeeds when there is nothing to delete.
+	DeleteSession(ctx context.Context, tokenHash []byte) error
+}

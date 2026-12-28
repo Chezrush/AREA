@@ -163,7 +163,11 @@ func assertFieldError(t *testing.T, res response, field, code string) {
 	}
 }
 
-const sessionExpiry = "2026-12-20T12:00:00Z"
+// The session slides until sessionExpiry, and ends at sessionEnd at the latest.
+const (
+	sessionExpiry = "2026-12-20T12:00:00Z"
+	sessionEnd    = "2027-02-18T12:00:00Z"
+)
 
 func account() *identityv1.User {
 	return &identityv1.User{
@@ -178,8 +182,11 @@ func (f *fakeIdentity) Login(_ context.Context, in *identityv1.LoginRequest, _ .
 		return nil, f.err
 	}
 	at, _ := time.Parse(time.RFC3339, sessionExpiry)
+	end, _ := time.Parse(time.RFC3339, sessionEnd)
 	f.live = map[string]bool{"session-secret": true}
-	return &identityv1.LoginResponse{User: account(), SessionToken: "session-secret", ExpiresAt: timestamppb.New(at)}, nil
+	return &identityv1.LoginResponse{
+		User: account(), SessionToken: "session-secret", ExpiresAt: timestamppb.New(at), MaxExpiresAt: timestamppb.New(end),
+	}, nil
 }
 
 func (f *fakeIdentity) ValidateSession(_ context.Context, in *identityv1.ValidateSessionRequest, _ ...grpc.CallOption) (*identityv1.ValidateSessionResponse, error) {
@@ -224,7 +231,7 @@ func TestTheWebSessionLivesInTheCookie(t *testing.T) {
 	}
 	c := cookies[0]
 	if c.Name != "__Host-area_session" || c.Value != "session-secret" || c.Path != "/" || c.Domain != "" ||
-		!c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Expires.UTC().Format(time.RFC3339) != sessionExpiry {
+		!c.Secure || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.Expires.UTC().Format(time.RFC3339) != sessionEnd {
 		t.Fatalf("cookie attributes: %s", c.String()[strings.Index(c.String(), ";"):])
 	}
 

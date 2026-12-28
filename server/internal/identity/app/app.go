@@ -1,5 +1,5 @@
 // Package app holds the use cases of identity: it adapts the authkit library to
-// this service and keeps the sessions. It knows neither gRPC nor SQL.
+// this service. It knows neither gRPC nor SQL.
 package app
 
 import (
@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Chezrush/AREA/authkit/password"
+	"github.com/Chezrush/AREA/authkit/session"
 	"github.com/Chezrush/AREA/authkit/storage"
 
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -24,7 +25,11 @@ type Session struct {
 	User User
 	// Token is the secret of the client. Only Login gives it.
 	Token     string
-	ExpiresAt time.Time
+	ExpiresAt time.Time // unless the session is used before
+	// MaxExpiresAt is when the session ends at the latest. Only Login gives it.
+	MaxExpiresAt   time.Time
+	Level          session.Level
+	SecondFactorAt time.Time // zero without a second step
 }
 
 // Secrets gives authkit the cryptography of platform/crypto (contract § 17).
@@ -46,7 +51,7 @@ func (Secrets) HashToken(token string) []byte { return crypto.HashToken(token) }
 
 // Settings are the limits of the accounts and of their sessions.
 type Settings struct {
-	SessionTTL      time.Duration
+	Sessions        session.Settings
 	ConfirmationTTL time.Duration
 	SendTimeout     time.Duration // bound of one confirmation email
 	HashConcurrency int           // password hashes computed at once
@@ -55,9 +60,7 @@ type Settings struct {
 // Accounts runs the use cases.
 type Accounts struct {
 	accounts *password.Accounts
-	store    storage.Sessions
-	clock    password.Clock
-	settings Settings
+	sessions *session.Sessions
 }
 
 // New returns the use cases.
@@ -67,7 +70,8 @@ func New(store storage.Store, mailer password.Mailer, clock password.Clock, sett
 		SendTimeout:     settings.SendTimeout,
 		HashConcurrency: settings.HashConcurrency,
 	}, logger)
-	return &Accounts{accounts: accounts, store: store, clock: clock, settings: settings}
+	sessions := session.New(store, Secrets{}, clock, settings.Sessions)
+	return &Accounts{accounts: accounts, sessions: sessions}
 }
 
 // Register creates an unconfirmed account and sends the confirmation email.

@@ -2,15 +2,9 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"uuid"
 
-	"github.com/Chezrush/AREA/authkit/storage"
-	"github.com/Chezrush/AREA/authkit/verification"
-
-	"github.com/Chezrush/AREA/server/internal/platform/apperr"
-	"github.com/Chezrush/AREA/server/internal/platform/crypto"
+	"github.com/Chezrush/AREA/authkit/session"
 )
 
 // Login checks a password and opens a session. An unknown email and a wrong
@@ -20,45 +14,31 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 	if err != nil {
 		return Session{}, apiError(err)
 	}
-	token := verification.New(Secrets{})
-	now := a.clock.Now()
-	expiresAt := now.Add(a.settings.SessionTTL)
-	err = a.store.CreateSession(ctx, storage.NewSession{
-		ID:        uuid.NewV7(),
-		UserID:    user.ID,
-		TokenHash: token.Hash,
-		CreatedAt: now,
-		ExpiresAt: expiresAt,
-	})
+	// Never for the back-office: it has no sign-in route yet.
+	opened, err := a.sessions.Open(ctx, session.Opening{UserID: user.ID})
 	if err != nil {
 		return Session{}, fmt.Errorf("log in: %w", err)
 	}
-	return Session{User: user, Token: token.Value, ExpiresAt: expiresAt}, nil
+	return Session{
+		User: user, Token: opened.Token, ExpiresAt: opened.ExpiresAt, MaxExpiresAt: opened.MaxExpiresAt,
+		Level: session.OneStep,
+	}, nil
 }
 
-// ValidateSession returns the live session of a token. It changes nothing.
+// ValidateSession returns the live session of a token and records that it was used.
 func (a *Accounts) ValidateSession(ctx context.Context, token string) (Session, error) {
-	unauthenticated := apperr.New(apperr.AuthUnauthenticated, "There is no live session.")
-	if !verification.Plausible(token) {
-		return Session{}, unauthenticated
-	}
-	session, err := a.store.Session(ctx, crypto.HashToken(token), a.clock.Now())
-	if errors.Is(err, storage.ErrNotFound) {
-		return Session{}, unauthenticated
-	}
+	live, err := a.sessions.Validate(ctx, token)
 	if err != nil {
-		return Session{}, fmt.Errorf("validate session: %w", err)
+		return Session{}, apiError(err)
 	}
-	return Session{User: session.User, ExpiresAt: session.ExpiresAt}, nil
+	result := Session{User: live.User, ExpiresAt: live.ExpiresAt, Level: live.Level}
+	if live.SecondFactor != nil {
+		result.SecondFactorAt = live.SecondFactor.At
+	}
+	return result, nil
 }
 
 // Logout closes the session of a token. Closing it again succeeds.
 func (a *Accounts) Logout(ctx context.Context, token string) error {
-	if !verification.Plausible(token) {
-		return nil
-	}
-	if err := a.store.DeleteSession(ctx, crypto.HashToken(token)); err != nil {
-		return fmt.Errorf("log out: %w", err)
-	}
-	return nil
+	return apiError(a.sessions.Close(ctx, token))
 }
