@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-aria-components';
+import { Button, Dialog, DialogTrigger, Link, Popover } from 'react-aria-components';
 import { Avatar } from './Avatar';
 import { Count } from './Count';
 import { Icon } from './Icon';
@@ -15,16 +15,26 @@ export interface NavItem {
 }
 
 /** The signed in person, at the bottom of a {@link SideNav}. */
-export interface NavAccount {
+export type NavAccount = {
   name: string;
   /** Under the name, such as an e-mail address. */
   detail?: string;
   initials: string;
   src?: string;
-  href: string;
-  /** The page shown is the account's own, such as the profile. */
-  isCurrent?: boolean;
-}
+} & (
+  | {
+      href: string;
+      /** The page shown is the account's own, such as the profile. */
+      isCurrent?: boolean;
+      panel?: never;
+    }
+  | {
+      /** Opens this panel instead of a page, such as for the language and signing out. */
+      panel: (close: () => void) => ReactNode;
+      href?: never;
+      isCurrent?: never;
+    }
+);
 
 /** Props of {@link SideNav}. */
 export interface SideNavProps {
@@ -33,6 +43,8 @@ export interface SideNavProps {
   items: readonly NavItem[];
   /** Id of the page shown. */
   current?: string;
+  /** The page shown is inside `current`, such as a record of its list, and not that page itself. */
+  isInside?: boolean;
   /** Above the links, such as the Logo. On the left of the top bar under 768 px. */
   header?: ReactNode;
   /** Under the header, such as a SpaceSwitcher with `isAdaptive`. */
@@ -61,11 +73,11 @@ const docked = [
 const state = (isCurrent: boolean) =>
   isCurrent ? 'bg-mandarine text-cassis' : 'text-ink-2 hover:bg-s2 hover:text-ink';
 
-function NavLink({ item, current, isDocked }: LinkProps) {
+function NavLink({ item, current, isInside, isDocked }: LinkProps) {
   return (
     <Link
       href={item.href}
-      {...(item.id === current && { 'aria-current': 'page' })}
+      {...(item.id === current && { 'aria-current': isInside ? 'true' : 'page' })}
       className={[
         link,
         isDocked ? docked : 'max-md:justify-center max-md:px-3',
@@ -90,8 +102,55 @@ function NavLink({ item, current, isDocked }: LinkProps) {
 interface LinkProps {
   item: NavItem;
   current: string | undefined;
+  isInside: boolean;
   /** Part of the dock on a phone, not of the top bar. */
   isDocked: boolean;
+}
+
+const accountBox =
+  'flex min-h-target min-w-target cursor-pointer items-center gap-3 rounded-full px-[10px] py-1 text-left text-ink-2 no-underline hover:bg-s2 current:bg-accent current:text-on-accent md:max-[1099px]:justify-center md:max-[1099px]:px-0 max-md:justify-center max-md:px-0';
+
+function Account({ account }: { account: NavAccount }) {
+  const content = (
+    <>
+      <Avatar
+        initials={account.initials}
+        color="ink"
+        size="sm"
+        {...(account.src !== undefined && { src: account.src })}
+      />
+      <span className="flex min-w-0 flex-col md:max-[1099px]:sr-only max-md:sr-only">
+        <span className="type-label [overflow-wrap:anywhere]">{account.name}</span>
+        {account.detail !== undefined && (
+          <span className="type-caption [overflow-wrap:anywhere]">{account.detail}</span>
+        )}
+      </span>
+    </>
+  );
+  if (account.panel) {
+    return (
+      <DialogTrigger>
+        <Button className={accountBox}>{content}</Button>
+        <Popover
+          placement="top start"
+          className="max-w-sm overflow-auto rounded-[26px] border border-line bg-surface text-ink shadow-float motion-safe:animate-eclot motion-safe:[animation-timing-function:var(--area-m-ressort-vif)]!"
+        >
+          <Dialog aria-label={account.name} className="p-4 outline-none">
+            {({ close }) => account.panel(close)}
+          </Dialog>
+        </Popover>
+      </DialogTrigger>
+    );
+  }
+  return (
+    <Link
+      href={account.href}
+      {...(account.isCurrent && { 'aria-current': 'page' as const })}
+      className={accountBox}
+    >
+      {content}
+    </Link>
+  );
 }
 
 /**
@@ -102,6 +161,7 @@ export function SideNav({
   label,
   items,
   current,
+  isInside = false,
   header,
   switcher,
   secondaryItems = [],
@@ -118,6 +178,8 @@ export function SideNav({
         // The blur is on a pseudo element: on the bar itself it would hold the dock inside it.
         'max-md:before:absolute max-md:before:inset-0 max-md:before:-z-10 max-md:before:bg-ground/85',
         'max-md:before:backdrop-blur-bar',
+        // On a very low window, such as at 400 % zoom, fixed bars would leave no room for the page.
+        '[@media(max-height:30rem)]:max-md:relative [@media(max-height:30rem)]:max-md:flex-wrap',
       ].join(' ')}
     >
       {header !== undefined && (
@@ -134,12 +196,13 @@ export function SideNav({
           'max-md:rounded-[30px] max-md:bg-surface/80 max-md:p-[6px] max-md:shadow-float max-md:backdrop-blur-bar',
           'max-md:border max-md:border-line motion-safe:max-md:animate-monte',
           '[@media(prefers-reduced-transparency:reduce)]:max-md:bg-surface',
+          '[@media(max-height:30rem)]:max-md:static [@media(max-height:30rem)]:max-md:order-last [@media(max-height:30rem)]:max-md:basis-full',
         ].join(' ')}
       >
         <ul className="flex flex-col gap-1 max-md:grid max-md:auto-cols-fr max-md:grid-flow-col max-md:gap-[2px]">
           {items.map((item) => (
             <li key={item.id} className="min-w-0">
-              <NavLink item={item} current={current} isDocked />
+              <NavLink item={item} current={current} isInside={isInside} isDocked />
             </li>
           ))}
         </ul>
@@ -150,31 +213,12 @@ export function SideNav({
             <ul className="flex flex-col gap-1 max-md:flex-row">
               {secondaryItems.map((item) => (
                 <li key={item.id}>
-                  <NavLink item={item} current={current} isDocked={false} />
+                  <NavLink item={item} current={current} isInside={isInside} isDocked={false} />
                 </li>
               ))}
             </ul>
           )}
-          {account && (
-            <Link
-              href={account.href}
-              {...(account.isCurrent && { 'aria-current': 'page' as const })}
-              className="flex min-h-target min-w-target items-center gap-3 rounded-full px-[10px] py-1 text-ink-2 no-underline hover:bg-s2 current:bg-accent current:text-on-accent md:max-[1099px]:justify-center md:max-[1099px]:px-0 max-md:justify-center max-md:px-0"
-            >
-              <Avatar
-                initials={account.initials}
-                color="ink"
-                size="sm"
-                {...(account.src !== undefined && { src: account.src })}
-              />
-              <span className="flex min-w-0 flex-col md:max-[1099px]:sr-only max-md:sr-only">
-                <span className="type-label [overflow-wrap:anywhere]">{account.name}</span>
-                {account.detail !== undefined && (
-                  <span className="type-caption [overflow-wrap:anywhere]">{account.detail}</span>
-                )}
-              </span>
-            </Link>
-          )}
+          {account && <Account account={account} />}
         </div>
       )}
     </div>

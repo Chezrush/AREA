@@ -82,18 +82,18 @@ func seal(aead cipher.AEAD, dst, plaintext, aad []byte) []byte {
 // open reverses seal. sealed is at least gcmOverhead long.
 func open(aead cipher.AEAD, sealed, aad []byte) ([]byte, error) {
 	nonce, data := sealed[:aead.NonceSize()], sealed[aead.NonceSize():]
-	return aead.Open(nil, nonce, data, aad)
+	return aead.Open(nil, nonce, data, aad) //nolint:wrapcheck // Open answers ErrDecrypt and drops the cause
 }
 
 // newGCM panics only on a key that is not KeySize bytes, which no caller passes.
 func newGCM(key []byte) cipher.AEAD {
 	block, err := aes.NewCipher(key)
 	if err != nil {
-		panic(err)
+		panic(err) //nolint:forbidigo // only a key of the wrong size, which no caller passes
 	}
 	aead, err := cipher.NewGCM(block)
 	if err != nil {
-		panic(err)
+		panic(err) //nolint:forbidigo // only a key of the wrong size, which no caller passes
 	}
 	return aead
 }

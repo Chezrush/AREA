@@ -78,8 +78,8 @@ func NewIssuer(seed, environment string, clock Clock) (*Issuer, error) {
 // Issue returns a token for the user userID, accepted during Lifetime.
 func (i *Issuer) Issue(userID string) string {
 	now := i.clock.Now()
-	// Marshalling strings and integers cannot fail.
-	payload, _ := json.Marshal(claims{Issuer: issuer, Subject: userID, IssuedAt: now.Unix(), ExpiresAt: now.Add(Lifetime).Unix()})
+	// Marshaling strings and integers cannot fail.
+	payload, _ := json.Marshal(claims{Issuer: issuer, Subject: userID, IssuedAt: now.Unix(), ExpiresAt: now.Add(Lifetime).Unix()}) //nolint:errchkjson // strings and integers always marshal
 	signed := header + "." + encoding.EncodeToString(payload)
 	return signed + "." + encoding.EncodeToString(i.signer.Sign([]byte(signed)))
 }

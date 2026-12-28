@@ -1,6 +1,7 @@
 package github_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -64,6 +65,7 @@ func TestAccountFailures(t *testing.T) {
 
 // poller polls one repository of a fake server.
 func poller(t *testing.T, f *fake) func([]byte) catalog.Batch {
+	t.Helper()
 	client := f.client(t)
 	return func(cursor []byte) catalog.Batch {
 		t.Helper()
@@ -100,7 +102,7 @@ func TestNewIssue(t *testing.T) {
 	}
 
 	unchanged := poll(first.Cursor)
-	if len(unchanged.Events) != 0 || string(unchanged.Cursor) != string(first.Cursor) {
+	if len(unchanged.Events) != 0 || !bytes.Equal(unchanged.Cursor, first.Cursor) {
 		t.Errorf("unchanged = %v %s", numbers(unchanged), unchanged.Cursor)
 	}
 	if got := f.received()[1].ifNoneMatch; got != `"2"` {
@@ -188,7 +190,7 @@ func TestNewIssueAfterAnEditOnly(t *testing.T) {
 	first := poll(nil)
 	f.header["X-Test-Edit"] = "edited"
 	next := poll(first.Cursor)
-	if len(next.Events) != 0 || string(next.Cursor) == string(first.Cursor) {
+	if len(next.Events) != 0 || bytes.Equal(next.Cursor, first.Cursor) {
 		t.Errorf("events = %v, cursor = %s", numbers(next), next.Cursor)
 	}
 }
@@ -303,7 +305,7 @@ func TestFailures(t *testing.T) {
 	rejected := func(err error) bool { return errors.Is(err, catalog.ErrTokenRejected) }
 	waits := func(want time.Duration) func(error) bool {
 		return func(err error) bool {
-			var limited catalog.RateLimited
+			var limited catalog.RateLimitedError
 			return errors.As(err, &limited) && limited.RetryAfter == want
 		}
 	}

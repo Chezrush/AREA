@@ -217,8 +217,7 @@ func (c Code) listed() Code {
 // From reads any error as an Error: an Error of the chain, the gRPC error of
 // an internal service, or else an internal error that keeps err as its cause.
 func From(err error) *Error {
-	var e *Error
-	if errors.As(err, &e) {
+	if e, ok := errors.AsType[*Error](err); ok {
 		return e
 	}
 	// status.FromError would replace the message of a wrapped status with the

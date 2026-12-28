@@ -26,4 +26,12 @@ describe('Checkbox', () => {
     const id = screen.getByRole('checkbox', { name: 'Terms' }).getAttribute('aria-describedby');
     expect(document.getElementById(id ?? '')?.textContent).toBe('Accept the terms');
   });
+
+  it('is ticked with the space bar', async () => {
+    const onChange = vi.fn();
+    render(<Checkbox label="Keep a copy" onChange={onChange} />);
+    await userEvent.tab();
+    await userEvent.keyboard(' ');
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(true);
+  });
 });

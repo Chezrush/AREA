@@ -1,6 +1,8 @@
+import { PageHeader } from '@area/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Outlet, useLocation } from 'react-router';
+import { Loading } from '@/components/Loading';
 import { RetryAlert } from '@/components/RetryAlert';
 import { usePageTitle } from '@/components/usePageTitle';
 import { useSession } from '@/features/auth/useSession';
@@ -23,7 +25,7 @@ export function RequireAuth() {
     return <Navigate to="/login" replace state={state} />;
   }
   if (isError) return <SessionError isRetrying={isFetching} onRetry={refetch} />;
-  return <p role="status">{t('session.loading.default')}</p>;
+  return <Loading>{t('session.loading.default')}</Loading>;
 }
 
 interface SessionErrorProps {
@@ -38,7 +40,7 @@ function SessionError({ isRetrying, onRetry }: SessionErrorProps) {
 
   return (
     <>
-      <h1 tabIndex={-1}>{t('session.error.default')}</h1>
+      <PageHeader title={t('session.error.default')} size="page" />
       <RetryAlert isRetrying={isRetrying} onRetry={onRetry}>
         {t('errors.server.unavailable')}
       </RetryAlert>

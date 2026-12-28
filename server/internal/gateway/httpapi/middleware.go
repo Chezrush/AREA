@@ -73,7 +73,7 @@ func recoverPanic(logger *slog.Logger, rec *statusRecorder, r *http.Request) {
 		return
 	}
 	if v == http.ErrAbortHandler { //nolint:errorlint // sentinel value that net/http compares as it is
-		panic(v)
+		panic(v) //nolint:forbidigo // net/http expects this sentinel to keep unwinding
 	}
 	logger.ErrorContext(r.Context(), "panic in an HTTP request", slog.Any("panic", v))
 	if rec.status == 0 {

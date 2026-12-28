@@ -19,6 +19,8 @@ type Call struct {
 	Secret string
 	// Params are already validated against the manifest.
 	Params map[string]any
+	// Now is the time of the call, from the clock of connector.
+	Now time.Time
 }
 
 // Event is one occurrence of an action.
@@ -65,7 +67,7 @@ type StatusError int
 
 func (e StatusError) Error() string { return "status " + strconv.Itoa(int(e)) }
 
-// RateLimited is returned by a handler when the provider asks to wait.
-type RateLimited struct{ RetryAfter time.Duration }
+// RateLimitedError is returned by a handler when the provider asks to wait.
+type RateLimitedError struct{ RetryAfter time.Duration }
 
-func (e RateLimited) Error() string { return "the provider limits the requests" }
+func (e RateLimitedError) Error() string { return "the provider limits the requests" }

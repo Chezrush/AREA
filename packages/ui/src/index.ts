@@ -107,7 +107,7 @@ export { KeyValue, type KeyValueProps } from './components/KeyValue';
 export { Link, type LinkProps } from './components/Link';
 export { List, ListRow, type ListRowProps } from './components/ListRow';
 export { Logo, type LogoProps } from './components/Logo';
-export { Menu, type MenuAction, type MenuProps } from './components/Menu';
+export { Menu, type MenuAction, type MenuGroup, type MenuProps } from './components/Menu';
 export { Meter, type MeterProps } from './components/Meter';
 export { Notice, type NoticeProps } from './components/Notice';
 export {
@@ -117,7 +117,7 @@ export {
 export { type NumberedItem, NumberedList, type NumberedListProps } from './components/NumberedList';
 export { NumberStepper, type NumberStepperProps } from './components/NumberStepper';
 export { OgCard, type OgCardProps, type OgDrop, type OgPerson } from './components/OgCard';
-export type { Option } from './components/options';
+export type { Option, OptionGroup } from './components/options';
 export { PageHeader, type PageHeaderProps } from './components/PageHeader';
 export { Pagination, type PaginationProps } from './components/Pagination';
 export { Panel, type PanelProps } from './components/Panel';
@@ -221,6 +221,7 @@ export {
 } from './components/Toast';
 export { ToolButton, type ToolButtonProps } from './components/ToolButton';
 export { Tooltip, type TooltipProps } from './components/Tooltip';
+export type { Tone } from './components/tones';
 export { ValuePill, type ValuePillProps } from './components/ValuePill';
 export {
   type ThemeChoice,

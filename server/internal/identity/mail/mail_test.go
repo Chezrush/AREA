@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Chezrush/AREA/server/internal/identity/mail"
+	"github.com/Chezrush/AREA/server/internal/platform/clock"
 )
 
 // smtpServer accepts one connection and records the message. It answers RCPT
@@ -82,7 +83,8 @@ func (s *smtpServer) serve(conn net.Conn) {
 func sender(t *testing.T, addr string) *mail.Sender {
 	t.Helper()
 	s, err := mail.New(mail.Config{
-		Addr: addr, From: "AREA <no-reply@area.localhost>",
+		Clock: clock.System{},
+		Addr:  addr, From: "AREA <no-reply@area.localhost>",
 		ConfirmationURL: "http://localhost:8080/confirm-email", ConfirmationTTL: 24 * time.Hour,
 	})
 	if err != nil {

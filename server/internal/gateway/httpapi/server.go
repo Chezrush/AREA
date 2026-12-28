@@ -37,6 +37,9 @@ type Server struct {
 	runs             Runs
 	runsTimeout      time.Duration
 	auth             AuthLimits
+
+	// HideDocs answers 404 on /docs and on /openapi.yaml, the contract that the page displays.
+	HideDocs bool
 }
 
 var _ StrictServerInterface = (*Server)(nil)
@@ -139,11 +142,13 @@ func NewHandler(s *Server, logger *slog.Logger) (http.Handler, error) {
 		},
 	})
 
-	mux.HandleFunc("GET /openapi.yaml", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/yaml")
-		_, _ = w.Write(api.OpenAPI)
-	})
-	mux.HandleFunc("GET /docs", serveDocs)
+	if !s.HideDocs {
+		mux.HandleFunc("GET /openapi.yaml", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/yaml")
+			_, _ = w.Write(api.OpenAPI)
+		})
+		mux.HandleFunc("GET /docs", serveDocs)
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		apperr.WriteProblem(w, r, apperr.New(apperr.RequestNotFound, "No route matches "+r.Method+" "+r.URL.Path+"."))
 	})

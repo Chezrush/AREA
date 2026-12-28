@@ -152,11 +152,12 @@ var pointerEscaper = strings.NewReplacer("~", "~0", "/", "~1")
 // nodePointer is the JSON Pointer of a value of the node at position i, in the
 // HTTP body.
 func nodePointer(i int, path ...string) string {
-	pointer := "/graph/nodes/" + strconv.Itoa(i)
+	var pointer strings.Builder
+	pointer.WriteString("/graph/nodes/" + strconv.Itoa(i))
 	for _, segment := range path {
-		pointer += "/" + pointerEscaper.Replace(segment)
+		pointer.WriteString("/" + pointerEscaper.Replace(segment))
 	}
-	return pointer
+	return pointer.String()
 }
 
 // checkNodes checks the identity and the shape of every node, and how many of

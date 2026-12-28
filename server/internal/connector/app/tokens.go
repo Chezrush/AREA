@@ -11,7 +11,7 @@ import (
 
 	"golang.org/x/oauth2"
 
-	"github.com/Chezrush/AREA/server/internal/connector/store/aad"
+	"github.com/Chezrush/AREA/server/internal/connector/aad"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
@@ -154,8 +154,7 @@ func (c *Connections) refresh(ctx context.Context, providerID string, current St
 	if err != nil {
 		c.logger.WarnContext(ctx, "token refresh failed",
 			slog.String("provider", providerID), slog.String("connection_id", current.ConnectionID.String()), describe(err))
-		var refused *oauth2.RetrieveError
-		if errors.As(err, &refused) {
+		if refused, ok := errors.AsType[*oauth2.RetrieveError](err); ok {
 			if refused.ErrorCode == invalidGrant || refused.ErrorCode == badRefreshToken {
 				return "", Update{NeedsReauth: true}, nil
 			}

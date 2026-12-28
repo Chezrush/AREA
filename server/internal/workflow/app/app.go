@@ -19,7 +19,7 @@ import (
 	"unicode/utf8"
 	"uuid"
 
-	"google.golang.org/grpc"
+	"google.golang.org/grpc" //nolint:depguard // the call options of the generated engine client, which this package consumes
 	"google.golang.org/protobuf/proto"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
@@ -35,7 +35,8 @@ const (
 
 	// DefaultLimit and MaxLimit bound a page of List.
 	DefaultLimit = 20
-	MaxLimit     = 100
+	// MaxLimit is the largest page a caller may ask for.
+	MaxLimit = 100
 	// maxPageBytes keeps a page below gRPC's default message limit of 4 MiB.
 	maxPageBytes = 3 << 20
 	// workflowBytes is more than what a workflow weighs besides its graph.
@@ -104,13 +105,13 @@ type Cursor struct {
 	ID        uuid.UUID
 }
 
-// InvalidGraph is a refused save, with the rules it breaks.
-type InvalidGraph struct {
+// InvalidGraphError is a refused save, with the rules it breaks.
+type InvalidGraphError struct {
 	Violations []*workflowv1.Violation
 }
 
 // Error implements error.
-func (e *InvalidGraph) Error() string { return string(apperr.RequestValidationFailed) }
+func (e *InvalidGraphError) Error() string { return string(apperr.RequestValidationFailed) }
 
 // Store persists the workflows. Every method but Create takes the owner, and
 // answers ErrNotFound for someone else's data.
@@ -366,7 +367,7 @@ func (s *Service) check(ctx context.Context, name string, graph *workflowv1.Grap
 	if len(violations) == 0 {
 		return nil
 	}
-	return &InvalidGraph{Violations: violations[:min(len(violations), validation.MaxViolations)]}
+	return &InvalidGraphError{Violations: violations[:min(len(violations), validation.MaxViolations)]}
 }
 
 // sendHook gives engine the whole state of the hook of w.
@@ -419,7 +420,7 @@ func formatCursor(w Workflow) string {
 
 func parseCursor(cursor string) (*Cursor, error) {
 	if cursor == "" {
-		return nil, nil
+		return nil, nil //nolint:nilnil // no cursor is the first page
 	}
 	b, err := base64.RawURLEncoding.DecodeString(cursor)
 	if err != nil || len(b) != cursorBytes {

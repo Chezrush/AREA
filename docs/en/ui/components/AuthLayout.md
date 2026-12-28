@@ -17,6 +17,7 @@ The pages of a person who is not signed in, and `AuthSeparator`.
 - `isCentered`: The logo and the card alone.
 - `admin` (with `isCentered`): the signed-out pages of the back-office. `brandTag`, `environment`, `title`, `intro?`, `back?` and `footer?`: a 460 px card, the colour bar of the environment and its badge.
 - `AuthSeparator`: `label`, a line with words.
+- `mainId`: Id of the main part, where a "skip to content" link leads.
 
 ## Notes
 

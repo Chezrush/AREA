@@ -33,7 +33,7 @@ func (q *Queue) Stats(ctx context.Context) ([]queue.JobStat, error) {
 		var seconds float64
 		err := row.Scan(&s.Kind, &s.State, &s.Count, &seconds)
 		s.OldestAge = max(time.Duration(seconds*float64(time.Second)), 0)
-		return s, err
+		return s, err //nolint:wrapcheck // wrapped where CollectRows returns
 	})
 	if err != nil {
 		return nil, fmt.Errorf("riverq: stats: %w", err)
