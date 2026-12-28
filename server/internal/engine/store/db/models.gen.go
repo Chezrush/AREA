@@ -9,11 +9,14 @@ import (
 )
 
 type DeadLetter struct {
-	ID        pgtype.UUID
-	RunID     pgtype.UUID
-	UserID    pgtype.UUID
-	NodeID    string
-	CreatedAt pgtype.Timestamptz
+	ID          pgtype.UUID
+	RunID       pgtype.UUID
+	UserID      pgtype.UUID
+	NodeID      string
+	CreatedAt   pgtype.Timestamptz
+	ReplayRunID pgtype.UUID
+	ReplayedAt  pgtype.Timestamptz
+	ReplayKey   pgtype.Text
 }
 
 type Hook struct {
@@ -60,6 +63,8 @@ type Run struct {
 	TriggerProviderID pgtype.Text
 	TraceID           pgtype.Text
 	NextRetryAt       pgtype.Timestamptz
+	ReplayOf          pgtype.UUID
+	FirstRunID        pgtype.UUID
 }
 
 type RunStep struct {
@@ -79,6 +84,7 @@ type RunStep struct {
 	ProviderStatus    pgtype.Int4
 	ProviderReason    pgtype.Text
 	RetryAfterSeconds pgtype.Int4
+	Reused            bool
 }
 
 type RunStepAttempt struct {

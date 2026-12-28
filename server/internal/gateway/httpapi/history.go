@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 	"uuid"
 
+	openapitypes "github.com/oapi-codegen/runtime/types"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
@@ -152,6 +153,9 @@ func summaryBody(run *enginev1.Run, version *workflowv1.VersionDescription) (Run
 		duration := max(body.FinishedAt.Sub(body.CreatedAt).Milliseconds(), 0)
 		body.DurationMs = &duration
 	}
+	if body.ReplayOf, err = optionalUUID(run.GetReplayOf()); err != nil {
+		return RunSummary{}, fmt.Errorf("run %s replays %q: %w", run.GetId(), run.GetReplayOf(), err)
+	}
 	if version == nil {
 		return body, nil
 	}
@@ -194,6 +198,18 @@ func optionalString(value string) *string {
 		return nil
 	}
 	return &value
+}
+
+// optionalUUID is nil for an identifier that the services leave empty.
+func optionalUUID(value string) (*openapitypes.UUID, error) {
+	if value == "" {
+		return nil, nil //nolint:nilnil // no identifier is not an error
+	}
+	id, err := uuid.Parse(value)
+	if err != nil {
+		return nil, fmt.Errorf("parse the identifier: %w", err)
+	}
+	return (*openapitypes.UUID)(&id), nil
 }
 
 func idParam(id *RunWorkflow) string {

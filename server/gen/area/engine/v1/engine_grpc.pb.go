@@ -22,6 +22,7 @@ const (
 	EngineService_SetHook_FullMethodName         = "/area.engine.v1.EngineService/SetHook"
 	EngineService_RecordEvents_FullMethodName    = "/area.engine.v1.EngineService/RecordEvents"
 	EngineService_StartRun_FullMethodName        = "/area.engine.v1.EngineService/StartRun"
+	EngineService_ReplayRun_FullMethodName       = "/area.engine.v1.EngineService/ReplayRun"
 	EngineService_ListRuns_FullMethodName        = "/area.engine.v1.EngineService/ListRuns"
 	EngineService_CountRuns_FullMethodName       = "/area.engine.v1.EngineService/CountRuns"
 	EngineService_GetRun_FullMethodName          = "/area.engine.v1.EngineService/GetRun"
@@ -74,6 +75,21 @@ type EngineServiceClient interface {
 	// NOT_FOUND (workflow.not_found: engine has no hook for this workflow of the
 	// caller), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
 	StartRun(ctx context.Context, in *StartRunRequest, opts ...grpc.CallOption) (*StartRunResponse, error)
+	// ReplayRun starts a failed run of the caller again, as a new run of the same
+	// version that begins at the failed node. The steps that had succeeded are
+	// copied, marked as reused, and not executed. The new run, its first step job
+	// and the end of the dead letter are one transaction; the failed run does not
+	// change.
+	//
+	// Reactions keep the idempotency keys of the original run. A call whose
+	// answer was lost is therefore not repeated while connector keeps its outputs;
+	// see ConnectorService.Execute for what no key can prevent.
+	//
+	// Errors: NOT_FOUND (run.not_found), FAILED_PRECONDITION (run.not_replayable:
+	// the run did not fail; run.already_replayed: it has a replay, and the request
+	// does not carry its idempotency key), INVALID_ARGUMENT (request.invalid:
+	// unreadable key), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+	ReplayRun(ctx context.Context, in *ReplayRunRequest, opts ...grpc.CallOption) (*ReplayRunResponse, error)
 	// ListRuns lists the caller's runs, newest first, cursor-paginated. Filters
 	// combine: a run is listed when it passes all of them. A workflow of another
 	// user lists nothing, it is not NOT_FOUND.
@@ -146,6 +162,16 @@ func (c *engineServiceClient) StartRun(ctx context.Context, in *StartRunRequest,
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(StartRunResponse)
 	err := c.cc.Invoke(ctx, EngineService_StartRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *engineServiceClient) ReplayRun(ctx context.Context, in *ReplayRunRequest, opts ...grpc.CallOption) (*ReplayRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReplayRunResponse)
+	err := c.cc.Invoke(ctx, EngineService_ReplayRun_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -256,6 +282,21 @@ type EngineServiceServer interface {
 	// NOT_FOUND (workflow.not_found: engine has no hook for this workflow of the
 	// caller), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
 	StartRun(context.Context, *StartRunRequest) (*StartRunResponse, error)
+	// ReplayRun starts a failed run of the caller again, as a new run of the same
+	// version that begins at the failed node. The steps that had succeeded are
+	// copied, marked as reused, and not executed. The new run, its first step job
+	// and the end of the dead letter are one transaction; the failed run does not
+	// change.
+	//
+	// Reactions keep the idempotency keys of the original run. A call whose
+	// answer was lost is therefore not repeated while connector keeps its outputs;
+	// see ConnectorService.Execute for what no key can prevent.
+	//
+	// Errors: NOT_FOUND (run.not_found), FAILED_PRECONDITION (run.not_replayable:
+	// the run did not fail; run.already_replayed: it has a replay, and the request
+	// does not carry its idempotency key), INVALID_ARGUMENT (request.invalid:
+	// unreadable key), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+	ReplayRun(context.Context, *ReplayRunRequest) (*ReplayRunResponse, error)
 	// ListRuns lists the caller's runs, newest first, cursor-paginated. Filters
 	// combine: a run is listed when it passes all of them. A workflow of another
 	// user lists nothing, it is not NOT_FOUND.
@@ -312,6 +353,9 @@ func (UnimplementedEngineServiceServer) RecordEvents(context.Context, *RecordEve
 }
 func (UnimplementedEngineServiceServer) StartRun(context.Context, *StartRunRequest) (*StartRunResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method StartRun not implemented")
+}
+func (UnimplementedEngineServiceServer) ReplayRun(context.Context, *ReplayRunRequest) (*ReplayRunResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ReplayRun not implemented")
 }
 func (UnimplementedEngineServiceServer) ListRuns(context.Context, *ListRunsRequest) (*ListRunsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListRuns not implemented")
@@ -402,6 +446,24 @@ func _EngineService_StartRun_Handler(srv interface{}, ctx context.Context, dec f
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(EngineServiceServer).StartRun(ctx, req.(*StartRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EngineService_ReplayRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReplayRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).ReplayRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_ReplayRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).ReplayRun(ctx, req.(*ReplayRunRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -532,6 +594,10 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "StartRun",
 			Handler:    _EngineService_StartRun_Handler,
+		},
+		{
+			MethodName: "ReplayRun",
+			Handler:    _EngineService_ReplayRun_Handler,
 		},
 		{
 			MethodName: "ListRuns",

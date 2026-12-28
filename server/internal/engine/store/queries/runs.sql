@@ -2,7 +2,7 @@
 -- Keyset pagination: rows strictly after the cursor (created_at, id), newest
 -- first, read through idx_runs_user_id_created_at_id. CountRuns has the same filters.
 SELECT id, workflow_id, workflow_version_id, status, trigger_outputs, error_code,
-       created_at, started_at, finished_at, next_retry_at,
+       created_at, started_at, finished_at, next_retry_at, replay_of,
        COALESCE((SELECT s.node_id FROM run_steps s
                  WHERE s.run_id = runs.id AND s.status = 'failed' LIMIT 1), '')::text AS failed_node_id,
        COALESCE((SELECT s.node_id FROM run_steps s
@@ -43,7 +43,7 @@ WHERE user_id = sqlc.arg(user_id)
 
 -- name: GetRun :one
 SELECT id, workflow_id, workflow_version_id, status, trigger_outputs, error_code,
-       created_at, started_at, finished_at, next_retry_at,
+       created_at, started_at, finished_at, next_retry_at, replay_of,
        COALESCE((SELECT s.node_id FROM run_steps s
                  WHERE s.run_id = runs.id AND s.status = 'failed' LIMIT 1), '')::text AS failed_node_id,
        COALESCE((SELECT s.node_id FROM run_steps s
@@ -54,7 +54,7 @@ WHERE runs.id = $1 AND runs.user_id = $2;
 
 -- name: ListRunSteps :many
 SELECT node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at,
-       skipped_reason, provider_status, provider_reason, retry_after_seconds
+       skipped_reason, provider_status, provider_reason, retry_after_seconds, reused
 FROM run_steps
 WHERE run_id = $1
 ORDER BY created_at, id;

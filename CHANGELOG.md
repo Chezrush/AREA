@@ -20,6 +20,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - `GET /v1/runs/{runId}` explains a run (#481): `triggerOutputs`, `skippedSteps` with the reason, `attemptLog` of a retried step, `errorDetail` with the status and a code of the service but never its text, and an `ETag` for clients that poll. `steps` still holds only the nodes reached.
 - `POST /v1/workflows/{workflowId}/runs` runs an enabled workflow on demand (#339), with optional values in place of those of the trigger, and answers `202` before any step has run. New codes: `workflow.disabled` and `run.rate_limited` (`GATEWAY_RUN_USER_LIMIT`, 20 per `GATEWAY_RUN_WINDOW`, one minute).
 - A dead letter store keeps every run that fails (#341): `GET /v1/dead-letters` lists them with the node, the attempts and the last error, and `GET /v1/dead-letters/{deadLetterId}` adds the inputs of the failed step. The runs that had already failed enter it with the migration. New code: `dead_letter.not_found`.
+- `POST /v1/runs/{runId}/replay` and `POST /v1/dead-letters/{deadLetterId}/replay` replay a failed run from the step that failed (#342), as a new run that names the original in `replayOf`: the steps that had succeeded are marked `reused` and not executed again. New codes: `run.not_replayable` and `run.already_replayed`.
 
 ### Changed
 

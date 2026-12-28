@@ -286,3 +286,33 @@ FROM dead_letters d JOIN runs r ON r.id = d.run_id`).Scan(&total, &right)
 		t.Errorf("%d dead letters, %d right, %v; want one", total, right, err)
 	}
 }
+
+// Going back to one run per event removes the replays, finished or not.
+func TestDownRemovesTheReplays(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.NewPool(t)
+	p := newProvider(t, pool)
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	original := insertRun(ctx, t, pool, "failed")
+	replay := `INSERT INTO runs (id, workflow_id, workflow_version_id, user_id, hook_event_id, status, replay_of, first_run_id)
+SELECT gen_random_uuid(), workflow_id, workflow_version_id, user_id, hook_event_id, 'succeeded', id, id FROM runs WHERE id = $1`
+	if _, err := pool.Exec(ctx, replay, original); err != nil {
+		t.Fatalf("a replay on the event of its original: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO runs (id, workflow_id, workflow_version_id, user_id, hook_event_id)
+SELECT gen_random_uuid(), workflow_id, workflow_version_id, user_id, hook_event_id FROM runs WHERE id = $1`, original); pgCode(err) != "23505" {
+		t.Errorf("a second run on the event, not a replay: %v", err)
+	}
+	if _, err := p.DownTo(ctx, 20261227120000); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+	var left int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM runs`).Scan(&left); err != nil || left != 1 {
+		t.Errorf("%d runs left, %v, want the original", left, err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM runs WHERE id = $1`, original); err == nil {
+		t.Error("a finished run can be deleted after the way back")
+	}
+}

@@ -27,7 +27,7 @@ func aDeadLetter(version string) *enginev1.DeadLetter {
 func TestDeadLettersNameTheirWorkflowAndNode(t *testing.T) {
 	runs := &fakeRuns{letters: []*enginev1.DeadLetter{aDeadLetter("current"), aDeadLetter("current"), aDeadLetter(deletedVersion)}, next: "after"}
 	workflows := &fakeWorkflows{versions: map[string]int32{"current": 2}}
-	res := runsCall(t, workflows, runs, "/v1/dead-letters?limit=3&cursor=before")
+	res := runsCall(t, workflows, runs, "/v1/dead-letters?limit=3&cursor=before&replayed=false")
 	var page httpapi.DeadLetterPage
 	if err := json.Unmarshal(res.body, &page); err != nil || res.status != http.StatusOK {
 		t.Fatalf("status %d, %v: %s", res.status, err, res.body)
@@ -46,7 +46,7 @@ func TestDeadLettersNameTheirWorkflowAndNode(t *testing.T) {
 	if diff := cmp.Diff([][]string{{"current", deletedVersion}}, workflows.described); diff != "" {
 		t.Errorf("versions read (-want +got):\n%s", diff)
 	}
-	want := proto.Message(&enginev1.ListDeadLettersRequest{Limit: 3, Cursor: "before"})
+	want := proto.Message(&enginev1.ListDeadLettersRequest{Limit: 3, Cursor: "before", Replayed: new(bool)})
 	if diff := cmp.Diff(want, runs.request, protocmp.Transform()); diff != "" {
 		t.Error(diff)
 	}

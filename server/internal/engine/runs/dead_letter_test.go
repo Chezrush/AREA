@@ -47,7 +47,7 @@ func TestDeadLettersAreListedNewestFirst(t *testing.T) {
 
 	var got []uuid.UUID
 	for cursor, pages := "", 0; pages == 0 || cursor != ""; pages++ {
-		page, next, err := store.DeadLetters(ctx, user, 3, cursor)
+		page, next, err := store.DeadLetters(ctx, user, 3, cursor, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -62,7 +62,7 @@ func TestDeadLettersAreListedNewestFirst(t *testing.T) {
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("dead letters (-want +got):\n%s", diff)
 	}
-	if _, _, err := store.DeadLetters(ctx, user, 3, "x"); !errors.Is(err, runs.ErrInvalidCursor) {
+	if _, _, err := store.DeadLetters(ctx, user, 3, "x", nil); !errors.Is(err, runs.ErrInvalidCursor) {
 		t.Errorf("foreign cursor: %v", err)
 	}
 }

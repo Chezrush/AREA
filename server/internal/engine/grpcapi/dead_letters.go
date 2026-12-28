@@ -24,7 +24,7 @@ func (s *Server) ListDeadLetters(ctx context.Context, req *enginev1.ListDeadLett
 	if err != nil {
 		return nil, apiError(apperr.RequestInvalid, err.Error())
 	}
-	list, next, err := s.runs.DeadLetters(ctx, user, limit, req.GetCursor())
+	list, next, err := s.runs.DeadLetters(ctx, user, limit, req.GetCursor(), req.Replayed)
 	switch {
 	case errors.Is(err, runs.ErrInvalidCursor):
 		return nil, apiError(apperr.RequestInvalid, "cursor is invalid")
@@ -69,5 +69,6 @@ func deadLetterProto(d runs.DeadLetter) *enginev1.DeadLetter {
 		Id: d.ID.String(), RunId: d.RunID.String(), WorkflowId: d.WorkflowID.String(), WorkflowVersionId: d.WorkflowVersionID.String(),
 		NodeId: d.NodeID, Attempts: int32(d.Attempts), //nolint:gosec // G115: attempts are bounded by the queue
 		ErrorCode: d.ErrorCode, Failure: failureProto(d.Failure), CreatedAt: timestamppb.New(d.CreatedAt),
+		ReplayRunId: optionalID(d.ReplayRunID), ReplayedAt: timestamp(d.ReplayedAt),
 	}
 }

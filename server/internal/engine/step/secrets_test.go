@@ -68,7 +68,7 @@ SELECT concat_ws(' ',
 	if err != nil {
 		t.Fatal(err)
 	}
-	letters, _, err := store.DeadLetters(ctx, e.user, runs.MaxLimit, "")
+	letters, _, err := store.DeadLetters(ctx, e.user, runs.MaxLimit, "", nil)
 	if err != nil || len(letters) != 1 {
 		t.Fatalf("dead letters = %+v, %v", letters, err)
 	}

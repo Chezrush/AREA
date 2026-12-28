@@ -3,6 +3,7 @@ package grpcapi_test
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -295,6 +296,24 @@ VALUES (gen_random_uuid(), $1, '2', 'retrying', 1)`, first.GetRuns()[1].GetId())
 			_, err := srv.StartRun(stranger, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String()})
 			return err
 		}, codes.NotFound, "workflow.not_found"},
+		{"replay without a user", func() error { _, err := srv.ReplayRun(ctx, &enginev1.ReplayRunRequest{}); return err }, codes.Unauthenticated, "auth.unauthenticated"},
+		{"replay a bad id", func() error { _, err := srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: "x"}); return err }, codes.NotFound, "run.not_found"},
+		{"replay another user's run", func() error {
+			_, err := srv.ReplayRun(stranger, &enginev1.ReplayRunRequest{RunId: r.GetId()})
+			return err
+		}, codes.NotFound, "run.not_found"},
+		{"replay with a long key", func() error {
+			_, err := srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: r.GetId(), IdempotencyKey: strings.Repeat("k", 256)})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"replay with a null character", func() error {
+			_, err := srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: r.GetId(), IdempotencyKey: "a\x00"})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"replay a queued run", func() error {
+			_, err := srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: r.GetId()})
+			return err
+		}, codes.FailedPrecondition, "run.not_replayable"},
 		{"count without a user", func() error { _, err := srv.CountRuns(ctx, &enginev1.CountRunsRequest{}); return err }, codes.Unauthenticated, "auth.unauthenticated"},
 		{"no user", func() error { _, err := srv.ListRuns(ctx, &enginev1.ListRunsRequest{}); return err }, codes.Unauthenticated, "auth.unauthenticated"},
 		{"user not a UUID", func() error {
@@ -308,6 +327,8 @@ VALUES (gen_random_uuid(), $1, '2', 'retrying', 1)`, first.GetRuns()[1].GetId())
 
 	pool.Close()
 	_, err = srv.ListRuns(mine, &enginev1.ListRunsRequest{})
+	assertError(t, err, codes.Unavailable, "engine.unavailable")
+	_, err = srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: r.GetId()})
 	assertError(t, err, codes.Unavailable, "engine.unavailable")
 	_, err = srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String()})
 	assertError(t, err, codes.Unavailable, "engine.unavailable")

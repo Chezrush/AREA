@@ -10,16 +10,23 @@ import (
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	"github.com/Chezrush/AREA/server/internal/engine/grpcapi"
+	"github.com/Chezrush/AREA/server/internal/engine/ingest"
 	"github.com/Chezrush/AREA/server/internal/engine/runs"
 	"github.com/Chezrush/AREA/server/internal/engine/store/storetest"
 	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
+	"github.com/Chezrush/AREA/server/internal/platform/queue"
+	"github.com/Chezrush/AREA/server/internal/platform/queue/riverq"
 )
 
 func TestDeadLetters(t *testing.T) {
 	ctx := context.Background()
 	pool := storetest.NewPool(t)
-	srv := grpcapi.New(nil, nil, runs.New(pool, clock.System{}), slog.New(slog.DiscardHandler))
+	q, err := riverq.New(pool, queue.Config{Concurrency: 1, DefaultMaxAttempts: 3}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := grpcapi.New(ingest.New(pool, q), nil, runs.New(pool, clock.System{}), slog.New(slog.DiscardHandler))
 	user, run, letter := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	for _, statement := range []string{
 		`INSERT INTO hooks (id, workflow_id, revision, user_id, workflow_version_id, trigger_node_id, provider_id, trigger_id, connection_id, enabled, poll_interval, next_poll_at)
@@ -51,6 +58,29 @@ SELECT $1::uuid, $1, '2', 'failed', 3, '{"text": "Bug"}', 'provider.unavailable'
 		d.GetNodeId() != "2" || d.GetAttempts() != 3 || d.GetErrorCode() != "provider.unavailable" ||
 		d.GetFailure().GetProviderStatus() != 503 || d.GetInputs().AsMap()["text"] != "Bug" || d.GetCreatedAt() == nil {
 		t.Errorf("GetDeadLetter() = %v", d)
+	}
+	first, err := srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: run.String(), IdempotencyKey: "click"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: run.String(), IdempotencyKey: "click"}); err != nil || again.GetRunId() != first.GetRunId() {
+		t.Errorf("the same request again = %v, %v, want run %s", again, err, first.GetRunId())
+	}
+	_, err = srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: run.String()})
+	assertError(t, err, codes.FailedPrecondition, "run.already_replayed")
+	if replay, err := srv.GetRun(mine, &enginev1.GetRunRequest{RunId: first.GetRunId()}); err != nil || replay.GetRun().GetReplayOf() != run.String() {
+		t.Errorf("replay = %v, %v", replay, err)
+	}
+	for replayed, want := range map[bool]int{true: 1, false: 0} {
+		some, err := srv.ListDeadLetters(mine, &enginev1.ListDeadLettersRequest{Replayed: &replayed})
+		if err != nil || len(some.GetDeadLetters()) != want {
+			t.Errorf("dead letters replayed=%t: %v, %v", replayed, some, err)
+		}
+		for _, d := range some.GetDeadLetters() {
+			if d.GetReplayRunId() != first.GetRunId() || d.GetReplayedAt() == nil {
+				t.Errorf("replayed dead letter = %v", d)
+			}
+		}
 	}
 	if others, err := srv.ListDeadLetters(stranger, &enginev1.ListDeadLettersRequest{}); err != nil || len(others.GetDeadLetters()) != 0 {
 		t.Errorf("another user's ListDeadLetters() = %v, %v", others, err)

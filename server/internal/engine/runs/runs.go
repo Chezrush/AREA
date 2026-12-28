@@ -43,6 +43,7 @@ type Run struct {
 	FinishedAt        *time.Time
 	NextRetryAt       *time.Time // set while the run is retrying
 	LastNodeID        string     // last node that recorded a result; empty before the first
+	ReplayOf          *uuid.UUID // the failed run that this one replays
 	Steps             []Step     // set by Get only
 }
 
@@ -59,6 +60,7 @@ type Step struct {
 	// SkippedReason is set on a skipped step only.
 	SkippedReason string
 	Attempts      []Attempt // empty for a step never retried
+	Reused        bool      // done by the run that this one replays, not by this one
 	Failure       *Failure  // what the provider answered; nil without a failure of its own
 }
 
@@ -185,6 +187,7 @@ func (s *Store) Get(ctx context.Context, userID, runID uuid.UUID) (Run, error) {
 
 			SkippedReason: st.SkippedReason.String,
 			Attempts:      attempts[st.NodeID],
+			Reused:        st.Reused,
 			Failure:       toFailure(st.ProviderStatus, st.ProviderReason, st.RetryAfterSeconds),
 		}
 		if err := json.Unmarshal(st.Inputs, &step.Inputs); err != nil {
@@ -234,6 +237,7 @@ func toRun(r db.GetRunRow) (Run, error) {
 		StartedAt:         optionalTime(r.StartedAt),
 		FinishedAt:        optionalTime(r.FinishedAt),
 		NextRetryAt:       optionalTime(r.NextRetryAt),
+		ReplayOf:          optionalID(r.ReplayOf),
 	}
 	if err := json.Unmarshal(r.TriggerOutputs, &run.TriggerOutputs); err != nil {
 		return Run{}, fmt.Errorf("runs: trigger outputs of %s: %w", run.ID, err)
@@ -262,6 +266,14 @@ func decodeCursor(s string) (cursor, error) {
 		return cursor{}, ErrInvalidCursor
 	}
 	return c, nil
+}
+
+func optionalID(id pgtype.UUID) *uuid.UUID {
+	if !id.Valid {
+		return nil
+	}
+	u := uuid.UUID(id.Bytes)
+	return &u
 }
 
 func optionalTime(t pgtype.Timestamptz) *time.Time {

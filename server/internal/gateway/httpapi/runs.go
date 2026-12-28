@@ -26,6 +26,7 @@ type Runs interface {
 	StartRun(ctx context.Context, in *enginev1.StartRunRequest, opts ...grpc.CallOption) (*enginev1.StartRunResponse, error)
 	CountRuns(ctx context.Context, in *enginev1.CountRunsRequest, opts ...grpc.CallOption) (*enginev1.CountRunsResponse, error)
 	GetRun(ctx context.Context, in *enginev1.GetRunRequest, opts ...grpc.CallOption) (*enginev1.GetRunResponse, error)
+	ReplayRun(ctx context.Context, in *enginev1.ReplayRunRequest, opts ...grpc.CallOption) (*enginev1.ReplayRunResponse, error)
 	ListDeadLetters(ctx context.Context, in *enginev1.ListDeadLettersRequest, opts ...grpc.CallOption) (*enginev1.ListDeadLettersResponse, error)
 	GetDeadLetter(ctx context.Context, in *enginev1.GetDeadLetterRequest, opts ...grpc.CallOption) (*enginev1.GetDeadLetterResponse, error)
 	GetRunStats(ctx context.Context, in *enginev1.GetRunStatsRequest, opts ...grpc.CallOption) (*enginev1.GetRunStatsResponse, error)
@@ -177,6 +178,7 @@ func runBody(run *enginev1.Run, version *workflowv1.VersionDescription) (Run, er
 		Status: summary.Status, CreatedAt: summary.CreatedAt, StartedAt: summary.StartedAt, FinishedAt: summary.FinishedAt,
 		DurationMs: summary.DurationMs, NextRetryAt: summary.NextRetryAt, FailedNodeId: summary.FailedNodeId,
 		LastNodeId: summary.LastNodeId, ErrorCode: summary.ErrorCode, NothingToDo: summary.NothingToDo, Nodes: summary.Nodes,
+		ReplayOf: summary.ReplayOf,
 	}, nil
 }
 
@@ -218,6 +220,10 @@ func stepBodies(steps []*enginev1.Step, described []*workflowv1.NodeDescription)
 		}
 		if component := node.GetComponentId(); component != "" {
 			body.ComponentId = &component
+		}
+		if step.GetReused() {
+			reused := true
+			body.Reused = &reused
 		}
 		if code := step.GetErrorCode(); code != "" {
 			body.ErrorCode = &code

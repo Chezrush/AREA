@@ -586,6 +586,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/runs/{runId}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay a failed run from the step that failed
+         * @description Creates a new run of the same version, whose `replayOf` is this one, and answers before any step
+         *     has run. The steps that had succeeded are not executed again: the new run shows them with
+         *     `reused`. This run does not change. A run is replayed once: a replay that fails is itself
+         *     replayed.
+         *
+         *     A disabled workflow can be replayed. Repeating the request with the same `Idempotency-Key`
+         *     returns the first replay. Replays count in the limit of the runs started by hand. Codes:
+         *     `auth.unauthenticated`, `run.not_found`, `run.not_replayable` (the run did not fail, or its
+         *     workflow was deleted), `run.already_replayed`, `run.rate_limited`.
+         */
+        post: operations["replayRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dead-letters": {
         parameters: {
             query?: never;
@@ -594,7 +622,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The failed runs of the user, kept to be inspected
+         * The failed runs of the user, kept to be inspected and replayed
          * @description Newest first. Every run that fails leaves one dead letter: after its last attempt when the error
          *     was transient, at once otherwise. The run itself stays in the history as `failed`. Codes:
          *     `auth.unauthenticated`, `request.invalid` (unknown cursor).
@@ -622,6 +650,28 @@ export interface paths {
         get: operations["getDeadLetter"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dead-letters/{deadLetterId}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay the run of a dead letter
+         * @description Same as `POST /v1/runs/{runId}/replay` for the run of this dead letter, which then has a
+         *     `replayRunId`. Codes: `auth.unauthenticated`, `dead_letter.not_found`, `run.not_replayable`,
+         *     `run.already_replayed`, `run.rate_limited`.
+         */
+        post: operations["replayDeadLetter"];
         delete?: never;
         options?: never;
         head?: never;
@@ -967,6 +1017,7 @@ export interface components {
             lastNodeId?: components["schemas"]["NodeId"];
             errorCode?: components["schemas"]["ErrorCode"];
             nothingToDo?: components["schemas"]["NothingToDo"];
+            replayOf?: components["schemas"]["ReplayOf"];
             nodes?: components["schemas"]["RunNodes"];
             /** @description Nodes reached, in order. Only in `GET /v1/runs/{runId}`. */
             steps?: components["schemas"]["RunStep"][];
@@ -986,6 +1037,11 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /**
+         * Format: uuid
+         * @description The failed run that this one replays. Absent on another run.
+         */
+        ReplayOf: string;
         RunStarted: {
             /** Format: uuid */
             runId: string;
@@ -1004,6 +1060,11 @@ export interface components {
             /** @enum {string} */
             status: "running" | "retrying" | "succeeded" | "failed";
             attempts: number;
+            /**
+             * @description True on a step that the run replayed by this one had already done: its results are used, and
+             *     it is not executed again. Absent on another step.
+             */
+            reused?: boolean;
             inputs?: {
                 [key: string]: unknown;
             };
@@ -1144,6 +1205,7 @@ export interface components {
             lastNodeId?: components["schemas"]["NodeId"];
             errorCode?: components["schemas"]["ErrorCode"];
             nothingToDo?: components["schemas"]["NothingToDo"];
+            replayOf?: components["schemas"]["ReplayOf"];
             nodes?: components["schemas"]["RunNodes"];
         };
         DeadLetter: {
@@ -1164,6 +1226,12 @@ export interface components {
             errorCode: components["schemas"]["ErrorCode"];
             errorDetail?: components["schemas"]["StepErrorDetail"];
             createdAt: components["schemas"]["Timestamp"];
+            /**
+             * Format: uuid
+             * @description Run that replayed it. Absent until then.
+             */
+            replayRunId?: string;
+            replayedAt?: components["schemas"]["Timestamp"];
             /** @description Parameters of the last attempt, once their references were replaced. Absent from the list. */
             inputs?: {
                 [key: string]: unknown;
@@ -1235,8 +1303,8 @@ export interface components {
             };
         };
         /**
-         * @description The request conflicts with an earlier one with the same `Idempotency-Key`, or a limit of the
-         *     account is reached.
+         * @description The request conflicts with an earlier one with the same `Idempotency-Key`, with the state of the
+         *     resource, or a limit of the account is reached.
          */
         Conflict: {
             headers: {
@@ -2309,12 +2377,53 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    replayRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The replay is queued. */
+            202: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStarted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Error"];
+        };
+    };
     listDeadLetters: {
         parameters: {
             query?: {
                 limit?: components["parameters"]["Limit"];
                 /** @description `nextCursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /** @description Only those already replayed (`true`), or only the others (`false`). */
+                replayed?: boolean;
             };
             header?: never;
             path?: never;
@@ -2361,6 +2470,45 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    replayDeadLetter: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                deadLetterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The replay is queued. */
+            202: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStarted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Error"];
         };
     };
