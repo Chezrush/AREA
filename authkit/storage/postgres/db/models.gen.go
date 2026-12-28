@@ -8,6 +8,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AuditEvent struct {
+	ID                pgtype.UUID
+	OccurredAt        pgtype.Timestamptz
+	ActorID           pgtype.UUID
+	SubjectID         pgtype.UUID
+	AssistedSessionID pgtype.UUID
+	Operation         string
+	Target            pgtype.Text
+	Outcome           string
+	RequestID         pgtype.Text
+	ApproverID        pgtype.UUID
+	Reason            pgtype.Text
+}
+
 type EmailConfirmation struct {
 	ID        pgtype.UUID
 	UserID    pgtype.UUID
