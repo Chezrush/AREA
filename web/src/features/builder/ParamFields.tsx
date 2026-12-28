@@ -1,11 +1,8 @@
 import type { Schema } from '@area/api-client';
+import { Checkbox, type OptionGroup, Select, TextField } from '@area/ui';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Checkbox } from '@/components/Checkbox';
-import { Select, type SelectGroup } from '@/components/Select';
-import { TextField } from '@/components/TextField';
 import type { Params } from '@/features/builder/draft';
-import styles from '@/features/builder/ParamFields.module.css';
 import { ReferencePicker } from '@/features/builder/ReferencePicker';
 import type { ErrorOf } from '@/features/builder/saveErrors';
 import { useLocalizedText } from '@/i18n/useLocalizedText';
@@ -13,11 +10,14 @@ import { useLocalizedText } from '@/i18n/useLocalizedText';
 /** A text that may be longer than this gets a field with several lines. */
 const ONE_LINE = 200;
 
+/** Choice that takes back the value of an optional list. */
+const NO_VALUE = 'param:no-value';
+
 interface ParamFieldsProps {
   schema: Schema<'ParamsSchema'>;
   values: Params;
   /** Data of the earlier steps, which a text can use. */
-  references: SelectGroup[];
+  references: OptionGroup[];
   errorOf: ErrorOf;
   onChange: (name: string, value: string | boolean) => void;
 }
@@ -50,7 +50,7 @@ export function ParamFields({ schema, values, references, errorOf, onChange }: P
 interface ParamFieldProps {
   name: string;
   param: Schema<'ParamSchema'>;
-  references: SelectGroup[];
+  references: OptionGroup[];
   isRequired: boolean;
   error: string | undefined;
   value: string | boolean | undefined;
@@ -86,27 +86,28 @@ function ParamField({
   }
 
   if (param.type === 'boolean') {
-    return (
-      <Checkbox isSelected={value === true} onChange={onChange}>
-        {ownLabel}
-      </Checkbox>
-    );
+    return <Checkbox label={ownLabel} isSelected={value === true} onChange={onChange} />;
   }
   if (param.enum) {
+    const choices = param.enum.map((choice) => ({ id: choice, label: choice }));
     return (
       <Select
         label={label}
         error={error}
         placeholder={t('builder.param.placeholder')}
-        options={param.enum.map((choice) => ({ id: choice, name: choice }))}
+        options={
+          isRequired ? choices : [{ id: NO_VALUE, label: t('select.empty.default') }, ...choices]
+        }
         value={text || null}
-        onChange={onChange}
+        onChange={(choice) => onChange(choice === NO_VALUE ? '' : choice)}
         isRequired={isRequired}
-        canBeEmpty={!isRequired}
+        {...(isRequired && { requiredLabel: t('select.required.default') })}
       />
     );
   }
-  const field = (
+  // A reference gives text: the server refuses it in a number.
+  const takesReference = param.type === 'string' && references.length > 0;
+  return (
     <TextField
       label={label}
       error={error}
@@ -116,17 +117,10 @@ function ParamField({
       isRequired={isRequired}
       inputMode={inputModeOf(param)}
       isMultiline={param.type === 'string' && (param.maxLength ?? 0) > ONE_LINE}
+      {...(takesReference && {
+        labelAction: <ReferencePicker field={ownLabel} groups={references} onPick={insert} />,
+      })}
     />
-  );
-  // A reference gives text: the server refuses it in a number.
-  if (param.type !== 'string' || references.length === 0) return field;
-  return (
-    <div className={styles.withPicker}>
-      {field}
-      <div className={styles.picker}>
-        <ReferencePicker field={ownLabel} groups={references} onPick={insert} />
-      </div>
-    </div>
   );
 }
 

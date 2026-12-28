@@ -1,6 +1,6 @@
 import type { Schema } from '@area/api-client';
+import type { OptionGroup } from '@area/ui';
 import type { TFunction } from 'i18next';
-import type { SelectGroup } from '@/components/Select';
 import { outputsOf } from '@/features/builder/catalogue';
 import { type Draft, stepsBefore } from '@/features/builder/draft';
 import { stepName } from '@/features/builder/stepName';
@@ -11,14 +11,14 @@ export function outputGroups(
   services: Schema<'Service'>[],
   draft: Draft,
   id: string,
-): SelectGroup[] {
+): OptionGroup[] {
   return stepsBefore(draft, id)
     .map((step) => ({
       id: step.id,
-      name: stepName(t, draft, step.id),
+      label: stepName(t, draft, step.id),
       options: outputsOf(services, step).map(({ key, reference }) => ({
         id: reference,
-        name: key,
+        label: key,
       })),
     }))
     .filter(({ options }) => options.length > 0);

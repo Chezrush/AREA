@@ -60,20 +60,20 @@ describe('BuilderPage', () => {
     button('Add a reaction after: Trigger').focus();
     await user.keyboard('{Enter}');
     expect(steps()).toEqual(['Trigger', 'Reaction 1', 'Reaction 2']);
-    expect(choices()).toEqual(['Choose a reaction▾', 'Lamp · Light the lamp▾']);
+    expect(choices()).toEqual(['Choose a reaction', 'Lamp · Light the lamp']);
     expect(screen.getByRole('heading', { name: 'Reaction 1' })).toHaveFocus();
     expect(screen.getByText('Step added: Reaction 1.')).toBeInTheDocument();
 
-    button('Move up: Reaction 2').focus();
+    button('Move up Reaction 2').focus();
     await user.keyboard('{Enter}');
-    expect(choices()).toEqual(['Lamp · Light the lamp▾', 'Choose a reaction▾']);
+    expect(choices()).toEqual(['Lamp · Light the lamp', 'Choose a reaction']);
     // The step is now the first one: it has no "Move up" button any more.
-    expect(button('Move down: Reaction 1')).toHaveFocus();
+    expect(button('Move down Reaction 1')).toHaveFocus();
     expect(screen.getByText('Step moved: Reaction 1.')).toBeInTheDocument();
 
-    button('Remove: Reaction 1').focus();
+    button('Remove Reaction 1').focus();
     await user.keyboard('{Enter}');
-    expect(choices()).toEqual(['Choose a reaction▾']);
+    expect(choices()).toEqual(['Choose a reaction']);
     expect(screen.getByRole('heading', { name: 'Reaction 1' })).toHaveFocus();
 
     await user.keyboard('{Tab}{Tab}{Enter}');
@@ -88,7 +88,7 @@ describe('BuilderPage', () => {
     await choose(user, 'Reaction 1', 'Light the lamp');
     await user.type(screen.getByRole('textbox', { name: 'Colour' }), 'blue');
     await user.click(button('Add a reaction after: Reaction 1'));
-    await user.click(button('Move down: Reaction 1'));
+    await user.click(button('Move down Reaction 1'));
 
     const moved = within(screen.getByRole('region', { name: 'Reaction 2' }));
     expect(moved.getByRole('textbox', { name: 'Colour' })).toHaveValue('blue');

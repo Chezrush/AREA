@@ -1,15 +1,14 @@
 import type { Schema } from '@area/api-client';
+import { ServiceDrop, ToolButton } from '@area/ui';
+import { Split, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '@/components/Button';
 import { AddReaction } from '@/features/builder/AddReaction';
 import { ConditionForm } from '@/features/builder/ConditionForm';
-import styles from '@/features/builder/ConditionItem.module.css';
 import type { Condition, Draft } from '@/features/builder/draft';
 import { ReactionItems } from '@/features/builder/ReactionItems';
 import { StepCard } from '@/features/builder/StepCard';
 import type { ErrorOf } from '@/features/builder/saveErrors';
 import type { DraftEditor } from '@/features/builder/useDraftEditor';
-import steps from '@/features/builder/WorkflowSteps.module.css';
 
 interface ConditionItemProps {
   services: Schema<'Service'>[];
@@ -32,14 +31,17 @@ export function ConditionItem({
   const { t } = useTranslation();
 
   return (
-    <li className={steps.step}>
+    <li className="flex flex-col items-center">
       <StepCard
         id={condition.id}
         title={t('builder.condition.default')}
+        mark={<ServiceDrop mark="" icon={Split} color="litchi" />}
         actions={
-          <Button variant="secondary" onPress={editor.removeCondition}>
-            {t('builder.condition.remove')}
-          </Button>
+          <ToolButton
+            icon={Trash2}
+            label={t('builder.condition.remove')}
+            onPress={editor.removeCondition}
+          />
         }
       >
         <ConditionForm
@@ -50,11 +52,17 @@ export function ConditionItem({
           onChange={onChange}
         />
       </StepCard>
-      <div className={styles.fork} />
-      <div className={styles.branches}>
+      <div className="grid w-full gap-5 pt-5 min-[900px]:grid-cols-2">
         {(['yes', 'no'] as const).map((branch) => (
-          <section key={branch} className={styles[branch]} aria-labelledby={`branch-${branch}`}>
-            <h2 id={`branch-${branch}`} className={styles.title}>
+          <section
+            key={branch}
+            className="flex min-w-0 flex-col items-center"
+            aria-labelledby={`branch-${branch}`}
+          >
+            <h2
+              id={`branch-${branch}`}
+              className="relative z-[2] rounded-full bg-ink px-4 pt-2 pb-[9px] font-poster text-[1.35rem] leading-none font-black text-ground [font-stretch:70%]"
+            >
               {t(`builder.branch.${branch}`)}
             </h2>
             <AddReaction
@@ -63,7 +71,7 @@ export function ConditionItem({
               onPress={() => editor.add(branch, 0)}
             />
             {condition[branch].length > 0 && (
-              <ol className={steps.steps}>
+              <ol className="w-full">
                 <ReactionItems
                   services={services}
                   draft={draft}
