@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"google.golang.org/protobuf/types/known/structpb"
@@ -14,7 +15,8 @@ import (
 )
 
 // TriggerValues returns the values that the trigger of graph could not publish:
-// an undeclared key, or a value of another type. A key left out is accepted, as
+// an undeclared key, a value of another type, or one with a null character,
+// which PostgreSQL cannot store. A key left out is accepted, as
 // an event may lack it too.
 func (v *Validator) TriggerValues(ctx context.Context, graph *workflowv1.Graph, values *structpb.Struct) ([]apperr.Field, error) {
 	if len(values.GetFields()) == 0 {
@@ -48,6 +50,9 @@ func (v *Validator) TriggerValues(ctx context.Context, graph *workflowv1.Graph, 
 		} else if !holds(kind, values.GetFields()[key]) {
 			field.Message = "The value does not have the type of this key."
 			fields = append(fields, field)
+		} else if hasNull(values.GetFields()[key]) {
+			field.Message = "The value contains a null character."
+			fields = append(fields, field)
 		}
 	}
 	return fields, nil
@@ -73,4 +78,21 @@ func holds(kind connectorv1.OutputType, value *structpb.Value) bool {
 	default:
 	}
 	return ok
+}
+
+// hasNull tells whether a text of value, at any depth, holds U+0000.
+func hasNull(value *structpb.Value) bool {
+	switch kind := value.GetKind().(type) {
+	case *structpb.Value_StringValue:
+		return strings.ContainsRune(kind.StringValue, 0)
+	case *structpb.Value_ListValue:
+		return slices.ContainsFunc(kind.ListValue.GetValues(), hasNull)
+	case *structpb.Value_StructValue:
+		for key, field := range kind.StructValue.GetFields() {
+			if strings.ContainsRune(key, 0) || hasNull(field) {
+				return true
+			}
+		}
+	}
+	return false
 }

@@ -16,22 +16,28 @@ type TriggerChecker interface {
 	TriggerValues(ctx context.Context, graph *workflowv1.Graph, values *structpb.Struct) ([]apperr.Field, error)
 }
 
-// PrepareRun returns the version that a run on demand of the workflow executes,
-// or why it cannot run. A disabled workflow does not: its owner stopped it.
-func (s *Service) PrepareRun(ctx context.Context, userID, id uuid.UUID, values *structpb.Struct) (uuid.UUID, error) {
+// Runnable names what a run executes: a version, and the node where it starts.
+type Runnable struct {
+	VersionID     uuid.UUID
+	TriggerNodeID string
+}
+
+// PrepareRun returns what a run on demand of the workflow executes, or why it
+// cannot run. A disabled workflow does not: its owner stopped it.
+func (s *Service) PrepareRun(ctx context.Context, userID, id uuid.UUID, values *structpb.Struct) (Runnable, error) {
 	w, err := s.store.Get(ctx, userID, id)
 	if err != nil {
-		return uuid.UUID{}, storeError(err)
+		return Runnable{}, storeError(err)
 	}
 	if !w.Enabled {
-		return uuid.UUID{}, apperr.New(apperr.WorkflowDisabled, "Enable the workflow to run it.")
+		return Runnable{}, apperr.New(apperr.WorkflowDisabled, "Enable the workflow to run it.")
 	}
 	fields, err := s.validator.TriggerValues(ctx, w.Graph, values)
 	if err != nil {
-		return uuid.UUID{}, err
+		return Runnable{}, err
 	}
 	if len(fields) > 0 {
-		return uuid.UUID{}, apperr.Invalid(fields...)
+		return Runnable{}, apperr.Invalid(fields...)
 	}
-	return w.VersionID, nil
+	return Runnable{VersionID: w.VersionID, TriggerNodeID: triggerOf(w.Graph).GetId()}, nil
 }

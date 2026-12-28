@@ -34,6 +34,12 @@ func TestTriggerValues(t *testing.T) {
 			"text": "a", "count": 1.5, "open": false, "at": "2026-12-27T10:00:00+01:00", "tags": []any{"x"}, "author": map[string]any{"name": "b"},
 		}, nil},
 		"undeclared key": {map[string]any{"text": "a", "a/b": "x"}, []string{"/triggerValues/a~1b"}},
+		"null characters": {
+			map[string]any{
+				"text": "a\x00", "a\x00": "x", "count": 1, "tags": []any{"x", []any{"\x00"}}, "author": map[string]any{"pet": map[string]any{"\x00": 1}},
+			},
+			[]string{"/triggerValues/a\x00", "/triggerValues/author", "/triggerValues/tags", "/triggerValues/text"},
+		},
 		"other types": {
 			map[string]any{"text": 1, "count": "1", "open": "true", "at": "tomorrow", "tags": "x", "author": nil},
 			[]string{"/triggerValues/at", "/triggerValues/author", "/triggerValues/count", "/triggerValues/open", "/triggerValues/tags", "/triggerValues/text"},

@@ -19,12 +19,15 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
-func startRun(t *testing.T, workflows *fakeWorkflows, runs *fakeRuns, limits httpapi.AuthLimits, body string) response {
+func startRun(t *testing.T, workflows *fakeWorkflows, runs *fakeRuns, limits httpapi.AuthLimits, body string, key ...string) response {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, runsPath, strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer live")
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	for _, k := range key {
+		req.Header.Set("Idempotency-Key", k)
 	}
 	identity := &fakeIdentity{live: map[string]bool{"live": true}}
 	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{}, time.Second, workflows, time.Second, runs, time.Second, oauthSettings, limits)
@@ -50,13 +53,41 @@ func TestStartRunQueuesTheVersionThatWorkflowNames(t *testing.T) {
 		if diff := cmp.Diff(prepared, workflows.request, protocmp.Transform()); diff != "" {
 			t.Errorf("workflow was asked (-want +got):\n%s", diff)
 		}
-		queued := &enginev1.StartRunRequest{WorkflowId: workflowID, WorkflowVersionId: oldVersion, TriggerOutputs: values}
+		queued := &enginev1.StartRunRequest{WorkflowId: workflowID, WorkflowVersionId: oldVersion, TriggerNodeId: "t", TriggerOutputs: values}
 		if diff := cmp.Diff(queued, runs.request, protocmp.Transform()); diff != "" {
 			t.Errorf("engine was asked (-want +got):\n%s", diff)
 		}
 		if runs.user == "" || workflows.user != runs.user {
 			t.Errorf("user of the calls: workflow %q, engine %q", workflows.user, runs.user)
 		}
+	}
+}
+
+func TestAKeyAlreadyUsedReturnsItsRunWhateverTheWorkflowBecame(t *testing.T) {
+	given, err := structpb.NewStruct(map[string]any{"title": "Bug"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const body = `{"triggerValues":{"title":"Bug"}}`
+	disabled := &fakeWorkflows{err: apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowDisabled, "disabled"))}
+	runs := &fakeRuns{startedRun: replayID}
+	res := startRun(t, disabled, runs, noLimits(), body, "k")
+	if res.status != http.StatusAccepted || res.header.Get("Location") != "../../runs/"+replayID {
+		t.Fatalf("repeated request: status %d at %q: %s", res.status, res.header.Get("Location"), res.body)
+	}
+	asked := &enginev1.FindStartedRunRequest{WorkflowId: workflowID, TriggerOutputs: given, IdempotencyKey: "k"}
+	if diff := cmp.Diff(asked, runs.request, protocmp.Transform()); diff != "" {
+		t.Errorf("engine was asked (-want +got):\n%s", diff)
+	}
+
+	// The first time, the key goes with the start.
+	runs = &fakeRuns{}
+	if res := startRun(t, &fakeWorkflows{}, runs, noLimits(), body, "k"); res.status != http.StatusAccepted {
+		t.Fatalf("first request: status %d: %s", res.status, res.body)
+	}
+	queued := &enginev1.StartRunRequest{WorkflowId: workflowID, WorkflowVersionId: oldVersion, TriggerNodeId: "t", TriggerOutputs: given, IdempotencyKey: "k"}
+	if diff := cmp.Diff(queued, runs.request, protocmp.Transform()); diff != "" {
+		t.Errorf("engine was asked (-want +got):\n%s", diff)
 	}
 }
 

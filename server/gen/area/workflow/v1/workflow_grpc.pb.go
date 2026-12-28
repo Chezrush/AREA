@@ -146,8 +146,8 @@ type WorkflowServiceClient interface {
 	//
 	// Errors: NOT_FOUND, FAILED_PRECONDITION (workflow.disabled), INVALID_ARGUMENT
 	// (request.validation_failed with a BadRequest detail: a key that the trigger
-	// does not publish, or a value of another type, at "/triggerValues/<key>"),
-	// UNAVAILABLE (the catalogue cannot be read, among others).
+	// does not publish, a value of another type or with a null character, at
+	// "/triggerValues/<key>"), UNAVAILABLE (the catalogue cannot be read, among others).
 	PrepareRun(ctx context.Context, in *PrepareRunRequest, opts ...grpc.CallOption) (*PrepareRunResponse, error)
 	// List returns the caller's workflows, newest first, cursor-paginated.
 	//
@@ -473,8 +473,8 @@ type WorkflowServiceServer interface {
 	//
 	// Errors: NOT_FOUND, FAILED_PRECONDITION (workflow.disabled), INVALID_ARGUMENT
 	// (request.validation_failed with a BadRequest detail: a key that the trigger
-	// does not publish, or a value of another type, at "/triggerValues/<key>"),
-	// UNAVAILABLE (the catalogue cannot be read, among others).
+	// does not publish, a value of another type or with a null character, at
+	// "/triggerValues/<key>"), UNAVAILABLE (the catalogue cannot be read, among others).
 	PrepareRun(context.Context, *PrepareRunRequest) (*PrepareRunResponse, error)
 	// List returns the caller's workflows, newest first, cursor-paginated.
 	//

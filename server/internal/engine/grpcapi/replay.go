@@ -4,17 +4,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"strings"
-	"unicode/utf8"
 	"uuid"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
-
-// maxKeyLength is that of the Idempotency-Key header in the contract.
-const maxKeyLength = 255
 
 // ReplayRun starts a failed run of the caller again from its failed node.
 func (s *Server) ReplayRun(ctx context.Context, req *enginev1.ReplayRunRequest) (*enginev1.ReplayRunResponse, error) {
@@ -23,9 +18,8 @@ func (s *Server) ReplayRun(ctx context.Context, req *enginev1.ReplayRunRequest) 
 		return nil, err
 	}
 	key := req.GetIdempotencyKey()
-	// PostgreSQL stores no null character.
-	if utf8.RuneCountInString(key) > maxKeyLength || strings.ContainsRune(key, 0) {
-		return nil, apiError(apperr.RequestInvalid, "the idempotency key is at most 255 characters, without a null one")
+	if err := checkKey(key); err != nil {
+		return nil, err
 	}
 	runID, err := uuid.Parse(req.GetRunId())
 	if err != nil {

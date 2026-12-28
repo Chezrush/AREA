@@ -467,10 +467,14 @@ export interface paths {
          *     current version, and its reactions act for real. `triggerValues` stand for what the trigger would
          *     have published; a reaction that needs a value left out fails with `template.missing_value`.
          *
+         *     With an `Idempotency-Key`, the same request returns the first run, even when the workflow was
+         *     edited or disabled since. Without one, each request starts a run.
+         *
          *     Codes: `auth.unauthenticated`, `workflow.not_found`, `409 workflow.disabled`,
+         *     `409 idempotency.key_reused` (the key started a run of another workflow, or with other values),
          *     `429 run.rate_limited` (runs started by one user in a minute). A `422` names each key that the
-         *     trigger does not publish, or whose value has another type, at `/triggerValues/<key>`
-         *     (`validation.invalid`).
+         *     trigger does not publish, or whose value has another type or a null character, at
+         *     `/triggerValues/<key>` (`validation.invalid`).
          */
         post: operations["startRun"];
         delete?: never;
@@ -2181,7 +2185,16 @@ export interface operations {
     startRun: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 workflowId: components["parameters"]["WorkflowId"];
             };

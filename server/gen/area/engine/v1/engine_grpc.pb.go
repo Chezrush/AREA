@@ -22,6 +22,7 @@ const (
 	EngineService_SetHook_FullMethodName         = "/area.engine.v1.EngineService/SetHook"
 	EngineService_RecordEvents_FullMethodName    = "/area.engine.v1.EngineService/RecordEvents"
 	EngineService_StartRun_FullMethodName        = "/area.engine.v1.EngineService/StartRun"
+	EngineService_FindStartedRun_FullMethodName  = "/area.engine.v1.EngineService/FindStartedRun"
 	EngineService_ReplayRun_FullMethodName       = "/area.engine.v1.EngineService/ReplayRun"
 	EngineService_ListRuns_FullMethodName        = "/area.engine.v1.EngineService/ListRuns"
 	EngineService_CountRuns_FullMethodName       = "/area.engine.v1.EngineService/CountRuns"
@@ -68,13 +69,23 @@ type EngineServiceClient interface {
 	// StartRun starts a run of the caller's workflow without an event. The run and
 	// its first step job are created in one transaction, and the call returns
 	// before any step has run. The caller checked the version and the outputs with
-	// WorkflowService.PrepareRun; a version of another user could not be read by
-	// the worker.
+	// WorkflowService.PrepareRun, which also names the trigger node of that
+	// version; a version of another user could not be read by the worker.
 	//
-	// Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID),
-	// NOT_FOUND (workflow.not_found: engine has no hook for this workflow of the
-	// caller), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+	// Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID, no
+	// trigger node, unreadable key), NOT_FOUND (workflow.not_found: engine has no
+	// hook for this workflow of the caller), FAILED_PRECONDITION
+	// (idempotency.key_reused: the key started a run of another workflow or with
+	// other outputs), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
 	StartRun(ctx context.Context, in *StartRunRequest, opts ...grpc.CallOption) (*StartRunResponse, error)
+	// FindStartedRun returns the run that a request of the caller already started
+	// with its idempotency key. It is asked before PrepareRun, so that a repeated
+	// request gets its run even when the workflow changed since.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID, key
+	// empty or unreadable), FAILED_PRECONDITION (idempotency.key_reused),
+	// UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+	FindStartedRun(ctx context.Context, in *FindStartedRunRequest, opts ...grpc.CallOption) (*FindStartedRunResponse, error)
 	// ReplayRun starts a failed run of the caller again, as a new run of the same
 	// version that begins at the failed node. The steps that had succeeded are
 	// copied, marked as reused, and not executed. The new run, its first step job
@@ -162,6 +173,16 @@ func (c *engineServiceClient) StartRun(ctx context.Context, in *StartRunRequest,
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(StartRunResponse)
 	err := c.cc.Invoke(ctx, EngineService_StartRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *engineServiceClient) FindStartedRun(ctx context.Context, in *FindStartedRunRequest, opts ...grpc.CallOption) (*FindStartedRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FindStartedRunResponse)
+	err := c.cc.Invoke(ctx, EngineService_FindStartedRun_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -275,13 +296,23 @@ type EngineServiceServer interface {
 	// StartRun starts a run of the caller's workflow without an event. The run and
 	// its first step job are created in one transaction, and the call returns
 	// before any step has run. The caller checked the version and the outputs with
-	// WorkflowService.PrepareRun; a version of another user could not be read by
-	// the worker.
+	// WorkflowService.PrepareRun, which also names the trigger node of that
+	// version; a version of another user could not be read by the worker.
 	//
-	// Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID),
-	// NOT_FOUND (workflow.not_found: engine has no hook for this workflow of the
-	// caller), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+	// Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID, no
+	// trigger node, unreadable key), NOT_FOUND (workflow.not_found: engine has no
+	// hook for this workflow of the caller), FAILED_PRECONDITION
+	// (idempotency.key_reused: the key started a run of another workflow or with
+	// other outputs), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
 	StartRun(context.Context, *StartRunRequest) (*StartRunResponse, error)
+	// FindStartedRun returns the run that a request of the caller already started
+	// with its idempotency key. It is asked before PrepareRun, so that a repeated
+	// request gets its run even when the workflow changed since.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID, key
+	// empty or unreadable), FAILED_PRECONDITION (idempotency.key_reused),
+	// UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+	FindStartedRun(context.Context, *FindStartedRunRequest) (*FindStartedRunResponse, error)
 	// ReplayRun starts a failed run of the caller again, as a new run of the same
 	// version that begins at the failed node. The steps that had succeeded are
 	// copied, marked as reused, and not executed. The new run, its first step job
@@ -353,6 +384,9 @@ func (UnimplementedEngineServiceServer) RecordEvents(context.Context, *RecordEve
 }
 func (UnimplementedEngineServiceServer) StartRun(context.Context, *StartRunRequest) (*StartRunResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method StartRun not implemented")
+}
+func (UnimplementedEngineServiceServer) FindStartedRun(context.Context, *FindStartedRunRequest) (*FindStartedRunResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method FindStartedRun not implemented")
 }
 func (UnimplementedEngineServiceServer) ReplayRun(context.Context, *ReplayRunRequest) (*ReplayRunResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ReplayRun not implemented")
@@ -446,6 +480,24 @@ func _EngineService_StartRun_Handler(srv interface{}, ctx context.Context, dec f
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(EngineServiceServer).StartRun(ctx, req.(*StartRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EngineService_FindStartedRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FindStartedRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).FindStartedRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_FindStartedRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).FindStartedRun(ctx, req.(*FindStartedRunRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -594,6 +646,10 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "StartRun",
 			Handler:    _EngineService_StartRun_Handler,
+		},
+		{
+			MethodName: "FindStartedRun",
+			Handler:    _EngineService_FindStartedRun_Handler,
 		},
 		{
 			MethodName: "ReplayRun",

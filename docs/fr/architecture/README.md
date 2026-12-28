@@ -172,8 +172,12 @@ production).
     `trace_id`.
 20. `POST /v1/workflows/{workflowId}/runs` lance un workflow sans événement. `gateway` compte la demande
     (`GATEWAY_RUN_USER_LIMIT` par utilisateur et par fenêtre), `workflow` vérifie avec `PrepareRun` que le
-    workflow est activé et que le déclencheur publie chaque valeur donnée, puis `engine api` crée
-    l'événement, le run et sa première tâche d'étape dans une transaction (`StartRun`). La réponse est `202` avec
+    workflow est activé et que le déclencheur publie chaque valeur donnée, et nomme la version courante avec
+    son nœud déclencheur, puis `engine api` crée
+    l'événement, le run et sa première tâche d'étape dans une transaction (`StartRun`). Avec une
+    `Idempotency-Key`, la même transaction enregistre la clé de l'utilisateur (`run_start_keys`), et `gateway`
+    demande d'abord `FindStartedRun` : la même demande reçoit son premier run, même si le workflow a changé
+    depuis, et une autre demande répond `409 idempotency.key_reused`. La réponse est `202` avec
     l'identifiant du run : aucune étape n'a encore tourné et, sans worker, le run attend dans la file.
     L'identifiant externe d'un tel événement commence par `demand:` : aucun poll ne le prend pour un des siens.
 21. `POST /v1/runs/{runId}/replay` et `POST /v1/dead-letters/{deadLetterId}/replay` rejouent un run en échec
@@ -320,7 +324,7 @@ tables des quatre schémas sont **construites**.
 | `identity` | `users`, `email_confirmations`, `sessions` |
 | `connector` | `connections`, `connection_tokens` (chiffrés), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (jamais modifiées), `idempotency_keys` |
-| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `dead_letters`, tables de la file de tâches |
+| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, tables de la file de tâches |
 
 - Les clés sont des UUIDv7 créés par l'application. Les énumérations sont des `text` avec `CHECK`.
 - Les suppressions sont définitives, pour le RGPD : supprimer un utilisateur supprime ses

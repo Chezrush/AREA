@@ -34,6 +34,8 @@ type fakeRuns struct {
 	stats   *enginev1.GetRunStatsResponse
 	counts  *enginev1.CountRunsResponse
 	letters []*enginev1.DeadLetter
+	// startedRun is the run of a key already used.
+	startedRun string
 	// replayErr refuses the replay of a run that can be read.
 	replayErr error
 	next      string
@@ -62,6 +64,14 @@ func (f *fakeRuns) StartRun(ctx context.Context, in *enginev1.StartRunRequest, _
 		return nil, f.err
 	}
 	return &enginev1.StartRunResponse{RunId: runID}, nil
+}
+
+func (f *fakeRuns) FindStartedRun(ctx context.Context, in *enginev1.FindStartedRunRequest, _ ...grpc.CallOption) (*enginev1.FindStartedRunResponse, error) {
+	f.request, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &enginev1.FindStartedRunResponse{RunId: f.startedRun}, nil
 }
 
 func (f *fakeRuns) GetRun(ctx context.Context, in *enginev1.GetRunRequest, _ ...grpc.CallOption) (*enginev1.GetRunResponse, error) {

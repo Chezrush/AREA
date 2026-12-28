@@ -78,7 +78,7 @@ func (f *fakeWorkflows) PrepareRun(ctx context.Context, in *workflowv1.PrepareRu
 	if err := f.record(ctx, in); err != nil {
 		return nil, err
 	}
-	return &workflowv1.PrepareRunResponse{WorkflowVersionId: oldVersion}, nil
+	return &workflowv1.PrepareRunResponse{WorkflowVersionId: oldVersion, TriggerNodeId: "t"}, nil
 }
 
 func (f *fakeWorkflows) record(ctx context.Context, in proto.Message) error {

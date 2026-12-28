@@ -24,6 +24,7 @@ import (
 type Runs interface {
 	ListRuns(ctx context.Context, in *enginev1.ListRunsRequest, opts ...grpc.CallOption) (*enginev1.ListRunsResponse, error)
 	StartRun(ctx context.Context, in *enginev1.StartRunRequest, opts ...grpc.CallOption) (*enginev1.StartRunResponse, error)
+	FindStartedRun(ctx context.Context, in *enginev1.FindStartedRunRequest, opts ...grpc.CallOption) (*enginev1.FindStartedRunResponse, error)
 	CountRuns(ctx context.Context, in *enginev1.CountRunsRequest, opts ...grpc.CallOption) (*enginev1.CountRunsResponse, error)
 	GetRun(ctx context.Context, in *enginev1.GetRunRequest, opts ...grpc.CallOption) (*enginev1.GetRunResponse, error)
 	ReplayRun(ctx context.Context, in *enginev1.ReplayRunRequest, opts ...grpc.CallOption) (*enginev1.ReplayRunResponse, error)

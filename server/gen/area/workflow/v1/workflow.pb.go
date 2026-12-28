@@ -2822,8 +2822,10 @@ type PrepareRunResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Current version of the workflow.
 	WorkflowVersionId string `protobuf:"bytes,1,opt,name=workflow_version_id,json=workflowVersionId,proto3" json:"workflow_version_id,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Trigger node of that version.
+	TriggerNodeId string `protobuf:"bytes,2,opt,name=trigger_node_id,json=triggerNodeId,proto3" json:"trigger_node_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *PrepareRunResponse) Reset() {
@@ -2859,6 +2861,13 @@ func (*PrepareRunResponse) Descriptor() ([]byte, []int) {
 func (x *PrepareRunResponse) GetWorkflowVersionId() string {
 	if x != nil {
 		return x.WorkflowVersionId
+	}
+	return ""
+}
+
+func (x *PrepareRunResponse) GetTriggerNodeId() string {
+	if x != nil {
+		return x.TriggerNodeId
 	}
 	return ""
 }
@@ -3063,9 +3072,10 @@ const file_area_workflow_v1_workflow_proto_rawDesc = "" +
 	"\x11PrepareRunRequest\x12\x1f\n" +
 	"\vworkflow_id\x18\x01 \x01(\tR\n" +
 	"workflowId\x12>\n" +
-	"\x0etrigger_values\x18\x02 \x01(\v2\x17.google.protobuf.StructR\rtriggerValues\"D\n" +
+	"\x0etrigger_values\x18\x02 \x01(\v2\x17.google.protobuf.StructR\rtriggerValues\"l\n" +
 	"\x12PrepareRunResponse\x12.\n" +
-	"\x13workflow_version_id\x18\x01 \x01(\tR\x11workflowVersionId*m\n" +
+	"\x13workflow_version_id\x18\x01 \x01(\tR\x11workflowVersionId\x12&\n" +
+	"\x0ftrigger_node_id\x18\x02 \x01(\tR\rtriggerNodeId*m\n" +
 	"\bNodeKind\x12\x19\n" +
 	"\x15NODE_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11NODE_KIND_TRIGGER\x10\x01\x12\x16\n" +

@@ -162,8 +162,12 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     worker logs one `run finished` line with `run_id`, `status`, `duration` and `trace_id`.
 20. `POST /v1/workflows/{workflowId}/runs` runs a workflow without an event. `gateway` counts the request
     (`GATEWAY_RUN_USER_LIMIT` per user and window), `workflow` checks with `PrepareRun` that the workflow is
-    enabled and that the trigger publishes each value given, then `engine api` creates the event, the run
-    and its first step job in one transaction (`StartRun`). The answer is `202` with the id of the run: no step has
+    enabled and that the trigger publishes each value given, and names the current version with its trigger
+    node, then `engine api` creates the event, the run
+    and its first step job in one transaction (`StartRun`). With an `Idempotency-Key`, the same transaction
+    stores the key of the user (`run_start_keys`), and `gateway` first asks `FindStartedRun`: the same request
+    gets its first run, even when the workflow changed since, and another request answers
+    `409 idempotency.key_reused`. The answer is `202` with the id of the run: no step has
     run yet, and with no worker the run waits in the queue. The external id of such an event starts with
     `demand:`, so that no poll takes it for one of its own.
 21. `POST /v1/runs/{runId}/replay` and `POST /v1/dead-letters/{deadLetterId}/replay` replay a failed run
@@ -304,7 +308,7 @@ tables of all four schemas are **built**.
 | `identity` | `users`, `email_confirmations`, `sessions` |
 | `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys` |
-| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `dead_letters`, job queue tables |
+| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, job queue tables |
 
 - Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
 - Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions. No

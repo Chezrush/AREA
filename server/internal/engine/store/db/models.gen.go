@@ -67,6 +67,12 @@ type Run struct {
 	FirstRunID        pgtype.UUID
 }
 
+type RunStartKey struct {
+	UserID pgtype.UUID
+	Key    string
+	RunID  pgtype.UUID
+}
+
 type RunStep struct {
 	ID                pgtype.UUID
 	RunID             pgtype.UUID

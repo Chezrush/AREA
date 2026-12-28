@@ -21,7 +21,7 @@ func (s *stack) startRun(t *testing.T, values map[string]any) string {
 		t.Fatalf("prepare the run: %v", err)
 	}
 	started, err := s.engine.StartRun(s.ctx, &enginev1.StartRunRequest{
-		WorkflowId: s.workflowID, WorkflowVersionId: ready.GetWorkflowVersionId(), TriggerOutputs: outputs,
+		WorkflowId: s.workflowID, WorkflowVersionId: ready.GetWorkflowVersionId(), TriggerNodeId: ready.GetTriggerNodeId(), TriggerOutputs: outputs,
 	})
 	if err != nil {
 		t.Fatalf("start the run: %v", err)

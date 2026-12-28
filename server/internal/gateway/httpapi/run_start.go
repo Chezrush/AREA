@@ -25,34 +25,32 @@ type UserLimit struct {
 }
 
 // StartRun implements POST /v1/workflows/{workflowId}/runs. workflow says whether
-// it can run and which version, then engine queues the run.
+// it can run, which version and from which node, then engine queues the run. A
+// key already used is looked up first: its run exists whatever the workflow
+// became since.
 func (s *Server) StartRun(ctx context.Context, request StartRunRequestObject) (StartRunResponseObject, error) {
 	if err := s.auth.allowRun(ctx); err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
 	defer cancel()
+	key, err := idempotencyKey(request.Params.IdempotencyKey)
+	if err != nil {
+		return nil, err
+	}
 	values := &structpb.Struct{}
 	if request.Body != nil && request.Body.TriggerValues != nil {
-		var err error
 		if values, err = structpb.NewStruct(*request.Body.TriggerValues); err != nil {
 			return nil, apperr.New(apperr.RequestInvalid, "A trigger value is unreadable.")
 		}
 	}
-	workflowID := uuid.UUID(request.WorkflowId).String()
-	ready, err := s.workflows.PrepareRun(ctx, &workflowv1.PrepareRunRequest{WorkflowId: workflowID, TriggerValues: values})
+	started, err := s.startOnce(ctx, uuid.UUID(request.WorkflowId).String(), values, key)
 	if err != nil {
 		return nil, err
 	}
-	started, err := s.runs.StartRun(ctx, &enginev1.StartRunRequest{
-		WorkflowId: workflowID, WorkflowVersionId: ready.GetWorkflowVersionId(), TriggerOutputs: values,
-	})
+	runID, err := uuid.Parse(started)
 	if err != nil {
-		return nil, err
-	}
-	runID, err := uuid.Parse(started.GetRunId())
-	if err != nil {
-		return nil, fmt.Errorf("engine sent the run id %q: %w", started.GetRunId(), err)
+		return nil, fmt.Errorf("engine sent the run id %q: %w", started, err)
 	}
 	id := requestid.FromContext(ctx)
 	return StartRun202JSONResponse{
@@ -60,6 +58,33 @@ func (s *Server) StartRun(ctx context.Context, request StartRunRequestObject) (S
 		// Relative to /v1/workflows/{workflowId}/runs, so it holds behind any prefix.
 		Headers: StartRun202ResponseHeaders{XRequestID: &id, Location: "../../runs/" + runID.String()},
 	}, nil
+}
+
+// startOnce returns the run that key already started, or starts one.
+func (s *Server) startOnce(ctx context.Context, workflowID string, values *structpb.Struct, key string) (string, error) {
+	if key != "" {
+		found, err := s.runs.FindStartedRun(ctx, &enginev1.FindStartedRunRequest{
+			WorkflowId: workflowID, TriggerOutputs: values, IdempotencyKey: key,
+		})
+		if err != nil {
+			return "", err
+		}
+		if id := found.GetRunId(); id != "" {
+			return id, nil
+		}
+	}
+	ready, err := s.workflows.PrepareRun(ctx, &workflowv1.PrepareRunRequest{WorkflowId: workflowID, TriggerValues: values})
+	if err != nil {
+		return "", err
+	}
+	started, err := s.runs.StartRun(ctx, &enginev1.StartRunRequest{
+		WorkflowId: workflowID, WorkflowVersionId: ready.GetWorkflowVersionId(), TriggerNodeId: ready.GetTriggerNodeId(),
+		TriggerOutputs: values, IdempotencyKey: key,
+	})
+	if err != nil {
+		return "", err
+	}
+	return started.GetRunId(), nil
 }
 
 // allowRun counts a run that the caller starts, or refuses it with

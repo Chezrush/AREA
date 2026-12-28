@@ -18,7 +18,7 @@ func TestPrepareRunNamesTheCurrentVersion(t *testing.T) {
 	ask := &workflowv1.PrepareRunRequest{WorkflowId: w.GetId(), TriggerValues: params(t, map[string]any{"title": "Bug"})}
 
 	ready, err := e.server.PrepareRun(as(user), ask)
-	if err != nil || ready.GetWorkflowVersionId() != w.GetVersionId() {
+	if err != nil || ready.GetWorkflowVersionId() != w.GetVersionId() || ready.GetTriggerNodeId() != w.GetGraph().GetNodes()[0].GetId() {
 		t.Fatalf("PrepareRun() = %v, %v, want version %s", ready, err, w.GetVersionId())
 	}
 
