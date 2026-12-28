@@ -50,6 +50,15 @@ left unused for a year, and keeps ten tokens at most per user, application and s
 again beyond that revokes the oldest one. A revoked token is found when GitHub refuses it (401): the
 connection must then be authorized again.
 
+## Disconnection
+
+The token is deleted at GitHub with `DELETE /applications/{client_id}/token`
+([OAuth authorizations](https://docs.github.com/en/rest/apps/oauth-applications)).
+
+**Choice: the token, not the grant.** `DELETE /applications/{client_id}/grant` would also withdraw the
+tokens of another account of the product connected to the same GitHub account. The cost: the application
+stays listed in the GitHub settings (Applications, Authorized OAuth Apps), where the user can remove it.
+
 ## Lists of choices
 
 | Source | Endpoint | Notes |

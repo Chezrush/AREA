@@ -35,6 +35,7 @@ const (
 	WorkflowService_SetEnabled_FullMethodName         = "/area.workflow.v1.WorkflowService/SetEnabled"
 	WorkflowService_Delete_FullMethodName             = "/area.workflow.v1.WorkflowService/Delete"
 	WorkflowService_ListDependents_FullMethodName     = "/area.workflow.v1.WorkflowService/ListDependents"
+	WorkflowService_PauseDependents_FullMethodName    = "/area.workflow.v1.WorkflowService/PauseDependents"
 	WorkflowService_Validate_FullMethodName           = "/area.workflow.v1.WorkflowService/Validate"
 )
 
@@ -191,6 +192,13 @@ type WorkflowServiceClient interface {
 	// Errors: INVALID_ARGUMENT (request.invalid: more than 100 providers),
 	// UNAVAILABLE.
 	ListDependents(ctx context.Context, in *ListDependentsRequest, opts ...grpc.CallOption) (*ListDependentsResponse, error)
+	// PauseDependents disables every workflow of the caller whose current version
+	// has a trigger or a reaction of the provider, with its hook. Graphs and
+	// history are kept. A failed call may have paused some of them: repeating it
+	// pauses the others, and sends again the hooks of those already paused.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: no provider), UNAVAILABLE.
+	PauseDependents(ctx context.Context, in *PauseDependentsRequest, opts ...grpc.CallOption) (*PauseDependentsResponse, error)
 	// Validate runs the checks of Create on a graph and stores nothing. An
 	// invalid graph is a successful call that returns violations. The HTTP API
 	// has no route for it.
@@ -368,6 +376,16 @@ func (c *workflowServiceClient) ListDependents(ctx context.Context, in *ListDepe
 	return out, nil
 }
 
+func (c *workflowServiceClient) PauseDependents(ctx context.Context, in *PauseDependentsRequest, opts ...grpc.CallOption) (*PauseDependentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PauseDependentsResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_PauseDependents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *workflowServiceClient) Validate(ctx context.Context, in *ValidateRequest, opts ...grpc.CallOption) (*ValidateResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ValidateResponse)
@@ -531,6 +549,13 @@ type WorkflowServiceServer interface {
 	// Errors: INVALID_ARGUMENT (request.invalid: more than 100 providers),
 	// UNAVAILABLE.
 	ListDependents(context.Context, *ListDependentsRequest) (*ListDependentsResponse, error)
+	// PauseDependents disables every workflow of the caller whose current version
+	// has a trigger or a reaction of the provider, with its hook. Graphs and
+	// history are kept. A failed call may have paused some of them: repeating it
+	// pauses the others, and sends again the hooks of those already paused.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: no provider), UNAVAILABLE.
+	PauseDependents(context.Context, *PauseDependentsRequest) (*PauseDependentsResponse, error)
 	// Validate runs the checks of Create on a graph and stores nothing. An
 	// invalid graph is a successful call that returns violations. The HTTP API
 	// has no route for it.
@@ -595,6 +620,9 @@ func (UnimplementedWorkflowServiceServer) Delete(context.Context, *DeleteRequest
 }
 func (UnimplementedWorkflowServiceServer) ListDependents(context.Context, *ListDependentsRequest) (*ListDependentsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListDependents not implemented")
+}
+func (UnimplementedWorkflowServiceServer) PauseDependents(context.Context, *PauseDependentsRequest) (*PauseDependentsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PauseDependents not implemented")
 }
 func (UnimplementedWorkflowServiceServer) Validate(context.Context, *ValidateRequest) (*ValidateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Validate not implemented")
@@ -908,6 +936,24 @@ func _WorkflowService_ListDependents_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkflowService_PauseDependents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PauseDependentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).PauseDependents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_PauseDependents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).PauseDependents(ctx, req.(*PauseDependentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkflowService_Validate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ValidateRequest)
 	if err := dec(in); err != nil {
@@ -996,6 +1042,10 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListDependents",
 			Handler:    _WorkflowService_ListDependents_Handler,
+		},
+		{
+			MethodName: "PauseDependents",
+			Handler:    _WorkflowService_PauseDependents_Handler,
 		},
 		{
 			MethodName: "Validate",

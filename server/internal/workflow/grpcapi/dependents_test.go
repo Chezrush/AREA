@@ -90,3 +90,72 @@ func TestDependentsAreBounded(t *testing.T) {
 		t.Errorf("no user: %v", err)
 	}
 }
+
+func (e *env) pause(user uuid.UUID, provider string) ([]string, error) {
+	res, err := e.server.PauseDependents(as(user), &workflowv1.PauseDependentsRequest{ProviderId: provider})
+	return res.GetWorkflowIds(), err
+}
+
+func (e *env) enabled(t *testing.T, user uuid.UUID, w *workflowv1.Workflow) bool {
+	t.Helper()
+	res, err := e.server.Get(as(user), &workflowv1.GetRequest{WorkflowId: w.GetId()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res.GetWorkflow().GetEnabled()
+}
+
+func TestPauseDependents(t *testing.T) {
+	e := newEnv(t)
+	user, stranger := uuid.NewV7(), uuid.NewV7()
+	first, second := e.create(t, user, "first", ""), e.create(t, user, "second", "")
+	foreign := e.create(t, stranger, "of someone else", "")
+	for owner, list := range map[uuid.UUID][]*workflowv1.Workflow{user: {first, second}, stranger: {foreign}} {
+		for _, w := range list {
+			if _, err := e.server.SetEnabled(as(owner), &workflowv1.SetEnabledRequest{WorkflowId: w.GetId(), Enabled: true}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if paused, err := e.pause(user, "unused"); err != nil || len(paused) != 0 {
+		t.Errorf("a provider that nothing uses: %v, %v", paused, err)
+	}
+
+	// The workflow is paused, but engine did not hear of it: the caller repeats.
+	e.engine.down = true
+	if _, err := e.pause(user, "demo"); status.Code(err) != codes.Unavailable {
+		t.Fatalf("engine down: %v", err)
+	}
+	e.engine.down, e.engine.hooks = false, nil
+	paused, err := e.pause(user, "demo")
+	if err != nil || len(paused) != 1 {
+		t.Fatalf("repeated: %v, %v", paused, err)
+	}
+	stopped := map[string]bool{}
+	for _, hook := range e.engine.hooks {
+		if hook.GetEnabled() || hook.GetUserId() != user.String() {
+			t.Errorf("hook %v", hook)
+		}
+		stopped[hook.GetWorkflowId()] = true
+	}
+	if len(stopped) != 2 || !stopped[first.GetId()] || !stopped[second.GetId()] {
+		t.Errorf("hooks stopped: %v", stopped)
+	}
+	if e.enabled(t, user, first) || e.enabled(t, user, second) || !e.enabled(t, stranger, foreign) {
+		t.Error("not exactly the workflows of the user are paused")
+	}
+	// Their graphs stay: they still depend on the provider.
+	if found := e.dependents(t, user, "demo"); found[0].GetTotal() != 2 {
+		t.Errorf("dependents: %v", found)
+	}
+}
+
+func TestPauseDependentsRefusals(t *testing.T) {
+	e := newEnv(t)
+	if _, err := e.pause(uuid.NewV7(), ""); status.Code(err) != codes.InvalidArgument {
+		t.Errorf("no provider: %v", err)
+	}
+	if _, err := e.server.PauseDependents(t.Context(), &workflowv1.PauseDependentsRequest{ProviderId: "demo"}); status.Code(err) != codes.Unauthenticated {
+		t.Errorf("no user: %v", err)
+	}
+}

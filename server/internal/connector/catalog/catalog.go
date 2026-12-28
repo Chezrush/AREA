@@ -49,6 +49,9 @@ type Module struct {
 	// handlers need, such as a webhook URL; extra returns one of its fields.
 	// connector stores it encrypted. Nil: nothing is kept.
 	Secret func(extra func(string) any) (string, error)
+	// Revoke withdraws an access at the provider when the user disconnects it.
+	// Nil: the provider has no way to, and its tokens are only deleted.
+	Revoke Revoke
 	// Actions holds the handler of each action of the manifest, by action id.
 	Actions map[string]Poll
 	// Reactions holds the handler of each reaction, by reaction id.
@@ -83,6 +86,7 @@ type OAuth struct {
 	ClientSecretEnv string
 	Account         func(ctx context.Context, client *http.Client, accessToken string) (Account, error)
 	Secret          func(extra func(string) any) (string, error)
+	Revoke          Revoke
 }
 
 // OAuthProviders returns the OAuth declaration of every module whose provider
@@ -108,6 +112,7 @@ func OAuthProviders(modules []Module) (map[string]OAuth, error) {
 			ClientSecretEnv:   m.Auth.ClientSecretEnv,
 			Account:           module.Account,
 			Secret:            module.Secret,
+			Revoke:            module.Revoke,
 		}
 	}
 	return declared, nil

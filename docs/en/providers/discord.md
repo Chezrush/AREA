@@ -35,13 +35,21 @@ product, and without access to any message. The cost: one channel per connection
 replaces it), and no action that reads Discord. Reading messages or following members would need a
 bot token.
 
-**Limit:** the product never deletes a webhook. After connecting again, or once the account is deleted,
-the previous one still exists in the channel until the user removes it (Server Settings,
+**Limit:** the product deletes a webhook only when the user disconnects Discord. After connecting again,
+or once the account is deleted, the previous one still exists in the channel until the user removes it (Server Settings,
 Integrations).
 
 The webhook URL lets anyone who holds it post in the channel. `connector` stores it encrypted, as the
 tokens; it is never logged nor returned to a client, and only a webhook of `discord.com` or
 `discordapp.com` is accepted.
+
+## Disconnection
+
+The webhook is deleted with `DELETE /webhooks/{id}/{token}`
+([webhooks](https://discord.com/developers/docs/resources/webhook#delete-webhook-with-token)), then the
+tokens are revoked with `POST /oauth2/token/revoke`
+([OAuth2](https://discord.com/developers/docs/topics/oauth2)): one of them revokes both. Each is tried
+even when the other fails.
 
 ## Lists of choices
 

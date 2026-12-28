@@ -58,6 +58,12 @@ the secret. The single-use `state` bound to the session protects the flow.
 `GET /me`, which names the connected account, needs no scope. A refresh token lasts six months from
 the authorization: the connection must then be authorized again.
 
+## Disconnection
+
+**Limit:** Spotify documents no endpoint that revokes a token. The product deletes its tokens and cannot
+use the account any more, but the application stays listed at <https://www.spotify.com/account/apps/>,
+where the user can remove its access.
+
 ## Lists of choices
 
 **Not offered: the playlists.** Spotify requires `playlist-read-private` for `GET /me/playlists`

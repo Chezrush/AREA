@@ -62,6 +62,12 @@ s'authentifie avec le secret. Le `state` à usage unique lié à la session prot
 `GET /me`, qui nomme le compte connecté, ne demande aucun scope. Un refresh token dure six mois à
 partir de l'autorisation : la connexion doit alors être autorisée de nouveau.
 
+## Déconnexion
+
+**Limite :** Spotify ne documente aucun endpoint qui révoque un jeton. Le produit supprime ses jetons et ne
+peut plus utiliser le compte, mais l'application reste affichée sur
+<https://www.spotify.com/account/apps/>, où l'utilisateur peut retirer son accès.
+
 ## Listes de choix
 
 **Pas proposées : les playlists.** Spotify exige `playlist-read-private` pour `GET /me/playlists`

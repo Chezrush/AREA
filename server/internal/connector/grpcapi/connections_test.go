@@ -33,6 +33,11 @@ func (f *fakeConnections) Get(_ context.Context, userID uuid.UUID, id string) (a
 	}, f.err
 }
 
+func (f *fakeConnections) Disconnect(_ context.Context, userID uuid.UUID, id string) error {
+	f.user, f.id = userID, id
+	return f.err
+}
+
 func (f *fakeConnections) List(_ context.Context, userID uuid.UUID, providerID string, _ int, _ string) ([]app.Connection, string, error) {
 	f.user, f.provider = userID, providerID
 	return []app.Connection{
@@ -107,6 +112,19 @@ func TestGetConnection(t *testing.T) {
 	}
 }
 
+func TestDeleteConnection(t *testing.T) {
+	connections := &fakeConnections{}
+	userID := uuid.NewV7()
+	ctx := authtoken.WithUser(context.Background(), userID.String())
+	if _, err := server(connections).DeleteConnection(ctx, &connectorv1.DeleteConnectionRequest{ConnectionId: "asked"}); err != nil || connections.user != userID || connections.id != "asked" {
+		t.Errorf("DeleteConnection() = %v for %v", err, connections)
+	}
+	connections.err = apperr.New(apperr.ConnectionNotFound, "No such connection.")
+	if _, err := server(connections).DeleteConnection(ctx, &connectorv1.DeleteConnectionRequest{}); status.Code(err) != codes.NotFound {
+		t.Errorf("unknown connection: %v", err)
+	}
+}
+
 func TestACallWithoutAUserIsRefused(t *testing.T) {
 	connections := &fakeConnections{}
 	for _, ctx := range []context.Context{context.Background(), authtoken.WithUser(context.Background(), "not-an-id")} {
@@ -117,6 +135,10 @@ func TestACallWithoutAUserIsRefused(t *testing.T) {
 		_, err = server(connections).GetConnection(ctx, &connectorv1.GetConnectionRequest{})
 		if status.Code(err) != codes.Unauthenticated {
 			t.Errorf("GetConnection() = %v", err)
+		}
+		_, err = server(connections).DeleteConnection(ctx, &connectorv1.DeleteConnectionRequest{})
+		if status.Code(err) != codes.Unauthenticated {
+			t.Errorf("DeleteConnection() = %v", err)
 		}
 		_, err = server(connections).CompleteConnection(ctx, &connectorv1.CompleteConnectionRequest{})
 		if status.Code(err) != codes.Unauthenticated {

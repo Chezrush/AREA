@@ -53,6 +53,15 @@ révoque aussi un jeton inutilisé pendant un an, et garde au plus dix jetons pa
 application et scope : autoriser de nouveau au-delà révoque le plus ancien. Un jeton révoqué se
 découvre quand GitHub le refuse (401) : la connexion doit alors être autorisée de nouveau.
 
+## Déconnexion
+
+Le jeton est supprimé chez GitHub avec `DELETE /applications/{client_id}/token`
+([autorisations OAuth](https://docs.github.com/en/rest/apps/oauth-applications)).
+
+**Choix : le jeton, pas l'autorisation.** `DELETE /applications/{client_id}/grant` retirerait aussi les
+jetons d'un autre compte du produit relié au même compte GitHub. Le coût : l'application reste affichée
+dans les paramètres de GitHub (Applications, Authorized OAuth Apps), où l'utilisateur peut la retirer.
+
 ## Listes de choix
 
 | Source | Endpoint | Notes |

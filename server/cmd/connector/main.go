@@ -96,6 +96,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		StateTTL:        cfg.OAuthStateTTL,
 		RefreshMargin:   cfg.TokenRefreshMargin,
 		ProviderTimeout: cfg.ProviderTimeout,
+		RevokeTimeout:   cfg.RevokeTimeout,
 	}, rt.Logger)
 	runner := app.NewRunner(connections, data, handlers, app.RunSettings{
 		BatchEvents: cfg.PollBatchEvents,

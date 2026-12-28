@@ -49,6 +49,15 @@ refresh token, and `prompt=consent` asks for it again at each new authorization.
 The user must grant both on the consent screen. Without Gmail the connection fails; without Calendar
 it succeeds, and `create_event` is refused until the service is connected again.
 
+## Disconnection
+
+The access is withdrawn with `POST https://oauth2.googleapis.com/revoke`
+([revoking a token](https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke)), with
+the refresh token when there is one.
+
+**Limit:** Google withdraws every permission that the account gave to the Google Cloud project. Another
+account of the product connected to the same Google account must then authorize it again.
+
 ## Lists of choices
 
 `google.mail_labels` lists the labels of the mailbox (`GET /gmail/v1/users/me/labels`, allowed with

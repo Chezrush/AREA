@@ -53,6 +53,15 @@ L'utilisateur doit accorder les deux sur l'écran de consentement. Sans Gmail, l
 sans Calendar, elle réussit, et `create_event` est refusé tant que le service n'est pas connecté de
 nouveau.
 
+## Déconnexion
+
+L'accès est retiré avec `POST https://oauth2.googleapis.com/revoke`
+([révoquer un jeton](https://developers.google.com/identity/protocols/oauth2/web-server#tokenrevoke)),
+avec le refresh token quand il existe.
+
+**Limite :** Google retire toutes les permissions que le compte a données au projet Google Cloud. Un autre
+compte du produit relié au même compte Google doit alors l'autoriser de nouveau.
+
 ## Listes de choix
 
 `google.mail_labels` liste les libellés de la boîte (`GET /gmail/v1/users/me/labels`, permis avec

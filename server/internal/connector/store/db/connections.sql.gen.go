@@ -11,6 +11,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteConnection = `-- name: DeleteConnection :exec
+DELETE FROM connections
+WHERE id = $1 AND user_id = $2
+`
+
+type DeleteConnectionParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+// Its tokens leave with it (ON DELETE CASCADE).
+func (q *Queries) DeleteConnection(ctx context.Context, arg DeleteConnectionParams) error {
+	_, err := q.db.Exec(ctx, deleteConnection, arg.ID, arg.UserID)
+	return err
+}
+
 const getConnection = `-- name: GetConnection :one
 SELECT id, user_id, provider_id, status, account_id, account_label, scopes, created_at, updated_at, status_reason, status_changed_at
 FROM connections
@@ -134,6 +150,50 @@ func (q *Queries) ListConnections(ctx context.Context, arg ListConnectionsParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockConnection = `-- name: LockConnection :one
+SELECT connections.provider_id, connections.id, connections.status, connections.account_id, connection_tokens.key_id,
+    connection_tokens.access_token, connection_tokens.refresh_token, connection_tokens.expires_at, connection_tokens.secret
+FROM connections
+JOIN connection_tokens ON connection_tokens.connection_id = connections.id
+WHERE connections.id = $1 AND connections.user_id = $2
+FOR UPDATE
+`
+
+type LockConnectionParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+type LockConnectionRow struct {
+	ProviderID   string
+	ID           pgtype.UUID
+	Status       string
+	AccountID    pgtype.Text
+	KeyID        string
+	AccessToken  []byte
+	RefreshToken []byte
+	ExpiresAt    pgtype.Timestamptz
+	Secret       []byte
+}
+
+// Waits for a refresh that is running, so that the tokens read are the last ones.
+func (q *Queries) LockConnection(ctx context.Context, arg LockConnectionParams) (LockConnectionRow, error) {
+	row := q.db.QueryRow(ctx, lockConnection, arg.ID, arg.UserID)
+	var i LockConnectionRow
+	err := row.Scan(
+		&i.ProviderID,
+		&i.ID,
+		&i.Status,
+		&i.AccountID,
+		&i.KeyID,
+		&i.AccessToken,
+		&i.RefreshToken,
+		&i.ExpiresAt,
+		&i.Secret,
+	)
+	return i, err
 }
 
 const lockTokens = `-- name: LockTokens :one

@@ -39,13 +39,21 @@ utilisateurs du produit, et sans accès à aucun message. Le coût : un salon pa
 de nouveau le remplace), et aucune action qui lit Discord. Lire des messages ou suivre des membres
 demanderait un jeton de bot.
 
-**Limite :** le produit ne supprime jamais un webhook. Après une nouvelle connexion, ou une fois le
-compte supprimé, le précédent existe toujours dans le salon jusqu'à ce que l'utilisateur le retire
+**Limite :** le produit ne supprime un webhook que quand l'utilisateur déconnecte Discord. Après une
+nouvelle connexion, ou une fois le compte supprimé, le précédent existe toujours dans le salon jusqu'à ce que l'utilisateur le retire
 (Paramètres du serveur, Intégrations).
 
 L'URL du webhook permet à quiconque la détient de publier dans le salon. `connector` la stocke
 chiffrée, comme les jetons ; elle n'est jamais journalisée ni renvoyée à un client, et seul un webhook
 de `discord.com` ou `discordapp.com` est accepté.
+
+## Déconnexion
+
+Le webhook est supprimé avec `DELETE /webhooks/{id}/{token}`
+([webhooks](https://discord.com/developers/docs/resources/webhook#delete-webhook-with-token)), puis les
+jetons sont révoqués avec `POST /oauth2/token/revoke`
+([OAuth2](https://discord.com/developers/docs/topics/oauth2)) : un seul révoque les deux. Chacun est tenté
+même quand l'autre échoue.
 
 ## Listes de choix
 

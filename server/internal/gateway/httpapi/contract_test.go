@@ -157,7 +157,7 @@ func TestUnknownRouteIsProblemJSON(t *testing.T) {
 var implemented = map[string]bool{
 	"getHealth": true, "register": true, "confirmEmail": true,
 	"login": true, "logout": true, "getMe": true, "getAbout": true,
-	"listConnections": true, "getConnection": true, "listServiceOptions": true, "startConnection": true, "oauthCallback": true,
+	"listConnections": true, "getConnection": true, "deleteConnection": true, "listServiceOptions": true, "startConnection": true, "oauthCallback": true,
 	"listWorkflows": true, "createWorkflow": true, "getWorkflow": true, "updateWorkflow": true,
 	"setWorkflowEnabled": true, "deleteWorkflow": true, "duplicateWorkflow": true, "exportWorkflow": true,
 	"listWorkflowVersions": true, "getWorkflowVersion": true, "restoreWorkflowVersion": true,

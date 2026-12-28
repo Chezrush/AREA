@@ -63,6 +63,20 @@ func TestTheOptionSourcesOfEachProvider(t *testing.T) {
 	}
 }
 
+// The user is told what is left to do at a provider that cannot revoke: a new one
+// states here which it is.
+func TestTheProvidersThatRevoke(t *testing.T) {
+	declared, err := catalog.OAuthProviders(providers.All())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string]bool{"discord": true, "github": true, "google": true, "spotify": false} {
+		if got := declared[id].Revoke != nil; got != want {
+			t.Errorf("%s revokes: %t, want %t", id, got, want)
+		}
+	}
+}
+
 // The clients show what a service may do from the catalogue only.
 func TestEveryRequestedScopeIsPutIntoWords(t *testing.T) {
 	built, err := catalog.Build(providers.All())

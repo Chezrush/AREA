@@ -29,3 +29,20 @@ func (s *Server) ListDependents(ctx context.Context, req *workflowv1.ListDepende
 	}
 	return response, nil
 }
+
+// PauseDependents implements WorkflowService.
+func (s *Server) PauseDependents(ctx context.Context, req *workflowv1.PauseDependentsRequest) (*workflowv1.PauseDependentsResponse, error) {
+	user, err := caller(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	paused, err := s.workflows.PauseDependents(ctx, user, req.GetProviderId())
+	if err != nil {
+		return nil, s.fail(ctx, err)
+	}
+	response := &workflowv1.PauseDependentsResponse{}
+	for _, id := range paused {
+		response.WorkflowIds = append(response.WorkflowIds, id.String())
+	}
+	return response, nil
+}

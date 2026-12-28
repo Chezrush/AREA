@@ -111,7 +111,7 @@ accepterait celui-ci.
 
 | Service | Construit | Manquant |
 |---|---|---|
-| `gateway` | API REST pour les comptes, les connexions, le catalogue, les workflows et les runs ; signe le jeton interne | Suppression d'une connexion (répond `501`) ; limitation de débit ; route des webhooks |
+| `gateway` | API REST pour les comptes, les connexions, le catalogue, les workflows et les runs ; signe le jeton interne | Limitation de débit ; route des webhooks |
 | `identity` | Inscription, confirmation par e-mail, connexion, sessions | OIDC ; suppression et export du compte |
 | `connector` | Catalogue, connexions OAuth 2.0, jetons chiffrés, polls et réactions pour GitHub, Discord et Spotify | Webhooks |
 | `workflow` | Stockage, versions immuables, contrôles à l'enregistrement, hooks envoyés à `engine` | AI-PROMPT |
@@ -147,5 +147,7 @@ La décision reste en vigueur. Elle corrige trois lignes du tableau et de la lis
 - `/health` interroge désormais les trois modes d'`engine` (`engine-api`, `engine-scheduler`,
   `engine-worker`), ainsi que la base de données (#202, `server/cmd/gateway/main.go`). Un scheduler ou un
   worker arrêté y apparaît.
-- Toujours vrai : supprimer une connexion répond `501`, et il n'y a toujours aucun manifeste Kubernetes,
+- Supprimer une connexion est construit (#482) : `gateway` met en pause les workflows qui en dépendent
+  par `workflow`, puis `connector` supprime la connexion et révoque l'accès.
+- Toujours vrai : il n'y a aucun manifeste Kubernetes,
   donc ni Ingress ni service mesh (`deploy/` ne contient que des fichiers Compose, SSH et Traefik).
