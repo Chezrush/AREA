@@ -49,7 +49,7 @@ gateway ; aucun cache n'existe. Le tableau ci-dessous dit ce que chaque service 
 
 | Service | Responsabilité | Données possédées | État |
 |---|---|---|---|
-| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), réauthentification, vérification de la session sur chaque route qui en demande une, jeton interne signé ; le catalogue (`/about.json`), les routes des connexions et le retour OAuth ; les routes des workflows ; les routes de l'historique des runs. **Prévu** : les points d'accès `/hooks` |
+| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), réauthentification, routes du second facteur, vérification de la session sur chaque route qui en demande une, jeton interne signé ; le catalogue (`/about.json`), les routes des connexions et le retour OAuth ; les routes des workflows ; les routes de l'historique des runs. **Prévu** : les points d'accès `/hooks` |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC est **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : créer, modifier, lire, lister, activer, désactiver et supprimer des workflows, une version immuable par enregistrement, contrôles à l'enregistrement (§ 4.1) et envoi du hook de chaque changement à `engine` (§ 4.2) |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs (aucun service ne l'appelle encore), `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus, le worker les traite et exécute les étapes. **Prévu** : rejouer un run en échec |
@@ -272,10 +272,10 @@ tables des quatre schémas sont **construites**.
 - Les suppressions sont définitives, pour le RGPD : supprimer un utilisateur supprime ses
   confirmations et ses sessions. Aucun point d'accès ne supprime encore un compte (**Prévu**). Seul un
   compte non confirmé est supprimé : quand son e-mail de confirmation ne part pas, ou quand son adresse est inscrite de nouveau.
-- Un événement d'identité (second facteur réinitialisé, rôles de plateforme modifiés) est écrit dans
+- Un événement d'identité (second facteur activé, retiré ou réinitialisé, rôles de plateforme modifiés) est écrit dans
   `outbox_events` dans la transaction du changement, avec sa tâche dans la file d'`identity` : un
-  changement annulé n'émet rien (**Construit** : `authkit/events` ; aucune fonctionnalité n'émet encore
-  d'événement). Un seul événement par type et par clé. La tâche envoie l'e-mail et marque l'événement
+  changement annulé n'émet rien (**Construit** : `authkit/events` ; l'activation et le retrait d'une
+  application d'authentification en émettent, les autres types n'ont pas encore d'émetteur). Un seul événement par type et par clé. La tâche envoie l'e-mail et marque l'événement
   traité. Elle est tentée `IDENTITY_EVENT_MAX_ATTEMPTS` fois (15, environ un jour et demi) ; chaque
   échec est journalisé, le dernier comme une erreur. L'événement reste alors non traité et la tâche
   passe en `discarded` : River supprime ces tâches au bout de 7 jours et **rien ne les rejoue**. La
@@ -292,7 +292,8 @@ tables des quatre schémas sont **construites**.
   `IDENTITY_SESSION_IDLE_TTL` sans usage (30 jours par défaut), et au plus tard
   `IDENTITY_SESSION_MAX_TTL` après la connexion (90 jours). Un usage est écrit au plus une fois par
   minute. Une session enregistre son niveau d'assurance ainsi que l'heure et la méthode de son second
-  facteur ; aucun second facteur n'existe encore (**Prévu**), toute session est donc de niveau 1. Une session
+  facteur ; une application d'authentification peut être enrôlée (**Construit** :
+  [second facteur](../second-factor.md)), mais la connexion ne la demande pas encore (**Prévu**), toute session est donc de niveau 1. Une session
   enregistre à son ouverture si elle est destinée au back-office ; elle a alors
   `IDENTITY_BACKOFFICE_SESSION_IDLE_TTL` (30 minutes) et `IDENTITY_BACKOFFICE_SESSION_MAX_TTL`
   (8 heures), et les autres sessions du même compte gardent les leurs. Aucune route n'ouvre encore de
@@ -302,9 +303,10 @@ tables des quatre schémas sont **construites**.
   il y a moins de `IDENTITY_REAUTH_WINDOW` (10 minutes) : à son ouverture, ou depuis avec
   `POST /api/v1/auth/reauthenticate`, qui demande le mot de passe. Un mot de passe faux ne change rien
   et compte comme une connexion échouée. Sinon `identity` répond `auth.reauthentication_required`
-  (`403`). La vérification est prête pour le changement d'adresse e-mail, la suppression du compte, le
-  retrait d'une identité et l'export des données ; aucune de ces actions n'existe encore, aucune route
-  ne répond donc ce code aujourd'hui (**Prévu**). Le second facteur sera une autre preuve (**Prévu**),
+  (`403`). Démarrer, confirmer et retirer une application d'authentification et remplacer les codes de secours
+  emploient cette vérification (**Construit**) ; elle est prête pour le changement d'adresse e-mail, la
+  suppression du compte, le retrait d'une identité et l'export des données, dont aucun n'existe encore
+  (**Prévu**). Le second facteur sera une autre preuve (**Prévu**),
   et un compte sans mot de passe n'a aucun moyen de se réauthentifier tant que la connexion externe
   n'existe pas.
 - Les jetons tiers, les autres secrets d'une connexion (comme une URL de webhook) et les vérificateurs

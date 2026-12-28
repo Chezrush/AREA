@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Chezrush/AREA/authkit/session"
-	"github.com/Chezrush/AREA/authkit/storage"
 	"github.com/Chezrush/AREA/authkit/storage/postgres"
 	"github.com/Chezrush/AREA/authkit/storage/postgres/migrations"
 
@@ -93,8 +92,12 @@ func newFixture(t *testing.T) *fixture {
 }
 
 // on returns the use cases of the fixture on another store.
-func (f *fixture) on(s storage.Store) *app.Accounts {
-	return app.New(s, f.mailer, f.clock, app.Settings{Sessions: sessionSettings, ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4, ReauthWindow: reauthWindow},
+func (f *fixture) on(s app.Store) *app.Accounts {
+	envelope, err := crypto.NewEnvelope(bytes.Repeat([]byte{1}, crypto.KeySize))
+	if err != nil {
+		panic(err)
+	}
+	return app.New(s, envelope, f.mailer, f.clock, app.Settings{Sessions: sessionSettings, ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4, ReauthWindow: reauthWindow},
 		slog.New(slog.NewJSONHandler(f.logs, nil)))
 }
 

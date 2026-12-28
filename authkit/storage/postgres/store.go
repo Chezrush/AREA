@@ -26,6 +26,7 @@ const (
 type Store struct {
 	pool    *pgxpool.Pool
 	queries *db.Queries
+	outbox  *Outbox // nil: changes are not reported
 }
 
 var _ storage.Store = (*Store)(nil)
@@ -33,6 +34,14 @@ var _ storage.Store = (*Store)(nil)
 // New returns the store on pool.
 func New(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool, queries: db.New(pool)}
+}
+
+// WithOutbox returns the store that also writes an event when a second factor is enabled or
+// removed, in the transaction of the change.
+func (s *Store) WithOutbox(outbox *Outbox) *Store {
+	with := *s
+	with.outbox = outbox
+	return &with
 }
 
 // Account returns the account of email.

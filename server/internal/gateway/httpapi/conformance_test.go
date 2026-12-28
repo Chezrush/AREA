@@ -75,6 +75,28 @@ var operationCodes = map[string]map[int][]string{
 		422: {"request.validation_failed"},
 		429: {"auth.rate_limited"},
 	},
+	"getFactors": {401: {"auth.unauthenticated"}},
+	"startTotpEnrolment": {
+		401: {"auth.unauthenticated"},
+		403: {"auth.reauthentication_required"},
+		409: {"auth.factor_already_enabled"},
+	},
+	"confirmTotpEnrolment": {
+		401: {"auth.unauthenticated", "auth.invalid_second_step"},
+		403: {"auth.reauthentication_required"},
+		409: {"auth.enrolment_not_started", "auth.factor_already_enabled"},
+		422: {"request.validation_failed"},
+	},
+	"disableTotp": {
+		401: {"auth.unauthenticated"},
+		403: {"auth.reauthentication_required", "auth.factor_required"},
+		409: {"auth.factor_not_enabled"},
+	},
+	"regenerateRecoveryCodes": {
+		401: {"auth.unauthenticated"},
+		403: {"auth.reauthentication_required"},
+		409: {"auth.factor_not_enabled"},
+	},
 	"logout":          {401: {"auth.unauthenticated"}},
 	"getMe":           {401: {"auth.unauthenticated"}},
 	"listConnections": {401: {"auth.unauthenticated"}},
@@ -305,6 +327,13 @@ func reauthenticationAnswers(code apperr.Code) func(*fakes) {
 	}
 }
 
+// factorsAnswer keeps the session live, which identityAnswers does not.
+func factorsAnswer(code apperr.Code) func(*fakes) {
+	return func(f *fakes) {
+		f.identity = &fakeIdentity{live: map[string]bool{"live": true}, factorErr: apperr.ToGRPC("area.identity", apperr.New(code, "refused"))}
+	}
+}
+
 func connectorAnswers(err error) func(*fakes) {
 	return func(f *fakes) { f.connector = fakeConnector{fakeConnections: &fakeConnections{err: err}, err: err} }
 }
@@ -402,6 +431,39 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "reauthenticate", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
 		{operation: "reauthenticate", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
 		{operation: "reauthenticate", status: 503, code: apperr.ServerUnavailable, arrange: reauthenticationAnswers(apperr.ServerUnavailable)},
+
+		{operation: "getFactors", status: 200},
+		unauthenticated("getFactors"),
+		{operation: "getFactors", status: 503, code: apperr.ServerUnavailable, arrange: factorsAnswer(apperr.ServerUnavailable)},
+
+		{operation: "startTotpEnrolment", status: 200},
+		unauthenticated("startTotpEnrolment"),
+		{operation: "startTotpEnrolment", status: 403, code: apperr.AuthReauthenticationRequired, arrange: factorsAnswer(apperr.AuthReauthenticationRequired)},
+		{operation: "startTotpEnrolment", status: 409, code: apperr.AuthFactorAlreadyEnabled, arrange: factorsAnswer(apperr.AuthFactorAlreadyEnabled)},
+		{operation: "startTotpEnrolment", status: 503, code: apperr.ServerUnavailable, arrange: factorsAnswer(apperr.ServerUnavailable)},
+
+		{operation: "confirmTotpEnrolment", status: 200},
+		unauthenticated("confirmTotpEnrolment"),
+		{operation: "confirmTotpEnrolment", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "confirmTotpEnrolment", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "confirmTotpEnrolment", status: 401, code: apperr.AuthInvalidSecondStep, arrange: factorsAnswer(apperr.AuthInvalidSecondStep)},
+		{operation: "confirmTotpEnrolment", status: 403, code: apperr.AuthReauthenticationRequired, arrange: factorsAnswer(apperr.AuthReauthenticationRequired)},
+		{operation: "confirmTotpEnrolment", status: 409, code: apperr.AuthEnrolmentNotStarted, arrange: factorsAnswer(apperr.AuthEnrolmentNotStarted)},
+		{operation: "confirmTotpEnrolment", status: 409, code: apperr.AuthFactorAlreadyEnabled, arrange: factorsAnswer(apperr.AuthFactorAlreadyEnabled)},
+		{operation: "confirmTotpEnrolment", status: 503, code: apperr.ServerUnavailable, arrange: factorsAnswer(apperr.ServerUnavailable)},
+
+		{operation: "disableTotp", status: 204},
+		unauthenticated("disableTotp"),
+		{operation: "disableTotp", status: 403, code: apperr.AuthReauthenticationRequired, arrange: factorsAnswer(apperr.AuthReauthenticationRequired)},
+		{operation: "disableTotp", status: 403, code: apperr.AuthFactorRequired, arrange: factorsAnswer(apperr.AuthFactorRequired)},
+		{operation: "disableTotp", status: 409, code: apperr.AuthFactorNotEnabled, arrange: factorsAnswer(apperr.AuthFactorNotEnabled)},
+		{operation: "disableTotp", status: 503, code: apperr.ServerUnavailable, arrange: factorsAnswer(apperr.ServerUnavailable)},
+
+		{operation: "regenerateRecoveryCodes", status: 200},
+		unauthenticated("regenerateRecoveryCodes"),
+		{operation: "regenerateRecoveryCodes", status: 403, code: apperr.AuthReauthenticationRequired, arrange: factorsAnswer(apperr.AuthReauthenticationRequired)},
+		{operation: "regenerateRecoveryCodes", status: 409, code: apperr.AuthFactorNotEnabled, arrange: factorsAnswer(apperr.AuthFactorNotEnabled)},
+		{operation: "regenerateRecoveryCodes", status: 503, code: apperr.ServerUnavailable, arrange: factorsAnswer(apperr.ServerUnavailable)},
 
 		{operation: "logout", status: 204},
 		{operation: "logout", status: 204, anonymous: true, header: map[string]string{"Cookie": "__Host-area_session=live"}},

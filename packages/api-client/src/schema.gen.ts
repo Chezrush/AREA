@@ -188,6 +188,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Second factors of the account
+         * @description Returns no secret. Code: `auth.unauthenticated`.
+         */
+        get: operations["getFactors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/factors/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the enrolment of an authenticator application
+         * @description Draws a new secret, in place of an unconfirmed one, and returns it this once: no other
+         *     response holds it. TOTP stays disabled until the enrolment is confirmed. Asks for a recent
+         *     re-authentication. There is no `Idempotency-Key` on purpose: a replay must not return a
+         *     stored secret. Codes: `auth.unauthenticated`, `auth.reauthentication_required`,
+         *     `auth.factor_already_enabled`.
+         */
+        post: operations["startTotpEnrolment"];
+        /**
+         * Remove the authenticator application
+         * @description Removes the secret and the recovery codes. Asks for a recent re-authentication. A staff
+         *     member cannot remove it. Codes: `auth.unauthenticated`, `auth.reauthentication_required`,
+         *     `auth.factor_required`, `auth.factor_not_enabled`.
+         */
+        delete: operations["disableTotp"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/factors/totp/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enable TOTP with a code of the application
+         * @description Returns the ten recovery codes of the account, this once. A wrong code leaves TOTP
+         *     disabled. Asks for a recent re-authentication. There is no `Idempotency-Key` on purpose: a replay must not return stored codes;
+         *     if the answer is lost, ask for new codes. Codes: `auth.unauthenticated`,
+         *     `auth.reauthentication_required`, `auth.invalid_second_step`, `auth.enrolment_not_started`,
+         *     `auth.factor_already_enabled`.
+         */
+        post: operations["confirmTotpEnrolment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/factors/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the recovery codes
+         * @description Returns ten new codes, this once; the old ones stop working. Asks for a recent
+         *     re-authentication. There is no `Idempotency-Key` on purpose: a replay must not return
+         *     stored codes. Codes: `auth.unauthenticated`, `auth.reauthentication_required`,
+         *     `auth.factor_not_enabled`.
+         */
+        post: operations["regenerateRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/connections": {
         parameters: {
             query?: never;
@@ -539,6 +636,29 @@ export interface components {
             /** @description Until when this session may do sensitive account actions. */
             reauthenticatedUntil: components["schemas"]["Timestamp"];
         };
+        Factors: {
+            totp: {
+                enabled: boolean;
+                enabledAt?: components["schemas"]["Timestamp"];
+            };
+            recoveryCodes: {
+                /** @description Unused codes. */
+                remaining: number;
+            };
+        };
+        TotpEnrolment: {
+            /**
+             * Format: uri
+             * @description `otpauth://` URI, often shown as a QR code. It holds the secret.
+             */
+            uri: string;
+            /** @description The same secret in base32, to type by hand. */
+            secret: string;
+        };
+        RecoveryCodes: {
+            /** @description Single-use codes, `XXXX-XXXX-XXXX-XXXX`. */
+            recoveryCodes: string[];
+        };
         Connection: {
             /** Format: uuid */
             id: string;
@@ -717,7 +837,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description No valid session, or wrong credentials. */
+        /** @description No valid session, wrong credentials, or a wrong second-step code. */
         Unauthorized: {
             headers: {
                 "X-Request-ID": components["headers"]["RequestID"];
@@ -730,6 +850,7 @@ export interface components {
         /**
          * @description The credentials are valid but the account may not do this. On a sensitive account action,
          *     `auth.reauthentication_required`: confirm who you are on `/v1/auth/reauthenticate`, then retry.
+         *     `auth.factor_required` when a staff member tries to remove their second factor.
          */
         Forbidden: {
             headers: {
@@ -751,8 +872,8 @@ export interface components {
             };
         };
         /**
-         * @description The request conflicts with an earlier one with the same `Idempotency-Key`, or a limit of the
-         *     account is reached.
+         * @description The request conflicts with an earlier one with the same `Idempotency-Key`, a limit of the
+         *     account is reached, or its second factor is not in the state that the operation needs.
          */
         Conflict: {
             headers: {
@@ -1123,6 +1244,136 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getFactors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What protects the account besides its password. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Factors"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    startTotpEnrolment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The secret for the application. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpEnrolment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["Error"];
+        };
+    };
+    disableTotp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The second step is disabled. */
+            204: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["Error"];
+        };
+    };
+    confirmTotpEnrolment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Six digits; spaces are ignored. */
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description TOTP is enabled. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    regenerateRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new codes. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["Error"];
         };
     };

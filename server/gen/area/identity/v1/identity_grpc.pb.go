@@ -19,12 +19,17 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	IdentityService_Register_FullMethodName        = "/area.identity.v1.IdentityService/Register"
-	IdentityService_ConfirmEmail_FullMethodName    = "/area.identity.v1.IdentityService/ConfirmEmail"
-	IdentityService_Login_FullMethodName           = "/area.identity.v1.IdentityService/Login"
-	IdentityService_ValidateSession_FullMethodName = "/area.identity.v1.IdentityService/ValidateSession"
-	IdentityService_Logout_FullMethodName          = "/area.identity.v1.IdentityService/Logout"
-	IdentityService_Reauthenticate_FullMethodName  = "/area.identity.v1.IdentityService/Reauthenticate"
+	IdentityService_Register_FullMethodName                = "/area.identity.v1.IdentityService/Register"
+	IdentityService_ConfirmEmail_FullMethodName            = "/area.identity.v1.IdentityService/ConfirmEmail"
+	IdentityService_Login_FullMethodName                   = "/area.identity.v1.IdentityService/Login"
+	IdentityService_ValidateSession_FullMethodName         = "/area.identity.v1.IdentityService/ValidateSession"
+	IdentityService_Logout_FullMethodName                  = "/area.identity.v1.IdentityService/Logout"
+	IdentityService_Reauthenticate_FullMethodName          = "/area.identity.v1.IdentityService/Reauthenticate"
+	IdentityService_GetFactors_FullMethodName              = "/area.identity.v1.IdentityService/GetFactors"
+	IdentityService_StartTotpEnrolment_FullMethodName      = "/area.identity.v1.IdentityService/StartTotpEnrolment"
+	IdentityService_ConfirmTotpEnrolment_FullMethodName    = "/area.identity.v1.IdentityService/ConfirmTotpEnrolment"
+	IdentityService_DisableTotp_FullMethodName             = "/area.identity.v1.IdentityService/DisableTotp"
+	IdentityService_RegenerateRecoveryCodes_FullMethodName = "/area.identity.v1.IdentityService/RegenerateRecoveryCodes"
 )
 
 // IdentityServiceClient is the client API for IdentityService service.
@@ -47,10 +52,13 @@ const (
 //
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token
-//	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials
-//	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required
+//	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials,
+//	                     auth.invalid_second_step
+//	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required,
+//	                     auth.factor_required
 //	RESOURCE_EXHAUSTED   auth.rate_limited, with a google.rpc.RetryInfo
-//	FAILED_PRECONDITION  idempotency.key_reused
+//	FAILED_PRECONDITION  idempotency.key_reused, auth.factor_already_enabled,
+//	                     auth.factor_not_enabled, auth.enrolment_not_started
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
 //	INTERNAL             server.internal
@@ -115,6 +123,41 @@ type IdentityServiceClient interface {
 	// auth.invalid_credentials: wrong proof, which changes nothing),
 	// INVALID_ARGUMENT (request.validation_failed).
 	Reauthenticate(ctx context.Context, in *ReauthenticateRequest, opts ...grpc.CallOption) (*ReauthenticateResponse, error)
+	// GetFactors says what protects the account of a session besides its
+	// password. It returns no secret.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated).
+	GetFactors(ctx context.Context, in *GetFactorsRequest, opts ...grpc.CallOption) (*GetFactorsResponse, error)
+	// StartTotpEnrolment draws the secret of an authenticator application, in
+	// place of an unconfirmed one, and returns it this once. A sensitive
+	// operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+	// (auth.reauthentication_required), FAILED_PRECONDITION
+	// (auth.factor_already_enabled).
+	StartTotpEnrolment(ctx context.Context, in *StartTotpEnrolmentRequest, opts ...grpc.CallOption) (*StartTotpEnrolmentResponse, error)
+	// ConfirmTotpEnrolment enables TOTP with a code of the application and
+	// returns the recovery codes, this once. A sensitive operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated; auth.invalid_second_step:
+	// wrong code, which leaves TOTP disabled), PERMISSION_DENIED
+	// (auth.reauthentication_required), FAILED_PRECONDITION
+	// (auth.enrolment_not_started, auth.factor_already_enabled).
+	ConfirmTotpEnrolment(ctx context.Context, in *ConfirmTotpEnrolmentRequest, opts ...grpc.CallOption) (*ConfirmTotpEnrolmentResponse, error)
+	// DisableTotp removes the authenticator application and the recovery codes.
+	// A sensitive operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+	// (auth.reauthentication_required; auth.factor_required for a staff member),
+	// FAILED_PRECONDITION (auth.factor_not_enabled).
+	DisableTotp(ctx context.Context, in *DisableTotpRequest, opts ...grpc.CallOption) (*DisableTotpResponse, error)
+	// RegenerateRecoveryCodes replaces the recovery codes and returns the new
+	// ones, this once. A sensitive operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+	// (auth.reauthentication_required), FAILED_PRECONDITION
+	// (auth.factor_not_enabled).
+	RegenerateRecoveryCodes(ctx context.Context, in *RegenerateRecoveryCodesRequest, opts ...grpc.CallOption) (*RegenerateRecoveryCodesResponse, error)
 }
 
 type identityServiceClient struct {
@@ -185,6 +228,56 @@ func (c *identityServiceClient) Reauthenticate(ctx context.Context, in *Reauthen
 	return out, nil
 }
 
+func (c *identityServiceClient) GetFactors(ctx context.Context, in *GetFactorsRequest, opts ...grpc.CallOption) (*GetFactorsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetFactorsResponse)
+	err := c.cc.Invoke(ctx, IdentityService_GetFactors_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) StartTotpEnrolment(ctx context.Context, in *StartTotpEnrolmentRequest, opts ...grpc.CallOption) (*StartTotpEnrolmentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartTotpEnrolmentResponse)
+	err := c.cc.Invoke(ctx, IdentityService_StartTotpEnrolment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) ConfirmTotpEnrolment(ctx context.Context, in *ConfirmTotpEnrolmentRequest, opts ...grpc.CallOption) (*ConfirmTotpEnrolmentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfirmTotpEnrolmentResponse)
+	err := c.cc.Invoke(ctx, IdentityService_ConfirmTotpEnrolment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) DisableTotp(ctx context.Context, in *DisableTotpRequest, opts ...grpc.CallOption) (*DisableTotpResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DisableTotpResponse)
+	err := c.cc.Invoke(ctx, IdentityService_DisableTotp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) RegenerateRecoveryCodes(ctx context.Context, in *RegenerateRecoveryCodesRequest, opts ...grpc.CallOption) (*RegenerateRecoveryCodesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RegenerateRecoveryCodesResponse)
+	err := c.cc.Invoke(ctx, IdentityService_RegenerateRecoveryCodes_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IdentityServiceServer is the server API for IdentityService service.
 // All implementations must embed UnimplementedIdentityServiceServer
 // for forward compatibility.
@@ -205,10 +298,13 @@ func (c *identityServiceClient) Reauthenticate(ctx context.Context, in *Reauthen
 //
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token
-//	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials
-//	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required
+//	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials,
+//	                     auth.invalid_second_step
+//	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required,
+//	                     auth.factor_required
 //	RESOURCE_EXHAUSTED   auth.rate_limited, with a google.rpc.RetryInfo
-//	FAILED_PRECONDITION  idempotency.key_reused
+//	FAILED_PRECONDITION  idempotency.key_reused, auth.factor_already_enabled,
+//	                     auth.factor_not_enabled, auth.enrolment_not_started
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
 //	INTERNAL             server.internal
@@ -273,6 +369,41 @@ type IdentityServiceServer interface {
 	// auth.invalid_credentials: wrong proof, which changes nothing),
 	// INVALID_ARGUMENT (request.validation_failed).
 	Reauthenticate(context.Context, *ReauthenticateRequest) (*ReauthenticateResponse, error)
+	// GetFactors says what protects the account of a session besides its
+	// password. It returns no secret.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated).
+	GetFactors(context.Context, *GetFactorsRequest) (*GetFactorsResponse, error)
+	// StartTotpEnrolment draws the secret of an authenticator application, in
+	// place of an unconfirmed one, and returns it this once. A sensitive
+	// operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+	// (auth.reauthentication_required), FAILED_PRECONDITION
+	// (auth.factor_already_enabled).
+	StartTotpEnrolment(context.Context, *StartTotpEnrolmentRequest) (*StartTotpEnrolmentResponse, error)
+	// ConfirmTotpEnrolment enables TOTP with a code of the application and
+	// returns the recovery codes, this once. A sensitive operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated; auth.invalid_second_step:
+	// wrong code, which leaves TOTP disabled), PERMISSION_DENIED
+	// (auth.reauthentication_required), FAILED_PRECONDITION
+	// (auth.enrolment_not_started, auth.factor_already_enabled).
+	ConfirmTotpEnrolment(context.Context, *ConfirmTotpEnrolmentRequest) (*ConfirmTotpEnrolmentResponse, error)
+	// DisableTotp removes the authenticator application and the recovery codes.
+	// A sensitive operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+	// (auth.reauthentication_required; auth.factor_required for a staff member),
+	// FAILED_PRECONDITION (auth.factor_not_enabled).
+	DisableTotp(context.Context, *DisableTotpRequest) (*DisableTotpResponse, error)
+	// RegenerateRecoveryCodes replaces the recovery codes and returns the new
+	// ones, this once. A sensitive operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+	// (auth.reauthentication_required), FAILED_PRECONDITION
+	// (auth.factor_not_enabled).
+	RegenerateRecoveryCodes(context.Context, *RegenerateRecoveryCodesRequest) (*RegenerateRecoveryCodesResponse, error)
 	mustEmbedUnimplementedIdentityServiceServer()
 }
 
@@ -300,6 +431,21 @@ func (UnimplementedIdentityServiceServer) Logout(context.Context, *LogoutRequest
 }
 func (UnimplementedIdentityServiceServer) Reauthenticate(context.Context, *ReauthenticateRequest) (*ReauthenticateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Reauthenticate not implemented")
+}
+func (UnimplementedIdentityServiceServer) GetFactors(context.Context, *GetFactorsRequest) (*GetFactorsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetFactors not implemented")
+}
+func (UnimplementedIdentityServiceServer) StartTotpEnrolment(context.Context, *StartTotpEnrolmentRequest) (*StartTotpEnrolmentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method StartTotpEnrolment not implemented")
+}
+func (UnimplementedIdentityServiceServer) ConfirmTotpEnrolment(context.Context, *ConfirmTotpEnrolmentRequest) (*ConfirmTotpEnrolmentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ConfirmTotpEnrolment not implemented")
+}
+func (UnimplementedIdentityServiceServer) DisableTotp(context.Context, *DisableTotpRequest) (*DisableTotpResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DisableTotp not implemented")
+}
+func (UnimplementedIdentityServiceServer) RegenerateRecoveryCodes(context.Context, *RegenerateRecoveryCodesRequest) (*RegenerateRecoveryCodesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RegenerateRecoveryCodes not implemented")
 }
 func (UnimplementedIdentityServiceServer) mustEmbedUnimplementedIdentityServiceServer() {}
 func (UnimplementedIdentityServiceServer) testEmbeddedByValue()                         {}
@@ -430,6 +576,96 @@ func _IdentityService_Reauthenticate_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IdentityService_GetFactors_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetFactorsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).GetFactors(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_GetFactors_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).GetFactors(ctx, req.(*GetFactorsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_StartTotpEnrolment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartTotpEnrolmentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).StartTotpEnrolment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_StartTotpEnrolment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).StartTotpEnrolment(ctx, req.(*StartTotpEnrolmentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_ConfirmTotpEnrolment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmTotpEnrolmentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).ConfirmTotpEnrolment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_ConfirmTotpEnrolment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).ConfirmTotpEnrolment(ctx, req.(*ConfirmTotpEnrolmentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_DisableTotp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DisableTotpRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).DisableTotp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_DisableTotp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).DisableTotp(ctx, req.(*DisableTotpRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_RegenerateRecoveryCodes_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RegenerateRecoveryCodesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).RegenerateRecoveryCodes(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_RegenerateRecoveryCodes_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).RegenerateRecoveryCodes(ctx, req.(*RegenerateRecoveryCodesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IdentityService_ServiceDesc is the grpc.ServiceDesc for IdentityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -460,6 +696,26 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Reauthenticate",
 			Handler:    _IdentityService_Reauthenticate_Handler,
+		},
+		{
+			MethodName: "GetFactors",
+			Handler:    _IdentityService_GetFactors_Handler,
+		},
+		{
+			MethodName: "StartTotpEnrolment",
+			Handler:    _IdentityService_StartTotpEnrolment_Handler,
+		},
+		{
+			MethodName: "ConfirmTotpEnrolment",
+			Handler:    _IdentityService_ConfirmTotpEnrolment_Handler,
+		},
+		{
+			MethodName: "DisableTotp",
+			Handler:    _IdentityService_DisableTotp_Handler,
+		},
+		{
+			MethodName: "RegenerateRecoveryCodes",
+			Handler:    _IdentityService_RegenerateRecoveryCodes_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

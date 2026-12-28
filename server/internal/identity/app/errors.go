@@ -4,6 +4,8 @@ import (
 	"errors"
 
 	"github.com/Chezrush/AREA/authkit/password"
+	"github.com/Chezrush/AREA/authkit/secondfactor/recovery"
+	"github.com/Chezrush/AREA/authkit/secondfactor/totp"
 	"github.com/Chezrush/AREA/authkit/session"
 
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
@@ -23,6 +25,12 @@ var refusals = []struct {
 	{password.ErrNotConfirmed, apperr.AuthEmailNotConfirmed, "The email address is not confirmed yet."},
 	{session.ErrNoSession, apperr.AuthUnauthenticated, "There is no live session."},
 	{session.ErrReauthenticationRequired, apperr.AuthReauthenticationRequired, "Confirm who you are to do this."},
+	{totp.ErrInvalidCode, apperr.AuthInvalidSecondStep, "The code is wrong, too old or already used."},
+	{totp.ErrAlreadyEnabled, apperr.AuthFactorAlreadyEnabled, "An authenticator application is already enabled."},
+	{totp.ErrNotEnrolled, apperr.AuthEnrolmentNotStarted, "There is no enrolment to confirm: start one."},
+	{totp.ErrNotEnabled, apperr.AuthFactorNotEnabled, "No authenticator application is enabled."},
+	{totp.ErrStaffFactor, apperr.AuthFactorRequired, "A staff member keeps a second factor."},
+	{recovery.ErrNotEnabled, apperr.AuthFactorNotEnabled, "No second factor is enabled."},
 }
 
 // fieldErrors is the code and the message of each invalid value.

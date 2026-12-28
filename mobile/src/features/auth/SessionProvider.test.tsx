@@ -92,6 +92,30 @@ describe('SessionProvider', () => {
     expect(clearSessionToken).toHaveBeenCalled();
   });
 
+  it('keeps the session when a second-step code is wrong', async () => {
+    jest.mocked(loadSessionToken).mockResolvedValue('saved-token');
+    globalThis.fetch = jest.fn(async (_input: RequestInfo | URL) =>
+      Response.json(
+        {
+          type: 'about:blank',
+          title: 'Unauthorized',
+          status: 401,
+          code: 'auth.invalid_second_step',
+        },
+        { status: 401 },
+      ),
+    ) as typeof globalThis.fetch;
+    await renderSession();
+    await screen.findByText('signed in');
+
+    await act(async () => {
+      await session?.api?.POST('/v1/auth/factors/totp/confirm', { body: { code: '000000' } });
+    });
+
+    expect(screen.getByText('signed in')).toBeTruthy();
+    expect(clearSessionToken).not.toHaveBeenCalled();
+  });
+
   it('keeps the session when a password asked again is wrong', async () => {
     jest.mocked(loadSessionToken).mockResolvedValue('saved-token');
     globalThis.fetch = jest.fn(async (_input: RequestInfo | URL) =>

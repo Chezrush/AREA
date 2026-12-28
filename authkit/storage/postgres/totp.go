@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/Chezrush/AREA/authkit/events"
 	"github.com/Chezrush/AREA/authkit/storage"
 	"github.com/Chezrush/AREA/authkit/storage/postgres/db"
 )
@@ -70,7 +71,10 @@ func (s *Store) ConfirmTOTP(ctx context.Context, credential storage.TOTPCredenti
 		if confirmed == 0 {
 			return storage.ErrNotFound
 		}
-		return replaceCodes(ctx, q, credential.UserID, codeHashes, now)
+		if err := replaceCodes(ctx, q, credential.UserID, codeHashes, now); err != nil {
+			return err
+		}
+		return s.reportFactor(ctx, tx, events.FactorEnabled, credential.UserID, now)
 	})
 	if err != nil {
 		return fmt.Errorf("confirm totp: %w", err)
@@ -116,7 +120,7 @@ func (s *Store) ReopenTOTP(ctx context.Context, pending storage.TOTPCredential, 
 
 // DeleteTOTP removes the confirmed secret of an account and its recovery codes, in one
 // transaction.
-func (s *Store) DeleteTOTP(ctx context.Context, userID uuid.UUID) error {
+func (s *Store) DeleteTOTP(ctx context.Context, userID uuid.UUID, now time.Time) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
 		deleted, err := q.DeleteConfirmedTOTP(ctx, id(userID))
@@ -126,10 +130,23 @@ func (s *Store) DeleteTOTP(ctx context.Context, userID uuid.UUID) error {
 		if deleted == 0 {
 			return storage.ErrNotFound
 		}
-		return q.DeleteRecoveryCodes(ctx, id(userID))
+		if err := q.DeleteRecoveryCodes(ctx, id(userID)); err != nil {
+			return err
+		}
+		return s.reportFactor(ctx, tx, events.FactorDisabled, userID, now)
 	})
 	if err != nil {
 		return fmt.Errorf("delete totp: %w", err)
 	}
 	return nil
+}
+
+// reportFactor writes the event of a change of the second factor in its transaction.
+func (s *Store) reportFactor(ctx context.Context, tx pgx.Tx, kind events.Kind, userID uuid.UUID, now time.Time) error {
+	if s.outbox == nil {
+		return nil
+	}
+	// One account changes once at a given time: a later change of the same kind is another event.
+	key := userID.String() + "/" + now.UTC().Format(time.RFC3339Nano)
+	return s.outbox.Emit(ctx, tx, events.Event{Kind: kind, UserID: userID, Key: key, OccurredAt: now})
 }

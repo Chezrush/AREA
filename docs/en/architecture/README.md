@@ -48,7 +48,7 @@ table below says what each service does today.
 
 | Service | Responsibility | Data it owns | Status |
 |---|---|---|---|
-| `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), re-authentication, session check on every route that needs one, signed internal token; the catalogue (`/about.json`), the connection routes and the OAuth callback; the workflow routes; the run history routes. **Planned**: the `/hooks` endpoints |
+| `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), re-authentication, second-factor routes, session check on every route that needs one, signed internal token; the catalogue (`/about.json`), the connection routes and the OAuth callback; the workflow routes; the run history routes. **Planned**: the `/hooks` endpoints |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: create, update, read, list, enable, disable and delete workflows, one immutable version per save, checks on save (§ 4.1), and the hook of each change sent to `engine` (§ 4.2) |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs (no service calls it yet), `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: replaying a failed run |
@@ -258,9 +258,10 @@ tables of all four schemas are **built**.
 - Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions. No
   endpoint deletes an account yet (**Planned**). Only an unconfirmed account is removed: when its
   confirmation email cannot be sent, or when its address is registered again.
-- An identity event (second factor reset, platform roles changed) is written to `outbox_events` in
+- An identity event (second factor enabled, removed or reset, platform roles changed) is written to `outbox_events` in
   the transaction of the change, with its job in the queue of `identity`: a change that is rolled
-  back emits nothing (**Built**: `authkit/events`; no feature emits an event yet). One event per kind
+  back emits nothing (**Built**: `authkit/events`; enabling and removing an authenticator application emit
+  one, the other kinds have no emitter yet). One event per kind
   and key. The job sends the email and marks the event handled. It is tried
   `IDENTITY_EVENT_MAX_ATTEMPTS` times (15, about a day and a half); each failure is logged, the last
   one as an error. The event then stays unhandled and the job `discarded`: River deletes discarded
@@ -277,7 +278,8 @@ tables of all four schemas are **built**.
   `authkit/session` (**Built**). Each use extends a session: it ends after `IDENTITY_SESSION_IDLE_TTL`
   without use (30 days by default), and at the latest `IDENTITY_SESSION_MAX_TTL` after the sign-in
   (90 days). A use is written at most once a minute. A session records its assurance level and the time
-  and method of its second factor; no second factor exists yet (**Planned**), so every session has
+  and method of its second factor; an authenticator application can be enrolled (**Built**:
+  [second factor](../second-factor.md)), but signing in does not ask for it yet (**Planned**), so every session has
   level 1. A session records at its opening
   whether it is a back-office one, which then gets `IDENTITY_BACKOFFICE_SESSION_IDLE_TTL` (30 minutes)
   and `IDENTITY_BACKOFFICE_SESSION_MAX_TTL` (8 hours); the other sessions of the same account keep
@@ -287,8 +289,9 @@ tables of all four schemas are **built**.
   `IDENTITY_REAUTH_WINDOW` ago (10 minutes): at its opening, or since with
   `POST /api/v1/auth/reauthenticate`, which asks for the password. A wrong password changes nothing
   and counts as a failed login. Otherwise `identity` answers `auth.reauthentication_required`
-  (`403`). The check is ready for e-mail change, account deletion, unlinking an identity and data
-  export; none of them exists yet, so no route answers that code today (**Planned**). The second
+  (`403`). Starting, confirming and removing an authenticator application and replacing the recovery codes use
+  this check (**Built**); it is ready for e-mail change, account deletion, unlinking an identity and data
+  export, none of which exists yet (**Planned**). The second
   factor will be another proof (**Planned**), and an account without a password has no way to
   re-authenticate until external sign-in exists.
 - Third-party tokens, the other secrets of a connection (such as a webhook URL) and PKCE verifiers

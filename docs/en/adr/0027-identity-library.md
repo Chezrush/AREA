@@ -3,7 +3,7 @@
 - **Status**: Proposed
 - **Date**: 2026-12-26
 - **Deciders**: Chezrush; the group still has to confirm
-- **Milestone**: Final Product (implemented: the module, #669; accounts, confirmation and passwords, #670; sessions, #671; platform roles, #672; sign-in providers without their flows, #674; events, #675; TOTP and recovery codes without their routes, #500 and #501)
+- **Milestone**: Final Product (implemented: the module, #669; accounts, confirmation and passwords, #670; sessions, #671; platform roles, #672; sign-in providers without their flows, #674; events, #675; TOTP and recovery codes with their routes, #500 and #501)
 - **Supersedes**: on acceptance, parts of [0018](0018-back-office-separate-site.md) (decisions 3 and 4) and [0021](0021-assisted-account-access.md) (second validation of changes)
 - **Superseded by**: -
 
