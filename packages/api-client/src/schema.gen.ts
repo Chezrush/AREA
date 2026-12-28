@@ -433,6 +433,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/store/templates/{slug}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["TemplateSlug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a workflow from a template
+         * @description The new workflow belongs to the user, acts with their own accounts, and is paused unless
+         *     `enabled` is true. It goes through the checks of the creation of a workflow, and a refusal
+         *     creates nothing. As for a creation, `503 server.unavailable` can leave it saved: repeat the
+         *     request with the same `Idempotency-Key`. It is then an ordinary workflow: a later version of the
+         *     template does not change it.
+         *
+         *     Codes, besides those of the creation: `store.not_found`; `store.service_missing` (`422`), where
+         *     `errors` has one entry per service to connect, with its `serviceId` and the code
+         *     `store.service_missing`, or `connection.needs_reauth` for an expired access. In a
+         *     `request.validation_failed`, a `field` is `/params/{nodeId}/{param}` for a setting: an empty
+         *     required one is `validation.required`, a value for anything but a setting `validation.invalid`.
+         */
+        post: operations["installTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workflows/{workflowId}": {
         parameters: {
             query?: never;
@@ -2535,6 +2567,65 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    installTemplate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                slug: components["parameters"]["TemplateSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Values of the settings, by node id and then by parameter. A setting left out takes
+                     *     the `suggestion` of the template; one sent as an empty text stays empty.
+                     */
+                    params?: components["schemas"]["SettingValues"];
+                    /**
+                     * @description Language of the name, of the description and of the suggestions.
+                     * @default en
+                     * @enum {string}
+                     */
+                    language?: "en" | "fr";
+                    /** @description Replaces the name of the template. */
+                    name?: string;
+                    /** @description Omitted, the new workflow is paused. */
+                    enabled?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Workflow created as version 1. */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
             default: components["responses"]["Error"];
         };
     };

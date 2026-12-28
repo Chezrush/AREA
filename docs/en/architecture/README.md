@@ -318,6 +318,7 @@ cannot sign one for another user.
 
 The Store (`GET /v1/store/templates`) serves the [official templates](../server/official-templates.md): files
 of the repository, embedded in `workflow`, that the table `template_listings` can unpublish or feature.
+`POST /v1/store/templates/{slug}/install` creates a workflow from one, through the same code as an import.
 
 ## 5. Life of a run (Built)
 

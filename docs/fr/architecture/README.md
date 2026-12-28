@@ -335,6 +335,7 @@ il ne peut pas en signer un pour un autre utilisateur.
 
 Le Store (`GET /v1/store/templates`) sert les [modèles officiels](../server/official-templates.md) : des
 fichiers du dépôt, embarqués dans `workflow`, que la table `template_listings` peut dépublier ou mettre à la une.
+`POST /v1/store/templates/{slug}/install` crée un workflow à partir de l'un d'eux, avec le code d'un import.
 
 ## 5. La vie d'un run (Construit)
 

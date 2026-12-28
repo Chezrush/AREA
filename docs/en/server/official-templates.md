@@ -52,6 +52,22 @@ INSERT INTO template_listings (id, slug, published, featured) VALUES (uuidv7(), 
 An unpublished template leaves the list, and answers `404 store.not_found`. The workflows that were made from
 it are not affected: they are ordinary workflows.
 
+## Installing
+
+`POST /v1/store/templates/{slug}/install` takes `{ "params", "language", "name", "enabled" }` and creates an
+ordinary workflow with the code of an [import](area-file-format.md): the rules of a save, then the services,
+then the creation, paused unless `enabled` is true. A refusal creates nothing, and `Idempotency-Key` works as
+for a creation.
+
+- `language` (`en` by default) chooses the name, the description (the summary of the template) and the
+  suggestions.
+- A setting left out takes its suggestion. A setting sent empty stays empty: when it is required, the answer is
+  `validation.required` with its node and its field.
+- A service that is not connected gives `422 store.service_missing`, with one error and one `serviceId` per
+  service.
+- A user has one account per service, so there is no account to choose.
+- A later version of the template does not change the workflows already installed.
+
 ## Search
 
 `q` is looked for in the name and in the summary, in both languages, whatever the case. Accents count: `like`

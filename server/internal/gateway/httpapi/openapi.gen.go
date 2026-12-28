@@ -664,6 +664,24 @@ func (e ListAllRunsParamsGroup) Valid() bool {
 	}
 }
 
+// Defines values for InstallTemplateJSONBodyLanguage.
+const (
+	InstallTemplateJSONBodyLanguageEn InstallTemplateJSONBodyLanguage = "en"
+	InstallTemplateJSONBodyLanguageFr InstallTemplateJSONBodyLanguage = "fr"
+)
+
+// Valid indicates whether the value is a known member of the InstallTemplateJSONBodyLanguage enum.
+func (e InstallTemplateJSONBodyLanguage) Valid() bool {
+	switch e {
+	case InstallTemplateJSONBodyLanguageEn:
+		return true
+	case InstallTemplateJSONBodyLanguageFr:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListWorkflowsParamsState.
 const (
 	ListWorkflowsParamsStateAttention ListWorkflowsParamsState = "attention"
@@ -2130,6 +2148,35 @@ type ListTemplatesParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// InstallTemplateJSONBody defines body for InstallTemplate for application/json ContentType.
+type InstallTemplateJSONBody struct {
+	// Enabled Omitted, the new workflow is paused.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Language Language of the name, of the description and of the suggestions.
+	Language *InstallTemplateJSONBodyLanguage `json:"language,omitempty"`
+
+	// Name Replaces the name of the template.
+	Name *string `json:"name,omitempty"`
+
+	// Params Values of the settings, by node id and then by parameter. A setting left out takes
+	// the `suggestion` of the template; one sent as an empty text stays empty.
+	Params *SettingValues `json:"params,omitempty"`
+}
+
+// InstallTemplateParams defines parameters for InstallTemplate.
+type InstallTemplateParams struct {
+	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
+	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
+	// `409 idempotency.in_progress`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// InstallTemplateJSONBodyLanguage defines model for InstallTemplateJSONBody.Language.
+type InstallTemplateJSONBodyLanguage string
+
 // ListWorkflowsParams defines parameters for ListWorkflows.
 type ListWorkflowsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2294,6 +2341,9 @@ type StartConnectionJSONRequestBody StartConnectionJSONBody
 // FinishConnectionJSONRequestBody defines body for FinishConnection for application/json ContentType.
 type FinishConnectionJSONRequestBody FinishConnectionJSONBody
 
+// InstallTemplateJSONRequestBody defines body for InstallTemplate for application/json ContentType.
+type InstallTemplateJSONRequestBody InstallTemplateJSONBody
+
 // CreateWorkflowJSONRequestBody defines body for CreateWorkflow for application/json ContentType.
 type CreateWorkflowJSONRequestBody CreateWorkflowJSONBody
 
@@ -2383,6 +2433,9 @@ type ServerInterface interface {
 	// GetTemplate What a template does and what it needs from the user
 	// (GET /v1/store/templates/{slug})
 	GetTemplate(w http.ResponseWriter, r *http.Request, slug TemplateSlug)
+	// InstallTemplate Create a workflow from a template
+	// (POST /v1/store/templates/{slug}/install)
+	InstallTemplate(w http.ResponseWriter, r *http.Request, slug TemplateSlug, params InstallTemplateParams)
 	// ListWorkflows Workflows of the user, newest first, searched and filtered
 	// (GET /v1/workflows)
 	ListWorkflows(w http.ResponseWriter, r *http.Request, params ListWorkflowsParams)
@@ -3500,6 +3553,56 @@ func (siw *ServerInterfaceWrapper) GetTemplate(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// InstallTemplate operation middleware
+func (siw *ServerInterfaceWrapper) InstallTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug TemplateSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", r.PathValue("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params InstallTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallTemplate(w, r, slug, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWorkflows operation middleware
 func (siw *ServerInterfaceWrapper) ListWorkflows(w http.ResponseWriter, r *http.Request) {
 
@@ -4216,6 +4319,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workflows/import", wrapper.ImportWorkflow)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/store/templates", wrapper.ListTemplates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/store/templates/{slug}", wrapper.GetTemplate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/store/templates/{slug}/install", wrapper.InstallTemplate)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.DeleteWorkflow)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.GetWorkflow)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.SetWorkflowEnabled)
@@ -7874,6 +7978,206 @@ func (response GetTemplatedefaultApplicationProblemPlusJSONResponse) VisitGetTem
 	return err
 }
 
+type InstallTemplateRequestObject struct {
+	Slug   TemplateSlug `json:"slug"`
+	Params InstallTemplateParams
+	Body   *InstallTemplateJSONRequestBody
+}
+
+type InstallTemplateResponseObject interface {
+	VisitInstallTemplateResponse(w http.ResponseWriter) error
+}
+
+type InstallTemplate201ResponseHeaders struct {
+	Location   string
+	XRequestID *string
+}
+
+type InstallTemplate201JSONResponse struct {
+	Body    Workflow
+	Headers InstallTemplate201ResponseHeaders
+}
+
+func (response InstallTemplate201JSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Location", response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+		if err != nil {
+			return fmt.Errorf("error styling response header Location: %w", err)
+		}
+		w.Header().Set("Location", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplate400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response InstallTemplate400ApplicationProblemPlusJSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response InstallTemplate401ApplicationProblemPlusJSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplate404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response InstallTemplate404ApplicationProblemPlusJSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplate409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response InstallTemplate409ApplicationProblemPlusJSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplate422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response InstallTemplate422ApplicationProblemPlusJSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response InstallTemplatedefaultApplicationProblemPlusJSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListWorkflowsRequestObject struct {
 	Params ListWorkflowsParams
 }
@@ -10265,6 +10569,9 @@ type StrictServerInterface interface {
 	// GetTemplate What a template does and what it needs from the user
 	// (GET /v1/store/templates/{slug})
 	GetTemplate(ctx context.Context, request GetTemplateRequestObject) (GetTemplateResponseObject, error)
+	// InstallTemplate Create a workflow from a template
+	// (POST /v1/store/templates/{slug}/install)
+	InstallTemplate(ctx context.Context, request InstallTemplateRequestObject) (InstallTemplateResponseObject, error)
 	// ListWorkflows Workflows of the user, newest first, searched and filtered
 	// (GET /v1/workflows)
 	ListWorkflows(ctx context.Context, request ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error)
@@ -10993,6 +11300,40 @@ func (sh *strictHandler) GetTemplate(w http.ResponseWriter, r *http.Request, slu
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetTemplateResponseObject); ok {
 		if err := validResponse.VisitGetTemplateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InstallTemplate operation middleware
+func (sh *strictHandler) InstallTemplate(w http.ResponseWriter, r *http.Request, slug TemplateSlug, params InstallTemplateParams) {
+	var request InstallTemplateRequestObject
+
+	request.Slug = slug
+	request.Params = params
+
+	var body InstallTemplateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InstallTemplate(ctx, request.(InstallTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InstallTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InstallTemplateResponseObject); ok {
+		if err := validResponse.VisitInstallTemplateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -138,8 +138,14 @@ var operationCodes = map[string]map[int][]string{
 			"request.validation_failed", "import.invalid_format", "import.unsupported_version", "import.integrity_failed", "import.service_missing",
 		},
 	},
-	"listTemplates":  {401: {"auth.unauthenticated"}},
-	"getTemplate":    {401: {"auth.unauthenticated"}, 404: {"store.not_found"}},
+	"listTemplates": {401: {"auth.unauthenticated"}},
+	"getTemplate":   {401: {"auth.unauthenticated"}, 404: {"store.not_found"}},
+	"installTemplate": {
+		401: {"auth.unauthenticated"},
+		404: {"store.not_found"},
+		409: {"idempotency.key_reused", "idempotency.in_progress", "workflow.limit_reached"},
+		422: {"request.validation_failed", "store.service_missing"},
+	},
 	"exportWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"listRuns":       {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"startRun": {
@@ -635,6 +641,16 @@ func contractCases(t *testing.T) []contractCase {
 		unauthenticated("getTemplate"),
 		{operation: "getTemplate", status: 404, code: apperr.StoreNotFound, arrange: workflowAnswers(noTemplate)},
 		{operation: "getTemplate", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "installTemplate", status: 201},
+		{operation: "installTemplate", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "installTemplate", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("installTemplate"),
+		{operation: "installTemplate", status: 404, code: apperr.StoreNotFound, arrange: workflowAnswers(noTemplate)},
+		{operation: "installTemplate", status: 409, code: apperr.IdempotencyKeyReused, arrange: workflowAnswers(keyReused)},
+		{operation: "installTemplate", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
+		{operation: "installTemplate", status: 422, code: apperr.RequestValidationFailed, body: `{"language":"de"}`},
+		{operation: "installTemplate", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
 		{operation: "exportWorkflow", status: 200},
 		{operation: "exportWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},

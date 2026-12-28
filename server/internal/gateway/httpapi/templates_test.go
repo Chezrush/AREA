@@ -3,10 +3,12 @@ package httpapi_test
 import (
 	"context"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 )
@@ -46,6 +48,35 @@ func (f fakeTemplates) GetTemplate(ctx context.Context, in *workflowv1.GetTempla
 			{Setting: &workflowv1.WorkflowSetting{NodeId: "2", Param: "message", Label: text, Required: true}, Suggestion: text},
 		},
 	}, nil
+}
+
+func (f fakeTemplates) InstallTemplate(ctx context.Context, in *workflowv1.InstallTemplateRequest, _ ...grpc.CallOption) (*workflowv1.InstallTemplateResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.InstallTemplateResponse{Workflow: f.workflow()}, nil
+}
+
+func TestInstallTemplate(t *testing.T) {
+	params, err := structpb.NewStruct(map[string]any{"repository": "octo/repo"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for body, want := range map[string]*workflowv1.InstallTemplateRequest{
+		`{}`: {Slug: "tell-everyone", Language: "en"},
+		`{"params":{"trigger":{"repository":"octo/repo"}},"language":"fr","name":"Mine","enabled":true}`: {
+			Slug: "tell-everyone", Language: "fr", Name: "Mine", Enabled: true, Params: map[string]*structpb.Struct{"trigger": params},
+		},
+	} {
+		workflows := &fakeWorkflows{}
+		res := workflowsCall(t, workflows, http.MethodPost, "/v1/store/templates/tell-everyone/install", body)
+		base := &url.URL{Path: "/api/v1/store/templates/tell-everyone/install"}
+		location, err := base.Parse(res.header.Get("Location"))
+		if err != nil || res.status != http.StatusCreated || location.Path != "/api/v1/workflows/"+workflowID {
+			t.Errorf("status %d, location %v, %v: %s", res.status, location, err, res.body)
+		}
+		wantRequest(t, workflows, want)
+	}
 }
 
 const templateJSON = `{"category":"dev","color":"curacao","featured":false,"name":{"en":"Tell everyone","fr":"Préviens tout le monde"},` +

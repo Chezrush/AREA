@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- `POST /v1/store/templates/{slug}/install` creates a paused workflow from an official template with the accounts and the settings of the user, in English or French (#493). A service that is not connected and an empty required setting are named, and nothing is created.
 - `GET /v1/store/templates` lists and searches nine official templates, and `GET /v1/store/templates/{slug}` tells what one does, what the user has of each service it needs and what they have to fill in, in English and French (#492). The templates are files of `server/templates`, checked against the real catalogue by the CI: see [the official templates](docs/en/server/official-templates.md).
 - `POST /v1/workflows/import` creates a paused workflow from an exported file, after the checks of a save, and binds it to the accounts of the user (#375). A damaged, unknown or invalid file and a service that is not connected are refused with nothing created; `dryRun` lists the services and the settings to fill in. An error can now carry the `serviceId` to connect.
 - `GET /v1/workflows/{workflowId}/export` gives a workflow as a versioned `.area.json` file without any account, connection or token (#374). A parameter marked `personal: true` in a manifest (GitHub repository, Spotify playlist) is left out, and `/about.json` shows the mark. The SHA-256 digest of the file shows an accidental change, not a forgery: see [the workflow file](docs/en/server/area-file-format.md).

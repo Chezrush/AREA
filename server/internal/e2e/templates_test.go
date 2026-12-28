@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/templates"
 )
 
@@ -103,5 +104,34 @@ func TestATemplateTellsWhatTheUserHasToConnectAndToFillIn(t *testing.T) {
 	res = s.call(t, http.MethodGet, "/v1/store/templates/unknown", nil)
 	if res.Code != http.StatusNotFound || !strings.Contains(res.Body.String(), "store.not_found") {
 		t.Errorf("unknown template: status %d: %s", res.Code, res.Body)
+	}
+}
+
+// GitHub and Discord are connected in the stack: the template that needs them is
+// installed with the words of the user, the one that needs Google is refused.
+func TestInstallingATemplateWithTheConnectionsOfTheUser(t *testing.T) {
+	s := newStack(t, nil)
+	res := s.call(t, http.MethodPost, "/v1/store/templates/no-bug-unnoticed/install",
+		[]byte(`{"language":"fr","params":{"trigger":{"repository":"octo/repo"}}}`))
+	var created httpapi.Workflow
+	if err := json.Unmarshal(res.Body.Bytes(), &created); err != nil || res.Code != http.StatusCreated {
+		t.Fatalf("status %d: %s", res.Code, res.Body)
+	}
+	message, _ := (*created.Graph.Nodes[2].Params)["message"].(string)
+	if created.Name != "Aucun bug ne passe inaperçu" || created.Enabled || !strings.HasPrefix(message, "Nouveau bug dans") {
+		t.Errorf("installed %+v", created)
+	}
+
+	res = s.call(t, http.MethodPost, "/v1/store/templates/book-the-hour/install", []byte(`{"params":{"trigger":{"repository":"octo/repo"}}}`))
+	var problem apperr.Problem
+	if err := json.Unmarshal(res.Body.Bytes(), &problem); err != nil || res.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("without Google: status %d: %s", res.Code, res.Body)
+	}
+	if problem.Code != apperr.StoreServiceMissing || len(problem.Errors) != 1 || problem.Errors[0].ServiceID != "google" {
+		t.Errorf("without Google: %s", res.Body)
+	}
+	var page httpapi.WorkflowPage
+	if err := json.Unmarshal(s.call(t, http.MethodGet, "/v1/workflows", nil).Body.Bytes(), &page); err != nil || len(page.Items) != 2 {
+		t.Errorf("%d workflows, %v: want the one of the stack and the installed one", len(page.Items), err)
 	}
 }

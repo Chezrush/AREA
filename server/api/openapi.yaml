@@ -733,6 +733,67 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/store/templates/{slug}/install:
+    parameters:
+      - $ref: "#/components/parameters/TemplateSlug"
+    post:
+      operationId: installTemplate
+      tags: [Store]
+      summary: Create a workflow from a template
+      description: |
+        The new workflow belongs to the user, acts with their own accounts, and is paused unless
+        `enabled` is true. It goes through the checks of the creation of a workflow, and a refusal
+        creates nothing. As for a creation, `503 server.unavailable` can leave it saved: repeat the
+        request with the same `Idempotency-Key`. It is then an ordinary workflow: a later version of the
+        template does not change it.
+
+        Codes, besides those of the creation: `store.not_found`; `store.service_missing` (`422`), where
+        `errors` has one entry per service to connect, with its `serviceId` and the code
+        `store.service_missing`, or `connection.needs_reauth` for an expired access. In a
+        `request.validation_failed`, a `field` is `/params/{nodeId}/{param}` for a setting: an empty
+        required one is `validation.required`, a value for anything but a setting `validation.invalid`.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                params:
+                  allOf: [{ $ref: "#/components/schemas/SettingValues" }]
+                  description: |
+                    Values of the settings, by node id and then by parameter. A setting left out takes
+                    the `suggestion` of the template; one sent as an empty text stays empty.
+                language:
+                  type: string
+                  description: Language of the name, of the description and of the suggestions.
+                  enum: [en, fr]
+                  default: en
+                name:
+                  type: string
+                  description: Replaces the name of the template.
+                  minLength: 1
+                  maxLength: 100
+                enabled: { type: boolean, description: "Omitted, the new workflow is paused." }
+      responses:
+        "201":
+          description: Workflow created as version 1.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workflow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/workflows/{workflowId}:
     parameters:
       - $ref: "#/components/parameters/WorkflowId"

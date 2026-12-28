@@ -18,6 +18,7 @@ import (
 type Templates interface {
 	ListTemplates(ctx context.Context, in *workflowv1.ListTemplatesRequest, opts ...grpc.CallOption) (*workflowv1.ListTemplatesResponse, error)
 	GetTemplate(ctx context.Context, in *workflowv1.GetTemplateRequest, opts ...grpc.CallOption) (*workflowv1.GetTemplateResponse, error)
+	InstallTemplate(ctx context.Context, in *workflowv1.InstallTemplateRequest, opts ...grpc.CallOption) (*workflowv1.InstallTemplateResponse, error)
 }
 
 // WithTemplates gives the server the client of the Store. Call it before serving.
@@ -71,6 +72,39 @@ func (s *Server) GetTemplate(ctx context.Context, request GetTemplateRequestObje
 	}
 	id := requestid.FromContext(ctx)
 	return GetTemplate200JSONResponse{Body: body, Headers: GetTemplate200ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// InstallTemplate implements POST /v1/store/templates/{slug}/install.
+func (s *Server) InstallTemplate(ctx context.Context, request InstallTemplateRequestObject) (InstallTemplateResponseObject, error) {
+	params, err := settingsProto(request.Body.Params)
+	if err != nil {
+		return nil, err
+	}
+	key, err := idempotencyKey(request.Params.IdempotencyKey)
+	if err != nil {
+		return nil, err
+	}
+	language := InstallTemplateJSONBodyLanguageEn
+	if request.Body.Language != nil {
+		language = *request.Body.Language
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
+	defer cancel()
+	res, err := s.templates.InstallTemplate(ctx, &workflowv1.InstallTemplateRequest{
+		Slug: request.Slug, Params: params, Language: string(language), Name: valueOf(request.Body.Name),
+		Enabled: valueOf(request.Body.Enabled), IdempotencyKey: key,
+	})
+	if err != nil {
+		return nil, creationRefusal(err)
+	}
+	body, err := workflowBodyOf(res.GetWorkflow())
+	if err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	// Relative to /v1/store/templates/{slug}/install, so it holds behind any prefix.
+	headers := InstallTemplate201ResponseHeaders{XRequestID: &id, Location: "../../../workflows/" + res.GetWorkflow().GetId()}
+	return InstallTemplate201JSONResponse{Body: body, Headers: headers}, nil
 }
 
 func templateBody(t *workflowv1.Template) (Template, error) {

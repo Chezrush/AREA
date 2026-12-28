@@ -53,6 +53,20 @@ INSERT INTO template_listings (id, slug, published, featured) VALUES (uuidv7(), 
 Un modèle dépublié quitte la liste et répond `404 store.not_found`. Les workflows créés à partir de lui ne
 changent pas : ce sont des workflows ordinaires.
 
+## Installer
+
+`POST /v1/store/templates/{slug}/install` prend `{ "params", "language", "name", "enabled" }` et crée un
+workflow ordinaire avec le code d'un [import](area-file-format.md) : les règles d'un enregistrement, puis les
+services, puis la création, en pause sauf si `enabled` vaut true. Un refus ne crée rien, et
+`Idempotency-Key` fonctionne comme pour une création.
+
+- `language` (`en` par défaut) choisit le nom, la description (le résumé du modèle) et les suggestions.
+- Un réglage absent prend sa suggestion. Un réglage envoyé vide reste vide : s'il est obligatoire, la réponse
+  est `validation.required` avec son nœud et son champ.
+- Un service non connecté donne `422 store.service_missing`, avec une erreur et un `serviceId` par service.
+- Un utilisateur a un seul compte par service : il n'y a donc pas de compte à choisir.
+- Une version suivante du modèle ne change pas les workflows déjà installés.
+
 ## Recherche
 
 `q` est cherché dans le nom et dans le résumé, dans les deux langues, sans tenir compte de la casse. Les accents

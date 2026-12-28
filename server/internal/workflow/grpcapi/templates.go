@@ -63,6 +63,21 @@ func (s *TemplateServer) GetTemplate(ctx context.Context, req *workflowv1.GetTem
 	return response, nil
 }
 
+// InstallTemplate implements TemplateService.
+func (s *TemplateServer) InstallTemplate(ctx context.Context, req *workflowv1.InstallTemplateRequest) (*workflowv1.InstallTemplateResponse, error) {
+	user, err := caller(ctx)
+	if err != nil {
+		return nil, s.errors.fail(ctx, err)
+	}
+	w, err := s.templates.Install(ctx, user, req.GetSlug(), req.GetLanguage(), portable.Order{
+		Values: settingValues(req.GetParams()), Name: req.GetName(), Enabled: req.GetEnabled(), Key: req.GetIdempotencyKey(),
+	})
+	if err != nil {
+		return nil, s.errors.failCreation(ctx, err)
+	}
+	return &workflowv1.InstallTemplateResponse{Workflow: workflowProto(w)}, nil
+}
+
 func templateProto(c portable.Card) *workflowv1.Template {
 	return &workflowv1.Template{
 		Slug: c.Slug, Name: textProto(c.Name), Summary: textProto(c.Summary), Category: c.Category, Color: c.Color, Featured: c.Featured,

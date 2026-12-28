@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
 const (
@@ -123,7 +125,7 @@ func (t *official) check() error {
 	if err := errors.Join(t.Name.check(maxTemplateName), t.Summary.check(maxTemplateSummary), t.Description.check(maxTemplateDetail)); err != nil {
 		return fmt.Errorf("name, summary or description: %w", err)
 	}
-	return checkSettings(t.Graph, t.source().settings)
+	return checkSettings(t.Graph, t.source(English).settings)
 }
 
 // check refuses a text that lacks a language or is longer than limit characters.
@@ -136,13 +138,29 @@ func (t Text) check(limit int) error {
 	return nil
 }
 
-// source is the template as a workflow to create.
-func (t *official) source() source {
+// The languages of a template.
+const (
+	English = "en"
+	French  = "fr"
+)
+
+func (t Text) in(language string) string {
+	if language == French {
+		return t.Fr
+	}
+	return t.En
+}
+
+// source is the template as a workflow to create, with its texts in language.
+func (t *official) source(language string) source {
 	settings := make([]setting, len(t.Settings))
 	for i, s := range t.Settings {
 		settings[i] = setting{NodeID: s.NodeID, Param: s.Param}
 	}
-	return source{name: t.Name.En, description: t.Summary.En, graph: t.Graph, settings: settings}
+	return source{
+		name: t.Name.in(language), description: t.Summary.in(language), graph: t.Graph, settings: settings,
+		missing: apperr.StoreServiceMissing,
+	}
 }
 
 // services gives the service of each node that has one, in order: the same service
