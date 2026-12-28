@@ -34,6 +34,9 @@ func TestInvalidValuesAreRefused(t *testing.T) {
 		"IDENTITY_EVENT_CONCURRENCY":           "0",
 		"IDENTITY_CONFIRMATION_TTL":            "23h",
 		"IDENTITY_CONFIRMATION_URL":            "javascript:alert(1)",
+		"IDENTITY_WEBAUTHN_RP_ID":              "127.0.0.1",
+		"IDENTITY_WEBAUTHN_RP_NAME":            " ",
+		"IDENTITY_WEBAUTHN_ORIGINS":            "http://localhost:8080,https://evil.example",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(name, value)

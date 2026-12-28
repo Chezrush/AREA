@@ -24,7 +24,7 @@ A pull request that changes an English page updates its French page in the same 
 | [SYS-OBS](features/sys-obs.md), [its demo](demo/sys-obs-demo.md) | Where each observability criterion can be seen, and how to show it |
 | [Deployment](deployment.md) | Staging and production on a server |
 | [Platform roles](platform-roles.md) | What each role of the staff may do, and how the owner is set |
-| [Second factor](second-factor.md) | Authenticator application and recovery codes: routes, library and key |
+| [Second factor](second-factor.md) | Authenticator application, passkeys and recovery codes: routes, library and configuration |
 | [Audit log](audit-log.md) | What is recorded of the back-office actions, what protects it and the limits of that protection |
 | [Backups](backups.md) | Schedule, restore and limits of the database copies |
 | [Continuous integration](ci.md) | The jobs that run on every pull request |

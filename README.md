@@ -163,7 +163,7 @@ The documentation is in `docs/en/`, the reference, and `docs/fr/`, its French tr
 | [`docs/en/server/`](docs/en/server/choix-techno-serveur.md), [`web/`](docs/en/web/choix-techno-web.md), [`mobile/`](docs/en/mobile/choix-techno-mobile.md), [`persistence/`](docs/en/persistence/choix-techno-persistance.md) | Technology comparisons |
 | [`docs/en/deployment.md`](docs/en/deployment.md) | Staging and production on a server: preparation, deployment, rollback (English) |
 | [`docs/en/platform-roles.md`](docs/en/platform-roles.md) | Platform roles, permission matrix and the command that sets the owner |
-| [`docs/en/second-factor.md`](docs/en/second-factor.md) | Authenticator application and recovery codes, library only for now |
+| [`docs/en/second-factor.md`](docs/en/second-factor.md) | Authenticator application, passkeys and recovery codes, library only for now |
 | [`docs/en/backups.md`](docs/en/backups.md) | Database backups: schedule, worst-case loss, restore (English) |
 | [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) | Add a service, an Action, a REAction or a node type |
 

@@ -24,7 +24,7 @@ Une pull request qui change une page anglaise met à jour sa page française dan
 | [SYS-OBS](features/sys-obs.md), [sa démo](demo/sys-obs-demo.md) | Où observer chaque critère d'observabilité, et comment le montrer |
 | [Déploiement](deployment.md) | Staging et production sur un serveur |
 | [Rôles de la plateforme](platform-roles.md) | Ce que chaque rôle de l'équipe peut faire, et comment fixer le titulaire |
-| [Second facteur](second-factor.md) | Application d'authentification et codes de secours : routes, bibliothèque et clé |
+| [Second facteur](second-factor.md) | Application d'authentification, passkeys et codes de secours : routes, bibliothèque et configuration |
 | [Journal d'audit](audit-log.md) | Ce qui est gardé des actions du back-office, ce qui le protège et les limites de cette protection |
 | [Sauvegardes](backups.md) | Fréquence, restauration et limites des copies de la base |
 | [Intégration continue](ci.md) | Les jobs lancés à chaque pull request |
