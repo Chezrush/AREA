@@ -55,6 +55,8 @@ type fakeProvider struct {
 	// refusal is the status and error code of the next token requests.
 	status    int
 	errorCode string
+	// retryAfter is the header of the refusals; empty omits it.
+	retryAfter string
 	// lifetime is the expires_in of the tokens; 0 omits it.
 	lifetime int
 	// omitRefresh leaves refresh_token out of the answers to a refresh.
@@ -87,6 +89,9 @@ func (f *fakeProvider) token(w http.ResponseWriter, r *http.Request) {
 	f.requests++
 	w.Header().Set("Content-Type", "application/json")
 	refuse := func(status int, code string) {
+		if f.retryAfter != "" {
+			w.Header().Set("Retry-After", f.retryAfter)
+		}
 		w.WriteHeader(status)
 		// A real answer may repeat what was sent: it must not reach the logs.
 		_ = json.NewEncoder(w).Encode(map[string]string{"error": code, "error_description": r.PostForm.Encode()})
@@ -601,11 +606,31 @@ func TestACallerThatGivesUpDoesNotLoseTheRefresh(t *testing.T) {
 	defer cancel()
 	f.provider.set(func() { f.provider.onRefresh = func(*http.Request) { cancel() } })
 
-	if token, err := f.connections.AccessToken(ctx, f.user, "fake"); err != nil || token != "access-2" {
-		t.Fatalf("AccessToken() = %q, %v", token, err)
-	}
+	_, err := f.connections.AccessToken(ctx, f.user, "fake")
+	wantCode(t, err, apperr.ProviderUnavailable)
+	f.connections.Wait()
 	if token := f.token(t); token != "access-2" || len(f.provider.usedRefreshTokens()) != 1 {
 		t.Errorf("token %q, refreshes %v", token, f.provider.usedRefreshTokens())
+	}
+}
+
+// The API always says how long to wait.
+func TestTheWaitOfALimitedRefresh(t *testing.T) {
+	f := newFixture(t)
+	f.connect(t, "fake")
+	f.clock.Advance(2 * time.Hour)
+	for named, want := range map[string]time.Duration{
+		"": time.Minute, "soon": time.Minute, "0": time.Minute, "-5": time.Minute, "7": 7 * time.Second, "900000": 24 * time.Hour,
+		f.clock.Now().Add(-time.Hour).UTC().Format(http.TimeFormat): time.Minute,
+		f.clock.Now().Add(time.Hour).UTC().Format(http.TimeFormat):  time.Hour,
+	} {
+		f.provider.set(func() { f.provider.status, f.provider.retryAfter = http.StatusTooManyRequests, named })
+		_, err := f.connections.AccessToken(context.Background(), f.user, "fake")
+		wantCode(t, err, apperr.ProviderRateLimited)
+		// A date has the precision of a second.
+		if limited, ok := errors.AsType[catalog.RateLimitedError](err); !ok || (limited.RetryAfter-want).Abs() > time.Second {
+			t.Errorf("%q: wait %v, want %v", named, limited.RetryAfter, want)
+		}
 	}
 }
 

@@ -75,8 +75,12 @@ func (r *Runner) Options(ctx context.Context, ask OptionQuery) ([]catalog.Option
 	var found []catalog.Option
 	for range maxOptionPages {
 		page, err := r.optionPage(ctx, component, s, source.Handler, ask.Parent, at.Page)
-		if err != nil {
+		if err != nil && len(found) == 0 {
 			return nil, "", err
+		}
+		if err != nil {
+			// What was found is not lost: the next request meets the failure.
+			break
 		}
 		for ; at.Index < len(page.Options); at.Index++ {
 			option := page.Options[at.Index]
@@ -93,6 +97,9 @@ func (r *Runner) Options(ctx context.Context, ask OptionQuery) ([]catalog.Option
 			return found, "", nil
 		}
 		at = optionPosition{Page: page.Next}
+		if len(found) == ask.Limit {
+			break
+		}
 	}
 	next, err := at.encode()
 	return found, next, err
@@ -159,7 +166,7 @@ func (r *Runner) optionPage(ctx context.Context, component Component, s session,
 	if err != nil {
 		if limited, ok := rateLimit(err); ok && limited.RetryAfter <= 0 {
 			// The API always says how long to wait.
-			err = catalog.RateLimitedError{RetryAfter: r.settings.OptionsTTL}
+			err = catalog.RateLimitedError{RetryAfter: defaultRetryAfter}
 		}
 		return catalog.OptionPage{}, r.failure(ctx, component, s, err)
 	}

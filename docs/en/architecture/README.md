@@ -418,13 +418,16 @@ tables of all four schemas are **built**.
 - `GET /api/v1/services/{serviceId}/options` lists the choices of a parameter (#485). `connector` reads at
   most five pages of the provider for one request, within `CONNECTOR_OPTIONS_TIMEOUT` (4 s), and keeps
   them 60 s per connection, account, source and parent. A rate limit of the provider becomes a `429` with
-  `Retry-After`. ([ADR 0015](../adr/0015-provider-manifests.md), **Built**)
+  `Retry-After`. When a page of the provider fails after some choices were found, they are returned with
+  a cursor that starts at the failed page. ([ADR 0015](../adr/0015-provider-manifests.md), **Built**)
 - A refresh holds a row lock, and so a database connection, during its call to the provider: the
   lock is what keeps a rotated refresh token from being lost, across replicas too. Each replica
   therefore runs at most two refreshes per provider; the others wait in memory, at most
   `CONNECTOR_PROVIDER_TIMEOUT`, then answer `provider.unavailable`. The pool holds two connections per
   provider plus four, so a provider that hangs delays neither the others nor the rest of the
-  service. (**Built**)
+  service. A caller stops waiting at its own deadline and gets `provider.unavailable`; the refresh goes
+  on without it, and `connector` waits for it before it stops. A rate limit of the token endpoint gives
+  the delay that the provider names, one minute without one. (**Built**)
 - When a call to a provider fails, `connector` logs the HTTP status, or a kind of failure (`timeout`,
   `dns`, `network`, `forbidden address`...), never the text of the error, which may quote a URL, a
   token or the answer. An error that no handler classified is logged with the known secrets redacted. (**Built**)

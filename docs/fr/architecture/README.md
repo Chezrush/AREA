@@ -439,13 +439,17 @@ tables des quatre schémas sont **construites**.
 - `GET /api/v1/services/{serviceId}/options` liste les choix d'un paramètre (#485). `connector` lit au
   plus cinq pages du fournisseur par requête, dans la limite de `CONNECTOR_OPTIONS_TIMEOUT` (4 s), et les
   garde 60 s par connexion, compte, source et parent. Une limite de débit du fournisseur devient un `429`
-  avec `Retry-After`. ([ADR 0015](../adr/0015-provider-manifests.md), **Construit**)
+  avec `Retry-After`. Quand une page du fournisseur échoue après que des choix ont été trouvés, ils sont
+  renvoyés avec un curseur qui repart de la page en échec. ([ADR 0015](../adr/0015-provider-manifests.md), **Construit**)
 - Un rafraîchissement garde un verrou de ligne, donc une connexion à la base, pendant son appel au
   fournisseur : c'est ce verrou qui évite de perdre un refresh token remplacé, y compris entre
   réplicas. Chaque réplica en lance donc au plus deux à la fois par fournisseur ; les autres attendent en
   mémoire, au plus `CONNECTOR_PROVIDER_TIMEOUT`, puis répondent `provider.unavailable`. Le pool compte
   deux connexions par fournisseur plus quatre : un fournisseur qui ne répond pas ne retarde ni les
-  autres ni le reste du service. (**Construit**)
+  autres ni le reste du service. Un appelant cesse d'attendre à sa propre échéance et reçoit
+  `provider.unavailable` ; le rafraîchissement continue sans lui, et `connector` l'attend avant de
+  s'arrêter. Une limite de débit de l'endpoint de jetons donne le délai annoncé par le fournisseur, une
+  minute sinon. (**Construit**)
 - Quand un appel à un fournisseur échoue, `connector` journalise le statut HTTP, ou un type de panne
   (`timeout`, `dns`, `network`, `forbidden address`...), jamais le texte de l'erreur, qui peut citer une
   URL, un jeton ou la réponse. Une erreur qu'aucun handler n'a classée est journalisée avec les secrets

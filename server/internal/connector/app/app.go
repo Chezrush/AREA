@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"sync"
 	"time"
 	"uuid"
 
@@ -183,8 +184,10 @@ type Connections struct {
 	client    *http.Client
 	clock     Clock
 	providers map[string]provider
-	settings  Settings
-	logger    *slog.Logger
+	// renewals counts the refreshes that run, some without a caller any more.
+	renewals sync.WaitGroup
+	settings Settings
+	logger   *slog.Logger
 }
 
 // New returns the use cases. client makes every call to a provider. getenv reads
