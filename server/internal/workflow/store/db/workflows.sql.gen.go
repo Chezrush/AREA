@@ -240,6 +240,90 @@ func (q *Queries) GetWorkflowVersion(ctx context.Context, arg GetWorkflowVersion
 	return i, err
 }
 
+const getWorkflowVersionByNumber = `-- name: GetWorkflowVersionByNumber :one
+SELECT workflow_versions.id, workflow_versions.workflow_id, workflow_versions.version, workflow_versions.graph, workflow_versions.created_at
+FROM workflow_versions
+JOIN workflows ON workflows.id = workflow_versions.workflow_id
+WHERE workflows.id = $1 AND workflows.user_id = $2
+    AND workflow_versions.version = $3
+`
+
+type GetWorkflowVersionByNumberParams struct {
+	WorkflowID pgtype.UUID
+	UserID     pgtype.UUID
+	Version    int32
+}
+
+func (q *Queries) GetWorkflowVersionByNumber(ctx context.Context, arg GetWorkflowVersionByNumberParams) (WorkflowVersion, error) {
+	row := q.db.QueryRow(ctx, getWorkflowVersionByNumber, arg.WorkflowID, arg.UserID, arg.Version)
+	var i WorkflowVersion
+	err := row.Scan(
+		&i.ID,
+		&i.WorkflowID,
+		&i.Version,
+		&i.Graph,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const listWorkflowVersions = `-- name: ListWorkflowVersions :many
+SELECT workflow_versions.id, workflow_versions.version, workflow_versions.created_at,
+    COALESCE(jsonb_array_length(workflow_versions.graph -> 'nodes'), 0)::integer AS node_count
+FROM workflow_versions
+JOIN workflows ON workflows.id = workflow_versions.workflow_id
+WHERE workflows.id = $1 AND workflows.user_id = $2
+    AND ($3::integer IS NULL OR workflow_versions.version < $3::integer)
+ORDER BY workflow_versions.version DESC
+LIMIT $4
+`
+
+type ListWorkflowVersionsParams struct {
+	WorkflowID pgtype.UUID
+	UserID     pgtype.UUID
+	Before     pgtype.Int4
+	PageSize   int32
+}
+
+type ListWorkflowVersionsRow struct {
+	ID        pgtype.UUID
+	Version   int32
+	CreatedAt pgtype.Timestamptz
+	NodeCount int32
+}
+
+// Newest first, without the graphs. before is the number of the last version of the previous page,
+// null for the first page.
+func (q *Queries) ListWorkflowVersions(ctx context.Context, arg ListWorkflowVersionsParams) ([]ListWorkflowVersionsRow, error) {
+	rows, err := q.db.Query(ctx, listWorkflowVersions,
+		arg.WorkflowID,
+		arg.UserID,
+		arg.Before,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWorkflowVersionsRow
+	for rows.Next() {
+		var i ListWorkflowVersionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Version,
+			&i.CreatedAt,
+			&i.NodeCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkflows = `-- name: ListWorkflows :many
 SELECT workflows.id, workflows.user_id, workflows.name, workflows.enabled, workflows.version, workflows.revision, workflows.created_at, workflows.updated_at, workflows.description, workflow_versions.id, workflow_versions.workflow_id, workflow_versions.version, workflow_versions.graph, workflow_versions.created_at
 FROM workflows

@@ -39,7 +39,11 @@ import (
 	"github.com/Chezrush/AREA/server/internal/workflow/validation"
 )
 
-type fakeCatalog struct{ err error }
+type fakeCatalog struct {
+	err error
+	// withoutReactions removes the reactions of the service.
+	withoutReactions bool
+}
 
 func (f *fakeCatalog) GetCatalog(context.Context, *connectorv1.GetCatalogRequest, ...grpc.CallOption) (*connectorv1.GetCatalogResponse, error) {
 	if f.err != nil {
@@ -52,7 +56,7 @@ func (f *fakeCatalog) GetCatalog(context.Context, *connectorv1.GetCatalogRequest
 		}
 		return s
 	}
-	return &connectorv1.GetCatalogResponse{Providers: []*connectorv1.Provider{{
+	catalog := &connectorv1.GetCatalogResponse{Providers: []*connectorv1.Provider{{
 		Id: "demo",
 		Actions: []*connectorv1.Action{{
 			Id: "new_item", ParamsSchema: schema("folder"),
@@ -61,7 +65,11 @@ func (f *fakeCatalog) GetCatalog(context.Context, *connectorv1.GetCatalogRequest
 		Reactions: []*connectorv1.Reaction{{Id: "note", ParamsSchema: schema("text")}},
 	}, {
 		Id: "former", Reactions: []*connectorv1.Reaction{{Id: "note", ParamsSchema: schema("text")}},
-	}}}, nil
+	}}}
+	if f.withoutReactions {
+		catalog.Providers[0].Reactions = nil
+	}
+	return catalog, nil
 }
 
 // fakeEngine records the hooks it receives, and can be unreachable.

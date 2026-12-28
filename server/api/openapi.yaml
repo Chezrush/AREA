@@ -609,6 +609,82 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/workflows/{workflowId}/versions:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    get:
+      operationId: listWorkflowVersions
+      tags: [Workflows]
+      summary: Versions of a workflow, newest first
+      description: "Items carry no `graph`. Codes: `auth.unauthenticated`, `workflow.not_found`."
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of versions.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowVersionPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/workflows/{workflowId}/versions/{version}:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+      - $ref: "#/components/parameters/WorkflowVersionNumber"
+    get:
+      operationId: getWorkflowVersion
+      tags: [Workflows]
+      summary: A version of a workflow with its graph
+      description: |
+        The version of a run is its `workflowVersion`. Codes: `auth.unauthenticated`,
+        `workflow.not_found`, `workflow.version_not_found`.
+      responses:
+        "200":
+          description: The version, as it was saved.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowVersion" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/workflows/{workflowId}/versions/{version}/restore:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+      - $ref: "#/components/parameters/WorkflowVersionNumber"
+    post:
+      operationId: restoreWorkflowVersion
+      tags: [Workflows]
+      summary: Save the graph of an earlier version as a new version
+      description: |
+        Same as saving that graph again with `PUT /v1/workflows/{workflowId}`: the name, the description
+        and the state of the workflow are kept, and the graph is checked against the catalogue of today.
+        A `422` points into the graph of the version. Repeating the request adds one more version.
+
+        Codes: `auth.unauthenticated`, `workflow.not_found`, `workflow.version_not_found`.
+      responses:
+        "200":
+          description: The workflow at its new version.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workflow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/workflows/{workflowId}/runs:
     parameters:
       - $ref: "#/components/parameters/WorkflowId"
@@ -736,6 +812,11 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    WorkflowVersionNumber:
+      name: version
+      in: path
+      required: true
+      schema: { type: integer, format: int32, minimum: 1 }
   requestBodies:
     WorkflowInput:
       required: true
@@ -1155,6 +1236,29 @@ components:
         graph: { $ref: "#/components/schemas/Graph" }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
         updatedAt: { $ref: "#/components/schemas/Timestamp" }
+    WorkflowVersionSummary:
+      type: object
+      required: [version, createdAt, nodeCount]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        nodeCount: { type: integer, minimum: 0, description: "Trigger, condition and reactions." }
+    WorkflowVersionPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkflowVersionSummary" } }
+        nextCursor: { type: string }
+    WorkflowVersion:
+      type: object
+      required: [version, createdAt, graph]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        graph: { $ref: "#/components/schemas/Graph" }
     WorkflowPage:
       type: object
       required: [items]

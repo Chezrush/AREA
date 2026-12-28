@@ -189,14 +189,35 @@ func (s *Store) Version(ctx context.Context, userID, versionID uuid.UUID) (app.V
 	if err != nil {
 		return app.Version{}, readError("read workflow version", err)
 	}
-	graph, err := decode(row.Graph)
+	return version(row)
+}
+
+// VersionByNumber returns a version of a workflow of the user by its number.
+func (s *Store) VersionByNumber(ctx context.Context, userID, workflowID uuid.UUID, number int32) (app.Version, error) {
+	row, err := s.queries.GetWorkflowVersionByNumber(ctx, db.GetWorkflowVersionByNumberParams{
+		WorkflowID: id(workflowID), UserID: id(userID), Version: number,
+	})
 	if err != nil {
-		return app.Version{}, err
+		return app.Version{}, readError("read workflow version", err)
 	}
-	return app.Version{
-		ID: row.ID.Bytes, WorkflowID: row.WorkflowID.Bytes, Number: row.Version,
-		Graph: graph, CreatedAt: row.CreatedAt.Time.UTC(),
-	}, nil
+	return version(row)
+}
+
+// ListVersions returns the versions of a workflow of the user, newest first.
+func (s *Store) ListVersions(ctx context.Context, userID, workflowID uuid.UUID, before *int32, limit int) ([]app.VersionSummary, error) {
+	params := db.ListWorkflowVersionsParams{WorkflowID: id(workflowID), UserID: id(userID), PageSize: int32(limit)} //nolint:gosec // G115: app bounds it
+	if before != nil {
+		params.Before = pgtype.Int4{Int32: *before, Valid: true}
+	}
+	rows, err := s.queries.ListWorkflowVersions(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("list workflow versions: %w", err)
+	}
+	list := make([]app.VersionSummary, len(rows))
+	for i, row := range rows {
+		list[i] = app.VersionSummary{ID: row.ID.Bytes, Number: row.Version, Nodes: row.NodeCount, CreatedAt: row.CreatedAt.Time.UTC()}
+	}
+	return list, nil
 }
 
 // List returns the workflows of the user, newest first.
@@ -224,6 +245,17 @@ func readError(doing string, err error) error {
 		return app.ErrNotFound
 	}
 	return fmt.Errorf("%s: %w", doing, err)
+}
+
+func version(row db.WorkflowVersion) (app.Version, error) {
+	graph, err := decode(row.Graph)
+	if err != nil {
+		return app.Version{}, err
+	}
+	return app.Version{
+		ID: row.ID.Bytes, WorkflowID: row.WorkflowID.Bytes, Number: row.Version,
+		Graph: graph, CreatedAt: row.CreatedAt.Time.UTC(),
+	}, nil
 }
 
 func workflow(row db.Workflow, version db.WorkflowVersion) (app.Workflow, error) {

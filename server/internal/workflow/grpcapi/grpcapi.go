@@ -114,10 +114,7 @@ func (s *Server) GetVersion(ctx context.Context, req *workflowv1.GetVersionReque
 	if err != nil {
 		return nil, s.fail(ctx, err)
 	}
-	return &workflowv1.GetVersionResponse{Version: &workflowv1.WorkflowVersion{
-		Id: v.ID.String(), WorkflowId: v.WorkflowID.String(), Version: v.Number,
-		Graph: v.Graph, CreatedAt: timestamppb.New(v.CreatedAt),
-	}}, nil
+	return &workflowv1.GetVersionResponse{Version: versionProto(v)}, nil
 }
 
 // List implements WorkflowService.
