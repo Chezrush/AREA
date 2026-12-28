@@ -425,13 +425,25 @@ tables of all four schemas are **built**.
   service, with their hooks (`PauseDependents`), then deletes the connection and its tokens in one
   transaction, which waits for a refresh that is running, so that the last tokens are the ones revoked.
   The answer is sent then. The provider is asked to revoke the access after it, within
-  `CONNECTOR_REVOKE_TIMEOUT` (3 s), and `connector` waits for that before it stops. If pausing fails,
+  `CONNECTOR_REVOKE_TIMEOUT` (3 s), and `connector` waits for that before it stops. Google withdraws
+  everything the user granted when it is given one token, so a user who connects the same service again
+  waits for the revocation to end, at most as long, before the authorization starts and before its code
+  is exchanged. If pausing fails,
   nothing is deleted and the request can be sent again. If the revocation fails, the tokens are gone all
   the same: the failure is logged by its kind and not tried again. A crash between the deletion and the
   revocation leaves the same thing without a log: the product holds no token any more, but the provider
   still accepts them until they expire, still lists the application, and Discord keeps the webhook. The
-  user can remove the access at the provider. A workflow enabled between the two steps fails at its next poll with
-  `connection.not_found`. Connecting again does not enable the workflows. (**Built**)
+  user can remove the access at the provider. A workflow enabled between the two steps fails at its next
+  poll with `connection.not_found`. Connecting again does not enable the workflows. (**Built**)
+- **Limit with several replicas of `connector`.** A replica does not know the revocations of the others.
+  A user who disconnects through one and connects again through another within
+  `CONNECTOR_REVOKE_TIMEOUT` can have the new access withdrawn as well: the connection then becomes
+  `needs_reauth` at its first use, and connecting once more repairs it. Compose runs one replica. An
+  authorization that is being finished at the very moment of the disconnection meets the same limit.
+- When `connector` stops, it starts no refresh and no revocation any more, and waits for those that run,
+  at most `CONNECTOR_PROVIDER_TIMEOUT` plus 2 s (10 s). A disconnection that arrives then deletes nothing
+  and answers `503`. A panic in this work is logged without its value and does not stop the process.
+  (**Built**)
 - `GET /api/v1/services/{serviceId}/options` lists the choices of a parameter (#485). `connector` reads at
   most five pages of the provider for one request, within `CONNECTOR_OPTIONS_TIMEOUT` (4 s), and keeps
   them 60 s per connection, account, source and parent. A rate limit of the provider becomes a `429` with
@@ -452,7 +464,9 @@ tables of all four schemas are **built**.
   `CONNECTOR_EXECUTION_RETENTION` (72 h): a repeated call returns them without reaching the provider,
   and the same key with another user or request is refused. While the call runs, a lease
   (`CONNECTOR_EXECUTION_LEASE`, 1 min) holds the key, so that a crash does not block it forever. A
-  reaction is stopped after half of the lease. (**Built**)
+  reaction is stopped after half of the lease. It only calls the provider while a whole
+  `CONNECTOR_PROVIDER_TIMEOUT` is left: a request cut short could have its effect without an answer, and
+  be sent again under the same key. Otherwise it answers `provider.unavailable`, and nothing was done. (**Built**)
 - The cursor that `Poll` returns is bound to the third-party account, the action and its parameters:
   when one of them changes, the next poll only sets a new baseline. A batch is capped by
   `CONNECTOR_POLL_BATCH_EVENTS` and `CONNECTOR_POLL_BATCH_BYTES`; an event that could never be sent

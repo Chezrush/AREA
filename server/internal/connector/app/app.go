@@ -7,7 +7,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"sync"
 	"time"
 	"uuid"
 
@@ -154,8 +153,8 @@ type Settings struct {
 	RefreshMargin time.Duration
 	// ProviderTimeout bounds the call that refreshes a token.
 	ProviderTimeout time.Duration
-	// RevokeTimeout bounds the revocation of a deleted connection, for which only
-	// the stop of the process waits.
+	// RevokeTimeout bounds the revocation of a deleted connection, for which wait
+	// the stop of the process and a new authorization of the same provider.
 	RevokeTimeout time.Duration
 }
 
@@ -185,9 +184,9 @@ type Connections struct {
 	client    *http.Client
 	clock     Clock
 	providers map[string]provider
-	// lasting counts the calls to providers that go on without their caller:
-	// refreshes and revocations.
-	lasting  sync.WaitGroup
+	lasting   *lasting
+	// revoking holds the revocations that have not ended.
+	revoking revocations
 	settings Settings
 	logger   *slog.Logger
 }
@@ -232,8 +231,15 @@ func New(store Store, envelope *crypto.Envelope, client *http.Client, clk Clock,
 	return &Connections{
 		store: store, envelope: envelope, client: client, clock: clk,
 		providers: providers, settings: settings, logger: logger,
+		lasting: newLasting(logger),
 	}
 }
+
+// Close waits for the refreshes and the revocations that go on without their
+// caller, until ctx ends, and lets no other start: the process does not stop
+// between the answer of a provider and its storage, nor before a deleted access
+// is revoked. The store must stay open until then.
+func (c *Connections) Close(ctx context.Context) { c.lasting.close(ctx) }
 
 // withClient makes oauth2 use the client of the service.
 func (c *Connections) withClient(ctx context.Context) context.Context {

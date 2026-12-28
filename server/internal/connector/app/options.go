@@ -74,7 +74,7 @@ func (r *Runner) Options(ctx context.Context, ask OptionQuery) ([]catalog.Option
 	search := strings.ToLower(ask.Search)
 	var found []catalog.Option
 	for range maxOptionPages {
-		page, err := r.optionPage(ctx, component, s, source.Handler, ask.Parent, at.Page)
+		page, err := r.optionPage(ctx, component, &s, source.Handler, ask.Parent, at.Page)
 		if err != nil && len(found) == 0 {
 			return nil, "", err
 		}
@@ -152,8 +152,9 @@ func (p *optionPosition) encode() (string, error) {
 }
 
 // optionPage returns one page of the provider, from the cache when the same one
-// was read recently: a search as the user types reads it only once.
-func (r *Runner) optionPage(ctx context.Context, component Component, s session, handler catalog.ListOptions, parent, cursor string) (catalog.OptionPage, error) {
+// was read recently: a search as the user types reads it only once. s takes the
+// token that replaces a refused one, for the next page.
+func (r *Runner) optionPage(ctx context.Context, component Component, s *session, handler catalog.ListOptions, parent, cursor string) (catalog.OptionPage, error) {
 	// The account is part of the key: authorizing another one keeps the connection.
 	key, err := digest(s.stored.ConnectionID.String(), s.stored.AccountID, component.ID, parent, cursor)
 	if err != nil {

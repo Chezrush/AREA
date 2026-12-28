@@ -100,7 +100,9 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	})
 	connectorv1.RegisterConnectorServiceServer(rt.GRPC, grpcapi.New(built, connections, runner, rt.Logger))
 	return service.Process{Close: func() {
-		connections.Wait()
+		closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.CloseTimeout())
+		defer cancel()
+		connections.Close(closing)
 		pool.Close()
 	}}, nil
 }

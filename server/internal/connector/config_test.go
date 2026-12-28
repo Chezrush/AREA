@@ -53,6 +53,10 @@ func TestTheLimitsOfPollsAndReactions(t *testing.T) {
 		ExecutionLease: time.Minute, ExecutionRetention: time.Hour,
 		RevokeTimeout: time.Second, OptionsTimeout: time.Second, OptionsCacheTTL: time.Minute, OptionsCacheSize: 1,
 	}
+	// compose.yaml and .env.example count these 10 s in the stop of the service.
+	if got := valid.CloseTimeout(); got != 10*time.Second {
+		t.Errorf("CloseTimeout() = %v", got)
+	}
 	if err := valid.Validate(); err != nil {
 		t.Fatalf("Validate(): %v", err)
 	}

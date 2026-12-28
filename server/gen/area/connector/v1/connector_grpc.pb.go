@@ -49,7 +49,8 @@ const (
 // Poll, Execute, Subscribe, Unsubscribe).
 //
 // ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection,
-// FinishConnection and ListOptions act for the user that the gateway token names: no request carries a user_id.
+// FinishConnection and ListOptions act for the user that the gateway token names:
+// no request carries a user_id.
 //
 // ReturnToApp is called without a gateway token as well: the browser of the
 // mobile app has no session. It names no user, and the state it brings is used
@@ -114,7 +115,8 @@ type ConnectorServiceClient interface {
 	// PauseDependents).
 	//
 	// Errors: NOT_FOUND (connection.not_found: unknown, already deleted, or another
-	// user's), UNAUTHENTICATED.
+	// user's), UNAUTHENTICATED, UNAVAILABLE (server.unavailable: connector is
+	// stopping, nothing was deleted).
 	DeleteConnection(ctx context.Context, in *DeleteConnectionRequest, opts ...grpc.CallOption) (*DeleteConnectionResponse, error)
 	// StartConnection begins an OAuth 2.0 authorization code flow and returns
 	// where to send the browser. The state is bound to the user, is used once and
@@ -397,7 +399,8 @@ func (c *connectorServiceClient) Unsubscribe(ctx context.Context, in *Unsubscrib
 // Poll, Execute, Subscribe, Unsubscribe).
 //
 // ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection,
-// FinishConnection and ListOptions act for the user that the gateway token names: no request carries a user_id.
+// FinishConnection and ListOptions act for the user that the gateway token names:
+// no request carries a user_id.
 //
 // ReturnToApp is called without a gateway token as well: the browser of the
 // mobile app has no session. It names no user, and the state it brings is used
@@ -462,7 +465,8 @@ type ConnectorServiceServer interface {
 	// PauseDependents).
 	//
 	// Errors: NOT_FOUND (connection.not_found: unknown, already deleted, or another
-	// user's), UNAUTHENTICATED.
+	// user's), UNAUTHENTICATED, UNAVAILABLE (server.unavailable: connector is
+	// stopping, nothing was deleted).
 	DeleteConnection(context.Context, *DeleteConnectionRequest) (*DeleteConnectionResponse, error)
 	// StartConnection begins an OAuth 2.0 authorization code flow and returns
 	// where to send the browser. The state is bound to the user, is used once and

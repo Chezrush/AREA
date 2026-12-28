@@ -328,7 +328,11 @@ func startConnector(t *testing.T, fake *fakeProviders, verifier *authtoken.Verif
 		RevokeTimeout:   callTimeout,
 		ReturnURLs:      []string{"area://services"},
 	}, logger)
-	t.Cleanup(connections.Wait)
+	t.Cleanup(func() {
+		closing, cancel := context.WithTimeout(context.Background(), callTimeout)
+		defer cancel()
+		connections.Close(closing)
+	})
 	runner := connapp.NewRunner(connections, data, handlers, connapp.RunSettings{
 		BatchEvents: 100, BatchBytes: 1 << 20, Lease: 4 * callTimeout, Retention: time.Hour,
 		OptionsTimeout: callTimeout, OptionsTTL: time.Minute, OptionsCapacity: 1000,

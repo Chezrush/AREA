@@ -36,6 +36,9 @@ func (c *Connections) Start(ctx context.Context, userID uuid.UUID, providerID st
 		return "", err
 	}
 
+	// The user has to grant the access after the end of the one they withdrew.
+	c.revoking.wait(ctx, access{userID, providerID}, c.settings.RevokeTimeout)
+
 	now := c.clock.Now()
 	// Abandoned flows are removed here: no job is needed for them.
 	if err := c.store.DeleteExpiredStates(ctx, now); err != nil {
@@ -115,6 +118,9 @@ func (c *Connections) exchange(ctx context.Context, state State, code string) (s
 		log.WarnContext(ctx, "the provider of an authorization is no longer registered")
 		return "", failed
 	}
+
+	// This flow may have started before the revocation.
+	c.revoking.wait(ctx, access{state.UserID, state.ProviderID}, c.settings.RevokeTimeout)
 
 	var options []oauth2.AuthCodeOption
 	if state.CodeVerifier != nil {

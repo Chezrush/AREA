@@ -160,3 +160,29 @@ func TestARefusedCallDoesNotMoveToAnotherAccount(t *testing.T) {
 		t.Errorf("%d polls, refreshes %v", polled, used)
 	}
 }
+
+// Without the name of an account, only the connection tells that the user
+// disconnected and authorized the service again, maybe with another account.
+func TestARefusedCallDoesNotMoveToAnotherConnection(t *testing.T) {
+	r := newRunning(t, limits)
+	r.account = ""
+	r.connect(t, "fake")
+	polled := 0
+	r.poll = func(catalog.Call, []byte) (catalog.Batch, error) {
+		polled++
+		if polled == 1 {
+			r.disconnect(t)
+			r.connect(t, "fake")
+			return catalog.Batch{}, catalog.ErrTokenRejected
+		}
+		return catalog.Batch{Cursor: []byte("c")}, nil
+	}
+	_, err := r.runner.Poll(context.Background(), r.trigger(), nil)
+	wantCode(t, err, apperr.ProviderUnavailable)
+	if used := r.provider.usedRefreshTokens(); polled != 1 || len(used) != 0 {
+		t.Errorf("%d polls, refreshes %v", polled, used)
+	}
+	if c := r.list(t)[0]; c.Status != app.StatusConnected {
+		t.Errorf("connection: %+v", c)
+	}
+}

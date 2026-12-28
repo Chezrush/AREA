@@ -141,10 +141,11 @@ func (c *Connections) reject(ctx context.Context, userID uuid.UUID, providerID s
 // caller gives up. The caller therefore stops waiting when ctx ends, and the
 // update goes on without it.
 func (c *Connections) renew(ctx context.Context, userID uuid.UUID, providerID string, update func(context.Context, Stored) (Update, error)) error {
-	detached := context.WithoutCancel(ctx)
-	done := make(chan error, 1)
-	c.lasting.Go(func() {
-		done <- c.hold(detached, userID, providerID, func(current Stored) (Update, error) { return update(detached, current) })
+	if !c.lasting.enter() {
+		return stopping()
+	}
+	done := c.lasting.run(ctx, "refresh", func(ctx context.Context) error {
+		return c.hold(ctx, userID, providerID, func(current Stored) (Update, error) { return update(ctx, current) })
 	})
 	select {
 	case err := <-done:
@@ -153,11 +154,6 @@ func (c *Connections) renew(ctx context.Context, userID uuid.UUID, providerID st
 		return apperr.New(apperr.ProviderUnavailable, "The service did not renew the access in time.")
 	}
 }
-
-// Wait returns once no refresh and no revocation is running, so that the process
-// does not stop between the answer of a provider and its storage, nor before a
-// deleted access is revoked. Each of them is bounded.
-func (c *Connections) Wait() { c.lasting.Wait() }
 
 // hold runs update while no other call can refresh the connection, after waiting
 // at most one ProviderTimeout for it. The slot is taken before the database
@@ -208,6 +204,10 @@ func (c *Connections) sendRefresh(ctx context.Context, providerID string, curren
 	p, known := c.providers[providerID]
 	if !known || !p.configured {
 		return "", Update{}, unavailable
+	}
+	// This refresh waited for another one: nothing is lost while its token is not sent.
+	if c.lasting.isClosing() {
+		return "", Update{}, stopping()
 	}
 	refreshToken, err := c.envelope.Open(current.Tokens.Refresh, aad.RefreshToken(current.ConnectionID))
 	if err != nil {
@@ -273,6 +273,10 @@ func notConnected() error {
 
 func renewedMeanwhile() error {
 	return apperr.New(apperr.ProviderUnavailable, "The access to the service was renewed meanwhile.")
+}
+
+func stopping() error {
+	return apperr.New(apperr.ProviderUnavailable, "The server is stopping.")
 }
 
 func needsReauth() error {

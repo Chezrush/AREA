@@ -15,7 +15,8 @@ import "google/protobuf/timestamp.proto";
 // Poll, Execute, Subscribe, Unsubscribe).
 //
 // ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection,
-// FinishConnection and ListOptions act for the user that the gateway token names: no request carries a user_id.
+// FinishConnection and ListOptions act for the user that the gateway token names:
+// no request carries a user_id.
 //
 // ReturnToApp is called without a gateway token as well: the browser of the
 // mobile app has no session. It names no user, and the state it brings is used
@@ -84,7 +85,8 @@ service ConnectorService {
   // PauseDependents).
   //
   // Errors: NOT_FOUND (connection.not_found: unknown, already deleted, or another
-  // user's), UNAUTHENTICATED.
+  // user's), UNAUTHENTICATED, UNAVAILABLE (server.unavailable: connector is
+  // stopping, nothing was deleted).
   rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse);
 
   // StartConnection begins an OAuth 2.0 authorization code flow and returns

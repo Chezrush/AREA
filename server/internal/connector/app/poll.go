@@ -71,7 +71,7 @@ func (r *Runner) Poll(ctx context.Context, trigger Component, previous []byte) (
 	}
 
 	var polled catalog.Batch
-	err = r.attempt(ctx, trigger, s, func(call catalog.Call) error {
+	err = r.attempt(ctx, trigger, &s, func(call catalog.Call) error {
 		var err error
 		polled, err = action.Handler(ctx, call, from.Provider)
 		return err

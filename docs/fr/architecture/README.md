@@ -447,13 +447,25 @@ tables des quatre schémas sont **construites**.
   service, avec leurs hooks (`PauseDependents`), puis supprime la connexion et ses jetons en une
   transaction, qui attend un rafraîchissement en cours, pour que les derniers jetons soient ceux qui sont
   révoqués. La réponse part à ce moment. Le fournisseur est prié de révoquer l'accès après elle, dans la
-  limite de `CONNECTOR_REVOKE_TIMEOUT` (3 s), et `connector` l'attend avant de s'arrêter. Si la mise en
-  pause échoue, rien n'est supprimé et la requête peut être renvoyée. Si la révocation échoue, les jetons
+  limite de `CONNECTOR_REVOKE_TIMEOUT` (3 s), et `connector` l'attend avant de s'arrêter. Google retire
+  tout ce que l'utilisateur a accordé quand on lui donne un seul jeton : un utilisateur qui reconnecte le
+  même service attend donc la fin de la révocation, au plus aussi longtemps, avant que l'autorisation
+  démarre et avant que son code soit échangé. Si la mise en pause échoue, rien n'est supprimé et la requête peut être renvoyée. Si la révocation échoue, les jetons
   sont supprimés quand même : l'échec est journalisé par son type et n'est pas retenté. Un plantage entre
   la suppression et la révocation laisse la même chose, sans trace dans les logs : le produit n'a plus
   aucun jeton, mais le fournisseur les accepte jusqu'à leur expiration, affiche toujours l'application, et
-  Discord garde le webhook. L'utilisateur peut retirer l'accès chez le fournisseur. Un workflow activé entre les deux étapes échoue à son prochain poll
-  avec `connection.not_found`. Se reconnecter n'active pas les workflows. (**Construit**)
+  Discord garde le webhook. L'utilisateur peut retirer l'accès chez le fournisseur. Un workflow activé
+  entre les deux étapes échoue à son prochain poll avec `connection.not_found`. Se reconnecter n'active
+  pas les workflows. (**Construit**)
+- **Limite avec plusieurs réplicas de `connector`.** Un réplica ne connaît pas les révocations des autres.
+  Un utilisateur qui se déconnecte par l'un et se reconnecte par un autre en moins de
+  `CONNECTOR_REVOKE_TIMEOUT` peut voir le nouvel accès retiré lui aussi : la connexion passe alors en
+  `needs_reauth` à sa première utilisation, et se reconnecter encore une fois la répare. Compose lance un
+  seul réplica. Une autorisation qui se termine au moment même de la déconnexion a la même limite.
+- Quand `connector` s'arrête, il ne lance plus ni rafraîchissement ni révocation, et attend ceux qui
+  tournent, au plus `CONNECTOR_PROVIDER_TIMEOUT` plus 2 s (10 s). Une déconnexion qui arrive alors ne
+  supprime rien et répond `503`. Une panique dans ce travail est journalisée sans sa valeur et n'arrête
+  pas le processus. (**Construit**)
 - `GET /api/v1/services/{serviceId}/options` liste les choix d'un paramètre (#485). `connector` lit au
   plus cinq pages du fournisseur par requête, dans la limite de `CONNECTOR_OPTIONS_TIMEOUT` (4 s), et les
   garde 60 s par connexion, compte, source et parent. Une limite de débit du fournisseur devient un `429`
@@ -476,7 +488,10 @@ tables des quatre schémas sont **construites**.
   `CONNECTOR_EXECUTION_RETENTION` (72 h) : un appel répété les renvoie sans joindre le fournisseur, et
   la même clé avec un autre utilisateur ou une autre requête est refusée. Pendant l'appel, un bail
   (`CONNECTOR_EXECUTION_LEASE`, 1 min) retient la clé, pour qu'un plantage ne la bloque pas pour
-  toujours. Une réaction est arrêtée après la moitié du bail. (**Construit**)
+  toujours. Une réaction est arrêtée après la moitié du bail. Elle n'appelle le fournisseur que s'il
+  reste un `CONNECTOR_PROVIDER_TIMEOUT` entier : une requête coupée pourrait avoir son effet sans réponse,
+  et être renvoyée sous la même clé. Sinon elle répond `provider.unavailable`, et rien n'a été fait.
+  (**Construit**)
 - Le curseur que renvoie `Poll` est lié au compte tiers, à l'action et à ses paramètres : quand l'un
   d'eux change, le poll suivant ne pose qu'une nouvelle base. Un lot est plafonné par
   `CONNECTOR_POLL_BATCH_EVENTS` et `CONNECTOR_POLL_BATCH_BYTES` ; un événement qui ne pourrait jamais

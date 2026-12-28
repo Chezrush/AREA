@@ -342,7 +342,9 @@ func TestOptionsWithoutAUsableConnection(t *testing.T) {
 func TestOptionsWithATokenThatIsRefusedOnce(t *testing.T) {
 	l := newListing(t)
 	l.connect(t, "fake")
+	var used []string
 	l.list = func(ctx context.Context, call catalog.Call, parent, cursor string) (catalog.OptionPage, error) {
+		used = append(used, call.AccessToken)
 		if call.AccessToken == "access-1" {
 			return catalog.OptionPage{}, catalog.ErrTokenRejected
 		}
@@ -350,6 +352,10 @@ func TestOptionsWithATokenThatIsRefusedOnce(t *testing.T) {
 	}
 	if got, _ := l.options(t, l.ask()); got != "a,b,c,d,e,f" {
 		t.Errorf("options: %s", got)
+	}
+	// The pages that follow use the new token at once.
+	if got := strings.Join(used, " "); got != "access-1 access-2 access-2 access-2" {
+		t.Errorf("tokens: %s", got)
 	}
 }
 
