@@ -56,12 +56,14 @@ type Settings struct {
 	ConfirmationTTL time.Duration
 	SendTimeout     time.Duration // bound of one confirmation email
 	HashConcurrency int           // password hashes computed at once
+	ReauthWindow    time.Duration // how long a proof of identity is recent
 }
 
 // Accounts runs the use cases.
 type Accounts struct {
 	accounts *password.Accounts
 	sessions *session.Sessions
+	reauth   *session.Reauthentication
 }
 
 // New returns the use cases.
@@ -73,7 +75,8 @@ func New(store storage.Store, mailer password.Mailer, clock password.Clock, sett
 		Language:        lang.Normalize,
 	}, logger)
 	sessions := session.New(store, Secrets{}, clock, settings.Sessions)
-	return &Accounts{accounts: accounts, sessions: sessions}
+	reauth := session.NewReauthentication(sessions, store, settings.ReauthWindow)
+	return &Accounts{accounts: accounts, sessions: sessions, reauth: reauth}
 }
 
 // Register creates an unconfirmed account and sends the confirmation email.

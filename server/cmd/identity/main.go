@@ -108,6 +108,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		ConfirmationTTL: cfg.ConfirmationTTL,
 		SendTimeout:     cfg.SMTPTimeout,
 		HashConcurrency: cfg.HashConcurrency,
+		ReauthWindow:    cfg.ReauthWindow,
 	}, rt.Logger)
 	identityv1.RegisterIdentityServiceServer(rt.GRPC, grpcapi.New(accounts, rt.Logger))
 	return service.Process{

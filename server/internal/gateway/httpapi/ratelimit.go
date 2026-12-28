@@ -36,7 +36,7 @@ type AttemptLimit struct {
 // AuthLimits protects registration, confirmation and login against repeated attempts.
 type AuthLimits struct {
 	Limiter Limiter
-	// Login counts failed logins only. PerAccount is per email address and IP
+	// Login counts failed logins only, re-authentications included. PerAccount is per email address and IP
 	// address together, so that one address cannot keep the owner of an account
 	// out. PerEmail bounds guessing from many addresses; keep it high, since
 	// whoever fills it makes the owner wait too.
@@ -108,8 +108,13 @@ func (l AuthLimits) allow(ctx context.Context, operation string, limit AttemptLi
 	// Keys hold a digest: no address is stored, and their length is bounded.
 	digest := hex.EncodeToString(crypto.Digest([]byte(strings.ToLower(email))))
 	account := digest
-	prefix := "ratelimit:" + operation + ":"
-	if operation == operationLogin {
+	// A password guessed on a session counts with the ones guessed at the login.
+	bucket := operation
+	if operation == operationReauthenticate {
+		bucket = operationLogin
+	}
+	prefix := "ratelimit:" + bucket + ":"
+	if bucket == operationLogin {
 		account = network(addr) + ":" + digest
 	}
 	a := attempt{limits: l, operation: operation, addr: addr, rules: []ratelimit.Rule{
@@ -139,17 +144,18 @@ func (l AuthLimits) allow(ctx context.Context, operation string, limit AttemptLi
 }
 
 const (
-	operationLogin    = "login"
-	operationRegister = "register"
-	operationConfirm  = "confirm"
+	operationLogin          = "login"
+	operationReauthenticate = "reauthenticate"
+	operationRegister       = "register"
+	operationConfirm        = "confirm"
 )
 
-// done logs the outcome of the attempt. A login that did not fail on its
-// credentials is given back: only failures count. A caller who left before the
+// done logs the outcome of the attempt. A password check (login or
+// re-authentication) that did not fail on its credentials is given back: only failures count. A caller who left before the
 // answer keeps its attempt, or leaving early would be a way around the limit.
 func (a attempt) done(ctx context.Context, err error, attrs ...slog.Attr) {
 	a.log(ctx, err, attrs...)
-	if len(a.rules) == 0 || a.operation != operationLogin || ctx.Err() != nil || (err != nil && apperr.From(err).Code == apperr.AuthInvalidCredentials) {
+	if len(a.rules) == 0 || (a.operation != operationLogin && a.operation != operationReauthenticate) || ctx.Err() != nil || (err != nil && apperr.From(err).Code == apperr.AuthInvalidCredentials) {
 		return
 	}
 	if err := a.limits.Limiter.Refund(ctx, a.rules...); err != nil {

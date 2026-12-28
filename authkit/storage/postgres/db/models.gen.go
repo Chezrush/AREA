@@ -37,6 +37,7 @@ type Session struct {
 	SecondFactorMethod pgtype.Text
 	LastUsedAt         pgtype.Timestamptz
 	BackOffice         bool
+	ReauthenticatedAt  pgtype.Timestamptz
 }
 
 type StaffRole struct {

@@ -91,4 +91,28 @@ describe('SessionProvider', () => {
     expect(await screen.findByText('signed out auth.unauthenticated')).toBeTruthy();
     expect(clearSessionToken).toHaveBeenCalled();
   });
+
+  it('keeps the session when a password asked again is wrong', async () => {
+    jest.mocked(loadSessionToken).mockResolvedValue('saved-token');
+    globalThis.fetch = jest.fn(async (_input: RequestInfo | URL) =>
+      Response.json(
+        {
+          type: 'about:blank',
+          title: 'Unauthorized',
+          status: 401,
+          code: 'auth.invalid_credentials',
+        },
+        { status: 401 },
+      ),
+    ) as typeof globalThis.fetch;
+    await renderSession();
+    await screen.findByText('signed in');
+
+    await act(async () => {
+      await session?.api?.POST('/v1/auth/reauthenticate', { body: { password: 'wrong' } });
+    });
+
+    expect(screen.getByText('signed in')).toBeTruthy();
+    expect(clearSessionToken).not.toHaveBeenCalled();
+  });
 });

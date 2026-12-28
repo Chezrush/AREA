@@ -205,6 +205,40 @@ func TestOnlyFailedLoginsCount(t *testing.T) {
 	}
 }
 
+func (l *limited) reauthenticate(forwarded string) *httptest.ResponseRecorder {
+	l.t.Helper()
+	req := httptest.NewRequestWithContext(l.t.Context(), http.MethodPost, "/v1/auth/reauthenticate", strings.NewReader(`{"password":"`+typed+`"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer live")
+	req.Header.Set("X-Forwarded-For", forwarded)
+	rec := httptest.NewRecorder()
+	l.handler.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestAWrongReauthenticationCountsAsAFailedLogin(t *testing.T) {
+	l := newLimited(t, 1)
+	l.identity.live = map[string]bool{"live": true}
+	// Successes are given back.
+	for range 10 {
+		expect(t, l.reauthenticate("203.0.113.7"), http.StatusOK)
+	}
+	l.identity.reauthErr = errWrongCredentials
+	for range 3 {
+		expect(t, l.reauthenticate("203.0.113.7"), http.StatusUnauthorized)
+	}
+	l.identity.reauthErr, l.identity.reauthenticate = nil, nil
+	expect(t, l.reauthenticate("203.0.113.7"), http.StatusTooManyRequests)
+	if l.identity.reauthenticate != nil {
+		t.Fatal("a refused attempt reached identity")
+	}
+	// The same budget as the login of this account from this address.
+	expect(t, l.login(account().GetEmail(), "203.0.113.7"), http.StatusTooManyRequests)
+	if strings.Contains(l.logs.String(), typed) || strings.Contains(l.logs.String(), account().GetEmail()) {
+		t.Fatal("the password or the address is in the logs")
+	}
+}
+
 func TestACallerWhoLeavesKeepsTheAttempt(t *testing.T) {
 	l := newLimited(t, 0)
 	ctx, leave := context.WithCancel(t.Context())

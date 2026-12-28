@@ -21,7 +21,7 @@ import "google/protobuf/timestamp.proto";
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token
 //	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials
-//	PERMISSION_DENIED    auth.email_not_confirmed
+//	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required
 //	RESOURCE_EXHAUSTED   auth.rate_limited, with a google.rpc.RetryInfo
 //	FAILED_PRECONDITION  idempotency.key_reused
 //	ABORTED              idempotency.in_progress
@@ -82,6 +82,17 @@ service IdentityService {
   // so the call can be repeated: the HTTP 401 of logout comes from the
   // ValidateSession that the gateway does first.
   rpc Logout(LogoutRequest) returns (LogoutResponse);
+
+  // Reauthenticate checks again who the user of a session is, before a
+  // sensitive operation. Opening a session counts as such a proof; each one is
+  // recent for a limited time (IDENTITY_REAUTH_WINDOW). A sensitive operation
+  // of this service refuses an older one with PERMISSION_DENIED
+  // (auth.reauthentication_required).
+  //
+  // Errors: UNAUTHENTICATED (auth.unauthenticated: no live session;
+  // auth.invalid_credentials: wrong proof, which changes nothing),
+  // INVALID_ARGUMENT (request.validation_failed).
+  rpc Reauthenticate(ReauthenticateRequest) returns (ReauthenticateResponse);
 }
 
 // User is an account, without any secret.
@@ -169,3 +180,18 @@ message LogoutRequest {
 
 // LogoutResponse is empty.
 message LogoutResponse {}
+
+// ReauthenticateRequest names a session and carries one proof of its user.
+message ReauthenticateRequest {
+  string session_token = 1;
+  // A second factor is another member of this choice.
+  oneof proof {
+    string password = 2;
+  }
+}
+
+// ReauthenticateResponse is the proof recorded.
+message ReauthenticateResponse {
+  // Until when the session may do sensitive operations.
+  google.protobuf.Timestamp reauthenticated_until = 1;
+}

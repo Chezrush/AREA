@@ -245,6 +245,41 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/auth/reauthenticate:
+    post:
+      operationId: reauthenticate
+      tags: [Authentication]
+      summary: Confirm who you are before a sensitive action
+      description: |
+        Gives the password of the session user again. Sensitive account actions answer `403` with
+        `auth.reauthentication_required` when the last proof of identity of the session, its opening
+        included, is older than the server window (10 minutes by default). A wrong password changes
+        nothing and counts as a failed login. Codes: `auth.unauthenticated`,
+        `auth.invalid_credentials`, `auth.rate_limited`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              additionalProperties: false
+              properties:
+                password: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Identity confirmed.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Reauthentication" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/auth/me:
     get:
       operationId: getMe
@@ -670,7 +705,9 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     Forbidden:
-      description: The credentials are valid but the account may not do this.
+      description: |
+        The credentials are valid but the account may not do this. On a sensitive account action,
+        `auth.reauthentication_required`: confirm who you are on `/v1/auth/reauthenticate`, then retry.
       headers:
         X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
@@ -882,6 +919,14 @@ components:
           allOf: [{ $ref: "#/components/schemas/Timestamp" }]
           description: When the session ends unless it is used before; each use extends it, up to a maximum.
         token: { type: string, description: "Only with `session: bearer`." }
+    Reauthentication:
+      type: object
+      required: [reauthenticatedUntil]
+      additionalProperties: false
+      properties:
+        reauthenticatedUntil:
+          allOf: [{ $ref: "#/components/schemas/Timestamp" }]
+          description: Until when this session may do sensitive account actions.
     Connection:
       type: object
       required: [id, serviceId, status, createdAt]

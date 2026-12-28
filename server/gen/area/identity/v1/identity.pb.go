@@ -648,6 +648,129 @@ func (*LogoutResponse) Descriptor() ([]byte, []int) {
 	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{10}
 }
 
+// ReauthenticateRequest names a session and carries one proof of its user.
+type ReauthenticateRequest struct {
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	SessionToken string                 `protobuf:"bytes,1,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	// A second factor is another member of this choice.
+	//
+	// Types that are valid to be assigned to Proof:
+	//
+	//	*ReauthenticateRequest_Password
+	Proof         isReauthenticateRequest_Proof `protobuf_oneof:"proof"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReauthenticateRequest) Reset() {
+	*x = ReauthenticateRequest{}
+	mi := &file_area_identity_v1_identity_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReauthenticateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReauthenticateRequest) ProtoMessage() {}
+
+func (x *ReauthenticateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_area_identity_v1_identity_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReauthenticateRequest.ProtoReflect.Descriptor instead.
+func (*ReauthenticateRequest) Descriptor() ([]byte, []int) {
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ReauthenticateRequest) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *ReauthenticateRequest) GetProof() isReauthenticateRequest_Proof {
+	if x != nil {
+		return x.Proof
+	}
+	return nil
+}
+
+func (x *ReauthenticateRequest) GetPassword() string {
+	if x != nil {
+		if x, ok := x.Proof.(*ReauthenticateRequest_Password); ok {
+			return x.Password
+		}
+	}
+	return ""
+}
+
+type isReauthenticateRequest_Proof interface {
+	isReauthenticateRequest_Proof()
+}
+
+type ReauthenticateRequest_Password struct {
+	Password string `protobuf:"bytes,2,opt,name=password,proto3,oneof"`
+}
+
+func (*ReauthenticateRequest_Password) isReauthenticateRequest_Proof() {}
+
+// ReauthenticateResponse is the proof recorded.
+type ReauthenticateResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Until when the session may do sensitive operations.
+	ReauthenticatedUntil *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=reauthenticated_until,json=reauthenticatedUntil,proto3" json:"reauthenticated_until,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
+}
+
+func (x *ReauthenticateResponse) Reset() {
+	*x = ReauthenticateResponse{}
+	mi := &file_area_identity_v1_identity_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReauthenticateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReauthenticateResponse) ProtoMessage() {}
+
+func (x *ReauthenticateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_area_identity_v1_identity_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReauthenticateResponse.ProtoReflect.Descriptor instead.
+func (*ReauthenticateResponse) Descriptor() ([]byte, []int) {
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ReauthenticateResponse) GetReauthenticatedUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReauthenticatedUntil
+	}
+	return nil
+}
+
 var File_area_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_area_identity_v1_identity_proto_rawDesc = "" +
@@ -691,13 +814,20 @@ const file_area_identity_v1_identity_proto_rawDesc = "" +
 	"\x10second_factor_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x0esecondFactorAt\"4\n" +
 	"\rLogoutRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"\x10\n" +
-	"\x0eLogoutResponse2\xc2\x03\n" +
+	"\x0eLogoutResponse\"c\n" +
+	"\x15ReauthenticateRequest\x12#\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1c\n" +
+	"\bpassword\x18\x02 \x01(\tH\x00R\bpasswordB\a\n" +
+	"\x05proof\"i\n" +
+	"\x16ReauthenticateResponse\x12O\n" +
+	"\x15reauthenticated_until\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x14reauthenticatedUntil2\xa7\x04\n" +
 	"\x0fIdentityService\x12Q\n" +
 	"\bRegister\x12!.area.identity.v1.RegisterRequest\x1a\".area.identity.v1.RegisterResponse\x12]\n" +
 	"\fConfirmEmail\x12%.area.identity.v1.ConfirmEmailRequest\x1a&.area.identity.v1.ConfirmEmailResponse\x12H\n" +
 	"\x05Login\x12\x1e.area.identity.v1.LoginRequest\x1a\x1f.area.identity.v1.LoginResponse\x12f\n" +
 	"\x0fValidateSession\x12(.area.identity.v1.ValidateSessionRequest\x1a).area.identity.v1.ValidateSessionResponse\x12K\n" +
-	"\x06Logout\x12\x1f.area.identity.v1.LogoutRequest\x1a .area.identity.v1.LogoutResponseB\xc8\x01\n" +
+	"\x06Logout\x12\x1f.area.identity.v1.LogoutRequest\x1a .area.identity.v1.LogoutResponse\x12c\n" +
+	"\x0eReauthenticate\x12'.area.identity.v1.ReauthenticateRequest\x1a(.area.identity.v1.ReauthenticateResponseB\xc8\x01\n" +
 	"\x14com.area.identity.v1B\rIdentityProtoP\x01Z?github.com/Chezrush/AREA/server/gen/area/identity/v1;identityv1\xa2\x02\x03AIX\xaa\x02\x10Area.Identity.V1\xca\x02\x10Area\\Identity\\V1\xe2\x02\x1cArea\\Identity\\V1\\GPBMetadata\xea\x02\x12Area::Identity::V1b\x06proto3"
 
 var (
@@ -712,7 +842,7 @@ func file_area_identity_v1_identity_proto_rawDescGZIP() []byte {
 	return file_area_identity_v1_identity_proto_rawDescData
 }
 
-var file_area_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_area_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_area_identity_v1_identity_proto_goTypes = []any{
 	(*User)(nil),                    // 0: area.identity.v1.User
 	(*RegisterRequest)(nil),         // 1: area.identity.v1.RegisterRequest
@@ -725,32 +855,37 @@ var file_area_identity_v1_identity_proto_goTypes = []any{
 	(*ValidateSessionResponse)(nil), // 8: area.identity.v1.ValidateSessionResponse
 	(*LogoutRequest)(nil),           // 9: area.identity.v1.LogoutRequest
 	(*LogoutResponse)(nil),          // 10: area.identity.v1.LogoutResponse
-	(*timestamppb.Timestamp)(nil),   // 11: google.protobuf.Timestamp
+	(*ReauthenticateRequest)(nil),   // 11: area.identity.v1.ReauthenticateRequest
+	(*ReauthenticateResponse)(nil),  // 12: area.identity.v1.ReauthenticateResponse
+	(*timestamppb.Timestamp)(nil),   // 13: google.protobuf.Timestamp
 }
 var file_area_identity_v1_identity_proto_depIdxs = []int32{
-	11, // 0: area.identity.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	13, // 0: area.identity.v1.User.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: area.identity.v1.RegisterResponse.user:type_name -> area.identity.v1.User
 	0,  // 2: area.identity.v1.LoginResponse.user:type_name -> area.identity.v1.User
-	11, // 3: area.identity.v1.LoginResponse.expires_at:type_name -> google.protobuf.Timestamp
-	11, // 4: area.identity.v1.LoginResponse.max_expires_at:type_name -> google.protobuf.Timestamp
+	13, // 3: area.identity.v1.LoginResponse.expires_at:type_name -> google.protobuf.Timestamp
+	13, // 4: area.identity.v1.LoginResponse.max_expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 5: area.identity.v1.ValidateSessionResponse.user:type_name -> area.identity.v1.User
-	11, // 6: area.identity.v1.ValidateSessionResponse.expires_at:type_name -> google.protobuf.Timestamp
-	11, // 7: area.identity.v1.ValidateSessionResponse.second_factor_at:type_name -> google.protobuf.Timestamp
-	1,  // 8: area.identity.v1.IdentityService.Register:input_type -> area.identity.v1.RegisterRequest
-	3,  // 9: area.identity.v1.IdentityService.ConfirmEmail:input_type -> area.identity.v1.ConfirmEmailRequest
-	5,  // 10: area.identity.v1.IdentityService.Login:input_type -> area.identity.v1.LoginRequest
-	7,  // 11: area.identity.v1.IdentityService.ValidateSession:input_type -> area.identity.v1.ValidateSessionRequest
-	9,  // 12: area.identity.v1.IdentityService.Logout:input_type -> area.identity.v1.LogoutRequest
-	2,  // 13: area.identity.v1.IdentityService.Register:output_type -> area.identity.v1.RegisterResponse
-	4,  // 14: area.identity.v1.IdentityService.ConfirmEmail:output_type -> area.identity.v1.ConfirmEmailResponse
-	6,  // 15: area.identity.v1.IdentityService.Login:output_type -> area.identity.v1.LoginResponse
-	8,  // 16: area.identity.v1.IdentityService.ValidateSession:output_type -> area.identity.v1.ValidateSessionResponse
-	10, // 17: area.identity.v1.IdentityService.Logout:output_type -> area.identity.v1.LogoutResponse
-	13, // [13:18] is the sub-list for method output_type
-	8,  // [8:13] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	13, // 6: area.identity.v1.ValidateSessionResponse.expires_at:type_name -> google.protobuf.Timestamp
+	13, // 7: area.identity.v1.ValidateSessionResponse.second_factor_at:type_name -> google.protobuf.Timestamp
+	13, // 8: area.identity.v1.ReauthenticateResponse.reauthenticated_until:type_name -> google.protobuf.Timestamp
+	1,  // 9: area.identity.v1.IdentityService.Register:input_type -> area.identity.v1.RegisterRequest
+	3,  // 10: area.identity.v1.IdentityService.ConfirmEmail:input_type -> area.identity.v1.ConfirmEmailRequest
+	5,  // 11: area.identity.v1.IdentityService.Login:input_type -> area.identity.v1.LoginRequest
+	7,  // 12: area.identity.v1.IdentityService.ValidateSession:input_type -> area.identity.v1.ValidateSessionRequest
+	9,  // 13: area.identity.v1.IdentityService.Logout:input_type -> area.identity.v1.LogoutRequest
+	11, // 14: area.identity.v1.IdentityService.Reauthenticate:input_type -> area.identity.v1.ReauthenticateRequest
+	2,  // 15: area.identity.v1.IdentityService.Register:output_type -> area.identity.v1.RegisterResponse
+	4,  // 16: area.identity.v1.IdentityService.ConfirmEmail:output_type -> area.identity.v1.ConfirmEmailResponse
+	6,  // 17: area.identity.v1.IdentityService.Login:output_type -> area.identity.v1.LoginResponse
+	8,  // 18: area.identity.v1.IdentityService.ValidateSession:output_type -> area.identity.v1.ValidateSessionResponse
+	10, // 19: area.identity.v1.IdentityService.Logout:output_type -> area.identity.v1.LogoutResponse
+	12, // 20: area.identity.v1.IdentityService.Reauthenticate:output_type -> area.identity.v1.ReauthenticateResponse
+	15, // [15:21] is the sub-list for method output_type
+	9,  // [9:15] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_area_identity_v1_identity_proto_init() }
@@ -758,13 +893,16 @@ func file_area_identity_v1_identity_proto_init() {
 	if File_area_identity_v1_identity_proto != nil {
 		return
 	}
+	file_area_identity_v1_identity_proto_msgTypes[11].OneofWrappers = []any{
+		(*ReauthenticateRequest_Password)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_area_identity_v1_identity_proto_rawDesc), len(file_area_identity_v1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   11,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

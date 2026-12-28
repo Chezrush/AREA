@@ -30,6 +30,11 @@ type fakeIdentity struct {
 	live map[string]bool
 	// logoutUser is the user that the context of Logout carried.
 	logoutUser string
+	// reauthenticate is the last request, reauthUser the user that its context
+	// carried, and reauthErr its answer.
+	reauthenticate *identityv1.ReauthenticateRequest
+	reauthUser     string
+	reauthErr      error
 }
 
 func (f *fakeIdentity) Register(_ context.Context, in *identityv1.RegisterRequest, _ ...grpc.CallOption) (*identityv1.RegisterResponse, error) {
@@ -200,6 +205,49 @@ func (f *fakeIdentity) Logout(ctx context.Context, in *identityv1.LogoutRequest,
 	f.logoutUser, _ = authtoken.User(ctx)
 	delete(f.live, in.GetSessionToken())
 	return &identityv1.LogoutResponse{}, f.err
+}
+
+// reauthenticatedUntil is what the fake answers to a re-authentication.
+const reauthenticatedUntil = "2026-12-13T12:10:00Z"
+
+func (f *fakeIdentity) Reauthenticate(ctx context.Context, in *identityv1.ReauthenticateRequest, _ ...grpc.CallOption) (*identityv1.ReauthenticateResponse, error) {
+	f.reauthenticate = in
+	f.reauthUser, _ = authtoken.User(ctx)
+	if f.reauthErr != nil {
+		return nil, f.reauthErr
+	}
+	until, _ := time.Parse(time.RFC3339, reauthenticatedUntil)
+	return &identityv1.ReauthenticateResponse{ReauthenticatedUntil: timestamppb.New(until)}, f.err
+}
+
+const reauthBody = `{"password":"correct horse battery"}`
+
+func TestReauthenticateSendsTheSessionAndThePassword(t *testing.T) {
+	identity := &fakeIdentity{live: map[string]bool{"live": true}}
+	res := post(t, identity, "/v1/auth/reauthenticate", reauthBody, map[string]string{"Authorization": "Bearer live"})
+	var body httpapi.Reauthentication
+	if err := json.Unmarshal(res.body, &body); err != nil {
+		t.Fatal(err)
+	}
+	if res.status != http.StatusOK || body.ReauthenticatedUntil.Format(time.RFC3339) != reauthenticatedUntil {
+		t.Fatalf("status %d: %s", res.status, res.body)
+	}
+	got := identity.reauthenticate
+	if got.GetSessionToken() != "live" || got.GetPassword() != "correct horse battery" {
+		t.Fatal("identity did not receive the session and the password")
+	}
+	// identity refuses the method without the token of a user.
+	if identity.reauthUser != account().GetId() {
+		t.Fatalf("user of the call: %q", identity.reauthUser)
+	}
+}
+
+func TestReauthenticateNeedsASession(t *testing.T) {
+	identity := &fakeIdentity{}
+	assertProblem(t, post(t, identity, "/v1/auth/reauthenticate", reauthBody, nil), http.StatusUnauthorized, "auth.unauthenticated")
+	if identity.reauthenticate != nil {
+		t.Fatal("identity was called")
+	}
 }
 
 func loginBody(session string) string {

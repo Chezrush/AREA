@@ -34,6 +34,9 @@ type Config struct {
 	// The same for the sessions opened for the back-office.
 	BackOfficeSessionIdleTTL time.Duration `env:"BACKOFFICE_SESSION_IDLE_TTL" envDefault:"30m"`
 	BackOfficeSessionMaxTTL  time.Duration `env:"BACKOFFICE_SESSION_MAX_TTL"  envDefault:"8h"`
+	// ReauthWindow is how long a proof of identity, the sign-in included, is recent
+	// enough for a sensitive operation.
+	ReauthWindow time.Duration `env:"REAUTH_WINDOW" envDefault:"10m"`
 	// EventMaxAttempts is how often the e-mail of an event is tried. The delay grows as the fourth
 	// power of the attempt, in seconds: 15 attempts span about a day and a half.
 	EventMaxAttempts int `env:"EVENT_MAX_ATTEMPTS" envDefault:"15"`
@@ -65,6 +68,9 @@ func (c Config) Validate() error {
 		if lifetime.max < lifetime.idle {
 			errs = append(errs, fmt.Errorf("%s_MAX_TTL must be at least %s_IDLE_TTL", lifetime.prefix, lifetime.prefix))
 		}
+	}
+	if c.ReauthWindow <= 0 {
+		errs = append(errs, errors.New("IDENTITY_REAUTH_WINDOW must be positive"))
 	}
 	if c.EventMaxAttempts < 1 {
 		errs = append(errs, errors.New("IDENTITY_EVENT_MAX_ATTEMPTS must be at least 1"))

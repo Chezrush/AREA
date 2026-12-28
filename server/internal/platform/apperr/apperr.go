@@ -35,6 +35,7 @@ const (
 	AuthEmailNotConfirmed        Code = "auth.email_not_confirmed"
 	AuthInvalidConfirmationToken Code = "auth.invalid_confirmation_token" //nolint:gosec // G101: an error code, not a credential
 	AuthRateLimited              Code = "auth.rate_limited"
+	AuthReauthenticationRequired Code = "auth.reauthentication_required"
 	ConnectionNotFound           Code = "connection.not_found"
 	ConnectionNeedsReauth        Code = "connection.needs_reauth"
 	ConnectionInvalidState       Code = "connection.invalid_state"
@@ -99,6 +100,7 @@ var table = map[Code]mapping{
 	AuthEmailNotConfirmed:        {codes.PermissionDenied, http.StatusForbidden},
 	AuthInvalidConfirmationToken: {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	AuthRateLimited:              {codes.ResourceExhausted, http.StatusTooManyRequests},
+	AuthReauthenticationRequired: {codes.PermissionDenied, http.StatusForbidden},
 	ConnectionNotFound:           {codes.NotFound, http.StatusNotFound},
 	ConnectionNeedsReauth:        {codes.FailedPrecondition, http.StatusConflict},
 	ConnectionInvalidState:       {codes.InvalidArgument, http.StatusBadRequest},

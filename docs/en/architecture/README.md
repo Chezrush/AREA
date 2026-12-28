@@ -48,7 +48,7 @@ table below says what each service does today.
 
 | Service | Responsibility | Data it owns | Status |
 |---|---|---|---|
-| `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the catalogue (`/about.json`), the connection routes and the OAuth callback; the workflow routes; the run history routes. **Planned**: the `/hooks` endpoints |
+| `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), re-authentication, session check on every route that needs one, signed internal token; the catalogue (`/about.json`), the connection routes and the OAuth callback; the workflow routes; the run history routes. **Planned**: the `/hooks` endpoints |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: create, update, read, list, enable, disable and delete workflows, one immutable version per save, checks on save (§ 4.1), and the hook of each change sent to `engine` (§ 4.2) |
 | `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs (no service calls it yet), `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: replaying a failed run |
@@ -282,6 +282,15 @@ tables of all four schemas are **built**.
   whether it is a back-office one, which then gets `IDENTITY_BACKOFFICE_SESSION_IDLE_TTL` (30 minutes)
   and `IDENTITY_BACKOFFICE_SESSION_MAX_TTL` (8 hours); the other sessions of the same account keep
   theirs. No route opens a back-office session yet (**Planned**).
+- A session alone, which may have been stolen, is not enough for a sensitive account action
+  (**Built**: `authkit/session`). The user must have proved who they are on this session less than
+  `IDENTITY_REAUTH_WINDOW` ago (10 minutes): at its opening, or since with
+  `POST /api/v1/auth/reauthenticate`, which asks for the password. A wrong password changes nothing
+  and counts as a failed login. Otherwise `identity` answers `auth.reauthentication_required`
+  (`403`). The check is ready for e-mail change, account deletion, unlinking an identity and data
+  export; none of them exists yet, so no route answers that code today (**Planned**). The second
+  factor will be another proof (**Planned**), and an account without a password has no way to
+  re-authenticate until external sign-in exists.
 - Third-party tokens, the other secrets of a connection (such as a webhook URL) and PKCE verifiers
   are encrypted by the application (**Built**:
   `platform/crypto`, AES-256-GCM envelope, one data key per value). The key-encryption key comes from
@@ -362,7 +371,8 @@ tables of all four schemas are **built**.
   exchanges, polls and reactions.) Telemetry and error reports are not filtered: the operator
   sets where they go, usually on the private network. (**Built**)
 - Login and registration attempts are limited by the gateway, with counters in Redis that every
-  replica shares and that expire with their window: by default 5 failed logins per email and IP
+  replica shares and that expire with their window (a wrong password given to re-authenticate
+  counts as a failed login): by default 5 failed logins per email and IP
   address and 20 per IP address in 15 minutes, 50 per email from all addresses in an hour, 3
   registrations per email and per IP address in an hour, 10 confirmations per link and 20 per IP
   address in 15 minutes. Redis is capped at 128 MB and evicts the
