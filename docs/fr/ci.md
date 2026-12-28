@@ -174,7 +174,7 @@ Les actions qu'appellent tous les workflows sauf `mirror.yml` sont épinglées p
 la version en commentaire, et l'image gitleaks, l'image buf du job `Protobuf` et l'image Trivy de
 `scan-image.sh` par tag et digest. Dependabot propose les mises à jour des actions
 ([dépendances](security/dependencies.md)). Mettre à jour les images à la main, et garder la version de buf
-de `server/Makefile` alignée.
+de `server/Makefile` alignée. Le tag de sqlc est aussi dans `authkit/Makefile` : changer les deux.
 
 Pas épinglés aussi finement : `make proto` et `make sqlc` récupèrent leurs images par tag
 (`server/Makefile`), et `govulncheck-action` installe la dernière version de govulncheck.

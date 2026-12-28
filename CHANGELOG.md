@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Changed
+
+- The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.
+
 ## [0.3.0] - 2026-12-28
 
 ### Security

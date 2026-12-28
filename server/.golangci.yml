@@ -143,7 +143,7 @@ linters:
           deny:
             - {pkg: github.com/Chezrush/AREA/server/internal/connector/store, desc: "app declares the interface that store implements"}
             - {pkg: github.com/Chezrush/AREA/server/internal/engine/store, desc: "app declares the interface that store implements"}
-            - {pkg: github.com/Chezrush/AREA/server/internal/identity/store, desc: "app declares the interface that store implements"}
+            - {pkg: github.com/Chezrush/AREA/authkit/storage/postgres, desc: "app declares the interface that store implements"}
             - {pkg: github.com/Chezrush/AREA/server/internal/workflow/store, desc: "app declares the interface that store implements"}
             - {pkg: github.com/Chezrush/AREA/server/internal/connector/grpcapi, desc: "app knows no transport"}
             - {pkg: github.com/Chezrush/AREA/server/internal/engine/grpcapi, desc: "app knows no transport"}
@@ -156,7 +156,7 @@ linters:
           deny:
             - {pkg: github.com/Chezrush/AREA/server/internal/connector/store, desc: "grpcapi calls app, not store"}
             - {pkg: github.com/Chezrush/AREA/server/internal/engine/store, desc: "grpcapi calls app, not store"}
-            - {pkg: github.com/Chezrush/AREA/server/internal/identity/store, desc: "grpcapi calls app, not store"}
+            - {pkg: github.com/Chezrush/AREA/authkit/storage/postgres, desc: "grpcapi calls app, not store"}
             - {pkg: github.com/Chezrush/AREA/server/internal/workflow/store, desc: "grpcapi calls app, not store"}
             - {pkg: github.com/jackc/pgx, desc: "SQL belongs to store"}
         providers:

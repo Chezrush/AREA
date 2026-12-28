@@ -31,6 +31,7 @@ endif
 
 gen:
 	$(MAKE) -C server generate
+	$(MAKE) -C authkit generate
 ifneq ($(JS_PACKAGES),)
 	pnpm -r --if-present run gen
 endif

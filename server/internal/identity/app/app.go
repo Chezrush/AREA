@@ -5,10 +5,13 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 	"unicode/utf8"
 	"uuid"
+
+	"github.com/Chezrush/AREA/authkit/storage"
 
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -16,66 +19,21 @@ import (
 
 // Errors of the store.
 var (
-	ErrNotFound   = errors.New("not found")
-	ErrEmailTaken = errors.New("an account already has this email")
+	ErrNotFound   = storage.ErrNotFound
+	ErrEmailTaken = storage.ErrEmailTaken
 )
 
-// User is an account, without any secret.
-type User struct {
-	ID        uuid.UUID
-	Email     string // as the user typed it
-	Confirmed bool
-	CreatedAt time.Time
-}
+// User is a local account, as authkit stores it.
+type User = storage.User
 
-// Account is what registration needs to know about an existing account.
-type Account struct {
-	User
-	PasswordHash     string
-	RegistrationKey  string // idempotency key of its registration, may be empty
-	RegistrationDone bool   // its confirmation email was sent
-}
+// Account is a user with what only the use cases may read.
+type Account = storage.Account
 
-// NewAccount is an unconfirmed account and its confirmation token.
-type NewAccount struct {
-	ID              uuid.UUID
-	Email           string
-	PasswordHash    string
-	RegistrationKey string
-	ConfirmationID  uuid.UUID
-	TokenHash       []byte
-	TokenExpiresAt  time.Time
-	CreatedAt       time.Time
-}
+// NewAccount is an account to create, with its email confirmation.
+type NewAccount = storage.NewAccount
 
-type accounts interface {
-	// Account returns ErrNotFound when no account has this email, whatever its case.
-	Account(ctx context.Context, email string) (Account, error)
-	// CreateAccount returns ErrEmailTaken when the address already has an account.
-	CreateAccount(ctx context.Context, account NewAccount) (User, error)
-}
-
-type registrations interface {
-	CompleteRegistration(ctx context.Context, userID uuid.UUID, now time.Time) error
-	// RemoveUnconfirmed deletes an account only while it is not confirmed.
-	RemoveUnconfirmed(ctx context.Context, userID uuid.UUID) error
-}
-
-type confirmations interface {
-	// ConfirmationPasswordHash returns the password hash of the account that a
-	// live token confirms, or ErrNotFound.
-	ConfirmationPasswordHash(ctx context.Context, tokenHash []byte, now time.Time) (string, error)
-	// ConfirmEmail uses up a live token. It returns ErrNotFound otherwise.
-	ConfirmEmail(ctx context.Context, tokenHash []byte, now time.Time) error
-}
-
-// Store persists the accounts.
-type Store interface {
-	accounts
-	registrations
-	confirmations
-	sessions
-}
+// Store persists the accounts and the sessions.
+type Store = storage.Store
 
 // Mailer sends the confirmation email. Its errors never name the recipient.
 type Mailer interface {
@@ -151,7 +109,7 @@ func (a *Accounts) Register(ctx context.Context, r Registration) (User, error) {
 		switch {
 		case errors.Is(err, ErrNotFound):
 		case err != nil:
-			return User{}, err
+			return User{}, fmt.Errorf("register: %w", err)
 		default:
 			first, done, err := a.settle(ctx, existing, r)
 			if done || err != nil {
@@ -191,7 +149,10 @@ func (a *Accounts) settle(ctx context.Context, existing Account, r Registration)
 	case existing.Confirmed, running:
 		return User{}, false, emailTaken()
 	}
-	return User{}, false, a.store.RemoveUnconfirmed(ctx, existing.ID)
+	if err := a.store.RemoveUnconfirmed(ctx, existing.ID); err != nil {
+		return User{}, false, fmt.Errorf("remove abandoned account: %w", err)
+	}
+	return User{}, false, nil
 }
 
 func (a *Accounts) create(ctx context.Context, r Registration) (User, error) {
@@ -212,7 +173,7 @@ func (a *Accounts) create(ctx context.Context, r Registration) (User, error) {
 		CreatedAt:       now,
 	})
 	if err != nil {
-		return User{}, err
+		return User{}, fmt.Errorf("register: %w", err)
 	}
 
 	sendCtx, cancel := context.WithTimeout(ctx, a.settings.SendTimeout)
@@ -260,7 +221,7 @@ func (a *Accounts) ConfirmEmail(ctx context.Context, token, password string) err
 		return invalid
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("confirm email: %w", err)
 	}
 	right, err := a.verifyPassword(ctx, password, passwordHash)
 	if err != nil {
@@ -274,7 +235,10 @@ func (a *Accounts) ConfirmEmail(ctx context.Context, token, password string) err
 	if errors.Is(err, ErrNotFound) {
 		return invalid
 	}
-	return err
+	if err != nil {
+		return fmt.Errorf("use confirmation token: %w", err)
+	}
+	return nil
 }
 
 func emailTaken() error {

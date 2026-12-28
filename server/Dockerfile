@@ -11,7 +11,7 @@ FROM golang:1.27-alpine AS build
 WORKDIR /src/server
 
 # go.mod of the server replaces authkit with ../authkit.
-COPY --from=authkit go.mod /src/authkit/
+COPY --from=authkit go.mod go.sum /src/authkit/
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 
