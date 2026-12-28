@@ -194,11 +194,11 @@ func (s failingSessions) Session(context.Context, []byte, time.Time) (app.Sessio
 
 func (s failingSessions) DeleteSession(context.Context, []byte) error { return s.err }
 
-func (s failingSessions) Account(ctx context.Context, email string) (app.Account, error) {
+func (s failingSessions) Account(_ context.Context, email string) (app.Account, error) {
 	if email == "down@example.org" {
 		return app.Account{}, s.err
 	}
-	return app.Account{User: app.User{ID: uuid.NewV7(), Confirmed: true}, PasswordHash: accountHash}, nil
+	return app.Account{ID: uuid.NewV7(), Confirmed: true, PasswordHash: accountHash}, nil
 }
 
 func TestAStoreFailureIsNotARefusal(t *testing.T) {

@@ -120,7 +120,8 @@ type Settings struct {
 // holds a database connection during its call to the provider.
 const RefreshesPerProvider = 2
 
-type clock interface{ Now() time.Time }
+// Clock gives the current time.
+type Clock interface{ Now() time.Time }
 
 type provider struct {
 	config     *oauth2.Config
@@ -138,7 +139,7 @@ type Connections struct {
 	store     Store
 	envelope  *crypto.Envelope
 	client    *http.Client
-	clock     clock
+	clock     Clock
 	providers map[string]provider
 	settings  Settings
 	logger    *slog.Logger
@@ -147,7 +148,7 @@ type Connections struct {
 // New returns the use cases. client makes every call to a provider. getenv reads
 // the client registrations that the manifests name: a provider without one stays
 // in the catalogue but cannot be connected.
-func New(store Store, envelope *crypto.Envelope, client *http.Client, clk clock, declared map[string]catalog.OAuth,
+func New(store Store, envelope *crypto.Envelope, client *http.Client, clk Clock, declared map[string]catalog.OAuth,
 	getenv func(string) string, settings Settings, logger *slog.Logger,
 ) *Connections {
 	providers := make(map[string]provider, len(declared))

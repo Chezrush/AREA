@@ -77,7 +77,7 @@ modèle du moteur ([ADR 0003](0003-modele-moteur-workflows.md), puis [ADR 0025](
 **Ce qui existe.** `platform/crypto/envelope.go` : AES-256-GCM (`KeySize` 32, ligne 14), une clé de
 données et un nonce neufs par valeur (lignes 51-56), la clé de données scellée par la clé de chiffrement
 de clés, un octet de version du format (lignes 17, 60). Les données additionnelles lient une valeur à sa
-colonne et à sa ligne (`connector/store/aad/aad.go:9-26`) : une valeur copiée ailleurs ne s'ouvre pas.
+colonne et à sa ligne (`connector/aad/aad.go:9-26`) : une valeur copiée ailleurs ne s'ouvre pas.
 La clé vient de `CONNECTOR_TOKEN_KEY`, 32 octets en base64 (`connector/config.go:85-92`). La clé publique
 de `.env.example` est refusée sauf si `CONNECTOR_ENVIRONMENT` vaut `development` (`config.go:89-90`) ;
 `compose.prod.yaml:108` la règle à partir d'`AREA_ENVIRONMENT`, obligatoire (`compose.prod.yaml:8`), et

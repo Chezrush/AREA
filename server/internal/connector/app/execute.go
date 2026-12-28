@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"time"
@@ -81,7 +82,7 @@ func (r *Runner) Execute(ctx context.Context, reaction Component, key string) (*
 	case held.Outputs != nil:
 		outputs := &structpb.Struct{}
 		if err := outputs.UnmarshalJSON(held.Outputs); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("decode the stored outputs: %w", err)
 		}
 		return outputs, nil
 	case held.LeaseID != mine.LeaseID:
@@ -131,7 +132,7 @@ func (r *Runner) run(ctx context.Context, reaction Component, key string) (*stru
 		// The effect happened, and repeating it cannot help.
 		r.connections.logger.ErrorContext(ctx, "unreadable outputs of a reaction",
 			slog.String("provider", reaction.ProviderID), slog.String("component", reaction.ID))
-		return &structpb.Struct{}, nil
+		return &structpb.Struct{}, nil //nolint:nilerr // the effect happened, see above
 	}
 	return outputs, nil
 }

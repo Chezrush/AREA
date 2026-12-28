@@ -69,6 +69,7 @@ func TestAccountFailures(t *testing.T) {
 
 // poller polls the liked songs of a fake server.
 func poller(t *testing.T, f *fake) func([]byte) catalog.Batch {
+	t.Helper()
 	client := f.client(t)
 	return func(cursor []byte) catalog.Batch {
 		t.Helper()
@@ -283,7 +284,7 @@ func TestFailures(t *testing.T) {
 	rejected := func(err error) bool { return errors.Is(err, catalog.ErrTokenRejected) }
 	waits := func(want time.Duration) func(error) bool {
 		return func(err error) bool {
-			var limited catalog.RateLimited
+			var limited catalog.RateLimitedError
 			return errors.As(err, &limited) && limited.RetryAfter == want
 		}
 	}

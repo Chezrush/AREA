@@ -155,7 +155,7 @@ func readEmail(ctx context.Context, call catalog.Call, id string) (catalog.Event
 	if err != nil {
 		return catalog.Event{}, false, err
 	}
-	at := time.Now().UTC()
+	at := call.Now.UTC()
 	if milliseconds, err := strconv.ParseInt(message.InternalDate, 10, 64); err == nil {
 		at = time.UnixMilli(milliseconds).UTC()
 	}

@@ -160,8 +160,7 @@ func (s *Server) Validate(ctx context.Context, req *workflowv1.ValidateRequest) 
 
 // fail is the gRPC error answered for err, with its cause in the logs.
 func (s *Server) fail(ctx context.Context, err error) error {
-	var invalid *app.InvalidGraph
-	if errors.As(err, &invalid) {
+	if invalid, ok := errors.AsType[*app.InvalidGraphError](err); ok {
 		return refusal(invalid.Violations)
 	}
 	e := apperr.From(err)

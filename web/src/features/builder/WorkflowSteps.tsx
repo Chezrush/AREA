@@ -1,15 +1,16 @@
 import type { Schema } from '@area/api-client';
+import { Button } from '@area/ui';
+import { Split } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { AddButton } from '@/features/builder/AddButton';
 import { AddReaction } from '@/features/builder/AddReaction';
 import { ConditionItem } from '@/features/builder/ConditionItem';
 import { chooseComponent, type Draft, setParam } from '@/features/builder/draft';
 import { ReactionItems } from '@/features/builder/ReactionItems';
 import { StepCard } from '@/features/builder/StepCard';
 import { StepForm } from '@/features/builder/StepForm';
+import { StepMark } from '@/features/builder/StepMark';
 import type { ErrorOf } from '@/features/builder/saveErrors';
 import { useDraftEditor } from '@/features/builder/useDraftEditor';
-import styles from '@/features/builder/WorkflowSteps.module.css';
 
 interface WorkflowStepsProps {
   services: Schema<'Service'>[];
@@ -25,10 +26,14 @@ export function WorkflowSteps({ services, draft, errorOf, onChange }: WorkflowSt
   const { trigger, reactions, condition } = draft;
 
   return (
-    <div className={styles.canvas}>
-      <ol className={styles.steps}>
-        <li className={styles.step}>
-          <StepCard id="trigger" title={t('builder.trigger.default')}>
+    <div className="relative flex flex-col gap-4 rounded-block border border-line bg-[radial-gradient(var(--area-dot)_1.6px,transparent_1.8px)] bg-[length:22px_22px] px-4 py-6">
+      <ol>
+        <li className="flex flex-col items-center">
+          <StepCard
+            id="trigger"
+            title={t('builder.trigger.default')}
+            mark={<StepMark services={services} step={trigger} />}
+          >
             <StepForm
               kind="actions"
               services={services}
@@ -67,11 +72,17 @@ export function WorkflowSteps({ services, draft, errorOf, onChange }: WorkflowSt
         )}
       </ol>
       {!condition && (
-        <div className={styles.end}>
-          <AddButton onPress={editor.addCondition}>{t('builder.condition.add')}</AddButton>
+        <div className="flex justify-center">
+          <Button
+            variant="soft"
+            size="sm"
+            icon={Split}
+            label={t('builder.condition.add')}
+            onPress={editor.addCondition}
+          />
         </div>
       )}
-      <div role="status" className={styles.hidden}>
+      <div role="status" className="sr-only">
         {/* The key makes screen readers read the same message twice in a row. */}
         <p key={editor.change.count}>{editor.change.message}</p>
       </div>

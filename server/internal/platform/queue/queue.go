@@ -100,8 +100,10 @@ const (
 
 // States lists every state of JobStat. Completed jobs are not counted.
 func States() []string {
-	return []string{StateAvailable, StatePending, StateRunning, StateScheduled, StateRetryScheduled,
-		StateRetryable, StateCancelled, StateDiscarded}
+	return []string{
+		StateAvailable, StatePending, StateRunning, StateScheduled, StateRetryScheduled,
+		StateRetryable, StateCancelled, StateDiscarded,
+	}
 }
 
 // JobStat counts the jobs of one kind in one state.

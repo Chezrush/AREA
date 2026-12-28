@@ -1,9 +1,10 @@
+import { CardGrid, PageHeader, Text } from '@area/ui';
 import { useTranslation } from 'react-i18next';
+import { Loading } from '@/components/Loading';
 import { RetryAlert } from '@/components/RetryAlert';
 import { usePageTitle } from '@/components/usePageTitle';
 import { ConnectionResult } from '@/features/services/ConnectionResult';
 import { ServiceCard } from '@/features/services/ServiceCard';
-import styles from '@/features/services/ServicesPage.module.css';
 import { useCatalog } from '@/features/services/useCatalog';
 import { useConnections } from '@/features/services/useConnections';
 import { errorMessage } from '@/i18n/errorMessage';
@@ -17,10 +18,9 @@ export function ServicesPage() {
 
   return (
     <>
-      <h1 tabIndex={-1}>{t('services.title.default')}</h1>
-      <p>{t('services.intro.default')}</p>
+      <PageHeader title={t('services.title.default')} intro={t('services.intro.default')} />
       <ConnectionResult services={catalog.data} connections={connections.data} />
-      {catalog.isPending && <p role="status">{t('session.loading.default')}</p>}
+      {catalog.isPending && <Loading>{t('session.loading.default')}</Loading>}
       {catalog.isError && (
         <RetryAlert isRetrying={catalog.isFetching} onRetry={catalog.refetch}>
           {errorMessage(t, catalog.error.message)}
@@ -31,15 +31,17 @@ export function ServicesPage() {
           {t('services.connections.error')}
         </RetryAlert>
       )}
-      {catalog.data?.length === 0 && <p role="status">{t('services.empty.default')}</p>}
+      {catalog.data?.length === 0 && (
+        <div role="status">
+          <Text>{t('services.empty.default')}</Text>
+        </div>
+      )}
       {catalog.data && catalog.data.length > 0 && (
-        <ul className={styles.services}>
+        <CardGrid label={t('services.title.default')}>
           {catalog.data.map((service) => (
-            <li key={service.id}>
-              <ServiceCard service={service} connections={connections.data} />
-            </li>
+            <ServiceCard key={service.id} service={service} connections={connections.data} />
           ))}
-        </ul>
+        </CardGrid>
       )}
     </>
   );

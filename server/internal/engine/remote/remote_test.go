@@ -175,7 +175,8 @@ func TestGRPCWorkflowsGetVersion(t *testing.T) {
 	if client.req.GetUserId() != user.String() || client.req.GetVersionId() != id.String() {
 		t.Fatalf("request = %v", client.req)
 	}
-	want := remote.Version{ID: id, WorkflowID: workflowID, Number: 3,
+	want := remote.Version{
+		ID: id, WorkflowID: workflowID, Number: 3,
 		Nodes: []remote.Node{
 			{ID: "trigger", Kind: remote.Trigger, ProviderID: "github", ComponentID: "new_issue", Params: map[string]any{}},
 			{ID: "c", Kind: remote.Condition, Params: map[string]any{}, Test: &remote.Test{Value: "{{ trigger.label }}", Operator: remote.Equals, CompareTo: &compareTo}},

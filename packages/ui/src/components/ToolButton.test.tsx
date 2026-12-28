@@ -30,4 +30,9 @@ describe('ToolButton', () => {
     render(<ToolButton icon={Trash2} label="Remove" context="Hugo" />);
     expect(screen.getByRole('button', { name: 'Remove Hugo' })).toBeDefined();
   });
+
+  it('keeps the id it is given', () => {
+    render(<ToolButton icon={Trash2} aria-label="Delete" id="delete-1" />);
+    expect(screen.getByRole('button', { name: 'Delete' }).id).toBe('delete-1');
+  });
 });
