@@ -178,8 +178,10 @@ func TestSetupAPIServesTheRunMetricsAndStops(t *testing.T) {
 	t.Setenv("TEST_METRICS_ADDR", "127.0.0.1:0")
 	url := storetest.NewPool(t).Config().ConnString()
 	var logs bytes.Buffer
-	rt := service.Runtime{Mode: "api", EnvPrefix: "TEST_", DatabaseURL: url, ShutdownTimeout: time.Second,
-		Logger: slog.New(slog.NewTextHandler(&logs, nil)), GRPC: grpc.NewServer()}
+	rt := service.Runtime{
+		Mode: "api", EnvPrefix: "TEST_", DatabaseURL: url, ShutdownTimeout: time.Second,
+		Logger: slog.New(slog.NewTextHandler(&logs, nil)), GRPC: grpc.NewServer(),
+	}
 
 	proc, err := Setup(context.Background(), rt)
 	if err != nil {
@@ -216,7 +218,7 @@ func scrape(t *testing.T, url string) string {
 	t.Helper()
 	client := &http.Client{Timeout: time.Second}
 	for range 50 {
-		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+		req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, http.NoBody)
 		if err != nil {
 			t.Fatal(err)
 		}

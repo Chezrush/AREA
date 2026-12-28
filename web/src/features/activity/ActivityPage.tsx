@@ -1,11 +1,9 @@
 import type { Schema } from '@area/api-client';
+import { Link, PageHeader, Panel, Select, Text } from '@area/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { RetryAlert } from '@/components/RetryAlert';
-import { Select } from '@/components/Select';
 import { usePageTitle } from '@/components/usePageTitle';
-import styles from '@/features/activity/ActivityPage.module.css';
 import { StatsTable } from '@/features/activity/StatsTable';
 import { useFormats } from '@/features/activity/useFormats';
 import { PERIODS, type Period, useStats } from '@/features/activity/useStats';
@@ -22,20 +20,21 @@ export function ActivityPage() {
 
   return (
     <>
-      <h1 tabIndex={-1}>{t('activity.title.default')}</h1>
+      <PageHeader title={t('activity.title.default')} />
       <Select
-        isInline
+        isLabelInline
         label={t('activity.period.label')}
+        placeholder={t('activity.period.label')}
         value={String(period)}
         options={PERIODS.map((days) => ({
           id: String(days),
-          name: t(`activity.period.days${days}`),
+          label: t(`activity.period.days${days}`),
         }))}
         onChange={(id) => setPeriod(PERIODS.find((days) => String(days) === id) ?? period)}
       />
       {/* Always there, so that screen readers hear the new numbers after a change of period. */}
       <div role="status">
-        {stats.isPending && <p>{t('activity.loading.default')}</p>}
+        {stats.isPending && <Text tone="muted">{t('activity.loading.default')}</Text>}
         {stats.data && <Summary stats={stats.data} />}
       </div>
       {stats.isError && !stats.data && (
@@ -54,17 +53,17 @@ function Summary({ stats }: { stats: Schema<'RunStats'> }) {
   const { from, to, total, failureRate, longestSeconds } = stats;
   const dates = { from: format.day(from), to: format.day(to) };
 
-  if (total === 0) return <p>{t('activity.summary.empty', dates)}</p>;
+  if (total === 0) return <Text>{t('activity.summary.empty', dates)}</Text>;
 
   return (
-    <p>
+    <Text>
       {t('activity.summary.runs', { ...dates, total })}{' '}
       {failureRate === undefined
         ? t('activity.summary.noneFinished')
         : t('activity.summary.failureRate', { rate: format.rate(failureRate) })}
       {longestSeconds !== undefined &&
         ` ${t('activity.summary.longest', { duration: format.duration(longestSeconds) })}`}
-    </p>
+    </Text>
   );
 }
 
@@ -80,7 +79,9 @@ function Details({ stats }: { stats: Schema<'RunStats'> }) {
 
   return (
     <>
-      <p className={styles.note}>{t('activity.utc.default')}</p>
+      <Text variant="label" tone="muted">
+        {t('activity.utc.default')}
+      </Text>
       <StatsTable
         title={t('activity.totals.title')}
         columns={[t('activity.column.status'), t('activity.column.runs')]}
@@ -90,10 +91,9 @@ function Details({ stats }: { stats: Schema<'RunStats'> }) {
         ]}
       />
       {stats.failingWorkflows.length === 0 ? (
-        <>
-          <h2 className={styles.heading}>{t('activity.failing.title')}</h2>
-          <p>{t('activity.failing.none')}</p>
-        </>
+        <Panel title={t('activity.failing.title')} isBare>
+          <Text>{t('activity.failing.none')}</Text>
+        </Panel>
       ) : (
         <StatsTable
           title={t('activity.failing.title')}
@@ -104,11 +104,12 @@ function Details({ stats }: { stats: Schema<'RunStats'> }) {
           ]}
           rows={stats.failingWorkflows.map(({ workflowId, name, failed, finished }) => ({
             key: workflowId,
+            textValue: name ?? t('activity.failing.deleted'),
             name:
               name === undefined ? (
                 t('activity.failing.deleted')
               ) : (
-                <Link to={`/workflows/${workflowId}/runs`}>{name}</Link>
+                <Link href={`/workflows/${workflowId}/runs`}>{name}</Link>
               ),
             values: [failed, finished],
           }))}
@@ -123,7 +124,12 @@ function Details({ stats }: { stats: Schema<'RunStats'> }) {
         ]}
         rows={[...stats.days].reverse().map((day) => ({
           key: day.date,
-          name: <time dateTime={day.date}>{format.day(day.date)}</time>,
+          textValue: format.day(day.date),
+          name: (
+            <time dateTime={day.date} className="whitespace-nowrap">
+              {format.day(day.date)}
+            </time>
+          ),
           values: [day.total, ...STATUSES.map((status) => day[status])],
         }))}
       />

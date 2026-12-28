@@ -22,6 +22,7 @@ The root `Makefile` delegates the server targets to `server/Makefile`. The Go ta
 | a gRPC method | `proto/area/<service>/v1/*.proto` → `make gen` → server in `internal/<service>/grpcapi/` |
 | SQL | `internal/<service>/store/queries/*.sql` → `make gen` (sqlc) |
 | a migration | `internal/<service>/store/migrations/` (timestamped, up + down) |
+| SQL or a migration of identity | `authkit/storage/postgres/{queries,migrations}/`, then `make -C authkit generate` |
 | shared code | `internal/platform/<package>/`, only if two or more services need it |
 | an environment variable | `config.go` of the service + `server/cmd/<service>/.env.example` (root `.env.example` for Compose and shared variables), prefixed with the service name (contract § 15) |
 | a provider | `internal/connector/providers/<name>/` + one line in `providers/all.go` (contract § 19) |
@@ -57,6 +58,20 @@ client, err := egress.New(egress.Config{Timeout: timeout, MaxResponseBytes: maxB
 - `egress.ErrForbiddenAddress` and `egress.ErrResponseTooLarge` (tested with `errors.Is`) are not worth a retry. A library may turn the second one into text while it reads a body (`oauth2` does).
 - An error of `Do` quotes the URL, and a refusal the resolved address. When the URL is a secret (a webhook), never log the error as it is. None of it goes to a user.
 - `-healthcheck` calls its own process on loopback, so it keeps its own `http.Client` with a timeout.
+
+## What lint refuses
+
+`server/.golangci.yml` (contract § 6), run by `make check` and by CI.
+
+| Refused | Instead |
+|---|---|
+| a service importing another one | its gRPC client (`gen/`) |
+| `app` importing `store`, `grpcapi`, `pgx` or `grpc` | declare the interface in `app`; an exception is written on its line: the composition root `engine/app`, and the call options of the generated client in `workflow/app` |
+| a provider importing `app`, `store` or `grpcapi` of `connector` | `catalog` |
+| `authkit` outside `identity`, except `authkit/principal` and `authkit/access` | |
+| `crypto/*` (except `crypto/tls`) and `golang.org/x/crypto`, outside tests | `platform/crypto` |
+| `time.Now`, `os.Getenv`, `fmt.Print`, the global `slog`, `panic` | the injected clock, `platform/config`, the injected logger, an error |
+| an error of another module returned as it is | `fmt.Errorf("…: %w", err)` |
 
 ## Pitfalls
 

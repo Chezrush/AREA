@@ -12,6 +12,7 @@ The result of sending a whole form.
 
 - `children`: The message.
 - `kind`: `error` (default, `role="alert"`) or `success` (`role="status"`).
+- `isAnnounced`: `false` inside a region that already announces what appears in it.
 
 ## Notes
 

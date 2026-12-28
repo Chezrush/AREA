@@ -5,6 +5,10 @@ import { type Tone, tones } from './tones';
 /** Props of {@link AreaCard}. */
 export interface AreaCardProps {
   name: string;
+  /** Level of the name in the page, 3 by default. */
+  level?: 2 | 3;
+  /** Id of the link of the name, such as to move the focus there. */
+  linkId?: string;
   /** Where the name leads. The whole card is not a link: it holds controls. */
   href: string;
   /** A FlowChain. */
@@ -66,6 +70,8 @@ function dripsOf(name: string) {
 /** One AREA of a list, as a block of its syrup. Put blocks in an {@link AreaStack}. */
 export function AreaCard({
   name,
+  level = 3,
+  linkId,
   href,
   chain,
   status,
@@ -79,6 +85,7 @@ export function AreaCard({
   notice,
   callToAction,
 }: AreaCardProps) {
+  const Title = `h${level}` as const;
   const colour: Tone = needsAction ? 'grenadine' : tone;
   const dry = isPaused && !needsAction;
   const { at, drops } = dripsOf(name);
@@ -100,20 +107,21 @@ export function AreaCard({
       <div className="@container relative">
         <div className="grid items-center gap-x-[28px] gap-y-[18px] @min-[720px]:grid-cols-[minmax(0,1.3fr)_minmax(0,1.05fr)_auto]">
           <div className="min-w-0">
-            <h3 className="font-poster text-[length:2.9rem] leading-[0.9] font-black tracking-[-0.022em] text-balance wrap-anywhere [font-stretch:64%]">
+            <Title className="font-poster text-[length:2.9rem] leading-[0.9] font-black tracking-[-0.022em] text-balance wrap-anywhere [font-stretch:64%]">
               <Link
+                {...(linkId !== undefined && { id: linkId })}
                 href={href}
                 className="cursor-pointer rounded-chip text-inherit no-underline hover:underline"
               >
                 {name}
               </Link>
-            </h3>
+            </Title>
             {description !== undefined && (
               <p className="type-body mt-2 font-medium">{description}</p>
             )}
           </div>
           <div className="min-w-0">{chain}</div>
-          <div className="flex items-center justify-between gap-[22px] @min-[720px]:justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-x-[22px] gap-y-3 @min-[720px]:flex-nowrap @min-[720px]:justify-end">
             <div className="flex flex-col items-start gap-[7px] @min-[720px]:items-end @min-[720px]:text-right">
               {status}
               {meta !== undefined && (

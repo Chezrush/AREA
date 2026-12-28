@@ -18,18 +18,21 @@ export interface Point {
 export interface PointListProps {
   /** Above the list, such as "What AREA can do". */
   title?: string;
+  /** Makes the title a heading of this level. */
+  titleLevel?: 3 | 4;
   points: readonly Point[];
 }
 
 /** Short lines of facts, such as permissions or what a file holds. */
-export function PointList({ title, points }: PointListProps) {
+export function PointList({ title, titleLevel, points }: PointListProps) {
+  const Title = titleLevel === undefined ? 'p' : (`h${titleLevel}` as const);
   const id = useId();
   return (
     <div className="min-w-0">
       {title !== undefined && (
-        <p id={id} className="mb-2 type-caption text-ink-2">
+        <Title id={id} className="mb-2 type-caption text-ink-2">
           {title}
-        </p>
+        </Title>
       )}
       <ul
         {...(title !== undefined && { 'aria-labelledby': id })}

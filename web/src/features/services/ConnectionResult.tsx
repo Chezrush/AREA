@@ -1,8 +1,8 @@
 import type { Schema } from '@area/api-client';
+import { FormMessage } from '@area/ui';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
-import { Alert } from '@/components/Alert';
 import { errorMessage } from '@/i18n/errorMessage';
 import { useLocalizedText } from '@/i18n/useLocalizedText';
 
@@ -35,9 +35,14 @@ export function ConnectionResult({ services, connections }: ConnectionResultProp
 
   return (
     <>
-      {result.error && <Alert>{errorMessage(t, result.error)}</Alert>}
-      <div role="status">
-        {service && <p>{t('services.connected.default', { service: localized(service.name) })}</p>}
+      {result.error && <FormMessage>{errorMessage(t, result.error)}</FormMessage>}
+      {/* Always there, so that screen readers hear the message. Empty, it takes no room. */}
+      <div role="status" className="empty:absolute">
+        {service && (
+          <FormMessage kind="success" isAnnounced={false}>
+            {t('services.connected.default', { service: localized(service.name) })}
+          </FormMessage>
+        )}
       </div>
     </>
   );

@@ -6,18 +6,6 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
-### Added
-
-- The Android APK of a release is served on `/download/area.apk` of production and staging as soon as the tag is released, and `redeploy` puts back the APK of the release it deploys (#386). Until now it was copied by hand.
-
-### Security
-
-- Compose networks are split (#655): the proxy, the web client and Redis can no longer open a connection to a gRPC service or to PostgreSQL. Callers are still not authenticated (ADR 0017), and OrbStack does not enforce the separation. The first deployment recreates every container; the former `area-<environment>_default` network stays, empty. The SYS-OBS demo now sends its events through the `area_services` network.
-
-### Added
-
-- `authkit/`, the identity library of ADR 0027, as a Go module of its own (#669). It holds no identity logic yet. `server/` points to it with a `replace` directive, the server images receive it as a named build context (`docker build --build-context authkit=authkit … server`), and `make check`, `make test`, the CI, the daily scan and Dependabot cover it. Its lint rules and a test refuse any import of `server/`.
-
 ### Changed
 
 - Mobile client (#285, #287): the list shows each AREA as a card with its chain of services, and puts first the ones whose service must be connected. It is read again when the user comes back to the app. The screen of an AREA shows its switch, its steps and its runs by day. When the server stops answering, the list read before stays on screen.
@@ -29,8 +17,41 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - Mobile client (#282): the screens use `@area/ui-native` and the tokens of `@area/ui-tokens` instead of their own components and palette. The app has a light and a dark theme and follows the phone; a saved choice is supported, with no screen to change it yet. What the screens do does not change.
 - `TextField` of `@area/ui-native` takes `onSubmit` and `returnKey`. A pending `Button` is one stop for a screen reader, a `Notice` is announced on iOS too, and the target of `Switch` is 48 dp on Android. `debug` no longer pulls `supports-color`, which installed React Native twice in the workspace.
 - The mobile client has an iOS bundle identifier (`com.area.mobile`), so that it can be installed on an iPhone from Xcode, for development.
+- The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.
+
+## [0.3.0] - 2026-12-28
+
+### Security
+
+- Production no longer serves the API documentation (#690): `/api/docs` and `/api/openapi.yaml` answer `404`. Staging and the development stack still serve them.
+- Compose networks are split (#655): the proxy, the web client and Redis can no longer open a connection to a gRPC service or to PostgreSQL. Callers are still not authenticated (ADR 0017), and OrbStack does not enforce the separation. The first deployment recreates every container; the former `area-<environment>_default` network stays, empty. The SYS-OBS demo now sends its events through the `area_services` network.
+
+### Added
+
+- Database backups (#390): the `backup` service copies the database every 6 hours and keeps 14 days, on the disk of the host for a deployment (`BACKUP_INTERVAL_HOURS`, `BACKUP_RETENTION_DAYS`). They do not leave the host yet. See [backups](https://github.com/Chezrush/AREA/blob/v0.3.0/docs/en/backups.md).
+- `make restore BACKUP=<latest or a name>`, and `deploy/ssh/restore.sh` on a server, restore a copy in one command (#391). A copy that cannot be restored leaves the data unchanged. A deployment and a restore never run at the same time on a server. CI destroys and restores the database of a whole stack.
+- The Android APK of a release is served on `/download/area.apk` of production and staging as soon as the tag is released, and `redeploy` puts back the APK of the release it deploys (#386). Until now it was copied by hand.
+- `authkit/`, the identity library of ADR 0027, as a Go module of its own (#669). It holds no identity logic yet. `server/` points to it with a `replace` directive, the server images receive it as a named build context (`docker build --build-context authkit=authkit … server`), and `make check`, `make test`, the CI, the daily scan and Dependabot cover it. Its lint rules and a test refuse any import of `server/`.
+- A contrast test of the design tokens of `packages/ui-tokens`, in both themes (#248).
+
+### Changed
+
+- Lint enforces the code contract (#681), in `server/` and `authkit/`: boundaries between services and layers (`depguard`), no `time.Now`, `panic` or global logger (`forbidigo`), wrapped errors and about forty other linters. Size and complexity linters stay off. `connector` hands the time of a call to its providers (`catalog.Call.Now`), and the additional data of its sealed columns moved from `connector/store/aad` to `connector/aad`.
 - The Go checks of `server/` and `authkit/` share `go.mk`. The `Lint`, `Tests` and `Vulnérabilités` CI jobs now run once per module (#669).
 - The Go code of the server is in English (#680): comments, log messages, errors and test messages. Log messages such as `appel gRPC` or `requête HTTP` are now `gRPC call` and `HTTP request`, the internal error sent to gRPC callers is `internal error`, and the API documentation page declares `lang="en"`.
+- `@area/ui` (#592): grouped choices in `Select` and `Menu`, an account panel in `SideNav`, and small options that the web client needs (title levels, ids, `inputRef`, `inputMode`, `aria-label`).
+- Web client (#592, #248, #249): the frame of the pages and the sign-in pages use the component library `@area/ui` and its tokens. A user has a side navigation, which becomes a rail on a tablet and two bars on a phone.
+- Web client (#248): a dark theme, which follows the system. The browser accessibility checks also run in it.
+- Web client (#593): the activity, services, workflows and runs pages use `@area/ui`. They show the same data and offer the same actions as before.
+- Web client (#593): the workflow builder uses `@area/ui`, with the same steps and the same rules.
+
+### Fixed
+
+- `@area/ui`: a long list or menu scrolls inside a low window, instead of covering its button and choosing an option by itself. The block of an AREA fits a 320 px screen, and the phone bars of `SideNav` scroll away on a very low window.
+
+### Removed
+
+- Web client (#593): the local components, the CSS Modules and the first palette, which nothing uses any more.
 
 ## [0.2.0] - 2026-12-27
 

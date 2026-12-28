@@ -20,6 +20,9 @@ Un choix unique dans une liste qui s’ouvre.
 - `name` : Nom dans un formulaire.
 - `isDisabled, isRequired` : États.
 - `isLabelVisible` (`true` par défaut) : Masque le libellé, qui nomme toujours le champ. `isLabelInline` : Le libellé à côté du champ.
+- `options[].lang` : Langue d’un libellé qui n’est pas dans la langue de la page.
+- `groups` : `{ id, label, options }`, après `options`. La valeur choisie s’écrit `groupe · option`.
+- `requiredLabel` : Lu avec le champ, comme « Obligatoire » : un bouton ne peut pas être marqué obligatoire.
 
 ## Notes
 

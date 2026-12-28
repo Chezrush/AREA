@@ -35,7 +35,7 @@ const server = (body: object = stats()) => ({
 });
 const summary = (text: RegExp) => screen.findByText(text);
 const rows = (name: string) =>
-  within(screen.getByRole('table', { name }))
+  within(screen.getByRole('grid', { name }))
     .getAllByRole('row')
     .slice(1)
     .map((row) => row.textContent);
@@ -68,7 +68,7 @@ describe('ActivityPage', () => {
     renderAt('/activity');
 
     expect(await summary(/^No run from/)).toBeInTheDocument();
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('grid')).not.toBeInTheDocument();
   });
 
   it('asks for the chosen period, in UTC days', async () => {
@@ -111,7 +111,7 @@ describe('ActivityPage', () => {
     await summary(/^Runs from/);
     expect(rows('Workflows that fail most')).toEqual(['Deleted workflow34']);
     expect(
-      within(screen.getByRole('table', { name: 'Workflows that fail most' })).queryByRole('link'),
+      within(screen.getByRole('grid', { name: 'Workflows that fail most' })).queryByRole('link'),
     ).not.toBeInTheDocument();
   });
 

@@ -5,11 +5,12 @@
 #   make check   lint, tests, vulnerabilities and generated-code check
 #   make test    tests only
 #   make gen     regenerate the code from the contracts
+#   make backup  copy the database now; make restore BACKUP=<latest|file name> puts a copy back
 #   make apk     build the Android APK, then served by web on /download/area.apk
 
 JS_PACKAGES := $(wildcard web/package.json mobile/package.json packages/*/package.json)
 
-.PHONY: dev check test gen migrate migration apk
+.PHONY: dev check test gen migrate migration apk backup restore
 
 dev:
 	docker compose up --build --watch
@@ -30,9 +31,16 @@ endif
 
 gen:
 	$(MAKE) -C server generate
+	$(MAKE) -C authkit generate
 ifneq ($(JS_PACKAGES),)
 	pnpm -r --if-present run gen
 endif
+
+backup:
+	docker compose exec backup sh /backup.sh create
+
+restore:
+	deploy/compose/restore.sh $(or $(BACKUP),$(error BACKUP=<latest or a name from: docker compose exec backup sh /backup.sh list>))
 
 apk:
 	docker compose --profile apk build mobile-builder

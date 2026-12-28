@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -43,10 +44,14 @@ func (h healthServer) Check(ctx context.Context, req *healthpb.HealthCheckReques
 func healthPool(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("read the database URL: %w", err)
 	}
 	cfg.MaxConns = 1
 	// Without it, an attempt to reach a silent host keeps the only slot after its request gave up.
 	cfg.ConnConfig.ConnectTimeout = probeTimeout
-	return pgxpool.NewWithConfig(ctx, cfg)
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("open the health pool: %w", err)
+	}
+	return pool, nil
 }

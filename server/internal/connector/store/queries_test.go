@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -16,9 +17,9 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
+	"github.com/Chezrush/AREA/server/internal/connector/aad"
 	"github.com/Chezrush/AREA/server/internal/connector/app"
 	"github.com/Chezrush/AREA/server/internal/connector/store"
-	"github.com/Chezrush/AREA/server/internal/connector/store/aad"
 	"github.com/Chezrush/AREA/server/internal/connector/store/db"
 	"github.com/Chezrush/AREA/server/internal/connector/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -96,7 +97,7 @@ func TestTokensAreOnlyCiphertextInTheDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, secret := range []string{plainAccess, plainRefresh} {
-		if bytes.Contains(access, []byte(secret)) || bytes.Contains(refresh, []byte(secret)) || bytes.Contains([]byte(dump), []byte(secret)) {
+		if bytes.Contains(access, []byte(secret)) || bytes.Contains(refresh, []byte(secret)) || strings.Contains(dump, secret) {
 			t.Fatalf("%q is readable in the database", secret)
 		}
 	}

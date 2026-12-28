@@ -189,6 +189,13 @@ services:
     # pg_stat_statements is read by the development observability stack only.
     command: !reset null
 
+  # On the disk of the host, not in a volume of the project: removing the stack with its volumes leaves
+  # the copies.
+  backup:
+    mem_limit: 256m
+    volumes:
+      - /opt/area/backups/${AREA_ENVIRONMENT}:/backups
+
   redis:
     ports: !reset []
 

@@ -103,9 +103,8 @@ func userMessage(user app.User) *identityv1.User {
 // apiError maps err to the gRPC error of this service. An unexpected error is
 // logged here, since its cause does not leave the service.
 func (s *Server) apiError(ctx context.Context, operation string, err error) error {
-	var known *apperr.Error
-	if !errors.As(err, &known) {
-		s.logger.ErrorContext(ctx, operation+" failed", slog.Any("error", err))
+	if _, ok := errors.AsType[*apperr.Error](err); !ok {
+		s.logger.ErrorContext(ctx, "call failed", slog.String("operation", operation), slog.Any("error", err))
 	}
 	return apperr.ToGRPC(errorDomain, err)
 }

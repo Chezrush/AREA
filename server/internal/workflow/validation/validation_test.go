@@ -275,85 +275,111 @@ func TestStructure(t *testing.T) {
 
 	run(t, []testCase{
 		{name: "empty graph", graph: &workflowv1.Graph{}, want: []string{
-			"workflow.no_trigger /graph/nodes", "validation.required /graph/nodes"}},
+			"workflow.no_trigger /graph/nodes", "validation.required /graph/nodes",
+		}},
 		{name: "no reaction", graph: chain(trg()), want: []string{"validation.required /graph/nodes"}},
 		{name: "no trigger", graph: chain(r("1"), r("2")), want: []string{"workflow.no_trigger /graph/nodes"}},
 		{name: "second trigger", graph: chain(trg(), r("1"), named(trg(), "t2")), want: []string{
-			"workflow.second_trigger /graph/nodes/2 t2"}},
+			"workflow.second_trigger /graph/nodes/2 t2",
+		}},
 		{name: "trigger with another id", graph: chain(named(trg(), "start"), r("1")), want: []string{
-			"workflow.invalid_node_id /graph/nodes/0/id start"}},
+			"workflow.invalid_node_id /graph/nodes/0/id start",
+		}},
 		{name: "reaction named trigger", graph: chain(trg(), r("1"), r("trigger")), want: []string{
 			"workflow.invalid_node_id /graph/nodes/2/id trigger", "workflow.invalid_edge /graph/edges/1/to trigger",
-			"workflow.cycle /graph/edges/1 trigger"}},
+			"workflow.cycle /graph/edges/1 trigger",
+		}},
 		{name: "trigger id without a trigger", graph: chain(r("trigger")), want: []string{
-			"workflow.invalid_node_id /graph/nodes/0/id trigger", "workflow.no_trigger /graph/nodes"}},
+			"workflow.invalid_node_id /graph/nodes/0/id trigger", "workflow.no_trigger /graph/nodes",
+		}},
 		{name: "duplicate id", graph: graph(nodes{trg(), r("1"), r("1")}, next("trigger", "1")), want: []string{
-			"workflow.invalid_node_id /graph/nodes/2/id 1"}},
+			"workflow.invalid_node_id /graph/nodes/2/id 1",
+		}},
 		{name: "malformed id", graph: chain(trg(), r("Not valid")), want: []string{"validation.format /graph/nodes/1/id"}},
 		{name: "unknown kind", graph: chain(trg(), r("1"), unknownKind), want: []string{
-			"validation.invalid /graph/nodes/2/kind 2"}},
+			"validation.invalid /graph/nodes/2/kind 2",
+		}},
 		{name: "condition with a component", graph: chain(trg(), r("1"), conditionWithComponent), want: []string{
 			"validation.invalid /graph/nodes/2/serviceId c", "validation.invalid /graph/nodes/2/componentId c",
-			"validation.invalid /graph/nodes/2/params c"}},
+			"validation.invalid /graph/nodes/2/params c",
+		}},
 		{name: "reaction with a condition", graph: chain(trg(), reactionWithCondition), want: []string{
-			"validation.invalid /graph/nodes/1/condition 1"}},
+			"validation.invalid /graph/nodes/1/condition 1",
+		}},
 
 		{name: "second condition", graph: graph(
 			nodes{trg(), exists("a"), exists("b"), r("1")},
 			next("trigger", "a"), yes("a", "b"), yes("b", "1")), want: []string{
-			"workflow.second_condition /graph/nodes/2 b"}},
+			"workflow.second_condition /graph/nodes/2 b",
+		}},
 		{name: "nested condition listed first", graph: graph(
 			nodes{exists("inner"), trg(), exists("outer"), r("1")},
 			next("trigger", "outer"), no("outer", "inner"), yes("inner", "1")), want: []string{
-			"workflow.second_condition /graph/nodes/0 inner"}},
+			"workflow.second_condition /graph/nodes/0 inner",
+		}},
 		{name: "branches that merge", graph: graph(
 			nodes{trg(), exists("c"), r("1"), r("2"), r("3")},
 			next("trigger", "c"), yes("c", "1"), no("c", "2"), next("1", "3"), next("2", "3")), want: []string{
-			"workflow.merge /graph/edges/4 3"}},
+			"workflow.merge /graph/edges/4 3",
+		}},
 		{name: "both branches to one node", graph: graph(
 			nodes{trg(), exists("c"), r("1")}, next("trigger", "c"), yes("c", "1"), no("c", "1")), want: []string{
-			"workflow.merge /graph/edges/2 1"}},
+			"workflow.merge /graph/edges/2 1",
+		}},
 		{name: "cycle", graph: graph(
 			nodes{trg(), r("1"), r("2")}, next("trigger", "1"), next("1", "2"), next("2", "1")), want: []string{
-			"workflow.merge /graph/edges/2 1", "workflow.cycle /graph/edges/2 1"}},
+			"workflow.merge /graph/edges/2 1", "workflow.cycle /graph/edges/2 1",
+		}},
 		{name: "self loop", graph: graph(
 			nodes{trg(), r("1")}, next("trigger", "1"), next("1", "1")), want: []string{
-			"workflow.merge /graph/edges/1 1", "workflow.cycle /graph/edges/1 1"}},
+			"workflow.merge /graph/edges/1 1", "workflow.cycle /graph/edges/1 1",
+		}},
 		{name: "cycle apart from the trigger", graph: graph(
 			nodes{trg(), r("1"), r("2"), r("3")}, next("trigger", "1"), next("2", "3"), next("3", "2")), want: []string{
 			"workflow.unreachable_node /graph/nodes/2 2", "workflow.unreachable_node /graph/nodes/3 3",
-			"workflow.cycle /graph/edges/2 2"}},
+			"workflow.cycle /graph/edges/2 2",
+		}},
 		{name: "unreachable nodes keep their references", graph: graph(
 			nodes{trg(), r("1"), r("2"), send(t, "3", map[string]any{"body": "{{ node_2.message_id }}"})},
 			next("trigger", "1"), next("2", "3")), want: []string{
-			"workflow.unreachable_node /graph/nodes/2 2", "workflow.unreachable_node /graph/nodes/3 3"}},
+			"workflow.unreachable_node /graph/nodes/2 2", "workflow.unreachable_node /graph/nodes/3 3",
+		}},
 		{name: "two edges on next", graph: graph(
 			nodes{trg(), r("1"), r("2")}, next("trigger", "1"), next("trigger", "2")), want: []string{
-			"workflow.invalid_edge /graph/edges/1 trigger"}},
+			"workflow.invalid_edge /graph/edges/1 trigger",
+		}},
 		{name: "two edges on true", graph: graph(
 			nodes{trg(), exists("c"), r("1"), r("2")}, next("trigger", "c"), yes("c", "1"), yes("c", "2")), want: []string{
-			"workflow.invalid_edge /graph/edges/2 c"}},
+			"workflow.invalid_edge /graph/edges/2 c",
+		}},
 		{name: "same edge twice", graph: graph(
 			nodes{trg(), r("1")}, next("trigger", "1"), next("trigger", "1")), want: []string{
-			"workflow.invalid_edge /graph/edges/1 trigger"}},
+			"workflow.invalid_edge /graph/edges/1 trigger",
+		}},
 		{name: "next out of a condition", graph: graph(
 			nodes{trg(), exists("c"), r("1")}, next("trigger", "c"), next("c", "1")), want: []string{
-			"workflow.invalid_edge /graph/edges/1/branch c"}},
+			"workflow.invalid_edge /graph/edges/1/branch c",
+		}},
 		{name: "true out of a reaction", graph: graph(
 			nodes{trg(), r("1"), r("2")}, next("trigger", "1"), yes("1", "2")), want: []string{
-			"workflow.invalid_edge /graph/edges/1/branch 1"}},
+			"workflow.invalid_edge /graph/edges/1/branch 1",
+		}},
 		{name: "no branch", graph: graph(
 			nodes{trg(), r("1")}, edge("trigger", "1", workflowv1.Branch_BRANCH_UNSPECIFIED)), want: []string{
-			"workflow.invalid_edge /graph/edges/0/branch trigger"}},
+			"workflow.invalid_edge /graph/edges/0/branch trigger",
+		}},
 		{name: "unknown ends", graph: graph(
 			nodes{trg(), r("1")}, next("trigger", "1"), next("x", "y")), want: []string{
-			"workflow.invalid_edge /graph/edges/1/from", "workflow.invalid_edge /graph/edges/1/to"}},
+			"workflow.invalid_edge /graph/edges/1/from", "workflow.invalid_edge /graph/edges/1/to",
+		}},
 		{name: "unknown end of an edge of a known node", graph: graph(
 			nodes{trg(), r("1")}, next("trigger", "1"), next("1", "x"), next("y", "1")), want: []string{
-			"workflow.invalid_edge /graph/edges/1/to 1", "workflow.invalid_edge /graph/edges/2/from 1"}},
+			"workflow.invalid_edge /graph/edges/1/to 1", "workflow.invalid_edge /graph/edges/2/from 1",
+		}},
 		{name: "edge into the trigger", graph: graph(
 			nodes{trg(), r("1")}, next("trigger", "1"), next("1", "trigger")), want: []string{
-			"workflow.invalid_edge /graph/edges/1/to trigger", "workflow.cycle /graph/edges/1 trigger"}},
+			"workflow.invalid_edge /graph/edges/1/to trigger", "workflow.cycle /graph/edges/1 trigger",
+		}},
 	})
 }
 
@@ -365,7 +391,8 @@ func TestComponentsAndParameters(t *testing.T) {
 	with := func(params map[string]any) *workflowv1.Graph { return chain(trigger(t), send(t, "1", params)) }
 	one := func(name, param string, value any) testCase {
 		return testCase{name: name, graph: with(map[string]any{param: value}), want: []string{
-			"workflow.invalid_param /graph/nodes/1/params/" + param + " 1"}}
+			"workflow.invalid_param /graph/nodes/1/params/" + param + " 1",
+		}}
 	}
 	bare := send(t, "1")
 	bare.Params = nil
@@ -377,18 +404,24 @@ func TestComponentsAndParameters(t *testing.T) {
 
 	run(t, []testCase{
 		{name: "unknown service", graph: chain(trigger(t), component(reaction, "nope", "send")), want: []string{
-			"workflow.unknown_component /graph/nodes/1/serviceId 1"}},
+			"workflow.unknown_component /graph/nodes/1/serviceId 1",
+		}},
 		{name: "unknown reaction", graph: chain(trigger(t), component(reaction, "mail", "nope")), want: []string{
-			"workflow.unknown_component /graph/nodes/1/componentId 1"}},
+			"workflow.unknown_component /graph/nodes/1/componentId 1",
+		}},
 		{name: "action used as a reaction", graph: chain(trigger(t), component(reaction, "mail", "received")), want: []string{
-			"workflow.unknown_component /graph/nodes/1/componentId 1"}},
+			"workflow.unknown_component /graph/nodes/1/componentId 1",
+		}},
 		{name: "no service and no component", graph: chain(trigger(t), component(reaction, "", "")), want: []string{
-			"validation.required /graph/nodes/1/serviceId 1", "validation.required /graph/nodes/1/componentId 1"}},
+			"validation.required /graph/nodes/1/serviceId 1", "validation.required /graph/nodes/1/componentId 1",
+		}},
 		{name: "required parameter missing", graph: chain(trigger(t), bare), want: []string{
-			"workflow.invalid_param /graph/nodes/1/params/to 1"}},
+			"workflow.invalid_param /graph/nodes/1/params/to 1",
+		}},
 		{name: "unknown parameters, in order, escaped", graph: with(map[string]any{"z": 1, "y/~": 1, "a/b~c": 1}), want: []string{
 			"workflow.invalid_param /graph/nodes/1/params/a~1b~0c 1", "workflow.invalid_param /graph/nodes/1/params/y~1~0 1",
-			"workflow.invalid_param /graph/nodes/1/params/z 1"}},
+			"workflow.invalid_param /graph/nodes/1/params/z 1",
+		}},
 		one("number for a string", "body", 1),
 		one("boolean for a string", "body", true),
 		one("null", "body", nil),
@@ -397,7 +430,8 @@ func TestComponentsAndParameters(t *testing.T) {
 		one("reference for an integer", "count", "{{ trigger.subject }}"),
 		one("fraction for an integer", "count", 1.5),
 		{name: "integer too large to be exact", graph: chain(trigger(t, map[string]any{"max": 1e300}), send(t, "1")), want: []string{
-			"workflow.invalid_param /graph/nodes/0/params/max trigger"}},
+			"workflow.invalid_param /graph/nodes/0/params/max trigger",
+		}},
 		one("below the minimum", "count", 0),
 		one("above the maximum", "count", 6),
 		one("not in the enum", "level", "medium"),
@@ -409,16 +443,21 @@ func TestComponentsAndParameters(t *testing.T) {
 		one("date", "day", "13/12/2026"),
 		one("date-time", "at", "2026-12-13"),
 		{name: "infinite number", graph: chain(trigger(t), notFinite), want: []string{
-			"workflow.invalid_param /graph/nodes/1/params/ratio 1"}},
+			"workflow.invalid_param /graph/nodes/1/params/ratio 1",
+		}},
 		{name: "null character", graph: with(map[string]any{"body": "a\x00b"}), want: []string{
-			"validation.invalid /graph/nodes/1/params/body 1"}},
+			"validation.invalid /graph/nodes/1/params/body 1",
+		}},
 		{name: "malformed reference", graph: with(map[string]any{"body": "{{ trigger.subject"}), want: []string{
-			"template.syntax /graph/nodes/1/params/body 1"}},
+			"template.syntax /graph/nodes/1/params/body 1",
+		}},
 		{name: "nothing is evaluated", graph: with(map[string]any{"body": "{{ printf 1 }}"}), want: []string{
-			"template.syntax /graph/nodes/1/params/body 1"}},
+			"template.syntax /graph/nodes/1/params/body 1",
+		}},
 		{name: "reference in the trigger", graph: chain(badTrigger, send(t, "1")), want: []string{
 			"workflow.invalid_reference /graph/nodes/0/params/folder trigger",
-			"workflow.invalid_param /graph/nodes/0/params/max trigger"}},
+			"workflow.invalid_param /graph/nodes/0/params/max trigger",
+		}},
 	})
 }
 
@@ -436,7 +475,8 @@ func TestReferencesAndConditions(t *testing.T) {
 	}
 	value := func(name, v, code string) testCase {
 		return testCase{name: name, graph: condition(when("c", v, workflowv1.Operator_OPERATOR_EXISTS)), want: []string{
-			code + " /graph/nodes/1/condition/value c"}}
+			code + " /graph/nodes/1/condition/value c",
+		}}
 	}
 	unknown := send(t, "1")
 	unknown.ComponentId = "nope"
@@ -452,23 +492,29 @@ func TestReferencesAndConditions(t *testing.T) {
 		{name: "a node of the other branch", graph: graph(
 			nodes{trigger(t), exists("c"), send(t, "1"), send(t, "2", body("{{ node_1.message_id }}"))},
 			next("trigger", "c"), yes("c", "1"), no("c", "2")), want: []string{
-			"workflow.invalid_reference /graph/nodes/3/params/body 2"}},
+			"workflow.invalid_reference /graph/nodes/3/params/body 2",
+		}},
 		{name: "a condition publishes nothing", graph: graph(
 			nodes{trigger(t), exists("c"), send(t, "1", body("{{ node_c.result }}"))},
 			next("trigger", "c"), yes("c", "1")), want: []string{
-			"workflow.invalid_reference /graph/nodes/2/params/body 1"}},
+			"workflow.invalid_reference /graph/nodes/2/params/body 1",
+		}},
 		{name: "a node not linked yet may refer to the trigger", graph: graph(
 			nodes{trigger(t), send(t, "1"), send(t, "2", body("{{ trigger.subject }}")), exists("c"), send(t, "3", body("{{ trigger.body }}"))},
 			next("trigger", "1")), want: []string{
 			"workflow.unreachable_node /graph/nodes/2 2", "workflow.unreachable_node /graph/nodes/3 c",
-			"workflow.unreachable_node /graph/nodes/4 3", "workflow.invalid_reference /graph/nodes/4/params/body 3"}},
+			"workflow.unreachable_node /graph/nodes/4 3", "workflow.invalid_reference /graph/nodes/4/params/body 3",
+		}},
 		{name: "no trigger to refer to", graph: chain(send(t, "1", body("{{ trigger.subject }}"))), want: []string{
-			"workflow.no_trigger /graph/nodes", "workflow.invalid_reference /graph/nodes/0/params/body 1"}},
+			"workflow.no_trigger /graph/nodes", "workflow.invalid_reference /graph/nodes/0/params/body 1",
+		}},
 		{name: "keys of an unknown component are not guessed", graph: chain(trigger(t), unknown, send(t, "2", body("{{ node_1.anything }}"))), want: []string{
-			"workflow.unknown_component /graph/nodes/1/componentId 1"}},
+			"workflow.unknown_component /graph/nodes/1/componentId 1",
+		}},
 
 		{name: "condition without its condition", graph: condition(noCondition), want: []string{
-			"validation.required /graph/nodes/1/condition c"}},
+			"validation.required /graph/nodes/1/condition c",
+		}},
 		value("no value", "", "validation.required"),
 		value("literal value", "urgent", "workflow.invalid_reference"),
 		value("two references", "{{ trigger.subject }}{{ trigger.sender }}", "workflow.invalid_reference"),
@@ -477,13 +523,17 @@ func TestReferencesAndConditions(t *testing.T) {
 		value("malformed value", "{{ trigger.subject", "template.syntax"),
 		value("undeclared key in a condition", "{{ trigger.body }}", "workflow.invalid_reference"),
 		{name: "no operator known", graph: condition(when("c", "{{ trigger.subject }}", workflowv1.Operator_OPERATOR_UNSPECIFIED)), want: []string{
-			"validation.invalid /graph/nodes/1/condition/operator c"}},
+			"validation.invalid /graph/nodes/1/condition/operator c",
+		}},
 		{name: "nothing to compare to", graph: condition(when("c", "{{ trigger.subject }}", workflowv1.Operator_OPERATOR_EQUALS)), want: []string{
-			"validation.required /graph/nodes/1/condition/compareTo c"}},
+			"validation.required /graph/nodes/1/condition/compareTo c",
+		}},
 		{name: "exists with a literal", graph: condition(when("c", "{{ trigger.subject }}", workflowv1.Operator_OPERATOR_EXISTS, "")), want: []string{
-			"validation.invalid /graph/nodes/1/condition/compareTo c"}},
+			"validation.invalid /graph/nodes/1/condition/compareTo c",
+		}},
 		{name: "null character in the literal", graph: condition(when("c", "{{ trigger.subject }}", workflowv1.Operator_OPERATOR_EQUALS, "\x00")), want: []string{
-			"validation.invalid /graph/nodes/1/condition/compareTo c"}},
+			"validation.invalid /graph/nodes/1/condition/compareTo c",
+		}},
 	})
 }
 
@@ -506,7 +556,8 @@ func TestGraphSizeIsBounded(t *testing.T) {
 		{name: "over 256 KiB", graph: body(strings.Repeat("x", validation.MaxGraphBytes)), want: []string{"validation.too_long /graph"}},
 		{name: "50 references", graph: body(strings.Repeat(reference, 50))},
 		{name: "51 references", graph: body(strings.Repeat(reference, 51)), want: []string{
-			"validation.too_long /graph/nodes/1/params/body 1"}},
+			"validation.too_long /graph/nodes/1/params/body 1",
+		}},
 	})
 }
 

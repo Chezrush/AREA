@@ -4,12 +4,12 @@ package requestid
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"net/http"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
+
+	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 )
 
 const (
@@ -35,9 +35,7 @@ func WithID(ctx context.Context, id string) context.Context {
 
 // New returns a random 128-bit identifier, in hexadecimal.
 func New() string {
-	var b [16]byte
-	_, _ = rand.Read(b[:]) // crypto/rand.Read never returns an error (Go ≥ 1.24)
-	return hex.EncodeToString(b[:])
+	return crypto.RandomHex(16)
 }
 
 // valid accepts an identifier given by the caller only when it is short and made of characters that
