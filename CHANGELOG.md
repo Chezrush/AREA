@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Added
+
+- Platform roles of the staff in `authkit/` (#672, ADR 0027): `principal` and `access` (the permission matrix and who may act on whom, no database needed), the `identity.staff_roles` table with at most one owner, and `identity staff set-owner|transfer-owner|grant|revoke` to set them from the server. No route checks a role yet. See `docs/en/platform-roles.md`.
+
 ### Changed
 
 - Sessions moved into `authkit/session` and now slide (#671): a session ends after 30 days without use, and at the latest 90 days after the sign-in (it lasted 7 days, fixed). Existing sessions stay valid and slide from their next use, but a web session opened before the update still ends 7 days after its sign-in, because its cookie does. A new web cookie lives until the maximum. A session records whether it is a back-office one, which then has its own limits (30 minutes without use, 8 hours at most); no route opens one yet. A session records its assurance level and second step, and `ValidateSession` returns them (gRPC only; no second factor exists yet). `IDENTITY_SESSION_TTL` is gone: use `IDENTITY_SESSION_IDLE_TTL`, `IDENTITY_SESSION_MAX_TTL` and the two `IDENTITY_BACKOFFICE_SESSION_*` variables. The identity database gets two migrations; "active in the last 7 days" now counts session use too.

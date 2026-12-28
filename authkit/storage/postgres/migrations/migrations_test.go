@@ -77,7 +77,7 @@ ALTER ROLE identity SET search_path = identity`); err != nil {
 	if err := up(ctx, t, u.String()); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
-	want := []string{"identity.email_confirmations", "identity.goose_db_version", "identity.sessions", "identity.users"}
+	want := []string{"identity.email_confirmations", "identity.goose_db_version", "identity.sessions", "identity.staff_roles", "identity.users"}
 	if got := tables(ctx, t, admin); !slices.Equal(got, want) {
 		t.Fatalf("tables after up = %v, want %v", got, want)
 	}

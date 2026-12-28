@@ -29,6 +29,13 @@ type Session struct {
 	BackOffice         bool
 }
 
+type StaffRole struct {
+	UserID    pgtype.UUID
+	Role      string
+	GrantedBy pgtype.UUID
+	GrantedAt pgtype.Timestamptz
+}
+
 type StatsUsersDaily struct {
 	Day      pgtype.Date
 	NewUsers int64

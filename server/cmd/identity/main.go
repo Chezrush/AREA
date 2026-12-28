@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -29,6 +30,13 @@ var (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == staffCommand {
+		if err := runStaff(context.Background(), os.Args[2:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	service.Main(service.Spec{
 		Name:       "identity",
 		EnvPrefix:  "IDENTITY_",
