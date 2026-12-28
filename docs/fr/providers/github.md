@@ -66,7 +66,7 @@ dans les paramètres de GitHub (Applications, Authorized OAuth Apps), où l'util
 
 | Source | Endpoint | Notes |
 | --- | --- | --- |
-| `github.repositories` | `GET /user/repos` | les dépôts publics de l'utilisateur, ceux auxquels il collabore et ceux de ses organisations, le dernier poussé d'abord ; `repository` les propose |
+| `github.repositories` | `GET /user/repos` | les dépôts publics de l'utilisateur, ceux auxquels il collabore et ceux de ses organisations, le dernier poussé d'abord, sans ceux qui sont archivés, désactivés ou dont les issues sont coupées ; `repository` les propose |
 | `github.labels` | `GET /repos/{owner}/{repo}/labels` | le parent est un dépôt ; aucun composant n'a encore de paramètre label |
 
 Les deux ne demandent rien de plus que `public_repo`. Un dépôt qui n'est pas à l'utilisateur se saisit.

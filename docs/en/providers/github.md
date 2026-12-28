@@ -63,7 +63,7 @@ stays listed in the GitHub settings (Applications, Authorized OAuth Apps), where
 
 | Source | Endpoint | Notes |
 | --- | --- | --- |
-| `github.repositories` | `GET /user/repos` | the public repositories of the user, those they collaborate on and those of their organizations, last pushed first; `repository` proposes them |
+| `github.repositories` | `GET /user/repos` | the public repositories of the user, those they collaborate on and those of their organizations, last pushed first, without the archived and disabled ones and those with issues turned off; `repository` proposes them |
 | `github.labels` | `GET /repos/{owner}/{repo}/labels` | the parent is a repository; no component has a label parameter yet |
 
 Both need no more than `public_repo`. A repository that is not the user's is typed.

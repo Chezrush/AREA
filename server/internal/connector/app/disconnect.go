@@ -11,9 +11,12 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
-// Disconnect deletes a connection of the user with its tokens, then withdraws
-// the access at the provider. In this order, a provider that fails never keeps a
-// token in the database, and two calls never revoke twice.
+// Disconnect deletes a connection of the user with its tokens, and returns. The
+// access is then withdrawn at the provider without the caller, who would otherwise
+// be told of a failure once everything is deleted. In this order, a provider that
+// fails never keeps a token in the database, and two calls never revoke twice. A
+// crash in between leaves an access that the product cannot use any more, and that
+// the provider still accepts.
 func (c *Connections) Disconnect(ctx context.Context, userID uuid.UUID, connectionID string) error {
 	notFound := apperr.New(apperr.ConnectionNotFound, "No such connection.")
 	id, err := uuid.Parse(connectionID)
@@ -27,7 +30,8 @@ func (c *Connections) Disconnect(ctx context.Context, userID uuid.UUID, connecti
 	if err != nil {
 		return err
 	}
-	c.revoke(ctx, userID, providerID, stored)
+	detached := context.WithoutCancel(ctx)
+	c.lasting.Go(func() { c.revoke(detached, userID, providerID, stored) })
 	return nil
 }
 
@@ -45,8 +49,7 @@ func (c *Connections) revoke(ctx context.Context, userID uuid.UUID, providerID s
 		return
 	}
 	access.Client, access.ClientID, access.ClientSecret = c.client, p.config.ClientID, p.config.ClientSecret
-	// Nothing can be tried again: a caller that gives up does not stop it.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.settings.RevokeTimeout)
+	ctx, cancel := context.WithTimeout(ctx, c.settings.RevokeTimeout)
 	defer cancel()
 	if err := p.revoke(ctx, access); err != nil {
 		log.WarnContext(ctx, "connection deleted, but its revocation failed", describe(err))

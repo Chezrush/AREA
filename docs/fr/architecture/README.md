@@ -405,17 +405,26 @@ tables des quatre schémas sont **construites**.
      démarré le flux peut s'en servir : le code est alors échangé et la connexion enregistrée.
 
   En une seule étape, le `state` déciderait seul à qui est le compte : un attaquant pourrait envoyer sa
-  propre URL d'autorisation et faire relier à son compte celui du lecteur. Ici, l'attaquant ne voit
-  jamais le ticket, et l'app du lecteur est refusée avec `connection.invalid_state`. Une app qui
-  intercepte le lien détient un ticket que seule la session de cet utilisateur peut utiliser. Un callback
-  rejoué ne trouve plus de `state`, car le premier l'a remplacé par le ticket. (**Construit** côté serveur)
+  propre URL d'autorisation et faire relier à son compte celui du lecteur. Ici, le lien
+  ouvre l'app du lecteur, qui est refusée avec `connection.invalid_state`, et l'attaquant ne voit pas le
+  ticket, tant que c'est bien notre app que le lien ouvre. Un callback rejoué ne trouve plus de `state`,
+  car le premier l'a remplacé par le ticket. (**Construit** côté serveur)
+
+  **Limite d'un schéma personnalisé.** N'importe quelle app peut déclarer `area://`. Une app hostile sur le
+  téléphone d'une victime peut ouvrir une URL d'autorisation qu'un attaquant a démarrée, recevoir le
+  ticket et le remettre à l'attaquant, qui termine avec sa propre session : le compte de la victime est
+  alors relié à celui de l'attaquant. La victime voit au plus l'écran de consentement du fournisseur, et
+  rien du tout si l'accès était déjà accordé. Les deux étapes n'empêchent pas cela. En production,
+  `CONNECTOR_MOBILE_RETURN_URLS` ne doit contenir qu'un lien `https` vérifié, que le système n'ouvre que
+  dans notre app.
 - L'app n'est ouverte que par les liens de `CONNECTOR_MOBILE_RETURN_URLS` (`area://services` par défaut),
   comparés à l'identique. Celui qui déploie le serveur contrôle la liste ; un client ne fait qu'en
   choisir un (`returnTo`), et `connector` refuse de démarrer avec un lien `http` ou qui a une query. Le
-  schéma personnalisé est la solution de repli : un lien vérifié (Android App Links, iOS Universal Links)
-  demande que `/.well-known/assetlinks.json` et `apple-app-site-association` nomment le certificat et
-  l'équipe qui signent l'app pour l'hôte du serveur, ce que le projet n'a pas fixé. Un tel lien `https`
-  s'ajoute à la liste sans changer le code. (**Construit**)
+  schéma personnalisé est fait pour le développement : un lien vérifié (Android App Links, iOS Universal
+  Links) demande que `/.well-known/assetlinks.json` et `apple-app-site-association` nomment le certificat
+  et l'équipe qui signent l'app pour l'hôte du serveur. Le projet ne sert pas encore ces fichiers : la
+  limite ci-dessus vaut jusque-là ; le lien `https` remplace ensuite le schéma dans la liste sans changer
+  le code. (Liste **construite**, liens vérifiés **non construits**)
 - Un jeton d'accès est rafraîchi quand il sert et qu'il va expirer, la connexion étant verrouillée
   pour que deux appels ne le rafraîchissent pas en même temps. Un fournisseur qui répond
   `invalid_grant` fait passer la connexion en `needs_reauth` ; une panne la laisse connectée. (**Construit**)
@@ -436,10 +445,14 @@ tables des quatre schémas sont **construites**.
   connexions sont quand même renvoyées, sans ces deux champs. (**Construit**)
 - `DELETE /api/v1/connections/{connectionId}` (#482) met d'abord en pause les workflows qui dépendent du
   service, avec leurs hooks (`PauseDependents`), puis supprime la connexion et ses jetons en une
-  transaction, et demande seulement ensuite au fournisseur de révoquer l'accès, dans la limite de
-  `CONNECTOR_REVOKE_TIMEOUT` (3 s). Si la mise en pause échoue, rien n'est supprimé et la requête peut
-  être renvoyée. Si la révocation échoue, les jetons sont supprimés quand même : l'échec est journalisé
-  par son type et n'est pas retenté. Un workflow activé entre les deux étapes échoue à son prochain poll
+  transaction, qui attend un rafraîchissement en cours, pour que les derniers jetons soient ceux qui sont
+  révoqués. La réponse part à ce moment. Le fournisseur est prié de révoquer l'accès après elle, dans la
+  limite de `CONNECTOR_REVOKE_TIMEOUT` (3 s), et `connector` l'attend avant de s'arrêter. Si la mise en
+  pause échoue, rien n'est supprimé et la requête peut être renvoyée. Si la révocation échoue, les jetons
+  sont supprimés quand même : l'échec est journalisé par son type et n'est pas retenté. Un plantage entre
+  la suppression et la révocation laisse la même chose, sans trace dans les logs : le produit n'a plus
+  aucun jeton, mais le fournisseur les accepte jusqu'à leur expiration, affiche toujours l'application, et
+  Discord garde le webhook. L'utilisateur peut retirer l'accès chez le fournisseur. Un workflow activé entre les deux étapes échoue à son prochain poll
   avec `connection.not_found`. Se reconnecter n'active pas les workflows. (**Construit**)
 - `GET /api/v1/services/{serviceId}/options` liste les choix d'un paramètre (#485). `connector` lit au
   plus cinq pages du fournisseur par requête, dans la limite de `CONNECTOR_OPTIONS_TIMEOUT` (4 s), et les

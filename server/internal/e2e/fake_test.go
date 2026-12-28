@@ -60,6 +60,10 @@ func (f *fakeProviders) serve(w http.ResponseWriter, r *http.Request) {
 	switch path := r.URL.Path; {
 	case path == "/login/oauth/access_token":
 		answer(http.StatusOK, map[string]any{"access_token": "github-token", "token_type": "bearer", "scope": "public_repo"})
+	case path == "/user/repos":
+		answer(http.StatusOK, []map[string]any{{"full_name": "octo/repo"}})
+	case path == "/applications/fake-github_client_id/token" && r.Method == http.MethodDelete:
+		w.WriteHeader(http.StatusNoContent)
 	case path == "/user":
 		answer(http.StatusOK, map[string]any{"id": 42, "login": "ada"})
 	case path == "/repos/octo/repo/issues" && r.Method == http.MethodGet:

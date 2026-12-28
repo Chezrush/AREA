@@ -144,7 +144,8 @@ type Settings struct {
 	// RedirectURL is the redirect URI registered at every provider.
 	RedirectURL string
 	// ReturnURLs are the only links that a flow of the app may come back to. The
-	// first one is the default.
+	// first one is the default. A custom scheme is not safe in production: see
+	// ReturnToApp.
 	ReturnURLs []string
 	// StateTTL is how long a user has to grant access.
 	StateTTL time.Duration
@@ -153,8 +154,8 @@ type Settings struct {
 	RefreshMargin time.Duration
 	// ProviderTimeout bounds the call that refreshes a token.
 	ProviderTimeout time.Duration
-	// RevokeTimeout bounds the revocation of a deleted connection, for which the
-	// user waits.
+	// RevokeTimeout bounds the revocation of a deleted connection, for which only
+	// the stop of the process waits.
 	RevokeTimeout time.Duration
 }
 
@@ -184,8 +185,9 @@ type Connections struct {
 	client    *http.Client
 	clock     Clock
 	providers map[string]provider
-	// renewals counts the refreshes that run, some without a caller any more.
-	renewals sync.WaitGroup
+	// lasting counts the calls to providers that go on without their caller:
+	// refreshes and revocations.
+	lasting  sync.WaitGroup
 	settings Settings
 	logger   *slog.Logger
 }

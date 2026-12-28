@@ -50,10 +50,10 @@ de `discord.com` ou `discordapp.com` est accepté.
 ## Déconnexion
 
 Le webhook est supprimé avec `DELETE /webhooks/{id}/{token}`
-([webhooks](https://discord.com/developers/docs/resources/webhook#delete-webhook-with-token)), puis les
+([webhooks](https://discord.com/developers/docs/resources/webhook#delete-webhook-with-token)), et les
 jetons sont révoqués avec `POST /oauth2/token/revoke`
-([OAuth2](https://discord.com/developers/docs/topics/oauth2)) : un seul révoque les deux. Chacun est tenté
-même quand l'autre échoue.
+([OAuth2](https://discord.com/developers/docs/topics/oauth2)) : un seul révoque les deux. Les deux
+requêtes partent ensemble : l'une qui échoue ou ne répond pas n'arrête pas l'autre.
 
 ## Listes de choix
 

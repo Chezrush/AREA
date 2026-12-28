@@ -46,10 +46,10 @@ tokens; it is never logged nor returned to a client, and only a webhook of `disc
 ## Disconnection
 
 The webhook is deleted with `DELETE /webhooks/{id}/{token}`
-([webhooks](https://discord.com/developers/docs/resources/webhook#delete-webhook-with-token)), then the
+([webhooks](https://discord.com/developers/docs/resources/webhook#delete-webhook-with-token)), and the
 tokens are revoked with `POST /oauth2/token/revoke`
-([OAuth2](https://discord.com/developers/docs/topics/oauth2)): one of them revokes both. Each is tried
-even when the other fails.
+([OAuth2](https://discord.com/developers/docs/topics/oauth2)): one of them revokes both. The two
+requests are sent together, so that one that fails or hangs does not stop the other.
 
 ## Lists of choices
 

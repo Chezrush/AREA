@@ -385,17 +385,25 @@ tables of all four schemas are **built**.
      the flow can use it: then the code is exchanged and the connection saved.
 
   With one step, the state alone would decide whose account it is: an attacker could send their own
-  authorization URL and have the reader's account connected to theirs. Here the attacker never sees the
-  ticket, and the reader's app is refused with `connection.invalid_state`. An app that intercepts the
-  link holds a ticket that only the session of that user can use. A replayed callback finds no
-  state, since the first one replaced it by the ticket. (**Built** on the server)
+  authorization URL and have the reader's account connected to theirs. Here the link
+  opens the reader's app, which is refused with `connection.invalid_state`, and the attacker does not
+  see the ticket, as long as the link opens our app. A replayed callback finds no state, since the
+  first one replaced it by the ticket. (**Built** on the server)
+
+  **Limit of a custom scheme.** Any app can register `area://`. A hostile app on the phone of a victim can
+  open an authorization URL that an attacker started, receive the ticket, and hand it to the attacker,
+  who finishes with their own session: the account of the victim is then connected to the attacker's. The
+  victim sees at most the consent screen of the provider, and nothing at all when the access was already
+  granted. The two steps do not prevent this. In production, `CONNECTOR_MOBILE_RETURN_URLS` must hold a
+  verified `https` link only, which the system opens in our app alone.
 - The app is only opened by the links of `CONNECTOR_MOBILE_RETURN_URLS` (`area://services` by default),
   compared exactly. Whoever deploys the server controls the list; a client only picks one of them
   (`returnTo`), and `connector` refuses to start with an `http` link or one with a query. The custom
-  scheme is the fallback: a verified link (Android App Links, iOS Universal Links) needs
+  scheme is meant for development: a verified link (Android App Links, iOS Universal Links) needs
   `/.well-known/assetlinks.json` and `apple-app-site-association` to name the certificate and the team
-  that sign the app for the host of the server, which the project has not set. Such an `https` link can
-  be added to the list without a change of code. (**Built**)
+  that sign the app for the host of the server. The project does not serve these files yet, so the limit
+  above holds until it does; the `https` link then replaces the scheme in the list without a change of
+  code. (List **Built**, verified links **not built**)
 - An access token is refreshed when it is used and about to expire, with the connection locked so
   that two calls never refresh it at once. A provider that answers `invalid_grant` puts the
   connection in `needs_reauth`; an outage leaves it connected. (**Built**)
@@ -415,10 +423,14 @@ tables of all four schemas are **built**.
   returned, without these two fields. (**Built**)
 - `DELETE /api/v1/connections/{connectionId}` (#482) first pauses the workflows that depend on the
   service, with their hooks (`PauseDependents`), then deletes the connection and its tokens in one
-  transaction, and only then asks the provider to revoke the access, within
-  `CONNECTOR_REVOKE_TIMEOUT` (3 s). If pausing fails, nothing is deleted and the request can be sent
-  again. If the revocation fails, the tokens are gone all the same: the failure is logged by its kind and
-  not tried again. A workflow enabled between the two steps fails at its next poll with
+  transaction, which waits for a refresh that is running, so that the last tokens are the ones revoked.
+  The answer is sent then. The provider is asked to revoke the access after it, within
+  `CONNECTOR_REVOKE_TIMEOUT` (3 s), and `connector` waits for that before it stops. If pausing fails,
+  nothing is deleted and the request can be sent again. If the revocation fails, the tokens are gone all
+  the same: the failure is logged by its kind and not tried again. A crash between the deletion and the
+  revocation leaves the same thing without a log: the product holds no token any more, but the provider
+  still accepts them until they expire, still lists the application, and Discord keeps the webhook. The
+  user can remove the access at the provider. A workflow enabled between the two steps fails at its next poll with
   `connection.not_found`. Connecting again does not enable the workflows. (**Built**)
 - `GET /api/v1/services/{serviceId}/options` lists the choices of a parameter (#485). `connector` reads at
   most five pages of the provider for one request, within `CONNECTOR_OPTIONS_TIMEOUT` (4 s), and keeps

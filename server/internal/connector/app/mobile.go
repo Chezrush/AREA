@@ -56,8 +56,13 @@ func (c *Connections) returnURL(back Return) (string, error) {
 // It connects nothing. The browser has no session, and the state only proves who
 // started the flow, not who granted the access: with it alone, someone could
 // send their own authorization URL and have the account of the reader connected
-// to theirs. The link therefore carries a new secret, the ticket, that only the
-// device of the browser receives, and Finish asks for the session of the app.
+// to theirs. The link therefore carries a new secret, the ticket, to the device of
+// the browser, and Finish asks for the session of the app.
+//
+// This holds as long as the link opens our app. Any app can claim a custom scheme:
+// a hostile one on that device can hand the ticket to whoever started the flow,
+// whose session then finishes it with the account of the reader. Only a verified
+// https link prevents it, which production has to use (Settings.ReturnURLs).
 func (c *Connections) ReturnToApp(ctx context.Context, stateToken, code, providerError string) (string, error) {
 	if !strings.HasPrefix(stateToken, appPrefix) {
 		return "", nil

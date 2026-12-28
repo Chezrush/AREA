@@ -141,10 +141,10 @@ func (c *Connections) reject(ctx context.Context, userID uuid.UUID, providerID s
 // caller gives up. The caller therefore stops waiting when ctx ends, and the
 // update goes on without it.
 func (c *Connections) renew(ctx context.Context, userID uuid.UUID, providerID string, update func(context.Context, Stored) (Update, error)) error {
-	lasting := context.WithoutCancel(ctx)
+	detached := context.WithoutCancel(ctx)
 	done := make(chan error, 1)
-	c.renewals.Go(func() {
-		done <- c.hold(lasting, userID, providerID, func(current Stored) (Update, error) { return update(lasting, current) })
+	c.lasting.Go(func() {
+		done <- c.hold(detached, userID, providerID, func(current Stored) (Update, error) { return update(detached, current) })
 	})
 	select {
 	case err := <-done:
@@ -154,9 +154,10 @@ func (c *Connections) renew(ctx context.Context, userID uuid.UUID, providerID st
 	}
 }
 
-// Wait returns once no refresh is running, so that the process does not stop
-// between the answer of a provider and its storage. Each of them is bounded.
-func (c *Connections) Wait() { c.renewals.Wait() }
+// Wait returns once no refresh and no revocation is running, so that the process
+// does not stop between the answer of a provider and its storage, nor before a
+// deleted access is revoked. Each of them is bounded.
+func (c *Connections) Wait() { c.lasting.Wait() }
 
 // hold runs update while no other call can refresh the connection, after waiting
 // at most one ProviderTimeout for it. The slot is taken before the database
@@ -236,21 +237,6 @@ func (c *Connections) sendRefresh(ctx context.Context, providerID string, curren
 	return token.AccessToken, Update{Tokens: &sealed}, nil
 }
 
-// retryAfter reads the delay of a rate limit, in seconds or as a date (RFC 9110).
-func (c *Connections) retryAfter(header http.Header) time.Duration {
-	named := header.Get("Retry-After")
-	wait := time.Duration(0)
-	if seconds, err := strconv.ParseInt(named, 10, 32); err == nil {
-		wait = time.Duration(seconds) * time.Second
-	} else if at, err := http.ParseTime(named); err == nil {
-		wait = at.Sub(c.clock.Now())
-	}
-	if wait <= 0 {
-		return defaultRetryAfter
-	}
-	return min(wait, maxRetryAfter)
-}
-
 func (c *Connections) fresh(expiresAt time.Time) bool {
 	return expiresAt.IsZero() || expiresAt.After(c.clock.Now().Add(c.settings.RefreshMargin))
 }
@@ -291,4 +277,19 @@ func renewedMeanwhile() error {
 
 func needsReauth() error {
 	return apperr.New(apperr.ConnectionNeedsReauth, "The service has to be connected again.")
+}
+
+// retryAfter reads the delay of a rate limit, in seconds or as a date (RFC 9110).
+func (c *Connections) retryAfter(header http.Header) time.Duration {
+	named := header.Get("Retry-After")
+	wait := time.Duration(0)
+	if seconds, err := strconv.ParseInt(named, 10, 32); err == nil {
+		wait = time.Duration(seconds) * time.Second
+	} else if at, err := http.ParseTime(named); err == nil {
+		wait = at.Sub(c.clock.Now())
+	}
+	if wait <= 0 {
+		return defaultRetryAfter
+	}
+	return min(wait, maxRetryAfter)
 }

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
@@ -32,13 +34,18 @@ func TestDisconnect(t *testing.T) {
 		t.Fatalf("someone else disconnected it: %d revocations, %d rows of tokens", len(f.revoked), f.countTokens(t))
 	}
 
-	// The user leaves meanwhile: the access is still revoked.
+	// The answer does not wait for the provider, and the access is still revoked
+	// once the request is over.
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	f.onRevoke = cancel
+	answered := make(chan struct{})
+	f.onRevoke = func() { <-answered }
 	if err := f.connections.Disconnect(ctx, f.user, id); err != nil {
 		t.Fatalf("Disconnect(): %v", err)
 	}
+	cancel()
+	close(answered)
+	f.connections.Wait()
 	if len(f.revoked) != 1 || strings.Contains(f.logs.String(), "revocation failed") {
 		t.Fatalf("%d revocations, logs: %s", len(f.revoked), f.logs)
 	}
@@ -54,6 +61,7 @@ func TestDisconnect(t *testing.T) {
 	wantCode(t, err, apperr.ConnectionNotFound)
 
 	wantCode(t, f.connections.Disconnect(context.Background(), f.user, id), apperr.ConnectionNotFound)
+	f.connections.Wait()
 	if len(f.revoked) != 1 {
 		t.Error("revoked twice")
 	}
@@ -75,6 +83,7 @@ func TestAFailedRevocationDeletesTheConnection(t *testing.T) {
 			if err := f.connections.Disconnect(context.Background(), f.user, f.list(t)[0].ID.String()); err != nil {
 				t.Fatalf("Disconnect(): %v", err)
 			}
+			f.connections.Wait()
 			if len(f.list(t)) != 0 || f.countTokens(t) != 0 {
 				t.Error("the connection is still there")
 			}
@@ -97,7 +106,56 @@ func TestDisconnectWithoutRevocation(t *testing.T) {
 	if err := f.connections.Disconnect(context.Background(), f.user, f.list(t)[0].ID.String()); err != nil {
 		t.Fatalf("Disconnect(): %v", err)
 	}
+	f.connections.Wait()
 	if len(f.list(t)) != 0 || f.countTokens(t) != 0 || !strings.Contains(f.logs.String(), "no revocation") {
 		t.Errorf("logs: %s", f.logs)
 	}
+}
+
+// The tokens that a running refresh is about to replace are of no use: the new
+// ones have to be revoked.
+func TestDisconnectingDuringARefresh(t *testing.T) {
+	f := newFixture(t)
+	f.connect(t, "fake")
+	id := f.list(t)[0].ID.String()
+	f.clock.Advance(2 * time.Hour)
+	arrived, release := f.hang(t)
+	var both sync.WaitGroup
+	both.Go(func() {
+		if _, err := f.connections.AccessToken(context.Background(), f.user, "fake"); err != nil {
+			t.Errorf("AccessToken(): %v", err)
+		}
+	})
+	<-arrived
+	both.Go(func() {
+		if err := f.connections.Disconnect(context.Background(), f.user, id); err != nil {
+			t.Errorf("Disconnect(): %v", err)
+		}
+	})
+	f.waitForABlockedQuery(t)
+	release()
+	both.Wait()
+	f.connections.Wait()
+	if len(f.revoked) != 1 || f.revoked[0].AccessToken != "access-2" || f.revoked[0].RefreshToken != "refresh-2" {
+		t.Errorf("revoked %+v", f.revoked)
+	}
+	if f.countTokens(t) != 0 {
+		t.Error("the refresh stored tokens again")
+	}
+}
+
+func (f *fixture) waitForABlockedQuery(t *testing.T) {
+	t.Helper()
+	const blocked = `SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`
+	for range 500 {
+		var n int
+		if err := f.pool.QueryRow(context.Background(), blocked).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("no query waits for the refresh")
 }

@@ -51,6 +51,10 @@ const (
 // ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection,
 // FinishConnection and ListOptions act for the user that the gateway token names: no request carries a user_id.
 //
+// ReturnToApp is called without a gateway token as well: the browser of the
+// mobile app has no session. It names no user, and the state it brings is used
+// once.
+//
 // Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
 // only uses a connection that belongs to that user. This is an exception to
@@ -103,10 +107,10 @@ type ConnectorServiceClient interface {
 	// Errors: INVALID_ARGUMENT (request.invalid: user_id is not a UUID, or more
 	// than 100 providers), UNAVAILABLE.
 	CheckConnections(ctx context.Context, in *CheckConnectionsRequest, opts ...grpc.CallOption) (*CheckConnectionsResponse, error)
-	// DeleteConnection removes a connection of the user with its tokens, then asks
-	// the provider to withdraw the access when it can. A provider that fails to is
-	// logged and changes nothing to the answer: the tokens are gone. It does not
-	// look at the workflows, which the caller pauses first (workflow
+	// DeleteConnection removes a connection of the user with its tokens and
+	// answers. The provider is asked to withdraw the access afterwards, when it can:
+	// a failure is only logged, since the tokens are gone. It does not look at the
+	// workflows, which the caller pauses first (workflow
 	// PauseDependents).
 	//
 	// Errors: NOT_FOUND (connection.not_found: unknown, already deleted, or another
@@ -133,8 +137,11 @@ type ConnectorServiceClient interface {
 	// ReturnToApp is the first half of the end of a flow started by the mobile
 	// app, whose browser has no session. It takes what the provider sent to the
 	// redirect URI and returns the link that opens the app, with a ticket or an
-	// error code. It connects nothing: it cannot tell who holds the browser. It
-	// needs no user.
+	// error code. It connects nothing: it cannot tell who holds the browser.
+	//
+	// The ticket is only as safe as the link: with a custom scheme, a hostile app
+	// on the phone can receive it and hand it to whoever started the flow, who then
+	// gets the account granted there. Production uses a verified https link.
 	//
 	// Errors: UNAVAILABLE. A state that is unknown, used or expired is an error
 	// code in the link.
@@ -392,6 +399,10 @@ func (c *connectorServiceClient) Unsubscribe(ctx context.Context, in *Unsubscrib
 // ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection,
 // FinishConnection and ListOptions act for the user that the gateway token names: no request carries a user_id.
 //
+// ReturnToApp is called without a gateway token as well: the browser of the
+// mobile app has no session. It names no user, and the state it brings is used
+// once.
+//
 // Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
 // only uses a connection that belongs to that user. This is an exception to
@@ -444,10 +455,10 @@ type ConnectorServiceServer interface {
 	// Errors: INVALID_ARGUMENT (request.invalid: user_id is not a UUID, or more
 	// than 100 providers), UNAVAILABLE.
 	CheckConnections(context.Context, *CheckConnectionsRequest) (*CheckConnectionsResponse, error)
-	// DeleteConnection removes a connection of the user with its tokens, then asks
-	// the provider to withdraw the access when it can. A provider that fails to is
-	// logged and changes nothing to the answer: the tokens are gone. It does not
-	// look at the workflows, which the caller pauses first (workflow
+	// DeleteConnection removes a connection of the user with its tokens and
+	// answers. The provider is asked to withdraw the access afterwards, when it can:
+	// a failure is only logged, since the tokens are gone. It does not look at the
+	// workflows, which the caller pauses first (workflow
 	// PauseDependents).
 	//
 	// Errors: NOT_FOUND (connection.not_found: unknown, already deleted, or another
@@ -474,8 +485,11 @@ type ConnectorServiceServer interface {
 	// ReturnToApp is the first half of the end of a flow started by the mobile
 	// app, whose browser has no session. It takes what the provider sent to the
 	// redirect URI and returns the link that opens the app, with a ticket or an
-	// error code. It connects nothing: it cannot tell who holds the browser. It
-	// needs no user.
+	// error code. It connects nothing: it cannot tell who holds the browser.
+	//
+	// The ticket is only as safe as the link: with a custom scheme, a hostile app
+	// on the phone can receive it and hand it to whoever started the flow, who then
+	// gets the account granted there. Production uses a verified https link.
 	//
 	// Errors: UNAVAILABLE. A state that is unknown, used or expired is an error
 	// code in the link.
