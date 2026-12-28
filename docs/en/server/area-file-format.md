@@ -8,7 +8,7 @@ the format, version 1. The JSON Schema of the file is `WorkflowFile` in
 [`triage.area.json`](../../../server/internal/workflow/app/portable/testdata/triage.area.json).
 
 - Media type: `application/vnd.area.workflow+json`. Extension: `.area.json`. Encoding: UTF-8.
-- Export: `GET /v1/workflows/{workflowId}/export`.
+- Export: `GET /v1/workflows/{workflowId}/export`. Import: `POST /v1/workflows/import`.
 
 ## Fields
 
@@ -69,3 +69,35 @@ from AREA".
 - A field that version 1 does not describe is refused too: nothing in a file is ignored in silence.
 - A new version comes with a new golden file. The one of the version before stays, and proves that it is
   still read.
+
+## Importing
+
+The body is `{ "file", "params", "name", "enabled", "dryRun" }`, where `file` is the content of the file as it
+is. The checks run in this order and the first one that fails gives the code of the `422`:
+
+| Check | Code |
+|---|---|
+| It is a workflow file | `import.invalid_format` |
+| Its version is known | `import.unsupported_version` |
+| The digest matches | `import.integrity_failed` |
+| It follows its version: no unknown field, and each setting names a node and a parameter without a value | `import.invalid_format` |
+| Values are given only for the settings of the file | `request.validation_failed` |
+| The rules of a save: structure, components of the catalogue, parameters, references | `request.validation_failed`, with the node of each error |
+| The user has connected every service that needs an account | `import.service_missing`, with one error and one `serviceId` per service |
+
+Then the workflow is created by the same code as `POST /v1/workflows`, in one transaction, paused unless
+`enabled` is true. Nothing is stored before that, so a refusal leaves nothing behind. The
+`Idempotency-Key` header works as for a creation, and is useful in the same case: when `engine` cannot be
+told, the answer is `503`, the workflow is saved, and repeating the request with the same key finishes the work
+without a second workflow.
+
+With `dryRun: true`, nothing is created. The answer lists the services with what the user has of each
+(`connected`, `needs_reauth`, `missing`, `not_needed`) and the settings with their labels. A client shows that
+form, then sends the same file with `params`. A dry run does not count the workflows of the user: the real
+import can still answer `409 workflow.limit_reached`.
+
+Limits: the request is at most 1 MiB, and the graph follows the limits of a save (100 nodes, 256 KiB).
+A file is not limited to 256 KiB, because an indented file can be larger than the graph that it holds.
+
+A setting whose parameter is not in the catalogue of the server is refused with `workflow.invalid_param`, even
+left empty: the file comes from another version of the service, and a save would refuse that parameter too.

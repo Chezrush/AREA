@@ -131,6 +131,13 @@ var operationCodes = map[string]map[int][]string{
 		422: {"request.validation_failed"},
 	},
 	"deleteWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
+	"importWorkflow": {
+		401: {"auth.unauthenticated"},
+		409: {"idempotency.key_reused", "idempotency.in_progress", "workflow.limit_reached"},
+		422: {
+			"request.validation_failed", "import.invalid_format", "import.unsupported_version", "import.integrity_failed", "import.service_missing",
+		},
+	},
 	"exportWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"listRuns":       {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"startRun": {
@@ -603,6 +610,15 @@ func contractCases(t *testing.T) []contractCase {
 		unauthenticated("deleteWorkflow"),
 		{operation: "deleteWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
 		{operation: "deleteWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "importWorkflow", status: 200, body: `{"file":{},"dryRun":true}`},
+		{operation: "importWorkflow", status: 201},
+		{operation: "importWorkflow", status: 400, code: apperr.RequestInvalid, body: "{"},
+		unauthenticated("importWorkflow"),
+		{operation: "importWorkflow", status: 409, code: apperr.IdempotencyKeyReused, arrange: workflowAnswers(keyReused)},
+		{operation: "importWorkflow", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
+		{operation: "importWorkflow", status: 422, code: apperr.RequestValidationFailed, body: `{"file":"{}"}`},
+		{operation: "importWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
 		{operation: "exportWorkflow", status: 200},
 		{operation: "exportWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},

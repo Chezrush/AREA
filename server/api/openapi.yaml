@@ -601,6 +601,76 @@ paths:
         "422": { $ref: "#/components/responses/ValidationFailed" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/workflows/import:
+    post:
+      operationId: importWorkflow
+      tags: [Workflows]
+      summary: Create a workflow from an exported file
+      description: |
+        The file is checked in this order: version of the format, integrity, content, then the rules of
+        the creation of a workflow, then the services that the user has connected. A refusal creates
+        nothing, and nothing of the file is executed. The new workflow belongs to the user, acts with
+        their own accounts, and is paused unless `enabled` is true. As for a creation,
+        `503 server.unavailable` can leave it saved: repeat the request with the same `Idempotency-Key`.
+
+        With `dryRun`, nothing is created: the answer is a `200` that lists the services and the settings
+        to fill in. A service to connect and an empty setting are then no error; the other refusals stay.
+
+        Codes of a `422`, besides those of the creation:
+
+        - `import.invalid_format`: not a workflow file, or not one that follows its version;
+        - `import.unsupported_version`: the server does not read this version of the format;
+        - `import.integrity_failed`: the file was damaged or edited since the export;
+        - `import.service_missing`: `errors` has one entry per service to connect, with its `serviceId`
+          and the code `import.service_missing`, or `connection.needs_reauth` for an expired access;
+        - `request.validation_failed`: a `field` starts with `/file` for what the file holds and with
+          `/params/{nodeId}/{param}` for a setting. An empty required setting is `validation.required`, a
+          value for anything but a setting `validation.invalid`.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file]
+              additionalProperties: false
+              properties:
+                file:
+                  type: object
+                  description: The content of the file, a `WorkflowFile`, sent as it was exported.
+                  x-go-type: json.RawMessage
+                params: { $ref: "#/components/schemas/SettingValues" }
+                name:
+                  type: string
+                  description: Replaces the name that the file gives.
+                  minLength: 1
+                  maxLength: 100
+                enabled: { type: boolean, description: "Omitted, the new workflow is paused." }
+                dryRun: { type: boolean, description: Check the file and create nothing. }
+      responses:
+        "200":
+          description: "Dry run: what the import would create and what it still needs."
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportPreview" }
+        "201":
+          description: Workflow created as version 1.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workflow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/workflows/{workflowId}:
     parameters:
       - $ref: "#/components/parameters/WorkflowId"
@@ -1417,6 +1487,9 @@ components:
         code: { $ref: "#/components/schemas/ErrorCode" }
         message: { type: string, description: English text for developers. }
         nodeId: { $ref: "#/components/schemas/NodeId" }
+        serviceId:
+          allOf: [{ $ref: "#/components/schemas/CatalogId" }]
+          description: Service to connect first.
     HealthStatus:
       type: string
       enum: [ok, fail]
@@ -1883,6 +1956,49 @@ components:
           properties:
             algorithm: { type: string, enum: [sha256] }
             digest: { type: string, pattern: "^[0-9a-f]{64}$" }
+    SettingValues:
+      type: object
+      description: |
+        Values of the settings, by node id and then by parameter. An empty text leaves the parameter out.
+      example: { trigger: { repository: octo/repo } }
+      maxProperties: 100
+      additionalProperties: { type: object, additionalProperties: true }
+    ImportPreview:
+      type: object
+      required: [name, requiredServices, settings]
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        description: { $ref: "#/components/schemas/WorkflowDescription" }
+        requiredServices:
+          type: array
+          description: The services of the workflow, in the order of its nodes.
+          items: { $ref: "#/components/schemas/RequiredService" }
+        settings:
+          type: array
+          description: The parameters to send in `params`.
+          items: { $ref: "#/components/schemas/WorkflowSetting" }
+    RequiredService:
+      type: object
+      required: [serviceId, state]
+      additionalProperties: false
+      properties:
+        serviceId: { $ref: "#/components/schemas/CatalogId" }
+        state:
+          type: string
+          description: |
+            `missing` and `needs_reauth` prevent the creation; `not_needed` is for a service without accounts.
+          enum: [connected, needs_reauth, missing, not_needed]
+        accountLabel: { type: string, description: Name of the connected account. }
+    WorkflowSetting:
+      type: object
+      required: [nodeId, param, label, required]
+      additionalProperties: false
+      properties:
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        param: { type: string }
+        label: { $ref: "#/components/schemas/LocalizedText" }
+        required: { type: boolean }
     Run:
       type: object
       required: [id, workflowId, workflowVersion, status, createdAt]

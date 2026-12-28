@@ -44,6 +44,8 @@ func TestMessagesHaveTheFieldsOfTheAPI(t *testing.T) {
 		renamed map[string]string
 		// internal lists the fields the HTTP API does not show.
 		internal []string
+		// added lists the fields that no message has: gateway writes them itself.
+		added []string
 	}{
 		{schema: "Workflow", message: &workflowv1.Workflow{}, internal: []string{"versionId"}},
 		{schema: "WorkflowBlocker", message: &workflowv1.Blocker{}, renamed: map[string]string{"providerId": "serviceId"}},
@@ -54,7 +56,7 @@ func TestMessagesHaveTheFieldsOfTheAPI(t *testing.T) {
 		{schema: "Node", message: &workflowv1.Node{}, renamed: map[string]string{"providerId": "serviceId"}},
 		{schema: "Edge", message: &workflowv1.Edge{}},
 		{schema: "Condition", message: &workflowv1.Condition{}},
-		{schema: "FieldError", message: &workflowv1.Violation{}},
+		{schema: "FieldError", message: &workflowv1.Violation{}, added: []string{"serviceId"}},
 	} {
 		t.Run(tc.schema, func(t *testing.T) {
 			fields := tc.message.ProtoReflect().Descriptor().Fields()
@@ -69,6 +71,7 @@ func TestMessagesHaveTheFieldsOfTheAPI(t *testing.T) {
 				}
 				got = append(got, name)
 			}
+			got = append(got, tc.added...)
 			slices.Sort(got)
 			want := slices.Sorted(maps.Keys(properties(t, all, tc.schema)))
 			if diff := cmp.Diff(want, got); diff != "" {

@@ -141,12 +141,19 @@ func newStack(t *testing.T, env map[string]string) *stack {
 }
 
 // signedIn accepts every session as one of its user: identity is not part of the stack.
+// userSession is the session of the user of the stack.
+const userSession = "session"
+
 type signedIn struct {
 	httpapi.Identity
 	user string
 }
 
-func (s signedIn) ValidateSession(context.Context, *identityv1.ValidateSessionRequest, ...grpc.CallOption) (*identityv1.ValidateSessionResponse, error) {
+// The session of any other user is their id.
+func (s signedIn) ValidateSession(_ context.Context, in *identityv1.ValidateSessionRequest, _ ...grpc.CallOption) (*identityv1.ValidateSessionResponse, error) {
+	if session := in.GetSessionToken(); session != userSession {
+		return &identityv1.ValidateSessionResponse{User: &identityv1.User{Id: session}}, nil
+	}
 	return &identityv1.ValidateSessionResponse{User: &identityv1.User{Id: s.user}}, nil
 }
 
@@ -180,18 +187,28 @@ func (s *stack) change(t *testing.T, method string, body any) httpapi.Workflow {
 // call sends a request of the user to the public API, with a JSON body if any.
 func (s *stack) call(t *testing.T, method, path string, body []byte) *httptest.ResponseRecorder {
 	t.Helper()
-	return send(t, s.api, method, path, body, nil)
+	return s.callAs(t, userSession, method, path, body)
+}
+
+func (s *stack) callAs(t *testing.T, session, method, path string, body []byte) *httptest.ResponseRecorder {
+	t.Helper()
+	return sendAs(t, s.api, session, method, path, body, nil)
 }
 
 // send makes a request of the user to the public API.
 func send(t *testing.T, api http.Handler, method, path string, body []byte, header http.Header) *httptest.ResponseRecorder {
+	t.Helper()
+	return sendAs(t, api, userSession, method, path, body, header)
+}
+
+func sendAs(t *testing.T, api http.Handler, session, method, path string, body []byte, header http.Header) *httptest.ResponseRecorder {
 	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), method, path, bytes.NewReader(body))
 	maps.Copy(req.Header, header)
 	if len(body) > 0 {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	req.Header.Set("Authorization", "Bearer session")
+	req.Header.Set("Authorization", "Bearer "+session)
 	rec := httptest.NewRecorder()
 	api.ServeHTTP(rec, req)
 	return rec

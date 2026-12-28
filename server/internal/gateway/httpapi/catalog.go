@@ -175,7 +175,13 @@ func component(d declaration) (Component, error) {
 	return c, nil
 }
 
-func localizedText(t *connectorv1.LocalizedText) LocalizedText {
+// translated is a text of any service of the catalogue or of the workflows.
+type translated interface {
+	GetEn() string
+	GetFr() string
+}
+
+func localizedText(t translated) LocalizedText {
 	return LocalizedText{En: t.GetEn(), Fr: t.GetFr()}
 }
 
