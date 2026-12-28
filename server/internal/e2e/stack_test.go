@@ -365,6 +365,7 @@ func startEngine(t *testing.T, lis net.Listener, connectorAddr, workflowAddr str
 	srv := guarded(verifier, "engine", logger,
 		enginev1.EngineService_SetHook_FullMethodName,
 		enginev1.EngineService_RecordEvents_FullMethodName,
+		enginev1.EngineService_LatestRuns_FullMethodName,
 	)
 	runtime := func(mode string) service.Runtime {
 		return service.Runtime{

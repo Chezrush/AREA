@@ -9,9 +9,10 @@ import "google/protobuf/timestamp.proto";
 // EngineService drives the runs of every workflow: hooks, received events,
 // runs and their steps.
 //
-// Callers: workflow (SetHook), connector (RecordEvents, webhooks after the
-// MVP), gateway (ListRuns, CountRuns, GetRun, GetRunStats). Those four read the
-// user from the signed internal token issued by gateway, never from the request.
+// Callers: workflow (SetHook, LatestRuns), connector (RecordEvents, webhooks
+// after the MVP), gateway (all the others). For gateway, the user comes from the
+// signed internal token that it issued, never from the request. SetHook,
+// LatestRuns and RecordEvents take what the calling service asserts.
 //
 // Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
 // the stable code of the HTTP API and whose domain is "area.engine".
@@ -90,6 +91,13 @@ service EngineService {
   //
   // Errors: those of ListRuns.
   rpc CountRuns(CountRunsRequest) returns (CountRunsResponse);
+
+  // LatestRuns returns the newest run of each workflow of one user, in one call.
+  // A workflow that never ran, or of another user, is left out.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID, or
+  // more than 1000 workflows), UNAVAILABLE (database down).
+  rpc LatestRuns(LatestRunsRequest) returns (LatestRunsResponse);
 
   // GetRun returns one run of the caller with its steps. Another user's run
   // is NOT_FOUND, never PERMISSION_DENIED.
@@ -360,6 +368,29 @@ message CountRunsResponse {
   int64 attention = 10;
   // RUN_GROUP_REVIEW.
   int64 review = 11;
+}
+
+// LatestRunsRequest names workflows of one user.
+message LatestRunsRequest {
+  string user_id = 1;
+  // At most 1000.
+  repeated string workflow_ids = 2;
+}
+
+// LatestRun is the newest run of a workflow, finished or not.
+message LatestRun {
+  string workflow_id = 1;
+  string run_id = 2;
+  string workflow_version_id = 3;
+  RunStatus status = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // Last node that the run started; empty before the first one.
+  string node_id = 6;
+}
+
+// LatestRunsResponse has at most one run per workflow asked, in no order.
+message LatestRunsResponse {
+  repeated LatestRun runs = 1;
 }
 
 // GetRunRequest names one run.

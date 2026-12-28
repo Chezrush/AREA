@@ -1515,6 +1515,191 @@ func (x *CountRunsResponse) GetReview() int64 {
 	return 0
 }
 
+// LatestRunsRequest names workflows of one user.
+type LatestRunsRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// At most 1000.
+	WorkflowIds   []string `protobuf:"bytes,2,rep,name=workflow_ids,json=workflowIds,proto3" json:"workflow_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LatestRunsRequest) Reset() {
+	*x = LatestRunsRequest{}
+	mi := &file_area_engine_v1_engine_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LatestRunsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LatestRunsRequest) ProtoMessage() {}
+
+func (x *LatestRunsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_area_engine_v1_engine_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LatestRunsRequest.ProtoReflect.Descriptor instead.
+func (*LatestRunsRequest) Descriptor() ([]byte, []int) {
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *LatestRunsRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *LatestRunsRequest) GetWorkflowIds() []string {
+	if x != nil {
+		return x.WorkflowIds
+	}
+	return nil
+}
+
+// LatestRun is the newest run of a workflow, finished or not.
+type LatestRun struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	WorkflowId        string                 `protobuf:"bytes,1,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	RunId             string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	WorkflowVersionId string                 `protobuf:"bytes,3,opt,name=workflow_version_id,json=workflowVersionId,proto3" json:"workflow_version_id,omitempty"`
+	Status            RunStatus              `protobuf:"varint,4,opt,name=status,proto3,enum=area.engine.v1.RunStatus" json:"status,omitempty"`
+	CreatedAt         *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Last node that the run started; empty before the first one.
+	NodeId        string `protobuf:"bytes,6,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LatestRun) Reset() {
+	*x = LatestRun{}
+	mi := &file_area_engine_v1_engine_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LatestRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LatestRun) ProtoMessage() {}
+
+func (x *LatestRun) ProtoReflect() protoreflect.Message {
+	mi := &file_area_engine_v1_engine_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LatestRun.ProtoReflect.Descriptor instead.
+func (*LatestRun) Descriptor() ([]byte, []int) {
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *LatestRun) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
+}
+
+func (x *LatestRun) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *LatestRun) GetWorkflowVersionId() string {
+	if x != nil {
+		return x.WorkflowVersionId
+	}
+	return ""
+}
+
+func (x *LatestRun) GetStatus() RunStatus {
+	if x != nil {
+		return x.Status
+	}
+	return RunStatus_RUN_STATUS_UNSPECIFIED
+}
+
+func (x *LatestRun) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *LatestRun) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+// LatestRunsResponse has at most one run per workflow asked, in no order.
+type LatestRunsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Runs          []*LatestRun           `protobuf:"bytes,1,rep,name=runs,proto3" json:"runs,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LatestRunsResponse) Reset() {
+	*x = LatestRunsResponse{}
+	mi := &file_area_engine_v1_engine_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LatestRunsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LatestRunsResponse) ProtoMessage() {}
+
+func (x *LatestRunsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_area_engine_v1_engine_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LatestRunsResponse.ProtoReflect.Descriptor instead.
+func (*LatestRunsResponse) Descriptor() ([]byte, []int) {
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *LatestRunsResponse) GetRuns() []*LatestRun {
+	if x != nil {
+		return x.Runs
+	}
+	return nil
+}
+
 // GetRunRequest names one run.
 type GetRunRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1525,7 +1710,7 @@ type GetRunRequest struct {
 
 func (x *GetRunRequest) Reset() {
 	*x = GetRunRequest{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[14]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1537,7 +1722,7 @@ func (x *GetRunRequest) String() string {
 func (*GetRunRequest) ProtoMessage() {}
 
 func (x *GetRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[14]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1550,7 +1735,7 @@ func (x *GetRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunRequest.ProtoReflect.Descriptor instead.
 func (*GetRunRequest) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{14}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetRunRequest) GetRunId() string {
@@ -1570,7 +1755,7 @@ type GetRunResponse struct {
 
 func (x *GetRunResponse) Reset() {
 	*x = GetRunResponse{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[15]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1582,7 +1767,7 @@ func (x *GetRunResponse) String() string {
 func (*GetRunResponse) ProtoMessage() {}
 
 func (x *GetRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[15]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1595,7 +1780,7 @@ func (x *GetRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunResponse.ProtoReflect.Descriptor instead.
 func (*GetRunResponse) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{15}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetRunResponse) GetRun() *Run {
@@ -1620,7 +1805,7 @@ type GetRunStatsRequest struct {
 
 func (x *GetRunStatsRequest) Reset() {
 	*x = GetRunStatsRequest{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[16]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1632,7 +1817,7 @@ func (x *GetRunStatsRequest) String() string {
 func (*GetRunStatsRequest) ProtoMessage() {}
 
 func (x *GetRunStatsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[16]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1645,7 +1830,7 @@ func (x *GetRunStatsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunStatsRequest.ProtoReflect.Descriptor instead.
 func (*GetRunStatsRequest) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{16}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetRunStatsRequest) GetFrom() string {
@@ -1684,7 +1869,7 @@ type RunCounts struct {
 
 func (x *RunCounts) Reset() {
 	*x = RunCounts{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[17]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1696,7 +1881,7 @@ func (x *RunCounts) String() string {
 func (*RunCounts) ProtoMessage() {}
 
 func (x *RunCounts) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[17]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1709,7 +1894,7 @@ func (x *RunCounts) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RunCounts.ProtoReflect.Descriptor instead.
 func (*RunCounts) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{17}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RunCounts) GetTotal() int64 {
@@ -1761,7 +1946,7 @@ type DayStats struct {
 
 func (x *DayStats) Reset() {
 	*x = DayStats{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[18]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1773,7 +1958,7 @@ func (x *DayStats) String() string {
 func (*DayStats) ProtoMessage() {}
 
 func (x *DayStats) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[18]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1786,7 +1971,7 @@ func (x *DayStats) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DayStats.ProtoReflect.Descriptor instead.
 func (*DayStats) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{18}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *DayStats) GetDate() string {
@@ -1830,7 +2015,7 @@ type WorkflowFailures struct {
 
 func (x *WorkflowFailures) Reset() {
 	*x = WorkflowFailures{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[19]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1842,7 +2027,7 @@ func (x *WorkflowFailures) String() string {
 func (*WorkflowFailures) ProtoMessage() {}
 
 func (x *WorkflowFailures) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[19]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1855,7 +2040,7 @@ func (x *WorkflowFailures) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowFailures.ProtoReflect.Descriptor instead.
 func (*WorkflowFailures) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{19}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *WorkflowFailures) GetWorkflowId() string {
@@ -1900,7 +2085,7 @@ type GetRunStatsResponse struct {
 
 func (x *GetRunStatsResponse) Reset() {
 	*x = GetRunStatsResponse{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[20]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1912,7 +2097,7 @@ func (x *GetRunStatsResponse) String() string {
 func (*GetRunStatsResponse) ProtoMessage() {}
 
 func (x *GetRunStatsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[20]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1925,7 +2110,7 @@ func (x *GetRunStatsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRunStatsResponse.ProtoReflect.Descriptor instead.
 func (*GetRunStatsResponse) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{20}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetRunStatsResponse) GetFrom() string {
@@ -1995,7 +2180,7 @@ type StartRunRequest struct {
 
 func (x *StartRunRequest) Reset() {
 	*x = StartRunRequest{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[21]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2007,7 +2192,7 @@ func (x *StartRunRequest) String() string {
 func (*StartRunRequest) ProtoMessage() {}
 
 func (x *StartRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[21]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2020,7 +2205,7 @@ func (x *StartRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRunRequest.ProtoReflect.Descriptor instead.
 func (*StartRunRequest) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{21}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *StartRunRequest) GetWorkflowId() string {
@@ -2068,7 +2253,7 @@ type StartRunResponse struct {
 
 func (x *StartRunResponse) Reset() {
 	*x = StartRunResponse{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[22]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2080,7 +2265,7 @@ func (x *StartRunResponse) String() string {
 func (*StartRunResponse) ProtoMessage() {}
 
 func (x *StartRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[22]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2093,7 +2278,7 @@ func (x *StartRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRunResponse.ProtoReflect.Descriptor instead.
 func (*StartRunResponse) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{22}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *StartRunResponse) GetRunId() string {
@@ -2115,7 +2300,7 @@ type FindStartedRunRequest struct {
 
 func (x *FindStartedRunRequest) Reset() {
 	*x = FindStartedRunRequest{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[23]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2127,7 +2312,7 @@ func (x *FindStartedRunRequest) String() string {
 func (*FindStartedRunRequest) ProtoMessage() {}
 
 func (x *FindStartedRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[23]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2140,7 +2325,7 @@ func (x *FindStartedRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindStartedRunRequest.ProtoReflect.Descriptor instead.
 func (*FindStartedRunRequest) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{23}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *FindStartedRunRequest) GetWorkflowId() string {
@@ -2175,7 +2360,7 @@ type FindStartedRunResponse struct {
 
 func (x *FindStartedRunResponse) Reset() {
 	*x = FindStartedRunResponse{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[24]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2187,7 +2372,7 @@ func (x *FindStartedRunResponse) String() string {
 func (*FindStartedRunResponse) ProtoMessage() {}
 
 func (x *FindStartedRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[24]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2200,7 +2385,7 @@ func (x *FindStartedRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FindStartedRunResponse.ProtoReflect.Descriptor instead.
 func (*FindStartedRunResponse) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{24}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *FindStartedRunResponse) GetRunId() string {
@@ -2239,7 +2424,7 @@ type DeadLetter struct {
 
 func (x *DeadLetter) Reset() {
 	*x = DeadLetter{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[25]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2251,7 +2436,7 @@ func (x *DeadLetter) String() string {
 func (*DeadLetter) ProtoMessage() {}
 
 func (x *DeadLetter) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[25]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2264,7 +2449,7 @@ func (x *DeadLetter) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeadLetter.ProtoReflect.Descriptor instead.
 func (*DeadLetter) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{25}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *DeadLetter) GetId() string {
@@ -2366,7 +2551,7 @@ type ListDeadLettersRequest struct {
 
 func (x *ListDeadLettersRequest) Reset() {
 	*x = ListDeadLettersRequest{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[26]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2378,7 +2563,7 @@ func (x *ListDeadLettersRequest) String() string {
 func (*ListDeadLettersRequest) ProtoMessage() {}
 
 func (x *ListDeadLettersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[26]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2391,7 +2576,7 @@ func (x *ListDeadLettersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDeadLettersRequest.ProtoReflect.Descriptor instead.
 func (*ListDeadLettersRequest) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{26}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ListDeadLettersRequest) GetLimit() int32 {
@@ -2427,7 +2612,7 @@ type ListDeadLettersResponse struct {
 
 func (x *ListDeadLettersResponse) Reset() {
 	*x = ListDeadLettersResponse{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[27]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2439,7 +2624,7 @@ func (x *ListDeadLettersResponse) String() string {
 func (*ListDeadLettersResponse) ProtoMessage() {}
 
 func (x *ListDeadLettersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[27]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2452,7 +2637,7 @@ func (x *ListDeadLettersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListDeadLettersResponse.ProtoReflect.Descriptor instead.
 func (*ListDeadLettersResponse) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{27}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListDeadLettersResponse) GetDeadLetters() []*DeadLetter {
@@ -2479,7 +2664,7 @@ type GetDeadLetterRequest struct {
 
 func (x *GetDeadLetterRequest) Reset() {
 	*x = GetDeadLetterRequest{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[28]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2491,7 +2676,7 @@ func (x *GetDeadLetterRequest) String() string {
 func (*GetDeadLetterRequest) ProtoMessage() {}
 
 func (x *GetDeadLetterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[28]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2504,7 +2689,7 @@ func (x *GetDeadLetterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDeadLetterRequest.ProtoReflect.Descriptor instead.
 func (*GetDeadLetterRequest) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{28}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *GetDeadLetterRequest) GetDeadLetterId() string {
@@ -2524,7 +2709,7 @@ type GetDeadLetterResponse struct {
 
 func (x *GetDeadLetterResponse) Reset() {
 	*x = GetDeadLetterResponse{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[29]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2536,7 +2721,7 @@ func (x *GetDeadLetterResponse) String() string {
 func (*GetDeadLetterResponse) ProtoMessage() {}
 
 func (x *GetDeadLetterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[29]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2549,7 +2734,7 @@ func (x *GetDeadLetterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetDeadLetterResponse.ProtoReflect.Descriptor instead.
 func (*GetDeadLetterResponse) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{29}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *GetDeadLetterResponse) GetDeadLetter() *DeadLetter {
@@ -2572,7 +2757,7 @@ type ReplayRunRequest struct {
 
 func (x *ReplayRunRequest) Reset() {
 	*x = ReplayRunRequest{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[30]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2584,7 +2769,7 @@ func (x *ReplayRunRequest) String() string {
 func (*ReplayRunRequest) ProtoMessage() {}
 
 func (x *ReplayRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[30]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2597,7 +2782,7 @@ func (x *ReplayRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayRunRequest.ProtoReflect.Descriptor instead.
 func (*ReplayRunRequest) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{30}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ReplayRunRequest) GetRunId() string {
@@ -2624,7 +2809,7 @@ type ReplayRunResponse struct {
 
 func (x *ReplayRunResponse) Reset() {
 	*x = ReplayRunResponse{}
-	mi := &file_area_engine_v1_engine_proto_msgTypes[31]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2636,7 +2821,7 @@ func (x *ReplayRunResponse) String() string {
 func (*ReplayRunResponse) ProtoMessage() {}
 
 func (x *ReplayRunResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_engine_v1_engine_proto_msgTypes[31]
+	mi := &file_area_engine_v1_engine_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2649,7 +2834,7 @@ func (x *ReplayRunResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReplayRunResponse.ProtoReflect.Descriptor instead.
 func (*ReplayRunResponse) Descriptor() ([]byte, []int) {
-	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{31}
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ReplayRunResponse) GetRunId() string {
@@ -2781,7 +2966,21 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\aexpired\x18\t \x01(\x03R\aexpired\x12\x1c\n" +
 	"\tattention\x18\n" +
 	" \x01(\x03R\tattention\x12\x16\n" +
-	"\x06review\x18\v \x01(\x03R\x06review\"&\n" +
+	"\x06review\x18\v \x01(\x03R\x06review\"O\n" +
+	"\x11LatestRunsRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12!\n" +
+	"\fworkflow_ids\x18\x02 \x03(\tR\vworkflowIds\"\xfa\x01\n" +
+	"\tLatestRun\x12\x1f\n" +
+	"\vworkflow_id\x18\x01 \x01(\tR\n" +
+	"workflowId\x12\x15\n" +
+	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12.\n" +
+	"\x13workflow_version_id\x18\x03 \x01(\tR\x11workflowVersionId\x121\n" +
+	"\x06status\x18\x04 \x01(\x0e2\x19.area.engine.v1.RunStatusR\x06status\x129\n" +
+	"\n" +
+	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x17\n" +
+	"\anode_id\x18\x06 \x01(\tR\x06nodeId\"C\n" +
+	"\x12LatestRunsResponse\x12-\n" +
+	"\x04runs\x18\x01 \x03(\v2\x19.area.engine.v1.LatestRunR\x04runs\"&\n" +
 	"\rGetRunRequest\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\"7\n" +
 	"\x0eGetRunResponse\x12%\n" +
@@ -2905,7 +3104,7 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\rSkippedReason\x12\x1e\n" +
 	"\x1aSKIPPED_REASON_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eSKIPPED_REASON_PREVIOUS_FAILED\x10\x01\x12#\n" +
-	"\x1fSKIPPED_REASON_BRANCH_NOT_TAKEN\x10\x022\xbc\a\n" +
+	"\x1fSKIPPED_REASON_BRANCH_NOT_TAKEN\x10\x022\x91\b\n" +
 	"\rEngineService\x12J\n" +
 	"\aSetHook\x12\x1e.area.engine.v1.SetHookRequest\x1a\x1f.area.engine.v1.SetHookResponse\x12Y\n" +
 	"\fRecordEvents\x12#.area.engine.v1.RecordEventsRequest\x1a$.area.engine.v1.RecordEventsResponse\x12M\n" +
@@ -2913,7 +3112,9 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\x0eFindStartedRun\x12%.area.engine.v1.FindStartedRunRequest\x1a&.area.engine.v1.FindStartedRunResponse\x12P\n" +
 	"\tReplayRun\x12 .area.engine.v1.ReplayRunRequest\x1a!.area.engine.v1.ReplayRunResponse\x12M\n" +
 	"\bListRuns\x12\x1f.area.engine.v1.ListRunsRequest\x1a .area.engine.v1.ListRunsResponse\x12P\n" +
-	"\tCountRuns\x12 .area.engine.v1.CountRunsRequest\x1a!.area.engine.v1.CountRunsResponse\x12G\n" +
+	"\tCountRuns\x12 .area.engine.v1.CountRunsRequest\x1a!.area.engine.v1.CountRunsResponse\x12S\n" +
+	"\n" +
+	"LatestRuns\x12!.area.engine.v1.LatestRunsRequest\x1a\".area.engine.v1.LatestRunsResponse\x12G\n" +
 	"\x06GetRun\x12\x1d.area.engine.v1.GetRunRequest\x1a\x1e.area.engine.v1.GetRunResponse\x12b\n" +
 	"\x0fListDeadLetters\x12&.area.engine.v1.ListDeadLettersRequest\x1a'.area.engine.v1.ListDeadLettersResponse\x12\\\n" +
 	"\rGetDeadLetter\x12$.area.engine.v1.GetDeadLetterRequest\x1a%.area.engine.v1.GetDeadLetterResponse\x12V\n" +
@@ -2933,7 +3134,7 @@ func file_area_engine_v1_engine_proto_rawDescGZIP() []byte {
 }
 
 var file_area_engine_v1_engine_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_area_engine_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_area_engine_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
 var file_area_engine_v1_engine_proto_goTypes = []any{
 	(EventStatus)(0),                // 0: area.engine.v1.EventStatus
 	(RunStatus)(0),                  // 1: area.engine.v1.RunStatus
@@ -2954,99 +3155,107 @@ var file_area_engine_v1_engine_proto_goTypes = []any{
 	(*ListRunsResponse)(nil),        // 16: area.engine.v1.ListRunsResponse
 	(*CountRunsRequest)(nil),        // 17: area.engine.v1.CountRunsRequest
 	(*CountRunsResponse)(nil),       // 18: area.engine.v1.CountRunsResponse
-	(*GetRunRequest)(nil),           // 19: area.engine.v1.GetRunRequest
-	(*GetRunResponse)(nil),          // 20: area.engine.v1.GetRunResponse
-	(*GetRunStatsRequest)(nil),      // 21: area.engine.v1.GetRunStatsRequest
-	(*RunCounts)(nil),               // 22: area.engine.v1.RunCounts
-	(*DayStats)(nil),                // 23: area.engine.v1.DayStats
-	(*WorkflowFailures)(nil),        // 24: area.engine.v1.WorkflowFailures
-	(*GetRunStatsResponse)(nil),     // 25: area.engine.v1.GetRunStatsResponse
-	(*StartRunRequest)(nil),         // 26: area.engine.v1.StartRunRequest
-	(*StartRunResponse)(nil),        // 27: area.engine.v1.StartRunResponse
-	(*FindStartedRunRequest)(nil),   // 28: area.engine.v1.FindStartedRunRequest
-	(*FindStartedRunResponse)(nil),  // 29: area.engine.v1.FindStartedRunResponse
-	(*DeadLetter)(nil),              // 30: area.engine.v1.DeadLetter
-	(*ListDeadLettersRequest)(nil),  // 31: area.engine.v1.ListDeadLettersRequest
-	(*ListDeadLettersResponse)(nil), // 32: area.engine.v1.ListDeadLettersResponse
-	(*GetDeadLetterRequest)(nil),    // 33: area.engine.v1.GetDeadLetterRequest
-	(*GetDeadLetterResponse)(nil),   // 34: area.engine.v1.GetDeadLetterResponse
-	(*ReplayRunRequest)(nil),        // 35: area.engine.v1.ReplayRunRequest
-	(*ReplayRunResponse)(nil),       // 36: area.engine.v1.ReplayRunResponse
-	(*structpb.Struct)(nil),         // 37: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil),   // 38: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),     // 39: google.protobuf.Duration
+	(*LatestRunsRequest)(nil),       // 19: area.engine.v1.LatestRunsRequest
+	(*LatestRun)(nil),               // 20: area.engine.v1.LatestRun
+	(*LatestRunsResponse)(nil),      // 21: area.engine.v1.LatestRunsResponse
+	(*GetRunRequest)(nil),           // 22: area.engine.v1.GetRunRequest
+	(*GetRunResponse)(nil),          // 23: area.engine.v1.GetRunResponse
+	(*GetRunStatsRequest)(nil),      // 24: area.engine.v1.GetRunStatsRequest
+	(*RunCounts)(nil),               // 25: area.engine.v1.RunCounts
+	(*DayStats)(nil),                // 26: area.engine.v1.DayStats
+	(*WorkflowFailures)(nil),        // 27: area.engine.v1.WorkflowFailures
+	(*GetRunStatsResponse)(nil),     // 28: area.engine.v1.GetRunStatsResponse
+	(*StartRunRequest)(nil),         // 29: area.engine.v1.StartRunRequest
+	(*StartRunResponse)(nil),        // 30: area.engine.v1.StartRunResponse
+	(*FindStartedRunRequest)(nil),   // 31: area.engine.v1.FindStartedRunRequest
+	(*FindStartedRunResponse)(nil),  // 32: area.engine.v1.FindStartedRunResponse
+	(*DeadLetter)(nil),              // 33: area.engine.v1.DeadLetter
+	(*ListDeadLettersRequest)(nil),  // 34: area.engine.v1.ListDeadLettersRequest
+	(*ListDeadLettersResponse)(nil), // 35: area.engine.v1.ListDeadLettersResponse
+	(*GetDeadLetterRequest)(nil),    // 36: area.engine.v1.GetDeadLetterRequest
+	(*GetDeadLetterResponse)(nil),   // 37: area.engine.v1.GetDeadLetterResponse
+	(*ReplayRunRequest)(nil),        // 38: area.engine.v1.ReplayRunRequest
+	(*ReplayRunResponse)(nil),       // 39: area.engine.v1.ReplayRunResponse
+	(*structpb.Struct)(nil),         // 40: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),   // 41: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),     // 42: google.protobuf.Duration
 }
 var file_area_engine_v1_engine_proto_depIdxs = []int32{
-	37, // 0: area.engine.v1.SetHookRequest.params:type_name -> google.protobuf.Struct
-	38, // 1: area.engine.v1.Event.occurred_at:type_name -> google.protobuf.Timestamp
-	37, // 2: area.engine.v1.Event.outputs:type_name -> google.protobuf.Struct
+	40, // 0: area.engine.v1.SetHookRequest.params:type_name -> google.protobuf.Struct
+	41, // 1: area.engine.v1.Event.occurred_at:type_name -> google.protobuf.Timestamp
+	40, // 2: area.engine.v1.Event.outputs:type_name -> google.protobuf.Struct
 	7,  // 3: area.engine.v1.RecordEventsRequest.events:type_name -> area.engine.v1.Event
 	0,  // 4: area.engine.v1.EventResult.status:type_name -> area.engine.v1.EventStatus
 	9,  // 5: area.engine.v1.RecordEventsResponse.results:type_name -> area.engine.v1.EventResult
-	38, // 6: area.engine.v1.StepAttempt.started_at:type_name -> google.protobuf.Timestamp
-	39, // 7: area.engine.v1.StepFailure.retry_after:type_name -> google.protobuf.Duration
+	41, // 6: area.engine.v1.StepAttempt.started_at:type_name -> google.protobuf.Timestamp
+	42, // 7: area.engine.v1.StepFailure.retry_after:type_name -> google.protobuf.Duration
 	3,  // 8: area.engine.v1.Step.status:type_name -> area.engine.v1.StepStatus
-	38, // 9: area.engine.v1.Step.started_at:type_name -> google.protobuf.Timestamp
-	38, // 10: area.engine.v1.Step.finished_at:type_name -> google.protobuf.Timestamp
-	37, // 11: area.engine.v1.Step.inputs:type_name -> google.protobuf.Struct
-	37, // 12: area.engine.v1.Step.outputs:type_name -> google.protobuf.Struct
+	41, // 9: area.engine.v1.Step.started_at:type_name -> google.protobuf.Timestamp
+	41, // 10: area.engine.v1.Step.finished_at:type_name -> google.protobuf.Timestamp
+	40, // 11: area.engine.v1.Step.inputs:type_name -> google.protobuf.Struct
+	40, // 12: area.engine.v1.Step.outputs:type_name -> google.protobuf.Struct
 	4,  // 13: area.engine.v1.Step.skipped_reason:type_name -> area.engine.v1.SkippedReason
 	11, // 14: area.engine.v1.Step.attempts:type_name -> area.engine.v1.StepAttempt
 	12, // 15: area.engine.v1.Step.failure:type_name -> area.engine.v1.StepFailure
 	1,  // 16: area.engine.v1.Run.status:type_name -> area.engine.v1.RunStatus
-	38, // 17: area.engine.v1.Run.created_at:type_name -> google.protobuf.Timestamp
-	38, // 18: area.engine.v1.Run.started_at:type_name -> google.protobuf.Timestamp
-	38, // 19: area.engine.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
-	37, // 20: area.engine.v1.Run.trigger_outputs:type_name -> google.protobuf.Struct
+	41, // 17: area.engine.v1.Run.created_at:type_name -> google.protobuf.Timestamp
+	41, // 18: area.engine.v1.Run.started_at:type_name -> google.protobuf.Timestamp
+	41, // 19: area.engine.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
+	40, // 20: area.engine.v1.Run.trigger_outputs:type_name -> google.protobuf.Struct
 	13, // 21: area.engine.v1.Run.steps:type_name -> area.engine.v1.Step
-	38, // 22: area.engine.v1.Run.next_retry_at:type_name -> google.protobuf.Timestamp
+	41, // 22: area.engine.v1.Run.next_retry_at:type_name -> google.protobuf.Timestamp
 	1,  // 23: area.engine.v1.ListRunsRequest.statuses:type_name -> area.engine.v1.RunStatus
 	2,  // 24: area.engine.v1.ListRunsRequest.group:type_name -> area.engine.v1.RunGroup
-	38, // 25: area.engine.v1.ListRunsRequest.from:type_name -> google.protobuf.Timestamp
-	38, // 26: area.engine.v1.ListRunsRequest.to:type_name -> google.protobuf.Timestamp
+	41, // 25: area.engine.v1.ListRunsRequest.from:type_name -> google.protobuf.Timestamp
+	41, // 26: area.engine.v1.ListRunsRequest.to:type_name -> google.protobuf.Timestamp
 	14, // 27: area.engine.v1.ListRunsResponse.runs:type_name -> area.engine.v1.Run
-	38, // 28: area.engine.v1.CountRunsRequest.from:type_name -> google.protobuf.Timestamp
-	38, // 29: area.engine.v1.CountRunsRequest.to:type_name -> google.protobuf.Timestamp
-	14, // 30: area.engine.v1.GetRunResponse.run:type_name -> area.engine.v1.Run
-	22, // 31: area.engine.v1.DayStats.counts:type_name -> area.engine.v1.RunCounts
-	22, // 32: area.engine.v1.GetRunStatsResponse.counts:type_name -> area.engine.v1.RunCounts
-	23, // 33: area.engine.v1.GetRunStatsResponse.days:type_name -> area.engine.v1.DayStats
-	24, // 34: area.engine.v1.GetRunStatsResponse.failing_workflows:type_name -> area.engine.v1.WorkflowFailures
-	37, // 35: area.engine.v1.StartRunRequest.trigger_outputs:type_name -> google.protobuf.Struct
-	37, // 36: area.engine.v1.FindStartedRunRequest.trigger_outputs:type_name -> google.protobuf.Struct
-	12, // 37: area.engine.v1.DeadLetter.failure:type_name -> area.engine.v1.StepFailure
-	38, // 38: area.engine.v1.DeadLetter.created_at:type_name -> google.protobuf.Timestamp
-	37, // 39: area.engine.v1.DeadLetter.inputs:type_name -> google.protobuf.Struct
-	38, // 40: area.engine.v1.DeadLetter.replayed_at:type_name -> google.protobuf.Timestamp
-	30, // 41: area.engine.v1.ListDeadLettersResponse.dead_letters:type_name -> area.engine.v1.DeadLetter
-	30, // 42: area.engine.v1.GetDeadLetterResponse.dead_letter:type_name -> area.engine.v1.DeadLetter
-	5,  // 43: area.engine.v1.EngineService.SetHook:input_type -> area.engine.v1.SetHookRequest
-	8,  // 44: area.engine.v1.EngineService.RecordEvents:input_type -> area.engine.v1.RecordEventsRequest
-	26, // 45: area.engine.v1.EngineService.StartRun:input_type -> area.engine.v1.StartRunRequest
-	28, // 46: area.engine.v1.EngineService.FindStartedRun:input_type -> area.engine.v1.FindStartedRunRequest
-	35, // 47: area.engine.v1.EngineService.ReplayRun:input_type -> area.engine.v1.ReplayRunRequest
-	15, // 48: area.engine.v1.EngineService.ListRuns:input_type -> area.engine.v1.ListRunsRequest
-	17, // 49: area.engine.v1.EngineService.CountRuns:input_type -> area.engine.v1.CountRunsRequest
-	19, // 50: area.engine.v1.EngineService.GetRun:input_type -> area.engine.v1.GetRunRequest
-	31, // 51: area.engine.v1.EngineService.ListDeadLetters:input_type -> area.engine.v1.ListDeadLettersRequest
-	33, // 52: area.engine.v1.EngineService.GetDeadLetter:input_type -> area.engine.v1.GetDeadLetterRequest
-	21, // 53: area.engine.v1.EngineService.GetRunStats:input_type -> area.engine.v1.GetRunStatsRequest
-	6,  // 54: area.engine.v1.EngineService.SetHook:output_type -> area.engine.v1.SetHookResponse
-	10, // 55: area.engine.v1.EngineService.RecordEvents:output_type -> area.engine.v1.RecordEventsResponse
-	27, // 56: area.engine.v1.EngineService.StartRun:output_type -> area.engine.v1.StartRunResponse
-	29, // 57: area.engine.v1.EngineService.FindStartedRun:output_type -> area.engine.v1.FindStartedRunResponse
-	36, // 58: area.engine.v1.EngineService.ReplayRun:output_type -> area.engine.v1.ReplayRunResponse
-	16, // 59: area.engine.v1.EngineService.ListRuns:output_type -> area.engine.v1.ListRunsResponse
-	18, // 60: area.engine.v1.EngineService.CountRuns:output_type -> area.engine.v1.CountRunsResponse
-	20, // 61: area.engine.v1.EngineService.GetRun:output_type -> area.engine.v1.GetRunResponse
-	32, // 62: area.engine.v1.EngineService.ListDeadLetters:output_type -> area.engine.v1.ListDeadLettersResponse
-	34, // 63: area.engine.v1.EngineService.GetDeadLetter:output_type -> area.engine.v1.GetDeadLetterResponse
-	25, // 64: area.engine.v1.EngineService.GetRunStats:output_type -> area.engine.v1.GetRunStatsResponse
-	54, // [54:65] is the sub-list for method output_type
-	43, // [43:54] is the sub-list for method input_type
-	43, // [43:43] is the sub-list for extension type_name
-	43, // [43:43] is the sub-list for extension extendee
-	0,  // [0:43] is the sub-list for field type_name
+	41, // 28: area.engine.v1.CountRunsRequest.from:type_name -> google.protobuf.Timestamp
+	41, // 29: area.engine.v1.CountRunsRequest.to:type_name -> google.protobuf.Timestamp
+	1,  // 30: area.engine.v1.LatestRun.status:type_name -> area.engine.v1.RunStatus
+	41, // 31: area.engine.v1.LatestRun.created_at:type_name -> google.protobuf.Timestamp
+	20, // 32: area.engine.v1.LatestRunsResponse.runs:type_name -> area.engine.v1.LatestRun
+	14, // 33: area.engine.v1.GetRunResponse.run:type_name -> area.engine.v1.Run
+	25, // 34: area.engine.v1.DayStats.counts:type_name -> area.engine.v1.RunCounts
+	25, // 35: area.engine.v1.GetRunStatsResponse.counts:type_name -> area.engine.v1.RunCounts
+	26, // 36: area.engine.v1.GetRunStatsResponse.days:type_name -> area.engine.v1.DayStats
+	27, // 37: area.engine.v1.GetRunStatsResponse.failing_workflows:type_name -> area.engine.v1.WorkflowFailures
+	40, // 38: area.engine.v1.StartRunRequest.trigger_outputs:type_name -> google.protobuf.Struct
+	40, // 39: area.engine.v1.FindStartedRunRequest.trigger_outputs:type_name -> google.protobuf.Struct
+	12, // 40: area.engine.v1.DeadLetter.failure:type_name -> area.engine.v1.StepFailure
+	41, // 41: area.engine.v1.DeadLetter.created_at:type_name -> google.protobuf.Timestamp
+	40, // 42: area.engine.v1.DeadLetter.inputs:type_name -> google.protobuf.Struct
+	41, // 43: area.engine.v1.DeadLetter.replayed_at:type_name -> google.protobuf.Timestamp
+	33, // 44: area.engine.v1.ListDeadLettersResponse.dead_letters:type_name -> area.engine.v1.DeadLetter
+	33, // 45: area.engine.v1.GetDeadLetterResponse.dead_letter:type_name -> area.engine.v1.DeadLetter
+	5,  // 46: area.engine.v1.EngineService.SetHook:input_type -> area.engine.v1.SetHookRequest
+	8,  // 47: area.engine.v1.EngineService.RecordEvents:input_type -> area.engine.v1.RecordEventsRequest
+	29, // 48: area.engine.v1.EngineService.StartRun:input_type -> area.engine.v1.StartRunRequest
+	31, // 49: area.engine.v1.EngineService.FindStartedRun:input_type -> area.engine.v1.FindStartedRunRequest
+	38, // 50: area.engine.v1.EngineService.ReplayRun:input_type -> area.engine.v1.ReplayRunRequest
+	15, // 51: area.engine.v1.EngineService.ListRuns:input_type -> area.engine.v1.ListRunsRequest
+	17, // 52: area.engine.v1.EngineService.CountRuns:input_type -> area.engine.v1.CountRunsRequest
+	19, // 53: area.engine.v1.EngineService.LatestRuns:input_type -> area.engine.v1.LatestRunsRequest
+	22, // 54: area.engine.v1.EngineService.GetRun:input_type -> area.engine.v1.GetRunRequest
+	34, // 55: area.engine.v1.EngineService.ListDeadLetters:input_type -> area.engine.v1.ListDeadLettersRequest
+	36, // 56: area.engine.v1.EngineService.GetDeadLetter:input_type -> area.engine.v1.GetDeadLetterRequest
+	24, // 57: area.engine.v1.EngineService.GetRunStats:input_type -> area.engine.v1.GetRunStatsRequest
+	6,  // 58: area.engine.v1.EngineService.SetHook:output_type -> area.engine.v1.SetHookResponse
+	10, // 59: area.engine.v1.EngineService.RecordEvents:output_type -> area.engine.v1.RecordEventsResponse
+	30, // 60: area.engine.v1.EngineService.StartRun:output_type -> area.engine.v1.StartRunResponse
+	32, // 61: area.engine.v1.EngineService.FindStartedRun:output_type -> area.engine.v1.FindStartedRunResponse
+	39, // 62: area.engine.v1.EngineService.ReplayRun:output_type -> area.engine.v1.ReplayRunResponse
+	16, // 63: area.engine.v1.EngineService.ListRuns:output_type -> area.engine.v1.ListRunsResponse
+	18, // 64: area.engine.v1.EngineService.CountRuns:output_type -> area.engine.v1.CountRunsResponse
+	21, // 65: area.engine.v1.EngineService.LatestRuns:output_type -> area.engine.v1.LatestRunsResponse
+	23, // 66: area.engine.v1.EngineService.GetRun:output_type -> area.engine.v1.GetRunResponse
+	35, // 67: area.engine.v1.EngineService.ListDeadLetters:output_type -> area.engine.v1.ListDeadLettersResponse
+	37, // 68: area.engine.v1.EngineService.GetDeadLetter:output_type -> area.engine.v1.GetDeadLetterResponse
+	28, // 69: area.engine.v1.EngineService.GetRunStats:output_type -> area.engine.v1.GetRunStatsResponse
+	58, // [58:70] is the sub-list for method output_type
+	46, // [46:58] is the sub-list for method input_type
+	46, // [46:46] is the sub-list for extension type_name
+	46, // [46:46] is the sub-list for extension extendee
+	0,  // [0:46] is the sub-list for field type_name
 }
 
 func init() { file_area_engine_v1_engine_proto_init() }
@@ -3054,16 +3263,16 @@ func file_area_engine_v1_engine_proto_init() {
 	if File_area_engine_v1_engine_proto != nil {
 		return
 	}
-	file_area_engine_v1_engine_proto_msgTypes[18].OneofWrappers = []any{}
-	file_area_engine_v1_engine_proto_msgTypes[20].OneofWrappers = []any{}
-	file_area_engine_v1_engine_proto_msgTypes[26].OneofWrappers = []any{}
+	file_area_engine_v1_engine_proto_msgTypes[21].OneofWrappers = []any{}
+	file_area_engine_v1_engine_proto_msgTypes[23].OneofWrappers = []any{}
+	file_area_engine_v1_engine_proto_msgTypes[29].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_area_engine_v1_engine_proto_rawDesc), len(file_area_engine_v1_engine_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   32,
+			NumMessages:   35,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
