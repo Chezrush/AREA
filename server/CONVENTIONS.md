@@ -59,6 +59,20 @@ client, err := egress.New(egress.Config{Timeout: timeout, MaxResponseBytes: maxB
 - An error of `Do` quotes the URL, and a refusal the resolved address. When the URL is a secret (a webhook), never log the error as it is. None of it goes to a user.
 - `-healthcheck` calls its own process on loopback, so it keeps its own `http.Client` with a timeout.
 
+## What lint refuses
+
+`server/.golangci.yml` (contract § 6), run by `make check` and by CI.
+
+| Refused | Instead |
+|---|---|
+| a service importing another one | its gRPC client (`gen/`) |
+| `app` importing `store`, `grpcapi`, `pgx` or `grpc` | declare the interface in `app`; an exception is written on its line: the composition root `engine/app`, and the call options of the generated client in `workflow/app` |
+| a provider importing `app`, `store` or `grpcapi` of `connector` | `catalog` |
+| `authkit` outside `identity`, except `authkit/principal` and `authkit/access` | |
+| `crypto/*` (except `crypto/tls`) and `golang.org/x/crypto`, outside tests | `platform/crypto` |
+| `time.Now`, `os.Getenv`, `fmt.Print`, the global `slog`, `panic` | the injected clock, `platform/config`, the injected logger, an error |
+| an error of another module returned as it is | `fmt.Errorf("…: %w", err)` |
+
 ## Pitfalls
 
 - Use `platform/clock`, `platform/egress` and `platform/crypto`, never their standard-library equivalents directly.

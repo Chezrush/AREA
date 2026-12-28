@@ -92,7 +92,7 @@ type Sessions interface {
 }
 
 // Store is all of it.
-type Store interface {
+type Store interface { //nolint:iface // the port that the adapters implement and the services consume
 	Accounts
 	Registrations
 	Confirmations

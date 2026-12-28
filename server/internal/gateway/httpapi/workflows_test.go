@@ -40,7 +40,7 @@ type fakeWorkflows struct {
 	versionErr   error
 }
 
-func (f *fakeWorkflows) GetVersion(ctx context.Context, in *workflowv1.GetVersionRequest, _ ...grpc.CallOption) (*workflowv1.GetVersionResponse, error) {
+func (f *fakeWorkflows) GetVersion(_ context.Context, in *workflowv1.GetVersionRequest, _ ...grpc.CallOption) (*workflowv1.GetVersionResponse, error) {
 	f.versionsRead, f.versionUser = append(f.versionsRead, in.GetVersionId()), in.GetUserId()
 	if f.versionErr != nil {
 		return nil, f.versionErr

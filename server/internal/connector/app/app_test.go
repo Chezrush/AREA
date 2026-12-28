@@ -27,10 +27,10 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
+	"github.com/Chezrush/AREA/server/internal/connector/aad"
 	"github.com/Chezrush/AREA/server/internal/connector/app"
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/connector/store"
-	"github.com/Chezrush/AREA/server/internal/connector/store/aad"
 	"github.com/Chezrush/AREA/server/internal/connector/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"

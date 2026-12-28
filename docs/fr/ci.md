@@ -25,7 +25,7 @@ sont ignorés quand ils ne s'appliquent pas. Un push sur `main` compte toutes le
 | `Web pages (axe, EN and FR)` | web | Ouvre les pages principales du build de production dans Chromium, avec une API simulée, en anglais puis en français ; échoue sur une violation axe `serious` ou `critical` |
 | `Web Docker image` | web, dès que `web/Dockerfile` existe | Construit l'image web et la scanne |
 | `Environment variables documented` | toujours | Échoue quand le code ou un fichier Compose lit une variable que le `.env.example` correspondant ne liste pas, ou quand une variable n'a pas de description ([`check-env.py`](../../.github/scripts/check-env.py)) |
-| `Start from a fresh clone` | serveur, déploiement ou web | Copie chaque `.env.example`, démarre le produit avec Compose et demande la page web, `/api/health` et `/api/about.json` ([`fresh-start.sh`](../../.github/scripts/fresh-start.sh)) |
+| `Start from a fresh clone` | serveur, déploiement ou web | Copie chaque `.env.example`, démarre le produit avec Compose et demande la page web, `/api/health` et `/api/about.json`, puis détruit la base et restaure une [sauvegarde](backups.md) ([`fresh-start.sh`](../../.github/scripts/fresh-start.sh)) |
 | `Secret scan (gitleaks)` | toujours | Scanne l'historique de la branche et son contenu |
 | `CI gate` | toujours | Échoue si l'un des jobs ci-dessus a échoué ou a été annulé |
 
@@ -181,7 +181,5 @@ Pas épinglés aussi finement : `make proto` et `make sqlc` récupèrent leurs i
 
 ## Pas encore couvert
 
-- `sqlclosecheck`, `gocritic`, `misspell`, `revive` et `gofumpt`, que le contrat de code liste en
-  section 6 mais que ni `server/.golangci.yml` ni `authkit/.golangci.yml` n'activent.
 - Seuil de couverture des paquets critiques (section 13).
 - Le parcours principal du client web face au vrai serveur (#37), et le build de l'APK Android.

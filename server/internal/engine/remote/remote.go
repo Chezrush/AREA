@@ -17,13 +17,13 @@ import (
 )
 
 // Connector reaches third parties.
-type Connector interface {
+type Connector interface { //nolint:iface // shared by the poll and step consumers, implemented here
 	Poll(ctx context.Context, req PollRequest) (PollResult, error)
 	Execute(ctx context.Context, req ExecuteRequest) (map[string]any, error)
 }
 
 // Workflows reads immutable workflow versions.
-type Workflows interface {
+type Workflows interface { //nolint:iface // read by the step consumer, implemented here
 	GetVersion(ctx context.Context, userID, versionID uuid.UUID) (Version, error)
 }
 
@@ -143,6 +143,7 @@ func Transient(err error) (retry bool, after time.Duration) {
 		if retry {
 			return true, after
 		}
+	default: // every other code is final
 	}
 	return false, 0
 }

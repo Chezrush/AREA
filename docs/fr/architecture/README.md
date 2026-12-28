@@ -81,7 +81,8 @@ production).
      d'une panne de base est dans les journaux du service.
 
    Pour la voir échouer : `docker compose stop postgres`, puis `curl -i http://localhost:8080/api/health`.
-3. `GET /api/openapi.yaml` sert le contrat et `GET /api/docs` sa référence navigable (Scalar).
+3. `GET /api/openapi.yaml` sert le contrat et `GET /api/docs` sa référence navigable (Scalar), sauf en
+   production, qui répond `404` sur les deux.
 4. Chaque réponse porte `X-Request-ID`. Les erreurs sont en `application/problem+json` (RFC 9457).
 5. Un test valide les réponses réelles contre le contrat : le code ne peut pas s'en écarter.
 6. Traefik envoie aussi `/hooks/*` à la gateway, chemin inchangé. Aucun point d'accès de hook

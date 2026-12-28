@@ -76,6 +76,7 @@ func Evaluate(test remote.Test, scope template.Scope) (bool, Inputs, error) {
 		return in.Value == in.CompareTo, in, nil
 	case remote.Contains:
 		return strings.Contains(in.Value, in.CompareTo), in, nil
+	default: // the ordering operators compare numbers, below
 	}
 	l, err := number(in.Value)
 	if err != nil {

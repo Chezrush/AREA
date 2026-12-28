@@ -14,6 +14,6 @@ func notImplemented() error {
 }
 
 // DeleteConnection is not implemented yet.
-func (s *Server) DeleteConnection(ctx context.Context, _ DeleteConnectionRequestObject) (DeleteConnectionResponseObject, error) {
+func (s *Server) DeleteConnection(_ context.Context, _ DeleteConnectionRequestObject) (DeleteConnectionResponseObject, error) {
 	return nil, notImplemented()
 }

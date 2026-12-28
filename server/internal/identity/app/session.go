@@ -3,10 +3,12 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
 	"github.com/Chezrush/AREA/authkit/storage"
+
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 )
@@ -30,7 +32,7 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 	if errors.Is(err, ErrNotFound) {
 		account.PasswordHash = a.unknownHash
 	} else if err != nil {
-		return Session{}, err
+		return Session{}, fmt.Errorf("log in: %w", err)
 	}
 	right, err := a.verifyPassword(ctx, password, account.PasswordHash)
 	switch {
@@ -53,7 +55,7 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 		ExpiresAt: expiresAt,
 	})
 	if err != nil {
-		return Session{}, err
+		return Session{}, fmt.Errorf("log in: %w", err)
 	}
 	return Session{User: account.User, Token: token, ExpiresAt: expiresAt}, nil
 }
@@ -69,7 +71,7 @@ func (a *Accounts) ValidateSession(ctx context.Context, token string) (Session, 
 		return Session{}, unauthenticated
 	}
 	if err != nil {
-		return Session{}, err
+		return Session{}, fmt.Errorf("validate session: %w", err)
 	}
 	return Session{User: session.User, ExpiresAt: session.ExpiresAt}, nil
 }
@@ -79,5 +81,8 @@ func (a *Accounts) Logout(ctx context.Context, token string) error {
 	if token == "" || len(token) > maxTokenLength {
 		return nil
 	}
-	return a.store.DeleteSession(ctx, crypto.HashToken(token))
+	if err := a.store.DeleteSession(ctx, crypto.HashToken(token)); err != nil {
+		return fmt.Errorf("log out: %w", err)
+	}
+	return nil
 }

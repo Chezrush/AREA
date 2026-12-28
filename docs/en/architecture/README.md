@@ -78,7 +78,8 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
      database failure is in the logs of the service.
 
    To see it fail: `docker compose stop postgres`, then `curl -i http://localhost:8080/api/health`.
-3. `GET /api/openapi.yaml` serves the contract and `GET /api/docs` its browsable reference (Scalar).
+3. `GET /api/openapi.yaml` serves the contract and `GET /api/docs` its browsable reference (Scalar), except in
+   production, which answers `404` on both.
 4. Every response carries `X-Request-ID`. Errors use `application/problem+json` (RFC 9457).
 5. A test validates real responses against the contract, so the code cannot drift from it.
 6. Traefik also sends `/hooks/*` to the gateway, path unchanged. No hook endpoint exists yet.
