@@ -27,6 +27,7 @@ const errorDomain = "area.connector"
 type Connections interface {
 	List(ctx context.Context, userID uuid.UUID, providerID string, limit int, cursor string) ([]app.Connection, string, error)
 	Get(ctx context.Context, userID uuid.UUID, connectionID string) (app.Connection, error)
+	Check(ctx context.Context, userID uuid.UUID, providerIDs []string) ([]app.Status, error)
 	Start(ctx context.Context, userID uuid.UUID, providerID string) (string, error)
 	Complete(ctx context.Context, userID uuid.UUID, state, code, providerError string) (string, error)
 }

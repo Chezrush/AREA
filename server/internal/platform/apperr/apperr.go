@@ -43,6 +43,7 @@ const (
 	WorkflowNotFound             Code = "workflow.not_found"
 	WorkflowVersionNotFound      Code = "workflow.version_not_found"
 	WorkflowLimitReached         Code = "workflow.limit_reached"
+	WorkflowServiceNotConnected  Code = "workflow.service_not_connected"
 	WorkflowUnknownComponent     Code = "workflow.unknown_component"
 	WorkflowInvalidParam         Code = "workflow.invalid_param"
 	WorkflowDisabled             Code = "workflow.disabled"
@@ -112,6 +113,7 @@ var table = map[Code]mapping{
 	ConnectionExchangeFailed:     {codes.FailedPrecondition, http.StatusBadGateway},
 	WorkflowNotFound:             {codes.NotFound, http.StatusNotFound},
 	WorkflowVersionNotFound:      {codes.NotFound, http.StatusNotFound},
+	WorkflowServiceNotConnected:  {codes.FailedPrecondition, http.StatusConflict},
 	WorkflowLimitReached:         {codes.FailedPrecondition, http.StatusConflict},
 	WorkflowUnknownComponent:     {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	WorkflowInvalidParam:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
@@ -167,7 +169,8 @@ type Error struct {
 	Code    Code
 	Message string
 	Cause   error
-	// Fields details a request.validation_failed. They reach the client.
+	// Fields details a request.validation_failed or a
+	// workflow.service_not_connected. They reach the client.
 	Fields []Field
 	// RetryAfter, when positive, is how long the client should wait. It
 	// becomes the Retry-After header of the HTTP answer.

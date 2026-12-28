@@ -237,6 +237,19 @@ replaces the name and the graph and creates a version; a `description` or an `en
 its value, so a paused workflow stays paused. `PATCH` changes `enabled`, `name` or `description` without a
 version, and calls `engine` only when `enabled` is sent.
 
+Asking for an enabled workflow, with `POST` (the default), `PUT` or `PATCH`, needs a connection to every
+service it uses. `workflow` asks `connector` with one `CheckConnections` call, and refuses with
+`409 workflow.service_not_connected` and one `errors` entry per service: `connection.not_found` or
+`connection.needs_reauth`. Nothing is saved. A service without authentication never blocks. A workflow
+that is already enabled can still be edited or restored when a connection is lost, as long as the request
+does not send `enabled: true`: the lost connection fails its runs, not its edition. A read of one workflow
+gives the same information in `blockers`.
+
+When `connector` cannot be reached, a request that enables answers `503 server.unavailable` and saves
+nothing, since the answer would be a guess. A read still answers, without `blockers`. `connector` only
+learns that a provider revoked an access when it uses the token, so such a connection does not block
+until then.
+
 `POST /v1/workflows/{workflowId}/duplicate` creates a paused workflow at version 1 from the current graph,
 with the checks and the limits of a creation. Its idempotency key covers the identifier alone, so a
 repetition returns the first copy even when the original changed.

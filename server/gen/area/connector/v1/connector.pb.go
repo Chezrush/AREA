@@ -352,6 +352,62 @@ func (ConnectionStatusReason) EnumDescriptor() ([]byte, []int) {
 	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{5}
 }
 
+// CheckStatus tells whether a user can use a provider.
+type CheckStatus int32
+
+const (
+	CheckStatus_CHECK_STATUS_UNSPECIFIED CheckStatus = 0
+	// Also a provider that takes no account, and one that the catalogue does not
+	// have: connecting would not help.
+	CheckStatus_CHECK_STATUS_CONNECTED    CheckStatus = 1
+	CheckStatus_CHECK_STATUS_NEEDS_REAUTH CheckStatus = 2
+	// The user never connected the provider.
+	CheckStatus_CHECK_STATUS_MISSING CheckStatus = 3
+)
+
+// Enum value maps for CheckStatus.
+var (
+	CheckStatus_name = map[int32]string{
+		0: "CHECK_STATUS_UNSPECIFIED",
+		1: "CHECK_STATUS_CONNECTED",
+		2: "CHECK_STATUS_NEEDS_REAUTH",
+		3: "CHECK_STATUS_MISSING",
+	}
+	CheckStatus_value = map[string]int32{
+		"CHECK_STATUS_UNSPECIFIED":  0,
+		"CHECK_STATUS_CONNECTED":    1,
+		"CHECK_STATUS_NEEDS_REAUTH": 2,
+		"CHECK_STATUS_MISSING":      3,
+	}
+)
+
+func (x CheckStatus) Enum() *CheckStatus {
+	p := new(CheckStatus)
+	*p = x
+	return p
+}
+
+func (x CheckStatus) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (CheckStatus) Descriptor() protoreflect.EnumDescriptor {
+	return file_area_connector_v1_connector_proto_enumTypes[6].Descriptor()
+}
+
+func (CheckStatus) Type() protoreflect.EnumType {
+	return &file_area_connector_v1_connector_proto_enumTypes[6]
+}
+
+func (x CheckStatus) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use CheckStatus.Descriptor instead.
+func (CheckStatus) EnumDescriptor() ([]byte, []int) {
+	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{6}
+}
+
 // GetCatalogRequest has no field: the catalogue is the same for every user.
 type GetCatalogRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1973,6 +2029,158 @@ func (x *GetConnectionResponse) GetConnection() *Connection {
 	return nil
 }
 
+// CheckConnectionsRequest names a user and the providers to check.
+type CheckConnectionsRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// At most 100.
+	ProviderIds   []string `protobuf:"bytes,2,rep,name=provider_ids,json=providerIds,proto3" json:"provider_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckConnectionsRequest) Reset() {
+	*x = CheckConnectionsRequest{}
+	mi := &file_area_connector_v1_connector_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckConnectionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckConnectionsRequest) ProtoMessage() {}
+
+func (x *CheckConnectionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_area_connector_v1_connector_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckConnectionsRequest.ProtoReflect.Descriptor instead.
+func (*CheckConnectionsRequest) Descriptor() ([]byte, []int) {
+	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *CheckConnectionsRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *CheckConnectionsRequest) GetProviderIds() []string {
+	if x != nil {
+		return x.ProviderIds
+	}
+	return nil
+}
+
+// ConnectionCheck is the answer for one provider.
+type ConnectionCheck struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	Status        CheckStatus            `protobuf:"varint,2,opt,name=status,proto3,enum=area.connector.v1.CheckStatus" json:"status,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectionCheck) Reset() {
+	*x = ConnectionCheck{}
+	mi := &file_area_connector_v1_connector_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectionCheck) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectionCheck) ProtoMessage() {}
+
+func (x *ConnectionCheck) ProtoReflect() protoreflect.Message {
+	mi := &file_area_connector_v1_connector_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectionCheck.ProtoReflect.Descriptor instead.
+func (*ConnectionCheck) Descriptor() ([]byte, []int) {
+	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ConnectionCheck) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *ConnectionCheck) GetStatus() CheckStatus {
+	if x != nil {
+		return x.Status
+	}
+	return CheckStatus_CHECK_STATUS_UNSPECIFIED
+}
+
+// CheckConnectionsResponse has one check per provider asked, in the same order.
+type CheckConnectionsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Checks        []*ConnectionCheck     `protobuf:"bytes,1,rep,name=checks,proto3" json:"checks,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CheckConnectionsResponse) Reset() {
+	*x = CheckConnectionsResponse{}
+	mi := &file_area_connector_v1_connector_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CheckConnectionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CheckConnectionsResponse) ProtoMessage() {}
+
+func (x *CheckConnectionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_area_connector_v1_connector_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CheckConnectionsResponse.ProtoReflect.Descriptor instead.
+func (*CheckConnectionsResponse) Descriptor() ([]byte, []int) {
+	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *CheckConnectionsResponse) GetChecks() []*ConnectionCheck {
+	if x != nil {
+		return x.Checks
+	}
+	return nil
+}
+
 // StartConnectionRequest names the provider to authorize.
 type StartConnectionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1983,7 +2191,7 @@ type StartConnectionRequest struct {
 
 func (x *StartConnectionRequest) Reset() {
 	*x = StartConnectionRequest{}
-	mi := &file_area_connector_v1_connector_proto_msgTypes[25]
+	mi := &file_area_connector_v1_connector_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1995,7 +2203,7 @@ func (x *StartConnectionRequest) String() string {
 func (*StartConnectionRequest) ProtoMessage() {}
 
 func (x *StartConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_connector_v1_connector_proto_msgTypes[25]
+	mi := &file_area_connector_v1_connector_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2008,7 +2216,7 @@ func (x *StartConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartConnectionRequest.ProtoReflect.Descriptor instead.
 func (*StartConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{25}
+	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *StartConnectionRequest) GetProviderId() string {
@@ -2028,7 +2236,7 @@ type StartConnectionResponse struct {
 
 func (x *StartConnectionResponse) Reset() {
 	*x = StartConnectionResponse{}
-	mi := &file_area_connector_v1_connector_proto_msgTypes[26]
+	mi := &file_area_connector_v1_connector_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2040,7 +2248,7 @@ func (x *StartConnectionResponse) String() string {
 func (*StartConnectionResponse) ProtoMessage() {}
 
 func (x *StartConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_connector_v1_connector_proto_msgTypes[26]
+	mi := &file_area_connector_v1_connector_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2053,7 +2261,7 @@ func (x *StartConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartConnectionResponse.ProtoReflect.Descriptor instead.
 func (*StartConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{26}
+	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *StartConnectionResponse) GetAuthorizationUrl() string {
@@ -2077,7 +2285,7 @@ type CompleteConnectionRequest struct {
 
 func (x *CompleteConnectionRequest) Reset() {
 	*x = CompleteConnectionRequest{}
-	mi := &file_area_connector_v1_connector_proto_msgTypes[27]
+	mi := &file_area_connector_v1_connector_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2089,7 +2297,7 @@ func (x *CompleteConnectionRequest) String() string {
 func (*CompleteConnectionRequest) ProtoMessage() {}
 
 func (x *CompleteConnectionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_connector_v1_connector_proto_msgTypes[27]
+	mi := &file_area_connector_v1_connector_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2102,7 +2310,7 @@ func (x *CompleteConnectionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteConnectionRequest.ProtoReflect.Descriptor instead.
 func (*CompleteConnectionRequest) Descriptor() ([]byte, []int) {
-	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{27}
+	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *CompleteConnectionRequest) GetState() string {
@@ -2136,7 +2344,7 @@ type CompleteConnectionResponse struct {
 
 func (x *CompleteConnectionResponse) Reset() {
 	*x = CompleteConnectionResponse{}
-	mi := &file_area_connector_v1_connector_proto_msgTypes[28]
+	mi := &file_area_connector_v1_connector_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2148,7 +2356,7 @@ func (x *CompleteConnectionResponse) String() string {
 func (*CompleteConnectionResponse) ProtoMessage() {}
 
 func (x *CompleteConnectionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_connector_v1_connector_proto_msgTypes[28]
+	mi := &file_area_connector_v1_connector_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2161,7 +2369,7 @@ func (x *CompleteConnectionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteConnectionResponse.ProtoReflect.Descriptor instead.
 func (*CompleteConnectionResponse) Descriptor() ([]byte, []int) {
-	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{28}
+	return file_area_connector_v1_connector_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CompleteConnectionResponse) GetProviderId() string {
@@ -2314,7 +2522,16 @@ const file_area_connector_v1_connector_proto_rawDesc = "" +
 	"\x15GetConnectionResponse\x12=\n" +
 	"\n" +
 	"connection\x18\x01 \x01(\v2\x1d.area.connector.v1.ConnectionR\n" +
-	"connection\"9\n" +
+	"connection\"U\n" +
+	"\x17CheckConnectionsRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12!\n" +
+	"\fprovider_ids\x18\x02 \x03(\tR\vproviderIds\"j\n" +
+	"\x0fConnectionCheck\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x126\n" +
+	"\x06status\x18\x02 \x01(\x0e2\x1e.area.connector.v1.CheckStatusR\x06status\"V\n" +
+	"\x18CheckConnectionsResponse\x12:\n" +
+	"\x06checks\x18\x01 \x03(\v2\".area.connector.v1.ConnectionCheckR\x06checks\"9\n" +
 	"\x16StartConnectionRequest\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\"F\n" +
@@ -2357,12 +2574,18 @@ const file_area_connector_v1_connector_proto_rawDesc = "" +
 	"\x16ConnectionStatusReason\x12(\n" +
 	"$CONNECTION_STATUS_REASON_UNSPECIFIED\x10\x00\x12$\n" +
 	" CONNECTION_STATUS_REASON_REVOKED\x10\x01\x12$\n" +
-	" CONNECTION_STATUS_REASON_EXPIRED\x10\x022\xcd\a\n" +
+	" CONNECTION_STATUS_REASON_EXPIRED\x10\x02*\x80\x01\n" +
+	"\vCheckStatus\x12\x1c\n" +
+	"\x18CHECK_STATUS_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16CHECK_STATUS_CONNECTED\x10\x01\x12\x1d\n" +
+	"\x19CHECK_STATUS_NEEDS_REAUTH\x10\x02\x12\x18\n" +
+	"\x14CHECK_STATUS_MISSING\x10\x032\xba\b\n" +
 	"\x10ConnectorService\x12Y\n" +
 	"\n" +
 	"GetCatalog\x12$.area.connector.v1.GetCatalogRequest\x1a%.area.connector.v1.GetCatalogResponse\x12h\n" +
 	"\x0fListConnections\x12).area.connector.v1.ListConnectionsRequest\x1a*.area.connector.v1.ListConnectionsResponse\x12b\n" +
-	"\rGetConnection\x12'.area.connector.v1.GetConnectionRequest\x1a(.area.connector.v1.GetConnectionResponse\x12h\n" +
+	"\rGetConnection\x12'.area.connector.v1.GetConnectionRequest\x1a(.area.connector.v1.GetConnectionResponse\x12k\n" +
+	"\x10CheckConnections\x12*.area.connector.v1.CheckConnectionsRequest\x1a+.area.connector.v1.CheckConnectionsResponse\x12h\n" +
 	"\x0fStartConnection\x12).area.connector.v1.StartConnectionRequest\x1a*.area.connector.v1.StartConnectionResponse\x12q\n" +
 	"\x12CompleteConnection\x12,.area.connector.v1.CompleteConnectionRequest\x1a-.area.connector.v1.CompleteConnectionResponse\x12G\n" +
 	"\x04Poll\x12\x1e.area.connector.v1.PollRequest\x1a\x1f.area.connector.v1.PollResponse\x12P\n" +
@@ -2384,8 +2607,8 @@ func file_area_connector_v1_connector_proto_rawDescGZIP() []byte {
 	return file_area_connector_v1_connector_proto_rawDescData
 }
 
-var file_area_connector_v1_connector_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_area_connector_v1_connector_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_area_connector_v1_connector_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_area_connector_v1_connector_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_area_connector_v1_connector_proto_goTypes = []any{
 	(AuthType)(0),                      // 0: area.connector.v1.AuthType
 	(OutputType)(0),                    // 1: area.connector.v1.OutputType
@@ -2393,107 +2616,115 @@ var file_area_connector_v1_connector_proto_goTypes = []any{
 	(Effect)(0),                        // 3: area.connector.v1.Effect
 	(ConnectionStatus)(0),              // 4: area.connector.v1.ConnectionStatus
 	(ConnectionStatusReason)(0),        // 5: area.connector.v1.ConnectionStatusReason
-	(*GetCatalogRequest)(nil),          // 6: area.connector.v1.GetCatalogRequest
-	(*GetCatalogResponse)(nil),         // 7: area.connector.v1.GetCatalogResponse
-	(*LocalizedText)(nil),              // 8: area.connector.v1.LocalizedText
-	(*Permission)(nil),                 // 9: area.connector.v1.Permission
-	(*Display)(nil),                    // 10: area.connector.v1.Display
-	(*Provider)(nil),                   // 11: area.connector.v1.Provider
-	(*Action)(nil),                     // 12: area.connector.v1.Action
-	(*Reaction)(nil),                   // 13: area.connector.v1.Reaction
-	(*Event)(nil),                      // 14: area.connector.v1.Event
-	(*PollRequest)(nil),                // 15: area.connector.v1.PollRequest
-	(*PollResponse)(nil),               // 16: area.connector.v1.PollResponse
-	(*ExecuteRequest)(nil),             // 17: area.connector.v1.ExecuteRequest
-	(*ProviderFailure)(nil),            // 18: area.connector.v1.ProviderFailure
-	(*ExecuteResponse)(nil),            // 19: area.connector.v1.ExecuteResponse
-	(*IngestWebhookRequest)(nil),       // 20: area.connector.v1.IngestWebhookRequest
-	(*IngestWebhookResponse)(nil),      // 21: area.connector.v1.IngestWebhookResponse
-	(*SubscribeRequest)(nil),           // 22: area.connector.v1.SubscribeRequest
-	(*SubscribeResponse)(nil),          // 23: area.connector.v1.SubscribeResponse
-	(*UnsubscribeRequest)(nil),         // 24: area.connector.v1.UnsubscribeRequest
-	(*UnsubscribeResponse)(nil),        // 25: area.connector.v1.UnsubscribeResponse
-	(*Connection)(nil),                 // 26: area.connector.v1.Connection
-	(*ListConnectionsRequest)(nil),     // 27: area.connector.v1.ListConnectionsRequest
-	(*ListConnectionsResponse)(nil),    // 28: area.connector.v1.ListConnectionsResponse
-	(*GetConnectionRequest)(nil),       // 29: area.connector.v1.GetConnectionRequest
-	(*GetConnectionResponse)(nil),      // 30: area.connector.v1.GetConnectionResponse
-	(*StartConnectionRequest)(nil),     // 31: area.connector.v1.StartConnectionRequest
-	(*StartConnectionResponse)(nil),    // 32: area.connector.v1.StartConnectionResponse
-	(*CompleteConnectionRequest)(nil),  // 33: area.connector.v1.CompleteConnectionRequest
-	(*CompleteConnectionResponse)(nil), // 34: area.connector.v1.CompleteConnectionResponse
-	nil,                                // 35: area.connector.v1.Action.OutputsEntry
-	nil,                                // 36: area.connector.v1.Reaction.OutputsEntry
-	nil,                                // 37: area.connector.v1.IngestWebhookRequest.HeadersEntry
-	nil,                                // 38: area.connector.v1.IngestWebhookRequest.QueryEntry
-	(*structpb.Struct)(nil),            // 39: google.protobuf.Struct
-	(*durationpb.Duration)(nil),        // 40: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil),      // 41: google.protobuf.Timestamp
+	(CheckStatus)(0),                   // 6: area.connector.v1.CheckStatus
+	(*GetCatalogRequest)(nil),          // 7: area.connector.v1.GetCatalogRequest
+	(*GetCatalogResponse)(nil),         // 8: area.connector.v1.GetCatalogResponse
+	(*LocalizedText)(nil),              // 9: area.connector.v1.LocalizedText
+	(*Permission)(nil),                 // 10: area.connector.v1.Permission
+	(*Display)(nil),                    // 11: area.connector.v1.Display
+	(*Provider)(nil),                   // 12: area.connector.v1.Provider
+	(*Action)(nil),                     // 13: area.connector.v1.Action
+	(*Reaction)(nil),                   // 14: area.connector.v1.Reaction
+	(*Event)(nil),                      // 15: area.connector.v1.Event
+	(*PollRequest)(nil),                // 16: area.connector.v1.PollRequest
+	(*PollResponse)(nil),               // 17: area.connector.v1.PollResponse
+	(*ExecuteRequest)(nil),             // 18: area.connector.v1.ExecuteRequest
+	(*ProviderFailure)(nil),            // 19: area.connector.v1.ProviderFailure
+	(*ExecuteResponse)(nil),            // 20: area.connector.v1.ExecuteResponse
+	(*IngestWebhookRequest)(nil),       // 21: area.connector.v1.IngestWebhookRequest
+	(*IngestWebhookResponse)(nil),      // 22: area.connector.v1.IngestWebhookResponse
+	(*SubscribeRequest)(nil),           // 23: area.connector.v1.SubscribeRequest
+	(*SubscribeResponse)(nil),          // 24: area.connector.v1.SubscribeResponse
+	(*UnsubscribeRequest)(nil),         // 25: area.connector.v1.UnsubscribeRequest
+	(*UnsubscribeResponse)(nil),        // 26: area.connector.v1.UnsubscribeResponse
+	(*Connection)(nil),                 // 27: area.connector.v1.Connection
+	(*ListConnectionsRequest)(nil),     // 28: area.connector.v1.ListConnectionsRequest
+	(*ListConnectionsResponse)(nil),    // 29: area.connector.v1.ListConnectionsResponse
+	(*GetConnectionRequest)(nil),       // 30: area.connector.v1.GetConnectionRequest
+	(*GetConnectionResponse)(nil),      // 31: area.connector.v1.GetConnectionResponse
+	(*CheckConnectionsRequest)(nil),    // 32: area.connector.v1.CheckConnectionsRequest
+	(*ConnectionCheck)(nil),            // 33: area.connector.v1.ConnectionCheck
+	(*CheckConnectionsResponse)(nil),   // 34: area.connector.v1.CheckConnectionsResponse
+	(*StartConnectionRequest)(nil),     // 35: area.connector.v1.StartConnectionRequest
+	(*StartConnectionResponse)(nil),    // 36: area.connector.v1.StartConnectionResponse
+	(*CompleteConnectionRequest)(nil),  // 37: area.connector.v1.CompleteConnectionRequest
+	(*CompleteConnectionResponse)(nil), // 38: area.connector.v1.CompleteConnectionResponse
+	nil,                                // 39: area.connector.v1.Action.OutputsEntry
+	nil,                                // 40: area.connector.v1.Reaction.OutputsEntry
+	nil,                                // 41: area.connector.v1.IngestWebhookRequest.HeadersEntry
+	nil,                                // 42: area.connector.v1.IngestWebhookRequest.QueryEntry
+	(*structpb.Struct)(nil),            // 43: google.protobuf.Struct
+	(*durationpb.Duration)(nil),        // 44: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil),      // 45: google.protobuf.Timestamp
 }
 var file_area_connector_v1_connector_proto_depIdxs = []int32{
-	11, // 0: area.connector.v1.GetCatalogResponse.providers:type_name -> area.connector.v1.Provider
-	8,  // 1: area.connector.v1.Permission.description:type_name -> area.connector.v1.LocalizedText
-	8,  // 2: area.connector.v1.Provider.name:type_name -> area.connector.v1.LocalizedText
-	8,  // 3: area.connector.v1.Provider.description:type_name -> area.connector.v1.LocalizedText
+	12, // 0: area.connector.v1.GetCatalogResponse.providers:type_name -> area.connector.v1.Provider
+	9,  // 1: area.connector.v1.Permission.description:type_name -> area.connector.v1.LocalizedText
+	9,  // 2: area.connector.v1.Provider.name:type_name -> area.connector.v1.LocalizedText
+	9,  // 3: area.connector.v1.Provider.description:type_name -> area.connector.v1.LocalizedText
 	0,  // 4: area.connector.v1.Provider.auth_type:type_name -> area.connector.v1.AuthType
-	12, // 5: area.connector.v1.Provider.actions:type_name -> area.connector.v1.Action
-	13, // 6: area.connector.v1.Provider.reactions:type_name -> area.connector.v1.Reaction
-	9,  // 7: area.connector.v1.Provider.permissions:type_name -> area.connector.v1.Permission
-	10, // 8: area.connector.v1.Provider.display:type_name -> area.connector.v1.Display
-	8,  // 9: area.connector.v1.Action.description:type_name -> area.connector.v1.LocalizedText
-	39, // 10: area.connector.v1.Action.params_schema:type_name -> google.protobuf.Struct
-	35, // 11: area.connector.v1.Action.outputs:type_name -> area.connector.v1.Action.OutputsEntry
+	13, // 5: area.connector.v1.Provider.actions:type_name -> area.connector.v1.Action
+	14, // 6: area.connector.v1.Provider.reactions:type_name -> area.connector.v1.Reaction
+	10, // 7: area.connector.v1.Provider.permissions:type_name -> area.connector.v1.Permission
+	11, // 8: area.connector.v1.Provider.display:type_name -> area.connector.v1.Display
+	9,  // 9: area.connector.v1.Action.description:type_name -> area.connector.v1.LocalizedText
+	43, // 10: area.connector.v1.Action.params_schema:type_name -> google.protobuf.Struct
+	39, // 11: area.connector.v1.Action.outputs:type_name -> area.connector.v1.Action.OutputsEntry
 	2,  // 12: area.connector.v1.Action.detection:type_name -> area.connector.v1.Detection
-	40, // 13: area.connector.v1.Action.default_poll_interval:type_name -> google.protobuf.Duration
-	40, // 14: area.connector.v1.Action.min_poll_interval:type_name -> google.protobuf.Duration
-	8,  // 15: area.connector.v1.Reaction.description:type_name -> area.connector.v1.LocalizedText
-	39, // 16: area.connector.v1.Reaction.params_schema:type_name -> google.protobuf.Struct
-	36, // 17: area.connector.v1.Reaction.outputs:type_name -> area.connector.v1.Reaction.OutputsEntry
+	44, // 13: area.connector.v1.Action.default_poll_interval:type_name -> google.protobuf.Duration
+	44, // 14: area.connector.v1.Action.min_poll_interval:type_name -> google.protobuf.Duration
+	9,  // 15: area.connector.v1.Reaction.description:type_name -> area.connector.v1.LocalizedText
+	43, // 16: area.connector.v1.Reaction.params_schema:type_name -> google.protobuf.Struct
+	40, // 17: area.connector.v1.Reaction.outputs:type_name -> area.connector.v1.Reaction.OutputsEntry
 	3,  // 18: area.connector.v1.Reaction.effect:type_name -> area.connector.v1.Effect
-	41, // 19: area.connector.v1.Event.occurred_at:type_name -> google.protobuf.Timestamp
-	39, // 20: area.connector.v1.Event.outputs:type_name -> google.protobuf.Struct
-	39, // 21: area.connector.v1.PollRequest.params:type_name -> google.protobuf.Struct
-	14, // 22: area.connector.v1.PollResponse.events:type_name -> area.connector.v1.Event
-	39, // 23: area.connector.v1.ExecuteRequest.params:type_name -> google.protobuf.Struct
-	39, // 24: area.connector.v1.ExecuteResponse.outputs:type_name -> google.protobuf.Struct
-	37, // 25: area.connector.v1.IngestWebhookRequest.headers:type_name -> area.connector.v1.IngestWebhookRequest.HeadersEntry
-	38, // 26: area.connector.v1.IngestWebhookRequest.query:type_name -> area.connector.v1.IngestWebhookRequest.QueryEntry
-	39, // 27: area.connector.v1.SubscribeRequest.params:type_name -> google.protobuf.Struct
-	41, // 28: area.connector.v1.SubscribeResponse.expires_at:type_name -> google.protobuf.Timestamp
+	45, // 19: area.connector.v1.Event.occurred_at:type_name -> google.protobuf.Timestamp
+	43, // 20: area.connector.v1.Event.outputs:type_name -> google.protobuf.Struct
+	43, // 21: area.connector.v1.PollRequest.params:type_name -> google.protobuf.Struct
+	15, // 22: area.connector.v1.PollResponse.events:type_name -> area.connector.v1.Event
+	43, // 23: area.connector.v1.ExecuteRequest.params:type_name -> google.protobuf.Struct
+	43, // 24: area.connector.v1.ExecuteResponse.outputs:type_name -> google.protobuf.Struct
+	41, // 25: area.connector.v1.IngestWebhookRequest.headers:type_name -> area.connector.v1.IngestWebhookRequest.HeadersEntry
+	42, // 26: area.connector.v1.IngestWebhookRequest.query:type_name -> area.connector.v1.IngestWebhookRequest.QueryEntry
+	43, // 27: area.connector.v1.SubscribeRequest.params:type_name -> google.protobuf.Struct
+	45, // 28: area.connector.v1.SubscribeResponse.expires_at:type_name -> google.protobuf.Timestamp
 	4,  // 29: area.connector.v1.Connection.status:type_name -> area.connector.v1.ConnectionStatus
-	41, // 30: area.connector.v1.Connection.created_at:type_name -> google.protobuf.Timestamp
-	9,  // 31: area.connector.v1.Connection.permissions:type_name -> area.connector.v1.Permission
+	45, // 30: area.connector.v1.Connection.created_at:type_name -> google.protobuf.Timestamp
+	10, // 31: area.connector.v1.Connection.permissions:type_name -> area.connector.v1.Permission
 	5,  // 32: area.connector.v1.Connection.status_reason:type_name -> area.connector.v1.ConnectionStatusReason
-	41, // 33: area.connector.v1.Connection.status_changed_at:type_name -> google.protobuf.Timestamp
-	26, // 34: area.connector.v1.ListConnectionsResponse.connections:type_name -> area.connector.v1.Connection
-	26, // 35: area.connector.v1.GetConnectionResponse.connection:type_name -> area.connector.v1.Connection
-	1,  // 36: area.connector.v1.Action.OutputsEntry.value:type_name -> area.connector.v1.OutputType
-	1,  // 37: area.connector.v1.Reaction.OutputsEntry.value:type_name -> area.connector.v1.OutputType
-	6,  // 38: area.connector.v1.ConnectorService.GetCatalog:input_type -> area.connector.v1.GetCatalogRequest
-	27, // 39: area.connector.v1.ConnectorService.ListConnections:input_type -> area.connector.v1.ListConnectionsRequest
-	29, // 40: area.connector.v1.ConnectorService.GetConnection:input_type -> area.connector.v1.GetConnectionRequest
-	31, // 41: area.connector.v1.ConnectorService.StartConnection:input_type -> area.connector.v1.StartConnectionRequest
-	33, // 42: area.connector.v1.ConnectorService.CompleteConnection:input_type -> area.connector.v1.CompleteConnectionRequest
-	15, // 43: area.connector.v1.ConnectorService.Poll:input_type -> area.connector.v1.PollRequest
-	17, // 44: area.connector.v1.ConnectorService.Execute:input_type -> area.connector.v1.ExecuteRequest
-	20, // 45: area.connector.v1.ConnectorService.IngestWebhook:input_type -> area.connector.v1.IngestWebhookRequest
-	22, // 46: area.connector.v1.ConnectorService.Subscribe:input_type -> area.connector.v1.SubscribeRequest
-	24, // 47: area.connector.v1.ConnectorService.Unsubscribe:input_type -> area.connector.v1.UnsubscribeRequest
-	7,  // 48: area.connector.v1.ConnectorService.GetCatalog:output_type -> area.connector.v1.GetCatalogResponse
-	28, // 49: area.connector.v1.ConnectorService.ListConnections:output_type -> area.connector.v1.ListConnectionsResponse
-	30, // 50: area.connector.v1.ConnectorService.GetConnection:output_type -> area.connector.v1.GetConnectionResponse
-	32, // 51: area.connector.v1.ConnectorService.StartConnection:output_type -> area.connector.v1.StartConnectionResponse
-	34, // 52: area.connector.v1.ConnectorService.CompleteConnection:output_type -> area.connector.v1.CompleteConnectionResponse
-	16, // 53: area.connector.v1.ConnectorService.Poll:output_type -> area.connector.v1.PollResponse
-	19, // 54: area.connector.v1.ConnectorService.Execute:output_type -> area.connector.v1.ExecuteResponse
-	21, // 55: area.connector.v1.ConnectorService.IngestWebhook:output_type -> area.connector.v1.IngestWebhookResponse
-	23, // 56: area.connector.v1.ConnectorService.Subscribe:output_type -> area.connector.v1.SubscribeResponse
-	25, // 57: area.connector.v1.ConnectorService.Unsubscribe:output_type -> area.connector.v1.UnsubscribeResponse
-	48, // [48:58] is the sub-list for method output_type
-	38, // [38:48] is the sub-list for method input_type
-	38, // [38:38] is the sub-list for extension type_name
-	38, // [38:38] is the sub-list for extension extendee
-	0,  // [0:38] is the sub-list for field type_name
+	45, // 33: area.connector.v1.Connection.status_changed_at:type_name -> google.protobuf.Timestamp
+	27, // 34: area.connector.v1.ListConnectionsResponse.connections:type_name -> area.connector.v1.Connection
+	27, // 35: area.connector.v1.GetConnectionResponse.connection:type_name -> area.connector.v1.Connection
+	6,  // 36: area.connector.v1.ConnectionCheck.status:type_name -> area.connector.v1.CheckStatus
+	33, // 37: area.connector.v1.CheckConnectionsResponse.checks:type_name -> area.connector.v1.ConnectionCheck
+	1,  // 38: area.connector.v1.Action.OutputsEntry.value:type_name -> area.connector.v1.OutputType
+	1,  // 39: area.connector.v1.Reaction.OutputsEntry.value:type_name -> area.connector.v1.OutputType
+	7,  // 40: area.connector.v1.ConnectorService.GetCatalog:input_type -> area.connector.v1.GetCatalogRequest
+	28, // 41: area.connector.v1.ConnectorService.ListConnections:input_type -> area.connector.v1.ListConnectionsRequest
+	30, // 42: area.connector.v1.ConnectorService.GetConnection:input_type -> area.connector.v1.GetConnectionRequest
+	32, // 43: area.connector.v1.ConnectorService.CheckConnections:input_type -> area.connector.v1.CheckConnectionsRequest
+	35, // 44: area.connector.v1.ConnectorService.StartConnection:input_type -> area.connector.v1.StartConnectionRequest
+	37, // 45: area.connector.v1.ConnectorService.CompleteConnection:input_type -> area.connector.v1.CompleteConnectionRequest
+	16, // 46: area.connector.v1.ConnectorService.Poll:input_type -> area.connector.v1.PollRequest
+	18, // 47: area.connector.v1.ConnectorService.Execute:input_type -> area.connector.v1.ExecuteRequest
+	21, // 48: area.connector.v1.ConnectorService.IngestWebhook:input_type -> area.connector.v1.IngestWebhookRequest
+	23, // 49: area.connector.v1.ConnectorService.Subscribe:input_type -> area.connector.v1.SubscribeRequest
+	25, // 50: area.connector.v1.ConnectorService.Unsubscribe:input_type -> area.connector.v1.UnsubscribeRequest
+	8,  // 51: area.connector.v1.ConnectorService.GetCatalog:output_type -> area.connector.v1.GetCatalogResponse
+	29, // 52: area.connector.v1.ConnectorService.ListConnections:output_type -> area.connector.v1.ListConnectionsResponse
+	31, // 53: area.connector.v1.ConnectorService.GetConnection:output_type -> area.connector.v1.GetConnectionResponse
+	34, // 54: area.connector.v1.ConnectorService.CheckConnections:output_type -> area.connector.v1.CheckConnectionsResponse
+	36, // 55: area.connector.v1.ConnectorService.StartConnection:output_type -> area.connector.v1.StartConnectionResponse
+	38, // 56: area.connector.v1.ConnectorService.CompleteConnection:output_type -> area.connector.v1.CompleteConnectionResponse
+	17, // 57: area.connector.v1.ConnectorService.Poll:output_type -> area.connector.v1.PollResponse
+	20, // 58: area.connector.v1.ConnectorService.Execute:output_type -> area.connector.v1.ExecuteResponse
+	22, // 59: area.connector.v1.ConnectorService.IngestWebhook:output_type -> area.connector.v1.IngestWebhookResponse
+	24, // 60: area.connector.v1.ConnectorService.Subscribe:output_type -> area.connector.v1.SubscribeResponse
+	26, // 61: area.connector.v1.ConnectorService.Unsubscribe:output_type -> area.connector.v1.UnsubscribeResponse
+	51, // [51:62] is the sub-list for method output_type
+	40, // [40:51] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_area_connector_v1_connector_proto_init() }
@@ -2506,8 +2737,8 @@ func file_area_connector_v1_connector_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_area_connector_v1_connector_proto_rawDesc), len(file_area_connector_v1_connector_proto_rawDesc)),
-			NumEnums:      6,
-			NumMessages:   33,
+			NumEnums:      7,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

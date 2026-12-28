@@ -39,6 +39,7 @@ import (
 	engineapp "github.com/Chezrush/AREA/server/internal/engine/app"
 	"github.com/Chezrush/AREA/server/internal/engine/store/storetest"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -110,13 +111,18 @@ func newStack(t *testing.T, env map[string]string) *stack {
 	user := uuid.NewV7().String()
 	ctx := authtoken.WithUser(context.Background(), user)
 	connector := connectorv1.NewConnectorServiceClient(dial(t, connectorAddr, issuer))
-	connect(ctx, t, connector, "github")
-	connect(ctx, t, connector, "discord")
-
 	engine := enginev1.NewEngineServiceClient(dial(t, engineAddr, issuer))
 	workflowConn := dial(t, workflowAddr, issuer)
 	workflows := workflowv1.NewWorkflowServiceClient(workflowConn)
-	created, err := workflows.Create(ctx, &workflowv1.CreateRequest{Name: "Bug triage", Graph: bugTriage(t)})
+	save := &workflowv1.CreateRequest{Name: "Bug triage", Graph: bugTriage(t)}
+	for _, provider := range []string{"github", "discord"} {
+		// An enabled workflow needs all of its services.
+		if _, err := workflows.Create(ctx, save); apperr.From(err).Code != apperr.WorkflowServiceNotConnected {
+			t.Fatalf("create the workflow before connecting %s: %v", provider, err)
+		}
+		connect(ctx, t, connector, provider)
+	}
+	created, err := workflows.Create(ctx, save)
 	if err != nil {
 		t.Fatalf("create the workflow: %v", err)
 	}
@@ -319,6 +325,7 @@ func startConnector(t *testing.T, fake *fakeProviders, verifier *authtoken.Verif
 		connectorv1.ConnectorService_GetCatalog_FullMethodName,
 		connectorv1.ConnectorService_Poll_FullMethodName,
 		connectorv1.ConnectorService_Execute_FullMethodName,
+		connectorv1.ConnectorService_CheckConnections_FullMethodName,
 	)
 	connectorv1.RegisterConnectorServiceServer(srv, conngrpc.New(built, connections, runner, logger))
 	return serve(t, srv, listen(t))
@@ -330,7 +337,7 @@ func startWorkflow(t *testing.T, connectorAddr, engineAddr string, verifier *aut
 	connector := connectorv1.NewConnectorServiceClient(dial(t, connectorAddr, nil))
 	validator := validation.New(connector, callTimeout)
 	hooks := enginev1.NewEngineServiceClient(dial(t, engineAddr, nil))
-	workflows := wfapp.New(wfstore.New(pool), validator, hooks, clock.System{}, callTimeout)
+	workflows := wfapp.New(wfstore.New(pool), validator, hooks, connector, clock.System{}, wfapp.Timeouts{Connector: callTimeout, Engine: callTimeout})
 	srv := guarded(verifier, "workflow", logger, workflowv1.WorkflowService_GetVersion_FullMethodName)
 	server := wfgrpc.New(workflows, validator, logger)
 	workflowv1.RegisterWorkflowServiceServer(srv, server)

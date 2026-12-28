@@ -64,14 +64,20 @@ const (
 //	UNAUTHENTICATED      auth.unauthenticated
 //	NOT_FOUND            workflow.not_found (also another user's workflow or version),
 //	                     workflow.version_not_found
-//	FAILED_PRECONDITION  idempotency.key_reused
+//	FAILED_PRECONDITION  idempotency.key_reused, workflow.limit_reached,
+//	                     workflow.service_not_connected
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
 //	INTERNAL             server.internal
 //
 // request.validation_failed carries a google.rpc.BadRequest, as in
 // IdentityService, and a GraphViolations detail with the same entries in the
-// same order, which also names the node of each.
+// same order, which also names the node of each. So does
+// workflow.service_not_connected, with one entry per service to connect.
+//
+// A call that asks for an enabled workflow checks the connections of its owner
+// first (ConnectorService.CheckConnections), and saves nothing when a service
+// misses one or when connector cannot be reached.
 type WorkflowServiceClient interface {
 	// Create checks the graph and saves a new workflow as version 1. A refused
 	// graph is not stored.
@@ -82,7 +88,7 @@ type WorkflowServiceClient interface {
 	// with the same key creates nothing and sends the hook again.
 	//
 	// Errors: INVALID_ARGUMENT (request.validation_failed),
-	// FAILED_PRECONDITION (same key, other request), ABORTED (first call with
+	// FAILED_PRECONDITION (same key, other request; a service to connect), ABORTED (first call with
 	// this key still running), UNAVAILABLE.
 	Create(ctx context.Context, in *CreateRequest, opts ...grpc.CallOption) (*CreateResponse, error)
 	// Duplicate creates a disabled copy of a workflow at version 1, from its
@@ -95,9 +101,10 @@ type WorkflowServiceClient interface {
 	Duplicate(ctx context.Context, in *DuplicateRequest, opts ...grpc.CallOption) (*DuplicateResponse, error)
 	// Update checks the graph, then saves it as the next version, with the name
 	// and the other fields given. Earlier versions are unchanged, so a run already
-	// created keeps its own.
+	// created keeps its own. Connections are checked only when enabled is given: a
+	// workflow that is enabled already can be edited whatever they are.
 	//
-	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	Update(ctx context.Context, in *UpdateRequest, opts ...grpc.CallOption) (*UpdateResponse, error)
 	// Get returns a workflow with the graph of its current version.
 	//
@@ -158,11 +165,11 @@ type WorkflowServiceClient interface {
 	// With enabled, repeating the call is safe and sends the hook to engine again,
 	// which repairs a call that failed. Without it, engine is not called.
 	//
-	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	Patch(ctx context.Context, in *PatchRequest, opts ...grpc.CallOption) (*PatchResponse, error)
 	// SetEnabled is Patch with enabled only, for the callers older than Patch.
 	//
-	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	SetEnabled(ctx context.Context, in *SetEnabledRequest, opts ...grpc.CallOption) (*SetEnabledResponse, error)
 	// Delete disables a workflow and its hook, then removes it with all its
 	// versions. A failed call deletes nothing but may leave the workflow disabled:
@@ -391,14 +398,20 @@ func (c *workflowServiceClient) Validate(ctx context.Context, in *ValidateReques
 //	UNAUTHENTICATED      auth.unauthenticated
 //	NOT_FOUND            workflow.not_found (also another user's workflow or version),
 //	                     workflow.version_not_found
-//	FAILED_PRECONDITION  idempotency.key_reused
+//	FAILED_PRECONDITION  idempotency.key_reused, workflow.limit_reached,
+//	                     workflow.service_not_connected
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
 //	INTERNAL             server.internal
 //
 // request.validation_failed carries a google.rpc.BadRequest, as in
 // IdentityService, and a GraphViolations detail with the same entries in the
-// same order, which also names the node of each.
+// same order, which also names the node of each. So does
+// workflow.service_not_connected, with one entry per service to connect.
+//
+// A call that asks for an enabled workflow checks the connections of its owner
+// first (ConnectorService.CheckConnections), and saves nothing when a service
+// misses one or when connector cannot be reached.
 type WorkflowServiceServer interface {
 	// Create checks the graph and saves a new workflow as version 1. A refused
 	// graph is not stored.
@@ -409,7 +422,7 @@ type WorkflowServiceServer interface {
 	// with the same key creates nothing and sends the hook again.
 	//
 	// Errors: INVALID_ARGUMENT (request.validation_failed),
-	// FAILED_PRECONDITION (same key, other request), ABORTED (first call with
+	// FAILED_PRECONDITION (same key, other request; a service to connect), ABORTED (first call with
 	// this key still running), UNAVAILABLE.
 	Create(context.Context, *CreateRequest) (*CreateResponse, error)
 	// Duplicate creates a disabled copy of a workflow at version 1, from its
@@ -422,9 +435,10 @@ type WorkflowServiceServer interface {
 	Duplicate(context.Context, *DuplicateRequest) (*DuplicateResponse, error)
 	// Update checks the graph, then saves it as the next version, with the name
 	// and the other fields given. Earlier versions are unchanged, so a run already
-	// created keeps its own.
+	// created keeps its own. Connections are checked only when enabled is given: a
+	// workflow that is enabled already can be edited whatever they are.
 	//
-	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	Update(context.Context, *UpdateRequest) (*UpdateResponse, error)
 	// Get returns a workflow with the graph of its current version.
 	//
@@ -485,11 +499,11 @@ type WorkflowServiceServer interface {
 	// With enabled, repeating the call is safe and sends the hook to engine again,
 	// which repairs a call that failed. Without it, engine is not called.
 	//
-	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	Patch(context.Context, *PatchRequest) (*PatchResponse, error)
 	// SetEnabled is Patch with enabled only, for the callers older than Patch.
 	//
-	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	SetEnabled(context.Context, *SetEnabledRequest) (*SetEnabledResponse, error)
 	// Delete disables a workflow and its hook, then removes it with all its
 	// versions. A failed call deletes nothing but may leave the workflow disabled:

@@ -17,10 +17,16 @@ import (
 	"github.com/Chezrush/AREA/server/internal/workflow/app"
 )
 
+var timeouts = app.Timeouts{Connector: time.Second, Engine: time.Second}
+
 // cancellingStore saves, then cancels the request, as a client that hangs up.
 type cancellingStore struct {
 	app.Store
 	cancel context.CancelFunc
+}
+
+func (s cancellingStore) Get(context.Context, uuid.UUID, uuid.UUID) (app.Workflow, error) {
+	return app.Workflow{}, nil
 }
 
 func (s cancellingStore) Patch(context.Context, uuid.UUID, uuid.UUID, app.Change, time.Time) (app.Workflow, error) {
@@ -57,7 +63,7 @@ func (acceptsAll) TriggerValues(context.Context, *workflowv1.Graph, *structpb.St
 }
 
 func TestAKeyThatVanishesNeverGivesAnEmptyWorkflow(t *testing.T) {
-	service := app.New(vanishedKeyStore{}, acceptsAll{}, &hooks{}, clock.System{}, time.Second)
+	service := app.New(vanishedKeyStore{}, acceptsAll{}, &hooks{}, nil, clock.System{}, timeouts)
 	_, err := service.Create(context.Background(), uuid.NewV7(), app.Draft{Name: "a", Graph: &workflowv1.Graph{}}, "key")
 	if got := apperr.From(err).Code; err == nil || got != apperr.IdempotencyInProgress {
 		t.Errorf("error = %v", err)
@@ -68,7 +74,7 @@ func TestASavedChangeIsSentEvenWhenTheCallerHasGone(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	engine := &hooks{err: context.Canceled}
-	service := app.New(cancellingStore{cancel: cancel}, nil, engine, clock.System{}, time.Second)
+	service := app.New(cancellingStore{cancel: cancel}, nil, engine, nil, clock.System{}, timeouts)
 	if _, err := service.SetEnabled(ctx, uuid.NewV7(), uuid.NewV7(), true); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +100,7 @@ func (s *endlessStore) List(_ context.Context, _ uuid.UUID, _ *app.Cursor, limit
 
 func TestListReadsLittleMoreThanOnePage(t *testing.T) {
 	store := &endlessStore{}
-	service := app.New(store, nil, nil, clock.System{}, time.Second)
+	service := app.New(store, nil, nil, nil, clock.System{}, timeouts)
 	page, next, err := service.List(context.Background(), uuid.NewV7(), app.MaxLimit, "")
 	if err != nil {
 		t.Fatal(err)

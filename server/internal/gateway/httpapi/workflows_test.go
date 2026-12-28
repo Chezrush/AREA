@@ -49,6 +49,7 @@ type fakeWorkflows struct {
 	// found answers FindByName, which records the text.
 	found    []string
 	searched string
+	blockers *workflowv1.Blockers
 }
 
 func (f *fakeWorkflows) DescribeVersions(ctx context.Context, in *workflowv1.DescribeVersionsRequest, _ ...grpc.CallOption) (*workflowv1.DescribeVersionsResponse, error) {
@@ -97,7 +98,7 @@ func (f *fakeWorkflows) workflow() *workflowv1.Workflow {
 		graph = storedGraph()
 	}
 	at := timestamppb.New(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
-	return &workflowv1.Workflow{Id: workflowID, Name: "a", Description: f.description, Enabled: true, Version: 2, VersionId: "current", Graph: graph, CreatedAt: at, UpdatedAt: at}
+	return &workflowv1.Workflow{Id: workflowID, Name: "a", Description: f.description, Enabled: true, Version: 2, VersionId: "current", Graph: graph, CreatedAt: at, UpdatedAt: at, Blockers: f.blockers}
 }
 
 func (f *fakeWorkflows) Create(ctx context.Context, in *workflowv1.CreateRequest, _ ...grpc.CallOption) (*workflowv1.CreateResponse, error) {

@@ -173,17 +173,21 @@ type Clock interface {
 
 // Service implements the use cases.
 type Service struct {
-	store       Store
-	validator   Validator
-	hooks       Hooks
-	clock       Clock
-	hookTimeout time.Duration
-	maxPerUser  int
+	store      Store
+	validator  Validator
+	hooks      Hooks
+	accounts   Accounts
+	clock      Clock
+	timeouts   Timeouts
+	maxPerUser int
 }
 
-// New returns the use cases; each SetHook waits at most hookTimeout.
-func New(store Store, validator Validator, hooks Hooks, c Clock, hookTimeout time.Duration) *Service {
-	return &Service{store: store, validator: validator, hooks: hooks, clock: c, hookTimeout: hookTimeout, maxPerUser: DefaultMaxPerUser}
+// New returns the use cases.
+func New(store Store, validator Validator, hooks Hooks, accounts Accounts, c Clock, timeouts Timeouts) *Service {
+	return &Service{
+		store: store, validator: validator, hooks: hooks, accounts: accounts, clock: c, timeouts: timeouts,
+		maxPerUser: DefaultMaxPerUser,
+	}
 }
 
 // LimitPerUser sets how many workflows a user may have. Call it before serving.
@@ -237,6 +241,11 @@ func (s *Service) createOnce(ctx context.Context, userID uuid.UUID, key string, 
 	}
 	if err := s.check(ctx, Change{Name: &draft.Name, Description: &draft.Description}, draft.Graph); err != nil {
 		return Workflow{}, err
+	}
+	if draft.Enabled {
+		if err := s.requireConnections(ctx, userID, draft.Graph, servicePointer); err != nil {
+			return Workflow{}, err
+		}
 	}
 
 	now := s.now()
@@ -299,6 +308,13 @@ func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, change Chang
 	if err := s.check(ctx, change, graph); err != nil {
 		return Workflow{}, err
 	}
+	// Only when asked for: a lost connection must not prevent from editing a
+	// workflow that is enabled already.
+	if change.enables() {
+		if err := s.requireConnections(ctx, userID, graph, servicePointer); err != nil {
+			return Workflow{}, err
+		}
+	}
 	w, err := s.store.Update(ctx, userID, id, change, graph, uuid.NewV7(), s.now())
 	if err != nil {
 		return Workflow{}, storeError(err)
@@ -315,6 +331,15 @@ func (s *Service) Patch(ctx context.Context, userID, id uuid.UUID, change Change
 	}
 	if len(violations) > 0 {
 		return Workflow{}, &InvalidGraphError{Violations: violations}
+	}
+	if change.enables() {
+		current, err := s.Get(ctx, userID, id)
+		if err != nil {
+			return Workflow{}, err
+		}
+		if err := s.requireConnections(ctx, userID, current.Graph, func(int) string { return "/enabled" }); err != nil {
+			return Workflow{}, err
+		}
 	}
 	w, err := s.store.Patch(ctx, userID, id, change, s.now())
 	if err != nil {
@@ -408,6 +433,8 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, limit int, cursor 
 	}
 }
 
+func (c Change) enables() bool { return c.Enabled != nil && *c.Enabled }
+
 // violations lists the texts of c that cannot be saved.
 func (c Change) violations() []*workflowv1.Violation {
 	var found []*workflowv1.Violation
@@ -437,6 +464,9 @@ func violation(field string, code apperr.Code, message string) *workflowv1.Viola
 	return &workflowv1.Violation{Field: field, Code: string(code), Message: message}
 }
 
+// servicePointer is the JSON Pointer of the service of a node, in a body with its graph.
+func servicePointer(node int) string { return fmt.Sprintf("/graph/nodes/%d/serviceId", node) }
+
 // pageSize is the number of items of a page, DefaultLimit when limit is 0.
 func pageSize(limit int) (int, error) {
 	if limit == 0 {
@@ -465,7 +495,7 @@ func (s *Service) check(ctx context.Context, change Change, graph *workflowv1.Gr
 // sendHook gives engine the whole state of the hook of w.
 func (s *Service) sendHook(ctx context.Context, w Workflow) error {
 	// The state is committed: a caller that gave up must not leave engine behind.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.hookTimeout)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.timeouts.Engine)
 	defer cancel()
 	req := &enginev1.SetHookRequest{
 		WorkflowId:        w.ID.String(),

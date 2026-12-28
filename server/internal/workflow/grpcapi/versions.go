@@ -51,7 +51,7 @@ func (s *Server) RestoreVersion(ctx context.Context, req *workflowv1.RestoreVers
 	if err != nil {
 		return nil, s.fail(ctx, err)
 	}
-	return &workflowv1.RestoreVersionResponse{Workflow: workflowProto(w)}, nil
+	return &workflowv1.RestoreVersionResponse{Workflow: s.workflow(ctx, w)}, nil
 }
 
 func versionProto(v app.Version) *workflowv1.WorkflowVersion {

@@ -83,18 +83,20 @@ var operationCodes = map[string]map[int][]string{
 	"listWorkflows":    {401: {"auth.unauthenticated"}},
 	"createWorkflow": {
 		401: {"auth.unauthenticated"},
-		409: {"idempotency.key_reused", "idempotency.in_progress"},
+		409: {"idempotency.key_reused", "idempotency.in_progress", "workflow.service_not_connected"},
 		422: {"request.validation_failed"},
 	},
 	"getWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"updateWorkflow": {
 		401: {"auth.unauthenticated"},
 		404: {"workflow.not_found"},
+		409: {"workflow.service_not_connected"},
 		422: {"request.validation_failed"},
 	},
 	"setWorkflowEnabled": {
 		401: {"auth.unauthenticated"},
 		404: {"workflow.not_found"},
+		409: {"workflow.service_not_connected"},
 		422: {"request.validation_failed"},
 	},
 	"duplicateWorkflow": {
@@ -487,6 +489,7 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "createWorkflow", status: 400, code: apperr.RequestInvalid, body: "{"},
 		unauthenticated("createWorkflow"),
 		{operation: "createWorkflow", status: 409, code: apperr.IdempotencyKeyReused, arrange: workflowAnswers(keyReused)},
+		{operation: "createWorkflow", status: 409, code: apperr.WorkflowServiceNotConnected, arrange: workflowAnswers(notConnected(t))},
 		{operation: "createWorkflow", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
 		{operation: "createWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
@@ -500,6 +503,7 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "updateWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
 		unauthenticated("updateWorkflow"),
 		{operation: "updateWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "updateWorkflow", status: 409, code: apperr.WorkflowServiceNotConnected, arrange: workflowAnswers(notConnected(t))},
 		{operation: "updateWorkflow", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
 		{operation: "updateWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
@@ -507,6 +511,7 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "setWorkflowEnabled", status: 400, code: apperr.RequestInvalid, badID: true},
 		unauthenticated("setWorkflowEnabled"),
 		{operation: "setWorkflowEnabled", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "setWorkflowEnabled", status: 409, code: apperr.WorkflowServiceNotConnected, arrange: workflowAnswers(notConnected(t))},
 		{operation: "setWorkflowEnabled", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
 		{operation: "setWorkflowEnabled", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 

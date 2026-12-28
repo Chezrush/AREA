@@ -264,7 +264,10 @@ export interface paths {
          *     `409 workflow.limit_reached`: the user already has the maximum number of workflows, 100 by
          *     default.
          *
-         *     A new workflow is enabled, unless `enabled` is false. `503 server.unavailable` can leave it
+         *     A new workflow is enabled, unless `enabled` is false. `409 workflow.service_not_connected`: an
+         *     enabled workflow needs every service it uses to be connected. `errors` has one entry per
+         *     service, on its first node: `connection.not_found` (never connected) or
+         *     `connection.needs_reauth`. Nothing is saved: connect them, or send `enabled: false`. `503 server.unavailable` can leave it
          *     saved while the engine that watches its trigger was not told: repeat the request with the same
          *     `Idempotency-Key`.
          */
@@ -293,8 +296,10 @@ export interface paths {
          * Save a new version of a workflow
          * @description Same checks and codes as the creation, plus `workflow.not_found`. Without `description` or
          *     `enabled`, the stored value is kept: a paused workflow stays paused. Earlier versions are kept
-         *     unchanged for the runs that used them. `503 server.unavailable` can leave the new version
-         *     saved while the engine was not told: repeat the request.
+         *     unchanged for the runs that used them. `409 workflow.service_not_connected` is only answered
+         *     when `enabled: true` is sent: a workflow that is already enabled can always be edited.
+         *     `503 server.unavailable` can leave the new version saved while the engine was not told: repeat
+         *     the request.
          */
         put: operations["updateWorkflow"];
         post?: never;
@@ -309,9 +314,15 @@ export interface paths {
         /**
          * Enable, disable, rename or describe a workflow, without creating a version
          * @description Changes the fields sent and keeps the others; at least one is required
-         *     (`validation.required`). Codes: `auth.unauthenticated`, `workflow.not_found`. When `enabled` is
-         *     sent, `503 server.unavailable` can leave the change saved while the engine was not told: repeat
-         *     the request.
+         *     (`validation.required`). Codes: `auth.unauthenticated`, `workflow.not_found`.
+         *
+         *     `enabled: true` answers `409 workflow.service_not_connected` and changes nothing while a
+         *     service of the workflow is not connected. `errors` has one entry per service, on `/enabled` and
+         *     with the `nodeId` of its first node: `connection.not_found` (never connected) or
+         *     `connection.needs_reauth`. The same request succeeds once they are connected.
+         *
+         *     When `enabled` is sent, `503 server.unavailable` can leave the change saved while the engine was
+         *     not told: repeat the request.
          */
         patch: operations["setWorkflowEnabled"];
         trace?: never;
@@ -963,6 +974,19 @@ export interface components {
             graph: components["schemas"]["Graph"];
             createdAt: components["schemas"]["Timestamp"];
             updatedAt: components["schemas"]["Timestamp"];
+            /**
+             * @description Services to connect before the workflow can run, empty when there is none. Absent when the
+             *     connections could not be read, and in the list.
+             */
+            blockers?: components["schemas"]["WorkflowBlocker"][];
+        };
+        WorkflowBlocker: {
+            serviceId: components["schemas"]["CatalogId"];
+            /**
+             * @description `missing`: never connected. `needs_reauth`: the service no longer accepts the access.
+             * @enum {string}
+             */
+            reason: "missing" | "needs_reauth";
         };
         WorkflowVersionSummary: {
             version: number;
@@ -1317,7 +1341,7 @@ export interface components {
         };
         /**
          * @description The request conflicts with an earlier one with the same `Idempotency-Key`, with the state of the
-         *     resource, or a limit of the account is reached.
+         *     resource, a limit of the account is reached, or a service is not connected.
          */
         Conflict: {
             headers: {
@@ -1939,6 +1963,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             default: components["responses"]["Error"];
         };
@@ -2000,6 +2025,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             default: components["responses"]["Error"];
         };

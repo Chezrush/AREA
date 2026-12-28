@@ -19,7 +19,7 @@ type Problem struct {
 	Detail    string `json:"detail,omitempty"`
 	Instance  string `json:"instance,omitempty"`
 	RequestID string `json:"requestId,omitempty"`
-	// Errors has one entry per invalid value of a request.validation_failed.
+	// Errors has one entry per Field of the error.
 	Errors []FieldError `json:"errors,omitempty"`
 }
 
