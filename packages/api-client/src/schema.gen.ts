@@ -562,6 +562,9 @@ export interface paths {
          *     `connection.needs_reauth`, `provider.rejected`, `provider.rate_limited`,
          *     `provider.unavailable`, `template.missing_value`, `template.too_large` (a value over 256 KiB
          *     once its references are replaced), among others.
+         *
+         *     A client that polls sends the `ETag` of the last answer back in `If-None-Match`, and gets `304`
+         *     while the run has not changed.
          */
         get: operations["getRun"];
         put?: never;
@@ -914,6 +917,15 @@ export interface components {
             nodes?: components["schemas"]["RunNodes"];
             /** @description Nodes reached, in order. Only in `GET /v1/runs/{runId}`. */
             steps?: components["schemas"]["RunStep"][];
+            /**
+             * @description Nodes that the run did not and will not reach, with the reason. Only in `GET /v1/runs/{runId}`.
+             *     It is empty for a run that finished before this field existed.
+             */
+            skippedSteps?: components["schemas"]["SkippedStep"][];
+            /** @description Values received from the trigger. Only in `GET /v1/runs/{runId}`. */
+            triggerOutputs?: {
+                [key: string]: unknown;
+            };
         };
         RunStep: {
             nodeId: components["schemas"]["NodeId"];
@@ -936,8 +948,40 @@ export interface components {
                 [key: string]: unknown;
             };
             errorCode?: components["schemas"]["ErrorCode"];
+            errorDetail?: components["schemas"]["StepErrorDetail"];
+            /** @description Every attempt, oldest first. Absent when the step was not retried. */
+            attemptLog?: components["schemas"]["StepAttempt"][];
             startedAt?: components["schemas"]["Timestamp"];
             finishedAt?: components["schemas"]["Timestamp"];
+        };
+        SkippedStep: {
+            nodeId: components["schemas"]["NodeId"];
+            /**
+             * @description `previous_failed`: a step before it failed. `branch_not_taken`: it is on the branch that the
+             *     condition did not take.
+             * @enum {string}
+             */
+            reason: "previous_failed" | "branch_not_taken";
+        };
+        StepAttempt: {
+            attempt: number;
+            at: components["schemas"]["Timestamp"];
+            errorCode?: components["schemas"]["ErrorCode"];
+        };
+        /**
+         * @description What the service answered to a step that failed or will be retried, for a technical detail. It
+         *     never holds a text of the service.
+         */
+        StepErrorDetail: {
+            /** @description HTTP status. Absent when the service did not answer. */
+            providerStatus?: number;
+            /**
+             * @description Code from a closed list: one of the service (`insufficientPermissions`), or `timeout`, `dns`,
+             *     `network` and others when it did not answer. Clients show it as it is.
+             */
+            reason?: string;
+            /** @description Wait that the service asked for. */
+            retryAfterSeconds?: number;
         };
         RunStats: {
             /** Format: date */
@@ -2104,7 +2148,9 @@ export interface operations {
     getRun: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
             path: {
                 runId: string;
             };
@@ -2116,11 +2162,21 @@ export interface operations {
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];
+                    ETag: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Run"];
                 };
+            };
+            /** @description The run has not changed since the version given in `If-None-Match`. */
+            304: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];

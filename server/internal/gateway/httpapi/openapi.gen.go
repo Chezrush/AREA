@@ -404,6 +404,24 @@ func (e ServiceDisplayColor) Valid() bool {
 	}
 }
 
+// Defines values for SkippedStepReason.
+const (
+	SkippedStepReasonBranchNotTaken SkippedStepReason = "branch_not_taken"
+	SkippedStepReasonPreviousFailed SkippedStepReason = "previous_failed"
+)
+
+// Valid indicates whether the value is a known member of the SkippedStepReason enum.
+func (e SkippedStepReason) Valid() bool {
+	switch e {
+	case SkippedStepReasonBranchNotTaken:
+		return true
+	case SkippedStepReasonPreviousFailed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkflowFileFormat.
 const (
 	WorkflowFileFormatAreaWorkflow WorkflowFileFormat = "area.workflow"
@@ -815,13 +833,20 @@ type Run struct {
 	// NothingToDo True when the run succeeded without a reaction after its condition: the branch it took is empty.
 	NothingToDo *NothingToDo `json:"nothingToDo,omitempty"`
 
+	// SkippedSteps Nodes that the run did not and will not reach, with the reason. Only in `GET /v1/runs/{runId}`.
+	// It is empty for a run that finished before this field existed.
+	SkippedSteps *[]SkippedStep `json:"skippedSteps,omitempty"`
+
 	// StartedAt RFC 3339, in UTC.
 	StartedAt *Timestamp `json:"startedAt,omitempty"`
 	Status    RunStatus  `json:"status"`
 
 	// Steps Nodes reached, in order. Only in `GET /v1/runs/{runId}`.
-	Steps      *[]RunStep         `json:"steps,omitempty"`
-	WorkflowId openapi_types.UUID `json:"workflowId"`
+	Steps *[]RunStep `json:"steps,omitempty"`
+
+	// TriggerOutputs Values received from the trigger. Only in `GET /v1/runs/{runId}`.
+	TriggerOutputs *map[string]any    `json:"triggerOutputs,omitempty"`
+	WorkflowId     openapi_types.UUID `json:"workflowId"`
 
 	// WorkflowName Current name of the workflow.
 	WorkflowName    *string `json:"workflowName,omitempty"`
@@ -932,7 +957,9 @@ type RunStatus string
 
 // RunStep defines model for RunStep.
 type RunStep struct {
-	Attempts int `json:"attempts"`
+	// AttemptLog Every attempt, oldest first. Absent when the step was not retried.
+	AttemptLog *[]StepAttempt `json:"attemptLog,omitempty"`
+	Attempts   int            `json:"attempts"`
 
 	// Branch Branch taken, only on the condition step.
 	Branch *RunStepBranch `json:"branch,omitempty"`
@@ -944,6 +971,10 @@ type RunStep struct {
 
 	// ErrorCode Example: request.not_found
 	ErrorCode *ErrorCode `json:"errorCode,omitempty"`
+
+	// ErrorDetail What the service answered to a step that failed or will be retried, for a technical detail. It
+	// never holds a text of the service.
+	ErrorDetail *StepErrorDetail `json:"errorDetail,omitempty"`
 
 	// FinishedAt RFC 3339, in UTC.
 	FinishedAt *Timestamp      `json:"finishedAt,omitempty"`
@@ -1087,6 +1118,48 @@ type Session struct {
 	// Token Only with `session: bearer`.
 	Token *string `json:"token,omitempty"`
 	User  User    `json:"user"`
+}
+
+// SkippedStep defines model for SkippedStep.
+type SkippedStep struct {
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId NodeId `json:"nodeId"`
+
+	// Reason `previous_failed`: a step before it failed. `branch_not_taken`: it is on the branch that the
+	// condition did not take.
+	Reason SkippedStepReason `json:"reason"`
+}
+
+// SkippedStepReason `previous_failed`: a step before it failed. `branch_not_taken`: it is on the branch that the
+// condition did not take.
+type SkippedStepReason string
+
+// StepAttempt defines model for StepAttempt.
+type StepAttempt struct {
+	// At RFC 3339, in UTC.
+	At      Timestamp `json:"at"`
+	Attempt int       `json:"attempt"`
+
+	// ErrorCode Example: request.not_found
+	ErrorCode *ErrorCode `json:"errorCode,omitempty"`
+}
+
+// StepErrorDetail What the service answered to a step that failed or will be retried, for a technical detail. It
+// never holds a text of the service.
+type StepErrorDetail struct {
+	// ProviderStatus HTTP status. Absent when the service did not answer.
+	ProviderStatus *int `json:"providerStatus,omitempty"`
+
+	// Reason Code from a closed list: one of the service (`insufficientPermissions`), or `timeout`, `dns`,
+	// `network` and others when it did not answer. Clients show it as it is.
+	Reason *string `json:"reason,omitempty"`
+
+	// RetryAfterSeconds Wait that the service asked for.
+	RetryAfterSeconds *int `json:"retryAfterSeconds,omitempty"`
 }
 
 // Timestamp RFC 3339, in UTC.
@@ -1392,6 +1465,11 @@ type CountRunsParams struct {
 	Q *RunSearch `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// GetRunParams defines parameters for GetRun.
+type GetRunParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
 // GetRunStatsParams defines parameters for GetRunStats.
 type GetRunStatsParams struct {
 	// From First day of the period, included. Six days before `to` when absent.
@@ -1563,7 +1641,7 @@ type ServerInterface interface {
 	CountRuns(w http.ResponseWriter, r *http.Request, params CountRunsParams)
 	// GetRun A run with its steps
 	// (GET /v1/runs/{runId})
-	GetRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	GetRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params GetRunParams)
 	// GetRunStats Activity of the user over a period
 	// (GET /v1/stats)
 	GetRunStats(w http.ResponseWriter, r *http.Request, params GetRunStatsParams)
@@ -2180,8 +2258,32 @@ func (siw *ServerInterfaceWrapper) GetRun(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRunParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetRun(w, r, runId)
+		siw.Handler.GetRun(w, r, runId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4733,7 +4835,8 @@ func (response CountRunsdefaultApplicationProblemPlusJSONResponse) VisitCountRun
 }
 
 type GetRunRequestObject struct {
-	RunId openapi_types.UUID `json:"runId"`
+	RunId  openapi_types.UUID `json:"runId"`
+	Params GetRunParams
 }
 
 type GetRunResponseObject interface {
@@ -4741,6 +4844,7 @@ type GetRunResponseObject interface {
 }
 
 type GetRun200ResponseHeaders struct {
+	ETag       string
 	XRequestID *string
 }
 
@@ -4756,6 +4860,13 @@ func (response GetRun200JSONResponse) VisitGetRunResponse(w http.ResponseWriter)
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "ETag", response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header ETag: %w", err)
+		}
+		w.Header().Set("ETag", v)
+	}
 	if response.Headers.XRequestID != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -4768,6 +4879,36 @@ func (response GetRun200JSONResponse) VisitGetRunResponse(w http.ResponseWriter)
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type GetRun304ResponseHeaders struct {
+	ETag       string
+	XRequestID *string
+}
+
+type GetRun304Response struct {
+	Headers GetRun304ResponseHeaders
+}
+
+func (response GetRun304Response) VisitGetRunResponse(w http.ResponseWriter) error {
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "ETag", response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header ETag: %w", err)
+		}
+		w.Header().Set("ETag", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(304)
+	return nil
 }
 
 type GetRun400ApplicationProblemPlusJSONResponse struct {
@@ -7377,10 +7518,11 @@ func (sh *strictHandler) CountRuns(w http.ResponseWriter, r *http.Request, param
 }
 
 // GetRun operation middleware
-func (sh *strictHandler) GetRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+func (sh *strictHandler) GetRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params GetRunParams) {
 	var request GetRunRequestObject
 
 	request.RunId = runId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetRun(ctx, request.(GetRunRequestObject))

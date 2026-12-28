@@ -5,10 +5,12 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
 	"uuid"
 
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/protoadapt"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -142,14 +144,27 @@ func (s *Server) apiError(ctx context.Context, operation string, err error) erro
 		s.logger.ErrorContext(ctx, "call failed", slog.String("operation", operation), slog.Any("error", err))
 	}
 	converted := apperr.ToGRPC(errorDomain, err)
-	if known == nil || known.Code != apperr.ProviderRateLimited {
+	if known == nil {
 		return converted
 	}
-	// The contract gives the delay with every rate limit; zero when the provider
-	// named none.
-	var limited catalog.RateLimitedError
-	errors.As(err, &limited)
-	detailed, detailErr := status.Convert(converted).WithDetails(&errdetails.RetryInfo{RetryDelay: durationpb.New(limited.RetryAfter)})
+	var details []protoadapt.MessageV1
+	if strings.HasPrefix(string(known.Code), "provider.") {
+		httpStatus, reason := app.ProviderFailure(err)
+		if httpStatus != 0 || reason != "" {
+			details = append(details, &connectorv1.ProviderFailure{HttpStatus: int32(httpStatus), Reason: reason}) //nolint:gosec // G115: an HTTP status
+		}
+	}
+	if known.Code == apperr.ProviderRateLimited {
+		// The contract gives the delay with every rate limit; zero when the provider
+		// named none.
+		var limited catalog.RateLimitedError
+		errors.As(err, &limited)
+		details = append(details, &errdetails.RetryInfo{RetryDelay: durationpb.New(limited.RetryAfter)})
+	}
+	if len(details) == 0 {
+		return converted
+	}
+	detailed, detailErr := status.Convert(converted).WithDetails(details...)
 	if detailErr != nil {
 		return converted
 	}

@@ -25,7 +25,9 @@ Pour le voir :
 - **Web** : « Mes workflows » → « Historique » à côté d'un workflow, puis ouvrir une exécution : chaque
   nœud, son statut, ses tentatives et son erreur. Cet écran ne montre ni les entrées ni les sorties.
 - **API** : `GET /api/v1/runs/{runId}` renvoie les étapes avec leurs `inputs` et `outputs`
-  ([démo, étape 7](../demo/sys-obs-demo.md#7-lire-lenregistrement-dune-exécution)).
+  ([démo, étape 7](../demo/sys-obs-demo.md#7-lire-lenregistrement-dune-exécution)), les `triggerOutputs`, chaque
+  essai d'une étape réessayée (`attemptLog`), la réponse du service à une étape échouée (`errorDetail` :
+  statut, code et attente, jamais son texte) et les nœuds non atteints avec la raison (`skippedSteps`).
 - **Base de données**, utilisateur compris :
 
   ```sh

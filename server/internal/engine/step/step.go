@@ -82,6 +82,8 @@ type result struct {
 	failCode string
 	// providerID is that of the reaction, empty for another kind of node.
 	providerID string
+	// failure is what the provider answered, when it is the cause of failCode.
+	failure remote.Failure
 	// branch is the edge to follow: Next, or True or False after a condition.
 	branch remote.Branch
 }
@@ -136,7 +138,7 @@ func (w *Worker) failed(ctx context.Context, runID uuid.UUID, nodeID string, att
 	if ctx.Err() != nil {
 		return fmt.Errorf("step: %w", err)
 	}
-	res = result{inputs: res.inputs, providerID: res.providerID, failCode: codeOf(err)}
+	res = result{inputs: res.inputs, providerID: res.providerID, failCode: codeOf(err), failure: remote.FailureOf(err)}
 	transient, asked := remote.Transient(err)
 	if !transient || attempt >= w.retry.MaxAttempts {
 		w.logger.WarnContext(ctx, "step failed", slog.String("run_id", runID.String()), slog.String("node_id", nodeID),
@@ -260,6 +262,10 @@ func (w *Worker) save(ctx context.Context, runID uuid.UUID, nodeID string, attem
 		if err := w.saveStep(ctx, q, runID, nodeID, attempt, status, started, now, res); err != nil {
 			return err
 		}
+		nodes, reason := skipped(v, nodeID, res)
+		if err := skip(ctx, q, runID, nodes, reason); err != nil {
+			return err
+		}
 		next, ok := nextNode(v, nodeID, res.branch)
 		if ok && res.failCode == "" {
 			err := q.StartRun(ctx, db.StartRunParams{Now: now, ID: pgUUID(runID)})
@@ -327,11 +333,37 @@ func (w *Worker) saveStep(ctx context.Context, q *db.Queries, runID uuid.UUID, n
 		ProviderID: pgtype.Text{String: res.providerID, Valid: res.providerID != ""},
 		StartedAt:  pgtype.Timestamptz{Time: started, Valid: true},
 		FinishedAt: now,
+
+		ProviderStatus:    optionalInt(res.failure.Status),
+		ProviderReason:    pgtype.Text{String: res.failure.Reason, Valid: res.failure.Reason != ""},
+		RetryAfterSeconds: optionalInt(int(math.Ceil(res.failure.RetryAfter.Seconds()))),
 	})
 	if err != nil {
 		return fmt.Errorf("step: save step: %w", err)
 	}
+	if attempt == 1 && status != "retrying" {
+		return nil // the only attempt: the step says it all
+	}
+	err = q.SaveStepAttempt(ctx, db.SaveStepAttemptParams{
+		ID:        pgUUID(uuid.NewV7()),
+		RunID:     pgUUID(runID),
+		NodeID:    nodeID,
+		Attempt:   int32(attempt), //nolint:gosec // bounded by Retry.MaxAttempts
+		ErrorCode: pgtype.Text{String: res.failCode, Valid: res.failCode != ""},
+		StartedAt: pgtype.Timestamptz{Time: started, Valid: true},
+	})
+	if err != nil {
+		return fmt.Errorf("step: save attempt: %w", err)
+	}
 	return nil
+}
+
+// optionalInt is null for zero, and for a value that no column could hold.
+func optionalInt(n int) pgtype.Int4 {
+	if n <= 0 || n > math.MaxInt32 {
+		return pgtype.Int4{}
+	}
+	return pgtype.Int4{Int32: int32(n), Valid: true}
 }
 
 // inRunTx runs fn in one transaction holding the run, unless it has finished

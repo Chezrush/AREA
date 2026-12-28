@@ -108,7 +108,7 @@ func (r *Runner) failure(ctx context.Context, component Component, s session, er
 		return err
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, context.Canceled):
 		log.WarnContext(ctx, "the provider call failed", describe(err))
-		return apperr.New(apperr.ProviderUnavailable, "The service did not answer in time.")
+		return apperr.Wrap(apperr.ProviderUnavailable, err, "The service did not answer in time.")
 	}
 	// The URL of a request may be a secret: only the cause is logged.
 	if quoted, ok := errors.AsType[*url.Error](err); ok {

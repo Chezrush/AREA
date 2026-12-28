@@ -24,6 +24,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -263,8 +264,14 @@ func runWithEveryField(t *testing.T) *enginev1.Run {
 	run.Steps = []*enginev1.Step{
 		{NodeId: "trigger", Status: enginev1.StepStatus_STEP_STATUS_SUCCEEDED, Attempt: 1, StartedAt: at, FinishedAt: at},
 		{NodeId: "c", Status: enginev1.StepStatus_STEP_STATUS_SUCCEEDED, Attempt: 1, Outputs: result},
-		{NodeId: "2", Status: enginev1.StepStatus_STEP_STATUS_FAILED, Attempt: 3, ErrorCode: "provider.rejected", Inputs: result},
+		{
+			NodeId: "2", Status: enginev1.StepStatus_STEP_STATUS_FAILED, Attempt: 3, ErrorCode: "provider.rejected", Inputs: result,
+			Attempts: []*enginev1.StepAttempt{{Attempt: 3, StartedAt: at, ErrorCode: "provider.rejected"}},
+			Failure:  &enginev1.StepFailure{ProviderStatus: 403, Reason: "forbidden", RetryAfter: durationpb.New(time.Second)},
+		},
+		{NodeId: "d", Status: enginev1.StepStatus_STEP_STATUS_SKIPPED, SkippedReason: enginev1.SkippedReason_SKIPPED_REASON_BRANCH_NOT_TAKEN},
 	}
+	run.TriggerOutputs = result
 	return run
 }
 
@@ -552,6 +559,7 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "getRunStats", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
 
 		{operation: "getRun", status: 200},
+		{operation: "getRun", status: 304, header: map[string]string{"If-None-Match": "*"}},
 		{operation: "getRun", status: 400, code: apperr.RequestInvalid, badID: true},
 		unauthenticated("getRun"),
 		{operation: "getRun", status: 404, code: apperr.RunNotFound, arrange: engineAnswers(

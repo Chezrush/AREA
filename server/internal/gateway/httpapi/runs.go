@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
@@ -15,6 +16,7 @@ import (
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
 )
 
@@ -37,7 +39,8 @@ var (
 		enginev1.RunStatus_RUN_STATUS_REJECTED:  RunStatusRejected,
 		enginev1.RunStatus_RUN_STATUS_EXPIRED:   RunStatusExpired,
 	}
-	// A skipped step has no entry: the API lists the nodes reached.
+	// A skipped step has no entry: the clients know these four, and find the
+	// others in skippedSteps.
 	stepStatuses = map[enginev1.StepStatus]RunStepStatus{
 		enginev1.StepStatus_STEP_STATUS_RUNNING:   RunStepStatusRunning,
 		enginev1.StepStatus_STEP_STATUS_RETRYING:  RunStepStatusRetrying,
@@ -120,9 +123,18 @@ func (s *Server) GetRun(ctx context.Context, request GetRunRequestObject) (GetRu
 	if err != nil {
 		return nil, fmt.Errorf("run %s: %w", run.GetId(), err)
 	}
-	body.Steps = &steps
+	received, skipped := run.GetTriggerOutputs().AsMap(), skippedSteps(run.GetSteps())
+	body.Steps, body.SkippedSteps, body.TriggerOutputs = &steps, &skipped, &received
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("run %s: %w", run.GetId(), err)
+	}
+	etag := fmt.Sprintf(`"%x"`, crypto.Digest(encoded))
 	id := requestid.FromContext(ctx)
-	return GetRun200JSONResponse{Body: body, Headers: GetRun200ResponseHeaders{XRequestID: &id}}, nil
+	if known := request.Params.IfNoneMatch; known != nil && matches(*known, etag) {
+		return GetRun304Response{Headers: GetRun304ResponseHeaders{ETag: etag, XRequestID: &id}}, nil
+	}
+	return GetRun200JSONResponse{Body: body, Headers: GetRun200ResponseHeaders{ETag: etag, XRequestID: &id}}, nil
 }
 
 // describe reads the versions that runs executed in one call, by identifier. A
@@ -204,6 +216,7 @@ func stepBodies(steps []*enginev1.Step, described []*workflowv1.NodeDescription)
 		if code := step.GetErrorCode(); code != "" {
 			body.ErrorCode = &code
 		}
+		body.ErrorDetail, body.AttemptLog = errorDetail(step.GetFailure()), attemptLog(step.GetAttempts())
 		if kind == NodeKindCondition {
 			body.Branch = branchTaken(step.GetOutputs())
 		}

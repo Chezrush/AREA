@@ -18,7 +18,7 @@ func TestMVPWorkflow(t *testing.T) {
 	if got := statuses(runs["bug: the app crashes on start"]); got != "trigger=succeeded condition=succeeded announce=succeeded answer=succeeded" {
 		t.Errorf("steps of the bug run: %s", got)
 	}
-	if got := statuses(runs["Add a dark mode"]); got != "trigger=succeeded condition=succeeded" {
+	if got := statuses(runs["Add a dark mode"]); got != "trigger=succeeded condition=succeeded announce=skipped answer=skipped" {
 		t.Errorf("steps of the other run: %s", got)
 	}
 

@@ -83,15 +83,15 @@ func send(ctx context.Context, call catalog.Call, method, address string, body [
 }
 
 func failure(resp *http.Response) error {
-	cause := fmt.Errorf("google: %w", catalog.StatusError(resp.StatusCode))
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<10))
+	cause := fmt.Errorf("google: %w", catalog.Refused(resp.StatusCode, reason(answer), reasons...))
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
 		return catalog.ErrTokenRejected
 	// Google also limits with 403, told apart by the reason.
 	case resp.StatusCode == http.StatusTooManyRequests,
 		resp.StatusCode == http.StatusForbidden && limitReason.Match(answer):
-		return catalog.RateLimitedError{RetryAfter: retryAfter(resp.Header)}
+		return catalog.RateLimitedError{RetryAfter: retryAfter(resp.Header), Status: resp.StatusCode}
 	case resp.StatusCode == http.StatusForbidden:
 		return apperr.Wrap(apperr.ProviderRejected, cause,
 			"Google refuses the request: connect the service again and grant every permission.")
@@ -100,6 +100,27 @@ func failure(resp *http.Response) error {
 	default:
 		return apperr.Wrap(apperr.ProviderRejected, cause, "Google refuses the request.")
 	}
+}
+
+// reasons are the codes of the Google APIs that help to understand a refusal.
+var reasons = []string{
+	"accessNotConfigured", "badRequest", "domainPolicy", "failedPrecondition", "forbidden",
+	"insufficientPermissions", "invalid", "invalidArgument", "notFound", "required",
+}
+
+// reason reads the code of an error answer; empty when it has none.
+func reason(answer []byte) string {
+	var body struct {
+		Error struct {
+			Errors []struct {
+				Reason string `json:"reason"`
+			} `json:"errors"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(answer, &body); err != nil || len(body.Error.Errors) == 0 {
+		return ""
+	}
+	return body.Error.Errors[0].Reason
 }
 
 func retryAfter(header http.Header) time.Duration {

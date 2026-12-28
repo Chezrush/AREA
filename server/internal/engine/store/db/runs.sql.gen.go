@@ -130,22 +130,66 @@ func (q *Queries) GetRun(ctx context.Context, arg GetRunParams) (GetRunRow, erro
 	return i, err
 }
 
+const listRunStepAttempts = `-- name: ListRunStepAttempts :many
+SELECT node_id, attempt, error_code, started_at
+FROM run_step_attempts
+WHERE run_id = $1
+ORDER BY node_id, attempt
+`
+
+type ListRunStepAttemptsRow struct {
+	NodeID    string
+	Attempt   int32
+	ErrorCode pgtype.Text
+	StartedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ListRunStepAttempts(ctx context.Context, runID pgtype.UUID) ([]ListRunStepAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, listRunStepAttempts, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRunStepAttemptsRow
+	for rows.Next() {
+		var i ListRunStepAttemptsRow
+		if err := rows.Scan(
+			&i.NodeID,
+			&i.Attempt,
+			&i.ErrorCode,
+			&i.StartedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRunSteps = `-- name: ListRunSteps :many
-SELECT node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at
+SELECT node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at,
+       skipped_reason, provider_status, provider_reason, retry_after_seconds
 FROM run_steps
 WHERE run_id = $1
 ORDER BY created_at, id
 `
 
 type ListRunStepsRow struct {
-	NodeID     string
-	Status     string
-	Attempt    int32
-	Inputs     []byte
-	Outputs    []byte
-	ErrorCode  pgtype.Text
-	StartedAt  pgtype.Timestamptz
-	FinishedAt pgtype.Timestamptz
+	NodeID            string
+	Status            string
+	Attempt           int32
+	Inputs            []byte
+	Outputs           []byte
+	ErrorCode         pgtype.Text
+	StartedAt         pgtype.Timestamptz
+	FinishedAt        pgtype.Timestamptz
+	SkippedReason     pgtype.Text
+	ProviderStatus    pgtype.Int4
+	ProviderReason    pgtype.Text
+	RetryAfterSeconds pgtype.Int4
 }
 
 func (q *Queries) ListRunSteps(ctx context.Context, runID pgtype.UUID) ([]ListRunStepsRow, error) {
@@ -166,6 +210,10 @@ func (q *Queries) ListRunSteps(ctx context.Context, runID pgtype.UUID) ([]ListRu
 			&i.ErrorCode,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.SkippedReason,
+			&i.ProviderStatus,
+			&i.ProviderReason,
+			&i.RetryAfterSeconds,
 		); err != nil {
 			return nil, err
 		}

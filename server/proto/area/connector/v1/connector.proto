@@ -113,7 +113,7 @@ service ConnectorService {
   //
   // Errors: INVALID_ARGUMENT, NOT_FOUND, FAILED_PRECONDITION,
   // RESOURCE_EXHAUSTED, UNAVAILABLE, ABORTED (first call with this key still
-  // running).
+  // running). Those of the provider carry a ProviderFailure detail.
   rpc Execute(ExecuteRequest) returns (ExecuteResponse);
 
   // IngestWebhook takes one raw delivery relayed by gateway. The provider
@@ -310,6 +310,15 @@ message ExecuteRequest {
   google.protobuf.Struct params = 5;
   // Required, "<run_id>:<node_id>".
   string idempotency_key = 6;
+}
+
+// ProviderFailure is a status detail of the errors that come from a provider: what
+// it answered, without any text of its own.
+message ProviderFailure {
+  // HTTP status of the answer; 0 when there was none.
+  int32 http_status = 1;
+  // Why, from a closed list; empty when unknown.
+  string reason = 2;
 }
 
 // ExecuteResponse is the result of a reaction.

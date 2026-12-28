@@ -136,7 +136,7 @@ type ConnectorServiceClient interface {
 	//
 	// Errors: INVALID_ARGUMENT, NOT_FOUND, FAILED_PRECONDITION,
 	// RESOURCE_EXHAUSTED, UNAVAILABLE, ABORTED (first call with this key still
-	// running).
+	// running). Those of the provider carry a ProviderFailure detail.
 	Execute(ctx context.Context, in *ExecuteRequest, opts ...grpc.CallOption) (*ExecuteResponse, error)
 	// IngestWebhook takes one raw delivery relayed by gateway. The provider
 	// module checks its signature before reading it, then connector records the
@@ -379,7 +379,7 @@ type ConnectorServiceServer interface {
 	//
 	// Errors: INVALID_ARGUMENT, NOT_FOUND, FAILED_PRECONDITION,
 	// RESOURCE_EXHAUSTED, UNAVAILABLE, ABORTED (first call with this key still
-	// running).
+	// running). Those of the provider carry a ProviderFailure detail.
 	Execute(context.Context, *ExecuteRequest) (*ExecuteResponse, error)
 	// IngestWebhook takes one raw delivery relayed by gateway. The provider
 	// module checks its signature before reading it, then connector records the

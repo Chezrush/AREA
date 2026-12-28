@@ -117,7 +117,11 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     a reaction and calls `Execute` on `connector` with the key `run_id:node_id`, outside any transaction.
     One transaction then stores the step and queues the next one, or finishes the run. A missing value or
     a permanent error fails the step and the run; a transient error is retried, and fails them on the
-    last attempt.
+    last attempt. The nodes that the run will not reach are stored `skipped` in the same transaction, with
+    the reason: `previous_failed`, or `branch_not_taken` for the other branch of a condition. When the
+    provider answered, the step keeps the HTTP status, a code from a closed list and the wait it asked
+    for: `connector` sends them as a `ProviderFailure` detail and never the text of the provider, which
+    may quote a token.
 15. `engine worker` decides a condition: it looks its one reference up, compares the value with the
     literal (`equals`, `not_equals`, `contains`, `gt` and `lt` on finite numbers, `exists`, `is_empty`) and
     follows the `true` or `false` edge. `is_empty` holds for a missing value and for an empty text. An empty
@@ -127,7 +131,8 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     in `run_steps` (`retrying`, attempt number, cause), the run is `retrying`, and the next attempt is a new
     job scheduled after a growing delay (`ENGINE_STEP_MAX_ATTEMPTS`, `ENGINE_STEP_RETRY_DELAY`,
     `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), longer if the provider asked for it. Every
-    attempt sends the same key `run_id:node_id`.
+    attempt sends the same key `run_id:node_id`. The time and the error of each attempt of a retried step are
+    kept in `run_step_attempts`.
 17. `engine api` serves the run metrics on `GET /metrics` in the Prometheus format
     (`ENGINE_METRICS_ADDR`): `area_runs_total{status}` and `area_run_duration_seconds{status}`, from the
     creation of the run to its end. They are read at scrape time from the recorded runs, through the views

@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -201,6 +202,10 @@ var (
 		"failed":    enginev1.StepStatus_STEP_STATUS_FAILED,
 		"skipped":   enginev1.StepStatus_STEP_STATUS_SKIPPED,
 	}
+	skippedReasons = map[string]enginev1.SkippedReason{
+		"previous_failed":  enginev1.SkippedReason_SKIPPED_REASON_PREVIOUS_FAILED,
+		"branch_not_taken": enginev1.SkippedReason_SKIPPED_REASON_BRANCH_NOT_TAKEN,
+	}
 )
 
 func runProto(r runs.Run) (*enginev1.Run, error) {
@@ -231,7 +236,7 @@ func runProto(r runs.Run) (*enginev1.Run, error) {
 		if err != nil {
 			return nil, fmt.Errorf("outputs of %s: %w", st.NodeID, err)
 		}
-		pb.Steps = append(pb.Steps, &enginev1.Step{
+		step := &enginev1.Step{
 			NodeId:     st.NodeID,
 			Status:     stepStatuses[st.Status],
 			Attempt:    int32(st.Attempt), //nolint:gosec // G115: attempts are bounded by the queue
@@ -240,7 +245,22 @@ func runProto(r runs.Run) (*enginev1.Run, error) {
 			Inputs:     inputs,
 			Outputs:    out,
 			ErrorCode:  st.ErrorCode,
-		})
+
+			SkippedReason: skippedReasons[st.SkippedReason],
+		}
+		for _, a := range st.Attempts {
+			step.Attempts = append(step.Attempts, &enginev1.StepAttempt{
+				Attempt:   int32(a.Number), //nolint:gosec // G115: attempts are bounded by the queue
+				StartedAt: timestamppb.New(a.StartedAt), ErrorCode: a.ErrorCode,
+			})
+		}
+		if f := st.Failure; f != nil {
+			step.Failure = &enginev1.StepFailure{ProviderStatus: int32(f.Status), Reason: f.Reason} //nolint:gosec // G115: an HTTP status
+			if f.RetryAfter > 0 {
+				step.Failure.RetryAfter = durationpb.New(f.RetryAfter)
+			}
+		}
+		pb.Steps = append(pb.Steps, step)
 	}
 	return pb, nil
 }

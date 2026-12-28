@@ -9,6 +9,7 @@ sql:
       - internal/engine/store/migrations/20261222100000_run_record.sql
       - internal/engine/store/migrations/20261224100000_run_trace_id.sql
       - internal/engine/store/migrations/20261227114800_run_next_retry.sql
+      - internal/engine/store/migrations/20261227115200_run_step_detail.sql
     queries: internal/engine/store/queries
     gen:
       go:

@@ -124,7 +124,11 @@ production).
     références d'une réaction et appelle `Execute` sur `connector` avec la clé `run_id:node_id`, hors de
     toute transaction. Une transaction enregistre ensuite l'étape et met la suivante en file, ou termine le
     run. Une valeur manquante ou une erreur définitive font échouer l'étape et le run ; une erreur
-    passagère est réessayée, et les fait échouer au dernier essai.
+    passagère est réessayée, et les fait échouer au dernier essai. Les nœuds que le run n'atteindra pas
+    sont enregistrés `skipped` dans la même transaction, avec la raison : `previous_failed`, ou
+    `branch_not_taken` pour l'autre branche d'une condition. Quand le fournisseur a répondu, l'étape garde
+    le statut HTTP, un code d'une liste fermée et l'attente demandée : `connector` les envoie dans un
+    détail `ProviderFailure`, et jamais le texte du fournisseur, qui peut citer un jeton.
 15. `engine worker` tranche une condition : il cherche la valeur de son unique référence, la compare au
     littéral (`equals`, `not_equals`, `contains`, `gt` et `lt` sur des nombres finis, `exists`, `is_empty`) et
     suit l'arête `true` ou `false`. `is_empty` est vrai pour une valeur manquante et pour un texte vide. Une
@@ -134,7 +138,8 @@ production).
     enregistré dans `run_steps` (`retrying`, numéro d'essai, cause), le run passe en `retrying`, et l'essai
     suivant est une nouvelle tâche planifiée après un délai croissant (`ENGINE_STEP_MAX_ATTEMPTS`,
     `ENGINE_STEP_RETRY_DELAY`, `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), plus long si le
-    fournisseur l'a demandé. Chaque essai envoie la même clé `run_id:node_id`.
+    fournisseur l'a demandé. Chaque essai envoie la même clé `run_id:node_id`. L'heure et l'erreur de
+    chaque essai d'une étape réessayée sont gardées dans `run_step_attempts`.
 17. `engine api` sert les métriques des runs sur `GET /metrics` au format Prometheus
     (`ENGINE_METRICS_ADDR`) : `area_runs_total{status}` et `area_run_duration_seconds{status}`, de la
     création du run à sa fin. Elles sont lues à chaque collecte dans les runs enregistrés, par les vues
