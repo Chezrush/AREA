@@ -3,7 +3,6 @@ package e2e
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"slices"
 	"testing"
 
@@ -16,10 +15,7 @@ func TestTheListSummarisesTheLastRun(t *testing.T) {
 	s.fake.open("bug: login fails")
 	s.finishedRuns(t, 1)
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/workflows?state=on&serviceId=discord", nil)
-	req.Header.Set("Authorization", "Bearer session")
-	rec := httptest.NewRecorder()
-	s.api.ServeHTTP(rec, req)
+	rec := send(t, s.api, http.MethodGet, "/v1/workflows?state=on&serviceId=discord", nil, nil)
 	var page httpapi.WorkflowPage
 	if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil || rec.Code != http.StatusOK || len(page.Items) != 1 {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)

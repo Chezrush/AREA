@@ -52,7 +52,7 @@ type Config struct {
 	ConnectorTimeout time.Duration `env:"CONNECTOR_TIMEOUT" envDefault:"5s"`
 	WorkflowAddr     string        `env:"WORKFLOW_ADDR"     envDefault:"workflow:50051"`
 	// WorkflowTimeout covers the checks of a graph and the call to engine that workflow makes.
-	WorkflowTimeout time.Duration `env:"WORKFLOW_TIMEOUT" envDefault:"15s"`
+	WorkflowTimeout time.Duration `env:"WORKFLOW_TIMEOUT" envDefault:"20s"`
 	EngineAddr      string        `env:"ENGINE_ADDR"       envDefault:"engine-api:50051"`
 	// EngineTimeout bounds a request about runs, which also asks workflow.
 	EngineTimeout time.Duration `env:"ENGINE_TIMEOUT" envDefault:"5s"`

@@ -251,26 +251,37 @@ sends the whole state to `engine` with `SetHook` and a `revision` raised by ever
 so a state that arrives late is ignored. The call to `engine` keeps running when the client hangs up,
 within `WORKFLOW_ENGINE_TIMEOUT`.
 
-A new workflow is enabled, unless `POST` says `enabled: false`: its hook is then sent disabled. `PUT`
-replaces the name and the graph and creates a version; a `description` or an `enabled` left out keeps
+A new workflow is enabled when every service it uses is connected and paused otherwise, unless `POST`
+gives its state; the hook of a paused workflow is sent disabled. `PUT` replaces the name and the graph and creates a version; a `description` or an `enabled` left out keeps
 its value, so a paused workflow stays paused. `PATCH` changes `enabled`, `name` or `description` without a
 version, and calls `engine` only when `enabled` is sent.
 
-Asking for an enabled workflow, with `POST` (the default), `PUT` or `PATCH`, needs a connection to every
-service it uses. `workflow` asks `connector` with one `CheckConnections` call, and refuses with
-`409 workflow.service_not_connected` and one `errors` entry per service: `connection.not_found` or
-`connection.needs_reauth`. Nothing is saved. A service without authentication never blocks. A workflow
-that is already enabled can still be edited or restored when a connection is lost, as long as the request
-does not send `enabled: true`: the lost connection fails its runs, not its edition. A read of one workflow
-gives the same information in `blockers`.
+An enabled workflow needs a connection to the services it uses. `workflow` asks `connector` with one
+`CheckConnections` call, only for the services that the request puts in play. A service without
+authentication never blocks.
 
-When `connector` cannot be reached, a request that enables answers `503 server.unavailable` and saves
-nothing, since the answer would be a guess. A read still answers, without `blockers`. `connector` only
-learns that a provider revoked an access when it uses the token, so such a connection does not block
+| Request | Services checked | When one is not connected |
+|---|---|---|
+| `POST` without `enabled` | all | saved paused, `201` with its `blockers`: a refusal would lose the draft |
+| `POST` with `enabled: true` | all | `409` |
+| `PATCH` or `PUT` that enables a paused workflow | all | `409` |
+| `PUT` or restore on an enabled workflow | those its current graph does not use | `409` |
+| `PATCH` or `PUT` with `enabled: true` on an enabled workflow | those its current graph does not use, so none for `PATCH` | `409` |
+| Any request that leaves the workflow paused | none | |
+
+The `409 workflow.service_not_connected` has one `errors` entry per service, `connection.not_found` or
+`connection.needs_reauth`, and nothing is saved. A connection lost since fails the runs of an enabled
+workflow, not its edition nor the repair of its hook. The state that was checked is the one saved: the
+write carries the `revision` it was read at, and starts again when another change came first.
+
+When `connector` cannot be reached, a request that would answer `409` answers `503 server.unavailable` and
+saves nothing, since the answer would be a guess; `POST` without `enabled` saves the workflow paused. An
+answer about one workflow gives its services to connect in `blockers`, which waits for `connector` one
+second at most and is left out beyond. `connector` only learns that a provider revoked an access when it uses the token, so such a connection does not block
 until then.
 
 `POST /v1/workflows/{workflowId}/duplicate` creates a paused workflow at version 1 from the current graph,
-with the checks and the limits of a creation. Its idempotency key covers the identifier alone, so a
+with the checks of the graph and the limits of a creation. Its idempotency key covers the identifier alone, so a
 repetition returns the first copy even when the original changed.
 
 `GET /v1/workflows/{workflowId}/versions` lists the versions without their graphs, and

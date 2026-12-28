@@ -23,9 +23,9 @@ func (q *Queries) CountWorkflows(ctx context.Context, userID pgtype.UUID) (int64
 }
 
 const createIdempotencyKey = `-- name: CreateIdempotencyKey :execrows
-INSERT INTO idempotency_keys (id, user_id, key, request_digest, workflow_id, version_id, created_at)
+INSERT INTO idempotency_keys (id, user_id, key, request_digest, workflow_id, version_id, enabled, created_at)
 VALUES ($1, $2, $3, $4, $5,
-    $6, $7)
+    $6, $7, $8)
 ON CONFLICT ON CONSTRAINT uq_idempotency_keys_user_id_key DO NOTHING
 `
 
@@ -36,6 +36,7 @@ type CreateIdempotencyKeyParams struct {
 	RequestDigest []byte
 	WorkflowID    pgtype.UUID
 	VersionID     pgtype.UUID
+	Enabled       bool
 	Now           pgtype.Timestamptz
 }
 
@@ -48,6 +49,7 @@ func (q *Queries) CreateIdempotencyKey(ctx context.Context, arg CreateIdempotenc
 		arg.RequestDigest,
 		arg.WorkflowID,
 		arg.VersionID,
+		arg.Enabled,
 		arg.Now,
 	)
 	if err != nil {
@@ -152,7 +154,7 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, arg DeleteWorkflowParams) 
 }
 
 const getIdempotencyKey = `-- name: GetIdempotencyKey :one
-SELECT id, user_id, key, request_digest, workflow_id, version_id, created_at FROM idempotency_keys WHERE user_id = $1 AND key = $2
+SELECT id, user_id, key, request_digest, workflow_id, version_id, created_at, enabled FROM idempotency_keys WHERE user_id = $1 AND key = $2
 `
 
 type GetIdempotencyKeyParams struct {
@@ -171,6 +173,7 @@ func (q *Queries) GetIdempotencyKey(ctx context.Context, arg GetIdempotencyKeyPa
 		&i.WorkflowID,
 		&i.VersionID,
 		&i.CreatedAt,
+		&i.Enabled,
 	)
 	return i, err
 }
@@ -354,6 +357,7 @@ SET name = COALESCE($1, name),
     revision = revision + CASE WHEN $3::boolean IS NULL THEN 0 ELSE 1 END,
     updated_at = $4
 WHERE id = $5 AND user_id = $6
+    AND revision = COALESCE($7, revision)
 RETURNING id, user_id, name, enabled, version, revision, created_at, updated_at, description
 `
 
@@ -364,10 +368,11 @@ type PatchWorkflowParams struct {
 	Now         pgtype.Timestamptz
 	ID          pgtype.UUID
 	UserID      pgtype.UUID
+	Revision    pgtype.Int8
 }
 
 // No new version. A null argument keeps the stored value. With enabled, the revision is raised even
-// when the state is the same, to send the hook again.
+// when the state is the same, to send the hook again. A null revision accepts any.
 func (q *Queries) PatchWorkflow(ctx context.Context, arg PatchWorkflowParams) (Workflow, error) {
 	row := q.db.QueryRow(ctx, patchWorkflow,
 		arg.Name,
@@ -376,6 +381,7 @@ func (q *Queries) PatchWorkflow(ctx context.Context, arg PatchWorkflowParams) (W
 		arg.Now,
 		arg.ID,
 		arg.UserID,
+		arg.Revision,
 	)
 	var i Workflow
 	err := row.Scan(
@@ -399,6 +405,7 @@ SET name = COALESCE($1, name),
     enabled = COALESCE($3, enabled),
     version = version + 1, revision = revision + 1, updated_at = $4
 WHERE id = $5 AND user_id = $6
+    AND revision = COALESCE($7, revision)
 RETURNING id, user_id, name, enabled, version, revision, created_at, updated_at, description
 `
 
@@ -409,11 +416,12 @@ type UpdateWorkflowParams struct {
 	Now         pgtype.Timestamptz
 	ID          pgtype.UUID
 	UserID      pgtype.UUID
+	Revision    pgtype.Int8
 }
 
 // Takes the next version number. The row stays locked until the transaction ends, so two saves
 // never take the same one. Followed by CreateWorkflowVersion in the same transaction. A null
-// argument keeps the stored value.
+// argument keeps the stored value, and a null revision accepts any.
 func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) (Workflow, error) {
 	row := q.db.QueryRow(ctx, updateWorkflow,
 		arg.Name,
@@ -422,6 +430,7 @@ func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) 
 		arg.Now,
 		arg.ID,
 		arg.UserID,
+		arg.Revision,
 	)
 	var i Workflow
 	err := row.Scan(

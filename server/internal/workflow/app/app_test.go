@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/structpb"
 
+	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
@@ -29,7 +30,7 @@ func (s cancellingStore) Get(context.Context, uuid.UUID, uuid.UUID) (app.Workflo
 	return app.Workflow{}, nil
 }
 
-func (s cancellingStore) Patch(context.Context, uuid.UUID, uuid.UUID, app.Change, time.Time) (app.Workflow, error) {
+func (s cancellingStore) Patch(context.Context, uuid.UUID, uuid.UUID, *int64, app.Change, time.Time) (app.Workflow, error) {
 	s.cancel()
 	return app.Workflow{Revision: 2}, nil
 }
@@ -84,6 +85,59 @@ func TestASavedChangeIsSentEvenWhenTheCallerHasGone(t *testing.T) {
 	}
 	if watcher.err != nil {
 		t.Errorf("the hook was sent with a dead context: %v", watcher.err)
+	}
+}
+
+// changingStore holds a paused workflow that another change always overtakes.
+type changingStore struct {
+	app.Store
+	saves int
+}
+
+func (*changingStore) Get(_ context.Context, userID, id uuid.UUID) (app.Workflow, error) {
+	return app.Workflow{ID: id, UserID: userID, Graph: &workflowv1.Graph{Nodes: []*workflowv1.Node{{Id: "trigger", ProviderId: "demo"}}}}, nil
+}
+
+func (s *changingStore) Patch(context.Context, uuid.UUID, uuid.UUID, *int64, app.Change, time.Time) (app.Workflow, error) {
+	s.saves++
+	return app.Workflow{}, app.ErrNotFound
+}
+
+func TestASaveThatIsAlwaysOvertakenEnds(t *testing.T) {
+	store := &changingStore{}
+	service := app.New(store, nil, &engine{}, &accounts{}, clock.System{}, timeouts)
+	_, err := service.SetEnabled(context.Background(), uuid.NewV7(), uuid.NewV7(), true)
+	if got := apperr.From(err).Code; err == nil || got != apperr.ServerUnavailable || store.saves != 10 {
+		t.Errorf("error = %v after %d saves", err, store.saves)
+	}
+}
+
+// accounts has every service connected and records the time left to each call.
+type accounts struct{ left []time.Duration }
+
+func (a *accounts) CheckConnections(ctx context.Context, _ *connectorv1.CheckConnectionsRequest, _ ...grpc.CallOption) (*connectorv1.CheckConnectionsResponse, error) {
+	deadline, _ := ctx.Deadline()
+	a.left = append(a.left, time.Until(deadline))
+	return &connectorv1.CheckConnectionsResponse{}, nil
+}
+
+// What an answer can do without must not wait for a connector that hangs; the
+// check that decides of a save has the configured time.
+func TestBlockersWaitLessThanTheCheck(t *testing.T) {
+	connector := &accounts{}
+	service := app.New(&changingStore{}, nil, &engine{}, connector, clock.System{}, app.Timeouts{Connector: time.Hour, Engine: time.Hour})
+	w, err := service.Get(context.Background(), uuid.NewV7(), uuid.NewV7())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.Blockers(context.Background(), w); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.SetEnabled(context.Background(), w.UserID, w.ID, true); err == nil {
+		t.Fatal("the store accepted the change")
+	}
+	if len(connector.left) < 2 || connector.left[0] > time.Second || connector.left[1] < time.Minute {
+		t.Errorf("time left to each call: %v", connector.left)
 	}
 }
 

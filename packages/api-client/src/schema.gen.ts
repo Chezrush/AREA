@@ -270,12 +270,16 @@ export interface paths {
          *     `409 workflow.limit_reached`: the user already has the maximum number of workflows, 100 by
          *     default.
          *
-         *     A new workflow is enabled, unless `enabled` is false. `409 workflow.service_not_connected`: an
-         *     enabled workflow needs every service it uses to be connected. `errors` has one entry per
-         *     service, on its first node: `connection.not_found` (never connected) or
-         *     `connection.needs_reauth`. Nothing is saved: connect them, or send `enabled: false`. `503 server.unavailable` can leave it
-         *     saved while the engine that watches its trigger was not told: repeat the request with the same
-         *     `Idempotency-Key`.
+         *     An enabled workflow needs every service it uses to be connected. Without `enabled`, the workflow
+         *     is saved in any case: enabled when they all are, paused otherwise, with the services to connect
+         *     in `blockers`. Read `enabled` in the answer. It is also paused when the connections cannot be
+         *     read. `enabled: true` is refused instead, and nothing is saved: `409
+         *     workflow.service_not_connected`, where `errors` has one entry per service, on its first node:
+         *     `connection.not_found` (never connected) or `connection.needs_reauth`.
+         *
+         *     Repeating a request with its `Idempotency-Key` gives the first answer, `enabled` included, with
+         *     the present `blockers`. `503 server.unavailable` can leave the workflow saved while the engine
+         *     that watches its trigger was not told: repeat the request with the same `Idempotency-Key`.
          */
         post: operations["createWorkflow"];
         delete?: never;
@@ -302,8 +306,12 @@ export interface paths {
          * Save a new version of a workflow
          * @description Same checks and codes as the creation, plus `workflow.not_found`. Without `description` or
          *     `enabled`, the stored value is kept: a paused workflow stays paused. Earlier versions are kept
-         *     unchanged for the runs that used them. `409 workflow.service_not_connected` is only answered
-         *     when `enabled: true` is sent: a workflow that is already enabled can always be edited.
+         *     unchanged for the runs that used them.
+         *
+         *     `409 workflow.service_not_connected`, with nothing saved, when the workflow becomes enabled and
+         *     uses a service that is not connected, or when it is enabled already and the new graph adds one.
+         *     A service that its graph already used never refuses an edit, even when its connection is lost.
+         *
          *     `503 server.unavailable` can leave the new version saved while the engine was not told: repeat
          *     the request.
          */
@@ -322,10 +330,11 @@ export interface paths {
          * @description Changes the fields sent and keeps the others; at least one is required
          *     (`validation.required`). Codes: `auth.unauthenticated`, `workflow.not_found`.
          *
-         *     `enabled: true` answers `409 workflow.service_not_connected` and changes nothing while a
-         *     service of the workflow is not connected. `errors` has one entry per service, on `/enabled` and
-         *     with the `nodeId` of its first node: `connection.not_found` (never connected) or
-         *     `connection.needs_reauth`. The same request succeeds once they are connected.
+         *     On a paused workflow, `enabled: true` answers `409 workflow.service_not_connected` and changes
+         *     nothing while one of its services is not connected. `errors` has one entry per service, on
+         *     `/enabled` and with the `nodeId` of its first node: `connection.not_found` (never connected) or
+         *     `connection.needs_reauth`. The same request succeeds once they are connected. On a workflow that
+         *     is enabled already, it is always accepted.
          *
          *     When `enabled` is sent, `503 server.unavailable` can leave the change saved while the engine was
          *     not told: repeat the request.
@@ -1499,7 +1508,10 @@ export interface components {
                 "application/json": {
                     name: string;
                     description?: components["schemas"]["WorkflowDescription"];
-                    /** @description Omitted, a new workflow is enabled and an existing one keeps its state. */
+                    /**
+                     * @description Omitted, an existing workflow keeps its state, and a new one is enabled if every
+                     *     service it uses is connected, paused otherwise.
+                     */
                     enabled?: boolean;
                     graph: components["schemas"]["Graph"];
                 };

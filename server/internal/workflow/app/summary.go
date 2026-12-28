@@ -33,7 +33,7 @@ func (s *Service) signals(ctx context.Context, userID uuid.UUID, list []Overview
 			}
 		}
 	}
-	blockers, err := s.blockers(ctx, userID, providers)
+	blockers, err := s.blockers(ctx, s.timeouts.Connector, userID, providers)
 	if err != nil {
 		known.err = err
 	}

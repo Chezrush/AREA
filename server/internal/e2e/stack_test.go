@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -114,7 +115,7 @@ func newStack(t *testing.T, env map[string]string) *stack {
 	engine := enginev1.NewEngineServiceClient(dial(t, engineAddr, issuer))
 	workflowConn := dial(t, workflowAddr, issuer)
 	workflows := workflowv1.NewWorkflowServiceClient(workflowConn)
-	save := &workflowv1.CreateRequest{Name: "Bug triage", Graph: bugTriage(t)}
+	save := &workflowv1.CreateRequest{Name: "Bug triage", Graph: bugTriage(t), Enabled: new(true)}
 	for _, provider := range []string{"github", "discord"} {
 		// An enabled workflow needs all of its services.
 		if _, err := workflows.Create(ctx, save); apperr.From(err).Code != apperr.WorkflowServiceNotConnected {
@@ -179,13 +180,20 @@ func (s *stack) change(t *testing.T, method string, body any) httpapi.Workflow {
 // call sends a request of the user to the public API, with a JSON body if any.
 func (s *stack) call(t *testing.T, method, path string, body []byte) *httptest.ResponseRecorder {
 	t.Helper()
+	return send(t, s.api, method, path, body, nil)
+}
+
+// send makes a request of the user to the public API.
+func send(t *testing.T, api http.Handler, method, path string, body []byte, header http.Header) *httptest.ResponseRecorder {
+	t.Helper()
 	req := httptest.NewRequestWithContext(t.Context(), method, path, bytes.NewReader(body))
+	maps.Copy(req.Header, header)
 	if len(body) > 0 {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	req.Header.Set("Authorization", "Bearer session")
 	rec := httptest.NewRecorder()
-	s.api.ServeHTTP(rec, req)
+	api.ServeHTTP(rec, req)
 	return rec
 }
 

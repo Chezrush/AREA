@@ -82,7 +82,7 @@ func useKey(ctx context.Context, q *db.Queries, w app.Workflow, key app.Key) err
 	}
 	rows, err := q.CreateIdempotencyKey(ctx, db.CreateIdempotencyKeyParams{
 		ID: id(uuid.NewV7()), UserID: id(w.UserID), Key: key.Value, RequestDigest: key.Digest,
-		WorkflowID: id(w.ID), VersionID: id(w.VersionID), Now: timestamp(w.CreatedAt),
+		WorkflowID: id(w.ID), VersionID: id(w.VersionID), Enabled: w.Enabled, Now: timestamp(w.CreatedAt),
 	})
 	if err != nil {
 		return err
@@ -100,13 +100,14 @@ func (s *Store) Creation(ctx context.Context, userID uuid.UUID, key string) (app
 		return app.Creation{}, readError("read idempotency key", err)
 	}
 	return app.Creation{
-		WorkflowID: row.WorkflowID.Bytes, VersionID: row.VersionID.Bytes,
+		WorkflowID: row.WorkflowID.Bytes, VersionID: row.VersionID.Bytes, Enabled: row.Enabled,
 		Digest: row.RequestDigest, CreatedAt: row.CreatedAt.Time.UTC(),
 	}, nil
 }
 
-// Update saves the next version of a workflow of the user.
-func (s *Store) Update(ctx context.Context, userID, workflowID uuid.UUID, change app.Change, graph *workflowv1.Graph, versionID uuid.UUID, now time.Time) (app.Workflow, error) {
+// Update saves the next version of a workflow of the user that is still at
+// revision.
+func (s *Store) Update(ctx context.Context, userID, workflowID uuid.UUID, revision int64, change app.Change, graph *workflowv1.Graph, versionID uuid.UUID, now time.Time) (app.Workflow, error) {
 	encoded, err := encode(graph)
 	if err != nil {
 		return app.Workflow{}, err
@@ -116,7 +117,7 @@ func (s *Store) Update(ctx context.Context, userID, workflowID uuid.UUID, change
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
 		var err error
-		row, err = q.UpdateWorkflow(ctx, db.UpdateWorkflowParams(changeParams(userID, workflowID, change, now)))
+		row, err = q.UpdateWorkflow(ctx, db.UpdateWorkflowParams(changeParams(userID, workflowID, &revision, change, now)))
 		if err != nil {
 			return err
 		}
@@ -131,13 +132,14 @@ func (s *Store) Update(ctx context.Context, userID, workflowID uuid.UUID, change
 	return workflow(row, version)
 }
 
-// Patch changes a workflow of the user, without a version.
-func (s *Store) Patch(ctx context.Context, userID, workflowID uuid.UUID, change app.Change, now time.Time) (app.Workflow, error) {
+// Patch changes a workflow of the user, without a version. With a revision, it
+// must still be at it.
+func (s *Store) Patch(ctx context.Context, userID, workflowID uuid.UUID, revision *int64, change app.Change, now time.Time) (app.Workflow, error) {
 	var row db.GetWorkflowRow
 	// The update locks the row, so the version read after it is the current one.
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
-		if _, err := q.PatchWorkflow(ctx, changeParams(userID, workflowID, change, now)); err != nil {
+		if _, err := q.PatchWorkflow(ctx, changeParams(userID, workflowID, revision, change, now)); err != nil {
 			return err
 		}
 		var err error
@@ -150,9 +152,12 @@ func (s *Store) Patch(ctx context.Context, userID, workflowID uuid.UUID, change 
 	return workflow(row.Workflow, row.WorkflowVersion)
 }
 
-// changeParams leaves null what change keeps.
-func changeParams(userID, workflowID uuid.UUID, change app.Change, now time.Time) db.PatchWorkflowParams {
+// changeParams leaves null what change keeps, and the revision when any will do.
+func changeParams(userID, workflowID uuid.UUID, revision *int64, change app.Change, now time.Time) db.PatchWorkflowParams {
 	params := db.PatchWorkflowParams{ID: id(workflowID), UserID: id(userID), Now: timestamp(now)}
+	if revision != nil {
+		params.Revision = pgtype.Int8{Int64: *revision, Valid: true}
+	}
 	if change.Name != nil {
 		params.Name = pgtype.Text{String: *change.Name, Valid: true}
 	}

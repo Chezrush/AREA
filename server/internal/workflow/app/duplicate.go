@@ -19,7 +19,7 @@ func (s *Service) Duplicate(ctx context.Context, userID, id uuid.UUID, key strin
 			if err != nil {
 				return Draft{}, err
 			}
-			return Draft{Name: copyName(source.Name), Description: source.Description, Graph: source.Graph}, nil
+			return Draft{Name: copyName(source.Name), Description: source.Description, Enabled: new(false), Graph: source.Graph}, nil
 		},
 		func(_ Creation, current *Workflow) (Workflow, error) {
 			if current == nil {

@@ -16,6 +16,7 @@ type IdempotencyKey struct {
 	WorkflowID    pgtype.UUID
 	VersionID     pgtype.UUID
 	CreatedAt     pgtype.Timestamptz
+	Enabled       bool
 }
 
 type StatsWorkflowsTotal struct {

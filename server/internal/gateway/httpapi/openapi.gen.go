@@ -1600,7 +1600,8 @@ type WorkflowInput struct {
 	// Example: Tell the team on Discord when a bug is reported
 	Description *WorkflowDescription `json:"description,omitempty"`
 
-	// Enabled Omitted, a new workflow is enabled and an existing one keeps its state.
+	// Enabled Omitted, an existing workflow keeps its state, and a new one is enabled if every
+	// service it uses is connected, paused otherwise.
 	Enabled *bool `json:"enabled,omitempty"`
 
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
@@ -1803,7 +1804,8 @@ type CreateWorkflowJSONBody struct {
 	// Example: Tell the team on Discord when a bug is reported
 	Description *WorkflowDescription `json:"description,omitempty"`
 
-	// Enabled Omitted, a new workflow is enabled and an existing one keeps its state.
+	// Enabled Omitted, an existing workflow keeps its state, and a new one is enabled if every
+	// service it uses is connected, paused otherwise.
 	Enabled *bool `json:"enabled,omitempty"`
 
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
@@ -1843,7 +1845,8 @@ type UpdateWorkflowJSONBody struct {
 	// Example: Tell the team on Discord when a bug is reported
 	Description *WorkflowDescription `json:"description,omitempty"`
 
-	// Enabled Omitted, a new workflow is enabled and an existing one keeps its state.
+	// Enabled Omitted, an existing workflow keeps its state, and a new one is enabled if every
+	// service it uses is connected, paused otherwise.
 	Enabled *bool `json:"enabled,omitempty"`
 
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the

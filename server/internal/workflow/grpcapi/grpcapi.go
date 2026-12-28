@@ -47,9 +47,7 @@ func (s *Server) Create(ctx context.Context, req *workflowv1.CreateRequest) (*wo
 		return nil, s.fail(ctx, noGraph())
 	}
 	w, err := s.workflows.Create(ctx, user, app.Draft{
-		Name: req.GetName(), Description: req.GetDescription(), Graph: req.GetGraph(),
-		// A new workflow runs without a second request, unless told otherwise.
-		Enabled: req.Enabled == nil || req.GetEnabled(),
+		Name: req.GetName(), Description: req.GetDescription(), Enabled: req.Enabled, Graph: req.GetGraph(),
 	}, req.GetIdempotencyKey())
 	if err != nil {
 		return nil, s.fail(ctx, err)
