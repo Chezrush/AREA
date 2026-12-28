@@ -48,6 +48,10 @@ const (
 	WorkflowInvalidParam         Code = "workflow.invalid_param"
 	WorkflowDisabled             Code = "workflow.disabled"
 	OptionsUnknownSource         Code = "options.unknown_source"
+	ImportInvalidFormat          Code = "import.invalid_format"
+	ImportUnsupportedVersion     Code = "import.unsupported_version"
+	ImportIntegrityFailed        Code = "import.integrity_failed"
+	ImportServiceMissing         Code = "import.service_missing"
 	RunNotFound                  Code = "run.not_found"
 	RunNotReplayable             Code = "run.not_replayable"
 	RunAlreadyReplayed           Code = "run.already_replayed"
@@ -121,6 +125,10 @@ var table = map[Code]mapping{
 	WorkflowInvalidParam:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	WorkflowDisabled:             {codes.FailedPrecondition, http.StatusConflict},
 	OptionsUnknownSource:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ImportInvalidFormat:          {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ImportUnsupportedVersion:     {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ImportIntegrityFailed:        {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ImportServiceMissing:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	RunNotFound:                  {codes.NotFound, http.StatusNotFound},
 	RunNotReplayable:             {codes.FailedPrecondition, http.StatusConflict},
 	RunAlreadyReplayed:           {codes.FailedPrecondition, http.StatusConflict},
@@ -173,8 +181,8 @@ type Error struct {
 	Code    Code
 	Message string
 	Cause   error
-	// Fields details a request.validation_failed or a
-	// workflow.service_not_connected. They reach the client.
+	// Fields details a request.validation_failed or the services that a user has to
+	// connect. They reach the client.
 	Fields []Field
 	// RetryAfter, when positive, is how long the client should wait. It
 	// becomes the Retry-After header of the HTTP answer.
@@ -187,6 +195,8 @@ type Field struct {
 	Code    Code
 	Message string // English text for developers
 	NodeID  string // node of a workflow graph in cause, empty when none
+	// ServiceID is the service that the user has to connect, empty when none.
+	ServiceID string
 }
 
 // Invalid is the error of a request with invalid values.

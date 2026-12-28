@@ -217,7 +217,7 @@ type answer func(first Creation, current *Workflow) (Workflow, error)
 func (s *Service) createOnce(ctx context.Context, userID uuid.UUID, key string, request []byte, draftOf func() (Draft, error), again answer) (Workflow, error) {
 	var idempotency *Key
 	if key != "" {
-		if utf8.RuneCountInString(key) > maxKeyLength || strings.ContainsRune(key, 0) {
+		if invalidKey(key) {
 			return Workflow{}, apperr.New(apperr.RequestInvalid, "The idempotency key is at most 255 characters, without a null one.")
 		}
 		idempotency = &Key{Value: key, Digest: crypto.Digest(request)}

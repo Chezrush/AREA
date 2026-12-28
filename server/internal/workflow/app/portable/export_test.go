@@ -20,14 +20,21 @@ import (
 
 var update = flag.Bool("update", false, "write the golden files again")
 
-// fakeWorkflows holds one workflow, whoever asks for it.
-type fakeWorkflows struct{ stored app.Workflow }
+// fakeWorkflows holds one workflow, whoever asks for it. The creations are tested
+// over the real ones, in grpcapi.
+type fakeWorkflows struct {
+	portable.Workflows
+	stored app.Workflow
+}
 
 func (f *fakeWorkflows) Get(context.Context, uuid.UUID, uuid.UUID) (app.Workflow, error) {
 	return f.stored, nil
 }
 
-type fakeServices struct{ err error }
+type fakeServices struct {
+	portable.Services
+	err error
+}
 
 func (f *fakeServices) Catalogue(context.Context) (portable.Catalogue, error) {
 	if f.err != nil {

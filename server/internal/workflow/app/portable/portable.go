@@ -22,11 +22,24 @@ const (
 // Workflows is what this package needs of the workflows of a user.
 type Workflows interface {
 	Get(ctx context.Context, userID, id uuid.UUID) (app.Workflow, error)
+	Check(ctx context.Context, draft app.Draft) error
+	Created(ctx context.Context, userID uuid.UUID, key string) (bool, error)
+	Create(ctx context.Context, userID uuid.UUID, draft app.Draft, key string) (app.Workflow, error)
 }
 
 // Services is what connector knows of the services.
 type Services interface {
 	Catalogue(ctx context.Context) (Catalogue, error)
+	// Accounts gives the connected services of the user of the call, by service id.
+	Accounts(ctx context.Context) (map[string]Account, error)
+}
+
+// Account is what a user connected to a service.
+type Account struct {
+	// Label names the third-party account, empty when it has no name.
+	Label string
+	// NeedsReauth is true when the service refuses its tokens.
+	NeedsReauth bool
 }
 
 // Catalogue holds the services by id.
@@ -34,6 +47,8 @@ type Catalogue map[string]CatalogueService
 
 // CatalogueService holds the components of a service by id.
 type CatalogueService struct {
+	// NeedsAccount is false for a service that anyone uses without connecting it.
+	NeedsAccount       bool
 	Actions, Reactions map[string]Component
 }
 
@@ -44,6 +59,14 @@ type Component map[string]Param
 type Param struct {
 	// Personal is true for a value that is secret or belongs to an account.
 	Personal bool
+	Required bool
+	Label    Text
+}
+
+// Text is a text in the languages of the product.
+type Text struct {
+	En string `json:"en"`
+	Fr string `json:"fr"`
 }
 
 // component finds the component of a node. One that left the catalogue declares no

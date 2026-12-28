@@ -45,6 +45,12 @@ type fakeCatalog struct {
 	withoutReactions bool
 	// during runs once, while the catalogue is being read.
 	during func()
+	// connections are those of whoever asks; the account of demo by default.
+	connections []*connectorv1.Connection
+}
+
+func (f *fakeCatalog) ListConnections(context.Context, *connectorv1.ListConnectionsRequest, ...grpc.CallOption) (*connectorv1.ListConnectionsResponse, error) {
+	return &connectorv1.ListConnectionsResponse{Connections: f.connections}, f.err
 }
 
 func (f *fakeCatalog) GetCatalog(context.Context, *connectorv1.GetCatalogRequest, ...grpc.CallOption) (*connectorv1.GetCatalogResponse, error) {
@@ -56,7 +62,11 @@ func (f *fakeCatalog) GetCatalog(context.Context, *connectorv1.GetCatalogRequest
 		return nil, f.err
 	}
 	schema := func(name string) *structpb.Struct {
-		s, err := structpb.NewStruct(map[string]any{"type": "object", "properties": map[string]any{name: map[string]any{"type": "string"}}})
+		property := map[string]any{"type": "string", "label": map[string]any{"en": "The " + name, "fr": "Le " + name}}
+		if name == "folder" { // it belongs to an account
+			property["personal"], property["maxLength"] = true, 200
+		}
+		s, err := structpb.NewStruct(map[string]any{"type": "object", "properties": map[string]any{name: property}, "required": []any{name}})
 		if err != nil {
 			panic(err)
 		}
@@ -144,13 +154,17 @@ func newEnv(t *testing.T) *env {
 	}
 	t.Cleanup(pool.Close)
 	e := &env{
-		engine: &fakeEngine{}, accounts: &fakeAccounts{}, catalog: &fakeCatalog{}, pool: pool, store: store.New(pool),
+		engine: &fakeEngine{}, accounts: &fakeAccounts{}, catalog: &fakeCatalog{connections: demoConnected()}, pool: pool, store: store.New(pool),
 		clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 123456789, time.UTC)),
 	}
 	validator := validation.New(e.catalog, time.Second)
 	e.service = app.New(e.store, validator, e.engine, e.accounts, e.clock, app.Timeouts{Connector: time.Second, Engine: time.Second})
 	e.server = grpcapi.New(e.service, validator, logger)
 	return e
+}
+
+func demoConnected() []*connectorv1.Connection {
+	return []*connectorv1.Connection{{ProviderId: "demo", Status: connectorv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, AccountLabel: "ada"}}
 }
 
 func (e *env) count(t *testing.T, table string) int {
