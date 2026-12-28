@@ -23,11 +23,15 @@ var (
 		{"github", "new_pull_request", map[string]any{"repository": "octo/repo"}, "pull_request_number", ""},
 		{"github", "new_commit", map[string]any{"repository": "octo/repo", "branch": "main"}, "sha", ""},
 		{"github", "new_release", map[string]any{"repository": "octo/repo"}, "prerelease", ""},
+		{"google", "event_starting", map[string]any{"lead_minutes": 10}, "start", ""},
+		{"google", "new_file", map[string]any{"folder": "root"}, "name", ""},
 	}
 	reactions = []component{
 		{"github", "comment_issue", map[string]any{"repository": "octo/repo", "issue_number": "1", "body": "Hello"}, "", "body"},
 		{"github", "create_issue", map[string]any{"repository": "octo/repo", "title": "Hello"}, "", "title"},
 		{"github", "add_label", map[string]any{"repository": "octo/repo", "issue_number": "1", "label": "bug"}, "", "issue_number"},
+		{"google", "send_email", map[string]any{"to": "ada@example.com", "subject": "Hello", "body": "Hello"}, "", "to"},
+		{"google", "append_row", map[string]any{"spreadsheet": "1234567890", "sheet": "Runs", "value_1": "Hello"}, "", "value_2"},
 	}
 )
 

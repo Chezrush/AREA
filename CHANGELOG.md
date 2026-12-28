@@ -40,6 +40,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - GitHub action `new_release`: a release is published, drafts ignored until then (#613).
 - GitHub reaction `create_issue`: open an issue. GitHub has no idempotency key, so a retry after a lost answer can open a second one (#614).
 - GitHub reaction `add_label`: add an existing label to an issue or a pull request; an unknown label is refused, never created (#615).
+- Google action `event_starting`: an event of the primary calendar starts in a few minutes, with no new permission. The refusals of Google now say what to do (#607).
+- Google action `new_file`: a file appears in a Drive folder. It needs a new permission: a Google account that is already connected must be connected again (#608).
+- Google reaction `send_email`: send a text email with Gmail. It needs a new permission (connect the account again). Gmail has no idempotency key, so a retry after a lost answer can send it twice (#609).
+- Google reaction `append_row`: add a row to a Google Sheet, its values stored as text so that none becomes a formula, unless the user opts in. It needs a new permission (connect the account again). A retry after a lost answer can add the row twice (#610).
 - `engine` filters runs by status, group, period and a set of workflows, counts them (`CountRuns`) and stores when a run will be retried; `workflow` describes many versions in one call (`DescribeVersions`) and finds workflows by name (`FindByName`) (#480).
 - `GET /v1/runs` lists the runs of every workflow of the user, filtered by status, group (`attention`, `review`), workflow, period and workflow name, and `GET /v1/runs/counts` counts them (#480). A run also gives its `workflowName`, `durationMs`, `nextRetryAt`, `lastNodeId`, `nothingToDo` and `nodes`; every existing field is unchanged.
 - `GET /v1/runs/{runId}` explains a run (#481): `triggerOutputs`, `skippedSteps` with the reason, `attemptLog` of a retried step, `errorDetail` with the status and a code of the service but never its text, and an `ETag` for clients that poll. `steps` still holds only the nodes reached.
