@@ -52,6 +52,8 @@ make apk
 
 The `mobile-builder` Compose service builds a release APK in Docker, with the Android SDK and no Expo account, then copies it to the `apk` volume. The web container serves it on http://localhost:8080/download/area.apk. Install it on a phone by opening that address, or with `adb install area.apk`. The first build downloads the Android SDK and takes a while; later ones reuse the Docker and Gradle caches.
 
+Set `EXPO_PUBLIC_SERVER_ADDRESS` (see `.env.example`) to propose a server address at first launch: the app checks it by itself. It can still be changed.
+
 The APK is signed with the debug key Expo generates: it installs on any device, but it cannot be published on a store.
 
 ## Layout

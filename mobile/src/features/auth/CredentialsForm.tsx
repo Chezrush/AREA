@@ -1,6 +1,8 @@
-import { Button, FormMessage, TextField } from '@area/ui-native';
+import { Button, FormMessage, TextField, ToolButton } from '@area/ui-native';
 import { space } from '@area/ui-tokens';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { AtSign, Eye, EyeOff, Lock } from 'lucide-react-native';
+import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
@@ -43,6 +45,7 @@ export function CredentialsForm({
     resolver: zodResolver(credentialsSchema),
     defaultValues: { email: '', password: '' },
   });
+  const [isShown, setShown] = useState(false);
   const formError = formState.errors.root?.message;
 
   const submit = handleSubmit(async (credentials) => {
@@ -66,6 +69,7 @@ export function CredentialsForm({
           <TextField
             label={t('fields.email.default')}
             type="email"
+            icon={AtSign}
             // The name password managers save an account under, on both platforms.
             autoComplete="username"
             value={field.value}
@@ -81,13 +85,21 @@ export function CredentialsForm({
         render={({ field, fieldState }) => (
           <TextField
             label={t('fields.password.default')}
-            type="password"
+            type={isShown ? 'text' : 'password'}
+            icon={Lock}
             autoComplete={passwordAutoComplete}
             {...(passwordHint !== undefined && { hint: passwordHint })}
             value={field.value}
             onChange={field.onChange}
             onSubmit={() => void submit()}
             returnKey="go"
+            action={
+              <ToolButton
+                icon={isShown ? EyeOff : Eye}
+                aria-label={t(isShown ? 'fields.password.hide' : 'fields.password.show')}
+                onPress={() => setShown(!isShown)}
+              />
+            }
             {...fieldError('password', fieldState.error?.message)}
           />
         )}

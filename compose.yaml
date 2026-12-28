@@ -298,6 +298,8 @@ services:
     build:
       context: .
       dockerfile: mobile/Dockerfile
+      args:
+        EXPO_PUBLIC_SERVER_ADDRESS: ${EXPO_PUBLIC_SERVER_ADDRESS:-}
     volumes:
       - apk:/out
 

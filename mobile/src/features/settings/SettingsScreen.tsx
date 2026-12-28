@@ -27,7 +27,7 @@ export function SettingsScreen() {
   });
 
   return (
-    <Screen>
+    <Screen hasHeader>
       <Stack.Screen options={{ title: t('settings.title.default') }} />
       {me.data ? <Text>{t('settings.signedInAs.default', { email: me.data.email })}</Text> : null}
       <Text>{t('settings.server.default', { address })}</Text>

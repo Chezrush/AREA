@@ -23,7 +23,10 @@ export function RunHistoryScreen({ workflowId }: RunHistoryScreenProps) {
   const date = new Intl.DateTimeFormat(language, { dateStyle: 'medium', timeStyle: 'short' });
 
   return (
-    <Screen refresh={{ isRefreshing: runs.isRefetching, onRefresh: () => void runs.refetch() }}>
+    <Screen
+      hasHeader
+      refresh={{ isRefreshing: runs.isRefetching, onRefresh: () => void runs.refetch() }}
+    >
       <Stack.Screen options={{ title: workflow.data?.name ?? t('runs.title.default') }} />
       {runs.isPending ? (
         <Loading label={t('runs.loading.default')} />

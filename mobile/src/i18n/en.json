@@ -9,21 +9,25 @@
   },
   "server": {
     "title": {
-      "default": "Server"
+      "idle": "Your server",
+      "checking": "Looking for your server",
+      "found": "Server found",
+      "failed": "No server found"
     },
     "intro": {
-      "default": "Enter the address of the AREA server you want to use."
+      "default": "AREA runs on a server. Enter its address: your team can give it to you."
     },
     "address": {
       "label": "Server address",
       "hint": "For example 192.168.1.20:8080. On the Android emulator, your computer is 10.0.2.2."
     },
     "check": {
-      "default": "Check the server",
-      "loading": "Checking…"
+      "default": "Check",
+      "loading": "Checking…",
+      "retry": "Try again",
+      "contacting": "Contacting {{address}}. It takes a few seconds."
     },
     "result": {
-      "success": "Connected to {{address}}.",
       "degraded": "Connected to {{address}}, but some of its services are down. Some features may not work for now.",
       "invalidAddress": "This is not a valid address. Use a form such as 192.168.1.20:8080 or https://area.example.com.",
       "unreachable": "The server cannot be reached. Check the address, and that the phone and the server are on the same network.",
@@ -33,6 +37,22 @@
     },
     "continue": {
       "default": "Continue"
+    },
+    "state": {
+      "idle": "To check",
+      "checking": "Checking",
+      "found": "Found",
+      "failed": "Failed"
+    },
+    "found": {
+      "one": "AREA answers, with 1 service.",
+      "other": "AREA answers, with {{count}} services."
+    },
+    "back": {
+      "default": "Back"
+    },
+    "suggested": {
+      "default": "Back to the suggested address"
     }
   },
   "login": {
@@ -45,6 +65,9 @@
     },
     "toRegister": {
       "default": "Create an account"
+    },
+    "noAccount": {
+      "default": "No account yet?"
     }
   },
   "register": {
@@ -53,10 +76,10 @@
       "pending": "Creating your account…"
     },
     "title": {
-      "default": "Create an account"
+      "default": "Welcome"
     },
     "toLogin": {
-      "default": "I already have an account"
+      "default": "Back to log in"
     },
     "done": {
       "default": "Account created. Open the link we sent to {{email}} to confirm it, then log in."
@@ -71,7 +94,9 @@
       "default": "Password",
       "hint": "At least 12 characters",
       "too_short": "Use at least 12 characters.",
-      "too_long": "Use 128 characters at most."
+      "too_long": "Use 128 characters at most.",
+      "show": "Show the password",
+      "hide": "Hide the password"
     }
   },
   "errors": {
