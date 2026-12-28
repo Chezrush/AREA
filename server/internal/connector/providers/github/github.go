@@ -98,7 +98,7 @@ func send(ctx context.Context, call catalog.Call, method, path string, body io.R
 	case resp.StatusCode == http.StatusUnauthorized:
 		return nil, catalog.ErrTokenRejected
 	case limited(resp):
-		return nil, catalog.RateLimited{RetryAfter: retryAfter(resp.Header)}
+		return nil, catalog.RateLimitedError{RetryAfter: retryAfter(resp.Header)}
 	case resp.StatusCode >= http.StatusInternalServerError:
 		return nil, apperr.Wrap(apperr.ProviderUnavailable, cause, "GitHub fails for now.")
 	default:

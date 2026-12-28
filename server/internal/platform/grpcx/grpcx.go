@@ -23,7 +23,7 @@ import (
 
 // NewServer returns a gRPC server with the shared interceptors.
 func NewServer(logger *slog.Logger, opts ...grpc.ServerOption) *grpc.Server {
-	base := []grpc.ServerOption{
+	base := []grpc.ServerOption{ //nolint:prealloc // a literal of three options, extended once
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 		grpc.ChainUnaryInterceptor(
 			requestid.UnaryServerInterceptor(),

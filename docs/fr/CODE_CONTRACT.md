@@ -142,18 +142,20 @@ Les deux bibliothèques du second facteur, vérifiées le 2026-12-27 (ADR 0027) 
 - Les constructeurs sont assemblés à la main dans `main.go`, sans framework d'injection de dépendances.
 - Les interfaces sont déclarées par le code qui les consomme et restent petites (une à trois méthodes). Les doublures de test sont des faux objets écrits à la main.
 - **Frontières.** `internal/<service>` peut importer `internal/platform`, jamais un autre `internal/<service>`. Les services se parlent par des clients gRPC. Vérifié par `depguard`.
-- **Bibliothèque d'identité.** `authkit/` n'importe rien de `server/`. `identity` l'importe en entier ; `gateway`, `workflow`, `engine` et `connector` n'importent que `authkit/principal` et `authkit/access`. Elle reçoit le stockage, le hachage des mots de passe, l'aléatoire, le chiffrement, l'horloge, le HTTP sortant et l'e-mail par de petites interfaces que le serveur implémente. Le `go.mod` séparé impose la première règle ; la seconde est vérifiée en relecture tant que `depguard` ne la porte pas.
+- **Bibliothèque d'identité.** `authkit/` n'importe rien de `server/`. `identity` l'importe en entier ; `gateway`, `workflow`, `engine` et `connector` n'importent que `authkit/principal` et `authkit/access`. Elle reçoit le stockage, le hachage des mots de passe, l'aléatoire, le chiffrement, l'horloge, le HTTP sortant et l'e-mail par de petites interfaces que le serveur implémente. Le `go.mod` séparé impose la première règle, `depguard` la seconde.
 - **Erreurs.**
   - On les enveloppe avec `fmt.Errorf("...: %w", err)`.
   - Les erreurs métier utilisent `apperr.Error{Code, Message, Cause}`.
   - Une seule table de correspondance transforme un code `apperr` en statut gRPC, puis en réponse HTTP `problem+json`.
-- **Le temps** vient d'un `platform/clock` injecté. Appeler `time.Now()` directement dans le code métier (`internal/<service>/app` et `store`) est interdit.
+- **Le temps** vient d'un `platform/clock` injecté. Appeler `time.Now()`, `time.Since` ou `time.Until` est interdit (`forbidigo`), hors de `platform/clock`, des mesures de latence listées dans `server/.golangci.yml` et des tests.
 - **Pas de `panic`** en dehors du démarrage. **Pas d'état global modifiable**, sauf les registres remplis au démarrage.
 - **Les appels HTTP sortants** passent uniquement par `platform/egress`. `http.DefaultClient`, `http.Get` et les appels du même genre sont interdits (`forbidigo`). La sonde locale du `-healthcheck` utilise son propre `http.Client` avec un délai maximal et reste la seule exception.
 - Le code généré (sqlc, oapi-codegen, buf) est commité. La CI échoue s'il n'est pas à jour.
 - **Commentaires de documentation.** Tout identifiant exporté a un commentaire de documentation, et tout paquet a un commentaire de paquet (`revive` : `exported`, `package-comments`). Dans le corps d'une fonction, un commentaire n'est permis que pour une raison non évidente ; il ne répète jamais le code.
 - **Outillage.**
-  - golangci-lint v2 (`server/.golangci.yml`) lance `govet`, `staticcheck`, `errcheck`, `gosec`, `errorlint`, `bodyclose`, `noctx`, `sqlclosecheck`, `contextcheck`, `gocritic`, `misspell`, `revive`, `depguard`, `forbidigo`. C'est la cible mise en place par FND-6 : aujourd'hui le fichier n'en active qu'une partie, donc les règles ci-dessus qui reposent sur `depguard`, `forbidigo` ou `revive` sont vérifiées en relecture d'ici là.
+  - golangci-lint v2 lance les linters listés dans `server/.golangci.yml` et `authkit/.golangci.yml`, dont `govet`, `staticcheck`, `errcheck`, `gosec`, `errorlint`, `bodyclose`, `noctx`, `sqlclosecheck`, `contextcheck`, `gocritic`, `misspell`, `revive`, `depguard`, `forbidigo` et `wrapcheck`. `depguard` porte aussi les couches de `app`, `grpcapi` et des fournisseurs (`server/CONVENTIONS.md`) ; les autres paquets d'`engine` ne sont pas découpés en couches et n'ont pas cette règle.
+  - Les linters de taille et de complexité ne sont pas encore activés : le code doit d'abord être refactorisé.
+  - Une exception s'écrit sur sa ligne, sous la forme `//nolint:<linter> // raison`, ou dans les `exclusions` du fichier avec sa raison.
   - Le formatage utilise `gofumpt` et `goimports`.
   - `go test -race` tourne en CI.
 
@@ -220,7 +222,7 @@ Les deux bibliothèques du second facteur, vérifiées le 2026-12-27 (ADR 0027) 
 
 - React 19.2+, Vite 8, `@vitejs/plugin-react` v6, React Router 8 (mode bibliothèque).
 - **Composants** : React Aria Components. Les composants partagés vivent dans `packages/ui` (`@area/ui`) et reprennent les noms et les props de l'inventaire de la passation (ADR 0019).
-- **Styles** : Tailwind CSS v4 avec `tailwind-variants`. Les couleurs, espacements, rayons, tailles de texte et ombres viennent de `packages/ui-tokens`, jamais d'une valeur écrite en dur. Les CSS Modules de `web/` sont migrés un écran par pull request ; aucun nouveau n'est ajouté pour un écran migré.
+- **Styles** : Tailwind CSS v4 avec `tailwind-variants`. Les couleurs, espacements, rayons, tailles de texte et ombres viennent de `packages/ui-tokens`, jamais d'une valeur écrite en dur. `web/` n'a plus de CSS Module ; on n'en ajoute pas.
 - **Builder** : un flux vertical guidé. Le déclencheur vient en premier, les réactions suivent l'une sous l'autre, et la condition est une étape qui ouvre deux branches verticales (oui et sinon) qui ne se rejoignent jamais, chacune finie par un « Fin » explicite. Pas de canevas libre, de zoom ni de déplacement. Une vue graphique en lecture seule (`@xyflow/react`) pourra venir plus tard.
 - **Back-office** (ADR 0018) : une seconde SPA construite avec la même pile et les mêmes composants que `web`. Elle a son propre conteneur, sa propre adresse, sa propre politique de sécurité de contenu et sa propre cible de redirection dans la liste qu'`identity` accepte, et elle n'apparaît nulle part dans l'application web.
 - **Sécurité** :

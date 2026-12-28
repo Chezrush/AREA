@@ -14,17 +14,17 @@ import (
 )
 
 // NewPool returns a pool on a new database where every engine migration ran.
-func NewPool(t testing.TB) *pgxpool.Pool {
-	t.Helper()
-	pool := pgtest.NewPool(t)
+func NewPool(tb testing.TB) *pgxpool.Pool {
+	tb.Helper()
+	pool := pgtest.NewPool(tb)
 	sqlDB := stdlib.OpenDBFromPool(pool)
 	defer func() { _ = sqlDB.Close() }()
 	p, err := goose.NewProvider(goose.DialectPostgres, sqlDB, migrations.FS)
 	if err != nil {
-		t.Fatalf("storetest: %v", err)
+		tb.Fatalf("storetest: %v", err)
 	}
 	if _, err := p.Up(context.Background()); err != nil {
-		t.Fatalf("storetest: migrate: %v", err)
+		tb.Fatalf("storetest: migrate: %v", err)
 	}
 	return pool
 }

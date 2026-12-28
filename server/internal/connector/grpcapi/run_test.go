@@ -91,7 +91,7 @@ func TestARateLimitSaysHowLongToWait(t *testing.T) {
 		code  codes.Code
 		delay time.Duration
 	}{
-		"with a delay": {apperr.Wrap(apperr.ProviderRateLimited, catalog.RateLimited{RetryAfter: time.Minute}, "wait"), codes.ResourceExhausted, time.Minute},
+		"with a delay": {apperr.Wrap(apperr.ProviderRateLimited, catalog.RateLimitedError{RetryAfter: time.Minute}, "wait"), codes.ResourceExhausted, time.Minute},
 		"without":      {apperr.New(apperr.ProviderRateLimited, "wait"), codes.ResourceExhausted, 0},
 		"in progress":  {apperr.New(apperr.IdempotencyInProgress, "running"), codes.Aborted, -1},
 	} {

@@ -37,7 +37,7 @@ func serve(t *testing.T, handler http.HandlerFunc) *httptest.Server {
 
 func get(t *testing.T, client *http.Client, url string) (*http.Response, error) {
 	t.Helper()
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, http.NoBody)
 	if err != nil {
 		t.Fatal(err)
 	}

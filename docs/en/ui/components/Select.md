@@ -18,6 +18,9 @@ A single choice in a list that opens.
 - `name`: Name in a form.
 - `isDisabled, isRequired`: States.
 - `isLabelVisible` (default `true`): Hides the label, which still names the control. `isLabelInline`: The label beside the control.
+- `options[].lang`: Language of a label that is not in the language of the page.
+- `groups`: `{ id, label, options }`, after `options`. The chosen value is written `group · option`.
+- `requiredLabel`: Read with the field, such as "Required": a button cannot be marked as required.
 
 ## Notes
 

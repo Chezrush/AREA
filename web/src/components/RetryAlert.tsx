@@ -1,6 +1,6 @@
+import { Button, FormMessage } from '@area/ui';
+import { RefreshCw } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
 
 interface RetryAlertProps {
   children: string;
@@ -13,17 +13,17 @@ export function RetryAlert({ children, isRetrying, onRetry }: RetryAlertProps) {
   const { t } = useTranslation();
 
   return (
-    <>
-      <Alert>{children}</Alert>
-      <p>
-        <Button
-          isPending={isRetrying}
-          pendingLabel={t('session.retry.pending')}
-          onPress={() => onRetry()}
-        >
-          {t('session.retry.default')}
-        </Button>
-      </p>
-    </>
+    <div className="flex flex-col items-start gap-3">
+      <FormMessage>{children}</FormMessage>
+      {/* Outside the alert: a change of the button would make it read again. */}
+      <Button
+        size="sm"
+        icon={RefreshCw}
+        label={t('session.retry.default')}
+        isPending={isRetrying}
+        pendingLabel={t('session.retry.pending')}
+        onPress={() => onRetry()}
+      />
+    </div>
   );
 }

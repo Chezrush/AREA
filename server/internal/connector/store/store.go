@@ -27,7 +27,11 @@ func OpenPool(ctx context.Context, databaseURL string, refreshes int) (*pgxpool.
 		return nil, fmt.Errorf("read the database URL: %w", err)
 	}
 	cfg.MaxConns = max(cfg.MaxConns, int32(min(refreshes, 1000))+spareConns) //nolint:gosec // G115: bounded just here
-	return pgxpool.NewWithConfig(ctx, cfg)
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, fmt.Errorf("open the database pool: %w", err)
+	}
+	return pool, nil
 }
 
 // Store implements app.Store.

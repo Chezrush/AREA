@@ -23,13 +23,13 @@ type Workers struct {
 	n int
 }
 
-// Len is the number of job kinds registered.
-func (ws *Workers) Len() int { return ws.n }
-
 // NewWorkers returns an empty set of handlers.
 func NewWorkers() *Workers {
 	return &Workers{w: river.NewWorkers()}
 }
+
+// Len is the number of job kinds registered.
+func (ws *Workers) Len() int { return ws.n }
 
 // AddWorker registers w for kind T.Kind(); T must not be a pointer type.
 func AddWorker[T queue.JobArgs](ws *Workers, w queue.Worker[T]) {
@@ -131,7 +131,7 @@ func (q *Queue) Run(ctx context.Context, shutdownTimeout time.Duration) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	// Cancelling River's start context would cancel in-flight jobs immediately.
+	// Canceling River's start context would cancel in-flight jobs immediately.
 	runCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	defer cancel()
 	if err := q.client.Start(runCtx); err != nil {

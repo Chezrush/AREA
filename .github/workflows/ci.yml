@@ -336,7 +336,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Start the product with the example files and check that it answers
+      - name: Test the backups
+        run: |
+          bash deploy/compose/backup.test.sh
+          bash deploy/compose/restore.test.sh
+          bash deploy/ssh/restore.test.sh
+      - name: Start the product with the example files, then lose its database and restore it
         run: bash .github/scripts/fresh-start.sh
 
   secrets:

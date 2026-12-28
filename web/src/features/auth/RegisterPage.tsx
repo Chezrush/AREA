@@ -1,8 +1,9 @@
+import { Link, Text } from '@area/ui';
+import { Mail } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
-import { focusOnMount } from '@/components/focusOnMount';
-import { usePageTitle } from '@/components/usePageTitle';
+import { AuthNotice } from '@/features/auth/AuthNotice';
+import { AuthPage } from '@/features/auth/AuthPage';
 import { credentialsErrors, useRegister } from '@/features/auth/accountActions';
 import { RegisterForm } from '@/features/auth/RegisterForm';
 
@@ -11,25 +12,22 @@ export function RegisterPage() {
   const { t } = useTranslation();
   const register = useRegister();
   const [sentTo, setSentTo] = useState<string>();
-  usePageTitle(t(sentTo ? 'emailSent.title.default' : 'register.title.default'));
 
   if (sentTo) {
     return (
-      <>
-        <h1 key="sent" ref={focusOnMount} tabIndex={-1}>
-          {t('emailSent.title.default')}
-        </h1>
-        <p>{t('emailSent.message.default', { email: sentTo })}</p>
-        <p>{t('emailSent.help.default')}</p>
-      </>
+      <AuthPage title={t('emailSent.title.default')}>
+        <AuthNotice icon={Mail} color="curacao">
+          <Text>{t('emailSent.message.default', { email: sentTo })}</Text>
+          <Text variant="label" tone="muted">
+            {t('emailSent.help.default')}
+          </Text>
+        </AuthNotice>
+      </AuthPage>
     );
   }
 
   return (
-    <>
-      <h1 key="form" tabIndex={-1}>
-        {t('register.title.default')}
-      </h1>
+    <AuthPage title={t('register.title.default')}>
       <RegisterForm
         onSubmit={(credentials) =>
           register.mutateAsync(credentials).then(({ email }) => {
@@ -38,9 +36,12 @@ export function RegisterPage() {
           }, credentialsErrors)
         }
       />
-      <p>
-        {t('register.hasAccount.default')} <Link to="/login">{t('login.title.default')}</Link>
-      </p>
-    </>
+      <div className="flex flex-wrap items-baseline justify-center gap-x-2">
+        <Text as="span" variant="label" tone="muted">
+          {t('register.hasAccount.default')}
+        </Text>
+        <Link href="/login">{t('login.title.default')}</Link>
+      </div>
+    </AuthPage>
   );
 }

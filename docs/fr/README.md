@@ -23,6 +23,7 @@ Une pull request qui change une page anglaise met à jour sa page française dan
 | [Contrat de code](CODE_CONTRACT.md) | Les règles de chaque changement, et l'outil qui vérifie chacune |
 | [SYS-OBS](features/sys-obs.md), [sa démo](demo/sys-obs-demo.md) | Où observer chaque critère d'observabilité, et comment le montrer |
 | [Déploiement](deployment.md) | Staging et production sur un serveur |
+| [Sauvegardes](backups.md) | Fréquence, restauration et limites des copies de la base |
 | [Intégration continue](ci.md) | Les jobs lancés à chaque pull request |
 | [Dépendances vulnérables](security/dependencies.md) | Comment elles sont trouvées, ce qu'elles bloquent et qui est prévenu |
 | [Fournisseurs](providers/github.md) | Comment chaque service tiers est connecté (une page par fournisseur) |

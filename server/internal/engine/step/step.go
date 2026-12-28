@@ -116,8 +116,7 @@ func (w *Worker) Work(ctx context.Context, job *queue.Job[jobs.StepArgs]) error 
 		return w.failed(ctx, runID, nodeID, attempt, started, result{}, remote.Version{}, err)
 	}
 	res, err := w.run(ctx, q, runID, run, version, nodeID)
-	var rerr *remoteError
-	if errors.As(err, &rerr) {
+	if rerr, ok := errors.AsType[*remoteError](err); ok {
 		return w.failed(ctx, runID, nodeID, attempt, started, res, version, rerr.err)
 	}
 	if err != nil {
@@ -185,8 +184,7 @@ func (w *Worker) run(ctx context.Context, q *db.Queries, runID uuid.UUID, run db
 		}
 		params, err := render(node.Params, scope)
 		if err != nil {
-			var terr *template.Error
-			if errors.As(err, &terr) {
+			if terr, ok := errors.AsType[*template.Error](err); ok {
 				return result{inputs: map[string]any{}, failCode: terr.Code, providerID: node.ProviderID}, nil
 			}
 			return result{}, err
@@ -215,8 +213,7 @@ func (w *Worker) run(ctx context.Context, q *db.Queries, runID uuid.UUID, run db
 		if in.Present {
 			inputs["value"] = in.Value
 		}
-		var cerr *condition.Error
-		if errors.As(err, &cerr) {
+		if cerr, ok := errors.AsType[*condition.Error](err); ok {
 			return result{inputs: inputs, failCode: cerr.Code}, nil
 		}
 		branch := remote.False
@@ -360,7 +357,7 @@ func (w *Worker) inTx(ctx context.Context, fn func(pgx.Tx, *db.Queries, pgtype.T
 			err = errors.Join(err, ignoreClosed(tx.Rollback(ctx)))
 		}
 	}()
-	if err = fn(tx, db.New(tx), pgtype.Timestamptz{Time: w.clock.Now(), Valid: true}); err != nil {
+	if err = fn(tx, db.New(tx), pgtype.Timestamptz{Time: w.clock.Now(), Valid: true}); err != nil { //nolint:gocritic // the deferred rollback reads err
 		return err
 	}
 	if err = tx.Commit(ctx); err != nil {

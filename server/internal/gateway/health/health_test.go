@@ -129,12 +129,27 @@ func (leakingClient) Check(context.Context, *healthpb.HealthCheckRequest, ...grp
 }
 
 func TestCheckDatabase(t *testing.T) {
-	up := func(t *testing.T) healthpb.HealthClient { return startServiceWithDatabase(t, serving) }
-	cut := func(t *testing.T) healthpb.HealthClient { return startServiceWithDatabase(t, notServing) }
-	down := func(t *testing.T) healthpb.HealthClient { return startHealthServer(t, notServing) }
-	silent := func(t *testing.T) healthpb.HealthClient { return silentDatabase{startServiceWithDatabase(t, serving)} }
+	up := func(t *testing.T) healthpb.HealthClient {
+		t.Helper()
+		return startServiceWithDatabase(t, serving)
+	}
+	cut := func(t *testing.T) healthpb.HealthClient {
+		t.Helper()
+		return startServiceWithDatabase(t, notServing)
+	}
+	down := func(t *testing.T) healthpb.HealthClient {
+		t.Helper()
+		return startHealthServer(t, notServing)
+	}
+	silent := func(t *testing.T) healthpb.HealthClient {
+		t.Helper()
+		return silentDatabase{startServiceWithDatabase(t, serving)}
+	}
 	// A service that does not know the question, as one without DATABASE_URL.
-	mute := func(t *testing.T) healthpb.HealthClient { return startHealthServer(t, serving) }
+	mute := func(t *testing.T) healthpb.HealthClient {
+		t.Helper()
+		return startHealthServer(t, serving)
+	}
 
 	tests := []struct {
 		name     string

@@ -6,7 +6,7 @@ import (
 	"time"
 	"uuid"
 
-	openapi_types "github.com/oapi-codegen/runtime/types"
+	openapitypes "github.com/oapi-codegen/runtime/types"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
@@ -24,7 +24,7 @@ func (s *Server) GetRunStats(ctx context.Context, request GetRunStatsRequestObje
 		ask.WorkflowId = uuid.UUID(*id).String()
 		// engine counts nothing for a workflow that is not the caller's: the
 		// 404 comes from workflow.
-		if _, err := s.workflows.Get(ctx, &workflowv1.GetRequest{WorkflowId: ask.WorkflowId}); err != nil {
+		if _, err := s.workflows.Get(ctx, &workflowv1.GetRequest{WorkflowId: ask.GetWorkflowId()}); err != nil {
 			return nil, err
 		}
 	}
@@ -95,19 +95,19 @@ func statsBody(res *enginev1.GetRunStatsResponse) (RunStats, error) {
 	return body, nil
 }
 
-func dayParam(d *openapi_types.Date) string {
+func dayParam(d *openapitypes.Date) string {
 	if d == nil {
 		return ""
 	}
 	return d.Format(time.DateOnly)
 }
 
-func day(value string) (openapi_types.Date, error) {
+func day(value string) (openapitypes.Date, error) {
 	t, err := time.Parse(time.DateOnly, value)
 	if err != nil {
-		return openapi_types.Date{}, fmt.Errorf("engine sent the day %q: %w", value, err)
+		return openapitypes.Date{}, fmt.Errorf("engine sent the day %q: %w", value, err)
 	}
-	return openapi_types.Date{Time: t}, nil
+	return openapitypes.Date{Time: t}, nil
 }
 
 func optionalNumber(v *float64) *float32 {

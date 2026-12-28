@@ -1,4 +1,6 @@
+import { PageHeader } from '@area/ui';
 import { useTranslation } from 'react-i18next';
+import { Loading } from '@/components/Loading';
 import { RetryAlert } from '@/components/RetryAlert';
 import { usePageTitle } from '@/components/usePageTitle';
 import { BuilderForm } from '@/features/builder/BuilderForm';
@@ -13,9 +15,12 @@ export function BuilderPage() {
 
   return (
     <>
-      <h1 tabIndex={-1}>{t('builder.title.default')}</h1>
-      <p>{t('builder.intro.default')}</p>
-      {catalog.isPending && <p role="status">{t('session.loading.default')}</p>}
+      <PageHeader
+        title={t('builder.title.default')}
+        intro={t('builder.intro.default')}
+        size="page"
+      />
+      {catalog.isPending && <Loading>{t('session.loading.default')}</Loading>}
       {catalog.isError && (
         <RetryAlert isRetrying={catalog.isFetching} onRetry={catalog.refetch}>
           {errorMessage(t, catalog.error.message)}
