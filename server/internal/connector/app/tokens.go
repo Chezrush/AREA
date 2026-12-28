@@ -19,12 +19,14 @@ import (
 )
 
 // The errors of a token endpoint for a refresh token that is no longer accepted,
-// which only the user can fix: the one of RFC 6749, and the one that GitHub
-// documents instead ("Authorizing OAuth apps"). Twitch names no error code
-// ("Refreshing Access Tokens"): it gives this message with a 400, or a 401.
+// which only the user can fix: the one of RFC 6749, the one that GitHub documents
+// instead ("Authorizing OAuth apps"), and the one of Microsoft when the user has
+// to sign in again. Twitch names no error code ("Refreshing Access Tokens"): it
+// gives this message with a 400, or a 401.
 const (
 	invalidGrant        = "invalid_grant"
 	badRefreshToken     = "bad_refresh_token"
+	interactionRequired = "interaction_required"
 	invalidRefreshToken = "Invalid refresh token"
 )
 
@@ -244,7 +246,7 @@ func (c *Connections) sendRefresh(ctx context.Context, providerID string, curren
 // from a wrong client registration, which RFC 6749 names invalid_client.
 func grantLost(refused *oauth2.RetrieveError) bool {
 	switch refused.ErrorCode {
-	case invalidGrant, badRefreshToken:
+	case invalidGrant, badRefreshToken, interactionRequired:
 		return true
 	case "", http.StatusText(http.StatusUnauthorized):
 		if refused.Response != nil && refused.Response.StatusCode == http.StatusUnauthorized {

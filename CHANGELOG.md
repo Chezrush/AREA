@@ -29,6 +29,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - Twitch action `new_follower` (#599): someone follows the channel of the user; the existing followers are not replayed.
 - Twitch reaction `send_chat_message` (#600): post in the chat of a channel in the name of the user. Twitch cannot deduplicate it, so a retry can post twice.
 - Twitch reaction `update_channel` (#601): change the title of the channel and, if given, its category; an unknown category is refused before anything changes.
+- Microsoft service (#23): connect a personal, work or school Microsoft account through Microsoft Graph. Needs `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`; see [Microsoft](docs/en/providers/microsoft.md).
+- Microsoft action `new_email` (#602): a new email arrives in the Outlook inbox, with its sender, subject and preview; the emails already there are not replayed.
+- Microsoft action `event_starting` (#603): an event of the Outlook calendar is about to start, 5 minutes to a day before.
+- Microsoft reaction `send_email` (#604): send a text email from the Outlook account of the user to ten recipients at most. Microsoft cannot deduplicate it, so a retry can send twice.
+- Microsoft reaction `create_event` (#605): create an event in the Outlook calendar with a title, a start, a duration and a time zone. A retry carries the same transaction id, which Microsoft uses to avoid a duplicate.
+- Microsoft reaction `save_file` (#606): save a text file in a folder of OneDrive. A path that leaves the folder is refused, and a file that exists is not overwritten.
 - `engine` filters runs by status, group, period and a set of workflows, counts them (`CountRuns`) and stores when a run will be retried; `workflow` describes many versions in one call (`DescribeVersions`) and finds workflows by name (`FindByName`) (#480).
 - `GET /v1/runs` lists the runs of every workflow of the user, filtered by status, group (`attention`, `review`), workflow, period and workflow name, and `GET /v1/runs/counts` counts them (#480). A run also gives its `workflowName`, `durationMs`, `nextRetryAt`, `lastNodeId`, `nothingToDo` and `nodes`; every existing field is unchanged.
 - `GET /v1/runs/{runId}` explains a run (#481): `triggerOutputs`, `skippedSteps` with the reason, `attemptLog` of a retried step, `errorDetail` with the status and a code of the service but never its text, and an `ETag` for clients that poll. `steps` still holds only the nodes reached.
