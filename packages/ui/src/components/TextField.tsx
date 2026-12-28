@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import {
   TextField as AriaTextField,
   type TextFieldProps as AriaTextFieldProps,
@@ -27,6 +27,7 @@ export type TextFieldProps = FieldTextProps &
     | 'name'
     | 'type'
     | 'autoComplete'
+    | 'inputMode'
     | 'isRequired'
     | 'isDisabled'
     | 'isReadOnly'
@@ -40,6 +41,8 @@ export type TextFieldProps = FieldTextProps &
     labelAction?: ReactNode;
     /** Several lines of text. */
     isMultiline?: boolean;
+    /** The field itself, such as to move the focus there or to read the place of the cursor. */
+    inputRef?: Ref<HTMLInputElement | HTMLTextAreaElement>;
     /** Keeps the label for assistive technologies only, when a title beside the field names it. */
     isLabelHidden?: boolean;
   };
@@ -55,9 +58,13 @@ export function TextField({
   labelAction,
   isMultiline = false,
   isLabelHidden = false,
+  inputRef,
   ...props
 }: TextFieldProps) {
-  const Control = isMultiline ? TextArea : Input;
+  const control = {
+    ...(placeholder !== undefined && { placeholder }),
+    className: isMultiline ? `${fieldInput} py-[3px]` : fieldInput,
+  };
   return (
     // "aria" validation: the form is not blocked by the browser, the message comes from `error`.
     <AriaTextField
@@ -76,11 +83,11 @@ export function TextField({
       )}
       <div className={isMultiline ? `${fieldBox} min-h-[112px] items-start py-[10px]` : fieldBox}>
         {icon && <Icon icon={icon} />}
-        <Control
-          {...(placeholder !== undefined && { placeholder })}
-          {...(isMultiline && { rows: 4 })}
-          className={isMultiline ? `${fieldInput} py-[3px]` : fieldInput}
-        />
+        {isMultiline ? (
+          <TextArea {...control} ref={inputRef as Ref<HTMLTextAreaElement>} rows={4} />
+        ) : (
+          <Input {...control} ref={inputRef as Ref<HTMLInputElement>} />
+        )}
         {action}
       </div>
       <FieldNotes hint={hint} error={error} />

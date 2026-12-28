@@ -1,5 +1,6 @@
 import type { Schema } from '@area/api-client';
-import { Select } from '@/components/Select';
+import { Select } from '@area/ui';
+import { useTranslation } from 'react-i18next';
 import type { ComponentRef } from '@/features/builder/draft';
 import { useLocalizedText } from '@/i18n/useLocalizedText';
 
@@ -23,21 +24,23 @@ export function ComponentSelect({
   value,
   onChange,
 }: ComponentSelectProps) {
+  const { t } = useTranslation();
   const localized = useLocalizedText();
   const groups = services
     .filter((service) => service[kind].length > 0)
     .map((service) => ({
       id: service.id,
-      name: localized(service.name),
+      label: localized(service.name),
       options: service[kind].map(({ id, description }) => ({
         id: `${service.id}/${id}`,
-        name: localized(description),
+        label: localized(description),
       })),
     }));
 
   return (
     <Select
       isRequired
+      requiredLabel={t('select.required.default')}
       label={label}
       placeholder={placeholder}
       error={error}

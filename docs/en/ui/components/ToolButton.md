@@ -15,6 +15,7 @@ A quiet control for toolbars and rows, often an icon alone. It covers the "IconB
 - `context`: Read after the label and not shown, to tell alike rows apart.
 - `onPress, isDisabled`: Action and state.
 - `href, isNewTab`: a link instead of a button, such as to open the record of a row. With `isNewTab`, say so in the name.
+- `id`: Such as to move the focus to the control.
 
 ## Do
 

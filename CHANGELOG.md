@@ -19,11 +19,25 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Added
 
 - `authkit/`, the identity library of ADR 0027, as a Go module of its own (#669). It holds no identity logic yet. `server/` points to it with a `replace` directive, the server images receive it as a named build context (`docker build --build-context authkit=authkit … server`), and `make check`, `make test`, the CI, the daily scan and Dependabot cover it. Its lint rules and a test refuse any import of `server/`.
+- A contrast test of the design tokens of `packages/ui-tokens`, in both themes (#248).
 
 ### Changed
 
 - The Go checks of `server/` and `authkit/` share `go.mk`. The `Lint`, `Tests` and `Vulnérabilités` CI jobs now run once per module (#669).
 - The Go code of the server is in English (#680): comments, log messages, errors and test messages. Log messages such as `appel gRPC` or `requête HTTP` are now `gRPC call` and `HTTP request`, the internal error sent to gRPC callers is `internal error`, and the API documentation page declares `lang="en"`.
+- `@area/ui` (#592): grouped choices in `Select` and `Menu`, an account panel in `SideNav`, and small options that the web client needs (title levels, ids, `inputRef`, `inputMode`, `aria-label`).
+- Web client (#592, #248, #249): the frame of the pages and the sign-in pages use the component library `@area/ui` and its tokens. A user has a side navigation, which becomes a rail on a tablet and two bars on a phone.
+- Web client (#248): a dark theme, which follows the system. The browser accessibility checks also run in it.
+- Web client (#593): the activity, services, workflows and runs pages use `@area/ui`. They show the same data and offer the same actions as before.
+- Web client (#593): the workflow builder uses `@area/ui`, with the same steps and the same rules.
+
+### Fixed
+
+- `@area/ui`: a long list or menu scrolls inside a low window, instead of covering its button and choosing an option by itself. The block of an AREA fits a 320 px screen, and the phone bars of `SideNav` scroll away on a very low window.
+
+### Removed
+
+- Web client (#593): the local components, the CSS Modules and the first palette, which nothing uses any more.
 
 ## [0.2.0] - 2026-12-27
 

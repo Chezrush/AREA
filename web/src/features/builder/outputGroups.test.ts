@@ -39,7 +39,7 @@ const draft: Draft = {
 };
 const offered = (id: string) =>
   outputGroups(i18n.t, services, draft, id).map(
-    ({ name, options }) => `${name}: ${options.map((option) => option.id).join()}`,
+    ({ label, options }) => `${label}: ${options.map((option) => option.id).join()}`,
   );
 
 describe('outputGroups', () => {

@@ -20,6 +20,7 @@ Une saisie de texte avec libellé, sur une ligne ou plusieurs.
 - `isMultiline` : Rend une zone de texte.
 - `type, name, autoComplete, isReadOnly, onBlur` : Comme sur un champ HTML.
 - `isDisabled, isRequired` : États.
+- `inputRef` : Le champ lui-même, par exemple pour y placer le focus. `inputMode` : Le clavier d’un téléphone.
 
 ## Notes
 
