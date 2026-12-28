@@ -6,11 +6,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
-### Added
+### Changed
 
-- Database backups (#390): the `backup` service copies the database every 6 hours and keeps 14 days, on the disk of the host for a deployment (`BACKUP_INTERVAL_HOURS`, `BACKUP_RETENTION_DAYS`). They do not leave the host yet. See [backups](docs/en/backups.md).
-- `make restore BACKUP=<latest or a name>`, and `deploy/ssh/restore.sh` on a server, restore a copy in one command (#391). A copy that cannot be restored leaves the data unchanged. A deployment and a restore never run at the same time on a server. CI destroys and restores the database of a whole stack.
-- The Android APK of a release is served on `/download/area.apk` of production and staging as soon as the tag is released, and `redeploy` puts back the APK of the release it deploys (#386). Until now it was copied by hand.
+- The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.
+
+## [0.3.0] - 2026-12-28
 
 ### Security
 
@@ -19,12 +19,14 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- Database backups (#390): the `backup` service copies the database every 6 hours and keeps 14 days, on the disk of the host for a deployment (`BACKUP_INTERVAL_HOURS`, `BACKUP_RETENTION_DAYS`). They do not leave the host yet. See [backups](https://github.com/Chezrush/AREA/blob/v0.3.0/docs/en/backups.md).
+- `make restore BACKUP=<latest or a name>`, and `deploy/ssh/restore.sh` on a server, restore a copy in one command (#391). A copy that cannot be restored leaves the data unchanged. A deployment and a restore never run at the same time on a server. CI destroys and restores the database of a whole stack.
+- The Android APK of a release is served on `/download/area.apk` of production and staging as soon as the tag is released, and `redeploy` puts back the APK of the release it deploys (#386). Until now it was copied by hand.
 - `authkit/`, the identity library of ADR 0027, as a Go module of its own (#669). It holds no identity logic yet. `server/` points to it with a `replace` directive, the server images receive it as a named build context (`docker build --build-context authkit=authkit … server`), and `make check`, `make test`, the CI, the daily scan and Dependabot cover it. Its lint rules and a test refuse any import of `server/`.
 - A contrast test of the design tokens of `packages/ui-tokens`, in both themes (#248).
 
 ### Changed
 
-- The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.
 - Lint enforces the code contract (#681), in `server/` and `authkit/`: boundaries between services and layers (`depguard`), no `time.Now`, `panic` or global logger (`forbidigo`), wrapped errors and about forty other linters. Size and complexity linters stay off. `connector` hands the time of a call to its providers (`catalog.Call.Now`), and the additional data of its sealed columns moved from `connector/store/aad` to `connector/aad`.
 - The Go checks of `server/` and `authkit/` share `go.mk`. The `Lint`, `Tests` and `Vulnérabilités` CI jobs now run once per module (#669).
 - The Go code of the server is in English (#680): comments, log messages, errors and test messages. Log messages such as `appel gRPC` or `requête HTTP` are now `gRPC call` and `HTTP request`, the internal error sent to gRPC callers is `internal error`, and the API documentation page declares `lang="en"`.
