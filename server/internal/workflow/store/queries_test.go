@@ -319,9 +319,13 @@ func TestAnotherUserSeesAndChangesNothing(t *testing.T) {
 	if err != nil || deleted != 0 {
 		t.Errorf("DeleteWorkflow() = %d, %v, want 0", deleted, err)
 	}
-	rows, err := q.ListWorkflows(ctx, db.ListWorkflowsParams{UserID: stranger, PageSize: 10})
+	rows, err := q.ListWorkflows(ctx, db.ListWorkflowsParams{UserID: stranger, Ids: []pgtype.UUID{workflow.ID}})
 	if err != nil || len(rows) != 0 {
 		t.Errorf("ListWorkflows() = %d rows, %v, want none", len(rows), err)
+	}
+	overviews, err := q.ListWorkflowOverviews(ctx, stranger)
+	if err != nil || len(overviews) != 0 {
+		t.Errorf("ListWorkflowOverviews() = %d rows, %v, want none", len(overviews), err)
 	}
 }
 
@@ -406,11 +410,11 @@ INSERT INTO workflow_versions (id, workflow_id, version, graph) SELECT gen_rando
 	}
 }
 
-func TestListIsNewestFirstPageByPage(t *testing.T) {
+func TestListsAreNewestFirstWithTheCurrentVersion(t *testing.T) {
 	ctx := context.Background()
 	pool, q := newStore(t)
 	userID := newID()
-	// Two workflows share a date: the identifier breaks the tie, across pages too.
+	// Two workflows share a date: the identifier breaks the tie.
 	var want []pgtype.UUID
 	for _, age := range []time.Duration{3 * time.Hour, 2 * time.Hour, time.Hour, time.Hour, 0} {
 		workflow, _, err := create(t, pool, userID, "w", `{}`, now.Add(-age))
@@ -421,34 +425,38 @@ func TestListIsNewestFirstPageByPage(t *testing.T) {
 	}
 	slices.Reverse(want)
 	mustCreate(t, pool, newID())
-	// The list shows the current version only.
-	if _, _, err := update(pool, db.Workflow{ID: want[0], UserID: userID}, "renamed", `{}`); err != nil {
+	const graph = `{"nodes": [{"providerId": "github"}, {"condition": {}}, {"providerId": "discord"}, {"providerId": "github"}]}`
+	if _, _, err := update(pool, db.Workflow{ID: want[0], UserID: userID}, "renamed", graph); err != nil {
 		t.Fatalf("update: %v", err)
 	}
 
+	overviews, err := q.ListWorkflowOverviews(ctx, userID)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var got []pgtype.UUID
-	page := db.ListWorkflowsParams{UserID: userID, PageSize: 2}
-	for {
-		rows, err := q.ListWorkflows(ctx, page)
-		if err != nil {
-			t.Fatalf("list: %v", err)
-		}
-		if len(rows) == 0 {
-			break
-		}
-		for _, row := range rows {
-			if row.WorkflowVersion.Version != row.Workflow.Version {
-				t.Errorf("listed version %d, current %d", row.WorkflowVersion.Version, row.Workflow.Version)
-			}
-			got = append(got, row.Workflow.ID)
-		}
-		last := rows[len(rows)-1].Workflow
-		page.BeforeCreatedAt, page.BeforeID = last.CreatedAt, last.ID
-		if len(got) > len(want) {
-			break
-		}
+	for _, row := range overviews {
+		got = append(got, row.ID)
 	}
 	if !slices.Equal(got, want) {
-		t.Fatalf("listed %v, want %v", got, want)
+		t.Fatalf("overviews %v, want %v", got, want)
+	}
+	if o := overviews[0]; o.Name != "renamed" || !slices.Equal(o.ProviderIds, []string{"github", "discord", "github"}) || len(overviews[1].ProviderIds) != 0 {
+		t.Errorf("overviews = %+v", overviews)
+	}
+
+	rows, err := q.ListWorkflows(ctx, db.ListWorkflowsParams{UserID: userID, Ids: []pgtype.UUID{want[3], newID(), want[0], want[1]}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = nil
+	for _, row := range rows {
+		if row.WorkflowVersion.Version != row.Workflow.Version {
+			t.Errorf("listed version %d, current %d", row.WorkflowVersion.Version, row.Workflow.Version)
+		}
+		got = append(got, row.Workflow.ID)
+	}
+	if !slices.Equal(got, []pgtype.UUID{want[0], want[1], want[3]}) {
+		t.Errorf("listed %v, want the first, second and fourth of %v", got, want)
 	}
 }

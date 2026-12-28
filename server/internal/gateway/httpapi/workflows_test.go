@@ -50,6 +50,8 @@ type fakeWorkflows struct {
 	found    []string
 	searched string
 	blockers *workflowv1.Blockers
+	// listed answers List; nil answers listAnswer.
+	listed *workflowv1.ListResponse
 }
 
 func (f *fakeWorkflows) DescribeVersions(ctx context.Context, in *workflowv1.DescribeVersionsRequest, _ ...grpc.CallOption) (*workflowv1.DescribeVersionsResponse, error) {
@@ -133,7 +135,10 @@ func (f *fakeWorkflows) List(ctx context.Context, in *workflowv1.ListRequest, _ 
 	if err := f.record(ctx, in); err != nil {
 		return nil, err
 	}
-	return &workflowv1.ListResponse{Workflows: []*workflowv1.Workflow{f.workflow()}, NextCursor: "next"}, nil
+	if f.listed != nil {
+		return f.listed, nil
+	}
+	return listAnswer(f.workflow()), nil
 }
 
 func (f *fakeWorkflows) ListDependents(ctx context.Context, in *workflowv1.ListDependentsRequest, _ ...grpc.CallOption) (*workflowv1.ListDependentsResponse, error) {
@@ -376,19 +381,6 @@ func TestDuplicateWorkflow(t *testing.T) {
 
 	res = workflowsCall(t, &fakeWorkflows{}, http.MethodPost, path, "", "Idempotency-Key", "\xff")
 	assertProblem(t, res, http.StatusBadRequest, "request.invalid")
-}
-
-func TestListWorkflows(t *testing.T) {
-	workflows := &fakeWorkflows{}
-	res := workflowsCall(t, workflows, http.MethodGet, "/v1/workflows?limit=2&cursor=c", "")
-	var page httpapi.WorkflowPage
-	if err := json.Unmarshal(res.body, &page); err != nil || res.status != http.StatusOK {
-		t.Fatalf("status %d: %s", res.status, res.body)
-	}
-	if len(page.Items) != 1 || page.NextCursor == nil || *page.NextCursor != "next" {
-		t.Errorf("page = %s", res.body)
-	}
-	wantRequest(t, workflows, &workflowv1.ListRequest{Limit: 2, Cursor: "c"})
 }
 
 // Another user's workflow, or none, is not found on every route that names one.

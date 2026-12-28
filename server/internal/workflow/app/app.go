@@ -9,8 +9,6 @@ package app
 
 import (
 	"context"
-	"encoding/base64"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"slices"
@@ -35,17 +33,10 @@ const (
 	maxDescriptionLength = 280
 	maxKeyLength         = 255
 
-	// DefaultLimit and MaxLimit bound a page of List.
+	// DefaultLimit and MaxLimit bound a page of List and ListVersions.
 	DefaultLimit = 20
 	// MaxLimit is the largest page a caller may ask for.
 	MaxLimit = 100
-	// maxPageBytes keeps a page below gRPC's default message limit of 4 MiB.
-	maxPageBytes = 3 << 20
-	// workflowBytes is more than what a workflow weighs besides its graph.
-	workflowBytes = 2 << 10
-	// listBatch bounds the graphs that List holds beyond a full page.
-	listBatch = 25
-
 	// DefaultMaxPerUser is how many workflows a user may have, unless LimitPerUser changes it.
 	DefaultMaxPerUser = 100
 )
@@ -114,12 +105,6 @@ type Creation struct {
 	CreatedAt             time.Time
 }
 
-// Cursor is the last workflow of a page.
-type Cursor struct {
-	CreatedAt time.Time
-	ID        uuid.UUID
-}
-
 // InvalidGraphError is a refused save, with the rules it breaks.
 type InvalidGraphError struct {
 	Violations []*workflowv1.Violation
@@ -149,8 +134,11 @@ type Store interface {
 	// ListVersions returns at most limit versions of a workflow, newest first,
 	// after the one numbered before. It is empty for someone else's workflow.
 	ListVersions(ctx context.Context, userID, id uuid.UUID, before *int32, limit int) ([]VersionSummary, error)
-	// List returns at most limit workflows, newest first, after before.
-	List(ctx context.Context, userID uuid.UUID, before *Cursor, limit int) ([]Workflow, error)
+	// Overviews returns every workflow of the user, newest first.
+	Overviews(ctx context.Context, userID uuid.UUID) ([]Overview, error)
+	// List returns these workflows of the user, newest first. It leaves out what
+	// does not exist.
+	List(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) ([]Workflow, error)
 	DependentStore
 	Descriptions
 }
@@ -161,9 +149,10 @@ type Validator interface {
 	TriggerChecker
 }
 
-// Hooks is engine, which watches the trigger of each workflow.
-type Hooks interface {
+// Engine watches the trigger of each workflow and holds its runs.
+type Engine interface {
 	SetHook(ctx context.Context, in *enginev1.SetHookRequest, opts ...grpc.CallOption) (*enginev1.SetHookResponse, error)
+	LatestRuns(ctx context.Context, in *enginev1.LatestRunsRequest, opts ...grpc.CallOption) (*enginev1.LatestRunsResponse, error)
 }
 
 // Clock gives the current time.
@@ -175,7 +164,7 @@ type Clock interface {
 type Service struct {
 	store      Store
 	validator  Validator
-	hooks      Hooks
+	engine     Engine
 	accounts   Accounts
 	clock      Clock
 	timeouts   Timeouts
@@ -183,9 +172,9 @@ type Service struct {
 }
 
 // New returns the use cases.
-func New(store Store, validator Validator, hooks Hooks, accounts Accounts, c Clock, timeouts Timeouts) *Service {
+func New(store Store, validator Validator, engine Engine, accounts Accounts, c Clock, timeouts Timeouts) *Service {
 	return &Service{
-		store: store, validator: validator, hooks: hooks, accounts: accounts, clock: c, timeouts: timeouts,
+		store: store, validator: validator, engine: engine, accounts: accounts, clock: c, timeouts: timeouts,
 		maxPerUser: DefaultMaxPerUser,
 	}
 }
@@ -398,41 +387,6 @@ func (s *Service) Version(ctx context.Context, userID, versionID uuid.UUID) (Ver
 	return v, nil
 }
 
-// List returns a page of the workflows of the user and the cursor of the next
-// one, empty on the last page. A page may hold fewer than limit workflows.
-func (s *Service) List(ctx context.Context, userID uuid.UUID, limit int, cursor string) ([]Workflow, string, error) {
-	limit, err := pageSize(limit)
-	if err != nil {
-		return nil, "", err
-	}
-	before, err := parseCursor(cursor)
-	if err != nil {
-		return nil, "", apperr.Wrap(apperr.RequestInvalid, err, "The cursor is unreadable.")
-	}
-	var page []Workflow
-	size := 0
-	for {
-		// One more than asked tells whether another page follows.
-		wanted := min(limit+1-len(page), listBatch)
-		batch, err := s.store.List(ctx, userID, before, wanted)
-		if err != nil {
-			return nil, "", storeError(err)
-		}
-		for _, w := range batch {
-			size += proto.Size(w.Graph) + workflowBytes
-			if len(page) == limit || (len(page) > 0 && size > maxPageBytes) {
-				return page, formatCursor(page[len(page)-1]), nil
-			}
-			page = append(page, w)
-		}
-		if len(batch) < wanted {
-			return page, "", nil
-		}
-		last := page[len(page)-1]
-		before = &Cursor{CreatedAt: last.CreatedAt, ID: last.ID}
-	}
-}
-
 func (c Change) enables() bool { return c.Enabled != nil && *c.Enabled }
 
 // violations lists the texts of c that cannot be saved.
@@ -508,7 +462,7 @@ func (s *Service) sendHook(ctx context.Context, w Workflow) error {
 		req.TriggerNodeId, req.ProviderId = node.GetId(), node.GetProviderId()
 		req.TriggerId, req.Params = node.GetComponentId(), node.GetParams()
 	}
-	if _, err := s.hooks.SetHook(ctx, req); err != nil {
+	if _, err := s.engine.SetHook(ctx, req); err != nil {
 		return apperr.Wrap(apperr.ServerUnavailable, fmt.Errorf("set the hook of workflow %s: %w", w.ID, err),
 			"The workflow is saved but engine was not told: repeat the request.")
 	}
@@ -538,28 +492,4 @@ func storeError(err error) error {
 		return err
 	}
 	return apperr.Wrap(apperr.ServerUnavailable, err, "The workflows cannot be read or written.")
-}
-
-// A cursor is the creation time in microseconds, then the id.
-const cursorBytes = 8 + 16
-
-func formatCursor(w Workflow) string {
-	b := binary.BigEndian.AppendUint64(nil, uint64(w.CreatedAt.UnixMicro()))
-	return base64.RawURLEncoding.EncodeToString(append(b, w.ID[:]...))
-}
-
-func parseCursor(cursor string) (*Cursor, error) {
-	if cursor == "" {
-		return nil, nil //nolint:nilnil // no cursor is the first page
-	}
-	b, err := base64.RawURLEncoding.DecodeString(cursor)
-	if err != nil || len(b) != cursorBytes {
-		return nil, errors.New("not a cursor of this list")
-	}
-	created := time.UnixMicro(int64(binary.BigEndian.Uint64(b))).UTC() //nolint:gosec // G115: the range is checked next
-	// PostgreSQL refuses a time far out of this range.
-	if created.Year() < 1970 || created.Year() > 9999 {
-		return nil, errors.New("not a cursor of this list")
-	}
-	return &Cursor{CreatedAt: created, ID: uuid.UUID(b[8:])}, nil
 }

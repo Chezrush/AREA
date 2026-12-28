@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package area.workflow.v1;
 
+import "area/engine/v1/engine.proto";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -130,10 +131,14 @@ service WorkflowService {
   // "/triggerValues/<key>"), UNAVAILABLE (the catalogue cannot be read, among others).
   rpc PrepareRun(PrepareRunRequest) returns (PrepareRunResponse);
 
-  // List returns the caller's workflows, newest first, cursor-paginated.
+  // List returns the caller's workflows that match every filter, newest first,
+  // cursor-paginated, each with its summary. It asks engine and connector once
+  // for the whole list, whatever the number of workflows. When one of them cannot
+  // answer, what it knows is left out of the summaries and the counts.
   //
-  // Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
-  // UNAVAILABLE.
+  // Errors: INVALID_ARGUMENT (request.invalid: bad limit, or a cursor of other
+  // filters), UNAVAILABLE (also LIST_STATE_ATTENTION when engine or connector
+  // cannot answer).
   rpc List(ListRequest) returns (ListResponse);
 
   // Patch changes the fields given, at least one, without creating a version.
@@ -268,6 +273,41 @@ message Workflow {
   string description = 9;
   // Unset when connector could not tell, and in List.
   Blockers blockers = 10;
+  // Set in List only.
+  WorkflowSummary summary = 11;
+}
+
+// Attention is why a workflow needs its owner. When several reasons hold, the
+// first of missing, needs_reauth and failed is given.
+enum Attention {
+  ATTENTION_UNSPECIFIED = 0;
+  ATTENTION_NONE = 1;
+  // The last run failed.
+  ATTENTION_FAILED = 2;
+  // A service no longer accepts the access.
+  ATTENTION_NEEDS_REAUTH = 3;
+  // A service was never connected.
+  ATTENTION_SERVICE_MISSING = 4;
+}
+
+// RunningStep is how far a run is.
+message RunningStep {
+  // From 1, the trigger.
+  int32 index = 1;
+  // Steps of the longest way through this one.
+  int32 total = 2;
+}
+
+// WorkflowSummary is what a list shows of a workflow.
+message WorkflowSummary {
+  // In the order of the nodes, without repetition.
+  repeated string provider_ids = 1;
+  // Unset when engine or connector could not answer.
+  Attention attention = 2;
+  // Unset when the workflow never ran, or when engine could not answer.
+  area.engine.v1.LatestRun last_run = 3;
+  // Set while last_run is running the current version.
+  RunningStep running_step = 4;
 }
 
 // BlockerReason is what is wrong with a connection.
@@ -438,12 +478,39 @@ message RestoreVersionResponse {
   Workflow workflow = 1;
 }
 
-// ListRequest paginates the caller's workflows.
+// ListState selects workflows by what a user has to know about them.
+enum ListState {
+  LIST_STATE_UNSPECIFIED = 0;
+  LIST_STATE_ON = 1;
+  LIST_STATE_PAUSED = 2;
+  // Any attention but ATTENTION_NONE, enabled or not.
+  LIST_STATE_ATTENTION = 3;
+}
+
+// ListRequest filters and paginates the caller's workflows.
 message ListRequest {
   // Default 20, maximum 100.
   int32 limit = 1;
-  // Opaque cursor from a previous response; empty for the first page.
+  // Opaque cursor from a previous response with the same filters; empty for the
+  // first page.
   string cursor = 2;
+  // Text that the name contains, whatever the case. Empty: every workflow.
+  string query = 3;
+  // Providers whose name, in a language of the clients, contains query: their
+  // workflows match too.
+  repeated string query_provider_ids = 4;
+  ListState state = 5;
+  // Optional: only the workflows that use this provider.
+  string provider_id = 6;
+}
+
+// ListCounts counts the workflows that match every filter but state.
+message ListCounts {
+  int32 all = 1;
+  int32 on = 2;
+  int32 paused = 3;
+  // Unset when engine or connector could not answer.
+  optional int32 attention = 4;
 }
 
 // ListResponse is one page of workflows.
@@ -453,6 +520,8 @@ message ListResponse {
   repeated Workflow workflows = 1;
   // Empty on the last page.
   string next_cursor = 2;
+  // Set on the first page only.
+  ListCounts counts = 3;
 }
 
 // PatchRequest holds what to change in a workflow. An unset field keeps its value.

@@ -225,6 +225,25 @@ before these limits keep running; saving their graph again must respect them, re
 `GET /v1/workflows` reads graphs by batches of 25 and ends a page before 3 MiB, so a page may hold
 fewer items than `limit`.
 
+**The list and its summaries.** A row needs data of three services: the workflow, its last run
+(`engine`) and its connections (`connector`). `workflow` puts them together, because it owns the list, its
+filters and its cursor: `state=attention` and `counts` depend on the other two services and must be known
+before a page is cut. `gateway` only turns `q` into the services whose name contains it, from the
+catalogue. `workflow` reads the caller's workflows without their graphs, asks `engine` (`LatestRuns`) and
+`connector` (`CheckConnections`) once each for all of them, filters, then reads the graphs of the page. The
+number of internal calls does not depend on the number of workflows, up to 1000 of them per user.
+
+| `summary.attention`, first match | Meaning |
+|---|---|
+| `service_missing` | a service was never connected |
+| `needs_reauth` | a service no longer accepts the access |
+| `failed` | the last run failed |
+| `none` | nothing to do |
+
+`state=attention` is every value but `none`, for enabled and paused workflows. When `engine` or `connector`
+cannot answer, the list still does, without `attention`; only `state=attention` answers
+`503 server.unavailable`. A cursor holds a digest of its filters and is refused with others.
+
 ### 4.2 Saving a workflow and telling the engine
 
 **Built**. `workflow` owns the desired state of each hook. It first commits its own transaction, then

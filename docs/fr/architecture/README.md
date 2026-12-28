@@ -240,6 +240,26 @@ enregistrement ajoute une version du graphe, et les anciennes ne sont pas encore
 `GET /v1/workflows` lit les graphes par lots de 25 et termine une page avant 3 Mio : une page peut donc
 contenir moins d'éléments que `limit`.
 
+**La liste et ses résumés.** Une ligne a besoin des données de trois services : le workflow, son dernier
+run (`engine`) et ses connexions (`connector`). C'est `workflow` qui les assemble, car il détient la liste,
+ses filtres et son curseur : `state=attention` et `counts` dépendent des deux autres services et doivent
+être connus avant de découper une page. `gateway` traduit seulement `q` en services dont le nom le contient,
+d'après le catalogue. `workflow` lit les workflows de l'appelant sans leur graphe, interroge `engine`
+(`LatestRuns`) et `connector` (`CheckConnections`) une fois chacun pour tous, filtre, puis lit les graphes de
+la page. Le nombre d'appels internes ne dépend pas du nombre de workflows, jusqu'à 1000 par utilisateur.
+
+| `summary.attention`, premier cas vrai | Signification |
+|---|---|
+| `service_missing` | un service n'a jamais été connecté |
+| `needs_reauth` | un service n'accepte plus l'accès |
+| `failed` | le dernier run a échoué |
+| `none` | rien à faire |
+
+`state=attention` regroupe toutes les valeurs sauf `none`, pour les workflows activés ou en pause. Quand
+`engine` ou `connector` ne répond pas, la liste répond quand même, sans `attention` ; seul
+`state=attention` répond `503 server.unavailable`. Un curseur porte une empreinte de ses filtres et est
+refusé avec d'autres.
+
 ### 4.2 Enregistrer un workflow et prévenir le moteur
 
 **Construit**. `workflow` détient l'état voulu de chaque hook. Il valide d'abord sa propre transaction,

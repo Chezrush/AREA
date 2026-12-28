@@ -64,39 +64,6 @@ var (
 	}
 )
 
-// ListWorkflows implements GET /v1/workflows.
-func (s *Server) ListWorkflows(ctx context.Context, request ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error) {
-	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
-	defer cancel()
-	ask := &workflowv1.ListRequest{}
-	if limit := request.Params.Limit; limit != nil {
-		ask.Limit = int32(*limit) //nolint:gosec // G115: the contract bounds it to 100
-	}
-	if cursor := request.Params.Cursor; cursor != nil {
-		if !utf8.ValidString(*cursor) {
-			return nil, apperr.New(apperr.RequestInvalid, "The cursor is unreadable.")
-		}
-		ask.Cursor = *cursor
-	}
-	res, err := s.workflows.List(ctx, ask)
-	if err != nil {
-		return nil, err
-	}
-	page := WorkflowPage{Items: []Workflow{}}
-	for _, w := range res.GetWorkflows() {
-		item, err := workflowBodyOf(w)
-		if err != nil {
-			return nil, err
-		}
-		page.Items = append(page.Items, item)
-	}
-	if next := res.GetNextCursor(); next != "" {
-		page.NextCursor = &next
-	}
-	id := requestid.FromContext(ctx)
-	return ListWorkflows200JSONResponse{Body: page, Headers: ListWorkflows200ResponseHeaders{XRequestID: &id}}, nil
-}
-
 // CreateWorkflow implements POST /v1/workflows.
 func (s *Server) CreateWorkflow(ctx context.Context, request CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error) {
 	graph, err := graphProto(request.Body.Graph)

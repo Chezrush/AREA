@@ -156,10 +156,14 @@ type WorkflowServiceClient interface {
 	// does not publish, a value of another type or with a null character, at
 	// "/triggerValues/<key>"), UNAVAILABLE (the catalogue cannot be read, among others).
 	PrepareRun(ctx context.Context, in *PrepareRunRequest, opts ...grpc.CallOption) (*PrepareRunResponse, error)
-	// List returns the caller's workflows, newest first, cursor-paginated.
+	// List returns the caller's workflows that match every filter, newest first,
+	// cursor-paginated, each with its summary. It asks engine and connector once
+	// for the whole list, whatever the number of workflows. When one of them cannot
+	// answer, what it knows is left out of the summaries and the counts.
 	//
-	// Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
-	// UNAVAILABLE.
+	// Errors: INVALID_ARGUMENT (request.invalid: bad limit, or a cursor of other
+	// filters), UNAVAILABLE (also LIST_STATE_ATTENTION when engine or connector
+	// cannot answer).
 	List(ctx context.Context, in *ListRequest, opts ...grpc.CallOption) (*ListResponse, error)
 	// Patch changes the fields given, at least one, without creating a version.
 	// With enabled, repeating the call is safe and sends the hook to engine again,
@@ -490,10 +494,14 @@ type WorkflowServiceServer interface {
 	// does not publish, a value of another type or with a null character, at
 	// "/triggerValues/<key>"), UNAVAILABLE (the catalogue cannot be read, among others).
 	PrepareRun(context.Context, *PrepareRunRequest) (*PrepareRunResponse, error)
-	// List returns the caller's workflows, newest first, cursor-paginated.
+	// List returns the caller's workflows that match every filter, newest first,
+	// cursor-paginated, each with its summary. It asks engine and connector once
+	// for the whole list, whatever the number of workflows. When one of them cannot
+	// answer, what it knows is left out of the summaries and the counts.
 	//
-	// Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
-	// UNAVAILABLE.
+	// Errors: INVALID_ARGUMENT (request.invalid: bad limit, or a cursor of other
+	// filters), UNAVAILABLE (also LIST_STATE_ATTENTION when engine or connector
+	// cannot answer).
 	List(context.Context, *ListRequest) (*ListResponse, error)
 	// Patch changes the fields given, at least one, without creating a version.
 	// With enabled, repeating the call is safe and sends the hook to engine again,
