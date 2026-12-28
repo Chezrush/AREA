@@ -70,7 +70,7 @@ func (s *Server) Login(ctx context.Context, req *identityv1.LoginRequest) (*iden
 		return nil, s.apiError(ctx, "login", err)
 	}
 	if second := session.SecondStep; second != nil {
-		return &identityv1.LoginResponse{SecondStep: &identityv1.SecondStepChallenge{
+		return &identityv1.LoginResponse{User: userMessage(session.User), SecondStep: &identityv1.SecondStepChallenge{
 			Challenge: second.Token, Methods: second.Methods, ExpiresAt: timestamppb.New(second.ExpiresAt),
 		}}, nil
 	}

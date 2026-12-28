@@ -65,12 +65,13 @@ func (a *accounts) Reauthenticate(_ context.Context, token, password string) (ti
 
 func TestTheSecondStepMapsTheChallengeAndTheSession(t *testing.T) {
 	expires := time.Date(2026, 12, 29, 12, 5, 0, 0, time.UTC)
-	fake := &accounts{session: app.Session{SecondStep: &secondfactor.Challenge{Token: "c", Methods: []string{"totp"}, ExpiresAt: expires}}}
+	userID := uuid.NewV7()
+	fake := &accounts{session: app.Session{User: app.User{ID: userID}, SecondStep: &secondfactor.Challenge{Token: "c", Methods: []string{"totp"}, ExpiresAt: expires}}}
 	server := grpcapi.New(fake, slog.New(slog.DiscardHandler))
 
 	login, err := server.Login(t.Context(), &identityv1.LoginRequest{})
 	second := login.GetSecondStep()
-	if err != nil || login.GetSessionToken() != "" || login.GetUser() != nil || second.GetChallenge() != "c" ||
+	if err != nil || login.GetSessionToken() != "" || login.GetUser().GetId() != userID.String() || second.GetChallenge() != "c" ||
 		!slices.Equal(second.GetMethods(), []string{"totp"}) || !second.GetExpiresAt().AsTime().Equal(expires) {
 		t.Fatalf("Login() = %v, %v", login, err)
 	}

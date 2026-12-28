@@ -63,7 +63,8 @@ Known limits:
 
 - Behind Cloudflare, the counted address is one of Cloudflare's until the proxy of the host trusts
   its ranges, so many users share one limit. Meanwhile, raise `GATEWAY_LOGIN_IP_LIMIT` and
-  `GATEWAY_REGISTER_IP_LIMIT` (and `GATEWAY_CONFIRM_IP_LIMIT`) in `env/gateway.env` if needed.
+  `GATEWAY_REGISTER_IP_LIMIT` (and `GATEWAY_CONFIRM_IP_LIMIT`, `GATEWAY_SECOND_STEP_IP_LIMIT`,
+  `GATEWAY_TOTP_CONFIRM_IP_LIMIT`) in `env/gateway.env` if needed.
 - `AREA_PROXY_HOPS=3` without that change on the host puts everyone in one bucket: the header then
   holds fewer addresses than expected, and the gateway counts the address of `edge`.
 - IPv6 addresses are counted per /64, and one /48 holds 65,536 of them.

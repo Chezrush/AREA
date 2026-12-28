@@ -199,7 +199,7 @@ func (f *fakeIdentity) Login(_ context.Context, in *identityv1.LoginRequest, _ .
 	at, _ := time.Parse(time.RFC3339, sessionExpiry)
 	end, _ := time.Parse(time.RFC3339, sessionEnd)
 	if f.secondStep {
-		return &identityv1.LoginResponse{SecondStep: &identityv1.SecondStepChallenge{
+		return &identityv1.LoginResponse{User: account(), SecondStep: &identityv1.SecondStepChallenge{
 			Challenge: "challenge-secret", Methods: []string{"totp", "recovery_code"}, ExpiresAt: timestamppb.New(at),
 		}}, nil
 	}

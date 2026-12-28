@@ -75,6 +75,7 @@ func noLimits() httpapi.AuthLimits {
 	generous := httpapi.AttemptLimit{PerAccount: 1000, PerIP: 1000, Window: time.Minute}
 	return httpapi.AuthLimits{
 		Limiter: newFakeLimiter(), Login: generous, Register: generous, Confirm: generous,
+		SecondStep: generous, TOTPConfirm: generous,
 		TrustedProxyHops: 1, Logger: slog.New(slog.DiscardHandler),
 	}
 }
@@ -99,6 +100,8 @@ func newLimited(t *testing.T, hops int) *limited {
 			Login:            httpapi.AttemptLimit{PerAccount: 3, PerIP: 5, Window: 15 * time.Minute, PerEmail: 8, EmailWindow: time.Hour},
 			Register:         httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: time.Hour},
 			Confirm:          httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: time.Hour},
+			SecondStep:       httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: 15 * time.Minute, PerEmail: 4, EmailWindow: time.Hour},
+			TOTPConfirm:      httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: 15 * time.Minute},
 			TrustedProxyHops: hops,
 			Logger:           logger,
 		})

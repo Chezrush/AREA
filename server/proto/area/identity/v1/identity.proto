@@ -66,8 +66,8 @@ service IdentityService {
   rpc ConfirmEmail(ConfirmEmailRequest) returns (ConfirmEmailResponse);
 
   // Login checks a password and opens a session. For an account with a second
-  // factor it opens none: the response holds second_step alone, a login
-  // challenge for CompleteSecondStep.
+  // factor it opens none: the response holds second_step, a login challenge
+  // for CompleteSecondStep, and user, which the caller logs and does not send on.
   //
   // Errors: UNAUTHENTICATED (auth.invalid_credentials, the same for an unknown
   // email and for a wrong password), PERMISSION_DENIED

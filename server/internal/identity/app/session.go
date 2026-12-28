@@ -23,7 +23,7 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 		return Session{}, fmt.Errorf("log in: %w", err)
 	}
 	if challenge != nil {
-		return Session{SecondStep: challenge}, nil
+		return Session{User: user, SecondStep: challenge}, nil
 	}
 	// Never for the back-office: it has no sign-in route yet.
 	opened, err := a.sessions.Open(ctx, session.Opening{UserID: user.ID})
