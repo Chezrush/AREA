@@ -2,7 +2,6 @@ package migrations_test
 
 import (
 	"context"
-	"log/slog"
 	"net/url"
 	"slices"
 	"testing"
@@ -11,9 +10,8 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
-	"github.com/Chezrush/AREA/server/internal/identity/store/migrations"
-	"github.com/Chezrush/AREA/server/internal/platform/migrate"
-	"github.com/Chezrush/AREA/server/internal/platform/pgtest"
+	"github.com/Chezrush/AREA/authkit/internal/pgtest"
+	"github.com/Chezrush/AREA/authkit/storage/postgres/migrations"
 )
 
 // tables lists every table outside the PostgreSQL catalogues, as schema.table.
@@ -31,6 +29,23 @@ ORDER BY 1`)
 		t.Fatal(err)
 	}
 	return names
+}
+
+// up applies the migrations as the role of url.
+func up(ctx context.Context, t *testing.T, url string) error {
+	t.Helper()
+	cfg, err := pgx.ParseConfig(url)
+	if err != nil {
+		return err
+	}
+	db := stdlib.OpenDB(*cfg)
+	defer func() { _ = db.Close() }()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS)
+	if err != nil {
+		return err
+	}
+	_, err = provider.Up(ctx)
+	return err
 }
 
 // TestMigrateAndDownStayInTheIdentitySchema runs the migrations as the identity role, set up like
@@ -59,7 +74,7 @@ ALTER ROLE identity SET search_path = identity`); err != nil {
 	}
 	u.User = url.UserPassword("identity", "identity")
 
-	if err := migrate.Up(ctx, u.String(), migrations.FS, slog.New(slog.DiscardHandler)); err != nil {
+	if err := up(ctx, t, u.String()); err != nil {
 		t.Fatalf("migrate: %v", err)
 	}
 	want := []string{"identity.email_confirmations", "identity.goose_db_version", "identity.sessions", "identity.users"}
