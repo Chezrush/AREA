@@ -28,6 +28,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - A dead letter store keeps every run that fails (#341): `GET /v1/dead-letters` lists them with the node, the attempts and the last error, and `GET /v1/dead-letters/{deadLetterId}` adds the inputs of the failed step. The runs that had already failed enter it with the migration. New code: `dead_letter.not_found`.
 - `POST /v1/runs/{runId}/replay` and `POST /v1/dead-letters/{deadLetterId}/replay` replay a failed run from the step that failed (#342), as a new run that names the original in `replayOf`: the steps that had succeeded are marked `reused` and not executed again. New codes: `run.not_replayable` and `run.already_replayed`.
 - The run routes hold when a part is missing (#480, #481, #341, #342): `GET /v1/runs` answers without names and nodes when `workflow` is down, a failed run lists every node it did not reach, a run failed by an earlier worker can be replayed, and one attempt delivered twice is recorded once. `GET /v1/runs/{runId}` gives the `replayRunId` of a run already replayed, and a chain of replays can be deleted in one transaction.
+- `workflow` checks an exported file and creates a workflow from it (#375). The public route comes with `POST /v1/workflows/import`.
 
 ### Changed
 
