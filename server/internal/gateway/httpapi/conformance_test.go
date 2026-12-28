@@ -116,9 +116,16 @@ var operationCodes = map[string]map[int][]string{
 	"deleteWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"exportWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"listRuns":       {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
-	"getRun":         {401: {"auth.unauthenticated"}, 404: {"run.not_found"}},
-	"listAllRuns":    {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
-	"countRuns":      {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
+	"startRun": {
+		401: {"auth.unauthenticated"},
+		404: {"workflow.not_found"},
+		409: {"workflow.disabled"},
+		422: {"request.validation_failed"},
+		429: {"run.rate_limited"},
+	},
+	"getRun":      {401: {"auth.unauthenticated"}, 404: {"run.not_found"}},
+	"listAllRuns": {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
+	"countRuns":   {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
 	"getRunStats": {
 		401: {"auth.unauthenticated"},
 		404: {"workflow.not_found"},
@@ -557,6 +564,19 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "getRunStats", status: 404, code: apperr.WorkflowNotFound, query: "workflowId=" + workflowID, arrange: workflowAnswers(noWorkflow)},
 		{operation: "getRunStats", status: 422, code: apperr.RequestValidationFailed, arrange: engineAnswers(invalidPeriod)},
 		{operation: "getRunStats", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
+		{operation: "startRun", status: 202, body: `{"triggerValues":{"title":"Bug","count":2}}`, sends: "Location"},
+		{operation: "startRun", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "startRun", status: 400, code: apperr.RequestInvalid, body: "{}", badID: true},
+		{operation: "startRun", status: 401, code: apperr.AuthUnauthenticated, body: "{}", anonymous: true},
+		{operation: "startRun", status: 404, code: apperr.WorkflowNotFound, body: "{}", arrange: workflowAnswers(noWorkflow)},
+		{operation: "startRun", status: 409, code: apperr.WorkflowDisabled, body: "{}", arrange: workflowAnswers(
+			apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowDisabled, "disabled")))},
+		{operation: "startRun", status: 422, code: apperr.RequestValidationFailed, body: `{"triggerValues":"x"}`},
+		{operation: "startRun", status: 422, code: apperr.RequestValidationFailed, body: `{"triggerValues":{"nope":1}}`, arrange: workflowAnswers(
+			apperr.ToGRPC("area.workflow", apperr.Invalid(apperr.Field{Pointer: "/triggerValues/nope", Code: apperr.ValidationInvalid})))},
+		{operation: "startRun", status: 429, code: apperr.RunRateLimited, body: "{}", arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "startRun", status: 503, code: apperr.ServerUnavailable, body: "{}", arrange: engineAnswers(down)},
 
 		{operation: "getRun", status: 200},
 		{operation: "getRun", status: 304, header: map[string]string{"If-None-Match": "*"}},

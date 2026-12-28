@@ -45,7 +45,9 @@ const (
 	WorkflowLimitReached         Code = "workflow.limit_reached"
 	WorkflowUnknownComponent     Code = "workflow.unknown_component"
 	WorkflowInvalidParam         Code = "workflow.invalid_param"
+	WorkflowDisabled             Code = "workflow.disabled"
 	RunNotFound                  Code = "run.not_found"
+	RunRateLimited               Code = "run.rate_limited"
 	HookNotFound                 Code = "hook.not_found"
 	HookInvalidID                Code = "hook.invalid_id"
 	EventInvalid                 Code = "event.invalid"
@@ -110,7 +112,9 @@ var table = map[Code]mapping{
 	WorkflowLimitReached:         {codes.FailedPrecondition, http.StatusConflict},
 	WorkflowUnknownComponent:     {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	WorkflowInvalidParam:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	WorkflowDisabled:             {codes.FailedPrecondition, http.StatusConflict},
 	RunNotFound:                  {codes.NotFound, http.StatusNotFound},
+	RunRateLimited:               {codes.ResourceExhausted, http.StatusTooManyRequests},
 	HookNotFound:                 {codes.NotFound, http.StatusNotFound},
 	HookInvalidID:                {codes.InvalidArgument, http.StatusBadRequest},
 	EventInvalid:                 {codes.InvalidArgument, http.StatusBadRequest},

@@ -157,7 +157,13 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     and the W3C trace context travels in the metadata of each River job, so the steps belong to the same
     trace. The runs created by one poll or by one `RecordEvents` call share it. When a run finishes, the
     worker logs one `run finished` line with `run_id`, `status`, `duration` and `trace_id`.
-20. `identity`, `connector`, `workflow` and `engine` publish aggregate views (`stats_*`) in their own schema,
+20. `POST /v1/workflows/{workflowId}/runs` runs a workflow without an event. `gateway` counts the request
+    (`GATEWAY_RUN_USER_LIMIT` per user and window), `workflow` checks with `PrepareRun` that the workflow is
+    enabled and that the trigger publishes each value given, then `engine api` creates the event, the run
+    and its first step job in one transaction (`StartRun`). The answer is `202` with the id of the run: no step has
+    run yet, and with no worker the run waits in the queue. The external id of such an event starts with
+    `demand:`, so that no poll takes it for one of its own.
+21. `identity`, `connector`, `workflow` and `engine` publish aggregate views (`stats_*`) in their own schema,
     granted to the read-only role `grafana`, which reads no table: accounts (`users.last_login_at` is set at
     each login and feeds the count of the last 7 days), connections per provider and status, workflows,
     and runs. See [SYS-OBS](../features/sys-obs.md).

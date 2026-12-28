@@ -30,6 +30,7 @@ type Workflows interface {
 	GetVersionByNumber(ctx context.Context, in *workflowv1.GetVersionByNumberRequest, opts ...grpc.CallOption) (*workflowv1.GetVersionByNumberResponse, error)
 	RestoreVersion(ctx context.Context, in *workflowv1.RestoreVersionRequest, opts ...grpc.CallOption) (*workflowv1.RestoreVersionResponse, error)
 	DescribeVersions(ctx context.Context, in *workflowv1.DescribeVersionsRequest, opts ...grpc.CallOption) (*workflowv1.DescribeVersionsResponse, error)
+	PrepareRun(ctx context.Context, in *workflowv1.PrepareRunRequest, opts ...grpc.CallOption) (*workflowv1.PrepareRunResponse, error)
 	FindByName(ctx context.Context, in *workflowv1.FindByNameRequest, opts ...grpc.CallOption) (*workflowv1.FindByNameResponse, error)
 }
 

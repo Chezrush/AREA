@@ -88,6 +88,8 @@ type Config struct {
 	ConfirmTokenLimit    int           `env:"CONFIRM_TOKEN_LIMIT"    envDefault:"10"`
 	ConfirmIPLimit       int           `env:"CONFIRM_IP_LIMIT"       envDefault:"20"`
 	ConfirmWindow        time.Duration `env:"CONFIRM_WINDOW"         envDefault:"15m"`
+	RunUserLimit         int           `env:"RUN_USER_LIMIT"         envDefault:"20"`
+	RunWindow            time.Duration `env:"RUN_WINDOW"             envDefault:"1m"`
 }
 
 // checkLimits refuses limits that would block every attempt or none.
@@ -98,6 +100,7 @@ func (c Config) checkLimits() error {
 		"GATEWAY_LOGIN_EMAIL_LIMIT":      c.LoginEmailLimit,
 		"GATEWAY_REGISTER_ACCOUNT_LIMIT": c.RegisterAccountLimit, "GATEWAY_REGISTER_IP_LIMIT": c.RegisterIPLimit,
 		"GATEWAY_CONFIRM_TOKEN_LIMIT": c.ConfirmTokenLimit, "GATEWAY_CONFIRM_IP_LIMIT": c.ConfirmIPLimit,
+		"GATEWAY_RUN_USER_LIMIT": c.RunUserLimit,
 	} {
 		if n < 1 {
 			errs = append(errs, fmt.Errorf("%s must be at least 1", name))
@@ -107,6 +110,7 @@ func (c Config) checkLimits() error {
 		"GATEWAY_LOGIN_WINDOW": c.LoginWindow, "GATEWAY_LOGIN_EMAIL_WINDOW": c.LoginEmailWindow,
 		"GATEWAY_REGISTER_WINDOW": c.RegisterWindow,
 		"GATEWAY_CONFIRM_WINDOW":  c.ConfirmWindow,
+		"GATEWAY_RUN_WINDOW":      c.RunWindow,
 	} {
 		if d < time.Second {
 			errs = append(errs, fmt.Errorf("%s must be at least 1s", name))
@@ -249,6 +253,7 @@ func run(cfg Config) error {
 			},
 			Register:         httpapi.AttemptLimit{PerAccount: cfg.RegisterAccountLimit, PerIP: cfg.RegisterIPLimit, Window: cfg.RegisterWindow},
 			Confirm:          httpapi.AttemptLimit{PerAccount: cfg.ConfirmTokenLimit, PerIP: cfg.ConfirmIPLimit, Window: cfg.ConfirmWindow},
+			Runs:             httpapi.UserLimit{PerUser: cfg.RunUserLimit, Window: cfg.RunWindow},
 			TrustedProxyHops: cfg.TrustedProxyHops,
 			Logger:           logger,
 		}).

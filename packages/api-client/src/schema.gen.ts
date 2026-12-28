@@ -461,7 +461,18 @@ export interface paths {
          */
         get: operations["listRuns"];
         put?: never;
-        post?: never;
+        /**
+         * Run a workflow now, without waiting for its trigger
+         * @description Answers before any step has run: follow the run with `GET /v1/runs/{runId}`. The run executes the
+         *     current version, and its reactions act for real. `triggerValues` stand for what the trigger would
+         *     have published; a reaction that needs a value left out fails with `template.missing_value`.
+         *
+         *     Codes: `auth.unauthenticated`, `workflow.not_found`, `409 workflow.disabled`,
+         *     `429 run.rate_limited` (runs started by one user in a minute). A `422` names each key that the
+         *     trigger does not publish, or whose value has another type, at `/triggerValues/<key>`
+         *     (`validation.invalid`).
+         */
+        post: operations["startRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -927,6 +938,16 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        RunDemand: {
+            /** @description Values by key of the trigger, as declared in the catalogue. A date is an RFC 3339 text. */
+            triggerValues?: {
+                [key: string]: unknown;
+            };
+        };
+        RunStarted: {
+            /** Format: uuid */
+            runId: string;
+        };
         RunStep: {
             nodeId: components["schemas"]["NodeId"];
             /** @enum {string} */
@@ -1167,7 +1188,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Too many attempts (`auth.rate_limited`). */
+        /** @description Too many attempts (`auth.rate_limited`), or too many runs started (`run.rate_limited`). */
         TooManyRequests: {
             headers: {
                 "X-Request-ID": components["headers"]["RequestID"];
@@ -2017,6 +2038,41 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    startRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunDemand"];
+            };
+        };
+        responses: {
+            /** @description The run is queued. */
+            202: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStarted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Error"];
         };
     };

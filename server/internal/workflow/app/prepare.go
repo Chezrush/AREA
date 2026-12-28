@@ -1,0 +1,37 @@
+package app
+
+import (
+	"context"
+	"uuid"
+
+	"google.golang.org/protobuf/types/known/structpb"
+
+	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
+	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+)
+
+// TriggerChecker checks the values that a user gives in place of an event.
+type TriggerChecker interface {
+	// TriggerValues returns the values that the trigger of graph could not publish.
+	TriggerValues(ctx context.Context, graph *workflowv1.Graph, values *structpb.Struct) ([]apperr.Field, error)
+}
+
+// PrepareRun returns the version that a run on demand of the workflow executes,
+// or why it cannot run. A disabled workflow does not: its owner stopped it.
+func (s *Service) PrepareRun(ctx context.Context, userID, id uuid.UUID, values *structpb.Struct) (uuid.UUID, error) {
+	w, err := s.store.Get(ctx, userID, id)
+	if err != nil {
+		return uuid.UUID{}, storeError(err)
+	}
+	if !w.Enabled {
+		return uuid.UUID{}, apperr.New(apperr.WorkflowDisabled, "Enable the workflow to run it.")
+	}
+	fields, err := s.validator.TriggerValues(ctx, w.Graph, values)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	if len(fields) > 0 {
+		return uuid.UUID{}, apperr.Invalid(fields...)
+	}
+	return w.VersionID, nil
+}

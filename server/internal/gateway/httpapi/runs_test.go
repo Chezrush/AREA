@@ -52,6 +52,14 @@ func (f *fakeRuns) CountRuns(ctx context.Context, in *enginev1.CountRunsRequest,
 	return f.counts, nil
 }
 
+func (f *fakeRuns) StartRun(ctx context.Context, in *enginev1.StartRunRequest, _ ...grpc.CallOption) (*enginev1.StartRunResponse, error) {
+	f.request, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &enginev1.StartRunResponse{RunId: runID}, nil
+}
+
 func (f *fakeRuns) GetRun(ctx context.Context, in *enginev1.GetRunRequest, _ ...grpc.CallOption) (*enginev1.GetRunResponse, error) {
 	f.request, f.user = in, userOf(ctx)
 	if f.err != nil {

@@ -74,6 +74,7 @@ type stack struct {
 	api        http.Handler
 	connector  connectorv1.ConnectorServiceClient
 	engine     enginev1.EngineServiceClient
+	workflows  workflowv1.WorkflowServiceClient
 	worker     *worker
 	workflowID string
 }
@@ -126,6 +127,7 @@ func newStack(t *testing.T, env map[string]string) *stack {
 		api:        newGateway(t, user, workflowConn, engine, logger),
 		connector:  connector,
 		engine:     engine,
+		workflows:  workflows,
 		worker:     w,
 		workflowID: created.GetWorkflow().GetId(),
 	}

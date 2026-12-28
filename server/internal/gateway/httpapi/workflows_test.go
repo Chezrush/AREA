@@ -74,6 +74,13 @@ func (f *fakeWorkflows) FindByName(ctx context.Context, in *workflowv1.FindByNam
 	return &workflowv1.FindByNameResponse{WorkflowIds: f.found}, nil
 }
 
+func (f *fakeWorkflows) PrepareRun(ctx context.Context, in *workflowv1.PrepareRunRequest, _ ...grpc.CallOption) (*workflowv1.PrepareRunResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.PrepareRunResponse{WorkflowVersionId: oldVersion}, nil
+}
+
 func (f *fakeWorkflows) record(ctx context.Context, in proto.Message) error {
 	f.request, f.user = in, userOf(ctx)
 	return f.err

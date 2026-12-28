@@ -38,6 +38,17 @@ service EngineService {
   // UNAVAILABLE (database down).
   rpc RecordEvents(RecordEventsRequest) returns (RecordEventsResponse);
 
+  // StartRun starts a run of the caller's workflow without an event. The run and
+  // its first step job are created in one transaction, and the call returns
+  // before any step has run. The caller checked the version and the outputs with
+  // WorkflowService.PrepareRun; a version of another user could not be read by
+  // the worker.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID),
+  // NOT_FOUND (workflow.not_found: engine has no hook for this workflow of the
+  // caller), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+  rpc StartRun(StartRunRequest) returns (StartRunResponse);
+
   // ListRuns lists the caller's runs, newest first, cursor-paginated. Filters
   // combine: a run is listed when it passes all of them. A workflow of another
   // user lists nothing, it is not NOT_FOUND.
@@ -365,4 +376,17 @@ message GetRunStatsResponse {
   // Longest time from creation to final status among the runs of the period;
   // absent when none finished.
   optional double longest_seconds = 7;
+}
+
+// StartRunRequest is a run asked for by the caller.
+message StartRunRequest {
+  string workflow_id = 1;
+  string workflow_version_id = 2;
+  // What the trigger publishes in this run.
+  google.protobuf.Struct trigger_outputs = 3;
+}
+
+// StartRunResponse identifies the new run.
+message StartRunResponse {
+  string run_id = 1;
 }

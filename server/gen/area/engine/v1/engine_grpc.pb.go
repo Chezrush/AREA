@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	EngineService_SetHook_FullMethodName      = "/area.engine.v1.EngineService/SetHook"
 	EngineService_RecordEvents_FullMethodName = "/area.engine.v1.EngineService/RecordEvents"
+	EngineService_StartRun_FullMethodName     = "/area.engine.v1.EngineService/StartRun"
 	EngineService_ListRuns_FullMethodName     = "/area.engine.v1.EngineService/ListRuns"
 	EngineService_CountRuns_FullMethodName    = "/area.engine.v1.EngineService/CountRuns"
 	EngineService_GetRun_FullMethodName       = "/area.engine.v1.EngineService/GetRun"
@@ -61,6 +62,16 @@ type EngineServiceClient interface {
 	// Errors: NOT_FOUND (unknown hook), INVALID_ARGUMENT (empty external_id),
 	// UNAVAILABLE (database down).
 	RecordEvents(ctx context.Context, in *RecordEventsRequest, opts ...grpc.CallOption) (*RecordEventsResponse, error)
+	// StartRun starts a run of the caller's workflow without an event. The run and
+	// its first step job are created in one transaction, and the call returns
+	// before any step has run. The caller checked the version and the outputs with
+	// WorkflowService.PrepareRun; a version of another user could not be read by
+	// the worker.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID),
+	// NOT_FOUND (workflow.not_found: engine has no hook for this workflow of the
+	// caller), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+	StartRun(ctx context.Context, in *StartRunRequest, opts ...grpc.CallOption) (*StartRunResponse, error)
 	// ListRuns lists the caller's runs, newest first, cursor-paginated. Filters
 	// combine: a run is listed when it passes all of them. A workflow of another
 	// user lists nothing, it is not NOT_FOUND.
@@ -112,6 +123,16 @@ func (c *engineServiceClient) RecordEvents(ctx context.Context, in *RecordEvents
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RecordEventsResponse)
 	err := c.cc.Invoke(ctx, EngineService_RecordEvents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *engineServiceClient) StartRun(ctx context.Context, in *StartRunRequest, opts ...grpc.CallOption) (*StartRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartRunResponse)
+	err := c.cc.Invoke(ctx, EngineService_StartRun_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -192,6 +213,16 @@ type EngineServiceServer interface {
 	// Errors: NOT_FOUND (unknown hook), INVALID_ARGUMENT (empty external_id),
 	// UNAVAILABLE (database down).
 	RecordEvents(context.Context, *RecordEventsRequest) (*RecordEventsResponse, error)
+	// StartRun starts a run of the caller's workflow without an event. The run and
+	// its first step job are created in one transaction, and the call returns
+	// before any step has run. The caller checked the version and the outputs with
+	// WorkflowService.PrepareRun; a version of another user could not be read by
+	// the worker.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID),
+	// NOT_FOUND (workflow.not_found: engine has no hook for this workflow of the
+	// caller), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+	StartRun(context.Context, *StartRunRequest) (*StartRunResponse, error)
 	// ListRuns lists the caller's runs, newest first, cursor-paginated. Filters
 	// combine: a run is listed when it passes all of them. A workflow of another
 	// user lists nothing, it is not NOT_FOUND.
@@ -234,6 +265,9 @@ func (UnimplementedEngineServiceServer) SetHook(context.Context, *SetHookRequest
 }
 func (UnimplementedEngineServiceServer) RecordEvents(context.Context, *RecordEventsRequest) (*RecordEventsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RecordEvents not implemented")
+}
+func (UnimplementedEngineServiceServer) StartRun(context.Context, *StartRunRequest) (*StartRunResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method StartRun not implemented")
 }
 func (UnimplementedEngineServiceServer) ListRuns(context.Context, *ListRunsRequest) (*ListRunsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListRuns not implemented")
@@ -300,6 +334,24 @@ func _EngineService_RecordEvents_Handler(srv interface{}, ctx context.Context, d
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(EngineServiceServer).RecordEvents(ctx, req.(*RecordEventsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EngineService_StartRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).StartRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_StartRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).StartRun(ctx, req.(*StartRunRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -390,6 +442,10 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RecordEvents",
 			Handler:    _EngineService_RecordEvents_Handler,
+		},
+		{
+			MethodName: "StartRun",
+			Handler:    _EngineService_StartRun_Handler,
 		},
 		{
 			MethodName: "ListRuns",

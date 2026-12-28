@@ -41,6 +41,56 @@ func (q *Queries) GetHookForEvents(ctx context.Context, id pgtype.UUID) (GetHook
 	return i, err
 }
 
+const getHookOfWorkflow = `-- name: GetHookOfWorkflow :one
+SELECT id, trigger_node_id
+FROM hooks
+WHERE workflow_id = $1 AND user_id = $2
+FOR SHARE
+`
+
+type GetHookOfWorkflowParams struct {
+	WorkflowID pgtype.UUID
+	UserID     pgtype.UUID
+}
+
+type GetHookOfWorkflowRow struct {
+	ID            pgtype.UUID
+	TriggerNodeID string
+}
+
+func (q *Queries) GetHookOfWorkflow(ctx context.Context, arg GetHookOfWorkflowParams) (GetHookOfWorkflowRow, error) {
+	row := q.db.QueryRow(ctx, getHookOfWorkflow, arg.WorkflowID, arg.UserID)
+	var i GetHookOfWorkflowRow
+	err := row.Scan(&i.ID, &i.TriggerNodeID)
+	return i, err
+}
+
+const insertDemandEvent = `-- name: InsertDemandEvent :one
+INSERT INTO hook_events (id, hook_id, external_id, occurred_at, outputs)
+VALUES ($1, $2, 'demand:' || $3::uuid, now(), $4)
+RETURNING id
+`
+
+type InsertDemandEventParams struct {
+	ID      pgtype.UUID
+	HookID  pgtype.UUID
+	RunID   pgtype.UUID
+	Outputs []byte
+}
+
+// The event of a run that a user asked for: no provider sent it, and no poll finds its external id.
+func (q *Queries) InsertDemandEvent(ctx context.Context, arg InsertDemandEventParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, insertDemandEvent,
+		arg.ID,
+		arg.HookID,
+		arg.RunID,
+		arg.Outputs,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const insertHookEvent = `-- name: InsertHookEvent :one
 INSERT INTO hook_events (id, hook_id, external_id, occurred_at, outputs)
 VALUES ($1, $2, $3, $4, $5)

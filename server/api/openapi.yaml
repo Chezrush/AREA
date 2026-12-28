@@ -708,6 +708,40 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: startRun
+      tags: [Runs]
+      summary: Run a workflow now, without waiting for its trigger
+      description: |
+        Answers before any step has run: follow the run with `GET /v1/runs/{runId}`. The run executes the
+        current version, and its reactions act for real. `triggerValues` stand for what the trigger would
+        have published; a reaction that needs a value left out fails with `template.missing_value`.
+
+        Codes: `auth.unauthenticated`, `workflow.not_found`, `409 workflow.disabled`,
+        `429 run.rate_limited` (runs started by one user in a minute). A `422` names each key that the
+        trigger does not publish, or whose value has another type, at `/triggerValues/<key>`
+        (`validation.invalid`).
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RunDemand" }
+      responses:
+        "202":
+          description: The run is queued.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunStarted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
 
   /v1/runs:
     get:
@@ -1002,7 +1036,7 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     TooManyRequests:
-      description: Too many attempts (`auth.rate_limited`).
+      description: Too many attempts (`auth.rate_limited`), or too many runs started (`run.rate_limited`).
       headers:
         X-Request-ID: { $ref: "#/components/headers/RequestID" }
         Retry-After:
@@ -1456,6 +1490,21 @@ components:
           type: object
           additionalProperties: true
           description: Values received from the trigger. Only in `GET /v1/runs/{runId}`.
+    RunDemand:
+      type: object
+      additionalProperties: false
+      properties:
+        triggerValues:
+          type: object
+          maxProperties: 50
+          additionalProperties: true
+          description: Values by key of the trigger, as declared in the catalogue. A date is an RFC 3339 text.
+    RunStarted:
+      type: object
+      required: [runId]
+      additionalProperties: false
+      properties:
+        runId: { type: string, format: uuid }
     RunStep:
       type: object
       required: [nodeId, kind, status, attempts]
