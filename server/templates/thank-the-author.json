@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-27",
+  "category": "dev",
+  "color": "cassis",
+  "name": {"en": "Thank whoever writes to you", "fr": "Remercie qui t’écrit"},
+  "summary": {
+    "en": "Whoever opens an issue on GitHub gets an answer right away.",
+    "fr": "Qui ouvre une issue sur GitHub reçoit tout de suite une réponse."
+  },
+  "description": {
+    "en": "When an issue is opened in your GitHub repository, a comment thanks its author and says that you will read it.",
+    "fr": "Quand une issue est ouverte dans ton dépôt GitHub, un commentaire remercie son auteur et dit que tu vas la lire."
+  },
+  "steps": {
+    "trigger": {"en": "An issue is opened", "fr": "Une issue est ouverte"},
+    "answer": {"en": "Comment on the issue", "fr": "Commenter l’issue"}
+  },
+  "settings": [
+    {
+      "nodeId": "trigger",
+      "param": "repository",
+      "label": {"en": "Watched repository (owner/name)", "fr": "Dépôt surveillé (propriétaire/nom)"},
+      "example": "octocat/hello-world"
+    },
+    {
+      "nodeId": "answer",
+      "param": "body",
+      "label": {"en": "Text of the comment", "fr": "Texte du commentaire"},
+      "suggestion": {
+        "en": "Thank you {{ trigger.author }}, we will read this soon.",
+        "fr": "Merci {{ trigger.author }}, nous lirons cela bientôt."
+      }
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {"id": "trigger", "kind": "trigger", "serviceId": "github", "componentId": "new_issue", "params": {}},
+      {"id": "answer", "kind": "reaction", "serviceId": "github", "componentId": "comment_issue", "params": {"repository": "{{ trigger.repository }}", "issue_number": "{{ trigger.issue_number }}"}}
+    ],
+    "edges": [
+      {"from": "trigger", "to": "answer", "branch": "next"}
+    ]
+  }
+}

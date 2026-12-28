@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-27",
+  "category": "dev",
+  "color": "mandarine",
+  "featured": true,
+  "name": {"en": "No bug goes unnoticed", "fr": "Aucun bug ne passe inaperçu"},
+  "summary": {
+    "en": "An issue that mentions a bug reaches your Discord channel at once.",
+    "fr": "Une issue qui parle d’un bug arrive aussitôt dans ton salon Discord."
+  },
+  "description": {
+    "en": "When an issue whose title contains “bug” is opened in your GitHub repository, a message with its title, its author and its link goes to your Discord channel. The other issues send nothing.",
+    "fr": "Quand une issue dont le titre contient « bug » est ouverte dans ton dépôt GitHub, un message avec son titre, son auteur et son lien part dans ton salon Discord. Les autres issues n’envoient rien."
+  },
+  "steps": {
+    "trigger": {"en": "An issue is opened", "fr": "Une issue est ouverte"},
+    "condition": {"en": "The title contains “bug”", "fr": "Le titre contient « bug »"},
+    "announce": {"en": "Send a message", "fr": "Envoyer un message"}
+  },
+  "settings": [
+    {
+      "nodeId": "trigger",
+      "param": "repository",
+      "label": {"en": "Watched repository (owner/name)", "fr": "Dépôt surveillé (propriétaire/nom)"},
+      "example": "octocat/hello-world"
+    },
+    {
+      "nodeId": "announce",
+      "param": "message",
+      "label": {"en": "Text of the message", "fr": "Texte du message"},
+      "suggestion": {
+        "en": "New bug in {{ trigger.repository }}, from {{ trigger.author }}: {{ trigger.title }} {{ trigger.url }}",
+        "fr": "Nouveau bug dans {{ trigger.repository }}, signalé par {{ trigger.author }} : {{ trigger.title }} {{ trigger.url }}"
+      }
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {"id": "trigger", "kind": "trigger", "serviceId": "github", "componentId": "new_issue", "params": {}},
+      {"id": "condition", "kind": "condition", "condition": {"value": "{{ trigger.title }}", "operator": "contains", "compareTo": "bug"}},
+      {"id": "announce", "kind": "reaction", "serviceId": "discord", "componentId": "send_message", "params": {}}
+    ],
+    "edges": [
+      {"from": "trigger", "to": "condition", "branch": "next"},
+      {"from": "condition", "to": "announce", "branch": "true"}
+    ]
+  }
+}

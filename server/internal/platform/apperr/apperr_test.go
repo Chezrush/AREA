@@ -48,6 +48,7 @@ func TestEveryCodeHasOneGRPCAndOneHTTPStatus(t *testing.T) {
 		{"import.unsupported_version", codes.InvalidArgument, 422},
 		{"import.integrity_failed", codes.InvalidArgument, 422},
 		{"import.service_missing", codes.InvalidArgument, 422},
+		{"store.not_found", codes.NotFound, 404},
 		{"run.not_found", codes.NotFound, 404},
 		{"hook.not_found", codes.NotFound, 404},
 		{"hook.invalid_id", codes.InvalidArgument, 400},

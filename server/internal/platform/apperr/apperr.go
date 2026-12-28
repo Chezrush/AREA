@@ -52,6 +52,7 @@ const (
 	ImportUnsupportedVersion     Code = "import.unsupported_version"
 	ImportIntegrityFailed        Code = "import.integrity_failed"
 	ImportServiceMissing         Code = "import.service_missing"
+	StoreNotFound                Code = "store.not_found"
 	RunNotFound                  Code = "run.not_found"
 	RunNotReplayable             Code = "run.not_replayable"
 	RunAlreadyReplayed           Code = "run.already_replayed"
@@ -129,6 +130,7 @@ var table = map[Code]mapping{
 	ImportUnsupportedVersion:     {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	ImportIntegrityFailed:        {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	ImportServiceMissing:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	StoreNotFound:                {codes.NotFound, http.StatusNotFound},
 	RunNotFound:                  {codes.NotFound, http.StatusNotFound},
 	RunNotReplayable:             {codes.FailedPrecondition, http.StatusConflict},
 	RunAlreadyReplayed:           {codes.FailedPrecondition, http.StatusConflict},
