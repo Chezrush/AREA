@@ -1,7 +1,6 @@
 package passkey
 
 import (
-	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -16,6 +15,9 @@ const localhost = "localhost"
 // androidOrigin starts the origin that Android gives an app: the base64url SHA-256 of the
 // certificate that signed it, without padding, follows.
 const androidOrigin = "android:apk-key-hash:"
+
+// certificateHashBytes is the length of a SHA-256.
+const certificateHashBytes = 32
 
 // RelyingParty is the host that passkeys are made for. Each host has its own (ADR 0027): the
 // application, the back-office and staging never accept each other's passkeys.
@@ -43,7 +45,7 @@ func (rp RelyingParty) Validate() error {
 	}
 	for _, origin := range android {
 		hash, err := base64.RawURLEncoding.Strict().DecodeString(strings.TrimPrefix(origin, androidOrigin))
-		if err != nil || len(hash) != sha256.Size {
+		if err != nil || len(hash) != certificateHashBytes {
 			errs = append(errs, fmt.Errorf("origin %q must end with a SHA-256 in base64url without padding", origin))
 		}
 	}
