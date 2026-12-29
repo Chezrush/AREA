@@ -20,6 +20,18 @@ const pages: PageToCheck[] = [
     fr: 'Confirmez votre compte',
     isPublic: true,
   },
+  {
+    path: '/forgot-password',
+    en: 'New password',
+    fr: 'Nouveau mot de passe',
+    isPublic: true,
+  },
+  {
+    path: '/reset-password#token=t',
+    en: 'Choose a new password',
+    fr: 'Choisir un nouveau mot de passe',
+    isPublic: true,
+  },
   { path: '/activity', en: 'Activity', fr: 'Activité', open: showActivity },
   { path: '/services', en: 'Services', fr: 'Services', open: showConnection },
   { path: '/workflows', en: 'My workflows', fr: 'Mes workflows', open: showWorkflows },

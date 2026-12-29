@@ -3,10 +3,12 @@ import { AppLayout } from '@/components/AppLayout';
 import { Layout } from '@/components/Layout';
 import { ActivityPage } from '@/features/activity/ActivityPage';
 import { ConfirmEmailPage } from '@/features/auth/ConfirmEmailPage';
+import { ForgotPasswordPage } from '@/features/auth/ForgotPasswordPage';
 import { GuestRoute } from '@/features/auth/GuestRoute';
 import { LoginPage } from '@/features/auth/LoginPage';
 import { RegisterPage } from '@/features/auth/RegisterPage';
 import { RequireAuth } from '@/features/auth/RequireAuth';
+import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
 import { BuilderPage } from '@/features/builder/BuilderPage';
 import { NotFoundPage } from '@/features/not-found/NotFoundPage';
 import { RunsPage } from '@/features/runs/RunsPage';
@@ -43,6 +45,8 @@ export const routes: RouteObject[] = [
         ],
       },
       { path: 'confirm-email', element: <ConfirmEmailPage /> },
+      { path: 'forgot-password', element: <ForgotPasswordPage /> },
+      { path: 'reset-password', element: <ResetPasswordPage /> },
     ],
   },
 ];

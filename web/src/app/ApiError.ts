@@ -5,6 +5,8 @@ export class ApiError extends Error {
   constructor(
     readonly code: string,
     readonly fields: Schema<'FieldError'>[] = [],
+    /** Seconds to wait, from the `Retry-After` header of a refusal by a limit. */
+    readonly retryAfter: number | undefined = undefined,
   ) {
     super(code);
   }
@@ -22,7 +24,12 @@ export async function bodyOrThrow<Data>(call: Promise<Answer<Data>>): Promise<Da
   if (answer?.response.ok) return answer.data as Data;
   // Without a problem body, the answer comes from the proxy or from no server at all.
   if (!isProblem(answer?.error)) throw new ApiError('server.unavailable');
-  throw new ApiError(answer.error.code, answer.error.errors);
+  const retryAfter = Number(answer.response.headers.get('Retry-After'));
+  throw new ApiError(
+    answer.error.code,
+    answer.error.errors,
+    retryAfter > 0 ? retryAfter : undefined,
+  );
 }
 
 function isProblem(error: unknown): error is Schema<'Problem'> {
