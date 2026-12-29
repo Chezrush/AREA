@@ -36,8 +36,9 @@ doit publier le certificat de l'application utilisée avec lui, et sur iOS son d
    # Signer #1 certificate SHA-256 digest: <64 caractères hexadécimaux>
    ```
 
-   L'APK de `make apk` est signé avec la clé de débogage publique du modèle Expo : à réserver à un hôte de
-   test. Pour la production, créer une clé avec `keytool -genkeypair`, la garder hors du dépôt, re-signer
+   L'APK de `make apk` est signé avec la clé de débogage publique du modèle Expo (mesurée le 2026-12-29 :
+   `FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C`, la
+   même à chaque construction) : à réserver à un hôte de test. Pour la production, créer une clé avec `keytool -genkeypair`, la garder hors du dépôt, re-signer
    avec `apksigner sign --ks <keystore> --out area-release.apk area.apk`, et utiliser cette empreinte.
 2. **Calculer l'origine de l'application** à partir de la même empreinte :
 

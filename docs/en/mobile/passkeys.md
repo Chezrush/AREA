@@ -34,8 +34,9 @@ of the app it is used with, and on iOS its domain must have been written into th
    # Signer #1 certificate SHA-256 digest: <64 hexadecimal characters>
    ```
 
-   The APK of `make apk` is signed with the public debug key of the Expo template: use it for a test host
-   only. For production, create a key with `keytool -genkeypair`, keep it out of the repository, re-sign
+   The APK of `make apk` is signed with the public debug key of the Expo template (measured on 2026-12-29:
+   `FA:C6:17:45:DC:09:03:78:6F:B9:ED:E6:2A:96:2B:39:9F:73:48:F0:BB:6F:89:9B:83:32:66:75:91:03:3B:9C`, the
+   same on every build): use it for a test host only. For production, create a key with `keytool -genkeypair`, keep it out of the repository, re-sign
    with `apksigner sign --ks <keystore> --out area-release.apk area.apk`, and use that fingerprint.
 2. **Compute the origin of the app** from the same fingerprint:
 
