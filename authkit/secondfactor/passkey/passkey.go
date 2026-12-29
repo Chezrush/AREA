@@ -90,10 +90,12 @@ func New(rp RelyingParty, store Store, secrets recovery.Secrets, clock Clock, lo
 	if err := rp.Validate(); err != nil {
 		return nil, fmt.Errorf("passkey: %w", err)
 	}
+	web, android := rp.split()
 	engine, err := webauthn.New(&webauthn.Config{
 		RPID:                  rp.ID,
 		RPDisplayName:         rp.Name,
-		RPOrigins:             rp.Origins,
+		RPOrigins:             web,
+		RPOpaqueOrigins:       android,
 		AttestationPreference: protocol.PreferNoAttestation,
 		AuthenticatorSelection: protocol.AuthenticatorSelection{
 			ResidentKey:      protocol.ResidentKeyRequirementPreferred,
