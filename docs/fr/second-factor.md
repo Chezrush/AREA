@@ -78,7 +78,8 @@ autre facteur (passkey, codes de secours) ([ADR 0027](adr/0027-identity-library.
 - **Un facteur enregistré avant le premier rôle n'est pas digne de confiance** : il a pu l'être avec le seul
   mot de passe. Le rôle retire l'application d'authentification, les codes de secours et les passkeys
   ([rôles de la plateforme](platform-roles.md)), et l'enrôlement ci-dessus se déroule à la connexion suivante.
-- La passkey est un ajout, proposé après le TOTP, jamais à sa place. **Aucun écran ne la propose encore**.
+- La passkey est un ajout, proposé après le TOTP, jamais à sa place. Le client web la propose à la connexion ;
+  **aucun écran ne permet encore de l'enregistrer**.
   Sans la passkey sous la main, le TOTP connecte.
 - **Aucun client ne configure encore l'enrôlement** (écrans du back-office : #313) : le web et le mobile
   disent que le compte n'a pas d'application d'authentification. Un membre de l'équipe s'enrôle avec les

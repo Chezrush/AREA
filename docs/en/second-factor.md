@@ -8,7 +8,8 @@ replace them and remove the application, and register passkeys through the API. 
 signing in asks for a second step: a code of the application, a passkey or a recovery code. A passkey also
 re-authenticates. The web client offers the three methods; **the mobile app cannot use passkeys yet**
 (ADR 0027) and tells an account that has one and no authenticator application. No client screen manages the factors
-yet (#508, #512). A staff account without TOTP has to enroll it at sign-in (below), through the API only. Signing in with a passkey and no password (#507) comes later (ADR 0027). The
+yet (#508, #512). A staff account without TOTP has to enroll it at sign-in (below), through the API only. Signing
+in with a passkey and no password (#507) comes later (ADR 0027). The
 back-office has no sign-in route yet (#423), so it has no passkey route either.
 
 ## Signing in
@@ -73,8 +74,8 @@ An account with a platform role and no confirmed TOTP gets **no session**, whate
   alone. The role removes the authenticator application, the recovery codes and the passkeys
   ([platform roles](platform-roles.md)), and the enrollment above runs at the next sign-in. No `/v1/admin` route exists yet (#423): whatever
   route asks for a session, present or future, is closed to such an account.
-- A passkey is an addition, offered after the TOTP, never in its place. **No screen offers it yet**. Without
-  the passkey at hand, the TOTP signs in.
+- A passkey is an addition, offered after the TOTP, never in its place. The web client offers it at sign-in;
+  **no screen registers one yet**. Without the passkey at hand, the TOTP signs in.
 - **No client sets the enrollment up yet** (back-office screens: #313): web and mobile say that the account
   has no authenticator application. A staff member enrolls with the three calls above.
 - A staff recovery code only reopens an enrollment (`totp.Reopen`); the password alone then leads to the
