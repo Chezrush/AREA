@@ -153,8 +153,9 @@ services:
   identity:
     <<: *go-service
     # Its event jobs stop first (SHUTDOWN_TIMEOUT, then 2 s to record a sent e-mail), then its calls
-    # (SHUTDOWN_TIMEOUT), then the exports.
-    stop_grace_period: 30s
+    # (SHUTDOWN_TIMEOUT), then the password reset e-mails still being sent (3 times SMTP_TIMEOUT, 15 s),
+    # then the exports.
+    stop_grace_period: 50s
     build: &identity-build
       context: ./server
       additional_contexts: *go-contexts

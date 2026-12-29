@@ -93,8 +93,9 @@ Lancer la boucle sur un commit antérieur à #504, puis sur celui-ci, et compare
 
 ## Limites
 
-- Un utilisateur bloqué par ces limites peut encore [réinitialiser son mot de passe](../password-reset.md), ce
-  qui efface les échecs de connexion de son adresse et garde le second facteur.
+- Un utilisateur qui a oublié son mot de passe peut le [réinitialiser](../password-reset.md), ce qui garde le
+  second facteur et efface les échecs de connexion de l'adresse e-mail. Toutes les limites ne sont pas levées :
+  celles par adresse IP et sur les défis de connexion et la seconde étape finissent avec leur fenêtre.
 - Sans Redis, les essais passent et `rate limit not enforced` est journalisé.
 - Avec le mot de passe et beaucoup d'adresses, environ 50 codes par heure restent possibles, soit environ 0,4 %
   de réussite par jour.

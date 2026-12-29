@@ -133,6 +133,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	return service.Process{
 		Run: func(ctx context.Context) error { return jobs.Run(ctx, rt.ShutdownTimeout) },
 		// The calls are over by now: the reset e-mails that they started still need the database.
+		// Each is bounded by 3 SMTP_TIMEOUT, which stop_grace_period in compose.yaml counts.
 		Close: func() {
 			accounts.Wait()
 			pool.Close()
