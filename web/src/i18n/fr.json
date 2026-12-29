@@ -171,6 +171,82 @@
     "message": { "default": "Cette adresse ne correspond à aucune page." },
     "homeLink": { "default": "Retour à l'accueil" }
   },
+  "security": {
+    "title": {
+      "default": "Sécurité"
+    },
+    "intro": {
+      "default": "Ce qui protège votre compte en plus du mot de passe."
+    },
+    "loading": {
+      "default": "Chargement de vos réglages de sécurité…"
+    },
+    "reauth": {
+      "title": "Confirmez votre identité",
+      "intro": "Par sécurité, prouvez à nouveau votre identité avant ce changement.",
+      "password": "Mot de passe",
+      "submit": {
+        "default": "Confirmer",
+        "pending": "Vérification…"
+      },
+      "passkey": {
+        "default": "Utiliser ma passkey",
+        "pending": "En attente de votre passkey…"
+      },
+      "cancel": "Annuler",
+      "wrongPassword": "Ce mot de passe est faux."
+    },
+    "codes": {
+      "title": "Vos codes de secours",
+      "intro": "Chaque code remplace une fois la seconde étape, par exemple si vous perdez votre passkey. Ils ne sont affichés que maintenant : gardez-les en lieu sûr.",
+      "list": "Codes de secours",
+      "copy": "Copier les codes",
+      "copied": "Codes copiés",
+      "copyFailed": "Les codes n’ont pas pu être copiés. Sélectionnez-les et copiez-les à la main.",
+      "done": "Je les ai enregistrés"
+    },
+    "passkeys": {
+      "title": "Passkeys",
+      "intro": "Connectez-vous avec votre empreinte, votre visage, le verrouillage de l’écran ou une clé de sécurité.",
+      "list": "Vos passkeys",
+      "empty": "Vous n’avez pas encore de passkey.",
+      "added": "Ajoutée le {{date}}",
+      "used": "Dernière utilisation le {{date}}",
+      "neverUsed": "Jamais utilisée",
+      "synced": "Synchronisée entre vos appareils",
+      "name": {
+        "label": "Nom de la passkey",
+        "hint": "Pour la reconnaître plus tard, par exemple « Mon téléphone »."
+      },
+      "add": {
+        "submit": "Ajouter une passkey",
+        "pending": "En attente de votre passkey…",
+        "done": "La passkey « {{name}} » est ajoutée.",
+        "unsupported": "Ce navigateur ne sait pas ajouter de passkey. Mettez-le à jour ou utilisez-en un autre.",
+        "cancelled": "Aucune passkey n’a été ajoutée : la demande a été annulée ou a trop duré. Réessayez.",
+        "alreadyHere": "Cet appareil ou cette clé de sécurité a déjà une passkey pour votre compte."
+      },
+      "rename": {
+        "button": "Renommer",
+        "label": "Renommer {{name}}",
+        "title": "Renommer la passkey",
+        "submit": "Enregistrer",
+        "pending": "Enregistrement…",
+        "cancel": "Annuler",
+        "done": "La passkey s’appelle maintenant « {{name}} »."
+      },
+      "delete": {
+        "button": "Supprimer",
+        "label": "Supprimer {{name}}",
+        "title": "Supprimer {{name}} ?",
+        "text": "Vous ne pourrez plus vous connecter avec cette passkey.",
+        "last": "C’est votre dernière seconde étape : la connexion ne demandera plus que le mot de passe, et vos codes de secours ne fonctionneront plus.",
+        "submit": "Supprimer la passkey",
+        "cancel": "Annuler",
+        "done": "La passkey « {{name}} » est supprimée."
+      }
+    }
+  },
   "login": {
     "staffEnrolment": {
       "default": "Ce compte d’équipe n’a pas encore d’application d’authentification. Cette application ne permet pas encore de la configurer."
@@ -270,6 +346,13 @@
   },
   "errors": {
     "auth": {
+      "reauthentication_required": "Confirmez votre identité, puis réessayez.",
+      "passkey_not_found": "Cette passkey n’existe plus. Rechargez la page.",
+      "passkey_rejected": "Cette passkey n’a pas été acceptée. Réessayez.",
+      "passkey_already_registered": "Cette passkey est déjà enregistrée.",
+      "enrolment_not_started": "La demande a trop duré. Réessayez.",
+      "factor_required": "Votre rôle demande d’abord une application d’authentification.",
+      "factor_not_enabled": "Votre compte n’a pas de seconde étape de ce type.",
       "challenge_expired": "Cette connexion a expiré. Saisissez à nouveau votre mot de passe.",
       "invalid_second_step": "Ce code est faux, trop ancien ou déjà utilisé.",
       "email_taken": "Un compte utilise déjà cet e-mail. Connectez-vous ou utilisez une autre adresse.",

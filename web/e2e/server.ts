@@ -48,6 +48,11 @@ const stats = {
 const answers: Record<string, object> = {
   '/v1/stats': stats,
   '/v1/auth/me': ada,
+  '/v1/auth/factors': {
+    totp: { enabled: false },
+    recoveryCodes: { remaining: 10 },
+    passkeys: [{ id: 'p1', name: 'Laptop', createdAt: at, lastUsedAt: at, synced: true }],
+  },
   '/v1/connections': { items: [connection] },
   '/v1/workflows': { items: [rainy, { ...rainy, id: 'w2', name: 'Old one', enabled: false }] },
   '/v1/workflows/w1': rainy,

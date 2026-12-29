@@ -165,6 +165,82 @@
     "message": { "default": "This address does not match any page." },
     "homeLink": { "default": "Back to home" }
   },
+  "security": {
+    "title": {
+      "default": "Security"
+    },
+    "intro": {
+      "default": "What protects your account besides your password."
+    },
+    "loading": {
+      "default": "Loading your security settings…"
+    },
+    "reauth": {
+      "title": "Confirm it is you",
+      "intro": "For your safety, prove again who you are before this change.",
+      "password": "Password",
+      "submit": {
+        "default": "Confirm",
+        "pending": "Confirming…"
+      },
+      "passkey": {
+        "default": "Use my passkey",
+        "pending": "Waiting for your passkey…"
+      },
+      "cancel": "Cancel",
+      "wrongPassword": "This password is wrong."
+    },
+    "codes": {
+      "title": "Your recovery codes",
+      "intro": "Each code replaces your second step once, for example if you lose your passkey. They are shown only now: keep them somewhere safe.",
+      "list": "Recovery codes",
+      "copy": "Copy the codes",
+      "copied": "Codes copied",
+      "copyFailed": "The codes could not be copied. Select them and copy them by hand.",
+      "done": "I have saved them"
+    },
+    "passkeys": {
+      "title": "Passkeys",
+      "intro": "Sign in with your fingerprint, your face, your screen lock or a security key.",
+      "list": "Your passkeys",
+      "empty": "You have no passkey yet.",
+      "added": "Added on {{date}}",
+      "used": "Last used on {{date}}",
+      "neverUsed": "Never used",
+      "synced": "Synced across your devices",
+      "name": {
+        "label": "Name of the passkey",
+        "hint": "To recognise it later, for example “My phone”."
+      },
+      "add": {
+        "submit": "Add a passkey",
+        "pending": "Waiting for your passkey…",
+        "done": "The passkey “{{name}}” is added.",
+        "unsupported": "This browser cannot add passkeys. Update it, or use another one.",
+        "cancelled": "No passkey was added: the request was cancelled or took too long. Try again.",
+        "alreadyHere": "This device or security key already has a passkey for your account."
+      },
+      "rename": {
+        "button": "Rename",
+        "label": "Rename {{name}}",
+        "title": "Rename the passkey",
+        "submit": "Save",
+        "pending": "Saving…",
+        "cancel": "Cancel",
+        "done": "The passkey is renamed “{{name}}”."
+      },
+      "delete": {
+        "button": "Delete",
+        "label": "Delete {{name}}",
+        "title": "Delete {{name}}?",
+        "text": "You will no longer be able to use this passkey to sign in.",
+        "last": "It is your last second step: signing in will only ask for your password, and your recovery codes will stop working.",
+        "submit": "Delete the passkey",
+        "cancel": "Cancel",
+        "done": "The passkey “{{name}}” is deleted."
+      }
+    }
+  },
   "login": {
     "staffEnrolment": {
       "default": "This staff account has no authenticator application yet. This app cannot set it up for now."
@@ -264,6 +340,13 @@
   },
   "errors": {
     "auth": {
+      "reauthentication_required": "Confirm who you are, then try again.",
+      "passkey_not_found": "This passkey does not exist any more. Reload the page.",
+      "passkey_rejected": "This passkey was not accepted. Try again.",
+      "passkey_already_registered": "This passkey is already registered.",
+      "enrolment_not_started": "The request took too long. Try again.",
+      "factor_required": "Your role requires an authenticator application first.",
+      "factor_not_enabled": "Your account has no second step of this kind.",
       "challenge_expired": "This sign-in has expired. Enter your password again.",
       "invalid_second_step": "This code is wrong, too old or already used.",
       "email_taken": "An account already uses this email. Log in, or use another address.",

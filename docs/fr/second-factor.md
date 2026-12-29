@@ -8,8 +8,9 @@ obtenir des codes de secours, les remplacer, retirer l'application et enregistre
 qu'un facteur est activé, la connexion demande une seconde étape : un code de l'application, une passkey ou
 un code de secours. Une passkey sert aussi à se réauthentifier. Le client web propose les trois méthodes ;
 **l'application mobile ne sait pas encore utiliser les passkeys** (ADR 0027) et le dit au compte qui en a une sans application d'authentification.
-Aucun écran client ne gère encore les facteurs (#508, #512). Un compte d'équipe sans TOTP doit l'enrôler à la
-connexion (ci-dessous), par l'API seulement. La connexion par passkey sans mot de passe (#507) viendra plus tard (ADR 0027). Le back-office n'a pas
+Le client web gère les passkeys sur `/settings/security` ; aucun écran ne gère encore l'application
+d'authentification (#508, #512). Un compte d'équipe sans TOTP doit l'enrôler à la connexion (ci-dessous), par l'API
+seulement. La connexion par passkey sans mot de passe (#507) viendra plus tard (ADR 0027). Le back-office n'a pas
 encore de route de connexion (#423), donc pas de route de passkey non plus.
 
 ## Se connecter
@@ -226,23 +227,26 @@ curl -i http://localhost:8080/api/v1/auth/factors -H "Authorization: Bearer $TOK
 
 L'e-mail arrive dans Mailpit, le serveur de courrier de développement de la pile.
 
-Dans le client web sur `http://localhost:8080` (pas `127.0.0.1`), la connexion à un compte qui a une passkey
-montre le bouton de passkey. Aucun écran n'en enregistre encore : dans Chrome, déconnecté, dans la console des
-outils de développement :
+### Dans le client web
 
-```js
-const send = (path, body) => fetch('/api/v1/auth/' + path, {
-  method: 'POST', headers: {'Content-Type': 'application/json'}, body: body && JSON.stringify(body),
-}).then((r) => r.json());
-await send('login', {email: 'you@example.org', password: 'your password', session: 'cookie'});
-const {publicKey} = await send('factors/passkeys/options');
-const credential = await navigator.credentials.create({
-  publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(publicKey),
-});
-await send('factors/passkeys', {name: 'My key', credential: credential.toJSON()});
-await fetch('/api/v1/auth/factors').then((r) => r.json());
-// puis se déconnecter et se connecter sur la page : la seconde étape propose la passkey
-```
+Ouvrir `http://localhost:8080` (pas `127.0.0.1`), se connecter, puis **Compte > Sécurité** (`/settings/security`).
+
+1. Nommer une passkey et choisir **Ajouter une passkey**. Au premier second facteur, les dix codes de secours
+   sont affichés, cette seule fois, jusqu'à ce que **Je les ai enregistrés** soit pressé.
+2. Se déconnecter puis se connecter : après le mot de passe, la seconde étape propose **Utiliser ma passkey**.
+3. De retour sur la page, la liste donne la date de création et de dernière utilisation de chaque passkey ;
+   on les y renomme ou les supprime.
+
+- Un changement qui demande une preuve d'identité récente ouvre un dialogue qui prend le mot de passe, ou une
+  passkey du compte, puis fait le changement. Il suffit d'attendre dix minutes après la connexion pour le voir.
+- Un navigateur sans `PublicKeyCredential.parseCreationOptionsFromJSON` ni `parseRequestOptionsFromJSON`
+  (WebAuthn niveau 3) ne se voit proposer ni d'ajouter ni d'utiliser une passkey : la page et la seconde étape
+  le disent, et les codes fonctionnent. La liste, le renommage et la suppression restent.
+- Une demande annulée, ou un authentificateur qui détient déjà une passkey du compte, donne un message sur la page.
+
+`pnpm --filter web e2e` lance `web/e2e/passkeys.spec.ts` dans Chromium avec un authentificateur virtuel : il
+ajoute une passkey puis répond avec elle à la seconde étape. L'API y est simulée, les signatures n'y sont donc
+pas vérifiées ; les tests d'`authkit` les vérifient.
 
 ## Ce que fait la bibliothèque
 

@@ -7,9 +7,10 @@ The second factor of an account ([ADR 0027](adr/0027-identity-library.md)): the 
 replace them and remove the application, and register passkeys through the API. Once a factor is enabled,
 signing in asks for a second step: a code of the application, a passkey or a recovery code. A passkey also
 re-authenticates. The web client offers the three methods; **the mobile app cannot use passkeys yet**
-(ADR 0027) and tells an account that has one and no authenticator application. No client screen manages the factors
-yet (#508, #512). A staff account without TOTP has to enroll it at sign-in (below), through the API only. Signing
-in with a passkey and no password (#507) comes later (ADR 0027). The
+(ADR 0027) and tells an account that has one and no authenticator application. The web client manages passkeys
+at `/settings/security`; no screen manages the authenticator application yet (#508, #512). A staff account without
+TOTP has to enroll it at sign-in (below), through the API only. Signing in with a passkey and no password (#507)
+comes later (ADR 0027). The
 back-office has no sign-in route yet (#423), so it has no passkey route either.
 
 ## Signing in
@@ -222,22 +223,25 @@ curl -i http://localhost:8080/api/v1/auth/factors -H "Authorization: Bearer $TOK
 
 The e-mail arrives in Mailpit, the development mail server of the stack.
 
-In the web client on `http://localhost:8080` (not `127.0.0.1`), signing in to an account with a passkey
-shows the passkey button. To register one there is no screen yet: in Chrome, signed out, in the console of the developer tools:
+### In the web client
 
-```js
-const send = (path, body) => fetch('/api/v1/auth/' + path, {
-  method: 'POST', headers: {'Content-Type': 'application/json'}, body: body && JSON.stringify(body),
-}).then((r) => r.json());
-await send('login', {email: 'you@example.org', password: 'your password', session: 'cookie'});
-const {publicKey} = await send('factors/passkeys/options');
-const credential = await navigator.credentials.create({
-  publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(publicKey),
-});
-await send('factors/passkeys', {name: 'My key', credential: credential.toJSON()});
-await fetch('/api/v1/auth/factors').then((r) => r.json());
-// then sign out and sign in on the page: the second step offers the passkey
-```
+Open `http://localhost:8080` (not `127.0.0.1`), sign in, then **Account > Security** (`/settings/security`).
+
+1. Name a passkey and choose **Add a passkey**. With a first second factor, the ten recovery codes are shown,
+   this once, until **I have saved them** is pressed.
+2. Sign out and sign in: after the password, the second step offers **Use my passkey**.
+3. Back on the page, the list gives the creation and last use of each passkey; rename or delete them there.
+
+- A change that needs a recent proof of identity opens a dialog that takes the password, or a passkey of the
+  account, then does the change. Ten minutes after signing in is enough to see it.
+- A browser without `PublicKeyCredential.parseCreationOptionsFromJSON` and `parseRequestOptionsFromJSON` (WebAuthn
+  Level 3) is not offered to add or use a passkey: the page and the second step say so, and the codes work.
+  The list, renaming and deleting stay.
+- A cancelled prompt, or an authenticator that already holds a passkey of the account, gives a message on the page.
+
+`pnpm --filter web e2e` runs `web/e2e/passkeys.spec.ts` in Chromium with a virtual authenticator: it adds a
+passkey, then answers the second step with it. The API is simulated there, so signatures are not checked; the
+tests of `authkit` check them.
 
 ## What the library does
 
