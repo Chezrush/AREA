@@ -76,5 +76,11 @@ const styles = StyleSheet.create({
   secondaryLabel: { color: tokens.colorPrimary },
   // Light enough to keep the label above the text contrast minimum.
   dimmed: { opacity: 0.85 },
-  label: { color: tokens.colorOnPrimary, fontSize: tokens.fontSizeMd, fontWeight: '600' },
+  label: {
+    flexShrink: 1,
+    textAlign: 'center',
+    color: tokens.colorOnPrimary,
+    fontSize: tokens.fontSizeMd,
+    fontWeight: '600',
+  },
 });
