@@ -218,6 +218,17 @@ func (e *Enrolments) Confirm(ctx context.Context, token, code string) (Completed
 	if !challenge.Verified {
 		return Completed{}, ErrNotStarted
 	}
+	// Before TOTP is enabled: refused after it, the account would keep a factor whose recovery
+	// codes nobody was given.
+	if challenge.BackOffice {
+		roles, err := e.store.Roles(ctx, challenge.User.ID)
+		if err != nil {
+			return Completed{}, fmt.Errorf("enrolment: %w", err)
+		}
+		if !(principal.Principal{UserID: challenge.User.ID, Roles: roles}).Staff() {
+			return Completed{}, ErrExpired
+		}
+	}
 	// The pending secret is confirmed once, so one call at most gets past this.
 	codes, err := e.authenticator.Confirm(ctx, challenge.User.ID, code)
 	if errors.Is(err, totp.ErrAlreadyEnabled) || errors.Is(err, totp.ErrNotEnrolled) {

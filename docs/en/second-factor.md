@@ -114,7 +114,8 @@ and #424.
   above, and the enrollment ends in a back-office session.
 - The rule is also held below the sign-in: `session.Open` and the session queries refuse a back-office session of one
   step or of an account without a role, and such a session stops counting when the last role is removed. A role
-  removed between the password and the second step answers `auth.challenge_expired`.
+  removed between the password and the second step answers `auth.challenge_expired`, and an enrollment
+  refused this way enables no TOTP.
 - `CompleteSecondStep` and `ConfirmStaffEnrolment` answer `back_office`, so that the gateway never sets a
   back-office token as the cookie of the product, nor the reverse. `ValidateSession` answers `back_office`,
   `assurance_level` and `platform_roles` (the roles held now), which the guard of #423 needs.

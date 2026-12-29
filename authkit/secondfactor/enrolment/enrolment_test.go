@@ -387,4 +387,12 @@ func TestAnEnrollmentOfTheBackOfficeGivesItsKindOfSession(t *testing.T) {
 	}
 	_, err = f.enrolments.Confirm(ctx, token, f.totpCode(t, secret))
 	want(t, err, enrolment.ErrExpired)
+	// The refusal enabled nothing.
+	enabled, err := f.store.HasSecondFactor(ctx, f.user.ID)
+	if err != nil || enabled {
+		t.Fatalf("HasSecondFactor() = %v, %v", enabled, err)
+	}
+	if codes, err := f.store.CountRecoveryCodes(ctx, f.user.ID); err != nil || codes != 0 {
+		t.Fatalf("%d recovery codes, %v", codes, err)
+	}
 }

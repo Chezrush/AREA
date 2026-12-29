@@ -120,7 +120,8 @@ back-office sont #423 et #424.
   d'abord, comme ci-dessus, et l'enrôlement finit sur une session de back-office.
 - La règle tient aussi sous la connexion : `session.Open` et les requêtes de session refusent une session de back-office à une
   étape ou d'un compte sans rôle, et une telle session ne compte plus quand le dernier rôle est retiré. Un rôle
-  retiré entre le mot de passe et la seconde étape répond `auth.challenge_expired`.
+  retiré entre le mot de passe et la seconde étape répond `auth.challenge_expired`, et un enrôlement
+  refusé ainsi n'active aucun TOTP.
 - `CompleteSecondStep` et `ConfirmStaffEnrolment` répondent `back_office`, pour que la gateway ne pose jamais
   un jeton de back-office comme cookie du produit, ni l'inverse. `ValidateSession` répond `back_office`,
   `assurance_level` et `platform_roles` (les rôles détenus à cet instant), dont la garde de #423 a besoin.
