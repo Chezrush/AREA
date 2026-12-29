@@ -24,7 +24,12 @@ export function SecondStepForm({ challenge, onExpired, onBack }: SecondStepFormP
   const { t } = useTranslation();
   const secondStep = useSecondStep();
   const passkey = usePasskeySecondStep();
-  const offered = METHODS.filter((name) => challenge.methods.includes(name));
+  // A browser without WebAuthn is not offered what it cannot do.
+  const [hasPasskeys] = useState(canUsePasskeys);
+  const offered = METHODS.filter(
+    (name) => challenge.methods.includes(name) && (name !== 'passkey' || hasPasskeys),
+  );
+  const isPasskeyHidden = !hasPasskeys && challenge.methods.includes('passkey');
   const [method, setMethod] = useState<Method>(offered[0] ?? 'recovery_code');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
@@ -62,7 +67,6 @@ export function SecondStepForm({ challenge, onExpired, onBack }: SecondStepFormP
     if (secondStep.isPending || passkey.isPending) return;
     setError(undefined);
     if (method === 'passkey') {
-      if (!canUsePasskeys()) return setError(t('login.secondStep.passkey.unsupported'));
       const controller = new AbortController();
       request.current = controller;
       return passkey.mutate(
@@ -77,8 +81,19 @@ export function SecondStepForm({ challenge, onExpired, onBack }: SecondStepFormP
     secondStep.mutate({ challenge: challenge.challenge, method, code }, { onError: refuse });
   };
 
+  // The passkey was the only method of the account.
+  if (isPasskeyHidden && offered.length === 0) {
+    return (
+      <div className="flex flex-col gap-[18px]">
+        <FormMessage>{t('login.secondStep.passkey.unsupported')}</FormMessage>
+        <Button variant="quiet" label={t('login.secondStep.back.default')} onPress={onBack} />
+      </div>
+    );
+  }
+
   return (
     <form ref={form} className="flex flex-col gap-[18px]" noValidate onSubmit={submit}>
+      {isPasskeyHidden && <Text>{t('login.secondStep.passkey.unsupported')}</Text>}
       {method === 'passkey' ? (
         <>
           {error && <FormMessage>{error}</FormMessage>}

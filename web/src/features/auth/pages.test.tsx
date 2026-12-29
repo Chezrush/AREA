@@ -226,16 +226,27 @@ describe('LoginPage with a passkey', () => {
     },
   );
 
-  it('says that a browser without WebAuthn cannot use a passkey, in French too', async () => {
-    const { user } = await reachSecondStep(['passkey', 'recovery_code']);
-    await user.click(screen.getByRole('button', { name: 'Use my passkey' }));
-    expect(screen.getByRole('alert')).toHaveTextContent(/cannot use passkeys/);
+  it('hides the passkey on a browser without WebAuthn, where the code still works', async () => {
+    const { requests, user } = await reachSecondStep(['passkey', 'recovery_code']);
+    expect(screen.queryByRole('button', { name: /passkey/i })).not.toBeInTheDocument();
+    expect(screen.getByText(/cannot use passkeys/)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Use a recovery code' }));
-    expect(screen.getByLabelText('Recovery code')).toHaveFocus();
+    await user.type(screen.getByLabelText('Recovery code'), 'AAAA-BBBB-CCCC-DDDD');
+    await user.click(screen.getByRole('button', { name: 'Verify' }));
+
+    await waitFor(() =>
+      expect(requests.some(({ url }) => url.endsWith('/second-step'))).toBe(true),
+    );
+  });
+
+  it('only says why when the passkey was the single method, in French too', async () => {
+    await reachSecondStep(['passkey']);
+    expect(screen.getByRole('alert')).toHaveTextContent(/cannot use passkeys/);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
     await act(() => i18n.changeLanguage('fr'));
-    expect(screen.getByRole('button', { name: 'Utiliser une passkey' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/ne sait pas utiliser les passkeys/);
+    expect(screen.getByRole('button', { name: 'Revenir au mot de passe' })).toBeInTheDocument();
   });
 });
 
