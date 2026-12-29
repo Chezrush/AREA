@@ -23,18 +23,27 @@ FROM granted;
 
 -- name: GetSessionUser :one
 -- The password hash is left out on purpose: this runs on every authenticated request.
+-- A session of a member of the staff counts only after a second step and while their TOTP is
+-- confirmed: a role given to a signed-in account, or a reopened enrollment, ends its sessions.
 SELECT users.id, users.email, users.email_confirmed_at, users.created_at, sessions.expires_at,
        sessions.created_at AS opened_at, sessions.last_used_at, sessions.back_office,
        sessions.aal, sessions.second_factor_at, sessions.second_factor_method
 FROM sessions
 JOIN users ON users.id = sessions.user_id
-WHERE sessions.token_hash = sqlc.arg(token_hash) AND sessions.expires_at > sqlc.arg(now);
+WHERE sessions.token_hash = sqlc.arg(token_hash) AND sessions.expires_at > sqlc.arg(now)
+  AND (NOT EXISTS (SELECT 1 FROM staff_roles r WHERE r.user_id = users.id)
+       OR (sessions.aal = 2
+           AND EXISTS (SELECT 1 FROM totp_credentials t WHERE t.user_id = users.id AND t.confirmed_at IS NOT NULL)));
 
 -- name: UseSession :execrows
 -- Changes nothing when the session has been closed or has expired meanwhile.
 UPDATE sessions
 SET last_used_at = sqlc.arg(now), expires_at = sqlc.arg(expires_at)
 WHERE token_hash = sqlc.arg(token_hash) AND expires_at > sqlc.arg(now);
+
+-- name: DeleteUserSessions :execrows
+DELETE FROM sessions
+WHERE user_id = $1;
 
 -- name: DeleteSession :execrows
 DELETE FROM sessions

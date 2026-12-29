@@ -34,7 +34,8 @@ type TOTP interface { //nolint:iface // the port that the adapters implement and
 	// step or a later one was already recorded, so a code works once.
 	UseTOTPStep(ctx context.Context, userID uuid.UUID, step int64) error
 	// ReopenTOTP uses up a recovery code and puts pending in place of the secret of the account,
-	// confirmed or not, all or nothing. It returns ErrNotFound when the code cannot be used.
+	// confirmed or not, and ends the sessions of the account, all or nothing. It returns ErrNotFound
+	// when the code cannot be used.
 	ReopenTOTP(ctx context.Context, pending TOTPCredential, codeHash []byte, now time.Time) error
 	// DeleteTOTP removes a confirmed secret, and the recovery codes unless the account has a
 	// passkey, and reports the change, all or nothing. It returns ErrNotFound when the account has

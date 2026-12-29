@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 	"uuid"
 
@@ -67,7 +68,8 @@ func Run(ctx context.Context, args []string, store Store, clk Clock, out io.Writ
 	if !account.Confirmed && command != "revoke" {
 		return fmt.Errorf("%s is not confirmed: open the confirmation e-mail first", email)
 	}
-	if err := apply(ctx, store, command, account.ID, role, clk); err != nil {
+	dropped, err := apply(ctx, store, command, account.ID, role, clk)
+	if err != nil {
 		return fmt.Errorf("%s %s: %w", command, email, err)
 	}
 	roles, err := store.Roles(ctx, account.ID)
@@ -77,27 +79,51 @@ func Run(ctx context.Context, args []string, store Store, clk Clock, out io.Writ
 	if _, err := fmt.Fprintf(out, "%s holds: %v\n", account.Email, roles); err != nil {
 		return fmt.Errorf("write the result: %w", err)
 	}
+	return report(out, dropped)
+}
+
+// report says what the role removed from the account, if anything.
+func report(out io.Writer, dropped storage.Dropped) error {
+	var removed []string
+	if dropped.TOTP {
+		removed = append(removed, "the authenticator application")
+	}
+	for _, counted := range []struct {
+		n    int
+		name string
+	}{{dropped.RecoveryCodes, "recovery codes"}, {dropped.Passkeys, "passkeys"}, {dropped.Sessions, "sessions"}} {
+		if counted.n > 0 {
+			removed = append(removed, fmt.Sprintf("%d %s", counted.n, counted.name))
+		}
+	}
+	if len(removed) == 0 {
+		return nil
+	}
+	if _, err := fmt.Fprintf(out, "removed: %s\n", strings.Join(removed, ", ")); err != nil {
+		return fmt.Errorf("write the result: %w", err)
+	}
 	return nil
 }
 
-func apply(ctx context.Context, store Store, command string, userID uuid.UUID, role principal.Role, clk Clock) error {
+func apply(ctx context.Context, store Store, command string, userID uuid.UUID, role principal.Role, clk Clock) (storage.Dropped, error) {
+	var dropped storage.Dropped
 	var err error
 	switch command {
 	case "revoke":
 		err = store.RemoveRole(ctx, userID, role)
 	case "transfer-owner":
-		err = store.TransferOwner(ctx, userID, clk.Now())
+		dropped, err = store.TransferOwner(ctx, userID, clk.Now())
 		if errors.Is(err, storage.ErrNotFound) {
-			return errors.New("there is no owner yet: use set-owner")
+			return dropped, errors.New("there is no owner yet: use set-owner")
 		}
 	default: // set-owner and grant
-		err = store.GrantRole(ctx, storage.StaffRole{UserID: userID, Role: role, GrantedAt: clk.Now()})
+		dropped, err = store.GrantRole(ctx, storage.StaffRole{UserID: userID, Role: role, GrantedAt: clk.Now()})
 		if errors.Is(err, storage.ErrOwnerExists) {
-			return fmt.Errorf("%w: use transfer-owner", err)
+			return dropped, fmt.Errorf("%w: use transfer-owner", err)
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("change the roles: %w", err)
+		return dropped, fmt.Errorf("change the roles: %w", err)
 	}
-	return nil
+	return dropped, nil
 }

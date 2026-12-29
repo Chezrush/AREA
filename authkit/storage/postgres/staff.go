@@ -7,6 +7,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/Chezrush/AREA/authkit/principal"
@@ -32,23 +33,26 @@ func (s *Store) Roles(ctx context.Context, userID uuid.UUID) ([]principal.Role, 
 }
 
 // GrantRole gives a platform role to an account.
-func (s *Store) GrantRole(ctx context.Context, grant storage.StaffRole) error {
+func (s *Store) GrantRole(ctx context.Context, grant storage.StaffRole) (storage.Dropped, error) {
 	grantedBy := id(grant.GrantedBy)
 	grantedBy.Valid = grant.GrantedBy != uuid.Nil()
-	err := s.queries.GrantStaffRole(ctx, db.GrantStaffRoleParams{
-		UserID:    id(grant.UserID),
-		Role:      string(grant.Role),
-		GrantedBy: grantedBy,
-		Now:       timestamp(grant.GrantedAt),
+	dropped, err := s.giveRole(ctx, grant.UserID, func(q *db.Queries) (bool, error) {
+		added, err := q.GrantStaffRole(ctx, db.GrantStaffRoleParams{
+			UserID:    id(grant.UserID),
+			Role:      string(grant.Role),
+			GrantedBy: grantedBy,
+			Now:       timestamp(grant.GrantedAt),
+		})
+		return added > 0, err
 	})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == ownerIndex {
-		return storage.ErrOwnerExists
+		return storage.Dropped{}, storage.ErrOwnerExists
 	}
 	if err != nil {
-		return fmt.Errorf("grant staff role: %w", err)
+		return storage.Dropped{}, fmt.Errorf("grant staff role: %w", err)
 	}
-	return nil
+	return dropped, nil
 }
 
 // RemoveRole takes a platform role away from an account.
@@ -61,13 +65,70 @@ func (s *Store) RemoveRole(ctx context.Context, userID uuid.UUID, role principal
 
 // TransferOwner moves the owner role to another account in one statement, so there is never a
 // moment with two owners or none.
-func (s *Store) TransferOwner(ctx context.Context, userID uuid.UUID, now time.Time) error {
-	changed, err := s.queries.TransferOwner(ctx, db.TransferOwnerParams{UserID: id(userID), Now: timestamp(now)})
+func (s *Store) TransferOwner(ctx context.Context, userID uuid.UUID, now time.Time) (storage.Dropped, error) {
+	dropped, err := s.giveRole(ctx, userID, func(q *db.Queries) (bool, error) {
+		changed, err := q.TransferOwner(ctx, db.TransferOwnerParams{UserID: id(userID), Now: timestamp(now)})
+		if err == nil && changed == 0 {
+			err = storage.ErrNotFound
+		}
+		return true, err
+	})
 	if err != nil {
-		return fmt.Errorf("transfer the owner role: %w", err)
+		return storage.Dropped{}, fmt.Errorf("transfer the owner role: %w", err)
 	}
-	if changed == 0 {
-		return storage.ErrNotFound
+	return dropped, nil
+}
+
+// giveRole runs give and removes what a new role does not trust, in one transaction. The lock on
+// the account keeps a new session or factor from slipping in between.
+func (s *Store) giveRole(ctx context.Context, userID uuid.UUID, give func(*db.Queries) (added bool, err error)) (storage.Dropped, error) {
+	var dropped storage.Dropped
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		// An unknown account is refused by give, with the constraint that it breaks.
+		if err := lockFactors(ctx, q, userID); err != nil && !errors.Is(err, storage.ErrNotFound) {
+			return err
+		}
+		held, err := q.ListStaffRoles(ctx, id(userID))
+		if err != nil {
+			return err
+		}
+		added, err := give(q)
+		if err != nil || !added {
+			return err
+		}
+		sessions, err := q.DeleteUserSessions(ctx, id(userID))
+		if err != nil {
+			return err
+		}
+		dropped.Sessions = int(sessions)
+		if len(held) > 0 {
+			return nil
+		}
+		return dropFactors(ctx, q, userID, &dropped)
+	})
+	if err != nil {
+		return storage.Dropped{}, fmt.Errorf("change the roles of an account: %w", err)
 	}
-	return nil
+	return dropped, nil
+}
+
+func dropFactors(ctx context.Context, q *db.Queries, userID uuid.UUID, dropped *storage.Dropped) error {
+	codes, err := q.CountRecoveryCodes(ctx, id(userID))
+	if err != nil {
+		return err
+	}
+	if err := q.DeleteRecoveryCodes(ctx, id(userID)); err != nil {
+		return err
+	}
+	apps, err := q.DeleteTOTP(ctx, id(userID))
+	if err != nil {
+		return err
+	}
+	passkeys, err := q.DeletePasskeysOfUser(ctx, id(userID))
+	if err != nil {
+		return err
+	}
+	dropped.RecoveryCodes, dropped.TOTP, dropped.Passkeys = int(codes), apps > 0, int(passkeys)
+	return q.DeletePendingSignIns(ctx, id(userID))
 }

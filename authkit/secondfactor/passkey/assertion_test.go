@@ -171,12 +171,14 @@ func TestStaffAssertion(t *testing.T) {
 	f := newFixture(t)
 	user := f.user(t, "a@area.example")
 	key := newAuthenticator(t)
+	f.staff(t, user)
+	f.totp(t, user)
 	f.register(t, user, key)
 	ceremony, err := f.passkeys.BeginSecondStep(ctx, user.ID, "challenge")
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.staff(t, user)
+	f.pending(t, user, true)
 	if err := f.passkeys.VerifySecondStep(ctx, user.ID, "challenge", key.get(t, ceremony)); !errors.Is(err, passkey.ErrStaffNeedsTOTP) {
 		t.Errorf("verify without TOTP: %v", err)
 	}
@@ -184,7 +186,7 @@ func TestStaffAssertion(t *testing.T) {
 		t.Errorf("begin without TOTP: %v", err)
 	}
 
-	f.totp(t, user)
+	f.pending(t, user, false)
 	ceremony, err = f.passkeys.BeginSecondStep(ctx, user.ID, "challenge")
 	if err != nil {
 		t.Fatal(err)

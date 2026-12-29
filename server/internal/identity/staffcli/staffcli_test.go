@@ -71,6 +71,8 @@ func TestRun(t *testing.T) {
 		{args: "revoke bob@example.org admin", output: "bob@example.org holds: [dev]\n"},
 		{args: "transfer-owner bob@example.org", output: "bob@example.org holds: [dev owner]\n"},
 		{args: "grant ada@example.org support", output: "ada@example.org holds: [support]\n"},
+		{args: "revoke ada@example.org support", output: "ada@example.org holds: []\n"},
+		{args: "grant ada@example.org support", output: "ada@example.org holds: [support]\n"},
 		{args: "", refusal: "usage:"},
 		{args: "set-owner", refusal: "usage:"},
 		{args: "set-owner ada@example.org admin", refusal: "usage:"},
@@ -96,5 +98,27 @@ func TestRunReportsAStoreFailure(t *testing.T) {
 	err := staffcli.Run(context.Background(), []string{"set-owner", "ada@example.org"}, store, clock.System{}, &out)
 	if err == nil || errors.Is(err, storage.ErrNotFound) || !strings.Contains(err.Error(), "find ada@example.org") {
 		t.Fatalf("Run() = %v, want the failure of the store", err)
+	}
+}
+
+func TestAFirstRoleSaysWhatItRemoved(t *testing.T) {
+	pool, store := newStore(t)
+	register(t, pool, "ada@example.org", true)
+	for _, insert := range []string{
+		"INSERT INTO totp_credentials (user_id, secret_sealed, key_id) SELECT id, 's', 'k' FROM users",
+		"INSERT INTO recovery_codes (id, user_id, code_hash) SELECT gen_random_uuid(), id, 'h' FROM users",
+		"INSERT INTO sessions (id, user_id, token_hash, expires_at) SELECT gen_random_uuid(), id, sha256('t'), now() FROM users",
+	} {
+		if _, err := pool.Exec(context.Background(), insert); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var out strings.Builder
+	if err := staffcli.Run(context.Background(), []string{"set-owner", "ada@example.org"}, store, clock.System{}, &out); err != nil {
+		t.Fatal(err)
+	}
+	const want = "ada@example.org holds: [owner]\nremoved: the authenticator application, 1 recovery codes, 1 sessions\n"
+	if out.String() != want {
+		t.Fatalf("output = %q", out.String())
 	}
 }

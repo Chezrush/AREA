@@ -41,7 +41,9 @@ type NewSession struct {
 type Sessions interface {
 	// CreateSession returns ErrChallengeSpent, and stores nothing, when the challenge it names is gone.
 	CreateSession(ctx context.Context, session NewSession) error
-	// Session returns ErrNotFound when no session that expires after now has this token.
+	// Session returns ErrNotFound when no session that expires after now has this token. It also
+	// does for a session of a member of the staff that has no second step, or whose account has no
+	// confirmed TOTP (ADR 0027).
 	Session(ctx context.Context, tokenHash []byte, now time.Time) (Session, error)
 	// UseSession records a use and the new expiry. It returns ErrNotFound when the
 	// session is gone: it never brings one back.

@@ -54,6 +54,14 @@ func enrolled(t *testing.T, store *postgres.Store) uuid.UUID {
 	if err != nil {
 		t.Fatal(err)
 	}
+	enable(t, store, id)
+	return id
+}
+
+// enable gives an account a confirmed TOTP secret.
+func enable(t *testing.T, store *postgres.Store, id uuid.UUID) {
+	t.Helper()
+	ctx := context.Background()
 	credential := storage.TOTPCredential{UserID: id, SecretSealed: []byte("sealed"), KeyID: "key-1", CreatedAt: now}
 	if err := store.SavePendingTOTP(ctx, credential); err != nil {
 		t.Fatal(err)
@@ -61,7 +69,6 @@ func enrolled(t *testing.T, store *postgres.Store) uuid.UUID {
 	if err := store.ConfirmTOTP(ctx, credential, 1, nil, now); err != nil {
 		t.Fatal(err)
 	}
-	return id
 }
 
 func newCodes(t *testing.T) (*pgxpool.Pool, *postgres.Store, *recovery.Codes) {
@@ -288,11 +295,12 @@ func TestStaffAndMissingFactor(t *testing.T) {
 	ctx := context.Background()
 	_, store, service := newCodes(t)
 	ada := enrolled(t, store)
-	codes, err := service.Regenerate(ctx, ada)
-	if err != nil {
+	if _, err := store.GrantRole(ctx, storage.StaffRole{UserID: ada, Role: principal.Ops, GrantedAt: now}); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.GrantRole(ctx, storage.StaffRole{UserID: ada, Role: principal.Ops, GrantedAt: now}); err != nil {
+	enable(t, store, ada) // the first role removed the former factor
+	codes, err := service.Regenerate(ctx, ada)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := service.Use(ctx, ada, codes[0], opened); !errors.Is(err, recovery.ErrStaff) {
