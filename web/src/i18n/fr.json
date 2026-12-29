@@ -172,6 +172,9 @@
     "homeLink": { "default": "Retour à l'accueil" }
   },
   "login": {
+    "staffEnrolment": {
+      "default": "Ce compte d’équipe n’a pas encore d’application d’authentification. Cette application ne permet pas encore de la configurer."
+    },
     "secondStep": {
       "title": {
         "default": "Seconde étape"

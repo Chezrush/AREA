@@ -8,7 +8,9 @@ utilisateur du produit n'a aucun rôle de plateforme. Les rôles d'équipe
 propriétaire d'une équipe n'est rien sur la plateforme.
 
 **Ce qui existe aujourd'hui** : les types (`authkit/principal`), les règles (`authkit/access`), la
-table `identity.staff_roles` et la ligne de commande ci-dessous. Aucune route ne vérifie encore un
+table `identity.staff_roles` et la ligne de commande ci-dessous. Un rôle change la connexion : le compte
+n'a de session qu'avec un TOTP confirmé, qu'il enrôle à la connexion ([second facteur](second-factor.md)),
+et ses sessions à une étape prennent fin. Aucune route ne vérifie encore un
 rôle : la garde de `gateway` et les routes du back-office viennent avec leurs propres tickets (#423).
 
 ## Rôles
@@ -86,5 +88,17 @@ docker compose exec identity /service staff transfer-owner collegue@example.org
 | `grant <email> <rôle>` | Donne `admin`, `support`, `ops`, `privacy`, `product`, `read_only` ou `dev` |
 | `revoke <email> <rôle>` | Retire l'un de ces rôles |
 
-Chaque commande affiche les rôles que le compte a ensuite. Rien ne trace encore ces changements : le
+Chaque commande affiche les rôles que le compte a ensuite, et ce qu'elle a retiré.
+
+Un nouveau rôle met fin aux sessions du compte. **Un premier rôle retire aussi son application
+d'authentification, ses codes de secours, ses passkeys et ses connexions en attente** : ils ont pu être
+enregistrés avec le seul mot de passe, le compte s'enrôle donc à nouveau, protégé par un code envoyé par
+e-mail ([second facteur](second-factor.md)). Cela vaut pour le premier titulaire (`set-owner`,
+`transfer-owner`) : lancer la commande, puis se connecter et s'enrôler. Hors développement, le serveur doit
+pouvoir envoyer des e-mails.
+
+```
+vous@example.org holds: [owner]
+removed: the authenticator application, 10 recovery codes, 1 passkeys, 2 sessions
+``` Rien ne trace encore ces changements : le
 journal d'audit est un ticket ultérieur.

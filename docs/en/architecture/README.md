@@ -249,7 +249,7 @@ tables of all four schemas are **built**.
 
 | Schema | Main tables |
 |---|---|
-| `identity` | `users`, `email_confirmations`, `sessions`, `login_challenges`, `staff_roles`, `outbox_events`, job queue tables |
+| `identity` | `users`, `email_confirmations`, `sessions`, `login_challenges`, `enrolment_challenges`, `staff_roles`, `outbox_events`, job queue tables |
 | `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys` |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, job queue tables |

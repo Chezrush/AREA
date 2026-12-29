@@ -203,6 +203,12 @@ paths:
         When the account has a second factor, a right password answers `202` with a login challenge
         instead: no session, no cookie and no token. Send it with a code to
         `/v1/auth/login/second-step`.
+
+        A member of the staff who has no authenticator application yet gets the `202` with
+        `enrolmentRequired`, no method, and a 6-digit code by e-mail: see
+        `/v1/auth/login/enrolment/totp`. It answers `auth.rate_limited` with `Retry-After`
+        within a minute of the last e-mail, after 5 e-mails in an hour or 5 tried codes in 10
+        minutes, and while an enrolment whose e-mail code was accepted is under way.
       security: []
       requestBody:
         required: true
@@ -228,7 +234,7 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Session" }
         "202":
-          description: The password is right and the account has a second factor; no session yet.
+          description: The password is right and a second step or a first enrolment is due; no session yet.
           headers:
             X-Request-ID: { $ref: "#/components/headers/RequestID" }
           content:
@@ -281,6 +287,83 @@ paths:
               schema: { $ref: "#/components/schemas/Session" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/login/enrolment/totp:
+    post:
+      operationId: startStaffEnrolment
+      tags: [Authentication]
+      summary: Start the first enrolment of a member of the staff
+      description: |
+        Takes the challenge of a `202` with `enrolmentRequired` and the code received by e-mail, and
+        returns the secret of the authenticator application, this once. The e-mail code lasts 10
+        minutes, takes 5 attempts and works once. Codes: `auth.invalid_second_step` (wrong code),
+        `auth.challenge_expired` (give the password again), `auth.rate_limited`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge, code]
+              additionalProperties: false
+              properties:
+                challenge: { type: string, minLength: 1, maxLength: 128 }
+                code: { type: string, minLength: 1, maxLength: 16 }
+      responses:
+        "200":
+          description: The secret for the application.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TotpEnrolment" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/login/enrolment/totp/confirm:
+    post:
+      operationId: confirmStaffEnrolment
+      tags: [Authentication]
+      summary: Confirm the first enrolment and open the session
+      description: |
+        Enables TOTP with a code of the application, opens the session and returns ten recovery
+        codes, this once. `session` is as on `/v1/auth/login`. Codes: `auth.invalid_second_step`
+        (wrong code), `auth.enrolment_not_started` (the e-mail code was not accepted yet),
+        `auth.challenge_expired`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge, code, session]
+              additionalProperties: false
+              properties:
+                challenge: { type: string, minLength: 1, maxLength: 128 }
+                code: { type: string, minLength: 1, maxLength: 16 }
+                session: { type: string, enum: [cookie, bearer] }
+      responses:
+        "200":
+          description: TOTP enabled and session opened.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Set-Cookie:
+              description: "`__Host-area_session`, only with `session: cookie`."
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StaffEnrolmentSession" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
         "429": { $ref: "#/components/responses/TooManyRequests" }
         default: { $ref: "#/components/responses/Error" }
@@ -1242,6 +1325,21 @@ components:
           type: array
           items: { $ref: "#/components/schemas/SecondStepMethod" }
         expiresAt: { $ref: "#/components/schemas/Timestamp" }
+        enrolmentRequired:
+          type: boolean
+          description: A member of the staff has to set up an authenticator application first; `methods` is empty.
+    StaffEnrolmentSession:
+      type: object
+      required: [user, expiresAt, recoveryCodes]
+      additionalProperties: false
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+        token: { type: string, description: "Only with `session: bearer`." }
+        recoveryCodes:
+          type: array
+          description: "Single-use codes, `XXXX-XXXX-XXXX-XXXX`, shown once."
+          items: { type: string }
     Reauthentication:
       type: object
       required: [reauthenticatedUntil]

@@ -212,3 +212,32 @@ func TestTheSecondStepPassesWhenTheCountersCannotBeReached(t *testing.T) {
 		t.Fatalf("logs = %s", l.logs)
 	}
 }
+
+func TestGuessingEnrollmentCodesFromOneAddressIsStopped(t *testing.T) {
+	routes := map[string]string{
+		"/v1/auth/login/enrolment/totp":         startEnrolmentBody,
+		"/v1/auth/login/enrolment/totp/confirm": confirmEnrolmentBody,
+	}
+	for path, body := range routes {
+		l := newLimited(t, 1)
+		l.identity.stepErr = refusedBy(apperr.AuthInvalidSecondStep)
+		for range 3 {
+			expect(t, l.send(path, body, "203.0.113.7"), http.StatusUnauthorized)
+		}
+		l.identity.stepErr = nil
+		expect(t, l.send(path, body, "203.0.113.7"), http.StatusTooManyRequests)
+		expect(t, l.send(path, body, "198.51.100.1"), http.StatusOK)
+		// It has its own counter: the second step of the same address is still open.
+		expect(t, l.secondStep("203.0.113.7"), http.StatusOK)
+		l.noSecretInLogs()
+	}
+}
+
+// identity bounds the e-mails of an enrollment: its challenges do not count with those of the second step.
+func TestAnEnrollmentChallengeIsNotCountedAsASecondStepOne(t *testing.T) {
+	l := newLimited(t, 1)
+	l.identity.secondStep, l.identity.enrolment = true, true
+	for range 10 {
+		expect(t, l.login("ada@example.org", "203.0.113.7"), http.StatusAccepted)
+	}
+}

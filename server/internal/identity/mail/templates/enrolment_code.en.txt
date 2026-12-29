@@ -1,0 +1,8 @@
+Your AREA sign-in code
+Hello,
+
+Your account is a staff account. To set up your authenticator application, enter this code:
+
+{{.Code}}
+
+It works once, for 10 minutes. If you did not just sign in, someone knows your password: change it.

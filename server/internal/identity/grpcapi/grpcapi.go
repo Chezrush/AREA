@@ -27,6 +27,7 @@ type Accounts interface {
 	Reauthenticate(ctx context.Context, token, password string) (time.Time, error)
 	Factors
 	Passkeys
+	StaffEnrolments
 }
 
 // Server implements IdentityService.
@@ -72,6 +73,7 @@ func (s *Server) Login(ctx context.Context, req *identityv1.LoginRequest) (*iden
 	if second := session.SecondStep; second != nil {
 		return &identityv1.LoginResponse{User: userMessage(session.User), SecondStep: &identityv1.SecondStepChallenge{
 			Challenge: second.Token, Methods: second.Methods, ExpiresAt: timestamppb.New(second.ExpiresAt),
+			EnrolmentRequired: session.EnrolmentRequired,
 		}}, nil
 	}
 	return &identityv1.LoginResponse{

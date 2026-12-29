@@ -1,0 +1,8 @@
+Votre code de connexion AREA
+Bonjour,
+
+Votre compte est un compte d'équipe. Pour configurer votre application d'authentification, saisissez ce code :
+
+{{.Code}}
+
+Il fonctionne une seule fois, pendant 10 minutes. Si vous ne venez pas de vous connecter, quelqu'un connaît votre mot de passe : changez-le.

@@ -35,6 +35,8 @@ const (
 	IdentityService_RegisterPasskey_FullMethodName          = "/area.identity.v1.IdentityService/RegisterPasskey"
 	IdentityService_RenamePasskey_FullMethodName            = "/area.identity.v1.IdentityService/RenamePasskey"
 	IdentityService_DeletePasskey_FullMethodName            = "/area.identity.v1.IdentityService/DeletePasskey"
+	IdentityService_StartStaffEnrolment_FullMethodName      = "/area.identity.v1.IdentityService/StartStaffEnrolment"
+	IdentityService_ConfirmStaffEnrolment_FullMethodName    = "/area.identity.v1.IdentityService/ConfirmStaffEnrolment"
 )
 
 // IdentityServiceClient is the client API for IdentityService service.
@@ -103,6 +105,12 @@ type IdentityServiceClient interface {
 	// Login checks a password and opens a session. For an account with a second
 	// factor it opens none: the response holds second_step, a login challenge
 	// for CompleteSecondStep, and user, which the caller logs and does not send on.
+	// For a member of the staff without TOTP it opens none either: second_step has
+	// enrolment_required, and a code is sent by e-mail. Such a login answers
+	// RESOURCE_EXHAUSTED (auth.rate_limited, with a RetryInfo) within a minute of
+	// the last e-mail, after 5 e-mails in an hour or 5 tried codes in 10 minutes,
+	// and while a challenge whose e-mail code was accepted is live; UNAVAILABLE
+	// when the e-mail cannot be sent.
 	//
 	// Errors: UNAUTHENTICATED (auth.invalid_credentials, the same for an unknown
 	// email and for a wrong password), PERMISSION_DENIED
@@ -207,6 +215,22 @@ type IdentityServiceClient interface {
 	// (auth.reauthentication_required, auth.factor_required), NOT_FOUND
 	// (auth.passkey_not_found).
 	DeletePasskey(ctx context.Context, in *DeletePasskeyRequest, opts ...grpc.CallOption) (*DeletePasskeyResponse, error)
+	// StartStaffEnrolment takes the 6-digit code that Login sent by e-mail and
+	// draws the secret of the authenticator application, returned this once. The
+	// e-mail code lasts 10 minutes, takes 5 attempts and works once.
+	//
+	// Errors: UNAUTHENTICATED (auth.invalid_second_step: wrong code;
+	// auth.challenge_expired: unknown, expired, used or worn out challenge, give
+	// the password again), INVALID_ARGUMENT (request.validation_failed).
+	StartStaffEnrolment(ctx context.Context, in *StartStaffEnrolmentRequest, opts ...grpc.CallOption) (*StartStaffEnrolmentResponse, error)
+	// ConfirmStaffEnrolment enables TOTP with a code of the application, opens a
+	// session of assurance level 2 and returns the recovery codes, this once.
+	//
+	// Errors: UNAUTHENTICATED (auth.invalid_second_step: wrong code, which leaves
+	// TOTP disabled; auth.challenge_expired), FAILED_PRECONDITION
+	// (auth.enrolment_not_started: the e-mail code was not accepted yet),
+	// INVALID_ARGUMENT (request.validation_failed).
+	ConfirmStaffEnrolment(ctx context.Context, in *ConfirmStaffEnrolmentRequest, opts ...grpc.CallOption) (*ConfirmStaffEnrolmentResponse, error)
 }
 
 type identityServiceClient struct {
@@ -377,6 +401,26 @@ func (c *identityServiceClient) DeletePasskey(ctx context.Context, in *DeletePas
 	return out, nil
 }
 
+func (c *identityServiceClient) StartStaffEnrolment(ctx context.Context, in *StartStaffEnrolmentRequest, opts ...grpc.CallOption) (*StartStaffEnrolmentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(StartStaffEnrolmentResponse)
+	err := c.cc.Invoke(ctx, IdentityService_StartStaffEnrolment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) ConfirmStaffEnrolment(ctx context.Context, in *ConfirmStaffEnrolmentRequest, opts ...grpc.CallOption) (*ConfirmStaffEnrolmentResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfirmStaffEnrolmentResponse)
+	err := c.cc.Invoke(ctx, IdentityService_ConfirmStaffEnrolment_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IdentityServiceServer is the server API for IdentityService service.
 // All implementations must embed UnimplementedIdentityServiceServer
 // for forward compatibility.
@@ -443,6 +487,12 @@ type IdentityServiceServer interface {
 	// Login checks a password and opens a session. For an account with a second
 	// factor it opens none: the response holds second_step, a login challenge
 	// for CompleteSecondStep, and user, which the caller logs and does not send on.
+	// For a member of the staff without TOTP it opens none either: second_step has
+	// enrolment_required, and a code is sent by e-mail. Such a login answers
+	// RESOURCE_EXHAUSTED (auth.rate_limited, with a RetryInfo) within a minute of
+	// the last e-mail, after 5 e-mails in an hour or 5 tried codes in 10 minutes,
+	// and while a challenge whose e-mail code was accepted is live; UNAVAILABLE
+	// when the e-mail cannot be sent.
 	//
 	// Errors: UNAUTHENTICATED (auth.invalid_credentials, the same for an unknown
 	// email and for a wrong password), PERMISSION_DENIED
@@ -547,6 +597,22 @@ type IdentityServiceServer interface {
 	// (auth.reauthentication_required, auth.factor_required), NOT_FOUND
 	// (auth.passkey_not_found).
 	DeletePasskey(context.Context, *DeletePasskeyRequest) (*DeletePasskeyResponse, error)
+	// StartStaffEnrolment takes the 6-digit code that Login sent by e-mail and
+	// draws the secret of the authenticator application, returned this once. The
+	// e-mail code lasts 10 minutes, takes 5 attempts and works once.
+	//
+	// Errors: UNAUTHENTICATED (auth.invalid_second_step: wrong code;
+	// auth.challenge_expired: unknown, expired, used or worn out challenge, give
+	// the password again), INVALID_ARGUMENT (request.validation_failed).
+	StartStaffEnrolment(context.Context, *StartStaffEnrolmentRequest) (*StartStaffEnrolmentResponse, error)
+	// ConfirmStaffEnrolment enables TOTP with a code of the application, opens a
+	// session of assurance level 2 and returns the recovery codes, this once.
+	//
+	// Errors: UNAUTHENTICATED (auth.invalid_second_step: wrong code, which leaves
+	// TOTP disabled; auth.challenge_expired), FAILED_PRECONDITION
+	// (auth.enrolment_not_started: the e-mail code was not accepted yet),
+	// INVALID_ARGUMENT (request.validation_failed).
+	ConfirmStaffEnrolment(context.Context, *ConfirmStaffEnrolmentRequest) (*ConfirmStaffEnrolmentResponse, error)
 	mustEmbedUnimplementedIdentityServiceServer()
 }
 
@@ -604,6 +670,12 @@ func (UnimplementedIdentityServiceServer) RenamePasskey(context.Context, *Rename
 }
 func (UnimplementedIdentityServiceServer) DeletePasskey(context.Context, *DeletePasskeyRequest) (*DeletePasskeyResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DeletePasskey not implemented")
+}
+func (UnimplementedIdentityServiceServer) StartStaffEnrolment(context.Context, *StartStaffEnrolmentRequest) (*StartStaffEnrolmentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method StartStaffEnrolment not implemented")
+}
+func (UnimplementedIdentityServiceServer) ConfirmStaffEnrolment(context.Context, *ConfirmStaffEnrolmentRequest) (*ConfirmStaffEnrolmentResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ConfirmStaffEnrolment not implemented")
 }
 func (UnimplementedIdentityServiceServer) mustEmbedUnimplementedIdentityServiceServer() {}
 func (UnimplementedIdentityServiceServer) testEmbeddedByValue()                         {}
@@ -914,6 +986,42 @@ func _IdentityService_DeletePasskey_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IdentityService_StartStaffEnrolment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(StartStaffEnrolmentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).StartStaffEnrolment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_StartStaffEnrolment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).StartStaffEnrolment(ctx, req.(*StartStaffEnrolmentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_ConfirmStaffEnrolment_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmStaffEnrolmentRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).ConfirmStaffEnrolment(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_ConfirmStaffEnrolment_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).ConfirmStaffEnrolment(ctx, req.(*ConfirmStaffEnrolmentRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IdentityService_ServiceDesc is the grpc.ServiceDesc for IdentityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -984,6 +1092,14 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeletePasskey",
 			Handler:    _IdentityService_DeletePasskey_Handler,
+		},
+		{
+			MethodName: "StartStaffEnrolment",
+			Handler:    _IdentityService_StartStaffEnrolment_Handler,
+		},
+		{
+			MethodName: "ConfirmStaffEnrolment",
+			Handler:    _IdentityService_ConfirmStaffEnrolment_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

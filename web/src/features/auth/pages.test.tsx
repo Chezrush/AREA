@@ -42,6 +42,21 @@ describe('LoginPage', () => {
     expect(router.state.location.pathname).toBe('/login');
   });
 
+  it('tells a staff account without an authenticator application that it cannot sign in', async () => {
+    const enrolment = { challenge: 'c', methods: [], expiresAt: '2027-01-13T10:05:00Z' };
+    answerAuth({
+      me: visitor,
+      login: () => Response.json({ ...enrolment, enrolmentRequired: true }, { status: 202 }),
+    });
+    const router = renderAt('/login');
+
+    await fillAndSend('Log in');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/no authenticator application yet/);
+    expect(screen.getByLabelText('Email')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+  });
+
   it('sends a user who is already logged in to their workflows', async () => {
     answerAuth({ me: () => Response.json(ada) });
     renderAt('/login');

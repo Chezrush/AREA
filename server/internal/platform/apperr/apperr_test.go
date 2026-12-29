@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -103,6 +104,14 @@ func TestToGRPCSendsTheCodeAndNotTheCause(t *testing.T) {
 	info, ok := st.Details()[0].(*errdetails.ErrorInfo)
 	if !ok || info.GetReason() != "hook.not_found" || info.GetDomain() != "area.engine" {
 		t.Fatalf("details = %v", st.Details())
+	}
+}
+
+func TestTheWaitCrossesAServiceBoundary(t *testing.T) {
+	refused := apperr.New(apperr.AuthRateLimited, "Too many attempts.")
+	refused.RetryAfter = 10 * time.Minute
+	if got := apperr.From(apperr.ToGRPC("area.identity", refused)); got.Code != apperr.AuthRateLimited || got.RetryAfter != refused.RetryAfter {
+		t.Fatalf("From() = %s after %s", got.Code, got.RetryAfter)
 	}
 }
 

@@ -164,6 +164,7 @@ var implemented = map[string]bool{
 	"getFactors": true, "startTotpEnrolment": true, "confirmTotpEnrolment": true, "disableTotp": true,
 	"regenerateRecoveryCodes": true, "loginSecondStep": true,
 	"beginPasskeyRegistration": true, "registerPasskey": true, "renamePasskey": true, "deletePasskey": true,
+	"startStaffEnrolment": true, "confirmStaffEnrolment": true,
 }
 
 // validBodies holds a request body that the contract accepts, per operation.
@@ -177,6 +178,9 @@ var validBodies = map[string]string{ //nolint:gosec // G101: made-up bodies, not
 	"confirmTotpEnrolment": `{"code":"123456"}`,
 	"registerPasskey":      registerPasskeyBody,
 	"renamePasskey":        `{"name":"Laptop"}`,
+
+	"startStaffEnrolment":   startEnrolmentBody,
+	"confirmStaffEnrolment": confirmEnrolmentBody,
 }
 
 const workflowBody = `{"name":"a","graph":{"nodes":[{"id":"trigger","kind":"trigger"}],"edges":[]}}`
@@ -186,6 +190,7 @@ const workflowBody = `{"name":"a","graph":{"nodes":[{"id":"trigger","kind":"trig
 var public = map[string]bool{
 	"getHealth": true, "getAbout": true, "register": true, "confirmEmail": true,
 	"login": true, "loginSecondStep": true, "oauthCallback": true,
+	"startStaffEnrolment": true, "confirmStaffEnrolment": true,
 }
 
 // eachOperation runs test once for every operation of the contract, with a URL

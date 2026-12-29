@@ -36,6 +36,9 @@
     }
   },
   "login": {
+    "staffEnrolment": {
+      "default": "This staff account has no authenticator application yet. This app cannot set it up for now."
+    },
     "secondStep": {
       "title": {
         "default": "Second step"

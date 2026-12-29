@@ -125,12 +125,15 @@ func (s *Server) Login(ctx context.Context, request LoginRequestObject) (LoginRe
 	callCtx, cancel := context.WithTimeout(ctx, s.identityTimeout)
 	defer cancel()
 	res, err := s.identity.Login(callCtx, &identityv1.LoginRequest{Email: request.Body.Email, Password: request.Body.Password})
-	if res.GetSecondStep() != nil {
+	if second := res.GetSecondStep(); second != nil {
 		attempt.success = "second_step_required"
-		// Counted here: the second step does not say which account it is for. identity has made
-		// the challenge already, so a refused one is not given back to the login limit: after a few,
-		// the login is refused before identity is asked for another.
-		if err := s.auth.allowChallenge(ctx, request.Body.Email, userAttrs(res.GetUser())...); err != nil {
+		if second.GetEnrolmentRequired() {
+			// identity bounds the codes of the account: no challenge is counted here.
+			attempt.success = "enrolment_required"
+		} else if err := s.auth.allowChallenge(ctx, request.Body.Email, userAttrs(res.GetUser())...); err != nil {
+			// Counted here: the second step does not say which account it is for. identity has made
+			// the challenge already, so a refused one is not given back to the login limit: after a few,
+			// the login is refused before identity is asked for another.
 			return nil, err
 		}
 	}
@@ -143,6 +146,10 @@ func (s *Server) Login(ctx context.Context, request LoginRequestObject) (LoginRe
 		body := SecondStepRequired{Challenge: second.GetChallenge(), ExpiresAt: second.GetExpiresAt().AsTime(), Methods: []SecondStepMethod{}}
 		for _, method := range second.GetMethods() {
 			body.Methods = append(body.Methods, SecondStepMethod(method))
+		}
+		if second.GetEnrolmentRequired() {
+			required := true
+			body.EnrolmentRequired = &required
 		}
 		return Login202JSONResponse{Body: body, Headers: Login202ResponseHeaders{XRequestID: &id}}, nil
 	}

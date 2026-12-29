@@ -120,6 +120,12 @@ export interface paths {
          *     When the account has a second factor, a right password answers `202` with a login challenge
          *     instead: no session, no cookie and no token. Send it with a code to
          *     `/v1/auth/login/second-step`.
+         *
+         *     A member of the staff who has no authenticator application yet gets the `202` with
+         *     `enrolmentRequired`, no method, and a 6-digit code by e-mail: see
+         *     `/v1/auth/login/enrolment/totp`. It answers `auth.rate_limited` with `Retry-After`
+         *     within a minute of the last e-mail, after 5 e-mails in an hour or 5 tried codes in 10
+         *     minutes, and while an enrolment whose e-mail code was accepted is under way.
          */
         post: operations["login"];
         delete?: never;
@@ -148,6 +154,52 @@ export interface paths {
          *     with a right password, once an account has had too many challenges.
          */
         post: operations["loginSecondStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/login/enrolment/totp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the first enrolment of a member of the staff
+         * @description Takes the challenge of a `202` with `enrolmentRequired` and the code received by e-mail, and
+         *     returns the secret of the authenticator application, this once. The e-mail code lasts 10
+         *     minutes, takes 5 attempts and works once. Codes: `auth.invalid_second_step` (wrong code),
+         *     `auth.challenge_expired` (give the password again), `auth.rate_limited`.
+         */
+        post: operations["startStaffEnrolment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/login/enrolment/totp/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm the first enrolment and open the session
+         * @description Enables TOTP with a code of the application, opens the session and returns ten recovery
+         *     codes, this once. `session` is as on `/v1/auth/login`. Codes: `auth.invalid_second_step`
+         *     (wrong code), `auth.enrolment_not_started` (the e-mail code was not accepted yet),
+         *     `auth.challenge_expired`.
+         */
+        post: operations["confirmStaffEnrolment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -761,6 +813,16 @@ export interface components {
             challenge: string;
             methods: components["schemas"]["SecondStepMethod"][];
             expiresAt: components["schemas"]["Timestamp"];
+            /** @description A member of the staff has to set up an authenticator application first; `methods` is empty. */
+            enrolmentRequired?: boolean;
+        };
+        StaffEnrolmentSession: {
+            user: components["schemas"]["User"];
+            expiresAt: components["schemas"]["Timestamp"];
+            /** @description Only with `session: bearer`. */
+            token?: string;
+            /** @description Single-use codes, `XXXX-XXXX-XXXX-XXXX`, shown once. */
+            recoveryCodes: string[];
         };
         Reauthentication: {
             /** @description Until when this session may do sensitive account actions. */
@@ -1319,7 +1381,7 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
-            /** @description The password is right and the account has a second factor; no session yet. */
+            /** @description The password is right and a second step or a first enrolment is due; no session yet. */
             202: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];
@@ -1371,6 +1433,77 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Error"];
+        };
+    };
+    startStaffEnrolment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    challenge: string;
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The secret for the application. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TotpEnrolment"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Error"];
+        };
+    };
+    confirmStaffEnrolment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    challenge: string;
+                    code: string;
+                    /** @enum {string} */
+                    session: "cookie" | "bearer";
+                };
+            };
+        };
+        responses: {
+            /** @description TOTP enabled and session opened. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    /** @description `__Host-area_session`, only with `session: cookie`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffEnrolmentSession"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Error"];

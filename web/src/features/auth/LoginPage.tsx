@@ -14,6 +14,8 @@ export function LoginPage() {
   const login = useLogin();
   const [challenge, setChallenge] = useState<Schema<'SecondStepRequired'>>();
   const [isExpired, setExpired] = useState(false);
+  // A staff account without its authenticator application: no screen sets it up yet.
+  const [isEnrolmentRequired, setEnrolmentRequired] = useState(false);
   // Set once the second step has been left: the form takes the focus back.
   const [isBack, setBack] = useState(false);
 
@@ -39,12 +41,16 @@ export function LoginPage() {
   return (
     <AuthPage title={t('login.title.default')}>
       {isExpired && <FormMessage>{errorMessage(t, 'auth.challenge_expired')}</FormMessage>}
+      {isEnrolmentRequired && <FormMessage>{t('login.staffEnrolment.default')}</FormMessage>}
       <LoginForm
         hasInitialFocus={isBack}
         onSubmit={(credentials) => {
           setExpired(false);
+          setEnrolmentRequired(false);
           return login.mutateAsync(credentials).then((result) => {
-            if ('challenge' in result) setChallenge(result);
+            if ('enrolmentRequired' in result && result.enrolmentRequired) {
+              setEnrolmentRequired(true);
+            } else if ('challenge' in result) setChallenge(result);
             return undefined;
           }, credentialsErrors);
         }}

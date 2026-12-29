@@ -42,9 +42,11 @@ type fakeIdentity struct {
 	factorErr                            error
 	// secondStep makes Login answer a challenge instead of a session.
 	secondStep bool
-	complete   *identityv1.CompleteSecondStepRequest
-	stepErr    error
-	passedAt   *timestamppb.Timestamp
+	// enrolment makes that challenge one of a first enrollment.
+	enrolment bool
+	complete  *identityv1.CompleteSecondStepRequest
+	stepErr   error
+	passedAt  *timestamppb.Timestamp
 }
 
 func (f *fakeIdentity) Register(_ context.Context, in *identityv1.RegisterRequest, _ ...grpc.CallOption) (*identityv1.RegisterResponse, error) {
@@ -199,8 +201,12 @@ func (f *fakeIdentity) Login(_ context.Context, in *identityv1.LoginRequest, _ .
 	at, _ := time.Parse(time.RFC3339, sessionExpiry)
 	end, _ := time.Parse(time.RFC3339, sessionEnd)
 	if f.secondStep {
+		methods := []string{"totp", "recovery_code"}
+		if f.enrolment {
+			methods = nil
+		}
 		return &identityv1.LoginResponse{User: account(), SecondStep: &identityv1.SecondStepChallenge{
-			Challenge: "challenge-secret", Methods: []string{"totp", "recovery_code"}, ExpiresAt: timestamppb.New(at),
+			Challenge: "challenge-secret", Methods: methods, ExpiresAt: timestamppb.New(at), EnrolmentRequired: f.enrolment,
 		}}, nil
 	}
 	f.live = map[string]bool{"session-secret": true}

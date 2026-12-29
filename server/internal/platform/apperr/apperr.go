@@ -12,6 +12,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/protoadapt"
+	"google.golang.org/protobuf/types/known/durationpb"
 )
 
 // Code is the stable machine code of an error, which clients translate.
@@ -178,7 +179,8 @@ type Error struct {
 	// Fields details a request.validation_failed. They reach the client.
 	Fields []Field
 	// RetryAfter, when positive, is how long the client should wait. It
-	// becomes the Retry-After header of the HTTP answer.
+	// becomes the Retry-After header of the HTTP answer, and crosses services
+	// in a google.rpc.RetryInfo.
 	RetryAfter time.Duration
 }
 
@@ -260,12 +262,15 @@ func From(err error) *Error {
 func fromStatus(st *status.Status, err error) *Error {
 	var fields []Field
 	var code Code
+	var wait time.Duration
 	for _, detail := range st.Details() {
 		switch d := detail.(type) {
 		case *errdetails.ErrorInfo:
 			if _, listed := table[Code(d.GetReason())]; listed && code == "" {
 				code = Code(d.GetReason())
 			}
+		case *errdetails.RetryInfo:
+			wait = d.GetRetryDelay().AsDuration()
 		case *errdetails.BadRequest:
 			for _, v := range d.GetFieldViolations() {
 				fields = append(fields, Field{Pointer: v.GetField(), Code: Code(v.GetReason()).listed(), Message: v.GetDescription()})
@@ -275,6 +280,7 @@ func fromStatus(st *status.Status, err error) *Error {
 	if code != "" {
 		e := Wrap(code, err, st.Message())
 		e.Fields = fields
+		e.RetryAfter = wait
 		return e
 	}
 	switch st.Code() {
@@ -291,8 +297,8 @@ func fromStatus(st *status.Status, err error) *Error {
 
 // ToGRPC returns the gRPC error that a service of domain ("area.engine")
 // answers for err: the mapped status, with the code in a google.rpc.ErrorInfo
-// and the invalid values in a google.rpc.BadRequest. The cause is not sent. A
-// nil err gives nil.
+// the invalid values in a google.rpc.BadRequest and the wait in a
+// google.rpc.RetryInfo. The cause is not sent. A nil err gives nil.
 func ToGRPC(domain string, err error) error {
 	if err == nil {
 		return nil
@@ -310,6 +316,9 @@ func ToGRPC(domain string, err error) error {
 			violations[i] = &errdetails.BadRequest_FieldViolation{Field: f.Pointer, Reason: string(f.Code), Description: f.Message}
 		}
 		details = append(details, &errdetails.BadRequest{FieldViolations: violations})
+	}
+	if e.RetryAfter > 0 {
+		details = append(details, &errdetails.RetryInfo{RetryDelay: durationpb.New(e.RetryAfter)})
 	}
 	st := status.New(code.GRPC(), message)
 	if detailed, detailErr := st.WithDetails(details...); detailErr == nil {

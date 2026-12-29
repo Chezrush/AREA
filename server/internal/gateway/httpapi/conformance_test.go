@@ -75,6 +75,17 @@ var operationCodes = map[string]map[int][]string{
 		422: {"request.validation_failed"},
 		429: {"auth.rate_limited"},
 	},
+	"startStaffEnrolment": {
+		401: {"auth.invalid_second_step", "auth.challenge_expired"},
+		422: {"request.validation_failed"},
+		429: {"auth.rate_limited"},
+	},
+	"confirmStaffEnrolment": {
+		401: {"auth.invalid_second_step", "auth.challenge_expired"},
+		409: {"auth.enrolment_not_started"},
+		422: {"request.validation_failed"},
+		429: {"auth.rate_limited"},
+	},
 	"reauthenticate": {
 		401: {"auth.unauthenticated", "auth.invalid_credentials"},
 		422: {"request.validation_failed"},
@@ -470,6 +481,24 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "loginSecondStep", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
 		{operation: "loginSecondStep", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
 		{operation: "loginSecondStep", status: 503, code: apperr.ServerUnavailable, arrange: secondStepAnswers(apperr.ServerUnavailable)},
+
+		{operation: "login", status: 202, arrange: passwordAsksAnEnrolment},
+
+		{operation: "startStaffEnrolment", status: 200},
+		{operation: "startStaffEnrolment", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "startStaffEnrolment", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "startStaffEnrolment", status: 401, code: apperr.AuthInvalidSecondStep, arrange: secondStepAnswers(apperr.AuthInvalidSecondStep)},
+		{operation: "startStaffEnrolment", status: 401, code: apperr.AuthChallengeExpired, arrange: secondStepAnswers(apperr.AuthChallengeExpired)},
+		{operation: "startStaffEnrolment", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "startStaffEnrolment", status: 503, code: apperr.ServerUnavailable, arrange: secondStepAnswers(apperr.ServerUnavailable)},
+
+		{operation: "confirmStaffEnrolment", status: 200},
+		{operation: "confirmStaffEnrolment", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "confirmStaffEnrolment", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "confirmStaffEnrolment", status: 401, code: apperr.AuthInvalidSecondStep, arrange: secondStepAnswers(apperr.AuthInvalidSecondStep)},
+		{operation: "confirmStaffEnrolment", status: 409, code: apperr.AuthEnrolmentNotStarted, arrange: secondStepAnswers(apperr.AuthEnrolmentNotStarted)},
+		{operation: "confirmStaffEnrolment", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "confirmStaffEnrolment", status: 503, code: apperr.ServerUnavailable, arrange: secondStepAnswers(apperr.ServerUnavailable)},
 
 		{operation: "reauthenticate", status: 200},
 		{operation: "reauthenticate", status: 400, code: apperr.RequestInvalid, body: "{"},
