@@ -27,6 +27,15 @@ function inTurn(...answers: (() => Response)[]) {
   return () => ((answers.length > 1 ? answers.shift() : answers[0]) as () => Response)();
 }
 
+/** An answer of the server that waits to be given. */
+function held() {
+  let release: (response: Response) => void = () => {};
+  const promise = new Promise<Response>((resolve) => {
+    release = resolve;
+  });
+  return { release, answer: () => promise as unknown as Response };
+}
+
 type Ask = (options: { signal: AbortSignal }) => Promise<unknown>;
 const credential: Ask = async () => ({ toJSON: () => ({ id: 'abc' }) });
 const refuse =
@@ -156,6 +165,69 @@ describe('SecurityPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'I have saved them' }));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(screen.queryByText(codes[0] as string)).not.toBeInTheDocument();
+  });
+
+  it('shows the codes without waiting for the list', async () => {
+    browser();
+    const list = held();
+    const { user } = await open({
+      '/v1/auth/factors': inTurn(() => Response.json(factors([])), list.answer),
+      'POST /v1/auth/factors/passkeys': registered(codes),
+    });
+
+    await add(user);
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(codes[0] as string);
+  });
+
+  it('shows the codes that arrive after the page has been left', async () => {
+    browser();
+    const stored = held();
+    const { router, sent, user } = await open({
+      '/v1/workflows': () => Response.json({ items: [] }),
+      '/about.json': () => Response.json({ server: { services: [] } }),
+      'POST /v1/auth/factors/passkeys': stored.answer,
+    });
+
+    await add(user);
+    await waitFor(() => expect(sent('POST', '/passkeys')).toHaveLength(1));
+    await act(() => router.navigate('/workflows'));
+    await act(async () => stored.release(registered(codes)()));
+
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent(codes[0] as string);
+    expect(router.state.location.pathname).toBe('/workflows');
+  });
+
+  it('allows one change at a time, and sends one deletion', async () => {
+    browser();
+    const removal = held();
+    const { sent, user } = await open({ 'DELETE /v1/auth/factors/passkeys/p1': removal.answer });
+
+    await user.click(screen.getByRole('button', { name: 'Delete Laptop' }));
+    await user.click(screen.getByRole('button', { name: 'Delete the passkey' }));
+    // Its name now says that it is deleting.
+    await user.click(screen.getByRole('button', { name: /^Delete Laptop.*Deleting/ }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete Key' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add a passkey' })).toBeDisabled();
+    await act(async () => removal.release(noContent()));
+    expect(await screen.findByText('The passkey “Laptop” is deleted.')).toBeInTheDocument();
+    expect(sent('DELETE', '/p1')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Delete Key' })).toBeEnabled();
+  });
+
+  it('forgets the last message when a new passkey is being added', async () => {
+    browser({ create: refuse('NotAllowedError') });
+    const { user } = await open({ 'DELETE /v1/auth/factors/passkeys/p1': noContent });
+    await user.click(screen.getByRole('button', { name: 'Delete Laptop' }));
+    await user.click(screen.getByRole('button', { name: 'Delete the passkey' }));
+    await screen.findByText('The passkey “Laptop” is deleted.');
+
+    await add(user);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/cancelled/);
+    expect(screen.queryByText(/is deleted/)).not.toBeInTheDocument();
   });
 
   it('says so when the codes cannot be copied', async () => {

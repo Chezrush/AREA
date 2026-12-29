@@ -236,6 +236,7 @@
         "text": "You will no longer be able to use this passkey to sign in.",
         "last": "It is your last second step: signing in will only ask for your password, and your recovery codes will stop working.",
         "submit": "Delete the passkey",
+        "pending": "Deleting…",
         "cancel": "Cancel",
         "done": "The passkey “{{name}}” is deleted."
       }

@@ -6,6 +6,7 @@ import { Loading } from '@/components/Loading';
 import { RetryAlert } from '@/components/RetryAlert';
 import { usePageTitle } from '@/components/usePageTitle';
 import { useSession } from '@/features/auth/useSession';
+import { PendingRecoveryCodes } from '@/features/security/PendingRecoveryCodes';
 
 /**
  * Shows its pages to logged-in users only. A visitor logs in, then comes back to the page; after a
@@ -19,7 +20,14 @@ export function RequireAuth() {
 
   if (user && !wasLoggedIn) setWasLoggedIn(true);
 
-  if (user) return <Outlet />;
+  if (user) {
+    return (
+      <>
+        <Outlet />
+        <PendingRecoveryCodes />
+      </>
+    );
+  }
   if (user === null) {
     const state = wasLoggedIn ? null : { from: pathname + search };
     return <Navigate to="/login" replace state={state} />;

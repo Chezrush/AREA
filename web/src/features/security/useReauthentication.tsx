@@ -1,26 +1,59 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/app/ApiError';
 import { ReauthenticationDialog } from '@/features/security/ReauthenticationDialog';
 
-/** The user closed the re-authentication dialog: the action did not happen, and nothing is wrong. */
+/** The user left the re-authentication dialog: the action did not happen, and nothing is wrong. */
 export class ReauthenticationCancelled extends Error {}
+
+/** Key of the mutations that go through {@link Guard}: one of them at a time. */
+export const GUARDED_KEY = ['factors', 'guarded'];
 
 /** Runs a sensitive account action, after a new proof of identity when the server asks for one. */
 export type Guard = <Result>(action: () => Promise<Result>) => Promise<Result>;
 
 interface Waiting {
+  answer: Promise<void>;
   confirm: () => void;
   cancel: () => void;
 }
 
+function wait(): Waiting {
+  let confirm = () => {};
+  let cancel = () => {};
+  const answer = new Promise<void>((resolve, reject) => {
+    confirm = () => resolve();
+    cancel = () => reject(new ReauthenticationCancelled());
+  });
+  return { answer, confirm, cancel };
+}
+
 /**
  * Handles `auth.reauthentication_required`. {@link Guard} runs an action; on that refusal it shows
- * `dialog`, then runs the action once more. The page has to render `dialog`.
+ * `dialog`, then runs the action once more. Actions refused together share one dialog. The page has
+ * to render `dialog`; leaving it cancels them.
  *
  * @param hasPasskey - The account has a passkey, which the dialog then offers.
  */
 export function useReauthentication(hasPasskey: boolean) {
-  const [waiting, setWaiting] = useState<Waiting>();
+  const [isAsking, setAsking] = useState(false);
+  const waiting = useRef<Waiting>(null);
+  const isGone = useRef(false);
+
+  const close = (answer: 'confirm' | 'cancel') => {
+    waiting.current?.[answer]();
+    waiting.current = null;
+    setAsking(false);
+  };
+
+  // A promise that nobody can answer any more would keep its mutation alive for ever.
+  useEffect(() => {
+    isGone.current = false;
+    return () => {
+      isGone.current = true;
+      waiting.current?.cancel();
+      waiting.current = null;
+    };
+  }, []);
 
   const guard: Guard = async (action) => {
     try {
@@ -30,27 +63,20 @@ export function useReauthentication(hasPasskey: boolean) {
         throw error;
       }
     }
-    await new Promise<void>((resolve, reject) => {
-      setWaiting({
-        confirm: () => resolve(),
-        cancel: () => reject(new ReauthenticationCancelled()),
-      });
-    });
+    if (isGone.current) throw new ReauthenticationCancelled();
+    waiting.current ??= wait();
+    setAsking(true);
+    await waiting.current.answer;
     return action();
-  };
-
-  const close = (answer: () => void) => {
-    setWaiting(undefined);
-    answer();
   };
 
   return {
     guard,
-    dialog: waiting && (
+    dialog: isAsking && (
       <ReauthenticationDialog
         hasPasskey={hasPasskey}
-        onConfirmed={() => close(waiting.confirm)}
-        onCancel={() => close(waiting.cancel)}
+        onConfirmed={() => close('confirm')}
+        onCancel={() => close('cancel')}
       />
     ),
   };

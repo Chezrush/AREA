@@ -241,6 +241,7 @@ describe('LoginPage with a passkey', () => {
 
   it('only says why when the passkey was the single method, in French too', async () => {
     await reachSecondStep(['passkey']);
+    expect(screen.getByRole('button', { name: 'Back to the password' })).toHaveFocus();
     expect(screen.getByRole('alert')).toHaveTextContent(/cannot use passkeys/);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 

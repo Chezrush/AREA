@@ -13,12 +13,20 @@ interface AddPasskeyFormProps {
   guard: Guard;
   /** The name field, to give it the focus. */
   inputRef: Ref<HTMLInputElement | HTMLTextAreaElement>;
-  /** Recovery codes come with the first second factor of the account only. */
-  onAdded: (name: string, recoveryCodes: string[] | undefined) => void;
+  /** Another guarded action is running. */
+  isDisabled: boolean;
+  onStart: () => void;
+  onAdded: (name: string) => void;
 }
 
 /** Names a new passkey, then asks the browser to make it. */
-export function AddPasskeyForm({ guard, inputRef, onAdded }: AddPasskeyFormProps) {
+export function AddPasskeyForm({
+  guard,
+  inputRef,
+  isDisabled,
+  onStart,
+  onAdded,
+}: AddPasskeyFormProps) {
   const { t } = useTranslation();
   const add = useAddPasskey(guard);
   const [name, setName] = useState('');
@@ -49,20 +57,21 @@ export function AddPasskeyForm({ guard, inputRef, onAdded }: AddPasskeyFormProps
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (add.isPending) return;
+    if (add.isPending || isDisabled) return;
     const trimmed = name.trim();
     const invalid = checkName(t, trimmed);
     setFieldError(invalid);
     setFormError(undefined);
     if (invalid) return;
+    onStart();
     const controller = new AbortController();
     request.current = controller;
     add.mutate(
       { name: trimmed, signal: controller.signal },
       {
-        onSuccess: ({ passkey, recoveryCodes }) => {
+        onSuccess: ({ passkey }) => {
           setName('');
-          onAdded(passkey.name, recoveryCodes);
+          onAdded(passkey.name);
           add.reset();
         },
         onError: (refusal) => controller.signal.aborted || refuse(refusal),
@@ -89,6 +98,7 @@ export function AddPasskeyForm({ guard, inputRef, onAdded }: AddPasskeyFormProps
         type="submit"
         icon={KeyRound}
         label={t('security.passkeys.add.submit')}
+        isDisabled={isDisabled && !add.isPending}
         isPending={add.isPending}
         pendingLabel={t('security.passkeys.add.pending')}
       />

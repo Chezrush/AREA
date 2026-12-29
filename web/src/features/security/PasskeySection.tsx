@@ -1,5 +1,6 @@
 import type { Schema } from '@area/api-client';
 import { Button, FormMessage, Panel, SettingList, SettingRow, Text } from '@area/ui';
+import { useIsMutating } from '@tanstack/react-query';
 import { Pencil, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +9,11 @@ import { focusTitle } from '@/components/focusTitle';
 import { AddPasskeyForm } from '@/features/security/AddPasskeyForm';
 import { DeletePasskeyDialog, RenamePasskeyDialog } from '@/features/security/PasskeyDialogs';
 import { useDeletePasskey } from '@/features/security/passkeyActions';
-import { type Guard, ReauthenticationCancelled } from '@/features/security/useReauthentication';
+import {
+  GUARDED_KEY,
+  type Guard,
+  ReauthenticationCancelled,
+} from '@/features/security/useReauthentication';
 import { errorMessage } from '@/i18n/errorMessage';
 
 type Passkey = Schema<'Passkey'>;
@@ -16,13 +21,13 @@ type Passkey = Schema<'Passkey'>;
 interface PasskeySectionProps {
   factors: Schema<'Factors'>;
   guard: Guard;
-  onRecoveryCodes: (codes: string[]) => void;
 }
 
 /** The passkeys of the account: add, list, rename and delete them. */
-export function PasskeySection({ factors, guard, onRecoveryCodes }: PasskeySectionProps) {
+export function PasskeySection({ factors, guard }: PasskeySectionProps) {
   const { t, i18n } = useTranslation();
   const remove = useDeletePasskey(guard);
+  const isBusy = useIsMutating({ mutationKey: GUARDED_KEY }) > 0;
   const [renamed, setRenamed] = useState<Passkey>();
   const [deleted, setDeleted] = useState<Passkey>();
   const [done, setDone] = useState<string>();
@@ -39,6 +44,7 @@ export function PasskeySection({ factors, guard, onRecoveryCodes }: PasskeySecti
 
   const confirmDelete = ({ id, name }: Passkey) => {
     setDeleted(undefined);
+    if (isBusy) return;
     say();
     remove.mutate(id, {
       onSuccess: () => {
@@ -92,6 +98,9 @@ export function PasskeySection({ factors, guard, onRecoveryCodes }: PasskeySecti
                       icon={Trash2}
                       label={t('security.passkeys.delete.button')}
                       aria-label={t('security.passkeys.delete.label', { name: passkey.name })}
+                      isDisabled={isBusy && remove.variables !== passkey.id}
+                      isPending={remove.isPending && remove.variables === passkey.id}
+                      pendingLabel={t('security.passkeys.delete.pending')}
                       onPress={() => setDeleted(passkey)}
                     />
                   </div>
@@ -103,10 +112,9 @@ export function PasskeySection({ factors, guard, onRecoveryCodes }: PasskeySecti
         <AddPasskeyForm
           guard={guard}
           inputRef={nameField}
-          onAdded={(name, codes) => {
-            say(t('security.passkeys.add.done', { name }));
-            if (codes) onRecoveryCodes(codes);
-          }}
+          isDisabled={isBusy}
+          onStart={() => say()}
+          onAdded={(name) => say(t('security.passkeys.add.done', { name }))}
         />
       </div>
       {renamed && (

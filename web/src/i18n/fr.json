@@ -242,6 +242,7 @@
         "text": "Vous ne pourrez plus vous connecter avec cette passkey.",
         "last": "C’est votre dernière seconde étape : la connexion ne demandera plus que le mot de passe, et vos codes de secours ne fonctionneront plus.",
         "submit": "Supprimer la passkey",
+        "pending": "Suppression…",
         "cancel": "Annuler",
         "done": "La passkey « {{name}} » est supprimée."
       }

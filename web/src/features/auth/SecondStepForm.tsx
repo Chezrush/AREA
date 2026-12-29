@@ -36,13 +36,15 @@ export function SecondStepForm({ challenge, onExpired, onBack }: SecondStepFormP
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController>(null);
+  const notice = useRef<HTMLDivElement>(null);
 
   // A passkey request left behind, by leaving the page or changing method, must not sign in later.
   useEffect(() => () => request.current?.abort(), []);
 
-  // The field, or else the passkey button, is what there is to do on this page.
+  // The field, or else the passkey button, or else the way back, is what there is to do here.
   useEffect(() => {
-    if (method !== 'passkey') field.current?.focus();
+    if (notice.current) notice.current.querySelector('button')?.focus();
+    else if (method !== 'passkey') field.current?.focus();
     else form.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
   }, [method]);
 
@@ -84,7 +86,7 @@ export function SecondStepForm({ challenge, onExpired, onBack }: SecondStepFormP
   // The passkey was the only method of the account.
   if (isPasskeyHidden && offered.length === 0) {
     return (
-      <div className="flex flex-col gap-[18px]">
+      <div ref={notice} className="flex flex-col gap-[18px]">
         <FormMessage>{t('login.secondStep.passkey.unsupported')}</FormMessage>
         <Button variant="quiet" label={t('login.secondStep.back.default')} onPress={onBack} />
       </div>
