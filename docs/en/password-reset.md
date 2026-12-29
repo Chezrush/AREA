@@ -19,6 +19,13 @@ A link by e-mail replaces a forgotten password (#516): the library (`authkit/pas
 | `422 request.validation_failed` on `/password` | The new password is too short or too long; the link stays usable |
 | `429 auth.rate_limited` | Too many uses of links from this address |
 
+## In the clients
+
+| Client | Pages |
+| --- | --- |
+| Web | The "Forgot your password?" link of the login, `/forgot-password`, `/reset-password` (where the link of the e-mail opens), and past the login limit a countdown with the way to a new password |
+| Mobile | The same link and screens. The link of the e-mail opens the web page: in the app, paste the link in the new password screen (no App Link is set up yet) |
+
 ## What a reset does, and does not
 
 - In one transaction: the new password (argon2id), and every session, login challenge, pending passkey

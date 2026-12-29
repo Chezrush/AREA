@@ -29,6 +29,8 @@ export interface CredentialsFormProps {
   /** The login asks for the saved password, the registration for a new one. */
   passwordAutoComplete: 'current-password' | 'new-password';
   passwordHint?: string;
+  /** Turns the submit off, while a limit refuses every attempt. */
+  isLocked?: boolean;
   onSubmit: SubmitCredentials;
 }
 
@@ -38,6 +40,7 @@ export function CredentialsForm({
   pendingLabel,
   passwordAutoComplete,
   passwordHint,
+  isLocked = false,
   onSubmit,
 }: CredentialsFormProps) {
   const { t } = useTranslation();
@@ -84,7 +87,9 @@ export function CredentialsForm({
             description={passwordHint}
             value={field.value}
             onChangeText={field.onChange}
-            onSubmitEditing={() => void submit()}
+            onSubmitEditing={() => {
+              if (!isLocked) void submit();
+            }}
             secureTextEntry
             autoCapitalize="none"
             autoCorrect={false}
@@ -103,6 +108,7 @@ export function CredentialsForm({
         onPress={() => void submit()}
         isPending={formState.isSubmitting}
         pendingLabel={pendingLabel}
+        disabled={isLocked}
       >
         {submitLabel}
       </Button>

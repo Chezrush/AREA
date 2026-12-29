@@ -21,6 +21,13 @@ les appels d'`identity` et deux routes publiques.
 | `422 request.validation_failed` sur `/password` | Nouveau mot de passe trop court ou trop long ; le lien reste utilisable |
 | `429 auth.rate_limited` | Trop d'utilisations de liens depuis cette adresse |
 
+## Dans les clients
+
+| Client | Pages |
+| --- | --- |
+| Web | Le lien « Mot de passe oublié ? » de la connexion, `/forgot-password`, `/reset-password` (où ouvre le lien de l'e-mail) et, au-delà de la limite de connexion, un décompte avec la voie vers un nouveau mot de passe |
+| Mobile | Le même lien et les mêmes écrans. Le lien de l'e-mail ouvre la page web : dans l'application, on colle le lien dans l'écran du nouveau mot de passe (aucun App Link n'est encore configuré) |
+
 ## Ce qu'une réinitialisation fait, et ne fait pas
 
 - En une transaction : le nouveau mot de passe (argon2id), et la suppression de toutes les sessions, des défis

@@ -74,6 +74,13 @@
     },
     "toRegister": {
       "default": "Créer un compte"
+    },
+    "forgot": {
+      "default": "Mot de passe oublié ?"
+    },
+    "locked": {
+      "message": "Trop de tentatives. Réessayez dans {{minutes}} min, ou choisissez un nouveau mot de passe.",
+      "over": "Vous pouvez réessayer."
     }
   },
   "register": {
@@ -89,6 +96,49 @@
     },
     "done": {
       "default": "Compte créé. Ouvrez le lien envoyé à {{email}} pour le confirmer, puis connectez-vous."
+    }
+  },
+  "forgotPassword": {
+    "title": {
+      "default": "Nouveau mot de passe"
+    },
+    "message": {
+      "default": "Nous envoyons un lien pour choisir un nouveau mot de passe."
+    },
+    "submit": {
+      "default": "Envoyer le lien",
+      "pending": "Envoi…"
+    },
+    "sent": {
+      "default": "Si un compte existe pour {{email}}, le lien arrive dans une minute."
+    },
+    "haveLink": {
+      "default": "J'ai le lien"
+    },
+    "back": {
+      "default": "Revenir à la connexion"
+    }
+  },
+  "resetPassword": {
+    "title": {
+      "default": "Choisir un nouveau mot de passe"
+    },
+    "link": {
+      "label": "Lien de l'e-mail",
+      "hint": "Ouvrez le lien dans votre navigateur, ou collez-le ici."
+    },
+    "password": {
+      "label": "Nouveau mot de passe"
+    },
+    "submit": {
+      "default": "Changer le mot de passe",
+      "pending": "Changement du mot de passe…"
+    },
+    "done": {
+      "default": "Votre mot de passe est changé. Connectez-vous avec le nouveau."
+    },
+    "again": {
+      "default": "Demander un nouveau lien"
     }
   },
   "fields": {
@@ -112,7 +162,8 @@
       "email_not_confirmed": "Votre compte n'est pas encore confirmé. Ouvrez le lien reçu par e-mail. S'il a expiré, inscrivez-vous de nouveau avec la même adresse.",
       "invalid_confirmation_token": "Ce lien n'est pas valide, a expiré ou a déjà servi. Essayez de vous connecter. Si cela échoue, inscrivez-vous de nouveau.",
       "rate_limited": "Trop de tentatives. Patientez un moment avant de réessayer.",
-      "unauthenticated": "Votre session est terminée. Reconnectez-vous."
+      "unauthenticated": "Votre session est terminée. Reconnectez-vous.",
+      "invalid_reset_token": "Ce lien n'est pas valide, a expiré ou a déjà été utilisé. Demandez-en un nouveau."
     },
     "validation": {
       "required": "Remplissez ce champ.",

@@ -1,5 +1,5 @@
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 
@@ -9,6 +9,7 @@ import { tokens } from '@/theme/tokens';
 
 import { type Challenge, login, secondStep } from './auth';
 import { CredentialsForm } from './CredentialsForm';
+import { LockedNotice } from './LockedNotice';
 import { SecondStepForm } from './SecondStepForm';
 import { useSession } from './SessionProvider';
 
@@ -24,6 +25,8 @@ export function LoginScreen() {
   const [isExpired, setExpired] = useState(false);
   // A staff account without its authenticator application: no screen sets it up yet.
   const [isEnrolmentRequired, setEnrolmentRequired] = useState(false);
+  const [lockedUntil, setLockedUntil] = useState<number>();
+  const unlock = useCallback(() => setLockedUntil(undefined), []);
 
   if (challenge) {
     return (
@@ -62,10 +65,12 @@ export function LoginScreen() {
       {session.endedBecause ? <Alert>{errorMessage(t, session.endedBecause)}</Alert> : null}
       {isExpired ? <Alert>{errorMessage(t, 'auth.challenge_expired')}</Alert> : null}
       {isEnrolmentRequired ? <Alert>{t('login.staffEnrolment.default')}</Alert> : null}
+      {lockedUntil === undefined ? null : <LockedNotice until={lockedUntil} onOver={unlock} />}
       <CredentialsForm
         submitLabel={t('login.submit.default')}
         pendingLabel={t('login.submit.pending')}
         passwordAutoComplete="current-password"
+        isLocked={lockedUntil !== undefined}
         onSubmit={async (credentials) => {
           if (!session.api) {
             return { form: 'unknown.default' };
@@ -74,7 +79,11 @@ export function LoginScreen() {
           setEnrolmentRequired(false);
           const result = await login(session.api, credentials);
           if (!result.ok) {
-            return result.errors;
+            const { retryAfter } = result.errors;
+            if (!retryAfter) return result.errors;
+            // The notice says it all: no second message on the form.
+            setLockedUntil(Date.now() + retryAfter * 1000);
+            return undefined;
           }
           if ('challenge' in result && result.challenge.enrolmentRequired) {
             setEnrolmentRequired(true);
@@ -86,6 +95,9 @@ export function LoginScreen() {
           return undefined;
         }}
       />
+      <TextLink onPress={() => router.push('/forgot-password')}>
+        {t('login.forgot.default')}
+      </TextLink>
       <TextLink onPress={() => router.push('/register')}>{t('login.toRegister.default')}</TextLink>
     </ScrollView>
   );
