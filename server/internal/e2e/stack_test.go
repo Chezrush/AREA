@@ -30,6 +30,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	conngrpc "github.com/Chezrush/AREA/server/internal/connector/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/connector/providers"
+	"github.com/Chezrush/AREA/server/internal/connector/providers/ai"
 	connstore "github.com/Chezrush/AREA/server/internal/connector/store"
 	connmigrations "github.com/Chezrush/AREA/server/internal/connector/store/migrations"
 	engineapp "github.com/Chezrush/AREA/server/internal/engine/app"
@@ -226,15 +227,20 @@ func startConnector(t *testing.T, fake *fakeProviders, verifier *authtoken.Verif
 	if err != nil {
 		t.Fatal(err)
 	}
-	built, err := catalog.Build(providers.All())
+	assistant, err := ai.Load("../../../prompts", "deterministic")
 	if err != nil {
 		t.Fatal(err)
 	}
-	declared, err := catalog.OAuthProviders(providers.All())
+	modules := append(providers.All(), assistant)
+	built, err := catalog.Build(modules)
 	if err != nil {
 		t.Fatal(err)
 	}
-	handlers, err := catalog.Registry(providers.All())
+	declared, err := catalog.OAuthProviders(modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handlers, err := catalog.Registry(modules)
 	if err != nil {
 		t.Fatal(err)
 	}

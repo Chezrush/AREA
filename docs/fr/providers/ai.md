@@ -1,0 +1,57 @@
+> **Traduction** de [`docs/en/providers/ai.md`](../../en/providers/ai.md). En cas d'écart, la version anglaise fait foi.
+
+# IA
+
+Code : `server/internal/connector/providers/ai/`. Prompts : [`prompts/`](../../../prompts/README.md).
+
+IA donne un texte à un modèle, avec une instruction prise dans un fichier versionné. Aucun compte n'est à
+connecter. Le seul modèle aujourd'hui est déterministe : il applique les règles écrites dans le prompt,
+donc rien ne quitte la machine.
+
+## Composants
+
+| Composant | Type | Paramètres | Clés publiées |
+| --- | --- | --- | --- |
+| `classify` | réaction | `text` (1 à 10 000 caractères), `prompt_name`, `prompt_version` | `category` |
+
+`classify` trouve la catégorie d'un message, par exemple d'un nouvel e-mail ou d'une nouvelle issue. Une
+condition peut ensuite tester `{{ node_<id>.category }}`.
+
+| `prompt_name` | Catégories |
+| --- | --- |
+| `sort_messages` | `urgent`, `billing`, `other` |
+
+`v1` ne connaît que des mots anglais, `v2` connaît des mots anglais et français.
+
+## Versions des prompts
+
+- Les versions proposées par `/about.json` sont les fichiers de `prompts/<nom>/`, lus au démarrage de
+  `connector`. Un fichier inutilisable empêche le démarrage, avec son nom dans l'erreur.
+- La version est un paramètre de l'étape. Une autre version est refusée à l'enregistrement du workflow
+  (422, `workflow.invalid_param`).
+- Une version fusionnée dans `main` n'est ni modifiée ni supprimée : les workflows qui la nomment
+  changeraient ou échoueraient. Une correction est une nouvelle version
+  ([règle](../../../prompts/README.md)).
+- Une version donnée par une référence (`{{ … }}`) n'est connue qu'à l'exécution : inconnue, elle fait
+  alors échouer l'étape.
+
+## Configuration
+
+| Variable | Défaut | Rôle |
+| --- | --- | --- |
+| `CONNECTOR_AI_MODEL_IMPL` | `deterministic` | Modèle utilisé ; `connector` ne démarre pas avec une valeur inconnue |
+| `CONNECTOR_AI_PROMPTS_DIR` | `/etc/area/prompts` | Dossier des prompts, où Compose monte `prompts/` |
+
+## Règles
+
+- L'instruction et le texte du message sont deux champs séparés de la requête au modèle.
+- Une réponse qui n'est pas une catégorie du prompt fait échouer l'étape avec `provider.rejected` : elle
+  n'est jamais publiée.
+- La réaction n'a aucun effet de bord : la réessayer est toujours sans risque.
+
+## Limites
+
+- Le modèle déterministe cherche des mots entiers. Il ne comprend ni une phrase ni une négation :
+  « this is not urgent » donne `urgent`.
+- IA ne compte pas dans le nombre de services exigé par le sujet (S ≥ 5) : il n'appelle aucun tiers. Il
+  n'a aucune action, donc il ne peut pas démarrer un workflow.

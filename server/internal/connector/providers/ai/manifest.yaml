@@ -1,0 +1,19 @@
+# The reaction calls no third party with the deterministic model (docs/en/providers/ai.md).
+id: ai
+manifest_version: 1
+name: { en: AI, fr: IA }
+description: { en: "Sort texts with a versioned prompt", fr: "Trier des textes avec un prompt versionné" }
+auth: { type: none }
+reactions:
+  - id: classify
+    description: { en: "Find the category of a message", fr: "Trouver la catégorie d'un message" }
+    side_effect: false
+    params:
+      type: object
+      required: [text, prompt_name, prompt_version]
+      properties:
+        text: { type: string, label: { en: Message, fr: Message }, minLength: 1, maxLength: 10000 }
+        prompt_name: { type: string, label: { en: Prompt, fr: Prompt }, enum: [sort_messages] }
+        # Replaced at start-up by the versions found in the prompts folder (ADR 0015).
+        prompt_version: { type: string, label: { en: "Prompt version", fr: "Version du prompt" }, enum: [prompt_versions] }
+    outputs: { category: string }

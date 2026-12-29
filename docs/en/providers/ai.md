@@ -1,0 +1,54 @@
+# AI
+
+Code: `server/internal/connector/providers/ai/`. Prompts: [`prompts/`](../../../prompts/README.md).
+
+AI gives a text to a model, with an instruction taken from a versioned file. It has no account to
+connect. The only model today is deterministic: it applies the rules written in the prompt, so nothing
+leaves the machine.
+
+## Components
+
+| Component | Kind | Parameters | Published keys |
+| --- | --- | --- | --- |
+| `classify` | reaction | `text` (1 to 10,000 characters), `prompt_name`, `prompt_version` | `category` |
+
+`classify` finds the category of a message, for example of a new e-mail or a new issue. A condition can
+then test `{{ node_<id>.category }}`.
+
+| `prompt_name` | Categories |
+| --- | --- |
+| `sort_messages` | `urgent`, `billing`, `other` |
+
+`v1` knows English words only, `v2` knows English and French ones.
+
+## Prompt versions
+
+- The versions offered by `/about.json` are the files of `prompts/<name>/`, read when `connector` starts.
+  A file that cannot be used stops the start, with its name in the error.
+- The version is a parameter of the step. Another one is refused when the workflow is saved (422,
+  `workflow.invalid_param`).
+- A version merged into `main` is neither edited nor deleted: the workflows that name it would change
+  or fail. A correction is a new version ([rule](../../../prompts/README.md)).
+- A version given by a reference (`{{ … }}`) is only known when the workflow runs: an unknown one then
+  fails the step.
+
+## Configuration
+
+| Variable | Default | Role |
+| --- | --- | --- |
+| `CONNECTOR_AI_MODEL_IMPL` | `deterministic` | Model used; `connector` does not start with an unknown value |
+| `CONNECTOR_AI_PROMPTS_DIR` | `/etc/area/prompts` | Folder of the prompts, where Compose mounts `prompts/` |
+
+## Rules
+
+- The instruction and the text of the message are two separate fields of the request to the model.
+- An answer that is not a category of the prompt fails the step with `provider.rejected`: it is never
+  published.
+- The reaction has no side effect, so retrying it is always safe.
+
+## Limits
+
+- The deterministic model looks for whole words. It understands neither a sentence nor a negation:
+  "this is not urgent" is `urgent`.
+- AI does not count towards the number of services required by the subject (S ≥ 5): it reaches no third
+  party. It has no action, so it cannot start a workflow.
