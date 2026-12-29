@@ -3,23 +3,20 @@
 How to wire [`authkit/`](../../authkit) into a Go service and how to use it
 ([ADR 0027](adr/0027-identity-library.md)). It is for whoever builds the back-office on top of it, and for
 anyone adding a feature. The behaviour and the public routes of each area have their own pages:
-[second factor](second-factor.md), [platform roles](platform-roles.md), [audit log](audit-log.md) and
-[sign-in providers](providers/sign-in.md).
-
-The parts marked **(#673)**, the first sign-in of the staff and the session rule that goes with it, come
-with issue #673.
+[second factor](second-factor.md), [forgotten password](password-reset.md),
+[platform roles](platform-roles.md), [audit log](audit-log.md) and [sign-in providers](providers/sign-in.md).
 
 ## 1. What it does, and what it does not
 
 | Area | In the library | Not there |
 | --- | --- | --- |
-| Accounts | Registration, e-mail confirmation, check of email and password | Password reset or change, e-mail change, disabling, deletion, export |
-| Sessions | Opening, validation, sliding lifetimes, closing, re-authentication | Listing sessions, closing all those of an account on request |
-| Second factor | TOTP, recovery codes, passkeys, login challenge; first staff enrollment (#673) | Reset by an administrator, passkey without password |
+| Accounts | Registration, e-mail confirmation, check of email and password, reset of a forgotten password | Change of password by a signed-in user, e-mail change, disabling, deletion, export |
+| Sessions | Opening (product or back-office), validation, sliding lifetimes, closing, re-authentication | Listing sessions, closing all those of an account on request |
+| Second factor | TOTP, recovery codes, passkeys, login challenge, first staff enrollment | Reset by an administrator, passkey without password |
 | Platform roles | Types, permission matrix, storage of the roles | Any route or middleware that checks them (#423) |
 | Audit log | Write, list, CSV export | Purge; nothing writes to it yet (#425) |
 | Sign-in providers | Declaration and discovery of Google and Microsoft | The sign-in flows (#527 to #530) |
-| Events | Outbox and e-mail handler for factor changes | Emitters of `factor_reset` and `role_changed` |
+| Events | Outbox and e-mail handler for factor and password changes | Emitters of `factor_reset` and `role_changed` |
 
 It has **no HTTP handler, no cookie, no gRPC, no environment variable and no rate limit**: it returns Go
 values, and the host does the rest. It also **does no cryptography**: password hashing, randomness, digests
@@ -36,7 +33,7 @@ Team roles ([ADR 0020](adr/0020-ownership-and-teams.md)) are not part of it.
 | `principal`, `access` | Who calls, platform roles, permissions. **No database** |
 | `password`, `verification`, `session` | Accounts, one-time tokens, sessions |
 | `secondfactor`, `secondfactor/{totp,recovery,passkey}` | Login challenge and factors |
-| `secondfactor/enrolment` (#673) | First sign-in of a staff member |
+| `secondfactor/enrolment` | First sign-in of a staff member |
 | `federation`, `providers/{google,microsoft}` | Sign-in providers; `federation/federationtest` is the fake one |
 | `audit`, `events` | Audit log, outbox handler |
 | `storage`, `storage/postgres` | Interfaces, their PostgreSQL implementation and the migrations |
@@ -70,10 +67,10 @@ the standard library). The server image gets it as a second build context:
 | `password.Secrets` | `HashPassword`, `VerifyPassword`, `NewToken`, `HashToken` | accounts | `app.Secrets`, over `platform/crypto` (argon2id, SHA-256) |
 | `verification.Secrets` | `NewToken`, `HashToken` | sessions, challenges | the same |
 | `recovery.Secrets` | `RandomBytes`, `HashToken` | TOTP, recovery codes, passkeys | the same |
-| `enrolment.Secrets` (#673) | `NewToken`, `HashToken`, `RandomBytes` | staff enrollment | the same |
+| `enrolment.Secrets` | `NewToken`, `HashToken`, `RandomBytes` | staff enrollment | the same |
 | `totp.Cipher` | `Seal`, `Open`, `KeyID` | TOTP secrets at rest | `crypto.Envelope` (AES-256-GCM) |
-| `password.Mailer` | `SendConfirmation` | registration | `identity/mail` |
-| `enrolment.Mailer` (#673) | `SendEnrolmentCode` | staff enrollment | `identity/mail` |
+| `password.Mailer` | `SendConfirmation`, `SendPasswordReset` | registration, forgotten password | `identity/mail` |
+| `enrolment.Mailer` | `SendEnrolmentCode` | staff enrollment | `identity/mail` |
 | `events.Mailer` | `SendEvent` | outbox handler | `identity/mail` |
 | `postgres.Queue` | `EnqueueTx(ctx, tx pgx.Tx, eventID)` | outbox | `identity/eventjobs`, over `platform/queue` |
 | `Clock` (one per package, same method) | `Now() time.Time` | almost everything | `clock.System` |
@@ -91,7 +88,9 @@ it (`server/internal/identity/config.go` and `signin.go`).
 | Variable | Default | Goes to |
 | --- | --- | --- |
 | `IDENTITY_CONFIRMATION_TTL` | `24h` (at least that) | `password.Settings.ConfirmationTTL` |
-| `IDENTITY_SMTP_TIMEOUT` | `5s` | `SendTimeout` of accounts, enrollment (#673) and events |
+| `IDENTITY_PASSWORD_RESET_TTL` | `1h` (at least `1m`) | `password.Settings.ResetTTL` |
+| `IDENTITY_PASSWORD_RESET_URL` | `http://localhost:8080/reset-password` | the mailer of the host, which builds the link |
+| `IDENTITY_SMTP_TIMEOUT` | `5s` | `SendTimeout` of accounts, enrollment and events |
 | `IDENTITY_HASH_CONCURRENCY` | `4` | `password.Settings.HashConcurrency` |
 | `IDENTITY_SESSION_IDLE_TTL` / `_MAX_TTL` | `720h` / `2160h` | `session.Settings.User` |
 | `IDENTITY_BACKOFFICE_SESSION_IDLE_TTL` / `_MAX_TTL` | `30m` / `8h` | `session.Settings.BackOffice` |
@@ -103,7 +102,9 @@ it (`server/internal/identity/config.go` and `signin.go`).
 | `IDENTITY_EVENT_MAX_ATTEMPTS` / `_CONCURRENCY` | `15` / `2` | the event queue of the host |
 | `IDENTITY_GOOGLE_*`, `IDENTITY_MICROSOFT_*`, `IDENTITY_PROVIDER_*` | see [sign-in providers](providers/sign-in.md) | `authkit.Config` |
 
-The TOTP issuer is not a variable: `identity` passes `"AREA"`.
+The TOTP issuer is not a variable: `identity` passes `"AREA"`. `Origins` also takes the origin of an
+Android app, `android:apk-key-hash:<SHA-256 of its certificate, base64url>`, next to at least one web origin;
+an iOS app sends the `https` origin and needs no entry ([mobile passkeys](mobile/passkeys.md)).
 
 **The library validates only the relying party and the providers.** A zero lifetime gives dead sessions, and
 `HashConcurrency: 0` blocks every password operation until it fails with `password.ErrBusy`: validate your
@@ -116,9 +117,10 @@ Fixed in the code, not configurable:
 | Email / password / idempotency key | 254 / 12 to 128 / 255 characters |
 | Login challenge | 5 minutes, 5 attempts |
 | TOTP | SHA-1, 6 digits, 30 s step, one step before and after |
+| Password reset | one link per account, single use; 32 e-mails prepared at once |
 | Recovery codes | 10 per set |
 | Passkey ceremony / name / answer | 5 minutes / 64 characters / 64 KiB |
-| Staff enrollment (#673) | 10 minutes per stage, 5 codes tried, one e-mail a minute and 5 an hour |
+| Staff enrollment | 10 minutes per stage, 5 codes tried, one e-mail a minute and 5 an hour |
 
 ### 3.3 Storage and migrations
 
@@ -160,6 +162,7 @@ store := postgres.New(pool).WithOutbox(postgres.NewOutbox(host.Queue))
 // 2. Accounts and sessions.
 accounts := password.New(store, host.Secrets, host.Mailer, host.Clock, password.Settings{
 	ConfirmationTTL: 24 * time.Hour,
+	ResetTTL:        time.Hour,
 	SendTimeout:     sendTimeout,
 	HashConcurrency: 4, // never 0: no password could be hashed
 }, host.Logger)
@@ -181,7 +184,7 @@ if err != nil {
 second := secondfactor.New(store, sessions, host.Secrets, host.Clock, host.Logger,
 	secondfactor.TOTP(authenticator), secondfactor.Passkeys(passkeys), secondfactor.RecoveryCodes(codes))
 enrolments := enrolment.New(store, authenticator, sessions, host.Secrets, host.Mailer, host.Clock,
-	sendTimeout, host.Logger) // #673
+	sendTimeout, host.Logger)
 
 // 4. Events and audit log.
 handler := events.NewHandler(store, host.Mailer, host.Clock, sendTimeout)
@@ -190,6 +193,9 @@ auditLog := audit.New(store, host.Clock)
 
 `Language` of `password.Settings` is left nil here: the account then keeps the default language of the
 database. `identity` passes `lang.Normalize`.
+
+Reset e-mails are sent in the background: at shutdown, once no more requests come in, call `accounts.Wait()`
+**before** closing the pool.
 
 The providers are built separately. `HTTPClient` is required even with no provider, and nothing is called at
 start-up:
@@ -212,7 +218,7 @@ nothing. This needs both:
 
 `Handle` sends the e-mail and marks the event handled. Delivery is at least once, so an e-mail can be sent
 twice. An event of a deleted account, or already handled, is ignored. Today the events emitted are
-`factor_enabled`, `factor_disabled`, `passkey_added` and `passkey_removed`. `factor_reset` and
+`factor_enabled`, `factor_disabled`, `passkey_added`, `passkey_removed` and `password_changed`. `factor_reset` and
 `role_changed` are defined and handled, but nothing emits them. A new kind needs its constant, its case in
 `Event.Validate`, a migration of the `ck_outbox_events_kind` constraint and its e-mail.
 
@@ -244,12 +250,30 @@ user, err := accounts.Authenticate(ctx, email, pw)
   same hashing work. It does not limit attempts: the host does.
 - `Authenticate` opens **no session**. Follow the flow below.
 
+**Forgotten password** ([routes and limits](password-reset.md)):
+
+```go
+// Always answers the same, before looking for the account.
+err := accounts.RequestPasswordReset(ctx, email, "fr")
+// Later, with the token of the link.
+user, err := accounts.ResetPassword(ctx, token, newPassword) // opens no session
+```
+
+- `RequestPasswordReset` returns only a `ValidationError` (a value that no account can have). Unknown,
+  unconfirmed and staff accounts without TOTP get no e-mail; a sending that fails is logged, not returned.
+- `ResetPassword` closes every session, login and enrollment challenge and pending ceremony of the account and
+  keeps its second factors. It returns `ErrInvalidResetToken` for a token that is unknown, expired, replaced
+  or used.
+- Because a reset can run while someone signs in with the former password, call `accounts.Unchanged` after
+  opening what the password gave (4.2).
+- Neither call limits attempts: the host does.
+
 ### 4.2 Sign-in
 
 ```mermaid
 flowchart TD
     A[accounts.Authenticate] -->|error| X[Refused]
-    A --> B{"enrolments.Required (#673):<br/>staff without confirmed TOTP?"}
+    A --> B{"enrolments.Required:<br/>staff without confirmed TOTP?"}
     B -->|yes| C[enrolments.Start: e-mail code]
     C --> D[enrolments.Begin: TOTP secret]
     D --> E["enrolments.Confirm: recovery codes<br/>and session of two steps"]
@@ -261,6 +285,8 @@ flowchart TD
     H --> I[Session of two steps]
 ```
 
+The `answer…` functions are yours: they write the response.
+
 **The order matters**: ask `enrolments.Required` first, or a staff member without TOTP who has a passkey
 gets an ordinary challenge instead of the enrollment, and one with no factor gets a session that is refused at
 its first use.
@@ -270,31 +296,51 @@ user, err := accounts.Authenticate(ctx, email, pw)
 if err != nil {
 	return err
 }
+const backOffice = false // true only on the sign-in route of the back-office
 // Staff without TOTP first: they get no session and no ordinary second step.
 mustEnroll, err := enrolments.Required(ctx, user.ID)
 if err != nil {
 	return err
 }
 if mustEnroll {
-	challenge, err := enrolments.Start(ctx, user) // e-mails a 6-digit code
-	// answer challenge.Token
+	challenge, err := enrolments.Start(ctx, user, backOffice) // e-mails a 6-digit code
+	if err != nil {
+		return err
+	}
+	return answerEnrolment(challenge) // its Token
 }
-challenge, err := second.Challenge(ctx, user.ID) // nil: no second factor
+// nil: no second factor. For the back-office it is never nil without an error.
+challenge, err := second.Challenge(ctx, user.ID, backOffice)
+if err != nil {
+	return err // session.ErrBackOfficeRefused: answer as for a wrong password
+}
+if challenge != nil {
+	if err := accounts.Unchanged(ctx, user); err != nil { // the password was not reset meanwhile
+		return err
+	}
+	return answerSecondStep(challenge) // Token, Methods, ExpiresAt
+}
+opened, err := sessions.Open(ctx, session.Opening{UserID: user.ID})
 if err != nil {
 	return err
 }
-if challenge != nil {
-	// answer challenge.Token, challenge.Methods, challenge.ExpiresAt
+if err := accounts.Unchanged(ctx, user); err != nil {
+	return errors.Join(err, sessions.Close(ctx, opened.Token))
 }
-opened, err := sessions.Open(ctx, session.Opening{UserID: user.ID})
-// give opened.Token to the client: it is not stored and cannot be read again
+return answerSession(opened) // opened.Token is not stored and cannot be read again
 ```
+
+**Back-office sign-in**: the same flow with `backOffice` true. It is asked at the password step only, recorded
+in the challenge, and the session that ends the sign-in takes it from there: `Complete` and
+`enrolments.Confirm` give `done.BackOffice`. Only a staff account that passes the second step gets one. Answer
+every other account as for a wrong password, including `password.ErrNotConfirmed`, as `identity` does
+(`server/internal/identity/app/session.go`).
 
 ### 4.3 Sessions, lifetimes and re-authentication
 
 ```go
 live, err := sessions.Validate(ctx, token) // session.ErrNoSession; also records the use
-// live.User, live.Level, live.SecondFactor, live.BackOffice, live.ExpiresAt
+// live.User, live.Level, live.SecondFactor, live.BackOffice, live.Roles, live.ExpiresAt
 err = sessions.Close(ctx, token) // closing again succeeds
 ```
 
@@ -303,8 +349,9 @@ err = sessions.Close(ctx, token) // closing again succeeds
 - A session ends after `Idle` without use, and at the latest `Max` after its opening. `Opening.BackOffice`
   chooses the second pair of lifetimes and is kept with the session.
 - `Level` is `session.OneStep` or `session.TwoSteps`.
-- **(#673)** A session of an account with a platform role counts only if it has two steps and the account
-  has a confirmed TOTP. Otherwise `Validate` returns `ErrNoSession`.
+- A session of an account with a platform role counts only if it has two steps and the account has a
+  confirmed TOTP. A back-office session needs two steps (`Open` returns `ErrBackOfficeRefused` without them)
+  and counts only while the account holds a role. Otherwise `Validate` returns `ErrNoSession`.
 
 Before a sensitive action, ask for a recent proof. Opening the session is one.
 
@@ -330,8 +377,7 @@ does not. To do a write and open a session in one transaction, use `sessions.In(
 
 ### 4.4 Roles, permissions, and guarding an admin route
 
-The roles and the matrix are in [platform roles](platform-roles.md). Three checks, all pure functions except
-reading the roles:
+The roles and the matrix are in [platform roles](platform-roles.md). Three checks, all pure functions:
 
 | Call | Question |
 | --- | --- |
@@ -339,46 +385,58 @@ reading the roles:
 | `access.CheckAccountAction(actor, target, permission)` | May this actor use it on **that account**? |
 | `access.CheckRoleChange(actor, target, role)` | May this actor give or remove this role? |
 
-**No route, middleware or interceptor checks a role today** (#423), and neither `ValidateSession` of
-`identity` nor the internal token carries them. This is what a guard inside `identity` has to do:
+**No route checks a role today** (#423). The library and `identity` have what the guard needs; this is the
+recipe.
+
+1. **Sign-in route of the back-office** (`gateway`): call `Login` with `back_office: true`, set by the route,
+   never by a value of the client.
+2. **Cookie**: `CompleteSecondStep` and `ConfirmStaffEnrolment` answer `back_office`. Put such a token in a
+   cookie of the back-office only, and check the flag on **every** route that opens a session, the existing
+   ones included, so that a back-office token never becomes the cookie of the product, nor the reverse.
+3. **Guard**: call `ValidateSession`, then require the flag, the assurance level and the permission:
 
 ```go
-func requireStaff(ctx context.Context, sessions *session.Sessions, roles storage.StaffRoles,
-	token string, permission access.Permission,
-) (principal.Principal, error) {
-	live, err := sessions.Validate(ctx, token)
-	if err != nil {
-		return principal.Principal{}, err // session.ErrNoSession
-	}
-	held, err := roles.Roles(ctx, live.User.ID)
+// In gateway: res is the ValidateSession answer for the token of the back-office cookie.
+func staffOnly(res *identityv1.ValidateSessionResponse, permission access.Permission) (principal.Principal, error) {
+	id, err := uuid.Parse(res.GetUser().GetId())
 	if err != nil {
 		return principal.Principal{}, err
 	}
-	who := principal.Principal{UserID: live.User.ID, Roles: held}
-	if !live.BackOffice || live.Level != session.TwoSteps || !access.Can(who, permission) {
+	who := principal.Principal{UserID: id}
+	for _, role := range res.GetPlatformRoles() {
+		who.Roles = append(who.Roles, principal.Role(role))
+	}
+	// gateway may not import authkit/session: 2 is session.TwoSteps.
+	if !res.GetBackOffice() || res.GetAssuranceLevel() != 2 || !access.Can(who, permission) {
 		return who, access.ErrForbidden
 	}
 	return who, nil
 }
 ```
 
-**Before this guard can pass anyone**: neither `secondfactor.Login.Complete` nor `enrolments.Confirm` sets
-`BackOffice`, so the library's sign-in flows never open a back-office session. The back-office sign-in has to
-carry that flag through them first. Do not work around it with `totp.Verify` then `sessions.Open`: the limit
-on attempts of the challenge would be lost.
-
-Then, for an action on one account:
+4. **Product routes** must refuse a session that answers `back_office`: today `gateway` ignores the flag
+   there.
+5. **Action on an account**: `gateway` cannot read the roles of the target, so `identity` does it in a new
+   call that receives the session token:
 
 ```go
-actor, err := requireStaff(ctx, sessions, store, token, access.AccountsModerate)
+// In identity: the change on one account checks again, with what only identity knows.
+live, err := sessions.Validate(ctx, token)
 if err != nil {
+	return err // session.ErrNoSession
+}
+actor := principal.Principal{UserID: live.User.ID, Roles: live.Roles}
+if !live.BackOffice || live.Level != session.TwoSteps {
+	return access.ErrForbidden
+}
+if _, err := reauth.RequireRecent(ctx, token); err != nil { // sensitive actions
 	return err
 }
 held, err := store.Roles(ctx, target)
 if err != nil {
 	return err
 }
-// Who may act on whom, on top of the permission.
+// CheckAccountAction includes Can(actor, permission).
 err = access.CheckAccountAction(actor, principal.Principal{UserID: target, Roles: held},
 	access.AccountsModerate)
 if err != nil {
@@ -387,7 +445,10 @@ if err != nil {
 // ... the change itself, then the audit entry (4.8)
 ```
 
-Changing roles: the store decides nothing, so check first.
+6. **Errors**: map `access.ErrForbidden` to `403` and record the refusal in the audit log
+   (`Outcome: audit.Denied`).
+
+Changing roles is the same, with `CheckRoleChange`: the store decides nothing, so check first.
 
 ```go
 err := access.CheckRoleChange(actor, principal.Principal{UserID: target, Roles: held}, principal.Support)
@@ -399,10 +460,11 @@ dropped, err := store.GrantRole(ctx, storage.StaffRole{
 })
 ```
 
-- **(#673)** `GrantRole` and `TransferOwner` return `storage.Dropped`. A new role ends the sessions of the
-  account; a **first** role also removes its TOTP, recovery codes, passkeys and pending challenges. Tell the
-  person who grants it. Before #673 both return only an error and remove nothing.
-- `RemoveRole` ends no session; a guard that reads the roles at each call applies it at once.
+- `GrantRole` and `TransferOwner` return `storage.Dropped`. A new role ends the sessions of the account; a
+  **first** role also removes its TOTP, recovery codes, passkeys and pending challenges. Tell the person who
+  grants it.
+- `RemoveRole` ends no session, but `Validate` reads the roles at each call: a back-office session stops
+  counting with the last role.
 - The owner is set from the command line only ([platform roles](platform-roles.md#command-line)).
 
 ### 4.5 Second factor
@@ -461,7 +523,7 @@ not fit; migrate the constraint `ck_sessions_second_factor_method`, which allows
 `recovery_code`; extend `HasSecondFactor` if the method is a factor of its own; add its input to the API
 contract.
 
-### 4.6 Staff enrollment (#673)
+### 4.6 Staff enrollment
 
 Behaviour and limits: [second factor](second-factor.md), "First sign-in of a staff member". After
 `enrolments.Start` (4.2):
@@ -469,7 +531,7 @@ Behaviour and limits: [second factor](second-factor.md), "First sign-in of a sta
 ```go
 app, err := enrolments.Begin(ctx, challenge, emailCode) // the TOTP secret, once
 done, err := enrolments.Confirm(ctx, challenge, appCode)
-// done.Token (session of two steps) and done.RecoveryCodes, once
+// done.Token (session of two steps, done.BackOffice) and done.RecoveryCodes, once
 ```
 
 `Start` sends the e-mail during the call (no outbox). A `HeldError` says in `RetryAfter` how long to wait.
@@ -524,18 +586,19 @@ Test with `errors.Is` (errors are wrapped), and with `errors.AsType` for `passwo
 | `password.ErrKeyTooLong` | 422 | `request.validation_failed` |
 | `password.ErrKeyReused`, `ErrInProgress` | 409 | `idempotency.key_reused`, `idempotency.in_progress` |
 | `password.ErrInvalidToken` | 422 | `auth.invalid_confirmation_token` |
-| `password.ErrWrongCredentials` | 401 | `auth.invalid_credentials` |
+| `password.ErrWrongCredentials`; `session.ErrBackOfficeRefused` at sign-in | 401 | `auth.invalid_credentials` |
+| `password.ErrInvalidResetToken` | 422 | `auth.invalid_reset_token` |
 | `password.ErrNotConfirmed` | 403 | `auth.email_not_confirmed` |
-| `password.ErrBusy`, `ErrEmailNotSent`; `enrolment.ErrCodeNotSent` (#673) | 503 | `server.unavailable` |
+| `password.ErrBusy`, `ErrEmailNotSent`; `enrolment.ErrCodeNotSent` | 503 | `server.unavailable` |
 | `session.ErrNoSession` | 401 | `auth.unauthenticated` |
 | `session.ErrReauthenticationRequired` | 403 | `auth.reauthentication_required` |
-| `secondfactor.ErrChallengeExpired`; `enrolment.ErrExpired` (#673) | 401 | `auth.challenge_expired` |
-| `secondfactor.ErrRefused`, `totp.ErrInvalidCode`; `enrolment.ErrWrongCode` (#673) | 401 | `auth.invalid_second_step` |
+| `secondfactor.ErrChallengeExpired`; `enrolment.ErrExpired` | 401 | `auth.challenge_expired` |
+| `secondfactor.ErrRefused`, `totp.ErrInvalidCode`; `enrolment.ErrWrongCode` | 401 | `auth.invalid_second_step` |
 | `totp.ErrAlreadyEnabled` | 409 | `auth.factor_already_enabled` |
-| `totp.ErrNotEnrolled`; `enrolment.ErrNotStarted` (#673) | 409 | `auth.enrolment_not_started` |
+| `totp.ErrNotEnrolled`; `enrolment.ErrNotStarted` | 409 | `auth.enrolment_not_started` |
 | `totp.ErrNotEnabled`, `recovery.ErrNotEnabled` | 409 | `auth.factor_not_enabled` |
 | `totp.ErrStaffFactor`, `passkey.ErrStaffNeedsTOTP` | 403 | `auth.factor_required` |
-| `enrolment.HeldError` (#673) | 429 + `Retry-After` | `auth.rate_limited` |
+| `enrolment.HeldError` | 429 + `Retry-After` | `auth.rate_limited` |
 | `passkey.ErrNoCeremony` (registration) | 409 | `auth.enrolment_not_started` |
 | `passkey.ErrRejected` (registration) | 422 | `auth.passkey_rejected` |
 | `passkey.ErrRejected` and `ErrCloned` (sign-in, re-authentication) | 401 | `auth.invalid_second_step` |
@@ -568,14 +631,15 @@ To test a host:
 
 ## 7. What is missing
 
-- Back-office: no sign-in route, no way for the flows to open a back-office session (4.4), no guard and no
-  admin route (#423); roles are not in the internal token.
-- Accounts: no password reset or change, no e-mail change, no disabling, deletion or export, although
+- Back-office: no public sign-in route or cookie (#423, #424), no guard and no admin route (4.4). The internal
+  token carries no roles, so only `gateway`, through `ValidateSession`, and `identity` know them.
+- Accounts: no change of password or e-mail by a signed-in user, no disabling, deletion or export, although
   permissions such as `accounts.moderate` and `accounts.erase` exist.
 - No reset of a second factor, although `accounts.reset_second_factor` and the `factor_reset` event exist. A
   staff member who lost their phone has no way back through the API.
-- No client screen manages the factors (#508, #512) or enrolls the staff (#313); the mobile app has no
-  passkey.
+- No client screen manages the authenticator application (#508, #512) or enrolls the staff (#313). Passkeys
+  have screens on the web and in the app; the app ones have not been tried on a device and iOS is not built
+  ([mobile passkeys](mobile/passkeys.md)). The link of a password reset opens the web page, not the app.
 - Sign-in with a provider (#527 to #530) and passkey without password (#507).
 - Audit log: nothing writes to it, nothing purges it (#425).
 - No rotation of the TOTP key.
