@@ -1,4 +1,4 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
@@ -27,6 +27,9 @@ export function LoginScreen() {
   const [isEnrolmentRequired, setEnrolmentRequired] = useState(false);
   const [lockedUntil, setLockedUntil] = useState<number>();
   const unlock = useCallback(() => setLockedUntil(undefined), []);
+  // This screen stays mounted under the reset screens: a new password may have lifted the limit, so
+  // coming back gives the button back. The server refuses again if it still has to.
+  useFocusEffect(unlock);
 
   if (challenge) {
     return (
@@ -71,6 +74,8 @@ export function LoginScreen() {
         pendingLabel={t('login.submit.pending')}
         passwordAutoComplete="current-password"
         isLocked={lockedUntil !== undefined}
+        // Another address has its own limit.
+        onEmailChange={unlock}
         onSubmit={async (credentials) => {
           if (!session.api) {
             return { form: 'unknown.default' };

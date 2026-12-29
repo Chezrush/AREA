@@ -31,6 +31,7 @@ export interface CredentialsFormProps {
   passwordHint?: string;
   /** Turns the submit off, while a limit refuses every attempt. */
   isLocked?: boolean;
+  onEmailChange?: () => void;
   onSubmit: SubmitCredentials;
 }
 
@@ -41,6 +42,7 @@ export function CredentialsForm({
   passwordAutoComplete,
   passwordHint,
   isLocked = false,
+  onEmailChange,
   onSubmit,
 }: CredentialsFormProps) {
   const { t } = useTranslation();
@@ -67,7 +69,10 @@ export function CredentialsForm({
           <TextField
             label={t('fields.email.default')}
             value={field.value}
-            onChangeText={field.onChange}
+            onChangeText={(email) => {
+              field.onChange(email);
+              onEmailChange?.();
+            }}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}

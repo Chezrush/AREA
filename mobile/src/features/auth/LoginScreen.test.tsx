@@ -9,7 +9,11 @@ import { LoginScreen } from './LoginScreen';
 import { useSession } from './SessionProvider';
 
 const mockRouter = { push: jest.fn() };
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({
+  Stack: { Screen: () => null },
+  useFocusEffect: () => {},
+  useRouter: () => mockRouter,
+}));
 jest.mock('./SessionProvider', () => ({ useSession: jest.fn() }));
 
 const signIn = jest.fn(async (_token: string) => {});

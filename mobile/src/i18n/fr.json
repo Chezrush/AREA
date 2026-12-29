@@ -79,7 +79,7 @@
       "default": "Mot de passe oublié ?"
     },
     "locked": {
-      "message": "Trop de tentatives. Réessayez dans {{minutes}} min, ou choisissez un nouveau mot de passe.",
+      "message": "Trop de tentatives. Réessayez dans {{minutes}} min. Si vous avez oublié votre mot de passe, vous pouvez en choisir un nouveau.",
       "over": "Vous pouvez réessayer."
     }
   },

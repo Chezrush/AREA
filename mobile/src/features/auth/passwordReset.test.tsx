@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 
 import { createAreaApi } from '@/api/client';
 import { i18n } from '@/i18n';
@@ -11,7 +12,15 @@ import { ResetPasswordScreen } from './ResetPasswordScreen';
 import { useSession } from './SessionProvider';
 
 const mockRouter = { push: jest.fn(), dismissTo: jest.fn() };
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => mockRouter }));
+let mockFocus = () => {};
+jest.mock('expo-router', () => ({
+  Stack: { Screen: () => null },
+  // Kept, to give the screen the focus back as a navigation would.
+  useFocusEffect: (effect: () => void) => {
+    mockFocus = effect;
+  },
+  useRouter: () => mockRouter,
+}));
 jest.mock('./SessionProvider', () => ({ useSession: jest.fn() }));
 
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -163,6 +172,58 @@ describe('LoginScreen past the limit', () => {
     expect(screen.queryByText(/Try again in/)).not.toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
     jest.useRealTimers();
+  });
+});
+
+describe('LoginScreen locked, then left', () => {
+  async function lock() {
+    serverAnswers(() => refusal(429, { code: 'auth.rate_limited' }, { 'Retry-After': '600' }));
+    await render(<LoginScreen />);
+    await fireEvent.changeText(screen.getByLabelText('Email'), 'ada@example.org');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'a long password');
+    await fireEvent.press(screen.getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByText(/Try again in 10 min/)).toBeOnTheScreen();
+  }
+
+  const expectUnlocked = () => {
+    expect(screen.queryByText(/Try again in/)).not.toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
+  };
+
+  it('gives the button back when it gets the focus again, after a reset', async () => {
+    await lock();
+
+    await act(async () => mockFocus());
+
+    expectUnlocked();
+  });
+
+  it('gives the button back for another address', async () => {
+    await lock();
+
+    await fireEvent.changeText(screen.getByLabelText('Email'), 'grace@example.org');
+
+    expectUnlocked();
+  });
+});
+
+describe('the confirmation of a reset', () => {
+  it.each([
+    ['ios', 1],
+    ['android', 0],
+  ] as const)('is announced on %s by one means only', async (os, announcements) => {
+    const platform = jest.replaceProperty(Platform, 'OS', os);
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    announce.mockClear();
+    serverAnswers(() => new Response(null, { status: 204 }));
+    await render(<ResetPasswordScreen />);
+
+    await sendNewPassword(TOKEN, 'a new passphrase');
+
+    expect(await screen.findByText(/Your password is changed/)).toBeOnTheScreen();
+    expect(announce).toHaveBeenCalledTimes(announcements);
+    platform.restore();
+    announce.mockRestore();
   });
 });
 

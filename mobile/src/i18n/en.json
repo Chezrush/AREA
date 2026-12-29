@@ -79,7 +79,7 @@
       "default": "Forgot your password?"
     },
     "locked": {
-      "message": "Too many attempts. Try again in {{minutes}} min, or choose a new password.",
+      "message": "Too many attempts. Try again in {{minutes}} min. If you forgot your password, you can choose a new one.",
       "over": "You can try again now."
     }
   },

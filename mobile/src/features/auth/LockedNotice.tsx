@@ -24,9 +24,6 @@ export function LockedNotice({ until, onOver }: LockedNoticeProps) {
   const minutes = Math.max(1, Math.ceil(secondsUntil(until) / 60));
   const message = t('login.locked.message', { minutes });
 
-  // Android reads the live region of the notice; iOS has none.
-  useEffect(() => AccessibilityInfo.announceForAccessibility(message), [message]);
-
   useEffect(() => {
     const timer = setInterval(() => {
       setTick((tick) => tick + 1);
