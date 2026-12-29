@@ -40,6 +40,12 @@ then test `{{ node_<id>.category }}`.
 `GET /api/v1/runs/{runId}` shows `prompt_name` and `prompt_version` in the `inputs` of the step.
 `server/internal/e2e/prompt_test.go` plays this scenario, from `v2` back to `v1`.
 
+## Compare two versions
+
+`make prompt-compare A=v1 B=v2`, from the repository root, prints the accuracy of both versions on the
+same labeled messages ([how it works](../../../prompts/README.md)). It calls the `classify` reaction, as
+a workflow does, and needs neither a running stack nor a network.
+
 ## Configuration
 
 | Variable | Default | Role |
@@ -56,6 +62,8 @@ then test `{{ node_<id>.category }}`.
 
 ## Limits
 
+- The labeled messages are few and were written by the team: the accuracy compares two versions, it does
+  not say how the prompt does on real messages.
 - The deterministic model looks for whole words. It understands neither a sentence nor a negation:
   "this is not urgent" is `urgent`.
 - AI does not count towards the number of services required by the subject (S ≥ 5): it reaches no third

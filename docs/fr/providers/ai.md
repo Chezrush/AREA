@@ -44,6 +44,12 @@ condition peut ensuite tester `{{ node_<id>.category }}`.
 `GET /api/v1/runs/{runId}` montre `prompt_name` et `prompt_version` dans les `inputs` de l'étape.
 `server/internal/e2e/prompt_test.go` joue ce scénario, de `v2` à `v1`.
 
+## Comparer deux versions
+
+`make prompt-compare A=v1 B=v2`, à la racine du dépôt, affiche l'exactitude (`accuracy`) des deux versions
+sur les mêmes messages étiquetés ([fonctionnement](../../../prompts/README.md)). La commande appelle la
+réaction `classify`, comme un workflow, et n'a besoin ni d'une pile lancée ni du réseau.
+
 ## Configuration
 
 | Variable | Défaut | Rôle |
@@ -60,6 +66,8 @@ condition peut ensuite tester `{{ node_<id>.category }}`.
 
 ## Limites
 
+- Les messages étiquetés sont peu nombreux et écrits par l'équipe : l'exactitude compare deux versions,
+  elle ne dit pas ce que vaut le prompt sur de vrais messages.
 - Le modèle déterministe cherche des mots entiers. Il ne comprend ni une phrase ni une négation :
   « this is not urgent » donne `urgent`.
 - IA ne compte pas dans le nombre de services exigé par le sujet (S ≥ 5) : il n'appelle aucun tiers. Il
