@@ -19,7 +19,8 @@ then test `{{ node_<id>.category }}`.
 | --- | --- |
 | `sort_messages` | `urgent`, `billing`, `other` |
 
-`v1` knows English words only, `v2` knows English and French ones.
+`v1` knows English words only, `v2` knows English and French ones, and `v3` also recognizes a few ways to
+say that a message is not urgent. The [comparisons](../features/ai-prompt.md#5-dated-comparisons-are-committed) measure them.
 
 ## Prompt versions
 
@@ -34,7 +35,9 @@ then test `{{ node_<id>.category }}`.
 
 ## Go back to an older version
 
-1. Choose the older version in the step and save: in the builder, or with `PUT /api/v1/workflows/{workflowId}`.
+1. Save the workflow with the older version in the step: `PUT /api/v1/workflows/{workflowId}`
+   ([command](../features/ai-prompt.md#2-the-version-is-configuration-and-a-rollback-applies-to-the-next-run)).
+   The builder chooses a version when a workflow is created, but cannot open a saved one yet.
 2. The next run uses it. Nothing is rebuilt nor restarted, and a run already created keeps its version.
 
 `GET /api/v1/runs/{runId}` shows `prompt_name` and `prompt_version` in the `inputs` of the step.
@@ -64,7 +67,7 @@ a workflow does, and needs neither a running stack nor a network.
 
 - The labeled messages are few and were written by the team: the accuracy compares two versions, it does
   not say how the prompt does on real messages.
-- The deterministic model looks for whole words. It understands neither a sentence nor a negation:
-  "this is not urgent" is `urgent`.
+- The deterministic model looks for whole words. It understands no sentence: "this isn't
+  urgent" is `urgent`, even with `v3`, which only knows a few phrases such as "not urgent".
 - AI does not count towards the number of services required by the subject (S ≥ 5): it reaches no third
   party. It has no action, so it cannot start a workflow.
