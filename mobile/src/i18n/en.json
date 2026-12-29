@@ -169,7 +169,7 @@
       "unauthenticated": "Your session has ended. Log in again.",
       "invalid_reset_token": "This link is not valid, has expired or was already used. Ask for a new one.",
       "reauthentication_required": "Confirm who you are, then try again.",
-      "passkey_not_found": "This passkey does not exist any more. Reload the page.",
+      "passkey_not_found": "This passkey does not exist any more.",
       "passkey_rejected": "This passkey was not accepted. Try again.",
       "passkey_already_registered": "This passkey is already registered.",
       "enrolment_not_started": "The request took too long. Try again.",
@@ -184,7 +184,7 @@
       "invalid": "This value is not allowed."
     },
     "request": {
-      "invalid": "The request could not be read. Reload the page and try again.",
+      "invalid": "The request could not be read. Try again.",
       "validation_failed": "Some values are not valid. Correct them and try again."
     },
     "server": {
@@ -350,7 +350,8 @@
         "last": "It is your last second step: signing in will only ask for your password, and your recovery codes will stop working.",
         "submit": "Delete the passkey",
         "cancel": "Cancel",
-        "done": "The passkey “{{name}}” is deleted."
+        "done": "The passkey “{{name}}” is deleted.",
+        "pending": "Deleting…"
       }
     },
     "serverUnsupported": "This server does not offer passkeys. Ask its administrator to update it.",

@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import type { ReactNode } from 'react';
 import { Passkey } from 'react-native-passkey';
 
 import { createAreaApi } from '@/api/client';
 import { useSession } from '@/features/auth/SessionProvider';
-import { fakeServer, fakeSession, withQueryClient } from '@/features/workflows/testing';
+import { fakeServer, fakeSession } from '@/features/workflows/testing';
 import { i18n } from '@/i18n';
 
+import { PendingRecoveryCodes } from './PendingRecoveryCodes';
 import { SecurityScreen } from './SecurityScreen';
 
 let mockAddress = 'https://area.example';
@@ -31,16 +34,47 @@ const factors = (passkeys: object[]) => ({
   passkeys,
 });
 const creation = { publicKey: { rp: { id: 'area.example' }, challenge: 'abc' } };
+const testQueryClient = () =>
+  new QueryClient({
+    defaultOptions: {
+      queries: { retry: false, gcTime: Number.POSITIVE_INFINITY },
+      mutations: { gcTime: Number.POSITIVE_INFINITY },
+    },
+  });
+const withClient = (client: QueryClient, children: ReactNode) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+);
+/** An answer the test gives when it wants to. */
+function held() {
+  let give: (response: Response) => void = () => {};
+  const response = new Promise<Response>((resolve) => {
+    give = resolve;
+  });
+  return { route: () => response, give };
+}
 const reauthentication = () =>
   Response.json({ code: 'auth.reauthentication_required' }, { status: 403 });
 
+/** The screen under the recovery codes, as in the root layout; `isLeft` is another screen. */
+function App({ isLeft = false }: { isLeft?: boolean }) {
+  return (
+    <>
+      {isLeft ? null : <SecurityScreen />}
+      <PendingRecoveryCodes />
+    </>
+  );
+}
+
 /** Call after `fakeServer`: openapi-fetch keeps the fetch it finds when the client is created. */
 async function show() {
-  jest.mocked(useSession).mockReturnValue({
-    ...fakeSession(),
-    api: createAreaApi(mockAddress, () => 'token'),
-  });
-  await render(withQueryClient(<SecurityScreen />));
+  const session = { ...fakeSession(), api: createAreaApi(mockAddress, () => 'token') };
+  jest.mocked(useSession).mockReturnValue(session);
+  const client = testQueryClient();
+  const view = await render(withClient(client, <App />));
+  return {
+    session,
+    rerender: (isLeft = false) => view.rerender(withClient(client, <App isLeft={isLeft} />)),
+  };
 }
 
 async function addKey(name: string) {
@@ -94,7 +128,7 @@ describe('SecurityScreen', () => {
     expect(await screen.findByText('AAAA-BBBB')).toBeOnTheScreen();
     expect(sent).toEqual([{ name: 'My phone', credential: { id: 'new' } }]);
     await fireEvent.press(screen.getByRole('button', { name: 'I have saved them' }));
-    expect(screen.queryByText('AAAA-BBBB')).toBeNull();
+    await waitFor(() => expect(screen.queryByText('AAAA-BBBB')).toBeNull());
   });
 
   it.each([
@@ -227,5 +261,81 @@ describe('SecurityScreen', () => {
     await show();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/does not offer passkeys/);
+  });
+
+  it('keeps the recovery codes when the screen is left before the answer', async () => {
+    const registration = held();
+    const fetch = fakeServer({
+      'GET /api/v1/auth/factors': () => Response.json(factors([])),
+      'POST /api/v1/auth/factors/passkeys/options': () => Response.json(creation),
+      'POST /api/v1/auth/factors/passkeys': registration.route,
+    });
+    const app = await show();
+    await addKey('Tablet');
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(3));
+
+    await app.rerender(true);
+    await act(async () =>
+      registration.give(
+        Response.json({ passkey: key, recoveryCodes: ['AAAA-BBBB'] }, { status: 201 }),
+      ),
+    );
+
+    expect(await screen.findByText('AAAA-BBBB')).toBeOnTheScreen();
+  });
+
+  it('does not show the codes of a session to the next one', async () => {
+    fakeServer({
+      'GET /api/v1/auth/factors': () => Response.json(factors([])),
+      'POST /api/v1/auth/factors/passkeys/options': () => Response.json(creation),
+      'POST /api/v1/auth/factors/passkeys': () =>
+        Response.json({ passkey: key, recoveryCodes: ['AAAA-BBBB'] }, { status: 201 }),
+    });
+    const app = await show();
+    await addKey('Tablet');
+    await screen.findByText('AAAA-BBBB');
+
+    jest.mocked(useSession).mockReturnValue({ ...app.session, sessionKey: {} });
+    await app.rerender();
+
+    expect(screen.queryByText('AAAA-BBBB')).toBeNull();
+  });
+
+  it('starts no second sensitive action while one runs', async () => {
+    const removal = held();
+    const fetch = fakeServer({
+      'GET /api/v1/auth/factors': () => Response.json(factors([key])),
+      'DELETE /api/v1/auth/factors/passkeys/k1': removal.route,
+    });
+    await show();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Delete My phone' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete the passkey' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Delete My phone' })).toBeDisabled(),
+    );
+    expect(screen.getByRole('button', { name: 'Add a passkey' })).toBeDisabled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete My phone' }));
+    expect(screen.queryByRole('button', { name: 'Delete the passkey' })).toBeNull();
+
+    await act(async () => removal.give(new Response(null, { status: 204 })));
+    const deletions = fetch.mock.calls.filter(([r]) => (r as Request).method === 'DELETE');
+    expect(deletions).toHaveLength(1);
+  });
+
+  it('drops the action when the screen is left during the re-authentication', async () => {
+    const fetch = fakeServer({
+      'GET /api/v1/auth/factors': () => Response.json(factors([])),
+      'POST /api/v1/auth/factors/passkeys/options': reauthentication,
+    });
+    const app = await show();
+    await addKey('Tablet');
+    await screen.findByText('Confirm it is you');
+
+    await app.rerender(true);
+
+    expect(screen.queryByText('Confirm it is you')).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(Passkey.create).not.toHaveBeenCalled();
   });
 });

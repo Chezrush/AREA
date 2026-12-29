@@ -1,5 +1,4 @@
 import { Stack } from 'expo-router';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, Text } from 'react-native';
 
@@ -13,10 +12,9 @@ import { tokens } from '@/theme/tokens';
 import { useFactors } from './factorsApi';
 import { failureCode } from './nameError';
 import { PasskeySection } from './PasskeySection';
-import { RecoveryCodesDialog } from './RecoveryCodesDialog';
 import { useReauthentication } from './useReauthentication';
 
-/** Second factors of the account: its passkeys, and the recovery codes shown once. */
+/** Second factors of the account: its passkeys. `PendingRecoveryCodes` shows the codes. */
 export function SecurityScreen() {
   const { t } = useTranslation();
   const { address } = useServerAddress();
@@ -24,7 +22,6 @@ export function SecurityScreen() {
   const { guard, dialog } = useReauthentication(
     (factors.data?.passkeys.length ?? 0) > 0 && canUsePasskeys() && passkeyDomain(address) !== null,
   );
-  const [codes, setCodes] = useState<string[]>();
   const isServerUnsupported =
     factors.isError && failureCode(factors.error) === 'server.unsupported';
 
@@ -45,11 +42,8 @@ export function SecurityScreen() {
           <Button onPress={() => void factors.refetch()}>{t('security.retry')}</Button>
         </>
       ) : null}
-      {factors.data ? (
-        <PasskeySection factors={factors.data} guard={guard} onRecoveryCodes={setCodes} />
-      ) : null}
+      {factors.data ? <PasskeySection factors={factors.data} guard={guard} /> : null}
       {dialog}
-      {codes ? <RecoveryCodesDialog codes={codes} onClose={() => setCodes(undefined)} /> : null}
     </ScrollView>
   );
 }

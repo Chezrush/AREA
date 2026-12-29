@@ -1,4 +1,5 @@
 import type { Schema } from '@area/api-client';
+import { useIsMutating } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
@@ -14,24 +15,24 @@ import { AddPasskeyForm } from './AddPasskeyForm';
 import { useDeletePasskey } from './factorsApi';
 import { failureCode } from './nameError';
 import { DeletePasskeyDialog, RenamePasskeyDialog } from './PasskeyDialogs';
-import { type Guard, ReauthenticationCancelled } from './useReauthentication';
+import { GUARDED_KEY, type Guard, ReauthenticationCancelled } from './useReauthentication';
 
 type Passkey = Schema<'Passkey'>;
 
 interface PasskeySectionProps {
   factors: Schema<'Factors'>;
   guard: Guard;
-  onRecoveryCodes: (codes: string[]) => void;
 }
 
 /**
  * The passkeys of the account: add, list, rename and delete them. Listing, renaming and deleting
  * work on any phone; adding one needs passkeys on the phone and on the server.
  */
-export function PasskeySection({ factors, guard, onRecoveryCodes }: PasskeySectionProps) {
+export function PasskeySection({ factors, guard }: PasskeySectionProps) {
   const { t, i18n } = useTranslation();
   const { address } = useServerAddress();
   const remove = useDeletePasskey(guard);
+  const isBusy = useIsMutating({ mutationKey: GUARDED_KEY }) > 0;
   const [renamed, setRenamed] = useState<Passkey>();
   const [deleted, setDeleted] = useState<Passkey>();
   const [done, setDone] = useState<string>();
@@ -49,6 +50,7 @@ export function PasskeySection({ factors, guard, onRecoveryCodes }: PasskeySecti
 
   const confirmDelete = ({ id, name }: Passkey) => {
     setDeleted(undefined);
+    if (isBusy) return;
     say();
     remove.mutate(id, {
       onSuccess: () => say(t('security.passkeys.delete.done', { name })),
@@ -101,6 +103,9 @@ export function PasskeySection({ factors, guard, onRecoveryCodes }: PasskeySecti
               <Button
                 variant="secondary"
                 accessibilityLabel={t('security.passkeys.delete.label', { name: passkey.name })}
+                disabled={isBusy}
+                isPending={remove.isPending && remove.variables === passkey.id}
+                pendingLabel={t('security.passkeys.delete.pending')}
                 onPress={() => setDeleted(passkey)}
               >
                 {t('security.passkeys.delete.button')}
@@ -114,11 +119,9 @@ export function PasskeySection({ factors, guard, onRecoveryCodes }: PasskeySecti
       ) : (
         <AddPasskeyForm
           guard={guard}
+          isDisabled={isBusy}
           onStart={() => say()}
-          onAdded={(name, codes) => {
-            say(t('security.passkeys.add.done', { name }));
-            if (codes) onRecoveryCodes(codes);
-          }}
+          onAdded={(name) => say(t('security.passkeys.add.done', { name }))}
         />
       )}
       {renamed ? (

@@ -169,7 +169,7 @@
       "unauthenticated": "Votre session est terminée. Reconnectez-vous.",
       "invalid_reset_token": "Ce lien n'est pas valide, a expiré ou a déjà été utilisé. Demandez-en un nouveau.",
       "reauthentication_required": "Confirmez votre identité, puis réessayez.",
-      "passkey_not_found": "Cette passkey n’existe plus. Rechargez la page.",
+      "passkey_not_found": "Cette passkey n’existe plus.",
       "passkey_rejected": "Cette passkey n’a pas été acceptée. Réessayez.",
       "passkey_already_registered": "Cette passkey est déjà enregistrée.",
       "enrolment_not_started": "La demande a trop duré. Réessayez.",
@@ -184,7 +184,7 @@
       "invalid": "Cette valeur n'est pas autorisée."
     },
     "request": {
-      "invalid": "La demande n'a pas pu être lue. Rechargez la page et réessayez.",
+      "invalid": "La demande n'a pas pu être lue. Réessayez.",
       "validation_failed": "Certaines valeurs ne sont pas valides. Corrigez-les et réessayez."
     },
     "server": {
@@ -350,7 +350,8 @@
         "last": "C’est votre dernière seconde étape : la connexion ne demandera plus que le mot de passe, et vos codes de secours ne fonctionneront plus.",
         "submit": "Supprimer la passkey",
         "cancel": "Annuler",
-        "done": "La passkey « {{name}} » est supprimée."
+        "done": "La passkey « {{name}} » est supprimée.",
+        "pending": "Suppression…"
       }
     },
     "serverUnsupported": "Ce serveur ne propose pas les passkeys. Demandez à son administrateur de le mettre à jour.",

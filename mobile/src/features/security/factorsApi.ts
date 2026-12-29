@@ -6,7 +6,8 @@ import { createPasskey } from '@/features/auth/passkey';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
 
-import type { Guard } from './useReauthentication';
+import { useShowRecoveryCodes } from './recoveryCodes';
+import { GUARDED_KEY, type Guard } from './useReauthentication';
 
 /** Stops an action whose screen is gone: nothing more may be asked or sent. */
 export function throwIfAborted(signal: AbortSignal): void {
@@ -53,14 +54,16 @@ export function useFactors() {
 }
 
 /**
- * Makes a passkey on this phone or a security key and stores it under a name. Gives the recovery
- * codes too when it is the first second factor. Nothing is sent once `signal` is aborted.
+ * Makes a passkey on this phone or a security key and stores it under a name. When it is the first
+ * second factor, the recovery codes are shown. Nothing is sent once `signal` is aborted.
  */
 export function useAddPasskey(guard: Guard) {
   const api = useApi();
   const { address } = useServerAddress();
   const reload = useReloadFactors();
+  const showRecoveryCodes = useShowRecoveryCodes();
   return useMutation({
+    mutationKey: GUARDED_KEY,
     mutationFn: ({ name, signal }: { name: string; signal: AbortSignal }) =>
       // A ceremony is used once: after a re-authentication, all of it starts again.
       guard(async () => {
@@ -69,11 +72,17 @@ export function useAddPasskey(guard: Guard) {
         throwIfAborted(signal);
         const credential = await createPasskey(address, publicKey);
         throwIfAborted(signal);
-        return bodyOrThrow(api().POST('/v1/auth/factors/passkeys', { body: { name, credential } }));
+        const added = await bodyOrThrow(
+          api().POST('/v1/auth/factors/passkeys', { body: { name, credential } }),
+        );
+        // Here, and not in a callback of the caller, which would not run once the screen is left.
+        if (added.recoveryCodes) showRecoveryCodes(added.recoveryCodes);
+        return added;
       }),
     // The recovery codes do not stay in the cache of the mutations.
     gcTime: 0,
-    onSettled: reload,
+    // Not awaited: the answer does not wait for the list.
+    onSettled: () => void reload(),
   });
 }
 
@@ -98,6 +107,7 @@ export function useDeletePasskey(guard: Guard) {
   const api = useApi();
   const reload = useReloadFactors();
   return useMutation({
+    mutationKey: GUARDED_KEY,
     mutationFn: (id: string) =>
       guard(() =>
         bodyOrThrow(

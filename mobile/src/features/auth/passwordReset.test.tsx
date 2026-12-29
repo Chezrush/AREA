@@ -37,6 +37,7 @@ function serverAnswers(answer: () => Response): Request[] {
   }) as typeof globalThis.fetch;
   jest.mocked(useSession).mockReturnValue({
     signedIn: false,
+    sessionKey: {},
     ready: true,
     api: createAreaApi('http://10.0.2.2:8080'),
     endedBecause: null,

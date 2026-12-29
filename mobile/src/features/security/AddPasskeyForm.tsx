@@ -15,13 +15,14 @@ import { type Guard, ReauthenticationCancelled } from './useReauthentication';
 
 interface AddPasskeyFormProps {
   guard: Guard;
+  /** Another guarded action is running. */
+  isDisabled: boolean;
   onStart: () => void;
-  /** Recovery codes come with the first second factor of the account only. */
-  onAdded: (name: string, recoveryCodes: string[] | undefined) => void;
+  onAdded: (name: string) => void;
 }
 
 /** Names a new passkey, then asks the phone to make it. */
-export function AddPasskeyForm({ guard, onStart, onAdded }: AddPasskeyFormProps) {
+export function AddPasskeyForm({ guard, isDisabled, onStart, onAdded }: AddPasskeyFormProps) {
   const { t } = useTranslation();
   const add = useAddPasskey(guard);
   const [name, setName] = useState('');
@@ -40,7 +41,7 @@ export function AddPasskeyForm({ guard, onStart, onAdded }: AddPasskeyFormProps)
   );
 
   const submit = () => {
-    if (add.isPending) return;
+    if (add.isPending || isDisabled) return;
     const trimmed = name.trim();
     const invalid = checkName(t, trimmed);
     setFieldError(invalid);
@@ -52,10 +53,10 @@ export function AddPasskeyForm({ guard, onStart, onAdded }: AddPasskeyFormProps)
     add.mutate(
       { name: trimmed, signal: controller.signal },
       {
-        onSuccess: ({ passkey, recoveryCodes }) => {
+        onSuccess: ({ passkey }) => {
           request.current = null;
           setName('');
-          onAdded(passkey.name, recoveryCodes);
+          onAdded(passkey.name);
           add.reset();
         },
         onError: (refusal) => {
@@ -84,6 +85,7 @@ export function AddPasskeyForm({ guard, onStart, onAdded }: AddPasskeyFormProps)
       />
       <Button
         onPress={submit}
+        disabled={isDisabled}
         isPending={add.isPending}
         pendingLabel={t('security.passkeys.add.pending')}
       >
