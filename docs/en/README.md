@@ -23,6 +23,7 @@ A pull request that changes an English page updates its French page in the same 
 | [Code contract](CODE_CONTRACT.md) | The rules every change follows, and the tool that checks each one |
 | [SYS-OBS](features/sys-obs.md), [its demo](demo/sys-obs-demo.md) | Where each observability criterion can be seen, and how to show it |
 | [Deployment](deployment.md) | Staging and production on a server |
+| [Identity library](authkit.md) | How to wire `authkit` into a Go service and how to use it |
 | [Platform roles](platform-roles.md) | What each role of the staff may do, and how the owner is set |
 | [Second factor](second-factor.md) | Authenticator application, passkeys and recovery codes: routes, library and configuration |
 | [Forgotten password](password-reset.md) | The reset link by e-mail: routes, what it closes and keeps, limits |

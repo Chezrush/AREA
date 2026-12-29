@@ -162,6 +162,7 @@ The documentation is in `docs/en/`, the reference, and `docs/fr/`, its French tr
 | [`docs/en/adr/`](docs/en/adr/README.md) | Architecture decision log |
 | [`docs/en/server/`](docs/en/server/choix-techno-serveur.md), [`web/`](docs/en/web/choix-techno-web.md), [`mobile/`](docs/en/mobile/choix-techno-mobile.md), [`persistence/`](docs/en/persistence/choix-techno-persistance.md) | Technology comparisons |
 | [`docs/en/deployment.md`](docs/en/deployment.md) | Staging and production on a server: preparation, deployment, rollback (English) |
+| [`docs/en/authkit.md`](docs/en/authkit.md) | Developer guide of the identity library: wiring and use |
 | [`docs/en/platform-roles.md`](docs/en/platform-roles.md) | Platform roles, permission matrix and the command that sets the owner |
 | [`docs/en/password-reset.md`](docs/en/password-reset.md) | Forgotten password: the reset link, what it closes and keeps |
 | [`docs/en/second-factor.md`](docs/en/second-factor.md) | Authenticator application, passkeys, recovery codes and the sign-in in two steps |

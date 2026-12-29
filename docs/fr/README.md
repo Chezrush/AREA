@@ -23,6 +23,7 @@ Une pull request qui change une page anglaise met à jour sa page française dan
 | [Contrat de code](CODE_CONTRACT.md) | Les règles de chaque changement, et l'outil qui vérifie chacune |
 | [SYS-OBS](features/sys-obs.md), [sa démo](demo/sys-obs-demo.md) | Où observer chaque critère d'observabilité, et comment le montrer |
 | [Déploiement](deployment.md) | Staging et production sur un serveur |
+| [Bibliothèque d'identité](authkit.md) | Comment brancher `authkit` dans un service Go et comment s'en servir |
 | [Rôles de la plateforme](platform-roles.md) | Ce que chaque rôle de l'équipe peut faire, et comment fixer le titulaire |
 | [Second facteur](second-factor.md) | Application d'authentification, passkeys et codes de secours : routes, bibliothèque et configuration |
 | [Mot de passe oublié](password-reset.md) | Le lien de réinitialisation par e-mail : routes, ce qu'il ferme et garde, limites |
