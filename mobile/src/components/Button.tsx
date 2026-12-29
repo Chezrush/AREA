@@ -12,30 +12,47 @@ export interface ButtonProps {
   /** Text shown while pending, such as "Logging in…". */
   pendingLabel?: string;
   disabled?: boolean;
+  /** `secondary` is outlined, for every action beside the main one. */
+  variant?: 'primary' | 'secondary';
+  /** Accessible name when the visible text is not enough, such as "Delete My phone". */
+  accessibilityLabel?: string;
 }
 
-/** Primary button, at least 48 dp high. */
+/** Button at least 48 dp high. */
 export function Button({
   children,
   onPress,
   isPending = false,
   pendingLabel,
   disabled = false,
+  variant = 'primary',
+  accessibilityLabel,
 }: ButtonProps) {
   const inactive = disabled || isPending;
+  const isSecondary = variant === 'secondary';
 
   return (
     <Pressable
       accessibilityRole="button"
+      {...(accessibilityLabel ? { accessibilityLabel } : {})}
       accessibilityState={{ disabled: inactive, busy: isPending }}
       disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, (pressed || inactive) && styles.dimmed]}
+      style={({ pressed }) => [
+        styles.button,
+        isSecondary && styles.secondary,
+        (pressed || inactive) && styles.dimmed,
+      ]}
     >
       {isPending ? (
-        <ActivityIndicator color={tokens.colorOnPrimary} importantForAccessibility="no" />
+        <ActivityIndicator
+          color={isSecondary ? tokens.colorPrimary : tokens.colorOnPrimary}
+          importantForAccessibility="no"
+        />
       ) : null}
-      <Text style={styles.label}>{(isPending && pendingLabel) || children}</Text>
+      <Text style={[styles.label, isSecondary && styles.secondaryLabel]}>
+        {(isPending && pendingLabel) || children}
+      </Text>
     </Pressable>
   );
 }
@@ -51,6 +68,12 @@ const styles = StyleSheet.create({
     borderRadius: tokens.radiusMd,
     backgroundColor: tokens.colorPrimary,
   },
+  secondary: {
+    borderWidth: 1,
+    borderColor: tokens.colorPrimary,
+    backgroundColor: tokens.colorBackground,
+  },
+  secondaryLabel: { color: tokens.colorPrimary },
   // Light enough to keep the label above the text contrast minimum.
   dimmed: { opacity: 0.85 },
   label: { color: tokens.colorOnPrimary, fontSize: tokens.fontSizeMd, fontWeight: '600' },

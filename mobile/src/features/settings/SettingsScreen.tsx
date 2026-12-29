@@ -36,6 +36,7 @@ export function SettingsScreen() {
         </Text>
       ) : null}
       <Text style={styles.text}>{t('settings.server.default', { address })}</Text>
+      <Button onPress={() => router.push('/security')}>{t('security.open')}</Button>
       <Button onPress={() => router.push('/server')}>{t('settings.changeServer.default')}</Button>
       <Button
         onPress={() => logout.mutate()}

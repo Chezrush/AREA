@@ -47,6 +47,7 @@ function RootStack() {
       >
         <Stack.Screen name="index" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="security" />
         <Stack.Screen name="workflows/[id]" />
       </Stack.Protected>
       <Stack.Protected
