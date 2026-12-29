@@ -54,6 +54,8 @@ export function LoginPage() {
       <LoginForm
         hasInitialFocus={isBack}
         isLocked={lockedUntil !== undefined}
+        // Another address has its own limit.
+        onEmailChange={unlock}
         onSubmit={(credentials) => {
           setExpired(false);
           setEnrolmentRequired(false);

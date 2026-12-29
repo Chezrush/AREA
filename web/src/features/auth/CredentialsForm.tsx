@@ -40,6 +40,7 @@ interface CredentialsFormProps {
   hasInitialFocus?: boolean;
   /** Turns the submit button off, while a limit refuses every attempt. */
   isLocked?: boolean;
+  onEmailChange?: (() => void) | undefined;
   onSubmit: SubmitCredentials;
 }
 
@@ -51,6 +52,7 @@ export function CredentialsForm({
   passwordHint,
   hasInitialFocus = false,
   isLocked = false,
+  onEmailChange,
   onSubmit,
 }: CredentialsFormProps) {
   const { t } = useTranslation();
@@ -83,6 +85,10 @@ export function CredentialsForm({
         render={({ field: { ref, ...field }, fieldState }) => (
           <TextField
             {...field}
+            onChange={(email) => {
+              field.onChange(email);
+              onEmailChange?.();
+            }}
             inputRef={ref}
             type="email"
             autoComplete="username"

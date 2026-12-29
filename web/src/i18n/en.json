@@ -207,7 +207,7 @@
     "submit": { "default": "Log in", "pending": "Logging in…" },
     "forgot": { "default": "Forgot your password?" },
     "locked": {
-      "message": "Try again in {{minutes}} min, or choose a new password.",
+      "message": "Try again in {{minutes}} min. If you forgot your password, you can choose a new one.",
       "reset": "Choose a new password",
       "over": "You can try again now."
     }

@@ -110,6 +110,29 @@ describe('ResetPasswordPage', () => {
     expect(field).toHaveAccessibleDescription(/Use at least 12 characters./);
   });
 
+  it('takes the token of a second link opened in the same tab', async () => {
+    let calls = 0;
+    const requests = answerAuth({
+      me: visitor,
+      'password-resets/confirm': () => {
+        calls += 1;
+        return calls === 1 ? problem(422, 'auth.invalid_reset_token')() : noContent();
+      },
+    });
+    const router = renderAt('/reset-password#token=old');
+    await send('a brand new passphrase');
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    await act(async () => {
+      await router.navigate('/reset-password#token=new');
+    });
+    await send('a brand new passphrase');
+
+    expect(await screen.findByText(/Your password is changed/)).toBeInTheDocument();
+    const sent = requests.filter((request) => request.url.endsWith('/confirm')).at(-1);
+    expect(await sent?.json()).toMatchObject({ token: 'new' });
+  });
+
   it.each([
     ['without a token', '/reset-password', false],
     ['with a used or expired token', '/reset-password#token=old', true],
@@ -152,6 +175,22 @@ describe('LoginPage past the limit', () => {
 
     await act(() => vi.advanceTimersByTimeAsync(50_000));
     expect(screen.getByText('You can try again now.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
+  });
+
+  it('gives the button back for another address', async () => {
+    answerAuth({ me: visitor, login: limited(600) });
+    renderAt('/login');
+    const user = userEvent.setup();
+
+    await user.type(await screen.findByLabelText('Email'), ada.email);
+    await user.type(screen.getByLabelText('Password'), 'a long password');
+    await user.click(screen.getByRole('button', { name: 'Log in' }));
+    expect(await screen.findByText(/Try again in 10 min/)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('Email'), 'x');
+
+    expect(screen.queryByText(/Try again in/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Log in' })).toBeEnabled();
   });
 });

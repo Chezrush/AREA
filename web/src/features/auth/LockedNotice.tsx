@@ -12,7 +12,7 @@ interface LockedNoticeProps {
 }
 
 /**
- * The wait that the login limit asks for, with the way round it: a new password. The region is
+ * The wait that the login limit asks for, with a link for who forgot the password. The region is
  * polite and its text changes once a minute, so that a screen reader is not told every second.
  */
 export function LockedNotice({ until, onOver }: LockedNoticeProps) {

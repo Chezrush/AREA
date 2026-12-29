@@ -9,13 +9,15 @@ import { errorMessage } from '@/i18n/errorMessage';
 
 const DEAD_LINK = 'auth.invalid_reset_token';
 
+const tokenOf = (hash: string) => new URLSearchParams(hash.slice(1)).get('token');
+
 /** Page opened by the link of the reset email, at `/reset-password#token=…`. */
 export function ResetPasswordPage() {
   const { t } = useTranslation();
   const { hash, pathname } = useLocation();
   const navigate = useNavigate();
   const reset = useResetPassword();
-  const [token] = useState(() => new URLSearchParams(hash.slice(1)).get('token'));
+  const [token, setToken] = useState(() => tokenOf(hash));
   const [password, setPassword] = useState('');
   const passwordField = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const refusal = reset.error
@@ -24,10 +26,18 @@ export function ResetPasswordPage() {
   const errorCode = token ? refusal.form : DEAD_LINK;
   const isDead = errorCode === DEAD_LINK;
 
-  // Keeps the token out of the address bar and of the browser history.
+  // Keeps the token out of the address bar and of the browser history. Another link opened in the
+  // same tab only changes the fragment: its token replaces the former one and its refusal.
+  const clearRefusal = reset.reset;
   useEffect(() => {
-    if (hash) navigate(pathname, { replace: true });
-  }, [hash, pathname, navigate]);
+    if (!hash) return;
+    const next = tokenOf(hash);
+    if (next) {
+      setToken(next);
+      clearRefusal();
+    }
+    navigate(pathname, { replace: true });
+  }, [hash, pathname, navigate, clearRefusal]);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

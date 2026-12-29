@@ -213,7 +213,7 @@
     "submit": { "default": "Se connecter", "pending": "Connexion en cours…" },
     "forgot": { "default": "Mot de passe oublié ?" },
     "locked": {
-      "message": "Réessayez dans {{minutes}} min, ou choisissez un nouveau mot de passe.",
+      "message": "Réessayez dans {{minutes}} min. Si vous avez oublié votre mot de passe, vous pouvez en choisir un nouveau.",
       "reset": "Choisir un nouveau mot de passe",
       "over": "Vous pouvez réessayer."
     }
