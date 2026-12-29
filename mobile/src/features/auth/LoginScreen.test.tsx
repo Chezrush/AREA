@@ -31,6 +31,7 @@ const realFetch = globalThis.fetch;
 function withSession(endedBecause: string | null = null) {
   jest.mocked(useSession).mockReturnValue({
     signedIn: false,
+    sessionKey: {},
     ready: true,
     api: createAreaApi('http://10.0.2.2:8080'),
     endedBecause,
@@ -294,6 +295,31 @@ describe('LoginScreen', () => {
 
     expect(Passkey.cancel).toHaveBeenCalled();
     expect(sent).toEqual([]);
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it('does not sign in when the screen is left before the server answers', async () => {
+    let give: (response: Response) => void = () => {};
+    let isAsked = false;
+    passkeyServer(['passkey']);
+    const other = globalThis.fetch;
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) => {
+      if (!(input as Request).url.endsWith('/second-step')) return other(input);
+      isAsked = true;
+      return new Promise<Response>((resolve) => {
+        give = resolve;
+      });
+    }) as typeof globalThis.fetch;
+    jest.mocked(Passkey.get).mockResolvedValue({ id: 'key' } as never);
+    await toSecondStep();
+    await fireEvent.press(screen.getByRole('button', { name: 'Use my passkey' }));
+    await waitFor(() => expect(isAsked).toBe(true));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to the password' }));
+    await act(async () =>
+      give(Response.json({ user: {}, expiresAt: '2027-01-01T00:00:00Z', token: 'session-token' })),
+    );
+
     expect(signIn).not.toHaveBeenCalled();
   });
 

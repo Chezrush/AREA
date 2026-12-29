@@ -85,7 +85,10 @@ export function LoginScreen() {
               method: 'passkey' as const,
               credential,
             };
-            return answer(await secondStep(api, proof));
+            const result = await secondStep(api, proof);
+            // Left while the server answered: the user did not sign in.
+            if (signal.aborted) return undefined;
+            return answer(result);
           }}
         />
       </ScrollView>

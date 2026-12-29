@@ -3,6 +3,8 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
+import { useForgetOnSignOut } from '@/features/auth/useForgetOnSignOut';
+import { PendingRecoveryCodes } from '@/features/security/PendingRecoveryCodes';
 import { ServerAddressProvider, useServerAddress } from '@/features/server/ServerAddressProvider';
 import { retryApiCall } from '@/features/workflows/workflowsApi';
 import { followDeviceLanguage } from '@/i18n';
@@ -19,6 +21,7 @@ export default function RootLayout() {
       <ServerAddressProvider>
         <SessionProvider>
           <RootStack />
+          <PendingRecoveryCodes />
         </SessionProvider>
       </ServerAddressProvider>
       {/* The app only has a light theme: "auto" would draw white icons on the white header in dark mode. */}
@@ -34,6 +37,7 @@ export default function RootLayout() {
 function RootStack() {
   const server = useServerAddress();
   const session = useSession();
+  useForgetOnSignOut();
   if (!server.ready || !session.ready) {
     return null;
   }
