@@ -62,6 +62,9 @@ autre facteur (passkey, codes de secours) ([ADR 0027](adr/0027-identity-library.
   heure ; 5 codes essayés en 10 minutes ; et aucun nouveau code tant qu'un défi dont le code a été accepté est
   encore vivant, pour que qui ne connaît que le mot de passe ne puisse pas interrompre un enrôlement. Un envoi
   échoué compte.
+- **Ce que ces limites laissent possible** : ce sont celles du compte, donc qui a le mot de passe peut épuiser
+  les e-mails et les essais, à nouveau après chaque fenêtre, et retarder la vraie première connexion. Des codes
+  reçus par e-mail sans les avoir demandés en sont le signe.
 - Seuls des condensats sont stockés (`enrolment_challenges`) ; celui du code demande aussi le jeton du défi,
   qui n'est pas stocké : une copie de la base ne donne pas le code. Le code n'est écrit ni dans l'outbox ni
   dans la file de travaux : l'e-mail part pendant l'appel, et `503 server.unavailable` veut dire qu'il n'est
@@ -78,6 +81,7 @@ autre facteur (passkey, codes de secours) ([ADR 0027](adr/0027-identity-library.
 - **Un facteur enregistré avant le premier rôle n'est pas digne de confiance** : il a pu l'être avec le seul
   mot de passe. Le rôle retire l'application d'authentification, les codes de secours et les passkeys
   ([rôles de la plateforme](platform-roles.md)), et l'enrôlement ci-dessus se déroule à la connexion suivante.
+  Un enregistrement de passkey encore en cours quand le rôle est donné ne stocke rien.
 - La passkey est un ajout, proposé après le TOTP, jamais à sa place. Le client web la propose à la connexion ;
   **aucun écran ne permet encore de l'enregistrer**.
   Sans la passkey sous la main, le TOTP connecte.

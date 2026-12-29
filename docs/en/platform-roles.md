@@ -96,5 +96,6 @@ must be able to send e-mail.
 ```
 you@example.org holds: [owner]
 removed: the authenticator application, 10 recovery codes, 1 passkeys, 2 sessions
-``` Nothing records these changes yet: the
-audit log is a later ticket.
+```
+
+Nothing records these changes yet: the audit log is a later ticket.

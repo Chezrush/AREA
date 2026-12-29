@@ -147,3 +147,55 @@ func TestAFirstRoleRemovesTheFormerFactors(t *testing.T) {
 		t.Fatalf("dropped = %+v", got)
 	}
 }
+
+func TestTransferringTheOwnerToItselfEndsNothing(t *testing.T) {
+	ctx := context.Background()
+	pool, q := newStore(t)
+	store := postgres.New(pool)
+	ada := uuid.UUID(createUser(t, q, "ada@example.org").ID.Bytes)
+	if _, err := store.GrantRole(ctx, storage.StaffRole{UserID: ada, Role: principal.Owner, GrantedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES (gen_random_uuid(), $1, sha256('t'), now())", ada.String()); err != nil {
+		t.Fatal(err)
+	}
+	dropped, err := store.TransferOwner(ctx, ada, now.Add(time.Hour))
+	if err != nil || dropped != (storage.Dropped{}) {
+		t.Fatalf("TransferOwner() = %+v, %v", dropped, err)
+	}
+	var sessions int
+	var granted time.Time
+	err = pool.QueryRow(ctx, "SELECT (SELECT count(*) FROM sessions), granted_at FROM staff_roles").Scan(&sessions, &granted)
+	if err != nil || sessions != 1 || !granted.Equal(now) {
+		t.Fatalf("%d sessions, granted at %v, %v", sessions, granted, err)
+	}
+}
+
+// EndEnrolment locks the account first: it waits for a change of the roles instead of crossing it.
+func TestEndingAnEnrollmentWaitsForTheAccount(t *testing.T) {
+	ctx := context.Background()
+	pool, q := newStore(t)
+	store := postgres.New(pool)
+	ada := uuid.UUID(createUser(t, q, "ada@example.org").ID.Bytes)
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, "SELECT id FROM users WHERE id = $1 FOR NO KEY UPDATE", ada.String()); err != nil {
+		t.Fatal(err)
+	}
+	blocked, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	if err := store.EndEnrolment(blocked, ada, []byte("none")); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("EndEnrolment() on a locked account = %v", err)
+	}
+	if err := tx.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, account := range []uuid.UUID{ada, uuid.New()} {
+		if err := store.EndEnrolment(ctx, account, []byte("none")); err != nil {
+			t.Fatalf("EndEnrolment() = %v", err)
+		}
+	}
+}

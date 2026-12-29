@@ -60,6 +60,9 @@ An account with a platform role and no confirmed TOTP gets **no session**, whate
 - **Limits of the account**, answered `429 auth.rate_limited` with `Retry-After`: one e-mail a minute and 5 an
   hour; 5 codes tried in 10 minutes; and no new code while a challenge whose code was accepted is still live,
   so that someone who only knows the password cannot interrupt an enrollment. A sending that failed counts.
+- **What these limits leave**: they are those of the account, so someone who has the password can use up the
+  e-mails and the attempts, again after each window, and delay the real first sign-in. The e-mail codes that
+  nobody asked for are the sign of it.
 - Only digests are stored (`enrolment_challenges`); that of the code also needs the challenge token, which
   is not stored, so a copy of the database does not give the code. The code is not written to the outbox or
   the work queue: the e-mail is sent during the call, and `503 server.unavailable` means that it was not.
@@ -72,7 +75,8 @@ An account with a platform role and no confirmed TOTP gets **no session**, whate
   enrollment also **delete** the sessions of the account, so a former token stays dead afterwards.
 - **A factor registered before the first role is not trusted**: it may have been registered with the password
   alone. The role removes the authenticator application, the recovery codes and the passkeys
-  ([platform roles](platform-roles.md)), and the enrollment above runs at the next sign-in. No `/v1/admin` route exists yet (#423): whatever
+  ([platform roles](platform-roles.md)), and the enrollment above runs at the next sign-in. A passkey
+  registration still under way when the role is given stores nothing. No `/v1/admin` route exists yet (#423): whatever
   route asks for a session, present or future, is closed to such an account.
 - A passkey is an addition, offered after the TOTP, never in its place. The web client offers it at sign-in;
   **no screen registers one yet**. Without the passkey at hand, the TOTP signs in.

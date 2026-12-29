@@ -81,7 +81,15 @@ func (s *Store) EnrolmentChallenge(ctx context.Context, tokenHash []byte, now ti
 
 // EndEnrolment removes a challenge and the sessions of its account.
 func (s *Store) EndEnrolment(ctx context.Context, userID uuid.UUID, tokenHash []byte) error {
-	if err := s.queries.EndEnrolment(ctx, db.EndEnrolmentParams{UserID: id(userID), TokenHash: tokenHash}); err != nil {
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		// The account before its rows, as every other change of its factors: two cannot deadlock.
+		if err := lockFactors(ctx, q, userID); err != nil && !errors.Is(err, storage.ErrNotFound) {
+			return err
+		}
+		return q.EndEnrolment(ctx, db.EndEnrolmentParams{UserID: id(userID), TokenHash: tokenHash})
+	})
+	if err != nil {
 		return fmt.Errorf("end enrolment: %w", err)
 	}
 	return nil

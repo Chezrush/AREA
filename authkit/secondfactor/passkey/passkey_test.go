@@ -462,3 +462,37 @@ func TestRemovingTOTPSaysWhetherAPasskeyRemains(t *testing.T) {
 type noQueue struct{}
 
 func (noQueue) EnqueueTx(context.Context, pgx.Tx, uuid.UUID) error { return nil }
+
+// joining gives the account its first role while its passkey is being stored.
+type joining struct {
+	*postgres.Store
+	join func()
+}
+
+func (j joining) CreatePasskey(ctx context.Context, p storage.Passkey, codeHashes [][]byte) (bool, error) {
+	j.join()
+	return j.Store.CreatePasskey(ctx, p, codeHashes)
+}
+
+func TestAPasskeyRegisteredWhileTheFirstRoleIsGivenIsNotKept(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	user := f.user(t, "a@area.example")
+	rp := passkey.RelyingParty{ID: rpID, Name: "AREA", Origins: []string{origin}}
+	service, err := passkey.New(rp, joining{Store: f.store, join: func() { f.staff(t, user) }}, secrets{}, f.clock, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ceremony, err := service.BeginRegistration(ctx, user, "session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = service.FinishRegistration(ctx, user.ID, "session", "Key", newAuthenticator(t).create(t, ceremony))
+	if !errors.Is(err, passkey.ErrStaffNeedsTOTP) {
+		t.Fatalf("FinishRegistration() = %v", err)
+	}
+	if kept, err := f.store.HasSecondFactor(ctx, user.ID); err != nil || kept {
+		t.Fatalf("a factor was kept: %v", err)
+	}
+	f.codes(t, user, 0)
+}

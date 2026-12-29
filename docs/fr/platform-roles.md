@@ -100,5 +100,6 @@ pouvoir envoyer des e-mails.
 ```
 vous@example.org holds: [owner]
 removed: the authenticator application, 10 recovery codes, 1 passkeys, 2 sessions
-``` Rien ne trace encore ces changements : le
-journal d'audit est un ticket ultérieur.
+```
+
+Rien ne trace encore ces changements : le journal d'audit est un ticket ultérieur.

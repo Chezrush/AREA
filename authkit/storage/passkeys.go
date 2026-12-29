@@ -10,7 +10,7 @@ import (
 // ErrPasskeyExists refuses a credential that is already registered, to this account or another.
 var ErrPasskeyExists = errors.New("this passkey is already registered")
 
-// ErrTOTPRequired refuses to remove a passkey of an account that must have TOTP and has none.
+// ErrTOTPRequired refuses to add or remove a passkey of an account that must have TOTP and has none.
 var ErrTOTPRequired = errors.New("this account needs totp first")
 
 // Passkey is a WebAuthn credential of an account.
@@ -54,7 +54,8 @@ type Passkeys interface { //nolint:iface // the port that the adapters implement
 	TakeCeremony(ctx context.Context, userID uuid.UUID, rpID, kind string, bindingHash []byte, now time.Time) ([]byte, error)
 	// CreatePasskey stores a passkey. When the account had no second factor, it stores codeHashes
 	// as its recovery codes in the same transaction and says so. It reports the change in that
-	// transaction. It returns ErrPasskeyExists.
+	// transaction. It returns ErrPasskeyExists, and ErrTOTPRequired for a member of the staff without
+	// a confirmed TOTP secret, so that a ceremony begun before the first role stores nothing.
 	CreatePasskey(ctx context.Context, passkey Passkey, codeHashes [][]byte) (bool, error)
 	// Passkeys returns those of an account on one host, oldest first.
 	Passkeys(ctx context.Context, userID uuid.UUID, rpID string) ([]Passkey, error)

@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Security
 
+- A passkey registration under way while an account gets its first platform role no longer stores the passkey (#671). `identity staff transfer-owner` to the current owner no longer ends their sessions, and the end of a staff enrollment locks the account first, as the other changes of its factors do.
 - Attempts on the second factor are limited and logged (#504). `POST /v1/auth/login/second-step` and `POST /v1/auth/factors/totp/confirm` answer `429 auth.rate_limited` with `Retry-After` past their limits; since a second step names no account, the gateway bounds an account by the login challenges it gives out (5 per email and IP address in 15 minutes, 10 per email in an hour), and `POST /v1/auth/login` then answers `429` too. New `GATEWAY_SECOND_STEP_*` and `GATEWAY_TOTP_CONFIRM_*` settings. Without Redis attempts still pass. See the [SEC-AUTH evidence](docs/en/security/sec-auth.md).
 
 ### Added
