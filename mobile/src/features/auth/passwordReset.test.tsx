@@ -22,6 +22,9 @@ jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
 }));
 jest.mock('./SessionProvider', () => ({ useSession: jest.fn() }));
+jest.mock('@/features/server/ServerAddressProvider', () => ({
+  useServerAddress: () => ({ address: 'https://area.example' }),
+}));
 
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789';
 

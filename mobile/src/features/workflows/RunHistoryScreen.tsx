@@ -2,14 +2,12 @@ import type { Schema } from '@area/api-client';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
-
+import { errorCode } from '@/api/ApiError';
 import { Alert } from '@/components/Alert';
 import { Button } from '@/components/Button';
 import { errorMessage } from '@/i18n/errorMessage';
 import { tokens } from '@/theme/tokens';
-
 import { nodeName, useCatalogue, useRuns, useWorkflow } from './runsApi';
-import { errorCode } from './workflowsApi';
 
 type Run = Schema<'Run'>;
 

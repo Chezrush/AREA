@@ -1,10 +1,8 @@
 import type { Schema } from '@area/api-client';
 import { useQuery } from '@tanstack/react-query';
-
+import { ApiError } from '@/api/ApiError';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
-
-import { ApiError } from './workflowsApi';
 
 /** The workflow, for its name and the graph that names its nodes. */
 export function useWorkflow(id: string) {

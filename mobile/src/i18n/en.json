@@ -53,16 +53,20 @@
         "hint": "One of the codes you kept. Each works once.",
         "use": "Use a recovery code"
       },
-      "passkey": {
-        "only": "This account asks for a passkey, which this app cannot use yet. Sign in on the web.",
-        "notYet": "This app cannot use passkeys yet. Enter a recovery code, or sign in on the web with your passkey."
-      },
       "submit": {
         "default": "Verify",
         "pending": "Verifying…"
       },
       "back": {
         "default": "Back to the password"
+      },
+      "passkey": {
+        "hint": "Your phone asks for your passkey: its screen lock, fingerprint or face, or a security key.",
+        "use": "Use my passkey",
+        "pending": "Waiting for your passkey…",
+        "refused": "This passkey was not accepted. Try again, or use another method.",
+        "unsupported": "A passkey cannot be used with this phone and this server. Use another method.",
+        "unsupportedOnly": "This account asks for a passkey, which cannot be used with this phone and this server. Sign in on the web."
       }
     },
     "submit": {
@@ -163,7 +167,14 @@
       "invalid_confirmation_token": "This link is not valid, has expired or was already used. Try to log in. If you cannot, register again.",
       "rate_limited": "Too many attempts. Wait a moment before you try again.",
       "unauthenticated": "Your session has ended. Log in again.",
-      "invalid_reset_token": "This link is not valid, has expired or was already used. Ask for a new one."
+      "invalid_reset_token": "This link is not valid, has expired or was already used. Ask for a new one.",
+      "reauthentication_required": "Confirm who you are, then try again.",
+      "passkey_not_found": "This passkey does not exist any more. Reload the page.",
+      "passkey_rejected": "This passkey was not accepted. Try again.",
+      "passkey_already_registered": "This passkey is already registered.",
+      "enrolment_not_started": "The request took too long. Try again.",
+      "factor_required": "Your role requires an authenticator application first.",
+      "factor_not_enabled": "Your account has no second step of this kind."
     },
     "validation": {
       "required": "Fill in this field.",
@@ -181,6 +192,15 @@
     },
     "unknown": {
       "default": "Something went wrong. Try again in a moment."
+    },
+    "passkey": {
+      "cancelled": "The passkey request was cancelled or took too long. Try again.",
+      "already_here": "This phone or security key already has a passkey for your account.",
+      "no_passkey": "No passkey of this account is on this phone. Use another method.",
+      "unsupported": "This phone cannot use passkeys. They need Android 9 or iOS 15, or later.",
+      "no_provider": "No service on this phone can keep a passkey. Add an account or a password manager in the phone settings, and set a screen lock.",
+      "not_linked": "The phone cannot use a passkey with this server: it may not be set up for the app.",
+      "failed": "The phone could not complete the passkey request. Try again."
     }
   },
   "workflows": {
@@ -261,5 +281,80 @@
     "summary": {
       "default": "{{status}}, {{date}}"
     }
+  },
+  "security": {
+    "title": {
+      "default": "Security"
+    },
+    "intro": {
+      "default": "What protects your account besides your password."
+    },
+    "loading": {
+      "default": "Loading your security settings…"
+    },
+    "reauth": {
+      "title": "Confirm it is you",
+      "intro": "For your safety, prove again who you are before this change.",
+      "password": "Password",
+      "submit": {
+        "default": "Confirm",
+        "pending": "Confirming…"
+      },
+      "passkey": {
+        "default": "Use my passkey",
+        "pending": "Waiting for your passkey…"
+      },
+      "cancel": "Cancel",
+      "wrongPassword": "This password is wrong."
+    },
+    "codes": {
+      "title": "Your recovery codes",
+      "intro": "Each code replaces your second step once, for example if you lose your passkey. They are shown only now: write them down or select one to copy it, and keep them somewhere safe.",
+      "list": "Recovery codes",
+      "done": "I have saved them"
+    },
+    "passkeys": {
+      "title": "Passkeys",
+      "intro": "Sign in with your fingerprint, your face, your screen lock or a security key.",
+      "list": "Your passkeys",
+      "empty": "You have no passkey yet.",
+      "added": "Added on {{date}}",
+      "used": "Last used on {{date}}",
+      "neverUsed": "Never used",
+      "synced": "Synced across your devices",
+      "name": {
+        "label": "Name of the passkey",
+        "hint": "To recognise it later, for example “My phone”."
+      },
+      "add": {
+        "submit": "Add a passkey",
+        "pending": "Waiting for your passkey…",
+        "done": "The passkey “{{name}}” is added.",
+        "unsupported": "This phone cannot use passkeys. They need Android 9 or iOS 15, or later.",
+        "noDomain": "Passkeys need a server reached with https and a domain name. This one is {{address}}."
+      },
+      "rename": {
+        "button": "Rename",
+        "label": "Rename {{name}}",
+        "title": "Rename the passkey",
+        "submit": "Save",
+        "pending": "Saving…",
+        "cancel": "Cancel",
+        "done": "The passkey is renamed “{{name}}”."
+      },
+      "delete": {
+        "button": "Delete",
+        "label": "Delete {{name}}",
+        "title": "Delete {{name}}?",
+        "text": "You will no longer be able to use this passkey to sign in.",
+        "last": "It is your last second step: signing in will only ask for your password, and your recovery codes will stop working.",
+        "submit": "Delete the passkey",
+        "cancel": "Cancel",
+        "done": "The passkey “{{name}}” is deleted."
+      }
+    },
+    "serverUnsupported": "This server does not offer passkeys. Ask its administrator to update it.",
+    "retry": "Try again",
+    "open": "Security"
   }
 }
