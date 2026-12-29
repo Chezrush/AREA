@@ -227,13 +227,21 @@ const (
 	operationConfirm        = "confirm"
 )
 
-// done logs the outcome of the attempt. A check of a password or of a code that did not fail on
-// what the caller gave is given back: only failures count. Registrations and confirmations of an
-// email address all count. A caller who left before the answer keeps its attempt, or leaving early
+// done logs the outcome of the attempt. A check of a password, of a code or of a passkey that did not
+// fail on what the caller gave is given back: only failures count. Registrations and confirmations of
+// an email address all count. A caller who left before the answer keeps its attempt, or leaving early
 // would be a way around the limit.
 func (a attempt) done(ctx context.Context, err error, attrs ...slog.Attr) {
 	a.log(ctx, err, attrs...)
-	if len(a.rules) == 0 || a.operation == operationRegister || a.operation == operationConfirm || ctx.Err() != nil || failedProof(err) {
+	if a.operation == operationRegister || a.operation == operationConfirm || failedProof(err) {
+		return
+	}
+	a.giveBack(ctx)
+}
+
+// giveBack uncounts the attempt.
+func (a attempt) giveBack(ctx context.Context) {
+	if len(a.rules) == 0 || ctx.Err() != nil {
 		return
 	}
 	if err := a.limits.Limiter.Refund(ctx, a.rules...); err != nil {

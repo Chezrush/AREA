@@ -21,7 +21,7 @@ export interface SecondStepFormProps {
 /** Asks for the code of the authenticator application, or for a recovery code. */
 export function SecondStepForm({ challenge, onSubmit, onBack }: SecondStepFormProps) {
   const { t } = useTranslation();
-  const [method, setMethod] = useState<Schema<'SecondStepMethod'>>(
+  const [method, setMethod] = useState<Exclude<Schema<'SecondStepMethod'>, 'passkey'>>(
     challenge.methods.includes('totp') ? 'totp' : 'recovery_code',
   );
   const [code, setCode] = useState('');

@@ -39,6 +39,43 @@ func (q *Queries) CreateLoginChallenge(ctx context.Context, arg CreateLoginChall
 	return err
 }
 
+const getLoginChallenge = `-- name: GetLoginChallenge :one
+SELECT login_challenges.id, users.id AS user_id, users.email, users.email_confirmed_at, users.created_at
+FROM login_challenges
+JOIN users ON users.id = login_challenges.user_id
+WHERE login_challenges.token_hash = $1
+  AND login_challenges.expires_at > $2
+  AND login_challenges.attempts < $3::smallint
+`
+
+type GetLoginChallengeParams struct {
+	TokenHash   []byte
+	Now         pgtype.Timestamptz
+	MaxAttempts int16
+}
+
+type GetLoginChallengeRow struct {
+	ID               pgtype.UUID
+	UserID           pgtype.UUID
+	Email            string
+	EmailConfirmedAt pgtype.Timestamptz
+	CreatedAt        pgtype.Timestamptz
+}
+
+// The same challenge, without counting an attempt.
+func (q *Queries) GetLoginChallenge(ctx context.Context, arg GetLoginChallengeParams) (GetLoginChallengeRow, error) {
+	row := q.db.QueryRow(ctx, getLoginChallenge, arg.TokenHash, arg.Now, arg.MaxAttempts)
+	var i GetLoginChallengeRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Email,
+		&i.EmailConfirmedAt,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const tryLoginChallenge = `-- name: TryLoginChallenge :one
 UPDATE login_challenges
 SET attempts = attempts + 1

@@ -139,6 +139,20 @@ func (p *Passkeys) List(ctx context.Context, userID uuid.UUID) ([]Passkey, error
 	return list, nil
 }
 
+// Usable reports whether the account can answer with a passkey on this host: it has one, and a
+// member of the staff also has TOTP.
+func (p *Passkeys) Usable(ctx context.Context, userID uuid.UUID) (bool, error) {
+	list, err := p.List(ctx, userID)
+	if err != nil || len(list) == 0 {
+		return false, err
+	}
+	_, err = p.requireTOTP(ctx, userID)
+	if errors.Is(err, ErrStaffNeedsTOTP) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // Rename changes the name of a passkey of the account.
 func (p *Passkeys) Rename(ctx context.Context, userID, passkeyID uuid.UUID, name string) error {
 	name, err := cleanName(name)

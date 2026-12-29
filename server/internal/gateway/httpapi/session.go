@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
@@ -172,6 +174,11 @@ func (s *Server) LoginSecondStep(ctx context.Context, request LoginSecondStepReq
 	if request.Body.Code != nil {
 		req.Code = *request.Body.Code
 	}
+	assertion, err := assertionJSON(request.Body.Credential)
+	if err != nil {
+		return nil, err
+	}
+	req.PasskeyAssertionJson = assertion
 	callCtx, cancel := context.WithTimeout(ctx, s.identityTimeout)
 	defer cancel()
 	res, err := s.identity.CompleteSecondStep(callCtx, req)
@@ -223,10 +230,11 @@ func (s *Server) Reauthenticate(ctx context.Context, request ReauthenticateReque
 	callCtx, cancel := context.WithTimeout(ctx, s.identityTimeout)
 	defer cancel()
 	given, _ := ctx.Value(credentialKey{}).(credential)
-	res, err := s.identity.Reauthenticate(callCtx, &identityv1.ReauthenticateRequest{
-		SessionToken: given.token,
-		Proof:        &identityv1.ReauthenticateRequest_Password{Password: request.Body.Password},
-	})
+	var res *identityv1.ReauthenticateResponse
+	req, err := reauthenticateRequest(given.token, request.Body)
+	if err == nil {
+		res, err = s.identity.Reauthenticate(callCtx, req)
+	}
 	attempt.done(ctx, err, userAttrs(account)...)
 	if err != nil {
 		return nil, err
@@ -236,6 +244,33 @@ func (s *Server) Reauthenticate(ctx context.Context, request ReauthenticateReque
 		Body:    Reauthentication{ReauthenticatedUntil: res.GetReauthenticatedUntil().AsTime()},
 		Headers: Reauthenticate200ResponseHeaders{XRequestID: &id},
 	}, nil
+}
+
+// reauthenticateRequest carries the proof of the method: the password unless the body says otherwise.
+func reauthenticateRequest(token string, body *ReauthenticateJSONRequestBody) (*identityv1.ReauthenticateRequest, error) {
+	req := &identityv1.ReauthenticateRequest{SessionToken: token}
+	if body.Method != nil && *body.Method == ReauthenticateJSONBodyMethodPasskey {
+		assertion, err := assertionJSON(body.Credential)
+		req.Proof = &identityv1.ReauthenticateRequest_PasskeyAssertionJson{PasskeyAssertionJson: assertion}
+		return req, err
+	}
+	if body.Password == nil {
+		return nil, apperr.Invalid(apperr.Field{Pointer: "/password", Code: apperr.ValidationRequired, Message: "The password is required."})
+	}
+	req.Proof = &identityv1.ReauthenticateRequest_Password{Password: *body.Password}
+	return req, nil
+}
+
+// assertionJSON is the credential of a request as identity reads it, nil without one.
+func assertionJSON(credential map[string]any) ([]byte, error) {
+	if credential == nil {
+		return nil, nil
+	}
+	encoded, err := json.Marshal(credential)
+	if err != nil {
+		return nil, fmt.Errorf("encode passkey credential: %w", err)
+	}
+	return encoded, nil
 }
 
 // Logout implements POST /v1/auth/logout.

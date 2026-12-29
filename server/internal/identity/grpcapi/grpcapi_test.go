@@ -43,8 +43,8 @@ func (a *accounts) Login(_ context.Context, email, password string) (app.Session
 	return a.session, a.err
 }
 
-func (a *accounts) CompleteSecondStep(_ context.Context, challenge, method, code string) (app.Session, error) {
-	a.given = []string{challenge, method, code}
+func (a *accounts) CompleteSecondStep(_ context.Context, challenge, method string, proof secondfactor.Proof) (app.Session, error) {
+	a.given = []string{challenge, method, proof.Code + string(proof.Assertion)}
 	return a.session, a.err
 }
 

@@ -121,12 +121,12 @@ func New(store Store, cipher totp.Cipher, mailer Mailer, clock password.Clock, s
 	reauth := session.NewReauthentication(sessions, store, settings.ReauthWindow)
 	authenticator := totp.New(store, cipher, Secrets{}, clock, totpIssuer, logger)
 	codes := recovery.New(store, Secrets{}, clock, logger)
-	second := secondfactor.New(store, sessions, Secrets{}, clock, logger,
-		secondfactor.TOTP(authenticator), secondfactor.RecoveryCodes(codes))
 	passkeys, err := passkey.New(settings.RelyingParty, store, Secrets{}, clock, logger)
 	if err != nil {
 		return nil, fmt.Errorf("identity: %w", err)
 	}
+	second := secondfactor.New(store, sessions, Secrets{}, clock, logger,
+		secondfactor.TOTP(authenticator), secondfactor.Passkeys(passkeys), secondfactor.RecoveryCodes(codes))
 	return &Accounts{
 		accounts: accounts, sessions: sessions, reauth: reauth, passkeys: passkeys,
 		totp: authenticator, codes: codes, second: second,

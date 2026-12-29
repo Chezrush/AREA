@@ -52,3 +52,27 @@ func (s *Store) TryLoginChallenge(ctx context.Context, tokenHash []byte, now tim
 		}),
 	}, nil
 }
+
+// LoginChallenge reads a live challenge.
+func (s *Store) LoginChallenge(ctx context.Context, tokenHash []byte, now time.Time, maxAttempts int) (storage.LoginChallenge, error) {
+	row, err := s.queries.GetLoginChallenge(ctx, db.GetLoginChallengeParams{
+		TokenHash:   tokenHash,
+		Now:         timestamp(now),
+		MaxAttempts: int16(maxAttempts), //nolint:gosec // a small constant of the library
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return storage.LoginChallenge{}, storage.ErrNotFound
+	}
+	if err != nil {
+		return storage.LoginChallenge{}, fmt.Errorf("read login challenge: %w", err)
+	}
+	return storage.LoginChallenge{
+		ID: row.ID.Bytes,
+		User: user(db.User{
+			ID:               row.UserID,
+			Email:            row.Email,
+			EmailConfirmedAt: row.EmailConfirmedAt,
+			CreatedAt:        row.CreatedAt,
+		}),
+	}, nil
+}

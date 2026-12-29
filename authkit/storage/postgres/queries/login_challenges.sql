@@ -16,3 +16,12 @@ WHERE users.id = login_challenges.user_id
   AND login_challenges.expires_at > sqlc.arg(now)
   AND login_challenges.attempts < sqlc.arg(max_attempts)::smallint
 RETURNING login_challenges.id, users.id AS user_id, users.email, users.email_confirmed_at, users.created_at;
+
+-- name: GetLoginChallenge :one
+-- The same challenge, without counting an attempt.
+SELECT login_challenges.id, users.id AS user_id, users.email, users.email_confirmed_at, users.created_at
+FROM login_challenges
+JOIN users ON users.id = login_challenges.user_id
+WHERE login_challenges.token_hash = sqlc.arg(token_hash)
+  AND login_challenges.expires_at > sqlc.arg(now)
+  AND login_challenges.attempts < sqlc.arg(max_attempts)::smallint;

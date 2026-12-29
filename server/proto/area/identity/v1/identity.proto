@@ -94,6 +94,20 @@ service IdentityService {
   // INVALID_ARGUMENT (request.validation_failed).
   rpc CompleteSecondStep(CompleteSecondStepRequest) returns (CompleteSecondStepResponse);
 
+  // BeginPasskeySecondStep returns what the authenticator needs to answer a login challenge with a
+  // passkey of its account. The ceremony is bound to the challenge and does not count as an attempt.
+  //
+  // Errors: UNAUTHENTICATED (auth.challenge_expired; auth.invalid_second_step: the account has no
+  // passkey that it can use on this host).
+  rpc BeginPasskeySecondStep(BeginPasskeySecondStepRequest) returns (BeginPasskeySecondStepResponse);
+
+  // BeginPasskeyReauthentication does the same for Reauthenticate, bound to the session.
+  //
+  // Errors: UNAUTHENTICATED (auth.unauthenticated), FAILED_PRECONDITION or ALREADY_EXISTS
+  // (auth.factor_not_enabled: no passkey on this host), PERMISSION_DENIED (auth.factor_required:
+  // a staff member without TOTP).
+  rpc BeginPasskeyReauthentication(BeginPasskeyReauthenticationRequest) returns (BeginPasskeyReauthenticationResponse);
+
   // ValidateSession returns the user of a session and its assurance level. The
   // gateway calls it on each authenticated request. It records that the session
   // was used, which extends it up to its hard maximum.
@@ -279,8 +293,8 @@ message LoginResponse {
 message SecondStepChallenge {
   // Opaque secret, given only here: identity keeps its SHA-256 hash.
   string challenge = 1;
-  // "totp", "recovery_code": the methods that the account can use. Empty when
-  // its factors are not offered here yet and no recovery code is left.
+  // "totp", "passkey", "recovery_code": the methods that the account can use. Empty when its
+  // passkeys belong to another host and no recovery code is left.
   repeated string methods = 2;
   google.protobuf.Timestamp expires_at = 3;
   // A member of the staff has no TOTP yet: a code was sent by e-mail. methods is empty, and the
@@ -297,6 +311,8 @@ message CompleteSecondStepRequest {
   string code = 3;
   // Address of the end client, as in RegisterRequest.
   string client_ip = 4;
+  // With the method `passkey`: the PublicKeyCredential of navigator.credentials.get, in JSON.
+  bytes passkey_assertion_json = 5;
 }
 
 // CompleteSecondStepResponse is the session opened, as in LoginResponse.
@@ -331,12 +347,36 @@ message LogoutRequest {
 // LogoutResponse is empty.
 message LogoutResponse {}
 
+// BeginPasskeySecondStepRequest names a login challenge.
+message BeginPasskeySecondStepRequest {
+  string challenge = 1;
+}
+
+// BeginPasskeySecondStepResponse is the publicKey object of navigator.credentials.get, in JSON.
+message BeginPasskeySecondStepResponse {
+  bytes options_json = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+// BeginPasskeyReauthenticationRequest names a session.
+message BeginPasskeyReauthenticationRequest {
+  string session_token = 1;
+}
+
+// BeginPasskeyReauthenticationResponse is as BeginPasskeySecondStepResponse.
+message BeginPasskeyReauthenticationResponse {
+  bytes options_json = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
 // ReauthenticateRequest names a session and carries one proof of its user.
 message ReauthenticateRequest {
   string session_token = 1;
   // A second factor is another member of this choice.
   oneof proof {
     string password = 2;
+    // The PublicKeyCredential that answers BeginPasskeyReauthentication, in JSON.
+    bytes passkey_assertion_json = 3;
   }
 }
 

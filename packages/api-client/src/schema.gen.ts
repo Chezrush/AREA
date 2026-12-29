@@ -118,8 +118,8 @@ export interface paths {
          *     opened. The server sets both.
          *
          *     When the account has a second factor, a right password answers `202` with a login challenge
-         *     instead: no session, no cookie and no token. Send it with a code to
-         *     `/v1/auth/login/second-step`.
+         *     instead: no session, no cookie and no token. Send it with a code, or the answer of a passkey,
+         *     to `/v1/auth/login/second-step`.
          *
          *     A member of the staff who has no authenticator application yet gets the `202` with
          *     `enrolmentRequired`, no method, and a 6-digit code by e-mail: see
@@ -145,13 +145,15 @@ export interface paths {
         put?: never;
         /**
          * Pass the second step and open the session
-         * @description Opens the session of a login challenge, once a code is accepted. A challenge lasts 5 minutes,
-         *     opens one session and takes 5 attempts; then give the password again. A code of the
-         *     authenticator application works once. `session` is as on `/v1/auth/login`. Clients ignore the
-         *     methods they do not know. Codes: `auth.invalid_second_step` (wrong or already used code, or
-         *     a method that the account does not have), `auth.challenge_expired`, `auth.rate_limited` (too
-         *     many failed second steps from this address). `/v1/auth/login` answers `auth.rate_limited` too,
-         *     with a right password, once an account has had too many challenges.
+         * @description Opens the session of a login challenge, once a code or a passkey is accepted. A challenge
+         *     lasts 5 minutes, opens one session and takes 5 attempts; then give the password again. A code
+         *     of the authenticator application works once. With `passkey`, ask
+         *     `/v1/auth/login/passkey-options` first and send what the browser answers as `credential`.
+         *     `session` is as on `/v1/auth/login`. Clients ignore the methods they do not know. Codes:
+         *     `auth.invalid_second_step` (wrong or already used code, a passkey answer that is not
+         *     accepted, or a method that the account does not have), `auth.challenge_expired`,
+         *     `auth.rate_limited` (too many failed second steps from this address). `/v1/auth/login` answers
+         *     `auth.rate_limited` too, with a right password, once an account has had too many challenges.
          */
         post: operations["loginSecondStep"];
         delete?: never;
@@ -206,6 +208,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/login/passkey-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start the second step with a passkey or security key
+         * @description Returns the options of `navigator.credentials.get`, in their JSON form
+         *     (`PublicKeyCredential.parseRequestOptionsFromJSON`), limited to the passkeys of the account
+         *     of the challenge. The ceremony is bound to the challenge, lasts 5 minutes and replaces the
+         *     pending one of the same challenge. It does not count as an attempt of the challenge; the login
+         *     limits bound the refused requests. Codes: `auth.challenge_expired`, `auth.invalid_second_step` (the
+         *     account has no passkey that it can use here), `auth.rate_limited`.
+         */
+        post: operations["beginPasskeySecondStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/reauthenticate/passkey-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a re-authentication with a passkey or security key
+         * @description Returns the options of `navigator.credentials.get` for the session user. The ceremony is
+         *     bound to the session and lasts 5 minutes. The authenticator has to verify the user (PIN or
+         *     biometry). Codes: `auth.unauthenticated`,
+         *     `auth.factor_not_enabled` (no passkey here), `auth.factor_required` (a staff member without
+         *     TOTP).
+         */
+        post: operations["beginPasskeyReauthentication"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/logout": {
         parameters: {
             query?: never;
@@ -237,11 +288,13 @@ export interface paths {
         put?: never;
         /**
          * Confirm who you are before a sensitive action
-         * @description Gives the password of the session user again. Sensitive account actions answer `403` with
+         * @description Gives again the password of the session user (the default), or, with `method: passkey`, the
+         *     answer of one of their passkeys to `/v1/auth/reauthenticate/passkey-options`. Sensitive account actions answer `403` with
          *     `auth.reauthentication_required` when the last proof of identity of the session, its opening
-         *     included, is older than the server window (10 minutes by default). A wrong password changes
+         *     included, is older than the server window (10 minutes by default). A refused proof changes
          *     nothing and counts as a failed login. Codes: `auth.unauthenticated`,
-         *     `auth.invalid_credentials`, `auth.rate_limited`.
+         *     `auth.invalid_credentials`, `auth.invalid_second_step` (passkey answer not accepted),
+         *     `auth.rate_limited`.
          */
         post: operations["reauthenticate"];
         delete?: never;
@@ -807,7 +860,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        SecondStepMethod: "totp" | "recovery_code";
+        SecondStepMethod: "totp" | "passkey" | "recovery_code";
         SecondStepRequired: {
             /** @description Opaque, single use. */
             challenge: string;
@@ -863,7 +916,7 @@ export interface components {
             synced: boolean;
         };
         PasskeyOptions: {
-            /** @description `PublicKeyCredentialCreationOptions` in JSON. */
+            /** @description `PublicKeyCredentialCreationOptions` or `PublicKeyCredentialRequestOptions` in JSON. */
             publicKey: {
                 [key: string]: unknown;
             };
@@ -1413,6 +1466,10 @@ export interface operations {
                     method: components["schemas"]["SecondStepMethod"];
                     /** @description Required with `totp` and `recovery_code`. */
                     code?: string;
+                    /** @description Required with `passkey`: the `PublicKeyCredential` of `navigator.credentials.get`, as `toJSON()` gives it. */
+                    credential?: {
+                        [key: string]: unknown;
+                    };
                     /** @enum {string} */
                     session: "cookie" | "bearer";
                 };
@@ -1509,6 +1566,63 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    beginPasskeySecondStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    challenge: string;
+                };
+            };
+        };
+        responses: {
+            /** @description What the authenticator needs. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyOptions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Error"];
+        };
+    };
+    beginPasskeyReauthentication: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the authenticator needs. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasskeyOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["Error"];
+        };
+    };
     logout: {
         parameters: {
             query?: never;
@@ -1541,7 +1655,17 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    password: string;
+                    /**
+                     * @description `password` when absent.
+                     * @enum {string}
+                     */
+                    method?: "password" | "passkey";
+                    /** @description Required with `password`. */
+                    password?: string;
+                    /** @description Required with `passkey`: the `PublicKeyCredential` of `navigator.credentials.get`, as `toJSON()` gives it. */
+                    credential?: {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };

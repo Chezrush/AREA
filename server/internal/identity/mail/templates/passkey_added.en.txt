@@ -1,6 +1,6 @@
 A passkey was added to your AREA account
 Hello,
 
-A passkey or security key was added to your AREA account. If it is your first second factor, you were given 10 recovery codes: keep them in a safe place. Signing in with your password now also asks for a second step. It does not offer passkeys yet: without an authenticator application, it takes one of these codes.
+A passkey or security key was added to your AREA account. If it is your first second factor, you were given 10 recovery codes: keep them in a safe place. Signing in with your password now also asks for a second step: this passkey (on the web), a code of an authenticator application or a recovery code. The mobile app cannot use passkeys yet.
 
 If you did not do this, contact the AREA team.

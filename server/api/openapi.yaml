@@ -201,8 +201,8 @@ paths:
         opened. The server sets both.
 
         When the account has a second factor, a right password answers `202` with a login challenge
-        instead: no session, no cookie and no token. Send it with a code to
-        `/v1/auth/login/second-step`.
+        instead: no session, no cookie and no token. Send it with a code, or the answer of a passkey,
+        to `/v1/auth/login/second-step`.
 
         A member of the staff who has no authenticator application yet gets the `202` with
         `enrolmentRequired`, no method, and a 6-digit code by e-mail: see
@@ -253,13 +253,15 @@ paths:
       tags: [Authentication]
       summary: Pass the second step and open the session
       description: |
-        Opens the session of a login challenge, once a code is accepted. A challenge lasts 5 minutes,
-        opens one session and takes 5 attempts; then give the password again. A code of the
-        authenticator application works once. `session` is as on `/v1/auth/login`. Clients ignore the
-        methods they do not know. Codes: `auth.invalid_second_step` (wrong or already used code, or
-        a method that the account does not have), `auth.challenge_expired`, `auth.rate_limited` (too
-        many failed second steps from this address). `/v1/auth/login` answers `auth.rate_limited` too,
-        with a right password, once an account has had too many challenges.
+        Opens the session of a login challenge, once a code or a passkey is accepted. A challenge
+        lasts 5 minutes, opens one session and takes 5 attempts; then give the password again. A code
+        of the authenticator application works once. With `passkey`, ask
+        `/v1/auth/login/passkey-options` first and send what the browser answers as `credential`.
+        `session` is as on `/v1/auth/login`. Clients ignore the methods they do not know. Codes:
+        `auth.invalid_second_step` (wrong or already used code, a passkey answer that is not
+        accepted, or a method that the account does not have), `auth.challenge_expired`,
+        `auth.rate_limited` (too many failed second steps from this address). `/v1/auth/login` answers
+        `auth.rate_limited` too, with a right password, once an account has had too many challenges.
       security: []
       requestBody:
         required: true
@@ -273,6 +275,11 @@ paths:
                 challenge: { type: string, minLength: 1, maxLength: 128 }
                 method: { $ref: "#/components/schemas/SecondStepMethod" }
                 code: { type: string, maxLength: 64, description: "Required with `totp` and `recovery_code`." }
+                credential:
+                  type: object
+                  x-go-type-skip-optional-pointer: true
+                  additionalProperties: true
+                  description: "Required with `passkey`: the `PublicKeyCredential` of `navigator.credentials.get`, as `toJSON()` gives it."
                 session: { type: string, enum: [cookie, bearer] }
       responses:
         "200":
@@ -368,6 +375,67 @@ paths:
         "429": { $ref: "#/components/responses/TooManyRequests" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/auth/login/passkey-options:
+    post:
+      operationId: beginPasskeySecondStep
+      tags: [Authentication]
+      summary: Start the second step with a passkey or security key
+      description: |
+        Returns the options of `navigator.credentials.get`, in their JSON form
+        (`PublicKeyCredential.parseRequestOptionsFromJSON`), limited to the passkeys of the account
+        of the challenge. The ceremony is bound to the challenge, lasts 5 minutes and replaces the
+        pending one of the same challenge. It does not count as an attempt of the challenge; the login
+        limits bound the refused requests. Codes: `auth.challenge_expired`, `auth.invalid_second_step` (the
+        account has no passkey that it can use here), `auth.rate_limited`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [challenge]
+              additionalProperties: false
+              properties:
+                challenge: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: What the authenticator needs.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PasskeyOptions" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/reauthenticate/passkey-options:
+    post:
+      operationId: beginPasskeyReauthentication
+      tags: [Authentication]
+      summary: Start a re-authentication with a passkey or security key
+      description: |
+        Returns the options of `navigator.credentials.get` for the session user. The ceremony is
+        bound to the session and lasts 5 minutes. The authenticator has to verify the user (PIN or
+        biometry). Codes: `auth.unauthenticated`,
+        `auth.factor_not_enabled` (no passkey here), `auth.factor_required` (a staff member without
+        TOTP).
+      responses:
+        "200":
+          description: What the authenticator needs.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PasskeyOptions" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/auth/logout:
     post:
       operationId: logout
@@ -389,21 +457,28 @@ paths:
       tags: [Authentication]
       summary: Confirm who you are before a sensitive action
       description: |
-        Gives the password of the session user again. Sensitive account actions answer `403` with
+        Gives again the password of the session user (the default), or, with `method: passkey`, the
+        answer of one of their passkeys to `/v1/auth/reauthenticate/passkey-options`. Sensitive account actions answer `403` with
         `auth.reauthentication_required` when the last proof of identity of the session, its opening
-        included, is older than the server window (10 minutes by default). A wrong password changes
+        included, is older than the server window (10 minutes by default). A refused proof changes
         nothing and counts as a failed login. Codes: `auth.unauthenticated`,
-        `auth.invalid_credentials`, `auth.rate_limited`.
+        `auth.invalid_credentials`, `auth.invalid_second_step` (passkey answer not accepted),
+        `auth.rate_limited`.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [password]
               additionalProperties: false
               properties:
-                password: { type: string, minLength: 1, maxLength: 128 }
+                method: { type: string, enum: [password, passkey], description: "`password` when absent." }
+                password: { type: string, minLength: 1, maxLength: 128, description: "Required with `password`." }
+                credential:
+                  type: object
+                  x-go-type-skip-optional-pointer: true
+                  additionalProperties: true
+                  description: "Required with `passkey`: the `PublicKeyCredential` of `navigator.credentials.get`, as `toJSON()` gives it."
       responses:
         "200":
           description: Identity confirmed.
@@ -1314,7 +1389,7 @@ components:
               description: When this session passed it; absent for a session of one step.
     SecondStepMethod:
       type: string
-      enum: [totp, recovery_code]
+      enum: [totp, passkey, recovery_code]
     SecondStepRequired:
       type: object
       required: [challenge, methods, expiresAt]
@@ -1404,7 +1479,7 @@ components:
         publicKey:
           type: object
           additionalProperties: true
-          description: "`PublicKeyCredentialCreationOptions` in JSON."
+          description: "`PublicKeyCredentialCreationOptions` or `PublicKeyCredentialRequestOptions` in JSON."
         expiresAt: { $ref: "#/components/schemas/Timestamp" }
     RegisteredPasskey:
       type: object

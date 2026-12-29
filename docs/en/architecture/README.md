@@ -287,8 +287,8 @@ tables of all four schemas are **built**.
 - A session alone, which may have been stolen, is not enough for a sensitive account action
   (**Built**: `authkit/session`). The user must have proved who they are on this session less than
   `IDENTITY_REAUTH_WINDOW` ago (10 minutes): at its opening, or since with
-  `POST /api/v1/auth/reauthenticate`, which asks for the password. A wrong password changes nothing
-  and counts as a failed login. Otherwise `identity` answers `auth.reauthentication_required`
+  `POST /api/v1/auth/reauthenticate`, which asks for the password or a passkey. A refused proof changes
+  nothing and counts as a failed login. Otherwise `identity` answers `auth.reauthentication_required`
   (`403`). Starting, confirming and removing an authenticator application and replacing the recovery codes use
   this check (**Built**); it is ready for e-mail change, account deletion, unlinking an identity and data
   export, none of which exists yet (**Planned**). The second

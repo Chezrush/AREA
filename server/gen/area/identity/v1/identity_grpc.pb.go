@@ -19,24 +19,26 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	IdentityService_Register_FullMethodName                 = "/area.identity.v1.IdentityService/Register"
-	IdentityService_ConfirmEmail_FullMethodName             = "/area.identity.v1.IdentityService/ConfirmEmail"
-	IdentityService_Login_FullMethodName                    = "/area.identity.v1.IdentityService/Login"
-	IdentityService_CompleteSecondStep_FullMethodName       = "/area.identity.v1.IdentityService/CompleteSecondStep"
-	IdentityService_ValidateSession_FullMethodName          = "/area.identity.v1.IdentityService/ValidateSession"
-	IdentityService_Logout_FullMethodName                   = "/area.identity.v1.IdentityService/Logout"
-	IdentityService_Reauthenticate_FullMethodName           = "/area.identity.v1.IdentityService/Reauthenticate"
-	IdentityService_GetFactors_FullMethodName               = "/area.identity.v1.IdentityService/GetFactors"
-	IdentityService_StartTotpEnrolment_FullMethodName       = "/area.identity.v1.IdentityService/StartTotpEnrolment"
-	IdentityService_ConfirmTotpEnrolment_FullMethodName     = "/area.identity.v1.IdentityService/ConfirmTotpEnrolment"
-	IdentityService_DisableTotp_FullMethodName              = "/area.identity.v1.IdentityService/DisableTotp"
-	IdentityService_RegenerateRecoveryCodes_FullMethodName  = "/area.identity.v1.IdentityService/RegenerateRecoveryCodes"
-	IdentityService_BeginPasskeyRegistration_FullMethodName = "/area.identity.v1.IdentityService/BeginPasskeyRegistration"
-	IdentityService_RegisterPasskey_FullMethodName          = "/area.identity.v1.IdentityService/RegisterPasskey"
-	IdentityService_RenamePasskey_FullMethodName            = "/area.identity.v1.IdentityService/RenamePasskey"
-	IdentityService_DeletePasskey_FullMethodName            = "/area.identity.v1.IdentityService/DeletePasskey"
-	IdentityService_StartStaffEnrolment_FullMethodName      = "/area.identity.v1.IdentityService/StartStaffEnrolment"
-	IdentityService_ConfirmStaffEnrolment_FullMethodName    = "/area.identity.v1.IdentityService/ConfirmStaffEnrolment"
+	IdentityService_Register_FullMethodName                     = "/area.identity.v1.IdentityService/Register"
+	IdentityService_ConfirmEmail_FullMethodName                 = "/area.identity.v1.IdentityService/ConfirmEmail"
+	IdentityService_Login_FullMethodName                        = "/area.identity.v1.IdentityService/Login"
+	IdentityService_CompleteSecondStep_FullMethodName           = "/area.identity.v1.IdentityService/CompleteSecondStep"
+	IdentityService_BeginPasskeySecondStep_FullMethodName       = "/area.identity.v1.IdentityService/BeginPasskeySecondStep"
+	IdentityService_BeginPasskeyReauthentication_FullMethodName = "/area.identity.v1.IdentityService/BeginPasskeyReauthentication"
+	IdentityService_ValidateSession_FullMethodName              = "/area.identity.v1.IdentityService/ValidateSession"
+	IdentityService_Logout_FullMethodName                       = "/area.identity.v1.IdentityService/Logout"
+	IdentityService_Reauthenticate_FullMethodName               = "/area.identity.v1.IdentityService/Reauthenticate"
+	IdentityService_GetFactors_FullMethodName                   = "/area.identity.v1.IdentityService/GetFactors"
+	IdentityService_StartTotpEnrolment_FullMethodName           = "/area.identity.v1.IdentityService/StartTotpEnrolment"
+	IdentityService_ConfirmTotpEnrolment_FullMethodName         = "/area.identity.v1.IdentityService/ConfirmTotpEnrolment"
+	IdentityService_DisableTotp_FullMethodName                  = "/area.identity.v1.IdentityService/DisableTotp"
+	IdentityService_RegenerateRecoveryCodes_FullMethodName      = "/area.identity.v1.IdentityService/RegenerateRecoveryCodes"
+	IdentityService_BeginPasskeyRegistration_FullMethodName     = "/area.identity.v1.IdentityService/BeginPasskeyRegistration"
+	IdentityService_RegisterPasskey_FullMethodName              = "/area.identity.v1.IdentityService/RegisterPasskey"
+	IdentityService_RenamePasskey_FullMethodName                = "/area.identity.v1.IdentityService/RenamePasskey"
+	IdentityService_DeletePasskey_FullMethodName                = "/area.identity.v1.IdentityService/DeletePasskey"
+	IdentityService_StartStaffEnrolment_FullMethodName          = "/area.identity.v1.IdentityService/StartStaffEnrolment"
+	IdentityService_ConfirmStaffEnrolment_FullMethodName        = "/area.identity.v1.IdentityService/ConfirmStaffEnrolment"
 )
 
 // IdentityServiceClient is the client API for IdentityService service.
@@ -129,6 +131,18 @@ type IdentityServiceClient interface {
 	// unknown, expired, used or worn out challenge, give the password again),
 	// INVALID_ARGUMENT (request.validation_failed).
 	CompleteSecondStep(ctx context.Context, in *CompleteSecondStepRequest, opts ...grpc.CallOption) (*CompleteSecondStepResponse, error)
+	// BeginPasskeySecondStep returns what the authenticator needs to answer a login challenge with a
+	// passkey of its account. The ceremony is bound to the challenge and does not count as an attempt.
+	//
+	// Errors: UNAUTHENTICATED (auth.challenge_expired; auth.invalid_second_step: the account has no
+	// passkey that it can use on this host).
+	BeginPasskeySecondStep(ctx context.Context, in *BeginPasskeySecondStepRequest, opts ...grpc.CallOption) (*BeginPasskeySecondStepResponse, error)
+	// BeginPasskeyReauthentication does the same for Reauthenticate, bound to the session.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), FAILED_PRECONDITION or ALREADY_EXISTS
+	// (auth.factor_not_enabled: no passkey on this host), PERMISSION_DENIED (auth.factor_required:
+	// a staff member without TOTP).
+	BeginPasskeyReauthentication(ctx context.Context, in *BeginPasskeyReauthenticationRequest, opts ...grpc.CallOption) (*BeginPasskeyReauthenticationResponse, error)
 	// ValidateSession returns the user of a session and its assurance level. The
 	// gateway calls it on each authenticated request. It records that the session
 	// was used, which extends it up to its hard maximum.
@@ -275,6 +289,26 @@ func (c *identityServiceClient) CompleteSecondStep(ctx context.Context, in *Comp
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CompleteSecondStepResponse)
 	err := c.cc.Invoke(ctx, IdentityService_CompleteSecondStep_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) BeginPasskeySecondStep(ctx context.Context, in *BeginPasskeySecondStepRequest, opts ...grpc.CallOption) (*BeginPasskeySecondStepResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BeginPasskeySecondStepResponse)
+	err := c.cc.Invoke(ctx, IdentityService_BeginPasskeySecondStep_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) BeginPasskeyReauthentication(ctx context.Context, in *BeginPasskeyReauthenticationRequest, opts ...grpc.CallOption) (*BeginPasskeyReauthenticationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BeginPasskeyReauthenticationResponse)
+	err := c.cc.Invoke(ctx, IdentityService_BeginPasskeyReauthentication_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -511,6 +545,18 @@ type IdentityServiceServer interface {
 	// unknown, expired, used or worn out challenge, give the password again),
 	// INVALID_ARGUMENT (request.validation_failed).
 	CompleteSecondStep(context.Context, *CompleteSecondStepRequest) (*CompleteSecondStepResponse, error)
+	// BeginPasskeySecondStep returns what the authenticator needs to answer a login challenge with a
+	// passkey of its account. The ceremony is bound to the challenge and does not count as an attempt.
+	//
+	// Errors: UNAUTHENTICATED (auth.challenge_expired; auth.invalid_second_step: the account has no
+	// passkey that it can use on this host).
+	BeginPasskeySecondStep(context.Context, *BeginPasskeySecondStepRequest) (*BeginPasskeySecondStepResponse, error)
+	// BeginPasskeyReauthentication does the same for Reauthenticate, bound to the session.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), FAILED_PRECONDITION or ALREADY_EXISTS
+	// (auth.factor_not_enabled: no passkey on this host), PERMISSION_DENIED (auth.factor_required:
+	// a staff member without TOTP).
+	BeginPasskeyReauthentication(context.Context, *BeginPasskeyReauthenticationRequest) (*BeginPasskeyReauthenticationResponse, error)
 	// ValidateSession returns the user of a session and its assurance level. The
 	// gateway calls it on each authenticated request. It records that the session
 	// was used, which extends it up to its hard maximum.
@@ -634,6 +680,12 @@ func (UnimplementedIdentityServiceServer) Login(context.Context, *LoginRequest) 
 }
 func (UnimplementedIdentityServiceServer) CompleteSecondStep(context.Context, *CompleteSecondStepRequest) (*CompleteSecondStepResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CompleteSecondStep not implemented")
+}
+func (UnimplementedIdentityServiceServer) BeginPasskeySecondStep(context.Context, *BeginPasskeySecondStepRequest) (*BeginPasskeySecondStepResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method BeginPasskeySecondStep not implemented")
+}
+func (UnimplementedIdentityServiceServer) BeginPasskeyReauthentication(context.Context, *BeginPasskeyReauthenticationRequest) (*BeginPasskeyReauthenticationResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method BeginPasskeyReauthentication not implemented")
 }
 func (UnimplementedIdentityServiceServer) ValidateSession(context.Context, *ValidateSessionRequest) (*ValidateSessionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ValidateSession not implemented")
@@ -766,6 +818,42 @@ func _IdentityService_CompleteSecondStep_Handler(srv interface{}, ctx context.Co
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(IdentityServiceServer).CompleteSecondStep(ctx, req.(*CompleteSecondStepRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_BeginPasskeySecondStep_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BeginPasskeySecondStepRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).BeginPasskeySecondStep(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_BeginPasskeySecondStep_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).BeginPasskeySecondStep(ctx, req.(*BeginPasskeySecondStepRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_BeginPasskeyReauthentication_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BeginPasskeyReauthenticationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).BeginPasskeyReauthentication(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_BeginPasskeyReauthentication_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).BeginPasskeyReauthentication(ctx, req.(*BeginPasskeyReauthenticationRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1044,6 +1132,14 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CompleteSecondStep",
 			Handler:    _IdentityService_CompleteSecondStep_Handler,
+		},
+		{
+			MethodName: "BeginPasskeySecondStep",
+			Handler:    _IdentityService_BeginPasskeySecondStep_Handler,
+		},
+		{
+			MethodName: "BeginPasskeyReauthentication",
+			Handler:    _IdentityService_BeginPasskeyReauthentication_Handler,
 		},
 		{
 			MethodName: "ValidateSession",

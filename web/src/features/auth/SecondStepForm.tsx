@@ -17,7 +17,7 @@ interface SecondStepFormProps {
 export function SecondStepForm({ challenge, onExpired, onBack }: SecondStepFormProps) {
   const { t } = useTranslation();
   const secondStep = useSecondStep();
-  const [method, setMethod] = useState<Schema<'SecondStepMethod'>>(
+  const [method, setMethod] = useState<Exclude<Schema<'SecondStepMethod'>, 'passkey'>>(
     challenge.methods.includes('totp') ? 'totp' : 'recovery_code',
   );
   const [code, setCode] = useState('');

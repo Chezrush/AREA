@@ -64,9 +64,9 @@ func (p *Passkeys) account(ctx context.Context, userID uuid.UUID, name string) (
 	return user, nil
 }
 
-// verification asks a staff member to be verified by their authenticator (PIN, biometry).
-func verification(staff bool) protocol.UserVerificationRequirement {
-	if staff {
+// verification asks the authenticator to verify the user (PIN, biometry), or only prefers it.
+func verification(required bool) protocol.UserVerificationRequirement {
+	if required {
 		return protocol.VerificationRequired
 	}
 	return protocol.VerificationPreferred

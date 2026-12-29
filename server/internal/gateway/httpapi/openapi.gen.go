@@ -292,6 +292,7 @@ func (e RunStepStatus) Valid() bool {
 
 // Defines values for SecondStepMethod.
 const (
+	SecondStepMethodPasskey      SecondStepMethod = "passkey"
 	SecondStepMethodRecoveryCode SecondStepMethod = "recovery_code"
 	SecondStepMethodTotp         SecondStepMethod = "totp"
 )
@@ -299,6 +300,8 @@ const (
 // Valid indicates whether the value is a known member of the SecondStepMethod enum.
 func (e SecondStepMethod) Valid() bool {
 	switch e {
+	case SecondStepMethodPasskey:
+		return true
 	case SecondStepMethodRecoveryCode:
 		return true
 	case SecondStepMethodTotp:
@@ -374,6 +377,24 @@ func (e LoginSecondStepJSONBodySession) Valid() bool {
 	case LoginSecondStepJSONBodySessionBearer:
 		return true
 	case LoginSecondStepJSONBodySessionCookie:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReauthenticateJSONBodyMethod.
+const (
+	ReauthenticateJSONBodyMethodPasskey  ReauthenticateJSONBodyMethod = "passkey"
+	ReauthenticateJSONBodyMethodPassword ReauthenticateJSONBodyMethod = "password"
+)
+
+// Valid indicates whether the value is a known member of the ReauthenticateJSONBodyMethod enum.
+func (e ReauthenticateJSONBodyMethod) Valid() bool {
+	switch e {
+	case ReauthenticateJSONBodyMethodPasskey:
+		return true
+	case ReauthenticateJSONBodyMethodPassword:
 		return true
 	default:
 		return false
@@ -657,7 +678,7 @@ type PasskeyOptions struct {
 	// ExpiresAt RFC 3339, in UTC.
 	ExpiresAt Timestamp `json:"expiresAt"`
 
-	// PublicKey `PublicKeyCredentialCreationOptions` in JSON.
+	// PublicKey `PublicKeyCredentialCreationOptions` or `PublicKeyCredentialRequestOptions` in JSON.
 	PublicKey map[string]any `json:"publicKey"`
 }
 
@@ -1032,14 +1053,22 @@ type ConfirmStaffEnrolmentJSONBody struct {
 // ConfirmStaffEnrolmentJSONBodySession defines model for ConfirmStaffEnrolmentJSONBody.Session.
 type ConfirmStaffEnrolmentJSONBodySession string
 
+// BeginPasskeySecondStepJSONBody defines body for BeginPasskeySecondStep for application/json ContentType.
+type BeginPasskeySecondStepJSONBody struct {
+	Challenge string `json:"challenge"`
+}
+
 // LoginSecondStepJSONBody defines body for LoginSecondStep for application/json ContentType.
 type LoginSecondStepJSONBody struct {
 	Challenge string `json:"challenge"`
 
 	// Code Required with `totp` and `recovery_code`.
-	Code    *string                        `json:"code,omitempty"`
-	Method  SecondStepMethod               `json:"method"`
-	Session LoginSecondStepJSONBodySession `json:"session"`
+	Code *string `json:"code,omitempty"`
+
+	// Credential Required with `passkey`: the `PublicKeyCredential` of `navigator.credentials.get`, as `toJSON()` gives it.
+	Credential map[string]any                 `json:"credential,omitempty"`
+	Method     SecondStepMethod               `json:"method"`
+	Session    LoginSecondStepJSONBodySession `json:"session"`
 }
 
 // LoginSecondStepJSONBodySession defines model for LoginSecondStepJSONBody.Session.
@@ -1047,8 +1076,18 @@ type LoginSecondStepJSONBodySession string
 
 // ReauthenticateJSONBody defines body for Reauthenticate for application/json ContentType.
 type ReauthenticateJSONBody struct {
-	Password string `json:"password"`
+	// Credential Required with `passkey`: the `PublicKeyCredential` of `navigator.credentials.get`, as `toJSON()` gives it.
+	Credential map[string]any `json:"credential,omitempty"`
+
+	// Method `password` when absent.
+	Method *ReauthenticateJSONBodyMethod `json:"method,omitempty"`
+
+	// Password Required with `password`.
+	Password *string `json:"password,omitempty"`
 }
+
+// ReauthenticateJSONBodyMethod defines model for ReauthenticateJSONBody.Method.
+type ReauthenticateJSONBodyMethod string
 
 // RegisterJSONBody defines body for Register for application/json ContentType.
 type RegisterJSONBody struct {
@@ -1172,6 +1211,9 @@ type StartStaffEnrolmentJSONRequestBody StartStaffEnrolmentJSONBody
 // ConfirmStaffEnrolmentJSONRequestBody defines body for ConfirmStaffEnrolment for application/json ContentType.
 type ConfirmStaffEnrolmentJSONRequestBody ConfirmStaffEnrolmentJSONBody
 
+// BeginPasskeySecondStepJSONRequestBody defines body for BeginPasskeySecondStep for application/json ContentType.
+type BeginPasskeySecondStepJSONRequestBody BeginPasskeySecondStepJSONBody
+
 // LoginSecondStepJSONRequestBody defines body for LoginSecondStep for application/json ContentType.
 type LoginSecondStepJSONRequestBody LoginSecondStepJSONBody
 
@@ -1240,6 +1282,9 @@ type ServerInterface interface {
 	// ConfirmStaffEnrolment Confirm the first enrolment and open the session
 	// (POST /v1/auth/login/enrolment/totp/confirm)
 	ConfirmStaffEnrolment(w http.ResponseWriter, r *http.Request)
+	// BeginPasskeySecondStep Start the second step with a passkey or security key
+	// (POST /v1/auth/login/passkey-options)
+	BeginPasskeySecondStep(w http.ResponseWriter, r *http.Request)
 	// LoginSecondStep Pass the second step and open the session
 	// (POST /v1/auth/login/second-step)
 	LoginSecondStep(w http.ResponseWriter, r *http.Request)
@@ -1252,6 +1297,9 @@ type ServerInterface interface {
 	// Reauthenticate Confirm who you are before a sensitive action
 	// (POST /v1/auth/reauthenticate)
 	Reauthenticate(w http.ResponseWriter, r *http.Request)
+	// BeginPasskeyReauthentication Start a re-authentication with a passkey or security key
+	// (POST /v1/auth/reauthenticate/passkey-options)
+	BeginPasskeyReauthentication(w http.ResponseWriter, r *http.Request)
 	// Register Create an account and send the confirmation email
 	// (POST /v1/auth/register)
 	Register(w http.ResponseWriter, r *http.Request, params RegisterParams)
@@ -1566,6 +1614,20 @@ func (siw *ServerInterfaceWrapper) ConfirmStaffEnrolment(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// BeginPasskeySecondStep operation middleware
+func (siw *ServerInterfaceWrapper) BeginPasskeySecondStep(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginPasskeySecondStep(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // LoginSecondStep operation middleware
 func (siw *ServerInterfaceWrapper) LoginSecondStep(w http.ResponseWriter, r *http.Request) {
 
@@ -1613,6 +1675,20 @@ func (siw *ServerInterfaceWrapper) Reauthenticate(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Reauthenticate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BeginPasskeyReauthentication operation middleware
+func (siw *ServerInterfaceWrapper) BeginPasskeyReauthentication(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginPasskeyReauthentication(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2286,6 +2362,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/login/second-step", wrapper.LoginSecondStep)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/login/enrolment/totp", wrapper.StartStaffEnrolment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/login/enrolment/totp/confirm", wrapper.ConfirmStaffEnrolment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/login/passkey-options", wrapper.BeginPasskeySecondStep)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/reauthenticate/passkey-options", wrapper.BeginPasskeyReauthentication)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/logout", wrapper.Logout)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/reauthenticate", wrapper.Reauthenticate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/auth/me", wrapper.GetMe)
@@ -4698,6 +4776,180 @@ func (response ConfirmStaffEnrolmentdefaultApplicationProblemPlusJSONResponse) V
 	return err
 }
 
+type BeginPasskeySecondStepRequestObject struct {
+	Body *BeginPasskeySecondStepJSONRequestBody
+}
+
+type BeginPasskeySecondStepResponseObject interface {
+	VisitBeginPasskeySecondStepResponse(w http.ResponseWriter) error
+}
+
+type BeginPasskeySecondStep200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type BeginPasskeySecondStep200JSONResponse struct {
+	Body    PasskeyOptions
+	Headers BeginPasskeySecondStep200ResponseHeaders
+}
+
+func (response BeginPasskeySecondStep200JSONResponse) VisitBeginPasskeySecondStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySecondStep400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeySecondStep400ApplicationProblemPlusJSONResponse) VisitBeginPasskeySecondStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySecondStep401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeySecondStep401ApplicationProblemPlusJSONResponse) VisitBeginPasskeySecondStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySecondStep422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeySecondStep422ApplicationProblemPlusJSONResponse) VisitBeginPasskeySecondStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySecondStep429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeySecondStep429ApplicationProblemPlusJSONResponse) VisitBeginPasskeySecondStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeySecondStepdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response BeginPasskeySecondStepdefaultApplicationProblemPlusJSONResponse) VisitBeginPasskeySecondStepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LoginSecondStepRequestObject struct {
 	Body *LoginSecondStepJSONRequestBody
 }
@@ -5216,6 +5468,145 @@ type ReauthenticatedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ReauthenticatedefaultApplicationProblemPlusJSONResponse) VisitReauthenticateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeyReauthenticationRequestObject struct {
+}
+
+type BeginPasskeyReauthenticationResponseObject interface {
+	VisitBeginPasskeyReauthenticationResponse(w http.ResponseWriter) error
+}
+
+type BeginPasskeyReauthentication200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type BeginPasskeyReauthentication200JSONResponse struct {
+	Body    PasskeyOptions
+	Headers BeginPasskeyReauthentication200ResponseHeaders
+}
+
+func (response BeginPasskeyReauthentication200JSONResponse) VisitBeginPasskeyReauthenticationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeyReauthentication401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeyReauthentication401ApplicationProblemPlusJSONResponse) VisitBeginPasskeyReauthenticationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeyReauthentication403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeyReauthentication403ApplicationProblemPlusJSONResponse) VisitBeginPasskeyReauthenticationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeyReauthentication409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response BeginPasskeyReauthentication409ApplicationProblemPlusJSONResponse) VisitBeginPasskeyReauthenticationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BeginPasskeyReauthenticationdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response BeginPasskeyReauthenticationdefaultApplicationProblemPlusJSONResponse) VisitBeginPasskeyReauthenticationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -7276,6 +7667,9 @@ type StrictServerInterface interface {
 	// ConfirmStaffEnrolment Confirm the first enrolment and open the session
 	// (POST /v1/auth/login/enrolment/totp/confirm)
 	ConfirmStaffEnrolment(ctx context.Context, request ConfirmStaffEnrolmentRequestObject) (ConfirmStaffEnrolmentResponseObject, error)
+	// BeginPasskeySecondStep Start the second step with a passkey or security key
+	// (POST /v1/auth/login/passkey-options)
+	BeginPasskeySecondStep(ctx context.Context, request BeginPasskeySecondStepRequestObject) (BeginPasskeySecondStepResponseObject, error)
 	// LoginSecondStep Pass the second step and open the session
 	// (POST /v1/auth/login/second-step)
 	LoginSecondStep(ctx context.Context, request LoginSecondStepRequestObject) (LoginSecondStepResponseObject, error)
@@ -7288,6 +7682,9 @@ type StrictServerInterface interface {
 	// Reauthenticate Confirm who you are before a sensitive action
 	// (POST /v1/auth/reauthenticate)
 	Reauthenticate(ctx context.Context, request ReauthenticateRequestObject) (ReauthenticateResponseObject, error)
+	// BeginPasskeyReauthentication Start a re-authentication with a passkey or security key
+	// (POST /v1/auth/reauthenticate/passkey-options)
+	BeginPasskeyReauthentication(ctx context.Context, request BeginPasskeyReauthenticationRequestObject) (BeginPasskeyReauthenticationResponseObject, error)
 	// Register Create an account and send the confirmation email
 	// (POST /v1/auth/register)
 	Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error)
@@ -7789,6 +8186,37 @@ func (sh *strictHandler) ConfirmStaffEnrolment(w http.ResponseWriter, r *http.Re
 	}
 }
 
+// BeginPasskeySecondStep operation middleware
+func (sh *strictHandler) BeginPasskeySecondStep(w http.ResponseWriter, r *http.Request) {
+	var request BeginPasskeySecondStepRequestObject
+
+	var body BeginPasskeySecondStepJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BeginPasskeySecondStep(ctx, request.(BeginPasskeySecondStepRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BeginPasskeySecondStep")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BeginPasskeySecondStepResponseObject); ok {
+		if err := validResponse.VisitBeginPasskeySecondStepResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // LoginSecondStep operation middleware
 func (sh *strictHandler) LoginSecondStep(w http.ResponseWriter, r *http.Request) {
 	var request LoginSecondStepRequestObject
@@ -7892,6 +8320,30 @@ func (sh *strictHandler) Reauthenticate(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReauthenticateResponseObject); ok {
 		if err := validResponse.VisitReauthenticateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BeginPasskeyReauthentication operation middleware
+func (sh *strictHandler) BeginPasskeyReauthentication(w http.ResponseWriter, r *http.Request) {
+	var request BeginPasskeyReauthenticationRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BeginPasskeyReauthentication(ctx, request.(BeginPasskeyReauthenticationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BeginPasskeyReauthentication")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BeginPasskeyReauthenticationResponseObject); ok {
+		if err := validResponse.VisitBeginPasskeyReauthenticationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -4,28 +4,33 @@ Le second facteur d'un compte ([ADR 0027](adr/0027-identity-library.md)) : la bi
 (`authkit/secondfactor`), les appels d'`identity` et les routes publiques.
 
 **Ce qui existe aujourd'hui** : un utilisateur connecté peut enrôler une application d'authentification,
-obtenir des codes de secours, les remplacer et retirer l'application. Dès qu'un facteur est activé, la
-connexion demande une seconde étape : un code de l'application ou un code de secours, sur les clients web et
-mobile. Aucun écran client ne gère encore les facteurs (#508, #512). Un compte d'équipe sans TOTP
-doit l'enrôler à la connexion (ci-dessous), par l'API seulement.
-
-**Les passkeys** (#505) s'enregistrent, se listent, se renomment et se retirent par l'API. **La connexion ne
-les propose pas encore** (#506), la réauthentification non plus : la bibliothèque a les assertions, aucune
-route ne les appelle. La connexion par passkey sans mot de passe (#507) viendra plus tard (ADR 0027).
+obtenir des codes de secours, les remplacer, retirer l'application et enregistrer des passkeys par l'API. Dès
+qu'un facteur est activé, la connexion demande une seconde étape : un code de l'application, une passkey ou
+un code de secours. Une passkey sert aussi à se réauthentifier. Le client web propose les trois méthodes ;
+**l'application mobile ne sait pas encore utiliser les passkeys** (ADR 0027) et le dit au compte qui en a une sans application d'authentification.
+Aucun écran client ne gère encore les facteurs (#508, #512). Un compte d'équipe sans TOTP doit l'enrôler à la
+connexion (ci-dessous), par l'API seulement. La connexion par passkey sans mot de passe (#507) viendra plus tard (ADR 0027). Le back-office n'a pas
+encore de route de connexion (#423), donc pas de route de passkey non plus.
 
 ## Se connecter
 
 1. `POST /api/v1/auth/login` avec le bon mot de passe répond `202` avec `challenge`, `methods`
-   (`totp`, `recovery_code`) et `expiresAt`. Aucune session, aucun cookie ni jeton n'existe encore. Un compte
-   sans facteur confirmé reçoit toujours `200`.
-2. `POST /api/v1/auth/login/second-step` avec `challenge`, `method`, `code` et `session` (`cookie` ou
-   `bearer`) répond `200` avec la session, comme la connexion.
+   (`totp`, `passkey`, `recovery_code`) et `expiresAt`. Aucune session, aucun cookie ni jeton n'existe
+   encore. Un compte sans facteur confirmé reçoit toujours `200`.
+2. Avec une passkey, `POST /api/v1/auth/login/passkey-options` avec `challenge` répond `publicKey`, les
+   options de `navigator.credentials.get`, limitées aux passkeys du compte.
+3. `POST /api/v1/auth/login/second-step` avec `challenge`, `method`, `session` (`cookie` ou `bearer`) et la
+   preuve répond `200` avec la session, comme la connexion. La preuve est `code` pour `totp` et
+   `recovery_code`, et `credential` (la réponse du navigateur) pour `passkey`.
 
-| Réponse de la seconde étape | Sens |
+| Réponse de la seconde étape ou de ses options | Sens |
 | --- | --- |
-| `401 auth.invalid_second_step` | Code faux ou déjà utilisé, ou méthode que le compte n'a pas |
+| `401 auth.invalid_second_step` | Code faux ou déjà utilisé, réponse de passkey non acceptée, ou méthode que le compte n'a pas |
 | `401 auth.challenge_expired` | Le défi est inconnu, a plus de 5 minutes, a déjà servi ou a eu 5 essais : redonner le mot de passe |
+| `429 auth.rate_limited` | Options seulement : trop de demandes pour ce défi ou depuis cette adresse |
 
+- Demander les options n'est pas un essai sur le défi. Les demandes refusées sont bornées par les valeurs des
+  limites de connexion (`GATEWAY_LOGIN_*`), dans des compteurs à part ; une demande servie n'est pas comptée.
 - Seul le condensat SHA-256 d'un défi est stocké (`login_challenges`). Un essai est compté avant la
   vérification du code, et la session n'est écrite que si le défi existe encore : des requêtes envoyées en
   même temps ne peuvent ni dépasser la limite ni ouvrir deux sessions.
@@ -97,15 +102,23 @@ curl -i http://localhost:8080/api/v1/auth/login/enrolment/totp/confirm -H 'Conte
 
 ## La seconde étape, et ce qui la décide
 
-Un compte reçoit un défi dès qu'il a un facteur, TOTP ou passkey sur n'importe quel hôte, même tant que la
-connexion ne propose pas les passkeys : jamais de session avec le mot de passe seul. Un compte qui n'a que des
-passkeys passe alors avec un code de secours ; s'il n'en reste aucun, `methods` est vide. Jusqu'à #506,
-enregistrer une passkey sans application d'authentification ne laisse donc que les codes de secours comme
-seconde étape.
+Un compte reçoit un défi dès qu'il a un facteur, TOTP ou passkey sur n'importe quel hôte : jamais de session
+avec le mot de passe seul. `methods` propose `passkey` pour les passkeys de cet hôte ; un membre de l'équipe
+doit aussi avoir le TOTP. Un compte dont toutes les passkeys sont d'un autre hôte passe avec un code de
+secours ; s'il n'en reste aucun, `methods` est vide.
 
-Une nouvelle méthode (un passkey) est une valeur de plus de `secondfactor.Method` donnée à
-`secondfactor.New` : le défi et la route gardent leur forme ; la méthode peut demander un nouveau champ
-facultatif dans la requête.
+Une méthode est une valeur de `secondfactor.Method` donnée à `secondfactor.New` : le défi et la route gardent
+leur forme ; une méthode peut demander un nouveau champ facultatif dans la requête.
+
+## Se réauthentifier avec une passkey
+
+`POST /api/v1/auth/reauthenticate/passkey-options` répond les options, liées à la session, puis
+`POST /api/v1/auth/reauthenticate` avec `{"method":"passkey","credential":…}` prouve qui est l'utilisateur.
+L'authentificateur doit vérifier l'utilisateur
+(code PIN ou biométrie). Sans `method`, la route prend `password` comme avant. Une réponse refusée vaut `401 auth.invalid_second_step`
+et compte comme une connexion échouée, comme un mauvais mot de passe. Les options répondent
+`409 auth.factor_not_enabled` sans passkey sur cet hôte, et `403 auth.factor_required` à un membre de
+l'équipe sans TOTP.
 
 ## Limites d'essais
 
@@ -187,7 +200,9 @@ curl -i http://localhost:8080/api/v1/auth/factors -H "Authorization: Bearer $TOK
 
 L'e-mail arrive dans Mailpit, le serveur de courrier de développement de la pile.
 
-Sur `http://localhost:8080` dans Chrome (pas `127.0.0.1`), déconnecté, dans la console des outils de développement :
+Dans le client web sur `http://localhost:8080` (pas `127.0.0.1`), la connexion à un compte qui a une passkey
+montre le bouton de passkey. Aucun écran n'en enregistre encore : dans Chrome, déconnecté, dans la console des
+outils de développement :
 
 ```js
 const send = (path, body) => fetch('/api/v1/auth/' + path, {
@@ -200,6 +215,7 @@ const credential = await navigator.credentials.create({
 });
 await send('factors/passkeys', {name: 'My key', credential: credential.toJSON()});
 await fetch('/api/v1/auth/factors').then((r) => r.json());
+// puis se déconnecter et se connecter sur la page : la seconde étape propose la passkey
 ```
 
 ## Ce que fait la bibliothèque
@@ -251,8 +267,8 @@ Un service est construit pour un hôte : `passkey.New(passkey.RelyingParty{ID, N
   réponse est refusée**. Recommencer la remplace.
 - **Un hôte, ses passkeys** : l'identifiant de la partie de confiance est stocké avec chaque passkey ;
   l'application, le back-office et la préproduction n'acceptent jamais celles des autres.
-- **La vérification de l'utilisateur** (code PIN ou biométrie) est préférée pour les utilisateurs et
-  **obligatoire pour l'équipe**.
+- **La vérification de l'utilisateur** (code PIN ou biométrie) est préférée pour les utilisateurs à la seconde
+  étape, **obligatoire pour toute réauthentification** et **obligatoire pour l'équipe**.
 - **Compteur de signatures** : une assertion dont le compteur n'a pas augmenté est refusée et journalisée
   (`passkey.possible_clone`), sauf si l'authentificateur n'a pas de compteur (0 avant et après). Les passkeys
   synchronisées n'en ont en général pas : leur copie n'est pas détectée ainsi.
@@ -319,7 +335,7 @@ make -C server test
 Les tests de `authkit/secondfactor` exécutent les appels ci-dessus sur un vrai PostgreSQL : mauvais code, pas
 rejoué, un même code envoyé huit fois en même temps, secret recopié sur un autre compte ou modifié d'un
 octet. Ceux de `server/internal/identity/app` enrôlent, confirment et retirent par `identity`, avec les
-événements, et le test de conformité du gateway couvre chaque route et chaque erreur. Ceux d'`identity` enregistrent une passkey, refusent une mauvaise origine et une cérémonie utilisée ou expirée, et vérifient les événements. Les passkeys
+événements, et le test de conformité du gateway couvre chaque route et chaque erreur. Ceux d'`identity` enregistrent une passkey, refusent une mauvaise origine et une cérémonie utilisée ou expirée, et vérifient les événements ; `passkeysignin_test.go` connecte et réauthentifie avec une clé de sécurité virtuelle : mauvais défi, clé d'un autre compte, compteur qui recule, plus aucun code de secours. Les passkeys
 sont testées avec un authentificateur virtuel : mauvaise origine, mauvais hôte ou mauvais défi, cérémonie
 expirée ou rejouée, passkey d'un autre compte, compteur qui recule, vérification absente pour l'équipe. La connexion en deux étapes y est testée aussi
 (`secondstep_test.go` : sans facteur, expiration, sixième essai, code réutilisé, concurrence).
