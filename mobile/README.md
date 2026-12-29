@@ -40,7 +40,11 @@ make apk
 
 The `mobile-builder` Compose service builds a release APK in Docker, with the Android SDK and no Expo account, then copies it to the `apk` volume. The web container serves it on http://localhost:8080/download/area.apk. Install it on a phone by opening that address, or with `adb install area.apk`. The first build downloads the Android SDK and takes a while; later ones reuse the Docker and Gradle caches.
 
-The APK is signed with the debug key Expo generates: it installs on any device, but it cannot be published on a store.
+The APK is signed with the debug key of the Expo template: it installs on any device, but it cannot be published on a store.
+
+## Passkeys
+
+The passkey module has native code, so the app needs a development build (`pnpm android`) or the APK: Expo Go cannot run it. Passkeys only work against a server with a domain, `https` and the fingerprint of the app: see [passkeys](../docs/en/mobile/passkeys.md). `AREA_PASSKEY_DOMAINS` sets the iOS associated domains at build time (`app.config.js`).
 
 ## Layout
 
