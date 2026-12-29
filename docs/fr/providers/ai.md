@@ -35,6 +35,15 @@ condition peut ensuite tester `{{ node_<id>.category }}`.
 - Une version donnée par une référence (`{{ … }}`) n'est connue qu'à l'exécution : inconnue, elle fait
   alors échouer l'étape.
 
+## Revenir à une version plus ancienne
+
+1. Choisir l'ancienne version dans l'étape et enregistrer : dans le builder, ou avec
+   `PUT /api/v1/workflows/{workflowId}`.
+2. Le run suivant l'utilise. Rien n'est reconstruit ni redémarré, et un run déjà créé garde sa version.
+
+`GET /api/v1/runs/{runId}` montre `prompt_name` et `prompt_version` dans les `inputs` de l'étape.
+`server/internal/e2e/prompt_test.go` joue ce scénario, de `v2` à `v1`.
+
 ## Configuration
 
 | Variable | Défaut | Rôle |

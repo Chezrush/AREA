@@ -32,6 +32,14 @@ then test `{{ node_<id>.category }}`.
 - A version given by a reference (`{{ … }}`) is only known when the workflow runs: an unknown one then
   fails the step.
 
+## Go back to an older version
+
+1. Choose the older version in the step and save: in the builder, or with `PUT /api/v1/workflows/{workflowId}`.
+2. The next run uses it. Nothing is rebuilt nor restarted, and a run already created keeps its version.
+
+`GET /api/v1/runs/{runId}` shows `prompt_name` and `prompt_version` in the `inputs` of the step.
+`server/internal/e2e/prompt_test.go` plays this scenario, from `v2` back to `v1`.
+
 ## Configuration
 
 | Variable | Default | Role |
