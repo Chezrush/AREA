@@ -89,6 +89,11 @@ services:
       context: .
       dockerfile: web/Dockerfile
     restart: unless-stopped
+    # What ties the mobile app to this host for its passkeys (docs/en/mobile/passkeys.md). Empty
+    # means not served.
+    environment:
+      AREA_ANDROID_CERT_SHA256: ${AREA_ANDROID_CERT_SHA256:-}
+      AREA_APPLE_TEAM_ID: ${AREA_APPLE_TEAM_ID:-}
     volumes:
       # The APK built by mobile-builder (make apk), served on /download/area.apk.
       - apk:/usr/share/nginx/html/download:ro

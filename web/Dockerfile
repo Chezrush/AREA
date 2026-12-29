@@ -44,6 +44,8 @@ RUN apk del --no-cache nginx-module-geoip nginx-module-image-filter nginx-module
     && apk upgrade --no-cache
 USER 101
 COPY web/nginx/default.conf /etc/nginx/conf.d/default.conf
+# Run by the entrypoint of the base image at each start.
+COPY --chmod=755 web/nginx/app-links.sh /docker-entrypoint.d/40-app-links.sh
 COPY web/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /repo/web/dist /usr/share/nginx/html
 EXPOSE 8080
