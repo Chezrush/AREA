@@ -21,6 +21,8 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	IdentityService_Register_FullMethodName                     = "/area.identity.v1.IdentityService/Register"
 	IdentityService_ConfirmEmail_FullMethodName                 = "/area.identity.v1.IdentityService/ConfirmEmail"
+	IdentityService_RequestPasswordReset_FullMethodName         = "/area.identity.v1.IdentityService/RequestPasswordReset"
+	IdentityService_ResetPassword_FullMethodName                = "/area.identity.v1.IdentityService/ResetPassword"
 	IdentityService_Login_FullMethodName                        = "/area.identity.v1.IdentityService/Login"
 	IdentityService_CompleteSecondStep_FullMethodName           = "/area.identity.v1.IdentityService/CompleteSecondStep"
 	IdentityService_BeginPasskeySecondStep_FullMethodName       = "/area.identity.v1.IdentityService/BeginPasskeySecondStep"
@@ -104,6 +106,21 @@ type IdentityServiceClient interface {
 	// or already used; request.validation_failed with auth.invalid_credentials,
 	// validation.required or validation.too_long on /password).
 	ConfirmEmail(ctx context.Context, in *ConfirmEmailRequest, opts ...grpc.CallOption) (*ConfirmEmailResponse, error)
+	// RequestPasswordReset sends a reset link to the confirmed account of an
+	// address, if there is one. It answers before looking for the account, so
+	// that neither the answer nor its time says whether there is one.
+	//
+	// Errors: INVALID_ARGUMENT (request.validation_failed: a value that no
+	// address can have).
+	RequestPasswordReset(ctx context.Context, in *RequestPasswordResetRequest, opts ...grpc.CallOption) (*RequestPasswordResetResponse, error)
+	// ResetPassword gives the account of a reset token a new password. A token
+	// works once. Every session, login challenge and pending ceremony of the
+	// account is closed; its second factors stay.
+	//
+	// Errors: INVALID_ARGUMENT (auth.invalid_reset_token: unknown, expired or
+	// already used; request.validation_failed on /password, with the rules of
+	// Register), UNAVAILABLE (server.unavailable).
+	ResetPassword(ctx context.Context, in *ResetPasswordRequest, opts ...grpc.CallOption) (*ResetPasswordResponse, error)
 	// Login checks a password and opens a session. For an account with a second
 	// factor it opens none: the response holds second_step, a login challenge
 	// for CompleteSecondStep, and user, which the caller logs and does not send on.
@@ -269,6 +286,26 @@ func (c *identityServiceClient) ConfirmEmail(ctx context.Context, in *ConfirmEma
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ConfirmEmailResponse)
 	err := c.cc.Invoke(ctx, IdentityService_ConfirmEmail_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) RequestPasswordReset(ctx context.Context, in *RequestPasswordResetRequest, opts ...grpc.CallOption) (*RequestPasswordResetResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RequestPasswordResetResponse)
+	err := c.cc.Invoke(ctx, IdentityService_RequestPasswordReset_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) ResetPassword(ctx context.Context, in *ResetPasswordRequest, opts ...grpc.CallOption) (*ResetPasswordResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ResetPasswordResponse)
+	err := c.cc.Invoke(ctx, IdentityService_ResetPassword_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -518,6 +555,21 @@ type IdentityServiceServer interface {
 	// or already used; request.validation_failed with auth.invalid_credentials,
 	// validation.required or validation.too_long on /password).
 	ConfirmEmail(context.Context, *ConfirmEmailRequest) (*ConfirmEmailResponse, error)
+	// RequestPasswordReset sends a reset link to the confirmed account of an
+	// address, if there is one. It answers before looking for the account, so
+	// that neither the answer nor its time says whether there is one.
+	//
+	// Errors: INVALID_ARGUMENT (request.validation_failed: a value that no
+	// address can have).
+	RequestPasswordReset(context.Context, *RequestPasswordResetRequest) (*RequestPasswordResetResponse, error)
+	// ResetPassword gives the account of a reset token a new password. A token
+	// works once. Every session, login challenge and pending ceremony of the
+	// account is closed; its second factors stay.
+	//
+	// Errors: INVALID_ARGUMENT (auth.invalid_reset_token: unknown, expired or
+	// already used; request.validation_failed on /password, with the rules of
+	// Register), UNAVAILABLE (server.unavailable).
+	ResetPassword(context.Context, *ResetPasswordRequest) (*ResetPasswordResponse, error)
 	// Login checks a password and opens a session. For an account with a second
 	// factor it opens none: the response holds second_step, a login challenge
 	// for CompleteSecondStep, and user, which the caller logs and does not send on.
@@ -675,6 +727,12 @@ func (UnimplementedIdentityServiceServer) Register(context.Context, *RegisterReq
 func (UnimplementedIdentityServiceServer) ConfirmEmail(context.Context, *ConfirmEmailRequest) (*ConfirmEmailResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ConfirmEmail not implemented")
 }
+func (UnimplementedIdentityServiceServer) RequestPasswordReset(context.Context, *RequestPasswordResetRequest) (*RequestPasswordResetResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RequestPasswordReset not implemented")
+}
+func (UnimplementedIdentityServiceServer) ResetPassword(context.Context, *ResetPasswordRequest) (*ResetPasswordResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ResetPassword not implemented")
+}
 func (UnimplementedIdentityServiceServer) Login(context.Context, *LoginRequest) (*LoginResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Login not implemented")
 }
@@ -782,6 +840,42 @@ func _IdentityService_ConfirmEmail_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(IdentityServiceServer).ConfirmEmail(ctx, req.(*ConfirmEmailRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_RequestPasswordReset_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestPasswordResetRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).RequestPasswordReset(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_RequestPasswordReset_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).RequestPasswordReset(ctx, req.(*RequestPasswordResetRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_ResetPassword_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ResetPasswordRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).ResetPassword(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_ResetPassword_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).ResetPassword(ctx, req.(*ResetPasswordRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1124,6 +1218,14 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConfirmEmail",
 			Handler:    _IdentityService_ConfirmEmail_Handler,
+		},
+		{
+			MethodName: "RequestPasswordReset",
+			Handler:    _IdentityService_RequestPasswordReset_Handler,
+		},
+		{
+			MethodName: "ResetPassword",
+			Handler:    _IdentityService_ResetPassword_Handler,
 		},
 		{
 			MethodName: "Login",

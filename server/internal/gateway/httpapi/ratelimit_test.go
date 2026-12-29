@@ -70,12 +70,19 @@ func (f *fakeLimiter) Refund(_ context.Context, rules ...ratelimit.Rule) error {
 	return f.err
 }
 
+func (f *fakeLimiter) Clear(_ context.Context, keys ...string) error {
+	for _, key := range keys {
+		delete(f.count, key)
+	}
+	return f.err
+}
+
 // noLimits lets every attempt through, for the tests of other things.
 func noLimits() httpapi.AuthLimits {
 	generous := httpapi.AttemptLimit{PerAccount: 1000, PerIP: 1000, Window: time.Minute}
 	return httpapi.AuthLimits{
 		Limiter: newFakeLimiter(), Login: generous, Register: generous, Confirm: generous,
-		SecondStep: generous, TOTPConfirm: generous,
+		SecondStep: generous, TOTPConfirm: generous, PasswordReset: generous, PasswordResetConfirm: generous,
 		TrustedProxyHops: 1, Logger: slog.New(slog.DiscardHandler),
 	}
 }
@@ -96,14 +103,17 @@ func newLimited(t *testing.T, hops int) *limited {
 	logger := logging.New(l.logs, "gateway", slog.LevelInfo, false)
 	server := httpapi.NewServer(fakeChecker{}, l.identity, time.Second, fakeConnector{}, time.Second, &fakeWorkflows{}, time.Second, &fakeRuns{}, time.Second, oauthSettings,
 		httpapi.AuthLimits{
-			Limiter:          l.limiter,
-			Login:            httpapi.AttemptLimit{PerAccount: 3, PerIP: 5, Window: 15 * time.Minute, PerEmail: 8, EmailWindow: time.Hour},
-			Register:         httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: time.Hour},
-			Confirm:          httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: time.Hour},
-			SecondStep:       httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: 15 * time.Minute, PerEmail: 4, EmailWindow: time.Hour},
-			TOTPConfirm:      httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: 15 * time.Minute},
-			TrustedProxyHops: hops,
-			Logger:           logger,
+			Limiter:     l.limiter,
+			Login:       httpapi.AttemptLimit{PerAccount: 3, PerIP: 5, Window: 15 * time.Minute, PerEmail: 8, EmailWindow: time.Hour},
+			Register:    httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: time.Hour},
+			Confirm:     httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: time.Hour},
+			SecondStep:  httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: 15 * time.Minute, PerEmail: 4, EmailWindow: time.Hour},
+			TOTPConfirm: httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: 15 * time.Minute},
+			// The limits that the server ships with.
+			PasswordReset:        httpapi.AttemptLimit{PerAccount: 5, PerIP: 10, Window: time.Hour},
+			PasswordResetConfirm: httpapi.AttemptLimit{PerIP: 10, Window: 15 * time.Minute},
+			TrustedProxyHops:     hops,
+			Logger:               logger,
 		})
 	handler, err := httpapi.NewHandler(server, slog.New(slog.DiscardHandler))
 	if err != nil {

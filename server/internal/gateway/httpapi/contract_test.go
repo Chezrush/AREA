@@ -156,6 +156,7 @@ func TestUnknownRouteIsProblemJSON(t *testing.T) {
 // implemented lists the operations that have a real handler, and therefore their own tests.
 var implemented = map[string]bool{
 	"getHealth": true, "register": true, "confirmEmail": true,
+	"requestPasswordReset": true, "confirmPasswordReset": true,
 	"login": true, "logout": true, "getMe": true, "getAbout": true, "reauthenticate": true,
 	"listConnections": true, "startConnection": true, "oauthCallback": true,
 	"listWorkflows": true, "createWorkflow": true, "getWorkflow": true, "updateWorkflow": true,
@@ -191,6 +192,7 @@ const workflowBody = `{"name":"a","graph":{"nodes":[{"id":"trigger","kind":"trig
 // it to the attack surface.
 var public = map[string]bool{
 	"getHealth": true, "getAbout": true, "register": true, "confirmEmail": true,
+	"requestPasswordReset": true, "confirmPasswordReset": true,
 	"login": true, "loginSecondStep": true, "beginPasskeySecondStep": true, "oauthCallback": true,
 	"startStaffEnrolment": true, "confirmStaffEnrolment": true,
 }

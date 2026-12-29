@@ -21,6 +21,7 @@ import (
 type Limiter interface {
 	Take(ctx context.Context, rules ...ratelimit.Rule) (time.Duration, error)
 	Refund(ctx context.Context, rules ...ratelimit.Rule) error
+	Clear(ctx context.Context, keys ...string) error
 }
 
 // AttemptLimit bounds the attempts of one operation during a window.
@@ -56,6 +57,11 @@ type AuthLimits struct {
 	// TOTPConfirm counts failed confirmations of an authenticator application. PerAccount is per
 	// user, from every IP address together.
 	TOTPConfirm AttemptLimit
+	// PasswordReset counts every request for a reset link, apart from the logins, so that a user
+	// whom those block can still ask for one. PerAccount is per email address.
+	PasswordReset AttemptLimit
+	// PasswordResetConfirm counts every use of a reset link, per IP address alone.
+	PasswordResetConfirm AttemptLimit
 	// TrustedProxyHops is the number of reverse proxies that each append to
 	// X-Forwarded-For in front of the gateway. Zero ignores the header.
 	TrustedProxyHops int
@@ -183,6 +189,25 @@ func (l AuthLimits) allowTOTPConfirm(ctx context.Context, userID string) (attemp
 	}, slog.String("user_id", userID))
 }
 
+// allowResetConfirm counts a use of a reset link, of which only the address of the caller is known.
+func (l AuthLimits) allowResetConfirm(ctx context.Context) (attempt, error) {
+	return l.take(ctx, operationResetConfirm, []ratelimit.Rule{
+		{Key: "ratelimit:password_reset_confirm:ip:" + network(callerAddr(ctx)), Limit: l.PasswordResetConfirm.PerIP, Window: l.PasswordResetConfirm.Window},
+	})
+}
+
+// forgetFailedLogins clears the failed logins of an email address whose password was reset: from
+// every address together, and from this one. Those of other addresses end with their window.
+func (l AuthLimits) forgetFailedLogins(ctx context.Context, email string) {
+	digest := emailDigest(email)
+	err := l.Limiter.Clear(ctx,
+		"ratelimit:login:account:"+network(callerAddr(ctx))+":"+digest,
+		"ratelimit:login:email:"+digest)
+	if err != nil {
+		l.Logger.WarnContext(ctx, "failed logins not cleared", slog.Any("error", err))
+	}
+}
+
 func callerAddr(ctx context.Context) netip.Addr {
 	addr, _ := ctx.Value(clientAddrKey{}).(netip.Addr)
 	return addr
@@ -225,15 +250,21 @@ const (
 	operationEnrolment      = "staff_enrolment"
 	operationRegister       = "register"
 	operationConfirm        = "confirm"
+	operationReset          = "password_reset"
+	operationResetConfirm   = "password_reset_confirm"
 )
 
 // done logs the outcome of the attempt. A check of a password, of a code or of a passkey that did not
-// fail on what the caller gave is given back: only failures count. Registrations and confirmations of
-// an email address all count. A caller who left before the answer keeps its attempt, or leaving early
+// fail on what the caller gave is given back: only failures count. Registrations, confirmations of an
+// email address and password resets all count. A caller who left before the answer keeps its attempt, or leaving early
 // would be a way around the limit.
 func (a attempt) done(ctx context.Context, err error, attrs ...slog.Attr) {
 	a.log(ctx, err, attrs...)
-	if a.operation == operationRegister || a.operation == operationConfirm || failedProof(err) {
+	switch a.operation {
+	case operationRegister, operationConfirm, operationReset, operationResetConfirm:
+		return
+	}
+	if failedProof(err) {
 		return
 	}
 	a.giveBack(ctx)

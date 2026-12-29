@@ -148,7 +148,8 @@ The gateway counts in Redis, with the mechanism of the login limiter. Past a lim
   [evidence file](security/sec-auth.md).
 - **Never locked for good**: a window starts with its first count and a refusal does not extend it. But
   somebody who has the password can fill the limit again after each window and keep the owner out of the
-  second step meanwhile. Sessions already open keep working. There is no password reset yet.
+  second step meanwhile. Sessions already open keep working. Resetting the
+  [password](password-reset.md) stops them.
 - **Without Redis the attempts pass** and `rate limit not enforced` is logged, as for the login. A
   challenge still takes only 5 attempts, counted by the database.
 

@@ -20,7 +20,7 @@ func TestDefaultsAreValid(t *testing.T) {
 }
 
 func TestInvalidValuesAreRefused(t *testing.T) {
-	for name, value := range map[string]string{
+	for name, value := range map[string]string{ //nolint:gosec // G101: made-up values, not credentials
 		"IDENTITY_SMTP_FROM":        "nobody",
 		"IDENTITY_SMTP_TIMEOUT":     "0s",
 		"IDENTITY_HASH_CONCURRENCY": "0",
@@ -34,6 +34,8 @@ func TestInvalidValuesAreRefused(t *testing.T) {
 		"IDENTITY_EVENT_CONCURRENCY":           "0",
 		"IDENTITY_CONFIRMATION_TTL":            "23h",
 		"IDENTITY_CONFIRMATION_URL":            "javascript:alert(1)",
+		"IDENTITY_PASSWORD_RESET_TTL":          "30s",
+		"IDENTITY_PASSWORD_RESET_URL":          "http://localhost:8080/reset#here",
 		"IDENTITY_WEBAUTHN_RP_ID":              "127.0.0.1",
 		"IDENTITY_WEBAUTHN_RP_NAME":            " ",
 		"IDENTITY_WEBAUTHN_ORIGINS":            "http://localhost:8080,https://evil.example",

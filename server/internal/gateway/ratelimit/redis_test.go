@@ -141,3 +141,15 @@ func TestRedisUnreachable(t *testing.T) {
 		t.Fatal("Refund succeeded without a server")
 	}
 }
+
+func TestClear(t *testing.T) {
+	limiter := newLimiter(t, start(t))
+	rule := ratelimit.Rule{Key: "cleared", Limit: 1, Window: time.Minute}
+	take(t, limiter, rule)
+	if err := limiter.Clear(t.Context(), rule.Key, "never counted"); err != nil {
+		t.Fatal(err)
+	}
+	if wait := take(t, limiter, rule); wait != 0 {
+		t.Fatalf("got a wait of %s after Clear", wait)
+	}
+}

@@ -65,6 +65,23 @@ service IdentityService {
   // validation.required or validation.too_long on /password).
   rpc ConfirmEmail(ConfirmEmailRequest) returns (ConfirmEmailResponse);
 
+  // RequestPasswordReset sends a reset link to the confirmed account of an
+  // address, if there is one. It answers before looking for the account, so
+  // that neither the answer nor its time says whether there is one.
+  //
+  // Errors: INVALID_ARGUMENT (request.validation_failed: a value that no
+  // address can have).
+  rpc RequestPasswordReset(RequestPasswordResetRequest) returns (RequestPasswordResetResponse);
+
+  // ResetPassword gives the account of a reset token a new password. A token
+  // works once. Every session, login challenge and pending ceremony of the
+  // account is closed; its second factors stay.
+  //
+  // Errors: INVALID_ARGUMENT (auth.invalid_reset_token: unknown, expired or
+  // already used; request.validation_failed on /password, with the rules of
+  // Register), UNAVAILABLE (server.unavailable).
+  rpc ResetPassword(ResetPasswordRequest) returns (ResetPasswordResponse);
+
   // Login checks a password and opens a session. For an account with a second
   // factor it opens none: the response holds second_step, a login challenge
   // for CompleteSecondStep, and user, which the caller logs and does not send on.
@@ -266,6 +283,29 @@ message ConfirmEmailRequest {
 
 // ConfirmEmailResponse is empty: confirming does not open a session.
 message ConfirmEmailResponse {}
+
+// RequestPasswordResetRequest asks for a reset link.
+message RequestPasswordResetRequest {
+  string email = 1;
+  // Language of the email, a BCP 47 tag.
+  string locale = 2;
+}
+
+// RequestPasswordResetResponse is empty: it says nothing about the address.
+message RequestPasswordResetResponse {}
+
+// ResetPasswordRequest carries the token of the reset link.
+message ResetPasswordRequest {
+  string token = 1;
+  // The new password.
+  string password = 2;
+}
+
+// ResetPasswordResponse names the account, which the caller logs and does not
+// send on. Resetting does not open a session.
+message ResetPasswordResponse {
+  User user = 1;
+}
 
 // LoginRequest carries the credentials.
 message LoginRequest {

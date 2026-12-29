@@ -38,6 +38,16 @@ func (a *accounts) Register(_ context.Context, r app.Registration) (app.User, er
 
 func (a *accounts) ConfirmEmail(context.Context, string, string) error { return a.err }
 
+func (a *accounts) RequestPasswordReset(_ context.Context, email, locale string) error {
+	a.given = []string{email, locale}
+	return a.err
+}
+
+func (a *accounts) ResetPassword(_ context.Context, token, password string) (app.User, error) {
+	a.given = []string{token, password}
+	return a.user, a.err
+}
+
 func (a *accounts) Login(_ context.Context, email, password string) (app.Session, error) {
 	a.given = []string{email, password}
 	return a.session, a.err
@@ -205,5 +215,28 @@ func TestSessionMethodsMapTheirValues(t *testing.T) {
 	_, err = server.Login(t.Context(), &identityv1.LoginRequest{})
 	if status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("Login() code = %v", status.Code(err))
+	}
+}
+
+func TestThePasswordResetRelaysTheCallAndItsRefusal(t *testing.T) {
+	fake := &accounts{user: app.User{ID: uuid.NewV7(), Email: "ada@example.org"}}
+	server := grpcapi.New(fake, slog.New(slog.DiscardHandler))
+
+	_, err := server.RequestPasswordReset(t.Context(), &identityv1.RequestPasswordResetRequest{Email: "ada@example.org", Locale: "fr"})
+	if err != nil || !slices.Equal(fake.given, []string{"ada@example.org", "fr"}) {
+		t.Fatalf("RequestPasswordReset() = %v, given %v", err, fake.given)
+	}
+	res, err := server.ResetPassword(t.Context(), &identityv1.ResetPasswordRequest{Token: "t", Password: "p"})
+	if err != nil || res.GetUser().GetEmail() != "ada@example.org" || !slices.Equal(fake.given, []string{"t", "p"}) {
+		t.Fatalf("ResetPassword() = %v, %v", res, err)
+	}
+	fake.err = apperr.New(apperr.AuthInvalidResetToken, "over")
+	_, err = server.ResetPassword(t.Context(), &identityv1.ResetPasswordRequest{})
+	if status.Code(err) != codes.InvalidArgument || apperr.From(err).Code != apperr.AuthInvalidResetToken {
+		t.Fatalf("ResetPassword() = %v", err)
+	}
+	_, err = server.RequestPasswordReset(t.Context(), &identityv1.RequestPasswordResetRequest{})
+	if status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("RequestPasswordReset() = %v", err)
 	}
 }

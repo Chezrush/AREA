@@ -88,6 +88,12 @@ type Config struct {
 	ConfirmTokenLimit    int           `env:"CONFIRM_TOKEN_LIMIT"    envDefault:"10"`
 	ConfirmIPLimit       int           `env:"CONFIRM_IP_LIMIT"       envDefault:"20"`
 	ConfirmWindow        time.Duration `env:"CONFIRM_WINDOW"         envDefault:"15m"`
+	// Password resets: see httpapi.AuthLimits.PasswordReset and PasswordResetConfirm.
+	PasswordResetAccountLimit   int           `env:"PASSWORD_RESET_ACCOUNT_LIMIT"    envDefault:"5"`
+	PasswordResetIPLimit        int           `env:"PASSWORD_RESET_IP_LIMIT"         envDefault:"10"`
+	PasswordResetWindow         time.Duration `env:"PASSWORD_RESET_WINDOW"           envDefault:"1h"`
+	PasswordResetConfirmIPLimit int           `env:"PASSWORD_RESET_CONFIRM_IP_LIMIT" envDefault:"10"`
+	PasswordResetConfirmWindow  time.Duration `env:"PASSWORD_RESET_CONFIRM_WINDOW"   envDefault:"15m"`
 	// The second step of a sign-in: see httpapi.AuthLimits.SecondStep.
 	SecondStepAccountLimit  int           `env:"SECOND_STEP_ACCOUNT_LIMIT"   envDefault:"5"`
 	SecondStepIPLimit       int           `env:"SECOND_STEP_IP_LIMIT"        envDefault:"20"`
@@ -106,7 +112,9 @@ func (c Config) checkLimits() error {
 		"GATEWAY_LOGIN_ACCOUNT_LIMIT": c.LoginAccountLimit, "GATEWAY_LOGIN_IP_LIMIT": c.LoginIPLimit,
 		"GATEWAY_LOGIN_EMAIL_LIMIT":      c.LoginEmailLimit,
 		"GATEWAY_REGISTER_ACCOUNT_LIMIT": c.RegisterAccountLimit, "GATEWAY_REGISTER_IP_LIMIT": c.RegisterIPLimit,
-		"GATEWAY_CONFIRM_TOKEN_LIMIT": c.ConfirmTokenLimit, "GATEWAY_CONFIRM_IP_LIMIT": c.ConfirmIPLimit,
+		"GATEWAY_PASSWORD_RESET_ACCOUNT_LIMIT": c.PasswordResetAccountLimit, "GATEWAY_PASSWORD_RESET_IP_LIMIT": c.PasswordResetIPLimit,
+		"GATEWAY_PASSWORD_RESET_CONFIRM_IP_LIMIT": c.PasswordResetConfirmIPLimit,
+		"GATEWAY_CONFIRM_TOKEN_LIMIT":             c.ConfirmTokenLimit, "GATEWAY_CONFIRM_IP_LIMIT": c.ConfirmIPLimit,
 		"GATEWAY_SECOND_STEP_ACCOUNT_LIMIT": c.SecondStepAccountLimit, "GATEWAY_SECOND_STEP_IP_LIMIT": c.SecondStepIPLimit,
 		"GATEWAY_SECOND_STEP_EMAIL_LIMIT":    c.SecondStepEmailLimit,
 		"GATEWAY_TOTP_CONFIRM_ACCOUNT_LIMIT": c.TOTPConfirmAccountLimit, "GATEWAY_TOTP_CONFIRM_IP_LIMIT": c.TOTPConfirmIPLimit,
@@ -117,8 +125,9 @@ func (c Config) checkLimits() error {
 	}
 	for name, d := range map[string]time.Duration{
 		"GATEWAY_LOGIN_WINDOW": c.LoginWindow, "GATEWAY_LOGIN_EMAIL_WINDOW": c.LoginEmailWindow,
-		"GATEWAY_REGISTER_WINDOW":    c.RegisterWindow,
-		"GATEWAY_CONFIRM_WINDOW":     c.ConfirmWindow,
+		"GATEWAY_REGISTER_WINDOW":       c.RegisterWindow,
+		"GATEWAY_CONFIRM_WINDOW":        c.ConfirmWindow,
+		"GATEWAY_PASSWORD_RESET_WINDOW": c.PasswordResetWindow, "GATEWAY_PASSWORD_RESET_CONFIRM_WINDOW": c.PasswordResetConfirmWindow,
 		"GATEWAY_SECOND_STEP_WINDOW": c.SecondStepWindow, "GATEWAY_SECOND_STEP_EMAIL_WINDOW": c.SecondStepEmailWindow,
 		"GATEWAY_TOTP_CONFIRM_WINDOW": c.TOTPConfirmWindow,
 	} {
@@ -263,6 +272,10 @@ func run(cfg Config) error {
 			},
 			Register: httpapi.AttemptLimit{PerAccount: cfg.RegisterAccountLimit, PerIP: cfg.RegisterIPLimit, Window: cfg.RegisterWindow},
 			Confirm:  httpapi.AttemptLimit{PerAccount: cfg.ConfirmTokenLimit, PerIP: cfg.ConfirmIPLimit, Window: cfg.ConfirmWindow},
+			PasswordReset: httpapi.AttemptLimit{
+				PerAccount: cfg.PasswordResetAccountLimit, PerIP: cfg.PasswordResetIPLimit, Window: cfg.PasswordResetWindow,
+			},
+			PasswordResetConfirm: httpapi.AttemptLimit{PerIP: cfg.PasswordResetConfirmIPLimit, Window: cfg.PasswordResetConfirmWindow},
 			SecondStep: httpapi.AttemptLimit{
 				PerAccount: cfg.SecondStepAccountLimit, PerIP: cfg.SecondStepIPLimit, Window: cfg.SecondStepWindow,
 				PerEmail: cfg.SecondStepEmailLimit, EmailWindow: cfg.SecondStepEmailWindow,

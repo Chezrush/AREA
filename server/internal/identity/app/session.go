@@ -30,12 +30,22 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 		return Session{}, fmt.Errorf("log in: %w", err)
 	}
 	if challenge != nil {
+		if err := a.accounts.Unchanged(ctx, user); err != nil {
+			return Session{}, apiError(err)
+		}
 		return Session{User: user, SecondStep: challenge}, nil
 	}
 	// Never for the back-office: it has no sign-in route yet.
 	opened, err := a.sessions.Open(ctx, session.Opening{UserID: user.ID})
 	if err != nil {
 		return Session{}, fmt.Errorf("log in: %w", err)
+	}
+	// A password reset since the check has closed the sessions: this one must not outlive it.
+	if err := a.accounts.Unchanged(ctx, user); err != nil {
+		if closeErr := a.sessions.Close(ctx, opened.Token); closeErr != nil {
+			return Session{}, fmt.Errorf("log in: %w", closeErr)
+		}
+		return Session{}, apiError(err)
 	}
 	return Session{
 		User: user, Token: opened.Token, ExpiresAt: opened.ExpiresAt, MaxExpiresAt: opened.MaxExpiresAt,

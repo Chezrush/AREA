@@ -63,20 +63,27 @@ func TestEveryLimitOfTheSecondFactorMustBeSet(t *testing.T) {
 		ConfirmTokenLimit: 1, ConfirmIPLimit: 1, ConfirmWindow: time.Minute,
 		SecondStepAccountLimit: 1, SecondStepIPLimit: 1, SecondStepEmailLimit: 1, SecondStepWindow: time.Minute, SecondStepEmailWindow: time.Minute,
 		TOTPConfirmAccountLimit: 1, TOTPConfirmIPLimit: 1, TOTPConfirmWindow: time.Minute,
+		PasswordResetAccountLimit: 1, PasswordResetIPLimit: 1, PasswordResetWindow: time.Minute,
+		PasswordResetConfirmIPLimit: 1, PasswordResetConfirmWindow: time.Minute,
 		RedisTimeout: time.Second,
 	}
 	if err := valid.checkLimits(); err != nil {
 		t.Fatal(err)
 	}
 	for name, unset := range map[string]func(*Config){
-		"GATEWAY_SECOND_STEP_ACCOUNT_LIMIT":  func(c *Config) { c.SecondStepAccountLimit = 0 },
-		"GATEWAY_SECOND_STEP_IP_LIMIT":       func(c *Config) { c.SecondStepIPLimit = 0 },
-		"GATEWAY_SECOND_STEP_EMAIL_LIMIT":    func(c *Config) { c.SecondStepEmailLimit = 0 },
-		"GATEWAY_SECOND_STEP_WINDOW":         func(c *Config) { c.SecondStepWindow = 0 },
-		"GATEWAY_SECOND_STEP_EMAIL_WINDOW":   func(c *Config) { c.SecondStepEmailWindow = 0 },
-		"GATEWAY_TOTP_CONFIRM_ACCOUNT_LIMIT": func(c *Config) { c.TOTPConfirmAccountLimit = 0 },
-		"GATEWAY_TOTP_CONFIRM_IP_LIMIT":      func(c *Config) { c.TOTPConfirmIPLimit = 0 },
-		"GATEWAY_TOTP_CONFIRM_WINDOW":        func(c *Config) { c.TOTPConfirmWindow = 0 },
+		"GATEWAY_PASSWORD_RESET_ACCOUNT_LIMIT":    func(c *Config) { c.PasswordResetAccountLimit = 0 },
+		"GATEWAY_PASSWORD_RESET_IP_LIMIT":         func(c *Config) { c.PasswordResetIPLimit = 0 },
+		"GATEWAY_PASSWORD_RESET_WINDOW":           func(c *Config) { c.PasswordResetWindow = 0 },
+		"GATEWAY_PASSWORD_RESET_CONFIRM_IP_LIMIT": func(c *Config) { c.PasswordResetConfirmIPLimit = 0 },
+		"GATEWAY_PASSWORD_RESET_CONFIRM_WINDOW":   func(c *Config) { c.PasswordResetConfirmWindow = 0 },
+		"GATEWAY_SECOND_STEP_ACCOUNT_LIMIT":       func(c *Config) { c.SecondStepAccountLimit = 0 },
+		"GATEWAY_SECOND_STEP_IP_LIMIT":            func(c *Config) { c.SecondStepIPLimit = 0 },
+		"GATEWAY_SECOND_STEP_EMAIL_LIMIT":         func(c *Config) { c.SecondStepEmailLimit = 0 },
+		"GATEWAY_SECOND_STEP_WINDOW":              func(c *Config) { c.SecondStepWindow = 0 },
+		"GATEWAY_SECOND_STEP_EMAIL_WINDOW":        func(c *Config) { c.SecondStepEmailWindow = 0 },
+		"GATEWAY_TOTP_CONFIRM_ACCOUNT_LIMIT":      func(c *Config) { c.TOTPConfirmAccountLimit = 0 },
+		"GATEWAY_TOTP_CONFIRM_IP_LIMIT":           func(c *Config) { c.TOTPConfirmIPLimit = 0 },
+		"GATEWAY_TOTP_CONFIRM_WINDOW":             func(c *Config) { c.TOTPConfirmWindow = 0 },
 	} {
 		c := valid
 		unset(&c)

@@ -98,6 +98,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/password-resets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for a link that replaces a forgotten password
+         * @description Always `202` with an empty body, whatever the address: the account is looked for after the
+         *     answer. Only a confirmed account gets an email, whose link works once and for one hour
+         *     (`IDENTITY_PASSWORD_RESET_TTL`); a new request cancels the previous link. An account that was
+         *     never confirmed gets none: register the address again. Requests are limited per IP address and
+         *     per email address, apart from the logins. Codes: `auth.rate_limited`. Field codes on
+         *     `/email`: `validation.required`, `validation.format`, `validation.too_long`.
+         */
+        post: operations["requestPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/password-resets/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose a new password with the token received by email
+         * @description The link of the email opens a client page, which sends the token here. A success closes every
+         *     session, login challenge and pending ceremony of the account, sends a notice by email and
+         *     opens no session. The second factors are untouched: the next sign-in asks for them. Codes:
+         *     `auth.invalid_reset_token` (unknown, expired, replaced or already used),
+         *     `auth.rate_limited` (per IP address). Field codes on `/password`: `validation.required`,
+         *     `validation.too_short`, `validation.too_long`; a refused password leaves the link usable.
+         */
+        post: operations["confirmPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/login": {
         parameters: {
             query?: never;
@@ -1390,6 +1440,69 @@ export interface operations {
         };
         responses: {
             /** @description Account confirmed. */
+            204: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Error"];
+        };
+    };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Preferred languages of the email, French or English (default). */
+                "Accept-Language"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Taken into account. It says nothing about the address. */
+            202: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Error"];
+        };
+    };
+    confirmPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Password replaced. */
             204: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];

@@ -117,3 +117,5 @@ func (l *countingLimiter) Refund(context.Context, ...ratelimit.Rule) error {
 	l.refunds++
 	return nil
 }
+
+func (*countingLimiter) Clear(context.Context, ...string) error { return nil }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/google/go-cmp/cmp"
@@ -201,5 +202,35 @@ func TestAPasskeyChangeIsReportedWithIt(t *testing.T) {
 	}
 	if diff := cmp.Diff([]bool{false, false, true, false}, remains); diff != "" {
 		t.Fatalf("factor remains (-want +got):\n%s", diff)
+	}
+}
+
+func TestAPasswordResetIsReportedWithIt(t *testing.T) {
+	ctx := t.Context()
+	pool, plain := newStore(t)
+	user := uuid.UUID(createUser(t, plain, "ada@example.org").ID.Bytes)
+	q := &jobs{err: errors.New("queue is down")}
+	store := postgres.New(pool).WithOutbox(postgres.NewOutbox(q))
+	reset := storage.NewPasswordReset{ID: uuid.NewV7(), UserID: user, TokenHash: hashOf("link"), CreatedAt: now, ExpiresAt: now.Add(time.Hour)}
+	if err := store.SavePasswordReset(ctx, reset); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := store.ResetPassword(ctx, reset.TokenHash, "new hash", now); err == nil {
+		t.Fatal("reset without its event")
+	}
+	if _, err := store.PasswordResetUser(ctx, reset.TokenHash, now); err != nil || countEvents(t, pool) != 0 {
+		t.Fatalf("the failed reset used up the token: %v", err)
+	}
+	q.ids, q.err = nil, nil
+	if _, err := store.ResetPassword(ctx, reset.TokenHash, "new hash", now); err != nil {
+		t.Fatal(err)
+	}
+	event, err := store.Event(ctx, q.ids[0])
+	if err != nil || event.Kind != events.PasswordChanged || event.UserID != user {
+		t.Fatalf("Event() = %+v, %v", event, err)
+	}
+	if _, err := store.ResetPassword(ctx, reset.TokenHash, "other", now); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("second use: %v", err)
 	}
 }

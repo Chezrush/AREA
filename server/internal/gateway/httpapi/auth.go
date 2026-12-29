@@ -21,6 +21,8 @@ import (
 type Identity interface {
 	Register(ctx context.Context, in *identityv1.RegisterRequest, opts ...grpc.CallOption) (*identityv1.RegisterResponse, error)
 	ConfirmEmail(ctx context.Context, in *identityv1.ConfirmEmailRequest, opts ...grpc.CallOption) (*identityv1.ConfirmEmailResponse, error)
+	RequestPasswordReset(ctx context.Context, in *identityv1.RequestPasswordResetRequest, opts ...grpc.CallOption) (*identityv1.RequestPasswordResetResponse, error)
+	ResetPassword(ctx context.Context, in *identityv1.ResetPasswordRequest, opts ...grpc.CallOption) (*identityv1.ResetPasswordResponse, error)
 	Login(ctx context.Context, in *identityv1.LoginRequest, opts ...grpc.CallOption) (*identityv1.LoginResponse, error)
 	ValidateSession(ctx context.Context, in *identityv1.ValidateSessionRequest, opts ...grpc.CallOption) (*identityv1.ValidateSessionResponse, error)
 	CompleteSecondStep(ctx context.Context, in *identityv1.CompleteSecondStepRequest, opts ...grpc.CallOption) (*identityv1.CompleteSecondStepResponse, error)

@@ -186,6 +186,79 @@ paths:
         "429": { $ref: "#/components/responses/TooManyRequests" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/auth/password-resets:
+    post:
+      operationId: requestPasswordReset
+      tags: [Authentication]
+      summary: Ask for a link that replaces a forgotten password
+      description: |
+        Always `202` with an empty body, whatever the address: the account is looked for after the
+        answer. Only a confirmed account gets an email, whose link works once and for one hour
+        (`IDENTITY_PASSWORD_RESET_TTL`); a new request cancels the previous link. An account that was
+        never confirmed gets none: register the address again. Requests are limited per IP address and
+        per email address, apart from the logins. Codes: `auth.rate_limited`. Field codes on
+        `/email`: `validation.required`, `validation.format`, `validation.too_long`.
+      security: []
+      parameters:
+        - name: Accept-Language
+          in: header
+          required: false
+          description: Preferred languages of the email, French or English (default).
+          schema: { type: string, maxLength: 512 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+      responses:
+        "202":
+          description: Taken into account. It says nothing about the address.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/password-resets/confirm:
+    post:
+      operationId: confirmPasswordReset
+      tags: [Authentication]
+      summary: Choose a new password with the token received by email
+      description: |
+        The link of the email opens a client page, which sends the token here. A success closes every
+        session, login challenge and pending ceremony of the account, sends a notice by email and
+        opens no session. The second factors are untouched: the next sign-in asks for them. Codes:
+        `auth.invalid_reset_token` (unknown, expired, replaced or already used),
+        `auth.rate_limited` (per IP address). Field codes on `/password`: `validation.required`,
+        `validation.too_short`, `validation.too_long`; a refused password leaves the link usable.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              additionalProperties: false
+              properties:
+                token: { type: string, minLength: 1, maxLength: 256 }
+                password: { type: string, minLength: 12, maxLength: 128 }
+      responses:
+        "204":
+          description: Password replaced.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/auth/login:
     post:
       operationId: login

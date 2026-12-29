@@ -62,6 +62,15 @@ type OutboxEvent struct {
 	HandledAt  pgtype.Timestamptz
 }
 
+type PasswordReset struct {
+	ID        pgtype.UUID
+	UserID    pgtype.UUID
+	TokenHash []byte
+	ExpiresAt pgtype.Timestamptz
+	UsedAt    pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
+}
+
 type RecoveryCode struct {
 	ID        pgtype.UUID
 	UserID    pgtype.UUID
@@ -122,6 +131,7 @@ type User struct {
 	LastLoginAt             pgtype.Timestamptz
 	Locale                  string
 	WebauthnHandle          []byte
+	PasswordChangedAt       pgtype.Timestamptz
 }
 
 type WebauthnCeremony struct {
