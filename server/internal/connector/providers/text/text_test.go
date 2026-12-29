@@ -57,7 +57,7 @@ func TestTheTextIsRequiredAndBounded(t *testing.T) {
 		valid  bool
 	}{
 		"missing":  {map[string]any{}, false},
-		"empty":    {map[string]any{"text": ""}, false},
+		"empty":    {map[string]any{"text": ""}, true},
 		"longest":  {map[string]any{"text": strings.Repeat("é", 10000)}, true},
 		"too long": {map[string]any{"text": strings.Repeat("é", 10001)}, false},
 	}

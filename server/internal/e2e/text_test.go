@@ -10,7 +10,7 @@ import (
 )
 
 // composed announces two texts composed without any account: a constant and one
-// that holds summary.
+// that holds summary. A third one is the body of the issue, which is empty.
 func composed(t *testing.T, summary string) *workflowv1.Graph {
 	t.Helper()
 	compose := func(id, text string) *workflowv1.Node {
@@ -27,6 +27,7 @@ func composed(t *testing.T, summary string) *workflowv1.Graph {
 			},
 			compose("draft", "Draft reply"),
 			compose("summary", summary),
+			compose("body", "{{ trigger.body }}"),
 			{
 				Id: "announce", Kind: workflowv1.NodeKind_NODE_KIND_REACTION, ProviderId: "discord", ComponentId: "send_message",
 				Params: params(t, map[string]any{"message": "{{ node_draft.value }} | {{ node_summary.value }}"}),
@@ -35,7 +36,8 @@ func composed(t *testing.T, summary string) *workflowv1.Graph {
 		Edges: []*workflowv1.Edge{
 			{From: "trigger", To: "draft", Branch: workflowv1.Branch_BRANCH_NEXT},
 			{From: "draft", To: "summary", Branch: workflowv1.Branch_BRANCH_NEXT},
-			{From: "summary", To: "announce", Branch: workflowv1.Branch_BRANCH_NEXT},
+			{From: "summary", To: "body", Branch: workflowv1.Branch_BRANCH_NEXT},
+			{From: "body", To: "announce", Branch: workflowv1.Branch_BRANCH_NEXT},
 		},
 	}
 }
@@ -45,10 +47,10 @@ func TestAComposedTextReachesTheNextSteps(t *testing.T) {
 	s.fake.open("Add a dark mode")
 
 	run := s.finishedRuns(t, 1)["Add a dark mode"]
-	if got := statuses(run); got != "trigger=succeeded draft=succeeded summary=succeeded announce=succeeded" {
+	if got := statuses(run); got != "trigger=succeeded draft=succeeded summary=succeeded body=succeeded announce=succeeded" {
 		t.Errorf("steps: %s", got)
 	}
-	want := map[string]string{"draft": "Draft reply", "summary": "About: Add a dark mode"}
+	want := map[string]string{"draft": "Draft reply", "summary": "About: Add a dark mode", "body": ""}
 	for _, step := range run.GetSteps() {
 		if text, composes := want[step.GetNodeId()]; composes {
 			if got := step.GetOutputs().GetFields()["value"].GetStringValue(); got != text {

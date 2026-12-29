@@ -11,7 +11,7 @@ service tiers : une chaîne peut donc être construite et démontrée sans servi
 
 | Composant | Type | Paramètres | Clés publiées |
 | --- | --- | --- | --- |
-| `compose` | réaction | `text` (1 à 10 000 caractères) | `value` |
+| `compose` | réaction | `text` (10 000 caractères au plus) | `value` |
 
 `value` est le texte tel qu'il a été écrit, une fois ses références remplacées : `Draft reply` reste tel
 quel, et `About: {{ trigger.title }}` reçoit le titre. Une étape suivante le lit avec
@@ -23,6 +23,8 @@ quel, et `About: {{ trigger.title }}` reçoit le titre. Une étape suivante le l
   workflow (422, `workflow.invalid_reference`).
 - La longueur d'un texte qui contient des références n'est connue qu'à l'exécution : au-delà de la
   limite, l'étape échoue alors avec `workflow.invalid_param`.
+- Un texte vide est accepté : `{{ trigger.body }}` est vide pour une issue sans description, et les étapes
+  suivantes s'exécutent quand même.
 - Une valeur remplacée n'est jamais relue : un `{{ … }}` venu d'un service tiers reste du texte simple.
 - La réaction n'a aucun effet de bord : la réessayer est toujours sans risque.
 

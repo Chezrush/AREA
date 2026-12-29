@@ -13,5 +13,6 @@ reactions:
       type: object
       required: [text]
       properties:
-        text: { type: string, label: { en: Text, fr: Texte }, minLength: 1, maxLength: 10000 }
+        # No minLength: a reference can give an empty text, as the body of an issue without one.
+        text: { type: string, label: { en: Text, fr: Texte }, maxLength: 10000 }
     outputs: { value: string }
