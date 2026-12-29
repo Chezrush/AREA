@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Alert } from '@/components/Alert';
 import { Button } from '@/components/Button';
 import { TextField } from '@/components/TextField';
 import { errorMessage } from '@/i18n/errorMessage';
@@ -18,7 +19,10 @@ export interface SecondStepFormProps {
   onBack: () => void;
 }
 
-/** Asks for the code of the authenticator application, or for a recovery code. */
+/**
+ * Asks for the code of the authenticator application, or for a recovery code. The app cannot use
+ * passkeys yet (ADR 0027): an account that has one and no authenticator application is told so.
+ */
 export function SecondStepForm({ challenge, onSubmit, onBack }: SecondStepFormProps) {
   const { t } = useTranslation();
   const [method, setMethod] = useState<Exclude<Schema<'SecondStepMethod'>, 'passkey'>>(
@@ -28,6 +32,10 @@ export function SecondStepForm({ challenge, onSubmit, onBack }: SecondStepFormPr
   const [error, setError] = useState<string>();
   const [isPending, setPending] = useState(false);
   const other = method === 'totp' ? 'recovery_code' : 'totp';
+  const { methods } = challenge;
+  const needsPasskeyNotice = methods.includes('passkey') && !methods.includes('totp');
+  // Nothing to type: a passkey is the only way left.
+  const isPasskeyOnly = needsPasskeyNotice && !methods.includes('recovery_code');
 
   // The screen stays: a screen reader has to be told that its content changed.
   useEffect(
@@ -64,27 +72,36 @@ export function SecondStepForm({ challenge, onSubmit, onBack }: SecondStepFormPr
 
   return (
     <View style={styles.form}>
-      <TextField
-        autoFocus
-        label={t(`login.secondStep.${method}.label`)}
-        description={t(`login.secondStep.${method}.hint`)}
-        value={code}
-        onChangeText={setCode}
-        onSubmitEditing={() => void submit()}
-        keyboardType={method === 'totp' ? 'number-pad' : 'default'}
-        autoCapitalize={method === 'totp' ? 'none' : 'characters'}
-        autoCorrect={false}
-        autoComplete={method === 'totp' ? 'one-time-code' : 'off'}
-        returnKeyType="go"
-        error={error && errorMessage(t, error)}
-      />
-      <Button
-        onPress={() => void submit()}
-        isPending={isPending}
-        pendingLabel={t('login.secondStep.submit.pending')}
-      >
-        {t('login.secondStep.submit.default')}
-      </Button>
+      {needsPasskeyNotice ? (
+        <Alert>
+          {t(isPasskeyOnly ? 'login.secondStep.passkey.only' : 'login.secondStep.passkey.notYet')}
+        </Alert>
+      ) : null}
+      {isPasskeyOnly ? null : (
+        <>
+          <TextField
+            autoFocus
+            label={t(`login.secondStep.${method}.label`)}
+            description={t(`login.secondStep.${method}.hint`)}
+            value={code}
+            onChangeText={setCode}
+            onSubmitEditing={() => void submit()}
+            keyboardType={method === 'totp' ? 'number-pad' : 'default'}
+            autoCapitalize={method === 'totp' ? 'none' : 'characters'}
+            autoCorrect={false}
+            autoComplete={method === 'totp' ? 'one-time-code' : 'off'}
+            returnKeyType="go"
+            error={error && errorMessage(t, error)}
+          />
+          <Button
+            onPress={() => void submit()}
+            isPending={isPending}
+            pendingLabel={t('login.secondStep.submit.pending')}
+          >
+            {t('login.secondStep.submit.default')}
+          </Button>
+        </>
+      )}
       {challenge.methods.includes(other) ? (
         <SecondaryAction
           label={t(`login.secondStep.${other}.use`)}

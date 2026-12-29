@@ -1,10 +1,16 @@
 import type { Schema } from '@area/api-client';
-import { Button, TextField } from '@area/ui';
+import { Button, FormMessage, Text, TextField } from '@area/ui';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/app/ApiError';
-import { useSecondStep } from '@/features/auth/accountActions';
+import { usePasskeySecondStep, useSecondStep } from '@/features/auth/accountActions';
+import { canUsePasskeys } from '@/features/auth/passkey';
 import { errorMessage } from '@/i18n/errorMessage';
+
+type Method = Schema<'SecondStepMethod'>;
+
+/** In the order of preference. */
+const METHODS: Method[] = ['totp', 'passkey', 'recovery_code'];
 
 interface SecondStepFormProps {
   challenge: Schema<'SecondStepRequired'>;
@@ -13,71 +19,115 @@ interface SecondStepFormProps {
   onBack: () => void;
 }
 
-/** Asks for the code of the authenticator application, or for a recovery code. */
+/** Asks for a code of the authenticator application, a passkey or a recovery code. */
 export function SecondStepForm({ challenge, onExpired, onBack }: SecondStepFormProps) {
   const { t } = useTranslation();
   const secondStep = useSecondStep();
-  const [method, setMethod] = useState<Exclude<Schema<'SecondStepMethod'>, 'passkey'>>(
-    challenge.methods.includes('totp') ? 'totp' : 'recovery_code',
-  );
+  const passkey = usePasskeySecondStep();
+  const offered = METHODS.filter((name) => challenge.methods.includes(name));
+  const [method, setMethod] = useState<Method>(offered[0] ?? 'recovery_code');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
+  const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const other = method === 'totp' ? 'recovery_code' : 'totp';
+  const request = useRef<AbortController>(null);
 
-  // The field is the only thing to do on this page.
-  useEffect(() => field.current?.focus(), []);
+  // A passkey request left behind, by leaving the page or changing method, must not sign in later.
+  useEffect(() => () => request.current?.abort(), []);
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (secondStep.isPending) return;
-    setError(code.trim() ? undefined : 'validation.required');
-    if (!code.trim()) return field.current?.focus();
-    secondStep.mutate(
-      { challenge: challenge.challenge, method, code },
-      {
-        onError: (refusal) => {
-          const reason = refusal instanceof ApiError ? refusal.code : 'unknown.default';
-          if (reason === 'auth.challenge_expired') return onExpired();
-          setError(reason);
-          field.current?.focus();
-        },
-      },
+  // The field, or else the passkey button, is what there is to do on this page.
+  useEffect(() => {
+    if (method !== 'passkey') field.current?.focus();
+    else form.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
+  }, [method]);
+
+  const refuse = (refusal: unknown) => {
+    if (refusal instanceof ApiError && refusal.code === 'auth.challenge_expired')
+      return onExpired();
+    if (method !== 'passkey') {
+      setError(errorMessage(t, refusal instanceof ApiError ? refusal.code : 'unknown.default'));
+      return field.current?.focus();
+    }
+    if (refusal instanceof DOMException) return setError(t('login.secondStep.passkey.cancelled'));
+    if (!(refusal instanceof ApiError)) return setError(errorMessage(t, 'unknown.default'));
+    setError(
+      refusal.code === 'auth.invalid_second_step'
+        ? t('login.secondStep.passkey.refused')
+        : errorMessage(t, refusal.code),
     );
   };
 
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (secondStep.isPending || passkey.isPending) return;
+    setError(undefined);
+    if (method === 'passkey') {
+      if (!canUsePasskeys()) return setError(t('login.secondStep.passkey.unsupported'));
+      const controller = new AbortController();
+      request.current = controller;
+      return passkey.mutate(
+        { challenge: challenge.challenge, signal: controller.signal },
+        { onError: (refusal) => controller.signal.aborted || refuse(refusal) },
+      );
+    }
+    if (!code.trim()) {
+      setError(errorMessage(t, 'validation.required'));
+      return field.current?.focus();
+    }
+    secondStep.mutate({ challenge: challenge.challenge, method, code }, { onError: refuse });
+  };
+
   return (
-    <form className="flex flex-col gap-[18px]" noValidate onSubmit={submit}>
-      <TextField
-        inputRef={field}
-        value={code}
-        onChange={setCode}
-        isRequired
-        autoComplete={method === 'totp' ? 'one-time-code' : 'off'}
-        inputMode={method === 'totp' ? 'numeric' : 'text'}
-        label={t(`login.secondStep.${method}.label`)}
-        hint={t(`login.secondStep.${method}.hint`)}
-        error={error && errorMessage(t, error)}
-      />
-      <Button
-        type="submit"
-        isFullWidth
-        label={t('login.secondStep.submit.default')}
-        isPending={secondStep.isPending}
-        pendingLabel={t('login.secondStep.submit.pending')}
-      />
-      {challenge.methods.includes(other) && (
-        <Button
-          variant="quiet"
-          label={t(`login.secondStep.${other}.use`)}
-          onPress={() => {
-            setMethod(other);
-            setCode('');
-            setError(undefined);
-            field.current?.focus();
-          }}
-        />
+    <form ref={form} className="flex flex-col gap-[18px]" noValidate onSubmit={submit}>
+      {method === 'passkey' ? (
+        <>
+          {error && <FormMessage>{error}</FormMessage>}
+          <Text>{t('login.secondStep.passkey.hint')}</Text>
+          <Button
+            type="submit"
+            isFullWidth
+            label={t('login.secondStep.passkey.submit.default')}
+            isPending={passkey.isPending}
+            pendingLabel={t('login.secondStep.passkey.submit.pending')}
+          />
+        </>
+      ) : (
+        <>
+          <TextField
+            inputRef={field}
+            value={code}
+            onChange={setCode}
+            isRequired
+            autoComplete={method === 'totp' ? 'one-time-code' : 'off'}
+            inputMode={method === 'totp' ? 'numeric' : 'text'}
+            label={t(`login.secondStep.${method}.label`)}
+            hint={t(`login.secondStep.${method}.hint`)}
+            error={error}
+          />
+          <Button
+            type="submit"
+            isFullWidth
+            label={t('login.secondStep.submit.default')}
+            isPending={secondStep.isPending}
+            pendingLabel={t('login.secondStep.submit.pending')}
+          />
+        </>
       )}
+      {offered
+        .filter((name) => name !== method)
+        .map((name) => (
+          <Button
+            key={name}
+            variant="quiet"
+            label={t(`login.secondStep.${name}.use`)}
+            onPress={() => {
+              request.current?.abort();
+              setMethod(name);
+              setCode('');
+              setError(undefined);
+            }}
+          />
+        ))}
       <Button variant="quiet" label={t('login.secondStep.back.default')} onPress={onBack} />
     </form>
   );
