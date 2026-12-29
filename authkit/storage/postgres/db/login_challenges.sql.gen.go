@@ -15,16 +15,17 @@ const createLoginChallenge = `-- name: CreateLoginChallenge :exec
 WITH expired AS (
     DELETE FROM login_challenges WHERE login_challenges.user_id = $3 AND expires_at <= $5
 )
-INSERT INTO login_challenges (id, token_hash, user_id, expires_at, created_at)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO login_challenges (id, token_hash, user_id, expires_at, created_at, back_office)
+VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type CreateLoginChallengeParams struct {
-	ID        pgtype.UUID
-	TokenHash []byte
-	UserID    pgtype.UUID
-	ExpiresAt pgtype.Timestamptz
-	Now       pgtype.Timestamptz
+	ID         pgtype.UUID
+	TokenHash  []byte
+	UserID     pgtype.UUID
+	ExpiresAt  pgtype.Timestamptz
+	Now        pgtype.Timestamptz
+	BackOffice bool
 }
 
 // The expired challenges of the account go at the same time: the table does not keep them.
@@ -35,12 +36,13 @@ func (q *Queries) CreateLoginChallenge(ctx context.Context, arg CreateLoginChall
 		arg.UserID,
 		arg.ExpiresAt,
 		arg.Now,
+		arg.BackOffice,
 	)
 	return err
 }
 
 const getLoginChallenge = `-- name: GetLoginChallenge :one
-SELECT login_challenges.id, users.id AS user_id, users.email, users.email_confirmed_at, users.created_at
+SELECT login_challenges.id, login_challenges.back_office, users.id AS user_id, users.email, users.email_confirmed_at, users.created_at
 FROM login_challenges
 JOIN users ON users.id = login_challenges.user_id
 WHERE login_challenges.token_hash = $1
@@ -56,6 +58,7 @@ type GetLoginChallengeParams struct {
 
 type GetLoginChallengeRow struct {
 	ID               pgtype.UUID
+	BackOffice       bool
 	UserID           pgtype.UUID
 	Email            string
 	EmailConfirmedAt pgtype.Timestamptz
@@ -68,6 +71,7 @@ func (q *Queries) GetLoginChallenge(ctx context.Context, arg GetLoginChallengePa
 	var i GetLoginChallengeRow
 	err := row.Scan(
 		&i.ID,
+		&i.BackOffice,
 		&i.UserID,
 		&i.Email,
 		&i.EmailConfirmedAt,
@@ -84,7 +88,7 @@ WHERE users.id = login_challenges.user_id
   AND login_challenges.token_hash = $1
   AND login_challenges.expires_at > $2
   AND login_challenges.attempts < $3::smallint
-RETURNING login_challenges.id, users.id AS user_id, users.email, users.email_confirmed_at, users.created_at
+RETURNING login_challenges.id, login_challenges.back_office, users.id AS user_id, users.email, users.email_confirmed_at, users.created_at
 `
 
 type TryLoginChallengeParams struct {
@@ -95,6 +99,7 @@ type TryLoginChallengeParams struct {
 
 type TryLoginChallengeRow struct {
 	ID               pgtype.UUID
+	BackOffice       bool
 	UserID           pgtype.UUID
 	Email            string
 	EmailConfirmedAt pgtype.Timestamptz
@@ -107,6 +112,7 @@ func (q *Queries) TryLoginChallenge(ctx context.Context, arg TryLoginChallengePa
 	var i TryLoginChallengeRow
 	err := row.Scan(
 		&i.ID,
+		&i.BackOffice,
 		&i.UserID,
 		&i.Email,
 		&i.EmailConfirmedAt,

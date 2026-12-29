@@ -17,12 +17,15 @@ type NewLoginChallenge struct {
 	TokenHash []byte
 	CreatedAt time.Time
 	ExpiresAt time.Time
+	// BackOffice says that the sign-in asked for a back-office session.
+	BackOffice bool
 }
 
 // LoginChallenge is a live challenge and its user.
 type LoginChallenge struct {
-	ID   uuid.UUID
-	User User
+	ID         uuid.UUID
+	User       User
+	BackOffice bool
 }
 
 // LoginChallenges keeps what a right password opens before the second step. A challenge is used up

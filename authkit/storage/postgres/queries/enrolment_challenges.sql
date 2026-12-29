@@ -3,11 +3,11 @@
 -- signing in again gives no new guesses and floods no mailbox. Nothing is written when a limit is
 -- reached, nor in place of a live challenge whose code was accepted.
 WITH saved AS (
-    INSERT INTO enrolment_challenges AS c (user_id, token_hash, code_hash, attempts_since, sends_since, expires_at, created_at)
-    VALUES (sqlc.arg(user_id), sqlc.arg(token_hash), sqlc.arg(code_hash), sqlc.arg(now), sqlc.arg(now), sqlc.arg(expires_at), sqlc.arg(now))
+    INSERT INTO enrolment_challenges AS c (user_id, token_hash, code_hash, attempts_since, sends_since, expires_at, created_at, back_office)
+    VALUES (sqlc.arg(user_id), sqlc.arg(token_hash), sqlc.arg(code_hash), sqlc.arg(now), sqlc.arg(now), sqlc.arg(expires_at), sqlc.arg(now), sqlc.arg(back_office))
     ON CONFLICT (user_id) DO UPDATE
     SET token_hash = EXCLUDED.token_hash, code_hash = EXCLUDED.code_hash, verified_at = NULL,
-        expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at,
+        expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at, back_office = EXCLUDED.back_office,
         attempts = CASE WHEN c.attempts_since > sqlc.arg(attempts_window_start)::timestamptz THEN c.attempts ELSE 0 END,
         attempts_since = CASE WHEN c.attempts_since > sqlc.arg(attempts_window_start)::timestamptz THEN c.attempts_since
                               ELSE EXCLUDED.attempts_since END,
@@ -39,10 +39,10 @@ WHERE users.id = c.user_id
   AND c.expires_at > sqlc.arg(now)::timestamptz
   AND c.attempts < sqlc.arg(max_attempts)::smallint
   AND c.verified_at IS NULL
-RETURNING (c.verified_at IS NOT NULL)::boolean AS verified, users.id, users.email, users.email_confirmed_at, users.created_at;
+RETURNING (c.verified_at IS NOT NULL)::boolean AS verified, c.back_office, users.id, users.email, users.email_confirmed_at, users.created_at;
 
 -- name: GetEnrolmentChallenge :one
-SELECT (c.verified_at IS NOT NULL)::boolean AS verified, users.id, users.email, users.email_confirmed_at, users.created_at
+SELECT (c.verified_at IS NOT NULL)::boolean AS verified, c.back_office, users.id, users.email, users.email_confirmed_at, users.created_at
 FROM enrolment_challenges c
 JOIN users ON users.id = c.user_id
 WHERE c.token_hash = sqlc.arg(token_hash) AND c.expires_at > sqlc.arg(now);

@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
@@ -36,7 +37,7 @@ func TestAResetClosesTheSessionsAndGivesAPasswordThatSignsIn(t *testing.T) {
 		_, err := f.accounts.ValidateSession(ctx, session)
 		wantCode(t, err, apperr.AuthUnauthenticated)
 	}
-	if _, err := f.accounts.Login(ctx, email, newPassword); err != nil {
+	if _, err := f.accounts.Login(ctx, email, newPassword, false); err != nil {
 		t.Fatalf("login: %v", err)
 	}
 	_, err := f.accounts.ResetPassword(ctx, token, newPassword)
@@ -64,11 +65,41 @@ func TestAResetKeepsTheSecondStep(t *testing.T) {
 	}
 	_, err := f.pass(pending, "totp", "000000")
 	wantCode(t, err, apperr.AuthChallengeExpired)
-	session, err := f.accounts.Login(ctx, email, newPassword)
+	session, err := f.accounts.Login(ctx, email, newPassword, false)
 	if err != nil {
 		t.Fatalf("login: %v", err)
 	}
 	if session.SecondStep == nil || session.Token != "" {
 		t.Fatal("the new password alone opened a session")
 	}
+}
+
+func TestAResetClosesTheBackOfficeSessionsAndSignIns(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.grant(t, f.confirmed(t))
+	_, secret, _ := f.enrollStaff(t)
+	challenge := func() string {
+		t.Helper()
+		f.clock.Advance(time.Minute)
+		session, err := f.accounts.Login(ctx, email, password, true)
+		if err != nil || session.SecondStep == nil {
+			t.Fatalf("login: %v", err)
+		}
+		return session.SecondStep.Token
+	}
+	session, err := f.pass(challenge(), "totp", totpCode(t, secret, f.clock.Now()))
+	if err != nil || !session.BackOffice {
+		t.Fatalf("CompleteSecondStep() = %v", err)
+	}
+	pending := challenge()
+
+	if _, err := f.accounts.ResetPassword(ctx, f.resetToken(t), newPassword); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+	_, err = f.accounts.ValidateSession(ctx, session.Token)
+	wantCode(t, err, apperr.AuthUnauthenticated)
+	f.clock.Advance(time.Minute)
+	_, err = f.pass(pending, "totp", totpCode(t, secret, f.clock.Now()))
+	wantCode(t, err, apperr.AuthChallengeExpired)
 }

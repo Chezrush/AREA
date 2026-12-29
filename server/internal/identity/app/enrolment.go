@@ -11,8 +11,8 @@ import (
 )
 
 // startEnrolment answers the login of a member of the staff who has no TOTP.
-func (a *Accounts) startEnrolment(ctx context.Context, user User) (Session, error) {
-	challenge, err := a.enrolments.Start(ctx, user)
+func (a *Accounts) startEnrolment(ctx context.Context, user User, backOffice bool) (Session, error) {
+	challenge, err := a.enrolments.Start(ctx, user, backOffice)
 	if err != nil {
 		return Session{}, apiError(err)
 	}
@@ -45,7 +45,7 @@ func (a *Accounts) ConfirmStaffEnrolment(ctx context.Context, challenge, code st
 	}
 	return Session{
 		User: done.User, Token: done.Token, ExpiresAt: done.ExpiresAt, MaxExpiresAt: done.MaxExpiresAt,
-		Level: session.TwoSteps, SecondFactorAt: done.SecondFactor.At,
+		Level: session.TwoSteps, SecondFactorAt: done.SecondFactor.At, BackOffice: done.BackOffice,
 	}, done.RecoveryCodes, nil
 }
 

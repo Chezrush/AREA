@@ -24,7 +24,7 @@ type Accounts interface {
 	ConfirmEmail(ctx context.Context, token, password string) error
 	RequestPasswordReset(ctx context.Context, email, locale string) error
 	ResetPassword(ctx context.Context, token, password string) (app.User, error)
-	Login(ctx context.Context, email, password string) (app.Session, error)
+	Login(ctx context.Context, email, password string, backOffice bool) (app.Session, error)
 	CompleteSecondStep(ctx context.Context, challenge, method string, proof secondfactor.Proof) (app.Session, error)
 	ValidateSession(ctx context.Context, token string) (app.Session, error)
 	Logout(ctx context.Context, token string) error
@@ -87,7 +87,7 @@ func (s *Server) ResetPassword(ctx context.Context, req *identityv1.ResetPasswor
 
 // Login opens a session.
 func (s *Server) Login(ctx context.Context, req *identityv1.LoginRequest) (*identityv1.LoginResponse, error) {
-	session, err := s.accounts.Login(ctx, req.GetEmail(), req.GetPassword())
+	session, err := s.accounts.Login(ctx, req.GetEmail(), req.GetPassword(), req.GetBackOffice())
 	if err != nil {
 		return nil, s.apiError(ctx, "login", err)
 	}
@@ -117,6 +117,7 @@ func (s *Server) CompleteSecondStep(ctx context.Context, req *identityv1.Complet
 		SessionToken: session.Token,
 		ExpiresAt:    timestamppb.New(session.ExpiresAt),
 		MaxExpiresAt: timestamppb.New(session.MaxExpiresAt),
+		BackOffice:   session.BackOffice,
 	}, nil
 }
 
@@ -130,6 +131,10 @@ func (s *Server) ValidateSession(ctx context.Context, req *identityv1.ValidateSe
 		User:           userMessage(session.User),
 		ExpiresAt:      timestamppb.New(session.ExpiresAt),
 		AssuranceLevel: int32(session.Level), //nolint:gosec // 1 or 2
+		BackOffice:     session.BackOffice,
+	}
+	for _, role := range session.Roles {
+		res.PlatformRoles = append(res.PlatformRoles, string(role))
 	}
 	if !session.SecondFactorAt.IsZero() {
 		res.SecondFactorAt = timestamppb.New(session.SecondFactorAt)

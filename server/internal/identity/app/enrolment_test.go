@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -165,7 +166,7 @@ func TestTheRefusalsOfAStaffLoginKeepTheirCode(t *testing.T) {
 	f.grant(t, f.confirmed(t))
 
 	f.mailer.err = errors.New("mail: connect: refused")
-	_, err := f.accounts.Login(ctx, email, password)
+	_, err := f.accounts.Login(ctx, email, password, false)
 	wantCode(t, err, apperr.ServerUnavailable)
 	f.mailer.err = nil
 
@@ -182,9 +183,73 @@ func TestTheRefusalsOfAStaffLoginKeepTheirCode(t *testing.T) {
 		wantCode(t, err, apperr.AuthInvalidSecondStep)
 	}
 	f.clock.Advance(time.Minute)
-	_, err = f.accounts.Login(ctx, email, password)
+	_, err = f.accounts.Login(ctx, email, password, false)
 	wantCode(t, err, apperr.AuthRateLimited)
 	if refused, ok := errors.AsType[*apperr.Error](err); !ok || refused.RetryAfter != 8*time.Minute {
 		t.Fatalf("Retry-After of %v", err)
+	}
+}
+
+func TestABackOfficeSignInIsOnlyForTheStaff(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	user := f.register(t, request())
+	refused := func(secret string) {
+		t.Helper()
+		session, err := f.accounts.Login(ctx, email, secret, true)
+		wantCode(t, err, apperr.AuthInvalidCredentials)
+		if session.Token != "" || session.SecondStep != nil {
+			t.Fatal("a refused sign-in opened something")
+		}
+	}
+
+	refused(password) // unconfirmed
+	if err := f.accounts.ConfirmEmail(ctx, f.mailer.sent[0].token, password); err != nil {
+		t.Fatal(err)
+	}
+	refused(password)
+	refused("wrong password!")
+	// A user of the product with a second factor gets no challenge either.
+	token := f.login(t).Token
+	enrolment, err := f.accounts.StartTOTPEnrolment(ctx, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.accounts.ConfirmTOTPEnrolment(ctx, token, totpCode(t, enrolment.Secret, f.clock.Now())); err != nil {
+		t.Fatal(err)
+	}
+	refused(password)
+	if f.count(t, "sessions") != 1 || f.count(t, "login_challenges") != 0 || f.count(t, "enrolment_challenges") != 0 {
+		t.Fatal("a refused sign-in left something")
+	}
+
+	// The first sign-in of a staff member, then the next one.
+	f.grant(t, user)
+	f.clock.Advance(time.Minute)
+	first, err := f.accounts.Login(ctx, email, password, true)
+	if err != nil || !first.EnrolmentRequired || first.Token != "" {
+		t.Fatalf("Login() = %v", err)
+	}
+	started, err := f.accounts.StartStaffEnrolment(ctx, first.SecondStep.Token, f.mailer.sent[len(f.mailer.sent)-1].token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, _, err := f.accounts.ConfirmStaffEnrolment(ctx, first.SecondStep.Token, totpCode(t, started.Secret, f.clock.Now()))
+	if err != nil || !session.BackOffice {
+		t.Fatalf("ConfirmStaffEnrolment() = %v, %v", session.BackOffice, err)
+	}
+
+	f.clock.Advance(time.Minute)
+	next, err := f.accounts.Login(ctx, email, password, true)
+	if err != nil || next.Token != "" || next.SecondStep == nil {
+		t.Fatalf("Login() = %v", err)
+	}
+	session, err = f.pass(next.SecondStep.Token, "totp", totpCode(t, started.Secret, f.clock.Now()))
+	if err != nil || !session.BackOffice {
+		t.Fatalf("CompleteSecondStep() = %v, %v", session.BackOffice, err)
+	}
+	valid, err := f.accounts.ValidateSession(ctx, session.Token)
+	if err != nil || !valid.BackOffice || valid.Level != 2 || !slices.Equal(valid.Roles, []principal.Role{principal.Support}) {
+		t.Fatalf("ValidateSession() = %+v, %v", valid, err)
 	}
 }

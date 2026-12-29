@@ -29,6 +29,7 @@ func (s *Store) CreateEnrolmentChallenge(ctx context.Context, challenge storage.
 		SentBefore:          timestamp(now.Add(-limits.MinDelay)),
 		MaxAttempts:         int16(limits.MaxAttempts), //nolint:gosec // a small constant of the library
 		MaxSends:            int16(limits.MaxSends),    //nolint:gosec // a small constant of the library
+		BackOffice:          challenge.BackOffice,
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", s.enrolmentHeld(ctx, challenge.UserID, limits)
@@ -66,7 +67,7 @@ func (s *Store) TryEnrolmentCode(ctx context.Context, tokenHash, codeHash []byte
 		VerifiedExpiresAt: timestamp(expiresAt),
 		MaxAttempts:       int16(maxAttempts), //nolint:gosec // a small constant of the library
 	})
-	return enrolmentChallenge(row.Verified, db.User{
+	return enrolmentChallenge(row.Verified, row.BackOffice, db.User{
 		ID: row.ID, Email: row.Email, EmailConfirmedAt: row.EmailConfirmedAt, CreatedAt: row.CreatedAt,
 	}, err)
 }
@@ -74,7 +75,7 @@ func (s *Store) TryEnrolmentCode(ctx context.Context, tokenHash, codeHash []byte
 // EnrolmentChallenge returns a live challenge.
 func (s *Store) EnrolmentChallenge(ctx context.Context, tokenHash []byte, now time.Time) (storage.EnrolmentChallenge, error) {
 	row, err := s.queries.GetEnrolmentChallenge(ctx, db.GetEnrolmentChallengeParams{TokenHash: tokenHash, Now: timestamp(now)})
-	return enrolmentChallenge(row.Verified, db.User{
+	return enrolmentChallenge(row.Verified, row.BackOffice, db.User{
 		ID: row.ID, Email: row.Email, EmailConfirmedAt: row.EmailConfirmedAt, CreatedAt: row.CreatedAt,
 	}, err)
 }
@@ -95,12 +96,12 @@ func (s *Store) EndEnrolment(ctx context.Context, userID uuid.UUID, tokenHash []
 	return nil
 }
 
-func enrolmentChallenge(verified bool, row db.User, err error) (storage.EnrolmentChallenge, error) {
+func enrolmentChallenge(verified, backOffice bool, row db.User, err error) (storage.EnrolmentChallenge, error) {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return storage.EnrolmentChallenge{}, storage.ErrNotFound
 	}
 	if err != nil {
 		return storage.EnrolmentChallenge{}, fmt.Errorf("read enrolment challenge: %w", err)
 	}
-	return storage.EnrolmentChallenge{User: user(row), Verified: verified}, nil
+	return storage.EnrolmentChallenge{User: user(row), Verified: verified, BackOffice: backOffice}, nil
 }

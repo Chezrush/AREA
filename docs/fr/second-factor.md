@@ -105,6 +105,26 @@ curl -i http://localhost:8080/api/v1/auth/login/enrolment/totp/confirm -H 'Conte
   -d '{"challenge":"<challenge>","code":"<code de l’application>","session":"bearer"}'
 ```
 
+## Connexion au back-office
+
+La bibliothèque et `identity` savent ouvrir une session de back-office, aux durées plus courtes (30 minutes
+sans usage, 8 heures au plus). **Aucune route publique ni aucun cookie n'en demande encore** : les routes du
+back-office sont #423 et #424.
+
+- L'hôte la demande à l'**étape du mot de passe** : `LoginRequest.back_office` d'`identity`, posé par la
+  gateway d'après la route appelée. Le défi de connexion ou d'enrôlement l'enregistre (colonne `back_office`),
+  et la session qui termine la connexion la reprend de là. La seconde requête ne peut pas le changer.
+- Seul un **compte d'équipe qui passe la seconde étape** en obtient une. Tout autre compte reçoit
+  `auth.invalid_credentials`, comme pour un mot de passe faux, même avec le bon mot de passe et même s'il n'est
+  pas confirmé ou a un second facteur : aucun défi n'est créé. Un membre de l'équipe sans TOTP s'enrôle
+  d'abord, comme ci-dessus, et l'enrôlement finit sur une session de back-office.
+- La règle tient aussi sous la connexion : `session.Open` et les requêtes de session refusent une session de back-office à une
+  étape ou d'un compte sans rôle, et une telle session ne compte plus quand le dernier rôle est retiré. Un rôle
+  retiré entre le mot de passe et la seconde étape répond `auth.challenge_expired`.
+- `CompleteSecondStep` et `ConfirmStaffEnrolment` répondent `back_office`, pour que la gateway ne pose jamais
+  un jeton de back-office comme cookie du produit, ni l'inverse. `ValidateSession` répond `back_office`,
+  `assurance_level` et `platform_roles` (les rôles détenus à cet instant), dont la garde de #423 a besoin.
+
 ## La seconde étape, et ce qui la décide
 
 Un compte reçoit un défi dès qu'il a un facteur, TOTP ou passkey sur n'importe quel hôte : jamais de session

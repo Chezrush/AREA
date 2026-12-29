@@ -99,6 +99,26 @@ curl -i http://localhost:8080/api/v1/auth/login/enrolment/totp/confirm -H 'Conte
   -d '{"challenge":"<challenge>","code":"<application code>","session":"bearer"}'
 ```
 
+## Back-office sign-in
+
+The library and `identity` can open a back-office session, which has its own shorter lifetimes (30 minutes
+without use, 8 hours at most). **No public route or cookie asks for one yet**: the back-office routes are #423
+and #424.
+
+- The host asks at the **password step**: `LoginRequest.back_office` of `identity`, set by the gateway from the
+  route it was called on. The login or enrollment challenge records it (`back_office` column), and the session
+  that ends the sign-in takes it from there. The second request cannot change it.
+- Only a **staff account that passes the second step** gets one. Every other account is answered
+  `auth.invalid_credentials`, as for a wrong password, even with the right password and even if it is
+  unconfirmed or has a second factor: no challenge is made. A staff member without TOTP enrolls first, as
+  above, and the enrollment ends in a back-office session.
+- The rule is also held below the sign-in: `session.Open` and the session queries refuse a back-office session of one
+  step or of an account without a role, and such a session stops counting when the last role is removed. A role
+  removed between the password and the second step answers `auth.challenge_expired`.
+- `CompleteSecondStep` and `ConfirmStaffEnrolment` answer `back_office`, so that the gateway never sets a
+  back-office token as the cookie of the product, nor the reverse. `ValidateSession` answers `back_office`,
+  `assurance_level` and `platform_roles` (the roles held now), which the guard of #423 needs.
+
 ## The second step, and what decides it
 
 An account gets a challenge as soon as it has a factor, TOTP or a passkey on any host: never a session from

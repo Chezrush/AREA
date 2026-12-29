@@ -133,14 +133,15 @@ type Challenge struct {
 // Start is called once the password of an account that has to enroll is right. It sends a new
 // code and ends the former challenge of the account, within the limits of the account. A live
 // challenge whose code was accepted is kept: whoever knows the password cannot interrupt it.
-func (e *Enrolments) Start(ctx context.Context, user storage.User) (*Challenge, error) {
+// backOffice is what the sign-in asked for: the session of Confirm is of that kind.
+func (e *Enrolments) Start(ctx context.Context, user storage.User, backOffice bool) (*Challenge, error) {
 	token := verification.New(e.secrets)
 	code := e.newCode()
 	now := e.clock.Now()
 	challenge := &Challenge{Token: token.Value, ExpiresAt: now.Add(Lifetime)}
 	locale, err := e.store.CreateEnrolmentChallenge(ctx, storage.NewEnrolmentChallenge{
 		UserID: user.ID, TokenHash: token.Hash, CodeHash: e.codeHash(token.Value, code),
-		CreatedAt: now, ExpiresAt: challenge.ExpiresAt,
+		CreatedAt: now, ExpiresAt: challenge.ExpiresAt, BackOffice: backOffice,
 	}, storage.EnrolmentLimits{
 		MaxAttempts: MaxAttempts, AttemptWindow: Lifetime,
 		MinDelay: MinDelay, MaxSends: MaxSends, SendWindow: SendWindow,
@@ -233,7 +234,12 @@ func (e *Enrolments) Confirm(ctx context.Context, token, code string) (Completed
 		User: challenge.User, RecoveryCodes: codes,
 		SecondFactor: session.SecondFactor{Method: session.TOTP, At: now},
 	}
-	completed.Opened, err = e.sessions.Open(ctx, session.Opening{UserID: challenge.User.ID, SecondFactor: &completed.SecondFactor})
+	completed.Opened, err = e.sessions.Open(ctx, session.Opening{
+		UserID: challenge.User.ID, BackOffice: challenge.BackOffice, SecondFactor: &completed.SecondFactor,
+	})
+	if errors.Is(err, session.ErrBackOfficeRefused) {
+		return Completed{}, ErrExpired // the role was removed meanwhile
+	}
 	if err != nil {
 		return Completed{}, fmt.Errorf("enrolment: %w", err)
 	}

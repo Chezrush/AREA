@@ -10,12 +10,17 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Chezrush/AREA/authkit/principal"
 	"github.com/Chezrush/AREA/authkit/storage"
 	"github.com/Chezrush/AREA/authkit/verification"
 )
 
 // ErrNoSession means that no live session has this token: it is unknown, expired or closed.
 var ErrNoSession = errors.New("there is no live session")
+
+// ErrBackOfficeRefused means that a back-office session is only for a member of the staff who passed
+// a second step. A sign-in answers it as it would a wrong password.
+var ErrBackOfficeRefused = storage.ErrBackOfficeRefused
 
 // Level is the assurance level of a session.
 type Level int
@@ -78,6 +83,7 @@ type Opened struct {
 	// MaxExpiresAt is when the session ends at the latest: how long a client may
 	// have to keep the token.
 	MaxExpiresAt time.Time
+	BackOffice   bool // the kind of session that was opened
 }
 
 // Opening is the session to open, for a user whose identity has been checked.
@@ -93,10 +99,13 @@ type Opening struct {
 
 // Open starts a session.
 func (s *Sessions) Open(ctx context.Context, opening Opening) (Opened, error) {
+	if opening.BackOffice && opening.SecondFactor == nil {
+		return Opened{}, ErrBackOfficeRefused
+	}
 	lifetimes := s.lifetimes(opening.BackOffice)
 	token := verification.New(s.tokens)
 	now := s.clock.Now()
-	opened := Opened{Token: token.Value, MaxExpiresAt: now.Add(lifetimes.Max)}
+	opened := Opened{Token: token.Value, MaxExpiresAt: now.Add(lifetimes.Max), BackOffice: opening.BackOffice}
 	opened.ExpiresAt = earliest(now.Add(lifetimes.Idle), opened.MaxExpiresAt)
 	err := s.store.CreateSession(ctx, storage.NewSession{
 		ID:           uuid.NewV7(),
@@ -120,7 +129,8 @@ type Session struct {
 	ExpiresAt    time.Time // unless the session is used before
 	BackOffice   bool      // opened for the back-office
 	Level        Level
-	SecondFactor *SecondFactor // nil at OneStep
+	SecondFactor *SecondFactor    // nil at OneStep
+	Roles        []principal.Role // those of the account now, none for a user of the product
 }
 
 // Validate returns the live session of a token and records that it was used.
@@ -161,6 +171,7 @@ func (s *Sessions) Validate(ctx context.Context, token string) (Session, error) 
 		BackOffice:   stored.BackOffice,
 		Level:        Level(stored.AssuranceLevel),
 		SecondFactor: stored.SecondFactor,
+		Roles:        stored.Roles,
 	}, nil
 }
 

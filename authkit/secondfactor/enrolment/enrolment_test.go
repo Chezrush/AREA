@@ -94,7 +94,10 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.DiscardHandler)
-	f.sessions = session.New(f.store, secrets{}, f.clock, session.Settings{User: session.Lifetimes{Idle: time.Hour, Max: time.Hour}})
+	f.sessions = session.New(f.store, secrets{}, f.clock, session.Settings{
+		User:       session.Lifetimes{Idle: time.Hour, Max: time.Hour},
+		BackOffice: session.Lifetimes{Idle: time.Minute, Max: time.Hour},
+	})
 	authenticator := authtotp.New(f.store, plain{}, secrets{}, f.clock, "AREA", logger)
 	f.enrolments = enrolment.New(f.store, authenticator, f.sessions, secrets{}, f.mailer, f.clock, time.Second, logger)
 	return f
@@ -104,7 +107,7 @@ func newFixture(t *testing.T) *fixture {
 func (f *fixture) start(t *testing.T) string {
 	t.Helper()
 	f.clock.now = f.clock.now.Add(enrolment.MinDelay)
-	challenge, err := f.enrolments.Start(context.Background(), f.user)
+	challenge, err := f.enrolments.Start(context.Background(), f.user, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -200,7 +203,7 @@ func TestTheAttemptsOnTheEmailCodeAreBoundedPerAccount(t *testing.T) {
 	_, err = f.enrolments.Begin(ctx, token, f.mailer.last())
 	want(t, err, enrolment.ErrExpired)
 	sent := len(f.mailer.codes)
-	_, err = f.enrolments.Start(ctx, f.user)
+	_, err = f.enrolments.Start(ctx, f.user, false)
 	want(t, err, enrolment.ErrHeld)
 	if len(f.mailer.codes) != sent {
 		t.Fatal("a code was sent to a locked account")
@@ -264,7 +267,7 @@ func TestACodeIsAcceptedOnceUnderConcurrency(t *testing.T) {
 func TestAnUnsentCodeIsReported(t *testing.T) {
 	f := newFixture(t)
 	f.mailer.err = errors.New("mail: connect: refused")
-	_, err := f.enrolments.Start(context.Background(), f.user)
+	_, err := f.enrolments.Start(context.Background(), f.user, false)
 	want(t, err, enrolment.ErrCodeNotSent)
 }
 
@@ -272,7 +275,7 @@ func TestAnUnsentCodeIsReported(t *testing.T) {
 func (f *fixture) held(t *testing.T) time.Duration {
 	t.Helper()
 	sent := len(f.mailer.codes)
-	_, err := f.enrolments.Start(context.Background(), f.user)
+	_, err := f.enrolments.Start(context.Background(), f.user, false)
 	refused, ok := errors.AsType[enrolment.HeldError](err)
 	if !ok || len(f.mailer.codes) != sent {
 		t.Fatalf("err = %v, want no code and a HeldError", err)
@@ -345,4 +348,43 @@ func TestNoFormerSessionSurvivesAnEnrollment(t *testing.T) {
 	if _, err := f.sessions.Validate(ctx, current); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestAnEnrollmentOfTheBackOfficeGivesItsKindOfSession(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	begin := func() (string, string) {
+		t.Helper()
+		f.clock.now = f.clock.now.Add(enrolment.MinDelay)
+		challenge, err := f.enrolments.Start(ctx, f.user, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		started, err := f.enrolments.Begin(ctx, challenge.Token, f.mailer.last())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return challenge.Token, started.Secret
+	}
+
+	token, secret := begin()
+	done, err := f.enrolments.Confirm(ctx, token, f.totpCode(t, secret))
+	if err != nil || !done.BackOffice {
+		t.Fatalf("Confirm() = %v, %v", done.BackOffice, err)
+	}
+	if live, err := f.sessions.Validate(ctx, done.Token); err != nil || !live.BackOffice || live.Level != session.TwoSteps {
+		t.Fatalf("Validate() = %+v, %v", live, err)
+	}
+
+	// The role goes during the enrollment.
+	if err := f.store.DeleteTOTP(ctx, f.user.ID, f.clock.now); err != nil {
+		t.Fatal(err)
+	}
+	f.clock.now = f.clock.now.Add(enrolment.SendWindow)
+	token, secret = begin()
+	if err := f.store.RemoveRole(ctx, f.user.ID, principal.Support); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.enrolments.Confirm(ctx, token, f.totpCode(t, secret))
+	want(t, err, enrolment.ErrExpired)
 }

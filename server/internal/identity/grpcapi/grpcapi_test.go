@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/Chezrush/AREA/authkit/principal"
 	"github.com/Chezrush/AREA/authkit/secondfactor"
 
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
@@ -24,11 +25,12 @@ import (
 )
 
 type accounts struct {
-	got     app.Registration
-	given   []string // the values of the last session call
-	user    app.User
-	session app.Session
-	err     error
+	got        app.Registration
+	given      []string // the values of the last session call
+	backOffice bool     // what the last Login asked for
+	user       app.User
+	session    app.Session
+	err        error
 }
 
 func (a *accounts) Register(_ context.Context, r app.Registration) (app.User, error) {
@@ -48,8 +50,9 @@ func (a *accounts) ResetPassword(_ context.Context, token, password string) (app
 	return a.user, a.err
 }
 
-func (a *accounts) Login(_ context.Context, email, password string) (app.Session, error) {
+func (a *accounts) Login(_ context.Context, email, password string, backOffice bool) (app.Session, error) {
 	a.given = []string{email, password}
+	a.backOffice = backOffice
 	return a.session, a.err
 }
 
@@ -205,6 +208,23 @@ func TestSessionMethodsMapTheirValues(t *testing.T) {
 	valid, err = server.ValidateSession(t.Context(), &identityv1.ValidateSessionRequest{SessionToken: "one"})
 	if err != nil || valid.GetAssuranceLevel() != 2 || !valid.GetSecondFactorAt().AsTime().Equal(expires) {
 		t.Fatalf("ValidateSession() = %v, %v", valid, err)
+	}
+
+	if fake.backOffice || valid.GetBackOffice() || len(valid.GetPlatformRoles()) != 0 {
+		t.Fatalf("a session of the product reads as %v", valid)
+	}
+	fake.session.BackOffice, fake.session.Roles = true, []principal.Role{principal.Admin, principal.Support}
+	login, err = server.Login(t.Context(), &identityv1.LoginRequest{BackOffice: true})
+	if err != nil || !fake.backOffice {
+		t.Fatalf("Login() = %v, %v", login, err)
+	}
+	valid, err = server.ValidateSession(t.Context(), &identityv1.ValidateSessionRequest{SessionToken: "one"})
+	if err != nil || !valid.GetBackOffice() || !slices.Equal(valid.GetPlatformRoles(), []string{"admin", "support"}) {
+		t.Fatalf("ValidateSession() = %v, %v", valid, err)
+	}
+	done, err := server.CompleteSecondStep(t.Context(), &identityv1.CompleteSecondStepRequest{})
+	if err != nil || !done.GetBackOffice() {
+		t.Fatalf("CompleteSecondStep() = %v, %v", done.GetBackOffice(), err)
 	}
 
 	if _, err := server.Logout(t.Context(), &identityv1.LogoutRequest{SessionToken: "two"}); err != nil || !slices.Equal(fake.given, []string{"two"}) {

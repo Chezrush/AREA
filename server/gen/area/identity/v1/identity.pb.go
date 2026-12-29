@@ -511,7 +511,10 @@ type LoginRequest struct {
 	Email    string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
 	Password string                 `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
 	// Address of the end client, as in RegisterRequest.
-	ClientIp      string `protobuf:"bytes,3,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
+	ClientIp string `protobuf:"bytes,3,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
+	// Ask for a back-office session. The gateway sets it from the route it was
+	// called on, never from a value of the client.
+	BackOffice    bool `protobuf:"varint,4,opt,name=back_office,json=backOffice,proto3" json:"back_office,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -565,6 +568,13 @@ func (x *LoginRequest) GetClientIp() string {
 		return x.ClientIp
 	}
 	return ""
+}
+
+func (x *LoginRequest) GetBackOffice() bool {
+	if x != nil {
+		return x.BackOffice
+	}
+	return false
 }
 
 // LoginResponse is the session opened.
@@ -806,11 +816,14 @@ func (x *CompleteSecondStepRequest) GetPasskeyAssertionJson() []byte {
 
 // CompleteSecondStepResponse is the session opened, as in LoginResponse.
 type CompleteSecondStepResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
-	SessionToken  string                 `protobuf:"bytes,2,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	MaxExpiresAt  *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=max_expires_at,json=maxExpiresAt,proto3" json:"max_expires_at,omitempty"`
+	state        protoimpl.MessageState `protogen:"open.v1"`
+	User         *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	SessionToken string                 `protobuf:"bytes,2,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	ExpiresAt    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	MaxExpiresAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=max_expires_at,json=maxExpiresAt,proto3" json:"max_expires_at,omitempty"`
+	// The session is a back-office one, as asked at Login: the gateway must not
+	// hand it out as a session of the product, nor the reverse.
+	BackOffice    bool `protobuf:"varint,5,opt,name=back_office,json=backOffice,proto3" json:"back_office,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -873,6 +886,13 @@ func (x *CompleteSecondStepResponse) GetMaxExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *CompleteSecondStepResponse) GetBackOffice() bool {
+	if x != nil {
+		return x.BackOffice
+	}
+	return false
+}
+
 // ValidateSessionRequest names a session by its token.
 type ValidateSessionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -928,8 +948,13 @@ type ValidateSessionResponse struct {
 	AssuranceLevel int32 `protobuf:"varint,3,opt,name=assurance_level,json=assuranceLevel,proto3" json:"assurance_level,omitempty"`
 	// Time of the second factor. Unset at level 1.
 	SecondFactorAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=second_factor_at,json=secondFactorAt,proto3" json:"second_factor_at,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The session was opened for the back-office.
+	BackOffice bool `protobuf:"varint,5,opt,name=back_office,json=backOffice,proto3" json:"back_office,omitempty"`
+	// The platform roles of the user now (authkit/principal), sorted. Empty for a
+	// user of the product.
+	PlatformRoles []string `protobuf:"bytes,6,rep,name=platform_roles,json=platformRoles,proto3" json:"platform_roles,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ValidateSessionResponse) Reset() {
@@ -986,6 +1011,20 @@ func (x *ValidateSessionResponse) GetAssuranceLevel() int32 {
 func (x *ValidateSessionResponse) GetSecondFactorAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.SecondFactorAt
+	}
+	return nil
+}
+
+func (x *ValidateSessionResponse) GetBackOffice() bool {
+	if x != nil {
+		return x.BackOffice
+	}
+	return false
+}
+
+func (x *ValidateSessionResponse) GetPlatformRoles() []string {
+	if x != nil {
+		return x.PlatformRoles
 	}
 	return nil
 }
@@ -2573,6 +2612,8 @@ type ConfirmStaffEnrolmentResponse struct {
 	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
 	MaxExpiresAt  *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=max_expires_at,json=maxExpiresAt,proto3" json:"max_expires_at,omitempty"`
 	RecoveryCodes []string               `protobuf:"bytes,5,rep,name=recovery_codes,json=recoveryCodes,proto3" json:"recovery_codes,omitempty"`
+	// As in CompleteSecondStepResponse.
+	BackOffice    bool `protobuf:"varint,6,opt,name=back_office,json=backOffice,proto3" json:"back_office,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2642,6 +2683,13 @@ func (x *ConfirmStaffEnrolmentResponse) GetRecoveryCodes() []string {
 	return nil
 }
 
+func (x *ConfirmStaffEnrolmentResponse) GetBackOffice() bool {
+	if x != nil {
+		return x.BackOffice
+	}
+	return false
+}
+
 var File_area_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_area_identity_v1_identity_proto_rawDesc = "" +
@@ -2673,11 +2721,13 @@ const file_area_identity_v1_identity_proto_rawDesc = "" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\"C\n" +
 	"\x15ResetPasswordResponse\x12*\n" +
-	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\"]\n" +
+	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\"~\n" +
 	"\fLoginRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1b\n" +
-	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\"\xa5\x02\n" +
+	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\x12\x1f\n" +
+	"\vback_office\x18\x04 \x01(\bR\n" +
+	"backOffice\"\xa5\x02\n" +
 	"\rLoginResponse\x12*\n" +
 	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\x12#\n" +
 	"\rsession_token\x18\x02 \x01(\tR\fsessionToken\x129\n" +
@@ -2697,21 +2747,26 @@ const file_area_identity_v1_identity_proto_rawDesc = "" +
 	"\x06method\x18\x02 \x01(\tR\x06method\x12\x12\n" +
 	"\x04code\x18\x03 \x01(\tR\x04code\x12\x1b\n" +
 	"\tclient_ip\x18\x04 \x01(\tR\bclientIp\x124\n" +
-	"\x16passkey_assertion_json\x18\x05 \x01(\fR\x14passkeyAssertionJson\"\xea\x01\n" +
+	"\x16passkey_assertion_json\x18\x05 \x01(\fR\x14passkeyAssertionJson\"\x8b\x02\n" +
 	"\x1aCompleteSecondStepResponse\x12*\n" +
 	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\x12#\n" +
 	"\rsession_token\x18\x02 \x01(\tR\fsessionToken\x129\n" +
 	"\n" +
 	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12@\n" +
-	"\x0emax_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fmaxExpiresAt\"=\n" +
+	"\x0emax_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fmaxExpiresAt\x12\x1f\n" +
+	"\vback_office\x18\x05 \x01(\bR\n" +
+	"backOffice\"=\n" +
 	"\x16ValidateSessionRequest\x12#\n" +
-	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"\xef\x01\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"\xb7\x02\n" +
 	"\x17ValidateSessionResponse\x12*\n" +
 	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\x129\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12'\n" +
 	"\x0fassurance_level\x18\x03 \x01(\x05R\x0eassuranceLevel\x12D\n" +
-	"\x10second_factor_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x0esecondFactorAt\"4\n" +
+	"\x10second_factor_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x0esecondFactorAt\x12\x1f\n" +
+	"\vback_office\x18\x05 \x01(\bR\n" +
+	"backOffice\x12%\n" +
+	"\x0eplatform_roles\x18\x06 \x03(\tR\rplatformRoles\"4\n" +
 	"\rLogoutRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"\x10\n" +
 	"\x0eLogoutResponse\"=\n" +
@@ -2801,14 +2856,16 @@ const file_area_identity_v1_identity_proto_rawDesc = "" +
 	"\x1cConfirmStaffEnrolmentRequest\x12\x1c\n" +
 	"\tchallenge\x18\x01 \x01(\tR\tchallenge\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\tR\x04code\x12\x1b\n" +
-	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\"\x94\x02\n" +
+	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\"\xb5\x02\n" +
 	"\x1dConfirmStaffEnrolmentResponse\x12*\n" +
 	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\x12#\n" +
 	"\rsession_token\x18\x02 \x01(\tR\fsessionToken\x129\n" +
 	"\n" +
 	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12@\n" +
 	"\x0emax_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fmaxExpiresAt\x12%\n" +
-	"\x0erecovery_codes\x18\x05 \x03(\tR\rrecoveryCodes2\xb9\x12\n" +
+	"\x0erecovery_codes\x18\x05 \x03(\tR\rrecoveryCodes\x12\x1f\n" +
+	"\vback_office\x18\x06 \x01(\bR\n" +
+	"backOffice2\xb9\x12\n" +
 	"\x0fIdentityService\x12Q\n" +
 	"\bRegister\x12!.area.identity.v1.RegisterRequest\x1a\".area.identity.v1.RegisterResponse\x12]\n" +
 	"\fConfirmEmail\x12%.area.identity.v1.ConfirmEmailRequest\x1a&.area.identity.v1.ConfirmEmailResponse\x12u\n" +
