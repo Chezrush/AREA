@@ -19,8 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	TemplateService_ListTemplates_FullMethodName = "/area.workflow.v1.TemplateService/ListTemplates"
-	TemplateService_GetTemplate_FullMethodName   = "/area.workflow.v1.TemplateService/GetTemplate"
+	TemplateService_ListTemplates_FullMethodName   = "/area.workflow.v1.TemplateService/ListTemplates"
+	TemplateService_GetTemplate_FullMethodName     = "/area.workflow.v1.TemplateService/GetTemplate"
+	TemplateService_InstallTemplate_FullMethodName = "/area.workflow.v1.TemplateService/InstallTemplate"
 )
 
 // TemplateServiceClient is the client API for TemplateService service.
@@ -43,6 +44,15 @@ type TemplateServiceClient interface {
 	//
 	// Errors: NOT_FOUND (store.not_found: unknown or unpublished), UNAVAILABLE.
 	GetTemplate(ctx context.Context, in *GetTemplateRequest, opts ...grpc.CallOption) (*GetTemplateResponse, error)
+	// InstallTemplate creates a workflow of the user from a published template,
+	// through the checks of Create. A refusal creates nothing. Like Create,
+	// UNAVAILABLE can leave the workflow saved: repeat with the same key.
+	//
+	// Errors: NOT_FOUND (store.not_found); INVALID_ARGUMENT with
+	// request.validation_failed and a GraphViolations detail, whose fields point into
+	// "/params", or store.service_missing and a MissingServices detail; and the
+	// errors of Create.
+	InstallTemplate(ctx context.Context, in *InstallTemplateRequest, opts ...grpc.CallOption) (*InstallTemplateResponse, error)
 }
 
 type templateServiceClient struct {
@@ -73,6 +83,16 @@ func (c *templateServiceClient) GetTemplate(ctx context.Context, in *GetTemplate
 	return out, nil
 }
 
+func (c *templateServiceClient) InstallTemplate(ctx context.Context, in *InstallTemplateRequest, opts ...grpc.CallOption) (*InstallTemplateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(InstallTemplateResponse)
+	err := c.cc.Invoke(ctx, TemplateService_InstallTemplate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // TemplateServiceServer is the server API for TemplateService service.
 // All implementations must embed UnimplementedTemplateServiceServer
 // for forward compatibility.
@@ -93,6 +113,15 @@ type TemplateServiceServer interface {
 	//
 	// Errors: NOT_FOUND (store.not_found: unknown or unpublished), UNAVAILABLE.
 	GetTemplate(context.Context, *GetTemplateRequest) (*GetTemplateResponse, error)
+	// InstallTemplate creates a workflow of the user from a published template,
+	// through the checks of Create. A refusal creates nothing. Like Create,
+	// UNAVAILABLE can leave the workflow saved: repeat with the same key.
+	//
+	// Errors: NOT_FOUND (store.not_found); INVALID_ARGUMENT with
+	// request.validation_failed and a GraphViolations detail, whose fields point into
+	// "/params", or store.service_missing and a MissingServices detail; and the
+	// errors of Create.
+	InstallTemplate(context.Context, *InstallTemplateRequest) (*InstallTemplateResponse, error)
 	mustEmbedUnimplementedTemplateServiceServer()
 }
 
@@ -108,6 +137,9 @@ func (UnimplementedTemplateServiceServer) ListTemplates(context.Context, *ListTe
 }
 func (UnimplementedTemplateServiceServer) GetTemplate(context.Context, *GetTemplateRequest) (*GetTemplateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetTemplate not implemented")
+}
+func (UnimplementedTemplateServiceServer) InstallTemplate(context.Context, *InstallTemplateRequest) (*InstallTemplateResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method InstallTemplate not implemented")
 }
 func (UnimplementedTemplateServiceServer) mustEmbedUnimplementedTemplateServiceServer() {}
 func (UnimplementedTemplateServiceServer) testEmbeddedByValue()                         {}
@@ -166,6 +198,24 @@ func _TemplateService_GetTemplate_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TemplateService_InstallTemplate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(InstallTemplateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TemplateServiceServer).InstallTemplate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TemplateService_InstallTemplate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TemplateServiceServer).InstallTemplate(ctx, req.(*InstallTemplateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // TemplateService_ServiceDesc is the grpc.ServiceDesc for TemplateService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -180,6 +230,10 @@ var TemplateService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetTemplate",
 			Handler:    _TemplateService_GetTemplate_Handler,
+		},
+		{
+			MethodName: "InstallTemplate",
+			Handler:    _TemplateService_InstallTemplate_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

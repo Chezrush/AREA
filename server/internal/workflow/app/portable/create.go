@@ -68,12 +68,13 @@ const (
 	StateNotNeeded
 )
 
-// source is a workflow to create, read from a file.
+// source is a workflow to create, read from a file or from a template.
 type source struct {
 	name, description string
 	graph             graph
 	settings          []setting
-	// path is where the request holds the source, for the errors.
+	// path is where the request holds the source, for the errors. It is empty for a
+	// template, which the request only names.
 	path string
 	// missing is the error of a service that the user has not connected.
 	missing apperr.Code
@@ -168,7 +169,7 @@ func (s *Service) check(ctx context.Context, from source, order Order, draft app
 		component := catalogue.component(nodes[setting.NodeID])
 		if _, declared := component[setting.Param]; component != nil && !declared {
 			result.broken = append(result.broken, &workflowv1.Violation{
-				Field: from.path + "/settings/" + strconv.Itoa(i), NodeId: setting.NodeID,
+				Field: from.at("/settings/" + strconv.Itoa(i)), NodeId: setting.NodeID,
 				Code: string(apperr.WorkflowInvalidParam), Message: "The component has no such parameter.",
 			})
 		}
@@ -231,7 +232,7 @@ func (from source) draft(order Order) (app.Draft, error) {
 func (from source) located(violations []*workflowv1.Violation, order Order) []*workflowv1.Violation {
 	moved := make([]*workflowv1.Violation, len(violations))
 	for i, v := range violations {
-		to := &workflowv1.Violation{Field: from.path + v.GetField(), Code: v.GetCode(), Message: v.GetMessage(), NodeId: v.GetNodeId()}
+		to := &workflowv1.Violation{Field: from.at(v.GetField()), Code: v.GetCode(), Message: v.GetMessage(), NodeId: v.GetNodeId()}
 		s, isSetting := from.settingAt(v.GetField())
 		switch {
 		case isSetting:
@@ -257,6 +258,15 @@ func (from source) settingAt(field string) (setting, bool) {
 	}
 	found := setting{NodeID: from.graph.Nodes[i].ID, Param: unescaper.Replace(param)}
 	return found, slices.Contains(from.settings, found)
+}
+
+// at is where the request holds a value of the source: the whole body when it does
+// not hold it.
+func (from source) at(field string) string {
+	if from.path == "" {
+		return ""
+	}
+	return from.path + field
 }
 
 // described gives the settings with their label, in the order of the source.
@@ -304,7 +314,7 @@ func (from source) refuseMissing(needs []Requirement) error {
 	refused := apperr.New(from.missing, "Some services are not connected.")
 	for _, need := range needs {
 		field := apperr.Field{
-			Pointer: from.path + "/graph/nodes/" + strconv.Itoa(need.node) + "/serviceId",
+			Pointer: from.at("/graph/nodes/" + strconv.Itoa(need.node) + "/serviceId"),
 			NodeID:  from.graph.Nodes[need.node].ID, ServiceID: need.ServiceID,
 		}
 		switch need.State {

@@ -163,7 +163,8 @@ var implemented = map[string]bool{
 	"listWorkflowVersions": true, "getWorkflowVersion": true, "restoreWorkflowVersion": true, "listRuns": true,
 	"startRun": true, "listAllRuns": true, "countRuns": true, "getRun": true,
 	"getRunStats": true, "listDeadLetters": true, "getDeadLetter": true, "replayRun": true,
-	"replayDeadLetter": true, "importWorkflow": true,
+	"replayDeadLetter": true, "importWorkflow": true, "listTemplates": true, "getTemplate": true,
+	"installTemplate": true,
 }
 
 // validBodies holds a request body that the contract accepts, per operation.
@@ -173,6 +174,7 @@ var validBodies = map[string]string{
 	"createWorkflow":     workflowBody,
 	"updateWorkflow":     workflowBody,
 	"importWorkflow":     `{"file":{}}`,
+	"installTemplate":    `{}`,
 	"setWorkflowEnabled": `{"enabled":true}`,
 }
 

@@ -35,7 +35,7 @@ const (
 
 func bodyLimit(operation *openapi3.Operation) int64 {
 	switch operation.OperationID {
-	case "createWorkflow", "updateWorkflow", "importWorkflow":
+	case "createWorkflow", "updateWorkflow", "importWorkflow", "installTemplate":
 		return maxGraphBodyBytes
 	}
 	return maxBodyBytes

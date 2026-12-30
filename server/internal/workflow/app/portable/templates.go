@@ -6,8 +6,10 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io/fs"
+	"maps"
 	"slices"
 	"strings"
+	"uuid"
 
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/workflow/app"
@@ -157,12 +159,40 @@ func (t *Templates) Get(ctx context.Context, slug string) (Detail, error) {
 			NodeID: n.ID, Kind: n.Kind, ServiceID: n.ServiceID, ComponentID: n.ComponentID, Title: found.Steps[n.ID],
 		})
 	}
-	for i, described := range found.source().described(catalogue) {
+	for i, described := range found.source(English).described(catalogue) {
 		declared := found.Settings[i]
 		described.Label = declared.Label
 		detail.Settings = append(detail.Settings, TemplateSetting{Setting: described, Suggestion: declared.Suggestion, Example: declared.Example})
 	}
 	return detail, nil
+}
+
+// Install creates a workflow of the user from a published template, like Import does
+// from a file. A setting that the order does not name takes the suggestion of the
+// template, in language; one given empty stays empty.
+func (t *Templates) Install(ctx context.Context, userID uuid.UUID, slug, language string, order Order) (app.Workflow, error) {
+	if language != English && language != French {
+		return app.Workflow{}, apperr.New(apperr.RequestInvalid, "The language is en or fr.")
+	}
+	found, _, err := t.find(ctx, slug)
+	if err != nil {
+		return app.Workflow{}, err
+	}
+	values := map[string]map[string]any{}
+	for node, given := range order.Values {
+		values[node] = maps.Clone(given)
+	}
+	for _, s := range found.Settings {
+		if _, given := values[s.NodeID][s.Param]; given || s.Suggestion == (Text{}) {
+			continue
+		}
+		if values[s.NodeID] == nil {
+			values[s.NodeID] = map[string]any{}
+		}
+		values[s.NodeID][s.Param] = s.Suggestion.in(language)
+	}
+	order.Values = values
+	return t.service.create(ctx, userID, found.source(language), order)
 }
 
 func (t *Templates) find(ctx context.Context, slug string) (*official, Card, error) {

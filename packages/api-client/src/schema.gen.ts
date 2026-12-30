@@ -389,6 +389,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/store/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The templates of the official Store
+         * @description The published templates that match every given filter, the featured ones first. Codes:
+         *     `auth.unauthenticated`.
+         */
+        get: operations["listTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/templates/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["TemplateSlug"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What a template does and what it needs from the user
+         * @description The services come with what the user has of each, so no second call is needed. Codes:
+         *     `auth.unauthenticated`, `store.not_found` (unknown or unpublished).
+         */
+        get: operations["getTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/templates/{slug}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["TemplateSlug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a workflow from a template
+         * @description The new workflow belongs to the user, acts with their own accounts, and is paused unless
+         *     `enabled` is true. It goes through the checks of the creation of a workflow, and a refusal
+         *     creates nothing. As for a creation, `503 server.unavailable` can leave it saved: repeat the
+         *     request with the same `Idempotency-Key`. It is then an ordinary workflow: a later version of the
+         *     template does not change it.
+         *
+         *     Codes, besides those of the creation: `store.not_found`; `store.service_missing` (`422`), where
+         *     `errors` has one entry per service to connect, with its `serviceId` and the code
+         *     `store.service_missing`, or `connection.needs_reauth` for an expired access. In a
+         *     `request.validation_failed`, a `field` is `/params/{nodeId}/{param}` for a setting: an empty
+         *     required one is `validation.required`, a value for anything but a setting `validation.invalid`.
+         */
+        post: operations["installTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workflows/{workflowId}": {
         parameters: {
             query?: never;
@@ -1272,6 +1348,71 @@ export interface components {
             label: components["schemas"]["LocalizedText"];
             required: boolean;
         };
+        /** @example share-your-sound */
+        TemplateSlug: string;
+        /**
+         * @description `dev`, `streaming`, `music` or `organization`. A later version may add one: a client shows an
+         *     unknown category without a filter of its own.
+         * @example music
+         */
+        TemplateCategory: string;
+        TemplatePage: {
+            items: components["schemas"]["Template"][];
+            /** @description Absent on the last page. */
+            nextCursor?: string;
+            /** @description Templates that match, over all the pages. */
+            total: number;
+        };
+        Template: {
+            slug: components["schemas"]["TemplateSlug"];
+            name: components["schemas"]["LocalizedText"];
+            summary: components["schemas"]["LocalizedText"];
+            category: components["schemas"]["TemplateCategory"];
+            /**
+             * @description Name of a colour token of the clients.
+             * @enum {string}
+             */
+            color: "mandarine" | "curacao" | "litchi" | "pistache" | "grenadine" | "orgeat" | "cassis";
+            featured: boolean;
+            /** @description Service of each step, in order. The same one may come back. */
+            serviceIds: components["schemas"]["CatalogId"][];
+            /** @description Raised by each change of the template. */
+            version: number;
+            /**
+             * Format: date
+             * @description Day of the last change.
+             */
+            updatedOn: string;
+        };
+        TemplateDetail: {
+            template: components["schemas"]["Template"];
+            description: components["schemas"]["LocalizedText"];
+            steps: components["schemas"]["TemplateStep"][];
+            /** @description The services of the template, each once, in the order of the steps. */
+            requiredServices: components["schemas"]["RequiredService"][];
+            /** @description What the user fills in. */
+            settings: components["schemas"]["TemplateSetting"][];
+        };
+        /** @description A node of the template. `serviceId` and `componentId` are absent for a condition. */
+        TemplateStep: {
+            nodeId: components["schemas"]["NodeId"];
+            /** @enum {string} */
+            kind: "trigger" | "reaction" | "condition";
+            serviceId?: components["schemas"]["CatalogId"];
+            componentId?: components["schemas"]["CatalogId"];
+            title: components["schemas"]["LocalizedText"];
+        };
+        /** @description A setting has either a `suggestion` or an `example`. */
+        TemplateSetting: {
+            nodeId: components["schemas"]["NodeId"];
+            param: string;
+            label: components["schemas"]["LocalizedText"];
+            required: boolean;
+            /** @description Value used when the user gives none. It may hold references. */
+            suggestion?: components["schemas"]["LocalizedText"];
+            /** @description Shape of a value that only the user knows. */
+            example?: string;
+        };
         Run: {
             /** Format: uuid */
             id: string;
@@ -1710,6 +1851,7 @@ export interface components {
         IdempotencyKey: string;
         WorkflowId: string;
         WorkflowVersionNumber: number;
+        TemplateSlug: components["schemas"]["TemplateSlug"];
     };
     requestBodies: {
         WorkflowInput: {
@@ -2363,6 +2505,125 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: {
+                /** @description Text to look for in the name and the summary, in both languages, whatever the case. */
+                q?: string;
+                category?: components["schemas"]["TemplateCategory"];
+                /** @description Service used by any step of the template. */
+                serviceId?: components["schemas"]["CatalogId"];
+                limit?: components["parameters"]["Limit"];
+                /** @description `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of templates. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplatePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["TemplateSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    installTemplate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                slug: components["parameters"]["TemplateSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Values of the settings, by node id and then by parameter. A setting left out takes
+                     *     the `suggestion` of the template; one sent as an empty text stays empty.
+                     */
+                    params?: components["schemas"]["SettingValues"];
+                    /**
+                     * @description Language of the name, of the description and of the suggestions.
+                     * @default en
+                     * @enum {string}
+                     */
+                    language?: "en" | "fr";
+                    /** @description Replaces the name of the template. */
+                    name?: string;
+                    /** @description Omitted, the new workflow is paused. */
+                    enabled?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Workflow created as version 1. */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             default: components["responses"]["Error"];

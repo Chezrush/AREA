@@ -4,6 +4,7 @@ package area.workflow.v1;
 
 import "area/workflow/v1/workflow.proto";
 import "area/workflow/v1/workflow_file.proto";
+import "google/protobuf/struct.proto";
 
 // TemplateService is the official Store: the templates of the repository, reviewed
 // like code, minus those that the team has unpublished.
@@ -22,6 +23,16 @@ service TemplateService {
   //
   // Errors: NOT_FOUND (store.not_found: unknown or unpublished), UNAVAILABLE.
   rpc GetTemplate(GetTemplateRequest) returns (GetTemplateResponse);
+
+  // InstallTemplate creates a workflow of the user from a published template,
+  // through the checks of Create. A refusal creates nothing. Like Create,
+  // UNAVAILABLE can leave the workflow saved: repeat with the same key.
+  //
+  // Errors: NOT_FOUND (store.not_found); INVALID_ARGUMENT with
+  // request.validation_failed and a GraphViolations detail, whose fields point into
+  // "/params", or store.service_missing and a MissingServices detail; and the
+  // errors of Create.
+  rpc InstallTemplate(InstallTemplateRequest) returns (InstallTemplateResponse);
 }
 
 // ListTemplatesRequest selects templates; an empty field selects them all.
@@ -96,4 +107,25 @@ message TemplateSetting {
   WorkflowText suggestion = 2;
   // Shape of a value that only the user knows; empty when there is a suggestion.
   string example = 3;
+}
+
+// InstallTemplateRequest names the template and fills its settings.
+message InstallTemplateRequest {
+  string slug = 1;
+  // Values of the settings: node id, then the parameters. A setting left out takes
+  // the suggestion of the template; a value for anything else is refused.
+  map<string, google.protobuf.Struct> params = 2;
+  // "en" or "fr": language of the name, of the description and of the suggestions.
+  string language = 3;
+  // Replaces the name of the template; empty keeps it.
+  string name = 4;
+  // The new workflow is disabled by default.
+  bool enabled = 5;
+  // Optional: the Idempotency-Key of the HTTP request.
+  string idempotency_key = 6;
+}
+
+// InstallTemplateResponse is the new workflow.
+message InstallTemplateResponse {
+  Workflow workflow = 1;
 }

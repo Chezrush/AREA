@@ -316,6 +316,10 @@ checks of 4.1, and every service it uses that needs an account must be connected
 `connector` for these connections with the gateway token of the request, which it forwards as it is: it
 cannot sign one for another user.
 
+The Store (`GET /v1/store/templates`) serves the [official templates](../server/official-templates.md): files
+of the repository, embedded in `workflow`, that the table `template_listings` can unpublish or feature.
+`POST /v1/store/templates/{slug}/install` creates a workflow from one, through the same code as an import.
+
 ## 5. Life of a run (Built)
 
 From [ADR 0006](../adr/0006-hooks-detection-deduplication.md),
@@ -363,7 +367,7 @@ tables of all four schemas are **built**.
 |---|---|
 | `identity` | `users`, `email_confirmations`, `sessions` |
 | `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states`, `executions` |
-| `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys` |
+| `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys`, `template_listings` |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, job queue tables |
 
 - Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.

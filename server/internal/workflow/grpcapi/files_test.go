@@ -15,9 +15,11 @@ import (
 	"github.com/Chezrush/AREA/server/internal/workflow/services"
 )
 
-func (e *env) files() *grpcapi.FileServer {
-	return grpcapi.NewFileServer(portable.New(e.service, services.New(e.catalog, time.Second)), e.server)
+func (e *env) portable() *portable.Service {
+	return portable.New(e.service, services.New(e.catalog, time.Second))
 }
+
+func (e *env) files() *grpcapi.FileServer { return grpcapi.NewFileServer(e.portable(), e.server) }
 
 func TestExportIsForTheOwnerOnly(t *testing.T) {
 	e, user := newEnv(t), uuid.NewV7()

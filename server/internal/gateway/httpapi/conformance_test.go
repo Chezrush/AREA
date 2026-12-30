@@ -138,6 +138,14 @@ var operationCodes = map[string]map[int][]string{
 			"request.validation_failed", "import.invalid_format", "import.unsupported_version", "import.integrity_failed", "import.service_missing",
 		},
 	},
+	"listTemplates": {401: {"auth.unauthenticated"}},
+	"getTemplate":   {401: {"auth.unauthenticated"}, 404: {"store.not_found"}},
+	"installTemplate": {
+		401: {"auth.unauthenticated"},
+		404: {"store.not_found"},
+		409: {"idempotency.key_reused", "idempotency.in_progress", "workflow.limit_reached"},
+		422: {"request.validation_failed", "store.service_missing"},
+	},
 	"exportWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"listRuns":       {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"startRun": {
@@ -427,6 +435,7 @@ var unreachable = map[string][]string{}
 func contractCases(t *testing.T) []contractCase {
 	t.Helper()
 	down := status.Error(codes.Unavailable, "down")
+	noTemplate := apperr.ToGRPC("area.workflow", apperr.New(apperr.StoreNotFound, "The Store has no such template."))
 	noWorkflow := apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowNotFound, "No such workflow."))
 	noVersion := apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowVersionNotFound, "The workflow has no such version."))
 	keyReused := apperr.ToGRPC("area.workflow", apperr.New(apperr.IdempotencyKeyReused, "reused"))
@@ -620,6 +629,29 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "importWorkflow", status: 422, code: apperr.RequestValidationFailed, body: `{"file":"{}"}`},
 		{operation: "importWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
+		{operation: "listTemplates", status: 200},
+		{operation: "listTemplates", status: 200, query: "q=spotify&category=music&serviceId=discord&limit=5&cursor=a"},
+		{operation: "listTemplates", status: 400, code: apperr.RequestInvalid, query: "category=Dev"},
+		{operation: "listTemplates", status: 400, code: apperr.RequestInvalid, query: "q=" + strings.Repeat("a", 101)},
+		unauthenticated("listTemplates"),
+		{operation: "listTemplates", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "getTemplate", status: 200},
+		{operation: "getTemplate", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("getTemplate"),
+		{operation: "getTemplate", status: 404, code: apperr.StoreNotFound, arrange: workflowAnswers(noTemplate)},
+		{operation: "getTemplate", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "installTemplate", status: 201},
+		{operation: "installTemplate", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "installTemplate", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("installTemplate"),
+		{operation: "installTemplate", status: 404, code: apperr.StoreNotFound, arrange: workflowAnswers(noTemplate)},
+		{operation: "installTemplate", status: 409, code: apperr.IdempotencyKeyReused, arrange: workflowAnswers(keyReused)},
+		{operation: "installTemplate", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
+		{operation: "installTemplate", status: 422, code: apperr.RequestValidationFailed, body: `{"language":"de"}`},
+		{operation: "installTemplate", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
 		{operation: "exportWorkflow", status: 200},
 		{operation: "exportWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
 		unauthenticated("exportWorkflow"),
@@ -751,6 +783,9 @@ func (c contractCase) request(t *testing.T, to route) *http.Request {
 	id := workflowID
 	if c.badID {
 		id = "not-a-uuid"
+		if strings.Contains(to.path, "{slug}") {
+			id = "Not_a_slug"
+		}
 	}
 	query := c.query
 	if c.operation == "listServiceOptions" {
@@ -792,7 +827,7 @@ func TestResponsesMatchContract(t *testing.T) {
 				c.arrange(f)
 			}
 			server := httpapi.NewServer(f.health, f.identity, time.Second, f.connector, time.Second, f.workflows, time.Second, f.runs, time.Second, oauthSettings, f.limits).
-				WithFiles(fakeFiles{f.workflows})
+				WithFiles(fakeFiles{f.workflows}).WithTemplates(fakeTemplates{f.workflows})
 			req := c.request(t, to)
 			// serveRequest skips a request that matches no route of the contract.
 			if found, _, err := router.FindRoute(req); err != nil || found.Operation.OperationID != c.operation {
