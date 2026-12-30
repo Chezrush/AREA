@@ -28,7 +28,7 @@ func (s *stack) replay(t *testing.T, id string) string {
 // replay before the cause is removed goes back there; the next one completes.
 // The Discord message, sent before the failure, is never sent again.
 func TestADeadLetterIsReplayedOnceTheCauseIsRemoved(t *testing.T) {
-	s := newStack(t, map[string]string{
+	s := newStack(t, bugTriage(t), map[string]string{
 		"ENGINE_STEP_MAX_ATTEMPTS":    "2",
 		"ENGINE_STEP_RETRY_DELAY":     "100ms",
 		"ENGINE_STEP_RETRY_FACTOR":    "1",
