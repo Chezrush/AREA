@@ -10,7 +10,7 @@ leaves the machine.
 
 | Component | Kind | Parameters | Published keys |
 | --- | --- | --- | --- |
-| `classify` | reaction | `text` (1 to 10,000 characters), `prompt_name`, `prompt_version` | `category` |
+| `classify` | reaction | `text` (up to 10,000 characters), `prompt_name`, `prompt_version` | `category` |
 
 `classify` finds the category of a message, for example of a new e-mail or a new issue. A condition can
 then test `{{ node_<id>.category }}`.
@@ -58,6 +58,7 @@ a workflow does, and needs neither a running stack nor a network.
 - The instruction and the text of the message are two separate fields of the request to the model.
 - An answer that is not a category of the prompt fails the step with `provider.rejected`: it is never
   published.
+- An empty message is accepted, as the body of an issue without a description: it gets the last category.
 - The reaction has no side effect, so retrying it is always safe.
 
 ## Limits
