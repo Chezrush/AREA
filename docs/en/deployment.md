@@ -38,7 +38,9 @@ Docker labels, has an external network `proxy`, an entry point `websecure` and a
 6. **Providers**: put the client ids and secrets in `env/connector.env`, with the names of
    [`server/cmd/connector/.env.example`](../../server/cmd/connector/.env.example), and register
    `https://<host name>/api/v1/oauth/callback` as a redirect URI at each provider. The other optional
-   variables of a service go in `env/<service>.env`.
+   variables of a service go in `env/<service>.env`. Once the mobile app connects services, set
+   `CONNECTOR_MOBILE_RETURN_URLS` there to its verified `https` link only: any app of a phone can claim the
+   default, `area://services` ([why](architecture/README.md)).
 
 ## Client addresses
 

@@ -6,12 +6,14 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
 	"uuid"
 
 	"golang.org/x/oauth2"
 
 	"github.com/Chezrush/AREA/server/internal/connector/aad"
+	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
@@ -21,6 +23,13 @@ import (
 const (
 	invalidGrant    = "invalid_grant"
 	badRefreshToken = "bad_refresh_token"
+)
+
+const (
+	// defaultRetryAfter is the wait after a rate limit whose provider names none,
+	// and maxRetryAfter the longest one believed.
+	defaultRetryAfter = time.Minute
+	maxRetryAfter     = 24 * time.Hour
 )
 
 // AccessToken returns a usable access token of the connection of userID to a
@@ -33,15 +42,14 @@ func (c *Connections) AccessToken(ctx context.Context, userID uuid.UUID, provide
 // usable is AccessToken that also returns the state of the connection the token
 // comes from. A connectionID that is not empty must name that connection.
 func (c *Connections) usable(ctx context.Context, userID uuid.UUID, providerID, connectionID string) (Stored, string, error) {
-	notConnected := apperr.New(apperr.ConnectionNotFound, "The service is not connected.")
 	stored, err := c.store.Tokens(ctx, userID, providerID)
 	switch {
 	case errors.Is(err, ErrNotFound):
-		return Stored{}, "", notConnected
+		return Stored{}, "", notConnected()
 	case err != nil:
 		return Stored{}, "", err
 	case connectionID != "" && !sameID(connectionID, stored.ConnectionID):
-		return Stored{}, "", notConnected
+		return Stored{}, "", notConnected()
 	case stored.Status == StatusNeedsReauth:
 		return Stored{}, "", needsReauth()
 	case c.fresh(stored.Tokens.ExpiresAt):
@@ -49,16 +57,44 @@ func (c *Connections) usable(ctx context.Context, userID uuid.UUID, providerID, 
 		return stored, token, err
 	}
 
-	// A provider may replace the refresh token when it is used: once it is sent,
-	// the answer has to be stored even if the caller gives up.
-	ctx = context.WithoutCancel(ctx)
+	return c.renewed(ctx, userID, providerID, func(ctx context.Context, current Stored) (string, Update, error) {
+		return c.refresh(ctx, providerID, current)
+	})
+}
+
+// replacement is a token to use instead of the one of refused, which the provider
+// no longer accepts although it has not expired. The token is refreshed once,
+// whoever asks: a call that was refused the same one takes the new one.
+func (c *Connections) replacement(ctx context.Context, userID uuid.UUID, providerID string, refused Stored) (Stored, string, error) {
+	return c.renewed(ctx, userID, providerID, func(ctx context.Context, current Stored) (string, Update, error) {
+		switch {
+		case current.Status == StatusNeedsReauth:
+			return "", Update{}, nil
+		case current.ConnectionID != refused.ConnectionID || current.AccountID != refused.AccountID:
+			// The call was prepared for another account: only its caller can start it again.
+			return "", Update{}, renewedMeanwhile()
+		case !bytes.Equal(current.Tokens.Access, refused.Tokens.Access):
+			token, err := c.openAccess(current)
+			return token, Update{}, err
+		case current.Tokens.Refresh == nil:
+			return "", Update{NeedsReauth: ReasonRevoked}, nil
+		}
+		return c.sendRefresh(ctx, providerID, current)
+	})
+}
+
+// renewed runs refresh while no other call can, and returns the token it gives
+// with the state of the connection the token comes from.
+func (c *Connections) renewed(ctx context.Context, userID uuid.UUID, providerID string,
+	refresh func(context.Context, Stored) (string, Update, error),
+) (Stored, string, error) {
 	var token string
 	var used Stored
 	var lost bool
-	err = c.hold(ctx, userID, providerID, func(current Stored) (Update, error) {
+	err := c.renew(ctx, userID, providerID, func(ctx context.Context, current Stored) (Update, error) {
 		var update Update
 		var err error
-		token, update, err = c.refresh(ctx, providerID, current)
+		token, update, err = refresh(ctx, current)
 		lost = update.NeedsReauth != "" || current.Status == StatusNeedsReauth
 		used = current
 		if update.Tokens != nil {
@@ -68,7 +104,7 @@ func (c *Connections) usable(ctx context.Context, userID uuid.UUID, providerID, 
 	})
 	switch {
 	case errors.Is(err, ErrNotFound):
-		return Stored{}, "", notConnected
+		return Stored{}, "", notConnected()
 	case err != nil:
 		return Stored{}, "", err
 	case lost:
@@ -78,7 +114,7 @@ func (c *Connections) usable(ctx context.Context, userID uuid.UUID, providerID, 
 }
 
 // reject marks the connection of used as needing a new authorization, after the
-// provider refused its access token. A connection that got another token in the
+// provider refused its access token and the one that replaced it. A connection that got another token in the
 // meantime is left alone: the caller only has to try again.
 func (c *Connections) reject(ctx context.Context, userID uuid.UUID, providerID string, used Stored) error {
 	var replaced bool
@@ -95,9 +131,28 @@ func (c *Connections) reject(ctx context.Context, userID uuid.UUID, providerID s
 			slog.String("connection_id", used.ConnectionID.String()), slog.Any("error", err))
 	}
 	if replaced {
-		return apperr.New(apperr.ProviderUnavailable, "The access to the service was renewed meanwhile.")
+		return renewedMeanwhile()
 	}
 	return needsReauth()
+}
+
+// renew is hold for an update that sends a refresh token. The provider may replace
+// it when it is used: once it is sent, the answer has to be stored even if the
+// caller gives up. The caller therefore stops waiting when ctx ends, and the
+// update goes on without it.
+func (c *Connections) renew(ctx context.Context, userID uuid.UUID, providerID string, update func(context.Context, Stored) (Update, error)) error {
+	if !c.lasting.enter() {
+		return stopping()
+	}
+	done := c.lasting.run(ctx, "refresh", func(ctx context.Context) error {
+		return c.hold(ctx, userID, providerID, func(current Stored) (Update, error) { return update(ctx, current) })
+	})
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return apperr.New(apperr.ProviderUnavailable, "The service did not renew the access in time.")
+	}
 }
 
 // hold runs update while no other call can refresh the connection, after waiting
@@ -140,11 +195,19 @@ func (c *Connections) refresh(ctx context.Context, providerID string, current St
 		}
 		return "", Update{NeedsReauth: ReasonExpired}, nil
 	}
+	return c.sendRefresh(ctx, providerID, current)
+}
 
+// sendRefresh exchanges the refresh token of a connection that is held.
+func (c *Connections) sendRefresh(ctx context.Context, providerID string, current Stored) (string, Update, error) {
 	unavailable := apperr.New(apperr.ProviderUnavailable, "The service cannot renew the access for now.")
 	p, known := c.providers[providerID]
 	if !known || !p.configured {
 		return "", Update{}, unavailable
+	}
+	// This refresh waited for another one: nothing is lost while its token is not sent.
+	if c.lasting.isClosing() {
+		return "", Update{}, stopping()
 	}
 	refreshToken, err := c.envelope.Open(current.Tokens.Refresh, aad.RefreshToken(current.ConnectionID))
 	if err != nil {
@@ -162,7 +225,8 @@ func (c *Connections) refresh(ctx context.Context, providerID string, current St
 				return "", Update{NeedsReauth: ReasonRevoked}, nil
 			}
 			if refused.Response != nil && refused.Response.StatusCode == http.StatusTooManyRequests {
-				return "", Update{}, apperr.New(apperr.ProviderRateLimited, "The service refuses more requests for now.")
+				limited := catalog.RateLimitedError{RetryAfter: c.retryAfter(refused.Response.Header)}
+				return "", Update{}, apperr.Wrap(apperr.ProviderRateLimited, limited, "The service refuses more requests for now.")
 			}
 		}
 		// An outage or a wrong client registration must not ask every user to
@@ -203,6 +267,33 @@ func (c *Connections) expiry(token *oauth2.Token) time.Time {
 	return token.Expiry
 }
 
+func notConnected() error {
+	return apperr.New(apperr.ConnectionNotFound, "The service is not connected.")
+}
+
+func renewedMeanwhile() error {
+	return apperr.New(apperr.ProviderUnavailable, "The access to the service was renewed meanwhile.")
+}
+
+func stopping() error {
+	return apperr.New(apperr.ProviderUnavailable, "The server is stopping.")
+}
+
 func needsReauth() error {
 	return apperr.New(apperr.ConnectionNeedsReauth, "The service has to be connected again.")
+}
+
+// retryAfter reads the delay of a rate limit, in seconds or as a date (RFC 9110).
+func (c *Connections) retryAfter(header http.Header) time.Duration {
+	named := header.Get("Retry-After")
+	wait := time.Duration(0)
+	if seconds, err := strconv.ParseInt(named, 10, 32); err == nil {
+		wait = time.Duration(seconds) * time.Second
+	} else if at, err := http.ParseTime(named); err == nil {
+		wait = at.Sub(c.clock.Now())
+	}
+	if wait <= 0 {
+		return defaultRetryAfter
+	}
+	return min(wait, maxRetryAfter)
 }

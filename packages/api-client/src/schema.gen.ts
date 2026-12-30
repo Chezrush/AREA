@@ -208,13 +208,13 @@ export interface paths {
         post?: never;
         /**
          * Disconnect a service
-         * @description Pauses the workflows that use the service, deletes the connection with its tokens, and revokes
-         *     them at the service when it can: a service that fails to does not keep the connection. The
+         * @description Pauses the workflows that use the service and deletes the connection with its tokens. The tokens
+         *     are revoked at the service after the answer, when it can: a failure changes nothing here. The
          *     workflows keep their graph and their history. They stay paused when the service is connected
          *     again: `GET /v1/connections/{connectionId}` lists them beforehand in `dependents`.
          *
-         *     On a `503` the connection is still there, but some workflows may be paused: send the request
-         *     again. Codes: `auth.unauthenticated`, `connection.not_found`.
+         *     On a `503` some workflows may be paused: send the request again. If it answers `404`, the first
+         *     one had deleted the connection. Codes: `auth.unauthenticated`, `connection.not_found`.
          */
         delete: operations["deleteConnection"];
         options?: never;
@@ -285,8 +285,8 @@ export interface paths {
         /**
          * End in the mobile app an authorization that it started
          * @description The app sends the `ticket` of the link that opened it, with its session. The ticket works once,
-         *     within two minutes, and only for the user who started the flow: a ticket received by someone
-         *     else connects nothing.
+         *     within two minutes, and only for the user who started the flow: the app of someone else is
+         *     refused.
          *
          *     Codes: `auth.unauthenticated`, `connection.invalid_state` (`400`: unknown, used, expired or
          *     another user's ticket), `connection.exchange_failed` (`502`: start again).

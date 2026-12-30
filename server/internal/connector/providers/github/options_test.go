@@ -50,6 +50,18 @@ func TestRepositories(t *testing.T) {
 	}
 }
 
+func TestRepositoriesWithoutIssuesAreLeftOut(t *testing.T) {
+	f := &fake{status: http.StatusOK, answer: `[
+		{"full_name":"octo/on","has_issues":true,"archived":false,"disabled":false}, {"full_name":"octo/unsaid"},
+		{"full_name":"octo/off","has_issues":false}, {"full_name":"octo/archived","has_issues":true,"archived":true},
+		{"full_name":"octo/disabled","disabled":true}
+	]`, header: map[string]string{"Link": `<x>; rel="next"`}}
+	page, err := lister(t, f, github.Repositories)("", "")
+	if err != nil || fmt.Sprint(page.Options) != "[{octo/on octo/on} {octo/unsaid octo/unsaid}]" || page.Next != "2" {
+		t.Errorf("page %+v, %v", page, err)
+	}
+}
+
 func TestLabels(t *testing.T) {
 	f := &fake{status: http.StatusOK, answer: `[{"id":1,"name":"bug"},{"id":2,"name":"good first issue"}]`, header: map[string]string{"Link": `<x>; rel="next"`}}
 	list := lister(t, f, github.Labels)

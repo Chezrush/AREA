@@ -385,21 +385,34 @@ tables of all four schemas are **built**.
      the flow can use it: then the code is exchanged and the connection saved.
 
   With one step, the state alone would decide whose account it is: an attacker could send their own
-  authorization URL and have the reader's account connected to theirs. Here the attacker never sees the
-  ticket, and the reader's app is refused with `connection.invalid_state`. An app that intercepts the
-  link holds a ticket that only the session of that user can use. A replayed callback finds no
-  state, since the first one replaced it by the ticket. (**Built** on the server)
+  authorization URL and have the reader's account connected to theirs. Here the link
+  opens the reader's app, which is refused with `connection.invalid_state`, and the attacker does not
+  see the ticket, as long as the link opens our app. A replayed callback finds no state, since the
+  first one replaced it by the ticket. (**Built** on the server)
+
+  **Limit of a custom scheme.** Any app can register `area://`. A hostile app on the phone of a victim can
+  open an authorization URL that an attacker started, receive the ticket, and hand it to the attacker,
+  who finishes with their own session: the account of the victim is then connected to the attacker's. The
+  victim sees at most the consent screen of the provider, and nothing at all when the access was already
+  granted. The two steps do not prevent this. In production, `CONNECTOR_MOBILE_RETURN_URLS` must hold a
+  verified `https` link only, which the system opens in our app alone.
 - The app is only opened by the links of `CONNECTOR_MOBILE_RETURN_URLS` (`area://services` by default),
   compared exactly. Whoever deploys the server controls the list; a client only picks one of them
   (`returnTo`), and `connector` refuses to start with an `http` link or one with a query. The custom
-  scheme is the fallback: a verified link (Android App Links, iOS Universal Links) needs
+  scheme is meant for development: a verified link (Android App Links, iOS Universal Links) needs
   `/.well-known/assetlinks.json` and `apple-app-site-association` to name the certificate and the team
-  that sign the app for the host of the server, which the project has not set. Such an `https` link can
-  be added to the list without a change of code. (**Built**)
+  that sign the app for the host of the server. The project does not serve these files yet, so the limit
+  above holds until it does; the `https` link then replaces the scheme in the list without a change of
+  code. (List **Built**, verified links **not built**)
 - An access token is refreshed when it is used and about to expire, with the connection locked so
   that two calls never refresh it at once. A provider that answers `invalid_grant` puts the
-  connection in `needs_reauth`, as does a provider that refuses the token during a poll or a
-  reaction; an outage leaves it connected. (**Built**)
+  connection in `needs_reauth`; an outage leaves it connected. (**Built**)
+- A provider may refuse a token before it expires. The poll, the reaction or the list of choices that
+  finds it refreshes the token once, under the same lock, and runs once more; a call refused at the same
+  time takes the new token instead of refreshing again. The connection only becomes `needs_reauth` when
+  there is no refresh token, when the refresh is refused, or when the new token is refused too. A
+  reaction can be repeated here because the provider refused the first request: nothing was done. No
+  other failure is retried by `connector`. (**Built**)
 - A lost connection keeps why and since when. `revoked`: the provider refuses the access, whether the
   user or the provider withdrew it, which no provider tells apart. `expired`: the access has run out and
   the provider gave no refresh token. The first loss is kept until the user connects again. (**Built**)
@@ -410,21 +423,40 @@ tables of all four schemas are **built**.
   returned, without these two fields. (**Built**)
 - `DELETE /api/v1/connections/{connectionId}` (#482) first pauses the workflows that depend on the
   service, with their hooks (`PauseDependents`), then deletes the connection and its tokens in one
-  transaction, and only then asks the provider to revoke the access, within
-  `CONNECTOR_REVOKE_TIMEOUT` (3 s). If pausing fails, nothing is deleted and the request can be sent
-  again. If the revocation fails, the tokens are gone all the same: the failure is logged by its kind and
-  not tried again. A workflow enabled between the two steps fails at its next poll with
-  `connection.not_found`. Connecting again does not enable the workflows. (**Built**)
+  transaction, which waits for a refresh that is running, so that the last tokens are the ones revoked.
+  The answer is sent then. The provider is asked to revoke the access after it, within
+  `CONNECTOR_REVOKE_TIMEOUT` (3 s), and `connector` waits for that before it stops. Google withdraws
+  everything the user granted when it is given one token, so a user who connects the same service again
+  waits for the revocation to end, at most as long, before the authorization starts and before its code
+  is exchanged. If pausing fails,
+  nothing is deleted and the request can be sent again. If the revocation fails, the tokens are gone all
+  the same: the failure is logged by its kind and not tried again. A crash between the deletion and the
+  revocation leaves the same thing without a log: the product holds no token any more, but the provider
+  still accepts them until they expire, still lists the application, and Discord keeps the webhook. The
+  user can remove the access at the provider. A workflow enabled between the two steps fails at its next
+  poll with `connection.not_found`. Connecting again does not enable the workflows. (**Built**)
+- **Limit with several replicas of `connector`.** A replica does not know the revocations of the others.
+  A user who disconnects through one and connects again through another within
+  `CONNECTOR_REVOKE_TIMEOUT` can have the new access withdrawn as well: the connection then becomes
+  `needs_reauth` at its first use, and connecting once more repairs it. Compose runs one replica. An
+  authorization that is being finished at the very moment of the disconnection meets the same limit.
+- When `connector` stops, it starts no refresh and no revocation any more, and waits for those that run,
+  at most `CONNECTOR_PROVIDER_TIMEOUT` plus 2 s (10 s). A disconnection that arrives then deletes nothing
+  and answers `503`. A panic in this work is logged without its value and does not stop the process.
+  (**Built**)
 - `GET /api/v1/services/{serviceId}/options` lists the choices of a parameter (#485). `connector` reads at
   most five pages of the provider for one request, within `CONNECTOR_OPTIONS_TIMEOUT` (4 s), and keeps
   them 60 s per connection, account, source and parent. A rate limit of the provider becomes a `429` with
-  `Retry-After`. ([ADR 0015](../adr/0015-provider-manifests.md), **Built**)
+  `Retry-After`. When a page of the provider fails after some choices were found, they are returned with
+  a cursor that starts at the failed page. ([ADR 0015](../adr/0015-provider-manifests.md), **Built**)
 - A refresh holds a row lock, and so a database connection, during its call to the provider: the
   lock is what keeps a rotated refresh token from being lost, across replicas too. Each replica
   therefore runs at most two refreshes per provider; the others wait in memory, at most
   `CONNECTOR_PROVIDER_TIMEOUT`, then answer `provider.unavailable`. The pool holds two connections per
   provider plus four, so a provider that hangs delays neither the others nor the rest of the
-  service. (**Built**)
+  service. A caller stops waiting at its own deadline and gets `provider.unavailable`; the refresh goes
+  on without it, and `connector` waits for it before it stops. A rate limit of the token endpoint gives
+  the delay that the provider names, one minute without one. (**Built**)
 - When a call to a provider fails, `connector` logs the HTTP status, or a kind of failure (`timeout`,
   `dns`, `network`, `forbidden address`...), never the text of the error, which may quote a URL, a
   token or the answer. An error that no handler classified is logged with the known secrets redacted. (**Built**)
@@ -432,7 +464,9 @@ tables of all four schemas are **built**.
   `CONNECTOR_EXECUTION_RETENTION` (72 h): a repeated call returns them without reaching the provider,
   and the same key with another user or request is refused. While the call runs, a lease
   (`CONNECTOR_EXECUTION_LEASE`, 1 min) holds the key, so that a crash does not block it forever. A
-  reaction is stopped after half of the lease. (**Built**)
+  reaction is stopped after half of the lease. It only calls the provider while a whole
+  `CONNECTOR_PROVIDER_TIMEOUT` is left: a request cut short could have its effect without an answer, and
+  be sent again under the same key. Otherwise it answers `provider.unavailable`, and nothing was done. (**Built**)
 - The cursor that `Poll` returns is bound to the third-party account, the action and its parameters:
   when one of them changes, the next poll only sets a new baseline. A batch is capped by
   `CONNECTOR_POLL_BATCH_EVENTS` and `CONNECTOR_POLL_BATCH_BYTES`; an event that could never be sent

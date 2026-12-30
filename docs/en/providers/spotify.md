@@ -75,7 +75,7 @@ its URI or its id.
 
 | Spotify answers | Outcome |
 | --- | --- |
-| 401 | the connection must be authorized again |
+| 401 | the token is refreshed and the request sent once more; refused again, or without a refresh token, the connection must be authorized again |
 | 429 | retried after `Retry-After`; not retried when the quota is used up |
 | 5xx, network error | `provider.unavailable`, retried |
 | any other status (unknown playlist, playlist of someone else, user not registered) | `provider.rejected`, not retried |

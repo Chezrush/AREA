@@ -405,21 +405,35 @@ tables des quatre schémas sont **construites**.
      démarré le flux peut s'en servir : le code est alors échangé et la connexion enregistrée.
 
   En une seule étape, le `state` déciderait seul à qui est le compte : un attaquant pourrait envoyer sa
-  propre URL d'autorisation et faire relier à son compte celui du lecteur. Ici, l'attaquant ne voit
-  jamais le ticket, et l'app du lecteur est refusée avec `connection.invalid_state`. Une app qui
-  intercepte le lien détient un ticket que seule la session de cet utilisateur peut utiliser. Un callback
-  rejoué ne trouve plus de `state`, car le premier l'a remplacé par le ticket. (**Construit** côté serveur)
+  propre URL d'autorisation et faire relier à son compte celui du lecteur. Ici, le lien
+  ouvre l'app du lecteur, qui est refusée avec `connection.invalid_state`, et l'attaquant ne voit pas le
+  ticket, tant que c'est bien notre app que le lien ouvre. Un callback rejoué ne trouve plus de `state`,
+  car le premier l'a remplacé par le ticket. (**Construit** côté serveur)
+
+  **Limite d'un schéma personnalisé.** N'importe quelle app peut déclarer `area://`. Une app hostile sur le
+  téléphone d'une victime peut ouvrir une URL d'autorisation qu'un attaquant a démarrée, recevoir le
+  ticket et le remettre à l'attaquant, qui termine avec sa propre session : le compte de la victime est
+  alors relié à celui de l'attaquant. La victime voit au plus l'écran de consentement du fournisseur, et
+  rien du tout si l'accès était déjà accordé. Les deux étapes n'empêchent pas cela. En production,
+  `CONNECTOR_MOBILE_RETURN_URLS` ne doit contenir qu'un lien `https` vérifié, que le système n'ouvre que
+  dans notre app.
 - L'app n'est ouverte que par les liens de `CONNECTOR_MOBILE_RETURN_URLS` (`area://services` par défaut),
   comparés à l'identique. Celui qui déploie le serveur contrôle la liste ; un client ne fait qu'en
   choisir un (`returnTo`), et `connector` refuse de démarrer avec un lien `http` ou qui a une query. Le
-  schéma personnalisé est la solution de repli : un lien vérifié (Android App Links, iOS Universal Links)
-  demande que `/.well-known/assetlinks.json` et `apple-app-site-association` nomment le certificat et
-  l'équipe qui signent l'app pour l'hôte du serveur, ce que le projet n'a pas fixé. Un tel lien `https`
-  s'ajoute à la liste sans changer le code. (**Construit**)
+  schéma personnalisé est fait pour le développement : un lien vérifié (Android App Links, iOS Universal
+  Links) demande que `/.well-known/assetlinks.json` et `apple-app-site-association` nomment le certificat
+  et l'équipe qui signent l'app pour l'hôte du serveur. Le projet ne sert pas encore ces fichiers : la
+  limite ci-dessus vaut jusque-là ; le lien `https` remplace ensuite le schéma dans la liste sans changer
+  le code. (Liste **construite**, liens vérifiés **non construits**)
 - Un jeton d'accès est rafraîchi quand il sert et qu'il va expirer, la connexion étant verrouillée
   pour que deux appels ne le rafraîchissent pas en même temps. Un fournisseur qui répond
-  `invalid_grant` fait passer la connexion en `needs_reauth`, de même qu'un fournisseur qui refuse le
-  jeton pendant un poll ou une réaction ; une panne la laisse connectée. (**Construit**)
+  `invalid_grant` fait passer la connexion en `needs_reauth` ; une panne la laisse connectée. (**Construit**)
+- Un fournisseur peut refuser un jeton avant son expiration. Le poll, la réaction ou la liste de choix
+  qui le découvre rafraîchit le jeton une fois, sous le même verrou, et s'exécute une fois de plus ; un
+  appel refusé au même moment prend le nouveau jeton au lieu de rafraîchir encore. La connexion ne passe
+  en `needs_reauth` que s'il n'y a pas de refresh token, si le rafraîchissement est refusé, ou si le
+  nouveau jeton l'est aussi. Une réaction peut être répétée ici parce que le fournisseur a refusé la
+  première requête : rien n'a été fait. `connector` ne retente aucun autre échec. (**Construit**)
 - Une connexion perdue garde sa raison et sa date. `revoked` : le fournisseur refuse l'accès, retiré par
   l'utilisateur ou par le fournisseur, qu'aucun ne distingue. `expired` : l'accès est arrivé à son terme
   et le fournisseur n'a pas donné de refresh token. La première perte est gardée jusqu'à ce que
@@ -431,21 +445,41 @@ tables des quatre schémas sont **construites**.
   connexions sont quand même renvoyées, sans ces deux champs. (**Construit**)
 - `DELETE /api/v1/connections/{connectionId}` (#482) met d'abord en pause les workflows qui dépendent du
   service, avec leurs hooks (`PauseDependents`), puis supprime la connexion et ses jetons en une
-  transaction, et demande seulement ensuite au fournisseur de révoquer l'accès, dans la limite de
-  `CONNECTOR_REVOKE_TIMEOUT` (3 s). Si la mise en pause échoue, rien n'est supprimé et la requête peut
-  être renvoyée. Si la révocation échoue, les jetons sont supprimés quand même : l'échec est journalisé
-  par son type et n'est pas retenté. Un workflow activé entre les deux étapes échoue à son prochain poll
-  avec `connection.not_found`. Se reconnecter n'active pas les workflows. (**Construit**)
+  transaction, qui attend un rafraîchissement en cours, pour que les derniers jetons soient ceux qui sont
+  révoqués. La réponse part à ce moment. Le fournisseur est prié de révoquer l'accès après elle, dans la
+  limite de `CONNECTOR_REVOKE_TIMEOUT` (3 s), et `connector` l'attend avant de s'arrêter. Google retire
+  tout ce que l'utilisateur a accordé quand on lui donne un seul jeton : un utilisateur qui reconnecte le
+  même service attend donc la fin de la révocation, au plus aussi longtemps, avant que l'autorisation
+  démarre et avant que son code soit échangé. Si la mise en pause échoue, rien n'est supprimé et la requête peut être renvoyée. Si la révocation échoue, les jetons
+  sont supprimés quand même : l'échec est journalisé par son type et n'est pas retenté. Un plantage entre
+  la suppression et la révocation laisse la même chose, sans trace dans les logs : le produit n'a plus
+  aucun jeton, mais le fournisseur les accepte jusqu'à leur expiration, affiche toujours l'application, et
+  Discord garde le webhook. L'utilisateur peut retirer l'accès chez le fournisseur. Un workflow activé
+  entre les deux étapes échoue à son prochain poll avec `connection.not_found`. Se reconnecter n'active
+  pas les workflows. (**Construit**)
+- **Limite avec plusieurs réplicas de `connector`.** Un réplica ne connaît pas les révocations des autres.
+  Un utilisateur qui se déconnecte par l'un et se reconnecte par un autre en moins de
+  `CONNECTOR_REVOKE_TIMEOUT` peut voir le nouvel accès retiré lui aussi : la connexion passe alors en
+  `needs_reauth` à sa première utilisation, et se reconnecter encore une fois la répare. Compose lance un
+  seul réplica. Une autorisation qui se termine au moment même de la déconnexion a la même limite.
+- Quand `connector` s'arrête, il ne lance plus ni rafraîchissement ni révocation, et attend ceux qui
+  tournent, au plus `CONNECTOR_PROVIDER_TIMEOUT` plus 2 s (10 s). Une déconnexion qui arrive alors ne
+  supprime rien et répond `503`. Une panique dans ce travail est journalisée sans sa valeur et n'arrête
+  pas le processus. (**Construit**)
 - `GET /api/v1/services/{serviceId}/options` liste les choix d'un paramètre (#485). `connector` lit au
   plus cinq pages du fournisseur par requête, dans la limite de `CONNECTOR_OPTIONS_TIMEOUT` (4 s), et les
   garde 60 s par connexion, compte, source et parent. Une limite de débit du fournisseur devient un `429`
-  avec `Retry-After`. ([ADR 0015](../adr/0015-provider-manifests.md), **Construit**)
+  avec `Retry-After`. Quand une page du fournisseur échoue après que des choix ont été trouvés, ils sont
+  renvoyés avec un curseur qui repart de la page en échec. ([ADR 0015](../adr/0015-provider-manifests.md), **Construit**)
 - Un rafraîchissement garde un verrou de ligne, donc une connexion à la base, pendant son appel au
   fournisseur : c'est ce verrou qui évite de perdre un refresh token remplacé, y compris entre
   réplicas. Chaque réplica en lance donc au plus deux à la fois par fournisseur ; les autres attendent en
   mémoire, au plus `CONNECTOR_PROVIDER_TIMEOUT`, puis répondent `provider.unavailable`. Le pool compte
   deux connexions par fournisseur plus quatre : un fournisseur qui ne répond pas ne retarde ni les
-  autres ni le reste du service. (**Construit**)
+  autres ni le reste du service. Un appelant cesse d'attendre à sa propre échéance et reçoit
+  `provider.unavailable` ; le rafraîchissement continue sans lui, et `connector` l'attend avant de
+  s'arrêter. Une limite de débit de l'endpoint de jetons donne le délai annoncé par le fournisseur, une
+  minute sinon. (**Construit**)
 - Quand un appel à un fournisseur échoue, `connector` journalise le statut HTTP, ou un type de panne
   (`timeout`, `dns`, `network`, `forbidden address`...), jamais le texte de l'erreur, qui peut citer une
   URL, un jeton ou la réponse. Une erreur qu'aucun handler n'a classée est journalisée avec les secrets
@@ -454,7 +488,10 @@ tables des quatre schémas sont **construites**.
   `CONNECTOR_EXECUTION_RETENTION` (72 h) : un appel répété les renvoie sans joindre le fournisseur, et
   la même clé avec un autre utilisateur ou une autre requête est refusée. Pendant l'appel, un bail
   (`CONNECTOR_EXECUTION_LEASE`, 1 min) retient la clé, pour qu'un plantage ne la bloque pas pour
-  toujours. Une réaction est arrêtée après la moitié du bail. (**Construit**)
+  toujours. Une réaction est arrêtée après la moitié du bail. Elle n'appelle le fournisseur que s'il
+  reste un `CONNECTOR_PROVIDER_TIMEOUT` entier : une requête coupée pourrait avoir son effet sans réponse,
+  et être renvoyée sous la même clé. Sinon elle répond `provider.unavailable`, et rien n'a été fait.
+  (**Construit**)
 - Le curseur que renvoie `Poll` est lié au compte tiers, à l'action et à ses paramètres : quand l'un
   d'eux change, le poll suivant ne pose qu'une nouvelle base. Un lot est plafonné par
   `CONNECTOR_POLL_BATCH_EVENTS` et `CONNECTOR_POLL_BATCH_BYTES` ; un événement qui ne pourrait jamais

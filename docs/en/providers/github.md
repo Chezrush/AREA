@@ -63,7 +63,7 @@ stays listed in the GitHub settings (Applications, Authorized OAuth Apps), where
 
 | Source | Endpoint | Notes |
 | --- | --- | --- |
-| `github.repositories` | `GET /user/repos` | the public repositories of the user, those they collaborate on and those of their organizations, last pushed first; `repository` proposes them |
+| `github.repositories` | `GET /user/repos` | the public repositories of the user, those they collaborate on and those of their organizations, last pushed first, without the archived and disabled ones and those with issues turned off; `repository` proposes them |
 | `github.labels` | `GET /repos/{owner}/{repo}/labels` | the parent is a repository; no component has a label parameter yet |
 
 Both need no more than `public_repo`. A repository that is not the user's is typed.
@@ -72,7 +72,7 @@ Both need no more than `public_repo`. A repository that is not the user's is typ
 
 | GitHub answers | Outcome |
 | --- | --- |
-| 401 | the connection must be authorized again |
+| 401 | the token is refreshed and the request sent once more; refused again, or without a refresh token, the connection must be authorized again |
 | 429, or 403 for a rate limit | retried after the delay that GitHub gives, one minute without one |
 | 5xx, network error | `provider.unavailable`, retried |
 | any other status (missing or renamed repository, issues disabled, locked issue) | `provider.rejected`, not retried |

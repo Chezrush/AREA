@@ -23,10 +23,16 @@ const (
 
 // Repositories lists the public repositories that the user can reach, as the
 // owner, a collaborator or a member of an organization: the last pushed first.
-// The scope of the connection gives no other.
+// The scope of the connection gives no other. A repository whose issues can be
+// neither opened nor commented, because it is archived, disabled or has issues
+// turned off, is left out.
 func Repositories(ctx context.Context, call catalog.Call, _, cursor string) (catalog.OptionPage, error) {
 	var repositories []struct {
 		FullName string `json:"full_name"`
+		Archived bool   `json:"archived"`
+		Disabled bool   `json:"disabled"`
+		// HasIssues is optional in the answer of GitHub: absent, they are on.
+		HasIssues *bool `json:"has_issues"`
 	}
 	next, err := optionPage(ctx, call, "/user/repos?visibility=public&sort=pushed", cursor, &repositories)
 	if err != nil {
@@ -34,6 +40,9 @@ func Repositories(ctx context.Context, call catalog.Call, _, cursor string) (cat
 	}
 	page := catalog.OptionPage{Next: next}
 	for _, r := range repositories {
+		if r.Archived || r.Disabled || (r.HasIssues != nil && !*r.HasIssues) {
+			continue
+		}
 		page.Options = append(page.Options, catalog.Option{Value: r.FullName, Label: r.FullName})
 	}
 	return page, nil

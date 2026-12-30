@@ -74,9 +74,13 @@ func (r *Runner) Options(ctx context.Context, ask OptionQuery) ([]catalog.Option
 	search := strings.ToLower(ask.Search)
 	var found []catalog.Option
 	for range maxOptionPages {
-		page, err := r.optionPage(ctx, component, s, source.Handler, ask.Parent, at.Page)
-		if err != nil {
+		page, err := r.optionPage(ctx, component, &s, source.Handler, ask.Parent, at.Page)
+		if err != nil && len(found) == 0 {
 			return nil, "", err
+		}
+		if err != nil {
+			// What was found is not lost: the next request meets the failure.
+			break
 		}
 		for ; at.Index < len(page.Options); at.Index++ {
 			option := page.Options[at.Index]
@@ -93,6 +97,9 @@ func (r *Runner) Options(ctx context.Context, ask OptionQuery) ([]catalog.Option
 			return found, "", nil
 		}
 		at = optionPosition{Page: page.Next}
+		if len(found) == ask.Limit {
+			break
+		}
 	}
 	next, err := at.encode()
 	return found, next, err
@@ -145,8 +152,9 @@ func (p *optionPosition) encode() (string, error) {
 }
 
 // optionPage returns one page of the provider, from the cache when the same one
-// was read recently: a search as the user types reads it only once.
-func (r *Runner) optionPage(ctx context.Context, component Component, s session, handler catalog.ListOptions, parent, cursor string) (catalog.OptionPage, error) {
+// was read recently: a search as the user types reads it only once. s takes the
+// token that replaces a refused one, for the next page.
+func (r *Runner) optionPage(ctx context.Context, component Component, s *session, handler catalog.ListOptions, parent, cursor string) (catalog.OptionPage, error) {
 	// The account is part of the key: authorizing another one keeps the connection.
 	key, err := digest(s.stored.ConnectionID.String(), s.stored.AccountID, component.ID, parent, cursor)
 	if err != nil {
@@ -155,13 +163,18 @@ func (r *Runner) optionPage(ctx context.Context, component Component, s session,
 	if page, ok := r.options.get(string(key), r.connections.clock.Now()); ok {
 		return page, nil
 	}
-	page, err := handler(ctx, s.call, parent, cursor)
-	if err != nil {
+	var page catalog.OptionPage
+	err = r.attempt(ctx, component, s, func(call catalog.Call) error {
+		var err error
+		page, err = handler(ctx, call, parent, cursor)
 		if limited, ok := rateLimit(err); ok && limited.RetryAfter <= 0 {
 			// The API always says how long to wait.
-			err = catalog.RateLimitedError{RetryAfter: r.settings.OptionsTTL}
+			return catalog.RateLimitedError{RetryAfter: defaultRetryAfter}
 		}
-		return catalog.OptionPage{}, r.failure(ctx, component, s, err)
+		return err
+	})
+	if err != nil {
+		return catalog.OptionPage{}, err
 	}
 	page.Options = usableOptions(page.Options)
 	r.options.put(string(key), page, r.connections.clock.Now())

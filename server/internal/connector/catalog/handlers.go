@@ -55,8 +55,10 @@ type Poll func(ctx context.Context, call Call, cursor []byte) (Batch, error)
 type Execute func(ctx context.Context, call Call, idempotencyKey string) (map[string]any, error)
 
 // ErrTokenRejected is returned by a handler when the provider no longer accepts
-// the access token: the user has to authorize again. Other failures are apperr
-// errors.
+// the access token. connector then refreshes the token and calls the handler once
+// more: a reaction returns it only when the provider has done nothing yet. The
+// user has to authorize again when the refresh or the new token is refused too.
+// Other failures are apperr errors.
 var ErrTokenRejected = errors.New("the provider refuses the access token")
 
 // ErrUnreadable is the cause of a failure when the provider accepts a request

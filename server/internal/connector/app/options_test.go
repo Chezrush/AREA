@@ -15,7 +15,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
-// listing is a Runner whose provider "fake" has two sources, and "open", which
+// listing is a Runner whose provider "fake" has three sources, and "open", which
 // needs no connection, one.
 type listing struct {
 	*fixture
@@ -43,6 +43,7 @@ display: { mark: Fk, color: cassis }
 auth: ` + auth + `
 option_sources:
   - { source: ` + id + `.lists }
+  - { source: ` + id + `.others }
   - { source: ` + id + `.items, needs_parent: true }
 reactions:
   - id: ping
@@ -51,7 +52,7 @@ reactions:
     params: { type: object }
 `),
 			Reactions: map[string]catalog.Execute{"ping": func(context.Context, catalog.Call, string) (map[string]any, error) { return nil, nil }},
-			Options:   map[string]catalog.ListOptions{id + ".lists": handler, id + ".items": handler},
+			Options:   map[string]catalog.ListOptions{id + ".lists": handler, id + ".others": handler, id + ".items": handler},
 		}
 	}
 	providers, err := catalog.Registry([]catalog.Module{
@@ -121,6 +122,61 @@ func TestOptionsArePagedWhateverTheProviderPages(t *testing.T) {
 		if got := strings.Join(pages, "|"); got != want {
 			t.Errorf("limit %d: %s, want %s", limit, got, want)
 		}
+	}
+}
+
+// The choices found are given whatever becomes of the page after them.
+func TestALaterPageThatFailsLosesNothing(t *testing.T) {
+	broken := func(ctx context.Context, call catalog.Call, parent, cursor string) (catalog.OptionPage, error) {
+		if cursor == "3" {
+			return catalog.OptionPage{}, catalog.RateLimitedError{RetryAfter: time.Second}
+		}
+		return threePages(ctx, call, parent, cursor)
+	}
+	for limit, want := range map[int]struct {
+		values string
+		calls  int
+	}{2: {"a,b", 1}, 4: {"a,b,c,d", 2}, 5: {"a,b,c,d", 3}} {
+		t.Run(fmt.Sprint(limit), func(t *testing.T) {
+			l := newListing(t)
+			l.connect(t, "fake")
+			l.list = broken
+			ask := l.ask()
+			ask.Limit = limit
+			values, next := l.options(t, ask)
+			// A page that is full does not read the next one.
+			if values != want.values || next == "" || len(l.calls) != want.calls {
+				t.Fatalf("options %s, next %q after %d calls", values, next, len(l.calls))
+			}
+			if limit == 2 {
+				return
+			}
+			ask.Cursor = next
+			_, _, err := l.runner.Options(context.Background(), ask)
+			wantCode(t, err, apperr.ProviderRateLimited)
+			l.list = threePages
+			if rest, last := l.options(t, ask); rest != "e,f" || last != "" {
+				t.Errorf("then %s, %q", rest, last)
+			}
+		})
+	}
+}
+
+func TestTheSourcesOfAProviderAreKeptApart(t *testing.T) {
+	l := newListing(t)
+	l.connect(t, "fake")
+	for _, source := range []string{"fake.lists", "fake.others", "fake.lists"} {
+		l.list = func(context.Context, catalog.Call, string, string) (catalog.OptionPage, error) {
+			return catalog.OptionPage{Options: choices("of " + source)}, nil
+		}
+		ask := l.ask()
+		ask.Source = source
+		if got, _ := l.options(t, ask); got != "of "+source {
+			t.Errorf("%s: %s", source, got)
+		}
+	}
+	if len(l.calls) != 2 {
+		t.Errorf("the provider was asked %d times for two sources", len(l.calls))
 	}
 }
 
@@ -283,6 +339,26 @@ func TestOptionsWithoutAUsableConnection(t *testing.T) {
 	}
 }
 
+func TestOptionsWithATokenThatIsRefusedOnce(t *testing.T) {
+	l := newListing(t)
+	l.connect(t, "fake")
+	var used []string
+	l.list = func(ctx context.Context, call catalog.Call, parent, cursor string) (catalog.OptionPage, error) {
+		used = append(used, call.AccessToken)
+		if call.AccessToken == "access-1" {
+			return catalog.OptionPage{}, catalog.ErrTokenRejected
+		}
+		return threePages(ctx, call, parent, cursor)
+	}
+	if got, _ := l.options(t, l.ask()); got != "a,b,c,d,e,f" {
+		t.Errorf("options: %s", got)
+	}
+	// The pages that follow use the new token at once.
+	if got := strings.Join(used, " "); got != "access-1 access-2 access-2 access-2" {
+		t.Errorf("tokens: %s", got)
+	}
+}
+
 func TestOptionsThatCannotBeAsked(t *testing.T) {
 	l := newListing(t)
 	l.connect(t, "fake")
@@ -357,6 +433,27 @@ func TestASlowOptionSourceIsStopped(t *testing.T) {
 	}
 	_, _, err := l.runner.Options(context.Background(), l.ask())
 	wantCode(t, err, apperr.ProviderUnavailable)
+}
+
+// The user stops waiting for a slow refresh, whose answer is still stored.
+func TestASlowRefreshDoesNotKeepTheOptionsWaiting(t *testing.T) {
+	l := newListing(t)
+	l.connect(t, "fake")
+	l.list = threePages
+	l.clock.Advance(2 * time.Hour)
+	arrived, release := l.hang(t)
+	started := time.Now()
+	_, _, err := l.runner.Options(context.Background(), l.ask())
+	wantCode(t, err, apperr.ProviderUnavailable)
+	if waited := time.Since(started); waited > 3*time.Second || len(arrived) != 1 {
+		t.Errorf("answered after %v, %d refreshes", waited, len(arrived))
+	}
+	release()
+	l.connections.Wait()
+	l.options(t, l.ask())
+	if used := l.provider.usedRefreshTokens(); len(used) != 1 {
+		t.Errorf("refreshes: %v", used)
+	}
 }
 
 func TestOnlyUsableOptionsAreGiven(t *testing.T) {

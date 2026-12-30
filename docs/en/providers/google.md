@@ -72,7 +72,8 @@ parameter yet.
 
 | Google answers | Outcome |
 | --- | --- |
-| 401, or `invalid_grant` at a refresh (expired or revoked token) | the connection must be authorized again |
+| 401 | the token is refreshed and the request sent once more; refused again, the connection must be authorized again |
+| `invalid_grant` at a refresh (expired or revoked token) | the connection must be authorized again |
 | 429, or 403 with a quota or rate limit reason (`quotaExceeded`, `rateLimitExceeded`, `userRateLimitExceeded`, `dailyLimitExceeded`, `RATE_LIMIT_EXCEEDED`, `RESOURCE_EXHAUSTED`) | retried after `Retry-After`, or 30 s |
 | 5xx, network error | `provider.unavailable`, retried |
 | any other status, or 403 for another reason (`insufficientPermissions`, API not enabled) | `provider.rejected`, not retried |

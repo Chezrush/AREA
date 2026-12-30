@@ -24,8 +24,8 @@ type RunSettings struct {
 	// BatchEvents and BatchBytes cap the events of one poll.
 	BatchEvents int
 	BatchBytes  int
-	// Lease is how long a reaction holds its idempotency key while it runs. It
-	// is longer than any call to a provider.
+	// Lease is how long a reaction holds its idempotency key while it runs. Half of
+	// it bounds the reaction, whose request needs one ProviderTimeout of it.
 	Lease time.Duration
 	// Retention is how long the outputs of a reaction are kept.
 	Retention time.Duration
@@ -78,15 +78,24 @@ type session struct {
 // open prepares the call of a handler: a usable token and the secret of the
 // connection of the user.
 func (r *Runner) open(ctx context.Context, component Component, oauth bool) (session, error) {
-	s := session{call: catalog.Call{Client: r.connections.client, Params: component.Params, Now: r.connections.clock.Now()}}
 	if !oauth {
-		return s, nil
+		return session{call: r.newCall(component)}, nil
 	}
 	stored, token, err := r.connections.usable(ctx, component.UserID, component.ProviderID, component.ConnectionID)
 	if err != nil {
 		return session{}, err
 	}
-	s.stored, s.call.AccessToken = stored, token
+	return r.with(component, stored, token)
+}
+
+func (r *Runner) newCall(component Component) catalog.Call {
+	return catalog.Call{Client: r.connections.client, Params: component.Params, Now: r.connections.clock.Now()}
+}
+
+// with is a session that uses token, of the connection stored.
+func (r *Runner) with(component Component, stored Stored, token string) (session, error) {
+	s := session{call: r.newCall(component), stored: stored}
+	s.call.AccessToken = token
 	if stored.Tokens.Secret != nil {
 		secret, err := r.connections.envelope.Open(stored.Tokens.Secret, aad.Secret(stored.ConnectionID))
 		if err != nil {
@@ -95,6 +104,32 @@ func (r *Runner) open(ctx context.Context, component Component, oauth bool) (ses
 		s.call.Secret = string(secret)
 	}
 	return s, nil
+}
+
+// attempt runs call, which calls a handler, and returns the error of the contract.
+//
+// When the provider refuses the access token, call runs once more with another
+// one: a provider may end a token before its time, and the user has nothing to do
+// as long as the refresh token works. This is safe for a reaction too, which is
+// otherwise never repeated here: the provider refused the request, so nothing was
+// done that the second call would do twice. No other failure is retried. s then
+// becomes the session of the second call, for the calls that follow.
+func (r *Runner) attempt(ctx context.Context, component Component, s *session, call func(catalog.Call) error) error {
+	err := call(s.call)
+	if errors.Is(err, catalog.ErrTokenRejected) && s.stored.ConnectionID != (uuid.UUID{}) {
+		stored, token, renewal := r.connections.replacement(ctx, component.UserID, component.ProviderID, s.stored)
+		if renewal != nil {
+			return renewal
+		}
+		if *s, err = r.with(component, stored, token); err != nil {
+			return err
+		}
+		err = call(s.call)
+	}
+	if err != nil {
+		return r.failure(ctx, component, *s, err)
+	}
+	return nil
 }
 
 // failure turns the error of a handler into the error of the contract.

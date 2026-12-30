@@ -79,7 +79,7 @@ par son lien, son URI ou son identifiant.
 
 | Réponse de Spotify | Résultat |
 | --- | --- |
-| 401 | la connexion doit être autorisée de nouveau |
+| 401 | le jeton est rafraîchi et la requête renvoyée une fois ; refusée encore, ou sans refresh token, la connexion doit être autorisée de nouveau |
 | 429 | réessayé après `Retry-After` ; non réessayé quand le quota est épuisé |
 | 5xx, erreur réseau | `provider.unavailable`, réessayé |
 | tout autre statut (playlist inconnue, playlist de quelqu'un d'autre, utilisateur non inscrit) | `provider.rejected`, non réessayé |

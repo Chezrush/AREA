@@ -76,7 +76,8 @@ moins `calendar.calendarlist.readonly`, et chaque utilisateur connecté devrait 
 
 | Réponse de Google | Résultat |
 | --- | --- |
-| 401, ou `invalid_grant` lors d'un rafraîchissement (jeton expiré ou révoqué) | la connexion doit être autorisée de nouveau |
+| 401 | le jeton est rafraîchi et la requête renvoyée une fois ; refusée encore, la connexion doit être autorisée de nouveau |
+| `invalid_grant` lors d'un rafraîchissement (jeton expiré ou révoqué) | la connexion doit être autorisée de nouveau |
 | 429, ou 403 avec une raison de quota ou de limite de requêtes (`quotaExceeded`, `rateLimitExceeded`, `userRateLimitExceeded`, `dailyLimitExceeded`, `RATE_LIMIT_EXCEEDED`, `RESOURCE_EXHAUSTED`) | réessayé après `Retry-After`, ou 30 s |
 | 5xx, erreur réseau | `provider.unavailable`, réessayé |
 | tout autre statut, ou 403 pour une autre raison (`insufficientPermissions`, API non activée) | `provider.rejected`, non réessayé |

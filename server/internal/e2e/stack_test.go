@@ -333,16 +333,19 @@ func startConnector(t *testing.T, fake *fakeProviders, verifier *authtoken.Verif
 		StateTTL:        10 * time.Minute,
 		RefreshMargin:   time.Minute,
 		ProviderTimeout: callTimeout,
+		RevokeTimeout:   callTimeout,
+		ReturnURLs:      []string{"area://services"},
 	}, logger)
+	t.Cleanup(func() {
+		closing, cancel := context.WithTimeout(context.Background(), callTimeout)
+		defer cancel()
+		connections.Close(closing)
+	})
 	runner := connapp.NewRunner(connections, data, handlers, connapp.RunSettings{
 		BatchEvents: 100, BatchBytes: 1 << 20, Lease: 4 * callTimeout, Retention: time.Hour,
+		OptionsTimeout: callTimeout, OptionsTTL: time.Minute, OptionsCapacity: 1000,
 	})
-	srv := guarded(verifier, "connector", logger,
-		connectorv1.ConnectorService_GetCatalog_FullMethodName,
-		connectorv1.ConnectorService_Poll_FullMethodName,
-		connectorv1.ConnectorService_Execute_FullMethodName,
-		connectorv1.ConnectorService_CheckConnections_FullMethodName,
-	)
+	srv := guarded(verifier, "connector", logger, conngrpc.AnonymousMethods()...)
 	connectorv1.RegisterConnectorServiceServer(srv, conngrpc.New(built, connections, runner, logger))
 	return serve(t, srv, listen(t))
 }

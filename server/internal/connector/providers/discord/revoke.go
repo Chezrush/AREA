@@ -8,15 +8,21 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 )
 
 // Revoke deletes the webhook of the connection, which is what lets the product
-// post, and revokes the tokens: one of them revokes both. Each is tried whatever
-// becomes of the other.
+// post, and revokes the tokens: one of them revokes both. They run together, so
+// that neither takes the time of the other.
 func Revoke(ctx context.Context, access catalog.Revocation) error {
-	return errors.Join(deleteWebhook(ctx, access), revokeTokens(ctx, access))
+	var webhook error
+	var deletion sync.WaitGroup
+	deletion.Go(func() { webhook = deleteWebhook(ctx, access) })
+	tokens := revokeTokens(ctx, access)
+	deletion.Wait()
+	return errors.Join(webhook, tokens)
 }
 
 // deleteWebhook needs no token: the address of the webhook holds its secret.

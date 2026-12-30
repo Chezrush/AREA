@@ -37,7 +37,8 @@ type Config struct {
 	// PollBatchEvents and PollBatchBytes cap the events of one poll.
 	PollBatchEvents int `env:"POLL_BATCH_EVENTS" envDefault:"100"`
 	PollBatchBytes  int `env:"POLL_BATCH_BYTES"  envDefault:"1048576"`
-	// ExecutionLease is how long a running reaction holds its idempotency key.
+	// ExecutionLease is how long a running reaction holds its idempotency key: it is
+	// stopped after half of it.
 	ExecutionLease time.Duration `env:"EXECUTION_LEASE" envDefault:"1m"`
 	// ExecutionRetention is how long the outputs of a reaction are kept.
 	ExecutionRetention time.Duration `env:"EXECUTION_RETENTION" envDefault:"72h"`
@@ -65,6 +66,16 @@ const (
 func isAppLink(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && u.Scheme != "" && u.Scheme != "http" && u.Host != "" && u.User == nil && u.RawQuery == "" && !u.ForceQuery && u.Fragment == ""
+}
+
+// saveMargin is the time to store what a provider answered at the last moment.
+const saveMargin = 2 * time.Second
+
+// CloseTimeout is how long the stop of the service waits for the calls to
+// providers that go on without their caller. The stop_grace_period of Compose
+// counts it.
+func (c Config) CloseTimeout() time.Duration {
+	return max(c.ProviderTimeout, c.RevokeTimeout) + saveMargin
 }
 
 // Validate refuses a configuration that the authorization flow cannot work with.
@@ -97,8 +108,10 @@ func (c Config) Validate() error {
 	if c.PollBatchBytes <= 0 || c.PollBatchBytes > maxBatchBytes {
 		errs = append(errs, fmt.Errorf("CONNECTOR_POLL_BATCH_BYTES must be between 1 and %d", maxBatchBytes))
 	}
-	// Half of the lease bounds a reaction, which may refresh a token and then
-	// call the provider.
+	// Half of the lease bounds a reaction: enough to refresh a token, then call the
+	// provider. When that call is refused and the token refreshed once more, or when
+	// the refresh has to wait for others, the next call only starts if a whole
+	// ProviderTimeout is left; otherwise nothing is sent and engine tries again.
 	if c.ExecutionLease < 4*c.ProviderTimeout {
 		errs = append(errs, errors.New("CONNECTOR_EXECUTION_LEASE must be at least four times CONNECTOR_PROVIDER_TIMEOUT"))
 	}

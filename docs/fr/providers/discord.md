@@ -50,10 +50,10 @@ de `discord.com` ou `discordapp.com` est accepté.
 ## Déconnexion
 
 Le webhook est supprimé avec `DELETE /webhooks/{id}/{token}`
-([webhooks](https://discord.com/developers/docs/resources/webhook#delete-webhook-with-token)), puis les
+([webhooks](https://discord.com/developers/docs/resources/webhook#delete-webhook-with-token)), et les
 jetons sont révoqués avec `POST /oauth2/token/revoke`
-([OAuth2](https://discord.com/developers/docs/topics/oauth2)) : un seul révoque les deux. Chacun est tenté
-même quand l'autre échoue.
+([OAuth2](https://discord.com/developers/docs/topics/oauth2)) : un seul révoque les deux. Les deux
+requêtes partent ensemble : l'une qui échoue ou ne répond pas n'arrête pas l'autre.
 
 ## Listes de choix
 
@@ -65,7 +65,7 @@ consentement de Discord, pas dans un workflow.
 
 | Réponse de Discord | Résultat |
 | --- | --- |
-| 401 ou 404 (webhook supprimé) | la connexion doit être autorisée de nouveau |
+| 401 ou 404 (webhook supprimé) | le message est renvoyé une fois après un rafraîchissement, comme pour chaque fournisseur ; refusé encore, la connexion doit être autorisée de nouveau |
 | 429 | réessayé après le délai que Discord indique |
 | 5xx, erreur réseau | `provider.unavailable`, réessayé |
 | tout autre statut | `provider.rejected`, non réessayé |

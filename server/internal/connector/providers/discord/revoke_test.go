@@ -1,11 +1,14 @@
 package discord_test
 
 import (
+	"context"
 	"encoding/base64"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/connector/providers/discord"
@@ -26,6 +29,8 @@ func TestRevoke(t *testing.T) {
 	if len(got) != 2 {
 		t.Fatalf("requests = %+v", got)
 	}
+	// They are sent together, in any order.
+	slices.SortFunc(got, func(a, b request) int { return strings.Compare(b.path, a.path) })
 	if got[0].method != http.MethodDelete || got[0].path != "/api/webhooks/1/webhook-secret" || got[0].authorization != "" {
 		t.Errorf("webhook: %+v", got[0])
 	}
@@ -55,6 +60,34 @@ func TestRevokeFailures(t *testing.T) {
 	if err := discord.Revoke(t.Context(), access); !errors.Is(err, catalog.ErrNothingToRevoke) || len(elsewhere.received()) != 1 {
 		t.Errorf("foreign webhook: %v, %+v", err, elsewhere.received())
 	}
+}
+
+// Discord does not answer one of the requests: the other still has all its time.
+func TestARevocationThatHangsDoesNotDelayTheOther(t *testing.T) {
+	for _, hanging := range []string{"/api/webhooks/", "/api/oauth2/"} {
+		f := &fake{status: http.StatusNoContent}
+		client := f.client(t)
+		client.Transport = hangs{prefix: hanging, next: client.Transport}
+		ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+		err := discord.Revoke(ctx, catalog.Revocation{Client: client, AccessToken: "access", Secret: revokedWebhook})
+		cancel()
+		if got := f.received(); !errors.Is(err, context.DeadlineExceeded) || len(got) != 1 || strings.HasPrefix(got[0].path, hanging) {
+			t.Errorf("%s hangs: %v, received %+v", hanging, err, got)
+		}
+	}
+}
+
+type hangs struct {
+	prefix string
+	next   http.RoundTripper
+}
+
+func (h hangs) RoundTrip(req *http.Request) (*http.Response, error) {
+	if strings.HasPrefix(req.URL.Path, h.prefix) {
+		<-req.Context().Done()
+		return nil, req.Context().Err()
+	}
+	return h.next.RoundTrip(req)
 }
 
 type broken struct{}

@@ -143,7 +143,8 @@ type Settings struct {
 	// RedirectURL is the redirect URI registered at every provider.
 	RedirectURL string
 	// ReturnURLs are the only links that a flow of the app may come back to. The
-	// first one is the default.
+	// first one is the default. A custom scheme is not safe in production: see
+	// ReturnToApp.
 	ReturnURLs []string
 	// StateTTL is how long a user has to grant access.
 	StateTTL time.Duration
@@ -152,8 +153,8 @@ type Settings struct {
 	RefreshMargin time.Duration
 	// ProviderTimeout bounds the call that refreshes a token.
 	ProviderTimeout time.Duration
-	// RevokeTimeout bounds the revocation of a deleted connection, for which the
-	// user waits.
+	// RevokeTimeout bounds the revocation of a deleted connection, for which wait
+	// the stop of the process and a new authorization of the same provider.
 	RevokeTimeout time.Duration
 }
 
@@ -183,8 +184,11 @@ type Connections struct {
 	client    *http.Client
 	clock     Clock
 	providers map[string]provider
-	settings  Settings
-	logger    *slog.Logger
+	lasting   *lasting
+	// revoking holds the revocations that have not ended.
+	revoking revocations
+	settings Settings
+	logger   *slog.Logger
 }
 
 // New returns the use cases. client makes every call to a provider. getenv reads
@@ -227,8 +231,15 @@ func New(store Store, envelope *crypto.Envelope, client *http.Client, clk Clock,
 	return &Connections{
 		store: store, envelope: envelope, client: client, clock: clk,
 		providers: providers, settings: settings, logger: logger,
+		lasting: newLasting(logger),
 	}
 }
+
+// Close waits for the refreshes and the revocations that go on without their
+// caller, until ctx ends, and lets no other start: the process does not stop
+// between the answer of a provider and its storage, nor before a deleted access
+// is revoked. The store must stay open until then.
+func (c *Connections) Close(ctx context.Context) { c.lasting.close(ctx) }
 
 // withClient makes oauth2 use the client of the service.
 func (c *Connections) withClient(ctx context.Context) context.Context {
