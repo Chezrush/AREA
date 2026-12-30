@@ -35,6 +35,10 @@ type Config struct {
 	ExecutionLease time.Duration `env:"EXECUTION_LEASE" envDefault:"1m"`
 	// ExecutionRetention is how long the outputs of a reaction are kept.
 	ExecutionRetention time.Duration `env:"EXECUTION_RETENTION" envDefault:"72h"`
+	// AIModelImpl names the implementation of the model behind the AI provider.
+	AIModelImpl string `env:"AI_MODEL_IMPL" envDefault:"deterministic"`
+	// AIPromptsDir is the folder of the versioned prompts.
+	AIPromptsDir string `env:"AI_PROMPTS_DIR" envDefault:"/etc/area/prompts"`
 }
 
 // maxBatchBytes stays below the message limit of gRPC, 4 MiB, with room for
