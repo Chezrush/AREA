@@ -1,10 +1,8 @@
-package app
+package password
 
 import (
 	"context"
-
-	"github.com/Chezrush/AREA/server/internal/platform/apperr"
-	"github.com/Chezrush/AREA/server/internal/platform/crypto"
+	"fmt"
 )
 
 // hashSlot waits for one of the hashing slots and returns what frees it.
@@ -13,7 +11,7 @@ func (a *Accounts) hashSlot(ctx context.Context) (release func(), err error) {
 	case a.hashing <- struct{}{}:
 		return func() { <-a.hashing }, nil
 	case <-ctx.Done():
-		return nil, apperr.Wrap(apperr.ServerUnavailable, ctx.Err(), "")
+		return nil, fmt.Errorf("%w: %w", ErrBusy, ctx.Err())
 	}
 }
 
@@ -23,7 +21,7 @@ func (a *Accounts) hashPassword(ctx context.Context, password string) (string, e
 		return "", err
 	}
 	defer release()
-	return crypto.HashPassword(password), nil
+	return a.hasher.HashPassword(password), nil
 }
 
 func (a *Accounts) verifyPassword(ctx context.Context, password, hash string) (bool, error) {
@@ -32,5 +30,5 @@ func (a *Accounts) verifyPassword(ctx context.Context, password, hash string) (b
 		return false, err
 	}
 	defer release()
-	return crypto.VerifyPassword(password, hash)
+	return a.hasher.VerifyPassword(password, hash)
 }
