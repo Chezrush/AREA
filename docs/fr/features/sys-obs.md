@@ -125,7 +125,7 @@ Il n'y a qu'un enregistrement d'une exécution : les tables `engine.runs` et `en
 
 | Lecteur | Comment il les lit |
 |---|---|
-| Historique (web, mobile, API) | `ListRuns` et `GetRun`, sur les tables |
+| Historique (web, mobile, API) | `ListRuns`, `CountRuns` et `GetRun`, sur les tables |
 | `/activity` et `GET /v1/stats` | `GetRunStats`, sur les tables |
 | `/metrics` | vues `stats_run_totals` et `stats_run_duration_buckets` |
 | Grafana, tableaux Overview, Product et Runs | vues `engine.stats_*`, par le rôle `grafana`, qui lit des vues et aucune table |

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"slices"
 	"testing"
 	"time"
 
@@ -17,7 +16,6 @@ import (
 	"github.com/google/go-cmp/cmp"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
-	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
@@ -33,6 +31,7 @@ type fakeRuns struct {
 	user    string
 	runs    []*enginev1.Run
 	stats   *enginev1.GetRunStatsResponse
+	counts  *enginev1.CountRunsResponse
 	next    string
 	err     error
 }
@@ -43,6 +42,14 @@ func (f *fakeRuns) ListRuns(ctx context.Context, in *enginev1.ListRunsRequest, _
 		return nil, f.err
 	}
 	return &enginev1.ListRunsResponse{Runs: f.runs, NextCursor: f.next}, nil
+}
+
+func (f *fakeRuns) CountRuns(ctx context.Context, in *enginev1.CountRunsRequest, _ ...grpc.CallOption) (*enginev1.CountRunsResponse, error) {
+	f.request, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.counts, nil
 }
 
 func (f *fakeRuns) GetRun(ctx context.Context, in *enginev1.GetRunRequest, _ ...grpc.CallOption) (*enginev1.GetRunResponse, error) {
@@ -83,7 +90,7 @@ func TestListRunsNamesTheVersionAndTheFailedNode(t *testing.T) {
 	failed := aRun(oldVersion)
 	failed.Status, failed.FailedNodeId, failed.ErrorCode = enginev1.RunStatus_RUN_STATUS_FAILED, "2", "provider.rejected"
 	runs := &fakeRuns{runs: []*enginev1.Run{aRun("current"), failed, failed}, next: "after"}
-	workflows := &fakeWorkflows{versions: map[string]*workflowv1.WorkflowVersion{oldVersion: {Version: 1, Graph: storedGraph()}}}
+	workflows := &fakeWorkflows{versions: map[string]int32{"current": 2, oldVersion: 1}}
 
 	res := runsCall(t, workflows, runs, runsPath+"?limit=3&cursor=before")
 
@@ -104,16 +111,16 @@ func TestListRunsNamesTheVersionAndTheFailedNode(t *testing.T) {
 		second.FailedNodeId == nil || *second.FailedNodeId != "2" || *second.ErrorCode != "provider.rejected" {
 		t.Errorf("failed run = %s", res.body)
 	}
-	// The current version came with the workflow, and the old one is read once.
-	if !slices.Equal(workflows.versionsRead, []string{oldVersion}) {
-		t.Errorf("versions read = %v", workflows.versionsRead)
+	// One call for the page, which names each version once.
+	if diff := cmp.Diff([][]string{{"current", oldVersion}}, workflows.described); diff != "" {
+		t.Errorf("versions read (-want +got):\n%s", diff)
 	}
 	want := &enginev1.ListRunsRequest{WorkflowId: workflowID, Limit: 3, Cursor: "before"}
 	if diff := cmp.Diff(proto.Message(want), runs.request, protocmp.Transform()); diff != "" {
 		t.Error(diff)
 	}
-	if runs.user == "" || workflows.versionUser != runs.user {
-		t.Errorf("user of the calls: engine %q, version %q", runs.user, workflows.versionUser)
+	if runs.user == "" || workflows.describer != runs.user {
+		t.Errorf("user of the calls: engine %q, version %q", runs.user, workflows.describer)
 	}
 }
 
@@ -131,13 +138,13 @@ func TestGetRunDescribesTheStepsReached(t *testing.T) {
 		{NodeId: "gone", Status: enginev1.StepStatus_STEP_STATUS_FAILED, Attempt: 1, ErrorCode: "step.node_not_found"},
 		{NodeId: "2", Status: enginev1.StepStatus_STEP_STATUS_FAILED, Attempt: 3, ErrorCode: "provider.rejected", Inputs: result},
 	}
-	workflows := &fakeWorkflows{versions: map[string]*workflowv1.WorkflowVersion{oldVersion: {Version: 1, Graph: storedGraph()}}}
+	workflows := &fakeWorkflows{versions: map[string]int32{oldVersion: 1}}
 
 	runs := &fakeRuns{runs: []*enginev1.Run{run}}
 	res := runsCall(t, workflows, runs, "/v1/runs/"+runID)
 
-	if runs.user == "" || workflows.versionUser != runs.user {
-		t.Errorf("user of the calls: engine %q, version %q", runs.user, workflows.versionUser)
+	if runs.user == "" || workflows.describer != runs.user {
+		t.Errorf("user of the calls: engine %q, version %q", runs.user, workflows.describer)
 	}
 	if res.status != http.StatusOK {
 		t.Fatalf("status %d: %s", res.status, res.body)
@@ -167,7 +174,7 @@ func TestGetRunDescribesTheStepsReached(t *testing.T) {
 func TestGetQueuedRun(t *testing.T) {
 	queued := aRun("v")
 	queued.Status, queued.StartedAt, queued.FinishedAt = enginev1.RunStatus_RUN_STATUS_QUEUED, nil, nil
-	workflows := &fakeWorkflows{versions: map[string]*workflowv1.WorkflowVersion{"v": {Version: 1, Graph: storedGraph()}}}
+	workflows := &fakeWorkflows{versions: map[string]int32{"v": 1}}
 
 	res := runsCall(t, workflows, &fakeRuns{runs: []*enginev1.Run{queued}}, "/v1/runs/"+runID)
 
@@ -196,7 +203,9 @@ func TestRunRefusals(t *testing.T) {
 	}{
 		"runs of another user's workflow": {&fakeWorkflows{err: gone}, &fakeRuns{}, runsPath, http.StatusNotFound, "workflow.not_found"},
 		"another user's run":              {&fakeWorkflows{}, &fakeRuns{err: noRun}, "/v1/runs/" + runID, http.StatusNotFound, "run.not_found"},
-		"run of a deleted workflow":       {&fakeWorkflows{versionErr: gone}, &fakeRuns{runs: old}, "/v1/runs/" + runID, http.StatusNotFound, "run.not_found"},
+		"run of a deleted workflow":       {&fakeWorkflows{}, &fakeRuns{runs: old}, "/v1/runs/" + runID, http.StatusNotFound, "run.not_found"},
+		"workflow deleted meanwhile":      {&fakeWorkflows{}, &fakeRuns{runs: old}, runsPath, http.StatusNotFound, "workflow.not_found"},
+		"run with workflow down":          {&fakeWorkflows{describeErr: down}, &fakeRuns{runs: old}, "/v1/runs/" + runID, http.StatusServiceUnavailable, "server.unavailable"},
 		"cursor engine did not make":      {&fakeWorkflows{}, &fakeRuns{err: cursor}, runsPath + "?cursor=x", http.StatusBadRequest, "request.invalid"},
 		"cursor that is not UTF-8":        {&fakeWorkflows{}, &fakeRuns{}, runsPath + "?cursor=%ff", http.StatusBadRequest, "request.invalid"},
 		"list with engine down":           {&fakeWorkflows{}, &fakeRuns{err: down}, runsPath, http.StatusServiceUnavailable, "server.unavailable"},

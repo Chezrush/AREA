@@ -468,6 +468,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Execution history of all the workflows of the user, newest first
+         * @description Filters combine: a run is listed when it passes all of them. Codes: `auth.unauthenticated`,
+         *     `request.validation_failed` (`from` after `to`).
+         *
+         *     What a history shows, and where it is:
+         *
+         *     | Shown | Status of the run |
+         *     |---|---|
+         *     | Nothing to do | `succeeded` with `nothingToDo` |
+         *     | Retry planned | `retrying`, for `nextRetryAt` |
+         *     | Waiting for a review | `suspended` |
+         *     | Refused in review | `rejected` |
+         *     | Review timed out | `expired` |
+         *
+         *     The runs of a deleted workflow stay listed, without `workflowName`, `workflowVersion`,
+         *     `nodes` and `nothingToDo`; `GET /v1/runs/{runId}` answers `404` for them.
+         */
+        get: operations["listAllRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Number of runs per status and per group
+         * @description For the filters of `GET /v1/runs`: with the same `workflowId`, `from`, `to` and `q`, each count
+         *     is the number of runs that the list gives for that `status` or `group` over all its pages.
+         *     Codes: `auth.unauthenticated`, `request.validation_failed` (`from` after `to`).
+         */
+        get: operations["countRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/stats": {
         parameters: {
             query?: never;
@@ -843,13 +899,19 @@ export interface components {
             /** Format: uuid */
             workflowId: string;
             workflowVersion: number;
-            /** @enum {string} */
-            status: "queued" | "running" | "retrying" | "suspended" | "succeeded" | "failed" | "rejected" | "expired";
+            /** @description Current name of the workflow. */
+            workflowName?: string;
+            status: components["schemas"]["RunStatus"];
             createdAt: components["schemas"]["Timestamp"];
             startedAt?: components["schemas"]["Timestamp"];
             finishedAt?: components["schemas"]["Timestamp"];
+            durationMs?: components["schemas"]["RunDuration"];
+            nextRetryAt?: components["schemas"]["NextRetryAt"];
             failedNodeId?: components["schemas"]["NodeId"];
+            lastNodeId?: components["schemas"]["NodeId"];
             errorCode?: components["schemas"]["ErrorCode"];
+            nothingToDo?: components["schemas"]["NothingToDo"];
+            nodes?: components["schemas"]["RunNodes"];
             /** @description Nodes reached, in order. Only in `GET /v1/runs/{runId}`. */
             steps?: components["schemas"]["RunStep"][];
         };
@@ -923,6 +985,78 @@ export interface components {
         RunPage: {
             items: components["schemas"]["Run"][];
             nextCursor?: string;
+        };
+        /** @enum {string} */
+        RunStatus: "queued" | "running" | "retrying" | "suspended" | "succeeded" | "failed" | "rejected" | "expired";
+        /**
+         * Format: int64
+         * @description Milliseconds from the creation to the final status. Absent until the run finishes.
+         */
+        RunDuration: number;
+        /**
+         * Format: date-time
+         * @description When the next attempt is due, only while the status is `retrying`. It is in the past while that
+         *     attempt runs.
+         */
+        NextRetryAt: string;
+        /** @description True when the run succeeded without a reaction after its condition: the branch it took is empty. */
+        NothingToDo: boolean;
+        /**
+         * @description Nodes of the version that ran, in order, the branch where the condition holds first. Those after
+         *     `lastNodeId` have not run yet, or never will.
+         */
+        RunNodes: components["schemas"]["RunNode"][];
+        RunNode: {
+            nodeId: components["schemas"]["NodeId"];
+            /** @enum {string} */
+            kind: "trigger" | "reaction" | "condition";
+            serviceId?: components["schemas"]["CatalogId"];
+            componentId?: components["schemas"]["CatalogId"];
+            /**
+             * @description Branch of the condition that leads to this node. Absent before the condition.
+             * @enum {string}
+             */
+            branch?: "true" | "false";
+        };
+        RunSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workflowId: string;
+            /** @description Current name of the workflow. Absent when it has been deleted. */
+            workflowName?: string;
+            /** @description Version that ran. Absent when the workflow has been deleted. */
+            workflowVersion?: number;
+            status: components["schemas"]["RunStatus"];
+            createdAt: components["schemas"]["Timestamp"];
+            startedAt?: components["schemas"]["Timestamp"];
+            finishedAt?: components["schemas"]["Timestamp"];
+            durationMs?: components["schemas"]["RunDuration"];
+            nextRetryAt?: components["schemas"]["NextRetryAt"];
+            failedNodeId?: components["schemas"]["NodeId"];
+            lastNodeId?: components["schemas"]["NodeId"];
+            errorCode?: components["schemas"]["ErrorCode"];
+            nothingToDo?: components["schemas"]["NothingToDo"];
+            nodes?: components["schemas"]["RunNodes"];
+        };
+        RunSummaryPage: {
+            items: components["schemas"]["RunSummary"][];
+            nextCursor?: string;
+        };
+        RunCounts: {
+            total: number;
+            queued: number;
+            running: number;
+            retrying: number;
+            suspended: number;
+            succeeded: number;
+            failed: number;
+            rejected: number;
+            expired: number;
+            /** @description Runs of the group `attention`. */
+            attention: number;
+            /** @description Runs of the group `review`. */
+            review: number;
         };
     };
     responses: {
@@ -1026,6 +1160,20 @@ export interface components {
         Limit: number;
         /** @description `nextCursor` of the previous page. */
         Cursor: string;
+        /** @description Only the runs of this workflow. Another user's workflow has none. */
+        RunWorkflow: string;
+        /**
+         * @description Only the runs created at this time or later, in RFC 3339. Midnight of the user gives the runs
+         *     of their day. An offset is written `%2B02:00`: a bare `+` is a space in a URL.
+         */
+        RunsFrom: string;
+        /** @description Only the runs created before this time. */
+        RunsTo: string;
+        /**
+         * @description Only the runs of the workflows whose current name contains this text, whatever the case and the
+         *     accents.
+         */
+        RunSearch: string;
         /**
          * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
          *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
@@ -1825,6 +1973,98 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listAllRuns: {
+        parameters: {
+            query?: {
+                /** @description Only the runs of this workflow. Another user's workflow has none. */
+                workflowId?: components["parameters"]["RunWorkflow"];
+                /** @description Only the runs in one of these states. Repeat the parameter to give several. */
+                status?: components["schemas"]["RunStatus"][];
+                /**
+                 * @description - `attention`: the user has something to do. The run is `suspended`, or it is `failed` with
+                 *       the code `connection.needs_reauth` or `connection.not_found`. Such a failed run stays in
+                 *       the group once the service is connected again.
+                 *     - `review`: the run is `suspended`, `rejected` or `expired`.
+                 */
+                group?: "attention" | "review";
+                /**
+                 * @description Only the runs created at this time or later, in RFC 3339. Midnight of the user gives the runs
+                 *     of their day. An offset is written `%2B02:00`: a bare `+` is a space in a URL.
+                 */
+                from?: components["parameters"]["RunsFrom"];
+                /** @description Only the runs created before this time. */
+                to?: components["parameters"]["RunsTo"];
+                /**
+                 * @description Only the runs of the workflows whose current name contains this text, whatever the case and the
+                 *     accents.
+                 */
+                q?: components["parameters"]["RunSearch"];
+                limit?: components["parameters"]["Limit"];
+                /** @description `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of runs. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummaryPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    countRuns: {
+        parameters: {
+            query?: {
+                /** @description Only the runs of this workflow. Another user's workflow has none. */
+                workflowId?: components["parameters"]["RunWorkflow"];
+                /**
+                 * @description Only the runs created at this time or later, in RFC 3339. Midnight of the user gives the runs
+                 *     of their day. An offset is written `%2B02:00`: a bare `+` is a space in a URL.
+                 */
+                from?: components["parameters"]["RunsFrom"];
+                /** @description Only the runs created before this time. */
+                to?: components["parameters"]["RunsTo"];
+                /**
+                 * @description Only the runs of the workflows whose current name contains this text, whatever the case and the
+                 *     accents.
+                 */
+                q?: components["parameters"]["RunSearch"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCounts"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
             default: components["responses"]["Error"];
         };
     };

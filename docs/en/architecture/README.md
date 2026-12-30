@@ -51,7 +51,7 @@ table below says what each service does today.
 | `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the catalogue (`/about.json`), the connection routes and the OAuth callback; the workflow routes; the run history routes. **Planned**: the `/hooks` endpoints |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: create, update, read, list, enable, disable and delete workflows, one immutable version per save, checks on save (§ 4.1), and the hook of each change sent to `engine` (§ 4.2) |
-| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs (no service calls it yet), `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: replaying a failed run |
+| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs (no service calls it yet), `ListRuns`, `CountRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: replaying a failed run |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE), lazy token refresh, `Poll` and `Execute` with idempotency keys; four providers: Discord, GitHub, Google and Spotify, plus AI and Text, which need no account. **Planned**: `IngestWebhook`, `Subscribe` and `Unsubscribe`, declared in the gRPC contract and not implemented |
 | web client | Builder and management screens | none | **Built**, in English and French, served on `/`: registration, email confirmation, login, logout, the services page (catalogue and OAuth connection), a builder that creates a workflow, the workflow list with enable and disable, and the run history of a workflow. Editing and deleting a workflow from the web are not built |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Built**, in English and French: server address, registration, login, logout, the workflow list with enable and disable, and the run history of a workflow |
@@ -102,8 +102,14 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     that calls no third party. The worker handles these jobs (item 13).
 12. `engine api` serves `ListRuns` and `GetRun` to a caller signed in through the gateway: the user's runs,
     newest first, paginated by a cursor on creation time and id, and one run with its steps. Another
-    user's run is `NOT_FOUND`. The gateway serves both over HTTP, and reads from `workflow` the version
-    number and the nodes that `engine` does not send.
+    user's run is `NOT_FOUND`. The gateway serves both over HTTP, and asks `workflow` in one
+    `DescribeVersions` call for the names, version numbers and nodes that `engine` does not send.
+    `GET /v1/runs` lists the runs of every workflow of the user, filtered by workflow, status, group,
+    period and workflow name (`q`, which `workflow` resolves with `FindByName`); the filters
+    add up. The group `attention` holds the runs that wait for the user or failed on a connection to
+    renew, and `review` those suspended, rejected or expired. `GET /v1/runs/counts` counts the same runs
+    (`CountRuns`), without the status and group filters. A run of a deleted workflow stays in both, without
+    a name. A run that will be retried carries `nextRetryAt`, stored in `runs.next_retry_at`.
 13. `engine worker` polls a hook: it calls `Poll` on `connector` outside any transaction, then stores the
     new events, their runs and first steps with the next cursor in one transaction, unless the cursor moved
     meanwhile (it then polls again). The first poll only sets the baseline.

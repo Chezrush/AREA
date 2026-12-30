@@ -124,7 +124,7 @@ There is one record of a run: the tables `engine.runs` and `engine.run_steps`.
 
 | Reader | How it reads them |
 |---|---|
-| Run history (web, mobile, API) | `ListRuns` and `GetRun`, on the tables |
+| Run history (web, mobile, API) | `ListRuns`, `CountRuns` and `GetRun`, on the tables |
 | `/activity` and `GET /v1/stats` | `GetRunStats`, on the tables |
 | `/metrics` | views `stats_run_totals` and `stats_run_duration_buckets` |
 | Grafana, Overview, Product and Runs dashboards | views `engine.stats_*`, through the role `grafana`, which reads views and no table |

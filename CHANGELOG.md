@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- `GET /v1/runs` lists the runs of every workflow of the user, filtered by status, group (`attention`, `review`), workflow, period and workflow name, and `GET /v1/runs/counts` counts them (#480). A run also gives its `workflowName`, `durationMs`, `nextRetryAt`, `lastNodeId`, `nothingToDo` and `nodes`; every existing field is unchanged.
 - `engine` filters runs by status, group, period and a set of workflows, counts them (`CountRuns`) and stores when a run will be retried; `workflow` describes many versions in one call (`DescribeVersions`) and finds workflows by name (`FindByName`) (#480).
 - The versions of a workflow can be listed, read and restored (#478): `GET /v1/workflows/{workflowId}/versions`, `GET .../versions/{version}` and `POST .../versions/{version}/restore`, which saves the old graph as a new version.
 - `GET /v1/workflows/{workflowId}/export` gives a workflow as a versioned `.area.json` file without any account, connection or token (#374). A parameter marked `personal: true` in a manifest (GitHub repository, Spotify playlist) is left out, and `/about.json` shows the mark. The SHA-256 digest of the file shows an accidental change, not a forgery: see [the workflow file](docs/en/server/area-file-format.md).
