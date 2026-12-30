@@ -8,6 +8,17 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type DeadLetter struct {
+	ID          pgtype.UUID
+	RunID       pgtype.UUID
+	UserID      pgtype.UUID
+	NodeID      string
+	CreatedAt   pgtype.Timestamptz
+	ReplayRunID pgtype.UUID
+	ReplayedAt  pgtype.Timestamptz
+	ReplayKey   pgtype.Text
+}
+
 type Hook struct {
 	ID                pgtype.UUID
 	WorkflowID        pgtype.UUID
@@ -51,21 +62,45 @@ type Run struct {
 	FinishedAt        pgtype.Timestamptz
 	TriggerProviderID pgtype.Text
 	TraceID           pgtype.Text
+	NextRetryAt       pgtype.Timestamptz
+	ReplayOf          pgtype.UUID
+	FirstRunID        pgtype.UUID
+}
+
+type RunStartKey struct {
+	UserID pgtype.UUID
+	Key    string
+	RunID  pgtype.UUID
 }
 
 type RunStep struct {
-	ID         pgtype.UUID
-	RunID      pgtype.UUID
-	NodeID     string
-	Status     string
-	Attempt    int32
-	Inputs     []byte
-	Outputs    []byte
-	ErrorCode  pgtype.Text
-	CreatedAt  pgtype.Timestamptz
-	StartedAt  pgtype.Timestamptz
-	FinishedAt pgtype.Timestamptz
-	ProviderID pgtype.Text
+	ID                pgtype.UUID
+	RunID             pgtype.UUID
+	NodeID            string
+	Status            string
+	Attempt           int32
+	Inputs            []byte
+	Outputs           []byte
+	ErrorCode         pgtype.Text
+	CreatedAt         pgtype.Timestamptz
+	StartedAt         pgtype.Timestamptz
+	FinishedAt        pgtype.Timestamptz
+	ProviderID        pgtype.Text
+	SkippedReason     pgtype.Text
+	ProviderStatus    pgtype.Int4
+	ProviderReason    pgtype.Text
+	RetryAfterSeconds pgtype.Int4
+	Reused            bool
+}
+
+type RunStepAttempt struct {
+	ID        pgtype.UUID
+	RunID     pgtype.UUID
+	NodeID    string
+	Attempt   int32
+	ErrorCode pgtype.Text
+	StartedAt pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
 }
 
 type StatsProviderDaily struct {
