@@ -39,7 +39,7 @@ var (
 // each one is listed in both languages, accepted in a workflow, and guarded
 // against a reference to a key that no node publishes.
 func TestEveryComponentIsListedAndSavesInAWorkflow(t *testing.T) {
-	s := newStack(t, nil)
+	s := newStack(t, bugTriage(t), nil)
 	built, err := s.connector.GetCatalog(s.ctx, &connectorv1.GetCatalogRequest{})
 	if err != nil {
 		t.Fatal(err)

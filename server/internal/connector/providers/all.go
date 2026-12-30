@@ -8,6 +8,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/connector/providers/google"
 	"github.com/Chezrush/AREA/server/internal/connector/providers/microsoft"
 	"github.com/Chezrush/AREA/server/internal/connector/providers/spotify"
+	"github.com/Chezrush/AREA/server/internal/connector/providers/text"
 	"github.com/Chezrush/AREA/server/internal/connector/providers/twitch"
 )
 
@@ -46,6 +47,7 @@ func All() []catalog.Module {
 		},
 		{Manifest: microsoft.Manifest, Account: microsoft.Account, Actions: map[string]catalog.Poll{"new_email": microsoft.NewEmail, "event_starting": microsoft.EventStarting}, Reactions: map[string]catalog.Execute{"send_email": microsoft.SendEmail, "create_event": microsoft.CreateEvent, "save_file": microsoft.SaveFile}},
 		{Manifest: spotify.Manifest, Account: spotify.Account, Actions: map[string]catalog.Poll{"saved_track": spotify.SavedTracks, "playing_track": spotify.PlayingTrack}, Reactions: map[string]catalog.Execute{"add_to_playlist": spotify.AddToPlaylist}},
+		{Manifest: text.Manifest, Reactions: map[string]catalog.Execute{"compose": text.Compose}},
 		{Manifest: twitch.Manifest, Account: twitch.Account, Actions: map[string]catalog.Poll{"stream_online": twitch.StreamOnline, "new_follower": twitch.NewFollower}, Reactions: map[string]catalog.Execute{"send_chat_message": twitch.SendChatMessage, "update_channel": twitch.UpdateChannel}},
 	}
 }
