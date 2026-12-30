@@ -12,9 +12,9 @@ import (
 // The user has connected GitHub and Discord: nothing of these connections, nor of
 // the account that owns the workflow, may leave in the file.
 func TestAnExportedFileHoldsNoCredential(t *testing.T) {
-	s := newStack(t, nil)
+	s := newStack(t, bugTriage(t), nil)
 	res := s.call(t, http.MethodGet, "/v1/workflows/"+s.workflowID+"/export", nil)
-	if res.Code != http.StatusOK || res.Header().Get("Content-Disposition") != "attachment; filename=bug-triage.area.json" {
+	if res.Code != http.StatusOK || res.Header().Get("Content-Disposition") != "attachment; filename=under-test.area.json" {
 		t.Fatalf("status %d, headers %v: %s", res.Code, res.Header(), res.Body)
 	}
 	file := res.Body.String()
