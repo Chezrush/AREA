@@ -25,6 +25,15 @@ describe('Menu', () => {
     expect(screen.queryByRole('menuitem')).toBeNull();
   });
 
+  it('closes when the press is outside', async () => {
+    const onAction = jest.fn();
+    await render(<Menu trigger={trigger} items={items} onAction={onAction} />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Theme' }));
+    await fireEvent.press(screen.getByTestId('scrim', { includeHiddenElements: true }));
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    expect(onAction).not.toHaveBeenCalled();
+  });
+
   it('can start open, once its trigger is laid out', async () => {
     await render(<Menu trigger={trigger} items={items} onAction={jest.fn()} defaultOpen />);
     await fireEvent(screen.getByTestId('menu-anchor'), 'layout');
