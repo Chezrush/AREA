@@ -24,6 +24,10 @@ Le 2026-12-08, le groupe a décidé de repartir de zéro sur le code
 serait écrite par l'équipe, avec des bibliothèques éprouvées pour la cryptographie, et que la
 bibliothèque Better Auth ne serait pas utilisée. Aucun ADR ne consignait ce choix jusqu'ici.
 
+Depuis #670 (2026-12-27), les comptes, la confirmation, les règles de mot de passe et le stockage sont
+dans `authkit/password`, `authkit/verification` et `authkit/storage/postgres` ; les chemins ci-dessous
+sont ceux du jour où cet ADR a été écrit.
+
 Ce qu'`identity` implémente aujourd'hui sur `main` :
 
 | Capacité | Où l'observer |
