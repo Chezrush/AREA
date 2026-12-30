@@ -21,6 +21,10 @@ On 2026-12-08 the group decided to start the code again from scratch
 would be written by the team, with proven libraries for the cryptography, and that the Better Auth
 library would not be used. No ADR recorded that choice until now.
 
+Since #670 (2026-12-27), the accounts, the confirmation, the password rules and the storage live in
+`authkit/password`, `authkit/verification` and `authkit/storage/postgres`; the paths below are those of
+the day this record was written.
+
 What `identity` implements on `main` today:
 
 | Capability | Where it is observed |
