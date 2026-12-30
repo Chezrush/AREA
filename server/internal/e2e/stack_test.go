@@ -34,6 +34,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	conngrpc "github.com/Chezrush/AREA/server/internal/connector/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/connector/providers"
+	"github.com/Chezrush/AREA/server/internal/connector/providers/ai"
 	connstore "github.com/Chezrush/AREA/server/internal/connector/store"
 	connmigrations "github.com/Chezrush/AREA/server/internal/connector/store/migrations"
 	engineapp "github.com/Chezrush/AREA/server/internal/engine/app"
@@ -67,7 +68,7 @@ const (
 )
 
 // stack is the product without its clients: connector, workflow and engine,
-// with one user who connected GitHub and Discord and saved bugTriage.
+// with one user who connected GitHub and Discord and saved a workflow.
 type stack struct {
 	// ctx carries the user: the clients sign a token for each call, as gateway.
 	ctx        context.Context //nolint:containedctx // the context of every call of the test
@@ -80,9 +81,9 @@ type stack struct {
 	workflowID string
 }
 
-// newStack starts the services and waits for the first poll, which only notes
-// where the repository stands. env sets ENGINE_* variables of the test.
-func newStack(t *testing.T, env map[string]string) *stack {
+// newStack starts the services, saves graph and waits for the first poll, which
+// only notes where the repository stands. env sets ENGINE_* variables of the test.
+func newStack(t *testing.T, graph *workflowv1.Graph, env map[string]string) *stack {
 	t.Helper()
 	fake := newFakeProviders(t)
 	logs := &lockedBuffer{}
@@ -114,7 +115,7 @@ func newStack(t *testing.T, env map[string]string) *stack {
 	engine := enginev1.NewEngineServiceClient(dial(t, engineAddr, issuer))
 	workflowConn := dial(t, workflowAddr, issuer)
 	workflows := workflowv1.NewWorkflowServiceClient(workflowConn)
-	save := &workflowv1.CreateRequest{Name: "Bug triage", Graph: bugTriage(t)}
+	save := &workflowv1.CreateRequest{Name: "Under test", Graph: graph}
 	for _, provider := range []string{"github", "discord"} {
 		// An enabled workflow needs all of its services.
 		if _, err := workflows.Create(ctx, save); apperr.From(err).Code != apperr.WorkflowServiceNotConnected {
@@ -232,30 +233,23 @@ func (s *stack) finishedRuns(t *testing.T, n int) map[string]*enginev1.Run {
 // and two reactions on the branch where it holds.
 func bugTriage(t *testing.T) *workflowv1.Graph {
 	t.Helper()
-	params := func(values map[string]any) *structpb.Struct {
-		s, err := structpb.NewStruct(values)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return s
-	}
 	contains := "bug"
 	return &workflowv1.Graph{
 		Nodes: []*workflowv1.Node{
 			{
 				Id: "trigger", Kind: workflowv1.NodeKind_NODE_KIND_TRIGGER, ProviderId: "github", ComponentId: "new_issue",
-				Params: params(map[string]any{"repository": "octo/repo"}),
+				Params: params(t, map[string]any{"repository": "octo/repo"}),
 			},
 			{Id: "condition", Kind: workflowv1.NodeKind_NODE_KIND_CONDITION, Condition: &workflowv1.Condition{
 				Value: "{{ trigger.title }}", Operator: workflowv1.Operator_OPERATOR_CONTAINS, CompareTo: &contains,
 			}},
 			{
 				Id: "announce", Kind: workflowv1.NodeKind_NODE_KIND_REACTION, ProviderId: "discord", ComponentId: "send_message",
-				Params: params(map[string]any{"message": "New bug #{{ trigger.issue_number }}: {{ trigger.title }}"}),
+				Params: params(t, map[string]any{"message": "New bug #{{ trigger.issue_number }}: {{ trigger.title }}"}),
 			},
 			{
 				Id: "answer", Kind: workflowv1.NodeKind_NODE_KIND_REACTION, ProviderId: "github", ComponentId: "comment_issue",
-				Params: params(map[string]any{
+				Params: params(t, map[string]any{
 					"repository":   "{{ trigger.repository }}",
 					"issue_number": "{{ trigger.issue_number }}",
 					"body":         "Thanks, we are on it.",
@@ -268,6 +262,15 @@ func bugTriage(t *testing.T) *workflowv1.Graph {
 			{From: "announce", To: "answer", Branch: workflowv1.Branch_BRANCH_NEXT},
 		},
 	}
+}
+
+func params(t *testing.T, values map[string]any) *structpb.Struct {
+	t.Helper()
+	s, err := structpb.NewStruct(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return s
 }
 
 // connect goes through the authorization of a provider, as the browser of the
@@ -298,15 +301,20 @@ func startConnector(t *testing.T, fake *fakeProviders, verifier *authtoken.Verif
 	if err != nil {
 		t.Fatal(err)
 	}
-	built, err := catalog.Build(providers.All())
+	assistant, err := ai.Load("../../../prompts", "deterministic")
 	if err != nil {
 		t.Fatal(err)
 	}
-	declared, err := catalog.OAuthProviders(providers.All())
+	modules := append(providers.All(), assistant)
+	built, err := catalog.Build(modules)
 	if err != nil {
 		t.Fatal(err)
 	}
-	handlers, err := catalog.Registry(providers.All())
+	declared, err := catalog.OAuthProviders(modules)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handlers, err := catalog.Registry(modules)
 	if err != nil {
 		t.Fatal(err)
 	}
