@@ -99,7 +99,7 @@ export function Button(props: ButtonProps) {
         accessibilityRole={href === undefined ? 'button' : 'link'}
         accessibilityLabel={detail === undefined ? label : `${label}, ${detail}`}
         accessibilityState={{ disabled: isDisabled, busy: isPending }}
-        // The button hides what it holds from screen readers: it says the wait itself.
+        // The button says the wait itself: the spinner is hidden, or Android would stop on it too.
         {...(waiting !== undefined && { accessibilityValue: { text: waiting } })}
         {...(props.accessibilityHint !== undefined && {
           accessibilityHint: props.accessibilityHint,
@@ -126,7 +126,11 @@ export function Button(props: ButtonProps) {
           borderColor: ink,
         }}
       >
-        {props.isPending && <Spinner size="sm" color={ink} label={props.pendingLabel} />}
+        {props.isPending && (
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Spinner size="sm" color={ink} label={props.pendingLabel} />
+          </View>
+        )}
         {leading !== undefined && (
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {leading}

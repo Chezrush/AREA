@@ -14,7 +14,7 @@ Le haut d'un écran atteint depuis un autre.
 
 - `onBack`, `backLabel`, `backIcon` : `back` (défaut) ou `close`.
 - `center`, `trailing` : un badge, un interrupteur.
-- `color` : l'encre d'un en-tête coloré (Android).
+- `color` : l'encre de la flèche nue (Android). Par défaut, celle de la couleur derrière la barre.
 
 ## Sur mobile
 
