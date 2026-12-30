@@ -26,6 +26,7 @@ const (
 	EngineService_ReplayRun_FullMethodName       = "/area.engine.v1.EngineService/ReplayRun"
 	EngineService_ListRuns_FullMethodName        = "/area.engine.v1.EngineService/ListRuns"
 	EngineService_CountRuns_FullMethodName       = "/area.engine.v1.EngineService/CountRuns"
+	EngineService_LatestRuns_FullMethodName      = "/area.engine.v1.EngineService/LatestRuns"
 	EngineService_GetRun_FullMethodName          = "/area.engine.v1.EngineService/GetRun"
 	EngineService_ListDeadLetters_FullMethodName = "/area.engine.v1.EngineService/ListDeadLetters"
 	EngineService_GetDeadLetter_FullMethodName   = "/area.engine.v1.EngineService/GetDeadLetter"
@@ -39,9 +40,10 @@ const (
 // EngineService drives the runs of every workflow: hooks, received events,
 // runs and their steps.
 //
-// Callers: workflow (SetHook), connector (RecordEvents, webhooks after the
-// MVP), gateway (ListRuns, CountRuns, GetRun, GetRunStats). Those four read the
-// user from the signed internal token issued by gateway, never from the request.
+// Callers: workflow (SetHook, LatestRuns), connector (RecordEvents, webhooks
+// after the MVP), gateway (all the others). For gateway, the user comes from the
+// signed internal token that it issued, never from the request. SetHook,
+// LatestRuns and RecordEvents take what the calling service asserts.
 //
 // Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
 // the stable code of the HTTP API and whose domain is "area.engine".
@@ -114,6 +116,12 @@ type EngineServiceClient interface {
 	//
 	// Errors: those of ListRuns.
 	CountRuns(ctx context.Context, in *CountRunsRequest, opts ...grpc.CallOption) (*CountRunsResponse, error)
+	// LatestRuns returns the newest run of each workflow of one user, in one call.
+	// A workflow that never ran, or of another user, is left out.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID, or
+	// more than 1000 workflows), UNAVAILABLE (database down).
+	LatestRuns(ctx context.Context, in *LatestRunsRequest, opts ...grpc.CallOption) (*LatestRunsResponse, error)
 	// GetRun returns one run of the caller with its steps. Another user's run
 	// is NOT_FOUND, never PERMISSION_DENIED.
 	GetRun(ctx context.Context, in *GetRunRequest, opts ...grpc.CallOption) (*GetRunResponse, error)
@@ -219,6 +227,16 @@ func (c *engineServiceClient) CountRuns(ctx context.Context, in *CountRunsReques
 	return out, nil
 }
 
+func (c *engineServiceClient) LatestRuns(ctx context.Context, in *LatestRunsRequest, opts ...grpc.CallOption) (*LatestRunsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LatestRunsResponse)
+	err := c.cc.Invoke(ctx, EngineService_LatestRuns_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *engineServiceClient) GetRun(ctx context.Context, in *GetRunRequest, opts ...grpc.CallOption) (*GetRunResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetRunResponse)
@@ -266,9 +284,10 @@ func (c *engineServiceClient) GetRunStats(ctx context.Context, in *GetRunStatsRe
 // EngineService drives the runs of every workflow: hooks, received events,
 // runs and their steps.
 //
-// Callers: workflow (SetHook), connector (RecordEvents, webhooks after the
-// MVP), gateway (ListRuns, CountRuns, GetRun, GetRunStats). Those four read the
-// user from the signed internal token issued by gateway, never from the request.
+// Callers: workflow (SetHook, LatestRuns), connector (RecordEvents, webhooks
+// after the MVP), gateway (all the others). For gateway, the user comes from the
+// signed internal token that it issued, never from the request. SetHook,
+// LatestRuns and RecordEvents take what the calling service asserts.
 //
 // Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
 // the stable code of the HTTP API and whose domain is "area.engine".
@@ -341,6 +360,12 @@ type EngineServiceServer interface {
 	//
 	// Errors: those of ListRuns.
 	CountRuns(context.Context, *CountRunsRequest) (*CountRunsResponse, error)
+	// LatestRuns returns the newest run of each workflow of one user, in one call.
+	// A workflow that never ran, or of another user, is left out.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID, or
+	// more than 1000 workflows), UNAVAILABLE (database down).
+	LatestRuns(context.Context, *LatestRunsRequest) (*LatestRunsResponse, error)
 	// GetRun returns one run of the caller with its steps. Another user's run
 	// is NOT_FOUND, never PERMISSION_DENIED.
 	GetRun(context.Context, *GetRunRequest) (*GetRunResponse, error)
@@ -396,6 +421,9 @@ func (UnimplementedEngineServiceServer) ListRuns(context.Context, *ListRunsReque
 }
 func (UnimplementedEngineServiceServer) CountRuns(context.Context, *CountRunsRequest) (*CountRunsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CountRuns not implemented")
+}
+func (UnimplementedEngineServiceServer) LatestRuns(context.Context, *LatestRunsRequest) (*LatestRunsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method LatestRuns not implemented")
 }
 func (UnimplementedEngineServiceServer) GetRun(context.Context, *GetRunRequest) (*GetRunResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetRun not implemented")
@@ -556,6 +584,24 @@ func _EngineService_CountRuns_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EngineService_LatestRuns_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LatestRunsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).LatestRuns(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_LatestRuns_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).LatestRuns(ctx, req.(*LatestRunsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EngineService_GetRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetRunRequest)
 	if err := dec(in); err != nil {
@@ -662,6 +708,10 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CountRuns",
 			Handler:    _EngineService_CountRuns_Handler,
+		},
+		{
+			MethodName: "LatestRuns",
+			Handler:    _EngineService_LatestRuns_Handler,
 		},
 		{
 			MethodName: "GetRun",
