@@ -70,6 +70,7 @@ ALTER ROLE workflow SET search_path = workflow`); err != nil {
 		"workflow.goose_db_version",
 		"workflow.idempotency_keys",
 		"workflow.refuse_workflow_version_change()",
+		"workflow.template_listings",
 		"workflow.workflow_versions",
 		"workflow.workflows",
 	}

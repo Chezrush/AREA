@@ -23,6 +23,8 @@ A pull request that changes an English page updates its French page in the same 
 | [Architecture decisions](adr/README.md) | Why each technology and each structure was chosen |
 | [Code contract](CODE_CONTRACT.md) | The rules every change follows, and the tool that checks each one |
 | [SYS-OBS](features/sys-obs.md), [its demo](demo/sys-obs-demo.md) | Where each observability criterion can be seen, and how to show it |
+| [The workflow file](server/area-file-format.md) | The format of an exported workflow, what it never holds and what its digest proves |
+| [The official templates](server/official-templates.md) | How the Store works and how to add a template |
 | [AI-PROMPT](features/ai-prompt.md) | Where each criterion of the versioned prompts can be seen, and how to go back to an older version |
 | [Deployment](deployment.md) | Staging and production on a server |
 | [Identity library](authkit.md) | How to wire `authkit` into a Go service and how to use it |

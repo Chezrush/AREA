@@ -35,8 +35,8 @@ type AttemptLimit struct {
 	EmailWindow time.Duration
 }
 
-// AuthLimits protects registration, confirmation, login and the second factor against repeated
-// attempts.
+// AuthLimits protects registration, confirmation, login, the second factor and the runs started by
+// hand against repeated attempts.
 type AuthLimits struct {
 	Limiter Limiter
 	// Login counts failed logins only, re-authentications included. PerAccount is per email address and IP
@@ -62,6 +62,8 @@ type AuthLimits struct {
 	PasswordReset AttemptLimit
 	// PasswordResetConfirm counts every use of a reset link, per IP address alone.
 	PasswordResetConfirm AttemptLimit
+	// Runs counts the runs that a signed-in user starts by hand.
+	Runs UserLimit
 	// TrustedProxyHops is the number of reverse proxies that each append to
 	// X-Forwarded-For in front of the gateway. Zero ignores the header.
 	TrustedProxyHops int

@@ -15,6 +15,8 @@ const runnable = `
 id: fake
 manifest_version: 1
 name: { en: Fake, fr: Factice }
+category: dev
+display: { mark: Fk, color: cassis }
 auth: { type: none }
 actions:
   - id: tick

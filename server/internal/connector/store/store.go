@@ -59,6 +59,8 @@ func (s *Store) CreateState(ctx context.Context, state app.State) error {
 		KeyID:        text(state.KeyID),
 		CodeVerifier: state.CodeVerifier,
 		ExpiresAt:    timestamp(state.ExpiresAt),
+		ReturnUrl:    text(state.ReturnURL),
+		Code:         state.Code,
 	})
 	if err != nil {
 		return fmt.Errorf("create OAuth state: %w", err)
@@ -81,6 +83,38 @@ func (s *Store) ConsumeState(ctx context.Context, hash []byte, userID uuid.UUID,
 		ProviderID:   row.ProviderID,
 		KeyID:        row.KeyID.String,
 		CodeVerifier: row.CodeVerifier,
+	}, nil
+}
+
+// TakeAppState removes and returns a live authorization that the app started and
+// that has not come back yet, whoever it belongs to.
+func (s *Store) TakeAppState(ctx context.Context, hash []byte, now time.Time) (app.State, error) {
+	row, err := s.queries.TakeAppState(ctx, db.TakeAppStateParams{StateHash: hash, Now: timestamp(now)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.State{}, app.ErrNotFound
+	}
+	if err != nil {
+		return app.State{}, fmt.Errorf("take OAuth state: %w", err)
+	}
+	return app.State{
+		ID: row.ID.Bytes, UserID: row.UserID.Bytes, ProviderID: row.ProviderID,
+		KeyID: row.KeyID.String, CodeVerifier: row.CodeVerifier, ReturnURL: row.ReturnUrl.String,
+	}, nil
+}
+
+// ConsumeTicket removes and returns the authorization of userID that came back
+// to the app with this ticket.
+func (s *Store) ConsumeTicket(ctx context.Context, hash []byte, userID uuid.UUID, now time.Time) (app.State, error) {
+	row, err := s.queries.ConsumeAppTicket(ctx, db.ConsumeAppTicketParams{StateHash: hash, UserID: id(userID), Now: timestamp(now)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.State{}, app.ErrNotFound
+	}
+	if err != nil {
+		return app.State{}, fmt.Errorf("consume OAuth ticket: %w", err)
+	}
+	return app.State{
+		ID: row.ID.Bytes, UserID: row.UserID.Bytes, ProviderID: row.ProviderID,
+		KeyID: row.KeyID.String, CodeVerifier: row.CodeVerifier, Code: row.Code,
 	}, nil
 }
 
@@ -165,8 +199,8 @@ func (s *Store) Refresh(ctx context.Context, userID uuid.UUID, providerID string
 
 	saving, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.saveTimeout)
 	defer cancel()
-	if change.NeedsReauth {
-		if err := q.MarkNeedsReauth(saving, db.MarkNeedsReauthParams{ID: row.ID, Now: timestamp(now)}); err != nil {
+	if change.NeedsReauth != "" {
+		if err := q.MarkNeedsReauth(saving, db.MarkNeedsReauthParams{ID: row.ID, Reason: string(change.NeedsReauth), Now: timestamp(now)}); err != nil {
 			return fmt.Errorf("mark connection: %w", err)
 		}
 	}
@@ -190,8 +224,8 @@ func (s *Store) Refresh(ctx context.Context, userID uuid.UUID, providerID string
 }
 
 // Connections returns the connections of userID, without any token.
-func (s *Store) Connections(ctx context.Context, userID, after uuid.UUID, limit int) ([]app.Connection, error) {
-	params := db.ListConnectionsParams{UserID: id(userID), PageSize: int32(min(limit, 1000))} //nolint:gosec // G115: bounded just above
+func (s *Store) Connections(ctx context.Context, userID uuid.UUID, providerID string, after uuid.UUID, limit int) ([]app.Connection, error) {
+	params := db.ListConnectionsParams{UserID: id(userID), ProviderID: text(providerID), PageSize: int32(min(limit, 1000))} //nolint:gosec // G115: bounded just above
 	if after != (uuid.UUID{}) {
 		params.After = id(after)
 	}
@@ -201,18 +235,67 @@ func (s *Store) Connections(ctx context.Context, userID, after uuid.UUID, limit 
 	}
 	connections := make([]app.Connection, len(rows))
 	for i, row := range rows {
-		connections[i] = app.Connection{
-			ID:           row.ID.Bytes,
-			UserID:       row.UserID.Bytes,
-			ProviderID:   row.ProviderID,
-			Status:       app.Status(row.Status),
-			AccountID:    row.AccountID.String,
-			AccountLabel: row.AccountLabel.String,
-			Scopes:       row.Scopes,
-			CreatedAt:    row.CreatedAt.Time.UTC(),
-		}
+		connections[i] = connection(row)
 	}
 	return connections, nil
+}
+
+// Connection returns one connection of userID, without any token.
+func (s *Store) Connection(ctx context.Context, userID, connectionID uuid.UUID) (app.Connection, error) {
+	row, err := s.queries.GetConnection(ctx, db.GetConnectionParams{ID: id(connectionID), UserID: id(userID)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.Connection{}, app.ErrNotFound
+	}
+	if err != nil {
+		return app.Connection{}, fmt.Errorf("read connection: %w", err)
+	}
+	return connection(row), nil
+}
+
+// DeleteConnection removes a connection of userID with its tokens, in one
+// transaction, and returns its provider and its sealed tokens.
+func (s *Store) DeleteConnection(ctx context.Context, userID, connectionID uuid.UUID) (string, app.Stored, error) {
+	var row db.LockConnectionRow
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		var err error
+		if row, err = q.LockConnection(ctx, db.LockConnectionParams{ID: id(connectionID), UserID: id(userID)}); err != nil {
+			return err
+		}
+		return q.DeleteConnection(ctx, db.DeleteConnectionParams{ID: id(connectionID), UserID: id(userID)})
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", app.Stored{}, app.ErrNotFound
+	}
+	if err != nil {
+		return "", app.Stored{}, fmt.Errorf("delete connection: %w", err)
+	}
+	return row.ProviderID, stored(db.LockTokensRow{
+		ID: row.ID, Status: row.Status, AccountID: row.AccountID, KeyID: row.KeyID, AccessToken: row.AccessToken,
+		RefreshToken: row.RefreshToken, ExpiresAt: row.ExpiresAt, Secret: row.Secret,
+	}), nil
+}
+
+func connection(row db.Connection) app.Connection {
+	c := app.Connection{
+		ID:              row.ID.Bytes,
+		UserID:          row.UserID.Bytes,
+		ProviderID:      row.ProviderID,
+		Status:          app.Status(row.Status),
+		StatusChangedAt: row.StatusChangedAt.Time.UTC(),
+		AccountID:       row.AccountID.String,
+		AccountLabel:    row.AccountLabel.String,
+		Scopes:          row.Scopes,
+		CreatedAt:       row.CreatedAt.Time.UTC(),
+	}
+	if c.Status == app.StatusNeedsReauth {
+		c.StatusReason = app.Reason(row.StatusReason.String)
+		if c.StatusReason == "" {
+			// Lost while a version older than the reasons was still running.
+			c.StatusReason = app.ReasonRevoked
+		}
+	}
+	return c
 }
 
 func id(u uuid.UUID) pgtype.UUID { return pgtype.UUID{Bytes: u, Valid: true} }

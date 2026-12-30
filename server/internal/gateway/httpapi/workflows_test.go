@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -33,19 +34,59 @@ type fakeWorkflows struct {
 	err     error
 	// graph is that of the workflow answered; nil answers storedGraph.
 	graph *workflowv1.Graph
-	// versions answers GetVersion, which records who asked for which.
-	versions     map[string]*workflowv1.WorkflowVersion
-	versionsRead []string
-	versionUser  string
-	versionErr   error
+	// description is that of the workflow answered.
+	description string
+	// dependentsAsked counts the calls to ListDependents.
+	dependentsAsked int
+	// hangs makes ListDependents and DescribeVersions wait for the end of the request.
+	hangs bool
+	// versions gives the number of each version that DescribeVersions knows, on
+	// the nodes of storedGraph. described records what each call asked for.
+	versions    map[string]int32
+	described   [][]string
+	describer   string
+	describeErr error
+	// found answers FindByName, which records the text.
+	found    []string
+	searched string
+	blockers *workflowv1.Blockers
+	// listed answers List; nil answers listAnswer.
+	listed *workflowv1.ListResponse
 }
 
-func (f *fakeWorkflows) GetVersion(_ context.Context, in *workflowv1.GetVersionRequest, _ ...grpc.CallOption) (*workflowv1.GetVersionResponse, error) {
-	f.versionsRead, f.versionUser = append(f.versionsRead, in.GetVersionId()), in.GetUserId()
-	if f.versionErr != nil {
-		return nil, f.versionErr
+func (f *fakeWorkflows) DescribeVersions(ctx context.Context, in *workflowv1.DescribeVersionsRequest, _ ...grpc.CallOption) (*workflowv1.DescribeVersionsResponse, error) {
+	f.described, f.describer = append(f.described, in.GetVersionIds()), userOf(ctx)
+	if f.hangs {
+		<-ctx.Done()
+		return nil, ctx.Err()
 	}
-	return &workflowv1.GetVersionResponse{Version: f.versions[in.GetVersionId()]}, nil
+	if f.describeErr != nil {
+		return nil, f.describeErr
+	}
+	response := &workflowv1.DescribeVersionsResponse{}
+	for _, id := range in.GetVersionIds() {
+		if number, ok := f.versions[id]; ok {
+			response.Versions = append(response.Versions, &workflowv1.VersionDescription{
+				VersionId: id, WorkflowId: workflowID, WorkflowName: "a", Version: number, Nodes: storedNodes(),
+			})
+		}
+	}
+	return response, nil
+}
+
+func (f *fakeWorkflows) FindByName(ctx context.Context, in *workflowv1.FindByNameRequest, _ ...grpc.CallOption) (*workflowv1.FindByNameResponse, error) {
+	f.searched = in.GetText()
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.FindByNameResponse{WorkflowIds: f.found}, nil
+}
+
+func (f *fakeWorkflows) PrepareRun(ctx context.Context, in *workflowv1.PrepareRunRequest, _ ...grpc.CallOption) (*workflowv1.PrepareRunResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.PrepareRunResponse{WorkflowVersionId: oldVersion, TriggerNodeId: "t"}, nil
 }
 
 func (f *fakeWorkflows) record(ctx context.Context, in proto.Message) error {
@@ -59,7 +100,7 @@ func (f *fakeWorkflows) workflow() *workflowv1.Workflow {
 		graph = storedGraph()
 	}
 	at := timestamppb.New(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC))
-	return &workflowv1.Workflow{Id: workflowID, Name: "a", Enabled: true, Version: 2, VersionId: "current", Graph: graph, CreatedAt: at, UpdatedAt: at}
+	return &workflowv1.Workflow{Id: workflowID, Name: "a", Description: f.description, Enabled: true, Version: 2, VersionId: "current", Graph: graph, CreatedAt: at, UpdatedAt: at, Blockers: f.blockers}
 }
 
 func (f *fakeWorkflows) Create(ctx context.Context, in *workflowv1.CreateRequest, _ ...grpc.CallOption) (*workflowv1.CreateResponse, error) {
@@ -67,6 +108,13 @@ func (f *fakeWorkflows) Create(ctx context.Context, in *workflowv1.CreateRequest
 		return nil, err
 	}
 	return &workflowv1.CreateResponse{Workflow: f.workflow()}, nil
+}
+
+func (f *fakeWorkflows) Duplicate(ctx context.Context, in *workflowv1.DuplicateRequest, _ ...grpc.CallOption) (*workflowv1.DuplicateResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.DuplicateResponse{Workflow: f.workflow()}, nil
 }
 
 func (f *fakeWorkflows) Update(ctx context.Context, in *workflowv1.UpdateRequest, _ ...grpc.CallOption) (*workflowv1.UpdateResponse, error) {
@@ -87,14 +135,38 @@ func (f *fakeWorkflows) List(ctx context.Context, in *workflowv1.ListRequest, _ 
 	if err := f.record(ctx, in); err != nil {
 		return nil, err
 	}
-	return &workflowv1.ListResponse{Workflows: []*workflowv1.Workflow{f.workflow()}, NextCursor: "next"}, nil
+	if f.listed != nil {
+		return f.listed, nil
+	}
+	return listAnswer(f.workflow()), nil
 }
 
-func (f *fakeWorkflows) SetEnabled(ctx context.Context, in *workflowv1.SetEnabledRequest, _ ...grpc.CallOption) (*workflowv1.SetEnabledResponse, error) {
+func (f *fakeWorkflows) ListDependents(ctx context.Context, in *workflowv1.ListDependentsRequest, _ ...grpc.CallOption) (*workflowv1.ListDependentsResponse, error) {
+	f.dependentsAsked++
+	if f.hangs {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	if err := f.record(ctx, in); err != nil {
 		return nil, err
 	}
-	return &workflowv1.SetEnabledResponse{Workflow: f.workflow()}, nil
+	return &workflowv1.ListDependentsResponse{Providers: []*workflowv1.ProviderDependents{
+		{ProviderId: "github", Total: 60, Workflows: []*workflowv1.Dependent{{WorkflowId: workflowID, Name: "Triage", Enabled: true}}},
+	}}, nil
+}
+
+func (f *fakeWorkflows) PauseDependents(ctx context.Context, in *workflowv1.PauseDependentsRequest, _ ...grpc.CallOption) (*workflowv1.PauseDependentsResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.PauseDependentsResponse{WorkflowIds: []string{workflowID}}, nil
+}
+
+func (f *fakeWorkflows) Patch(ctx context.Context, in *workflowv1.PatchRequest, _ ...grpc.CallOption) (*workflowv1.PatchResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.PatchResponse{Workflow: f.workflow()}, nil
 }
 
 func (f *fakeWorkflows) Delete(ctx context.Context, in *workflowv1.DeleteRequest, _ ...grpc.CallOption) (*workflowv1.DeleteResponse, error) {
@@ -131,6 +203,16 @@ func storedGraph() *workflowv1.Graph {
 	}
 }
 
+// storedNodes describes the nodes of storedGraph.
+func storedNodes() []*workflowv1.NodeDescription {
+	return []*workflowv1.NodeDescription{
+		{Id: "trigger", Kind: workflowv1.NodeKind_NODE_KIND_TRIGGER, ProviderId: "github", ComponentId: "new_issue"},
+		{Id: "c", Kind: workflowv1.NodeKind_NODE_KIND_CONDITION},
+		{Id: "d", Kind: workflowv1.NodeKind_NODE_KIND_CONDITION, Branch: workflowv1.Branch_BRANCH_TRUE},
+		{Id: "2", Kind: workflowv1.NodeKind_NODE_KIND_REACTION, ProviderId: "discord", ComponentId: "send", Branch: workflowv1.Branch_BRANCH_FALSE},
+	}
+}
+
 const graphJSON = `{"nodes":[
 	{"id":"trigger","kind":"trigger","serviceId":"github","componentId":"new_issue","params":{}},
 	{"id":"c","kind":"condition","condition":{"value":"{{ trigger.title }}","operator":"equals","compareTo":""}},
@@ -162,7 +244,8 @@ func workflowsCall(t *testing.T, workflows *fakeWorkflows, method, path, body st
 		req.Header.Set(headers[i], headers[i+1])
 	}
 	identity := &fakeIdentity{live: map[string]bool{"live": true}}
-	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{}, time.Second, workflows, time.Second, &fakeRuns{}, time.Second, oauthSettings, noLimits())
+	server := httpapi.NewServer(fakeChecker{}, identity, time.Second, fakeConnector{}, time.Second, workflows, time.Second, &fakeRuns{}, time.Second, oauthSettings, noLimits()).
+		WithFiles(fakeFiles{workflows}).WithTemplates(fakeTemplates{workflows})
 	return serveRequest(t, loadContract(t), server, req)
 }
 
@@ -205,15 +288,68 @@ func TestCreateWorkflow(t *testing.T) {
 	wantGraph(t, res.body)
 }
 
+func TestCreateWorkflowPausedWithADescription(t *testing.T) {
+	workflows, off := &fakeWorkflows{description: "why"}, false
+	res := workflowsCall(t, workflows, http.MethodPost, "/v1/workflows", `{"name":"a","description":"why","enabled":false,"graph":`+graphJSON+`}`)
+	if res.status != http.StatusCreated {
+		t.Fatalf("status %d: %s", res.status, res.body)
+	}
+	wantRequest(t, workflows, &workflowv1.CreateRequest{Name: "a", Description: "why", Graph: storedGraph(), Enabled: &off})
+	if got := descriptionOf(t, res); got != "why" {
+		t.Errorf("description = %v", got)
+	}
+}
+
+// descriptionOf is the description of the workflow answered, nil when it is omitted.
+func descriptionOf(t *testing.T, res response) any {
+	t.Helper()
+	var body map[string]any
+	if err := json.Unmarshal(res.body, &body); err != nil {
+		t.Fatal(err)
+	}
+	return body["description"]
+}
+
+func TestAWorkflowWithoutDescriptionOmitsIt(t *testing.T) {
+	res := workflowsCall(t, &fakeWorkflows{}, http.MethodGet, "/v1/workflows/"+workflowID, "")
+	if got := descriptionOf(t, res); res.status != http.StatusOK || got != nil {
+		t.Errorf("status %d, description %v", res.status, got)
+	}
+}
+
+func TestAnInvalidPatchNeverReachesWorkflow(t *testing.T) {
+	for body, want := range map[string]string{
+		`{}`: " validation.required",
+		`{"name":"` + strings.Repeat("a", 101) + `"}`: "/name validation.too_long",
+		`{"name":""}`: "/name validation.required",
+		`{"description":"` + strings.Repeat("a", 281) + `"}`: "/description validation.too_long",
+		`{"enabled":null}`: "/enabled validation.invalid",
+		`{"graph":{}}`:     "/graph validation.invalid",
+	} {
+		workflows := &fakeWorkflows{}
+		res := workflowsCall(t, workflows, http.MethodPatch, "/v1/workflows/"+workflowID, body)
+		if got := strings.Join(fieldErrors(t, res), ", "); got != want || workflows.request != nil {
+			t.Errorf("%.40s: errors %q, want %q; sent %v", body, got, want, workflows.request)
+		}
+	}
+}
+
 func TestReadAndChangeAWorkflow(t *testing.T) {
 	const path = "/v1/workflows/" + workflowID
+	off, name, description := false, "b", "why"
 	for _, tc := range []struct {
 		method, body string
 		want         proto.Message
 	}{
 		{http.MethodGet, "", &workflowv1.GetRequest{WorkflowId: workflowID}},
 		{http.MethodPut, `{"name":"b","graph":` + graphJSON + `}`, &workflowv1.UpdateRequest{WorkflowId: workflowID, Name: "b", Graph: storedGraph()}},
-		{http.MethodPatch, `{"enabled":false}`, &workflowv1.SetEnabledRequest{WorkflowId: workflowID}},
+		{
+			http.MethodPut, `{"name":"b","description":"why","enabled":false,"graph":` + graphJSON + `}`,
+			&workflowv1.UpdateRequest{WorkflowId: workflowID, Name: "b", Description: &description, Enabled: &off, Graph: storedGraph()},
+		},
+		{http.MethodPatch, `{"enabled":false}`, &workflowv1.PatchRequest{WorkflowId: workflowID, Enabled: &off}},
+		{http.MethodPatch, `{"name":"b"}`, &workflowv1.PatchRequest{WorkflowId: workflowID, Name: &name}},
+		{http.MethodPatch, `{"name":"b","description":"why"}`, &workflowv1.PatchRequest{WorkflowId: workflowID, Name: &name, Description: &description}},
 	} {
 		t.Run(tc.method, func(t *testing.T) {
 			workflows := &fakeWorkflows{}
@@ -233,17 +369,25 @@ func TestReadAndChangeAWorkflow(t *testing.T) {
 	wantRequest(t, workflows, &workflowv1.DeleteRequest{WorkflowId: workflowID})
 }
 
-func TestListWorkflows(t *testing.T) {
+func TestDuplicateWorkflow(t *testing.T) {
 	workflows := &fakeWorkflows{}
-	res := workflowsCall(t, workflows, http.MethodGet, "/v1/workflows?limit=2&cursor=c", "")
-	var page httpapi.WorkflowPage
-	if err := json.Unmarshal(res.body, &page); err != nil || res.status != http.StatusOK {
+	path := "/v1/workflows/0198c0de-0000-7000-8000-00000000000b/duplicate"
+	res := workflowsCall(t, workflows, http.MethodPost, path, "", "Idempotency-Key", "key-1")
+	if res.status != http.StatusCreated {
 		t.Fatalf("status %d: %s", res.status, res.body)
 	}
-	if len(page.Items) != 1 || page.NextCursor == nil || *page.NextCursor != "next" {
-		t.Errorf("page = %s", res.body)
+	base, err := url.Parse(path)
+	if err != nil {
+		t.Fatal(err)
 	}
-	wantRequest(t, workflows, &workflowv1.ListRequest{Limit: 2, Cursor: "c"})
+	if location, err := base.Parse(res.header.Get("Location")); err != nil || location.Path != "/v1/workflows/"+workflowID {
+		t.Errorf("Location %q leads to %v, %v", res.header.Get("Location"), location, err)
+	}
+	wantRequest(t, workflows, &workflowv1.DuplicateRequest{WorkflowId: "0198c0de-0000-7000-8000-00000000000b", IdempotencyKey: "key-1"})
+	wantGraph(t, res.body)
+
+	res = workflowsCall(t, &fakeWorkflows{}, http.MethodPost, path, "", "Idempotency-Key", "\xff")
+	assertProblem(t, res, http.StatusBadRequest, "request.invalid")
 }
 
 // Another user's workflow, or none, is not found on every route that names one.
@@ -255,6 +399,24 @@ func TestUnknownWorkflowIsNotFound(t *testing.T) {
 	} {
 		res := workflowsCall(t, &fakeWorkflows{err: notFound}, method, "/v1/workflows/"+workflowID, body)
 		assertProblem(t, res, http.StatusNotFound, "workflow.not_found")
+	}
+}
+
+func TestEveryOperatorIsTranslatedBothWays(t *testing.T) {
+	for number, name := range workflowv1.Operator_name {
+		if number == 0 {
+			continue
+		}
+		graph := storedGraph()
+		graph.Nodes[1].Condition.Operator = workflowv1.Operator(number)
+		operator := strings.ToLower(strings.TrimPrefix(name, "OPERATOR_"))
+		body := `{"name":"a","graph":` + strings.Replace(graphJSON, `"equals"`, `"`+operator+`"`, 1) + `}`
+		workflows := &fakeWorkflows{graph: graph}
+		res := workflowsCall(t, workflows, http.MethodPost, "/v1/workflows", body)
+		if res.status != http.StatusCreated || !strings.Contains(string(res.body), `"operator":"`+operator+`"`) {
+			t.Fatalf("%s: status %d: %s", operator, res.status, res.body)
+		}
+		wantRequest(t, workflows, &workflowv1.CreateRequest{Name: "a", Graph: graph})
 	}
 }
 

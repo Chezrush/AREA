@@ -1,0 +1,74 @@
+{
+  "format": "area.workflow",
+  "formatVersion": 1,
+  "name": "Tri des issues : étape 1",
+  "description": "Tell the team <now> & answer",
+  "graph": {
+    "nodes": [
+      {
+        "id": "trigger",
+        "kind": "trigger",
+        "serviceId": "github",
+        "componentId": "new_issue",
+        "params": {}
+      },
+      {
+        "id": "c",
+        "kind": "condition",
+        "condition": {
+          "value": "{{ trigger.title }}",
+          "operator": "equals",
+          "compareTo": ""
+        }
+      },
+      {
+        "id": "tell",
+        "kind": "reaction",
+        "serviceId": "discord",
+        "componentId": "send_message",
+        "params": {
+          "mention_here": true,
+          "message": "New issue: {{ trigger.title }}"
+        }
+      },
+      {
+        "id": "answer",
+        "kind": "reaction",
+        "serviceId": "github",
+        "componentId": "comment_issue",
+        "params": {
+          "body": "Thanks",
+          "issue_number": "{{ trigger.issue_number }}",
+          "repository": "{{ trigger.repository }}"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "from": "trigger",
+        "to": "c",
+        "branch": "next"
+      },
+      {
+        "from": "c",
+        "to": "tell",
+        "branch": "true"
+      },
+      {
+        "from": "tell",
+        "to": "answer",
+        "branch": "next"
+      }
+    ]
+  },
+  "settings": [
+    {
+      "nodeId": "trigger",
+      "param": "repository"
+    }
+  ],
+  "integrity": {
+    "algorithm": "sha256",
+    "digest": "3530f22d432bb676d0c4e1aa5f0dadd05c0204ea2dee67dd26766ad977566a46"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-27",
+  "category": "music",
+  "color": "mandarine",
+  "name": {"en": "Your anthem is on", "fr": "Ton hymne passe"},
+  "summary": {
+    "en": "Start your favourite track, and Discord knows the party is on.",
+    "fr": "Lance ton titre fétiche, et Discord sait que la fête commence."
+  },
+  "description": {
+    "en": "When you start listening to the Spotify track of your choice, a message goes to the Discord channel that you connected.",
+    "fr": "Quand tu lances l’écoute du titre Spotify de ton choix, un message part dans le salon Discord que tu as connecté."
+  },
+  "steps": {
+    "trigger": {"en": "You start listening to a track", "fr": "Tu lances l’écoute d’un titre"},
+    "announce": {"en": "Send a message", "fr": "Envoyer un message"}
+  },
+  "settings": [
+    {
+      "nodeId": "trigger",
+      "param": "track",
+      "label": {"en": "Track (link, URI or id)", "fr": "Titre (lien, URI ou identifiant)"},
+      "example": "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC"
+    },
+    {
+      "nodeId": "announce",
+      "param": "message",
+      "label": {"en": "Text of the message", "fr": "Texte du message"},
+      "suggestion": {
+        "en": "{{ trigger.title }} by {{ trigger.artists }} is on. Join me! {{ trigger.url }}",
+        "fr": "{{ trigger.title }} de {{ trigger.artists }} passe. Rejoins-moi ! {{ trigger.url }}"
+      }
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {"id": "trigger", "kind": "trigger", "serviceId": "spotify", "componentId": "playing_track", "params": {}},
+      {"id": "announce", "kind": "reaction", "serviceId": "discord", "componentId": "send_message", "params": {}}
+    ],
+    "edges": [
+      {"from": "trigger", "to": "announce", "branch": "next"}
+    ]
+  }
+}
