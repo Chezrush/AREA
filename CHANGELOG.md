@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- AI provider without account (#352): its reaction `classify` finds the category of a message with a versioned prompt. The prompts are files of `prompts/`, outside the source code, and the versions found at start-up are the ones that a workflow can choose. The only model is deterministic and calls nothing (`CONNECTOR_AI_MODEL_IMPL`, `CONNECTOR_AI_PROMPTS_DIR`). A deployment ships `prompts/`, and can still go back to a commit that has none.
 - Text provider (#337): a `compose` reaction that publishes a constant text, or one that holds references, for the next steps. It needs no account and calls no third party.
 
 ### Changed

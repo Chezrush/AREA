@@ -9,8 +9,20 @@ import (
 
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/connector/providers"
+	"github.com/Chezrush/AREA/server/internal/connector/providers/ai"
 	"github.com/Chezrush/AREA/server/internal/connector/providers/discord"
 )
+
+// modules lists what connector registers: All, and the AI provider, whose
+// catalogue depends on the prompt files (ADR 0015).
+func modules(t *testing.T) []catalog.Module {
+	t.Helper()
+	assistant, err := ai.Load("../../../../prompts", "deterministic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return append(providers.All(), assistant)
+}
 
 type unavailable struct{}
 
@@ -30,8 +42,8 @@ func TestEveryProviderKeepsTheStatusOfARefusal(t *testing.T) {
 			t.Errorf("%s: error %v holds no status", what, err)
 		}
 	}
-	for _, module := range providers.All() {
-		if module.Account == nil { // no account to ask for, as Text
+	for _, module := range modules(t) {
+		if module.Account == nil { // no account to ask for, as AI or Text
 			continue
 		}
 		_, err := module.Account(context.Background(), client, "token")
@@ -43,14 +55,14 @@ func TestEveryProviderKeepsTheStatusOfARefusal(t *testing.T) {
 
 // connector refuses to start on an invalid manifest: this finds it first.
 func TestEveryRegisteredManifestIsValid(t *testing.T) {
-	if _, err := catalog.Build(providers.All()); err != nil {
+	if _, err := catalog.Build(modules(t)); err != nil {
 		t.Fatal(err)
 	}
 }
 
 // A component without handler would be shown to users and fail at run time.
 func TestEveryDeclaredComponentHasAHandler(t *testing.T) {
-	for _, module := range providers.All() {
+	for _, module := range modules(t) {
 		built, err := catalog.Build([]catalog.Module{module})
 		if err != nil {
 			t.Fatal(err)
