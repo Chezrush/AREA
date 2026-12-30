@@ -13,7 +13,7 @@ import (
 // are opened. Nothing moves until it starts again; then every run completes and
 // every reaction happens once.
 func TestAStoppedWorkerLosesNoWork(t *testing.T) {
-	s := newStack(t, map[string]string{
+	s := newStack(t, bugTriage(t), map[string]string{
 		"ENGINE_STEP_MAX_ATTEMPTS":    "10",
 		"ENGINE_STEP_RETRY_DELAY":     "1s",
 		"ENGINE_STEP_RETRY_FACTOR":    "1",
@@ -47,7 +47,7 @@ func TestAStoppedWorkerLosesNoWork(t *testing.T) {
 			t.Errorf("steps of %q: %s", title, got)
 		}
 	}
-	if attempt := announce(runs["bug: login fails"]).GetAttempt(); attempt < 2 {
+	if attempt := stepOf(runs["bug: login fails"], "announce").GetAttempt(); attempt < 2 {
 		t.Errorf("attempts of the message refused before the stop: %d, want at least 2", attempt)
 	}
 
@@ -67,13 +67,4 @@ func TestAStoppedWorkerLosesNoWork(t *testing.T) {
 	if want := []string{"2", "3", "4"}; !slices.Equal(commented, want) {
 		t.Errorf("GitHub comments on issues %q, want %q", commented, want)
 	}
-}
-
-func announce(r *enginev1.Run) *enginev1.Step {
-	for _, s := range r.GetSteps() {
-		if s.GetNodeId() == "announce" {
-			return s
-		}
-	}
-	return nil
 }
