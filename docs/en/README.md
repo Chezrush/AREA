@@ -9,7 +9,8 @@ The documentation lives in two trees with the same paths and the same file names
 
 - `docs/en/` is written first and is the reference.
 - `docs/fr/` is its French translation. Each page starts with a line marking it as a translation.
-- A file that is not text (spike code, benchmark results, `plan/taches.csv`, images) exists once, under
+- A file that is not text (spike code, benchmark results, `plan/taches.csv`, images),
+  or that records the output of a command (`features/ai-prompt/comparisons/`), exists once, under
   `docs/en/`. The French pages link to it there.
 
 A pull request that changes an English page updates its French page in the same pull request.
@@ -24,6 +25,7 @@ A pull request that changes an English page updates its French page in the same 
 | [SYS-OBS](features/sys-obs.md), [its demo](demo/sys-obs-demo.md) | Where each observability criterion can be seen, and how to show it |
 | [The workflow file](server/area-file-format.md) | The format of an exported workflow, what it never holds and what its digest proves |
 | [The official templates](server/official-templates.md) | How the Store works and how to add a template |
+| [AI-PROMPT](features/ai-prompt.md) | Where each criterion of the versioned prompts can be seen, and how to go back to an older version |
 | [Deployment](deployment.md) | Staging and production on a server |
 | [Backups](backups.md) | Schedule, restore and limits of the database copies |
 | [Continuous integration](ci.md) | The jobs that run on every pull request |

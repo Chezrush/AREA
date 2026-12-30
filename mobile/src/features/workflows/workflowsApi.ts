@@ -9,6 +9,8 @@ import {
 import { useSession } from '@/features/auth/SessionProvider';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
 
+import { toneAt } from './tones';
+
 type Workflow = Schema<'Workflow'>;
 type WorkflowPage = Schema<'WorkflowPage'>;
 
@@ -35,6 +37,11 @@ export function retryApiCall(failureCount: number, error: unknown): boolean {
 /** Cache key of the workflow list; it changes with the server, so lists never mix. */
 export function workflowsKey(address: string | null) {
   return ['workflows', address] as const;
+}
+
+/** Cache key of one workflow. */
+export function workflowKey(address: string | null, id: string) {
+  return ['workflow', address, id] as const;
 }
 
 /** The user's workflows, newest first, one page of 20 at a time. */
@@ -75,7 +82,7 @@ function replaceWorkflow(
 }
 
 /**
- * Enables or disables a workflow. The switch moves at once and moves back if the server refuses,
+ * Enables or disables a workflow, in the list and on its own screen. The switch moves at once and moves back if the server refuses,
  * so the list always ends up showing the server state.
  */
 export function useSetWorkflowEnabled() {
@@ -95,20 +102,44 @@ export function useSetWorkflowEnabled() {
       return data;
     },
     onMutate: async ({ id, enabled }) => {
-      await queryClient.cancelQueries({ queryKey: key });
+      const own = workflowKey(address, id);
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: key }),
+        queryClient.cancelQueries({ queryKey: own }),
+      ]);
       const previous = queryClient.getQueryData<InfiniteData<WorkflowPage>>(key);
+      const previousOwn = queryClient.getQueryData<Workflow>(own);
+      queryClient.setQueryData<Workflow>(own, (workflow) => workflow && { ...workflow, enabled });
       queryClient.setQueryData<InfiniteData<WorkflowPage>>(key, (pages) =>
         replaceWorkflow(pages, id, (workflow) => ({ ...workflow, enabled })),
       );
-      return { previous };
+      return { previous, previousOwn };
     },
-    onError: (_error, _variables, context) => {
+    onError: (_error, { id }, context) => {
       queryClient.setQueryData(key, context?.previous);
+      queryClient.setQueryData(workflowKey(address, id), context?.previousOwn);
     },
     onSuccess: (saved) => {
+      queryClient.setQueryData<Workflow>(
+        workflowKey(address, saved.id),
+        (workflow) => workflow && saved,
+      );
       queryClient.setQueryData<InfiniteData<WorkflowPage>>(key, (pages) =>
         replaceWorkflow(pages, saved.id, () => saved),
       );
     },
   });
+}
+
+/** The colour a workflow has in the list; the first one when it was not opened from there. */
+export function useWorkflowTone(id: string) {
+  const { address } = useServerAddress();
+  const list = useQueryClient().getQueryData<InfiniteData<WorkflowPage>>(workflowsKey(address));
+  const items = list?.pages.flatMap((page) => page.items) ?? [];
+  return toneAt(
+    Math.max(
+      0,
+      items.findIndex((workflow) => workflow.id === id),
+    ),
+  );
 }
