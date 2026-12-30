@@ -17,7 +17,7 @@ updates:
       # otelhttp 0.73 records the query of incoming requests in trace attributes, so the OAuth code and
       # state of the callback leave the server. TestOAuthCallbackSecretsAreNotRecorded fails with it.
       - dependency-name: go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp
-        versions: ['>= 0.73']
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
 
   - package-ecosystem: npm
     directory: /
