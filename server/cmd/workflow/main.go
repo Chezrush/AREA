@@ -23,6 +23,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/workflow/store"
 	"github.com/Chezrush/AREA/server/internal/workflow/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/workflow/validation"
+	"github.com/Chezrush/AREA/server/templates"
 )
 
 // Set at build time (-ldflags "-X main.version=... -X main.commit=...").
@@ -75,13 +76,22 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	}
 	connectorClient := connectorv1.NewConnectorServiceClient(connector)
 	validator := validation.New(connectorClient, cfg.ConnectorTimeout)
-	workflows := app.New(store.New(pool), validator, enginev1.NewEngineServiceClient(engine), connectorClient, clock.System{},
+	stored := store.New(pool)
+	workflows := app.New(stored, validator, enginev1.NewEngineServiceClient(engine), connectorClient, clock.System{},
 		app.Timeouts{Connector: cfg.ConnectorTimeout, Engine: cfg.EngineTimeout})
 	workflows.LimitPerUser(cfg.MaxPerUser)
 	server := grpcapi.New(workflows, validator, rt.Logger)
 	workflowv1.RegisterWorkflowServiceServer(rt.GRPC, server)
 	files := portable.New(workflows, services.New(connectorClient, cfg.ConnectorTimeout))
 	workflowv1.RegisterWorkflowFileServiceServer(rt.GRPC, grpcapi.NewFileServer(files, server))
+	official, err := portable.NewTemplates(templates.FS, files, stored)
+	if err != nil {
+		_ = connector.Close()
+		_ = engine.Close()
+		pool.Close()
+		return service.Process{}, fmt.Errorf("workflow: %w", err)
+	}
+	workflowv1.RegisterTemplateServiceServer(rt.GRPC, grpcapi.NewTemplateServer(official, server))
 	return service.Process{Close: func() {
 		_ = connector.Close()
 		_ = engine.Close()

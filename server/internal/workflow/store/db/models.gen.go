@@ -24,6 +24,14 @@ type StatsWorkflowsTotal struct {
 	Enabled int64
 }
 
+type TemplateListing struct {
+	ID        pgtype.UUID
+	Slug      string
+	Published bool
+	Featured  bool
+	UpdatedAt pgtype.Timestamptz
+}
+
 type Workflow struct {
 	ID          pgtype.UUID
 	UserID      pgtype.UUID

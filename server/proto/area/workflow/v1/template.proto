@@ -1,0 +1,99 @@
+syntax = "proto3";
+
+package area.workflow.v1;
+
+import "area/workflow/v1/workflow.proto";
+import "area/workflow/v1/workflow_file.proto";
+
+// TemplateService is the official Store: the templates of the repository, reviewed
+// like code, minus those that the team has unpublished.
+//
+// Caller: gateway. Every method needs the signed internal token of a user. Errors
+// follow the rules of WorkflowService.
+service TemplateService {
+  // ListTemplates returns the published templates that match every given filter,
+  // the featured ones first, then in the order of their slugs.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: unreadable cursor), UNAVAILABLE.
+  rpc ListTemplates(ListTemplatesRequest) returns (ListTemplatesResponse);
+
+  // GetTemplate returns a published template with its steps, its settings and what
+  // the user has of each service it uses.
+  //
+  // Errors: NOT_FOUND (store.not_found: unknown or unpublished), UNAVAILABLE.
+  rpc GetTemplate(GetTemplateRequest) returns (GetTemplateResponse);
+}
+
+// ListTemplatesRequest selects templates; an empty field selects them all.
+message ListTemplatesRequest {
+  // Looked for in the name and the summary in every language, whatever the case.
+  string text = 1;
+  string category = 2;
+  // Service used by any step.
+  string provider_id = 3;
+  // Size of the page, 1 to 100; 0 means 20.
+  int32 limit = 4;
+  // next_cursor of the previous page; empty for the first one. Opaque.
+  string cursor = 5;
+}
+
+// ListTemplatesResponse is one page of templates.
+message ListTemplatesResponse {
+  repeated Template templates = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+  // Templates that match, over all the pages.
+  int32 total = 3;
+}
+
+// Template is what a list shows of a template.
+message Template {
+  // Identifier in the Store: "share-your-sound".
+  string slug = 1;
+  WorkflowText name = 2;
+  WorkflowText summary = 3;
+  string category = 4;
+  // Colour token of the clients.
+  string color = 5;
+  bool featured = 6;
+  // Service of each step, in order: the same one may come back.
+  repeated string provider_ids = 7;
+  // Raised by each change of the template.
+  int32 version = 8;
+  // Day of that change: "2026-12-27".
+  string updated_on = 9;
+}
+
+// GetTemplateRequest names the template.
+message GetTemplateRequest {
+  string slug = 1;
+}
+
+// GetTemplateResponse is the template.
+message GetTemplateResponse {
+  Template template = 1;
+  WorkflowText description = 2;
+  repeated TemplateStep steps = 3;
+  // One entry per service, in the order of the steps.
+  repeated ServiceRequirement services = 4;
+  repeated TemplateSetting settings = 5;
+}
+
+// TemplateStep is a node of a template, in order.
+message TemplateStep {
+  string node_id = 1;
+  NodeKind kind = 2;
+  // Empty for a condition, like component_id.
+  string provider_id = 3;
+  string component_id = 4;
+  WorkflowText title = 5;
+}
+
+// TemplateSetting is a parameter to fill in, with what the template proposes.
+message TemplateSetting {
+  WorkflowSetting setting = 1;
+  // Value used when the user gives none; unset when there is none.
+  WorkflowText suggestion = 2;
+  // Shape of a value that only the user knows; empty when there is a suggestion.
+  string example = 3;
+}

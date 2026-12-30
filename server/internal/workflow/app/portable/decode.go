@@ -38,7 +38,7 @@ func decode(content []byte) (document, error) {
 	if err := json.Unmarshal(content, &doc, json.RejectUnknownMembers(true)); err != nil {
 		return document{}, invalidFormat(err, "The file does not follow version 1 of the format.")
 	}
-	return doc, doc.checkSettings()
+	return doc, checkSettings(doc.Graph, doc.Settings)
 }
 
 func invalidFormat(cause error, message string) error {
@@ -47,13 +47,13 @@ func invalidFormat(cause error, message string) error {
 
 // checkSettings refuses a setting that no export writes: of a missing node, given
 // twice, or that has a value.
-func (d document) checkSettings() error {
+func checkSettings(g graph, settings []setting) error {
 	params := map[string]map[string]any{}
-	for _, n := range d.Graph.Nodes {
+	for _, n := range g.Nodes {
 		params[n.ID] = n.Params
 	}
 	seen := map[setting]bool{}
-	for i, s := range d.Settings {
+	for i, s := range settings {
 		values, exists := params[s.NodeID]
 		if _, filled := values[s.Param]; !exists || filled || seen[s] {
 			return invalidFormat(nil, fmt.Sprintf("The setting %d names a missing node, or a parameter that already has a value or a setting.", i))
