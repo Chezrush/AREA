@@ -1,14 +1,14 @@
+import { Button, FormMessage, TextField, ToolButton } from '@area/ui-native';
+import { space } from '@area/ui-tokens';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { AtSign, Eye, EyeOff, Lock } from 'lucide-react-native';
+import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { z } from 'zod';
 
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
-import { TextField } from '@/components/TextField';
 import { errorMessage } from '@/i18n/errorMessage';
-import { tokens } from '@/theme/tokens';
 
 import type { Credentials, CredentialsErrors } from './auth';
 
@@ -50,6 +50,7 @@ export function CredentialsForm({
     resolver: zodResolver(credentialsSchema),
     defaultValues: { email: '', password: '' },
   });
+  const [isShown, setShown] = useState(false);
   const formError = formState.errors.root?.message;
 
   const submit = handleSubmit(async (credentials) => {
@@ -59,27 +60,30 @@ export function CredentialsForm({
     if (errors?.email) setError('email', { message: errors.email });
   });
 
+  /** The error to show under a field, if any. */
+  const fieldError = (name: 'email' | 'password', code: string | undefined) =>
+    code ? { error: errorMessage(t, code, name) } : {};
+
   return (
-    <View style={styles.form}>
-      {formError ? <Alert>{errorMessage(t, formError)}</Alert> : null}
+    <View style={{ gap: space['4'] }}>
+      {formError ? <FormMessage>{errorMessage(t, formError)}</FormMessage> : null}
       <Controller
         control={control}
         name="email"
         render={({ field, fieldState }) => (
           <TextField
             label={t('fields.email.default')}
+            type="email"
+            icon={AtSign}
+            // The name password managers save an account under, on both platforms.
+            autoComplete="username"
             value={field.value}
-            onChangeText={(email) => {
+            onChange={(email) => {
               field.onChange(email);
               onEmailChange?.();
             }}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            textContentType="username"
-            returnKeyType="next"
-            error={fieldState.error?.message && errorMessage(t, fieldState.error.message, 'email')}
+            returnKey="next"
+            {...fieldError('email', fieldState.error?.message)}
           />
         )}
       />
@@ -89,36 +93,35 @@ export function CredentialsForm({
         render={({ field, fieldState }) => (
           <TextField
             label={t('fields.password.default')}
-            description={passwordHint}
+            type={isShown ? 'text' : 'password'}
+            icon={Lock}
+            autoComplete={passwordAutoComplete}
+            {...(passwordHint !== undefined && { hint: passwordHint })}
             value={field.value}
-            onChangeText={field.onChange}
-            onSubmitEditing={() => {
+            onChange={field.onChange}
+            onSubmit={() => {
               if (!isLocked) void submit();
             }}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete={
-              passwordAutoComplete === 'new-password' ? 'new-password' : 'current-password'
+            returnKey="go"
+            action={
+              <ToolButton
+                icon={isShown ? EyeOff : Eye}
+                aria-label={t(isShown ? 'fields.password.hide' : 'fields.password.show')}
+                onPress={() => setShown(!isShown)}
+              />
             }
-            textContentType={passwordAutoComplete === 'new-password' ? 'newPassword' : 'password'}
-            returnKeyType="go"
-            error={
-              fieldState.error?.message && errorMessage(t, fieldState.error.message, 'password')
-            }
+            {...fieldError('password', fieldState.error?.message)}
           />
         )}
       />
       <Button
-        onPress={() => void submit()}
+        label={submitLabel}
+        isFullWidth
+        isDisabled={isLocked}
         isPending={formState.isSubmitting}
         pendingLabel={pendingLabel}
-        disabled={isLocked}
-      >
-        {submitLabel}
-      </Button>
+        onPress={() => void submit()}
+      />
     </View>
   );
 }
-
-const styles = StyleSheet.create({ form: { gap: tokens.space4 } });

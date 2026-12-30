@@ -9,21 +9,25 @@
   },
   "server": {
     "title": {
-      "default": "Server"
+      "idle": "Your server",
+      "checking": "Looking for your server",
+      "found": "Server found",
+      "failed": "No server found"
     },
     "intro": {
-      "default": "Enter the address of the AREA server you want to use."
+      "default": "AREA runs on a server. Enter its address: your team can give it to you."
     },
     "address": {
       "label": "Server address",
       "hint": "For example 192.168.1.20:8080. On the Android emulator, your computer is 10.0.2.2."
     },
     "check": {
-      "default": "Check the server",
-      "loading": "Checking…"
+      "default": "Check",
+      "loading": "Checking…",
+      "retry": "Try again",
+      "contacting": "Contacting {{address}}. It takes a few seconds."
     },
     "result": {
-      "success": "Connected to {{address}}.",
       "degraded": "Connected to {{address}}, but some of its services are down. Some features may not work for now.",
       "invalidAddress": "This is not a valid address. Use a form such as 192.168.1.20:8080 or https://area.example.com.",
       "unreachable": "The server cannot be reached. Check the address, and that the phone and the server are on the same network.",
@@ -33,6 +37,22 @@
     },
     "continue": {
       "default": "Continue"
+    },
+    "state": {
+      "idle": "To check",
+      "checking": "Checking",
+      "found": "Found",
+      "failed": "Failed"
+    },
+    "found": {
+      "one": "AREA answers, with 1 service.",
+      "other": "AREA answers, with {{count}} services."
+    },
+    "back": {
+      "default": "Back"
+    },
+    "suggested": {
+      "default": "Back to the suggested address"
     }
   },
   "login": {
@@ -81,6 +101,9 @@
     "locked": {
       "message": "Too many attempts. Try again in {{minutes}} min. If you forgot your password, you can choose a new one.",
       "over": "You can try again now."
+    },
+    "noAccount": {
+      "default": "No account yet?"
     }
   },
   "register": {
@@ -89,10 +112,10 @@
       "pending": "Creating your account…"
     },
     "title": {
-      "default": "Create an account"
+      "default": "Welcome"
     },
     "toLogin": {
-      "default": "I already have an account"
+      "default": "Back to log in"
     },
     "done": {
       "default": "Account created. Open the link we sent to {{email}} to confirm it, then log in."
@@ -150,7 +173,9 @@
       "default": "Password",
       "hint": "At least 12 characters",
       "too_short": "Use at least 12 characters.",
-      "too_long": "Use 128 characters at most."
+      "too_long": "Use 128 characters at most.",
+      "show": "Show the password",
+      "hide": "Hide the password"
     }
   },
   "errors": {
@@ -185,20 +210,22 @@
   },
   "workflows": {
     "title": {
-      "default": "My workflows"
+      "default": "My AREAs"
     },
     "state": {
-      "enabled": "Enabled",
-      "disabled": "Disabled"
+      "enabled": "Active",
+      "disabled": "Paused",
+      "broken": "Reconnect"
     },
     "toggle": {
-      "label": "Enable {{name}}"
+      "label": "Turn on {{name}}"
     },
     "empty": {
-      "default": "You have no workflows yet. Create them in the web app, then pull down here to refresh."
+      "title": "AREAs are created on the web, in the builder.",
+      "default": "They show up here on their own. You can turn them on, pause them and see each run from your phone."
     },
     "loading": {
-      "default": "Loading your workflows…"
+      "default": "Loading your AREAs…"
     },
     "more": {
       "default": "Show more",
@@ -209,35 +236,80 @@
     },
     "toggleFailed": {
       "default": "{{name}} could not be changed. {{reason}}"
+    },
+    "allGood": {
+      "default": "All good"
+    },
+    "needs": {
+      "one": "1 AREA needs you",
+      "other": "{{count}} AREAs need you"
+    },
+    "none": {
+      "default": "No AREA yet"
+    },
+    "stale": {
+      "default": "This is what was read last"
+    },
+    "reconnect": {
+      "default": "Reconnect {{service}}"
+    },
+    "back": {
+      "default": "Back to My AREAs"
+    },
+    "web": {
+      "open": "Open AREA on the web",
+      "browser": "Opens in the browser",
+      "before": "To create or edit an AREA, open",
+      "after": "on a computer. Here you turn them on, pause them and follow them."
     }
   },
   "settings": {
     "title": {
-      "default": "Settings"
+      "default": "Profile"
     },
     "open": {
-      "default": "Settings"
-    },
-    "signedInAs": {
-      "default": "Logged in as {{email}}"
-    },
-    "server": {
-      "default": "Server: {{address}}"
+      "default": "Profile"
     },
     "changeServer": {
       "default": "Change the server"
     },
     "logout": {
       "default": "Log out",
-      "pending": "Logging out…"
+      "pending": "Logging out…",
+      "question": "Log out?",
+      "message": "You will be logged out of this phone. Your AREAs keep running on the server."
+    },
+    "language": {
+      "default": "Language",
+      "system": "System"
+    },
+    "theme": {
+      "default": "Theme",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "section": {
+      "settings": "Settings",
+      "server": "Server",
+      "account": "Account"
+    },
+    "cancel": {
+      "default": "Cancel"
+    },
+    "ok": {
+      "default": "OK"
+    },
+    "version": {
+      "default": "AREA {{version}}"
     }
   },
   "runs": {
     "title": {
-      "default": "History"
+      "default": "Last runs"
     },
     "empty": {
-      "default": "This workflow has not run yet."
+      "default": "This AREA has not run yet."
     },
     "loading": {
       "default": "Loading the history…"
@@ -252,14 +324,25 @@
       "rejected": "Rejected by a reviewer",
       "expired": "Expired without a review"
     },
-    "startedAt": {
-      "default": "Started {{date}}"
-    },
     "failedAt": {
       "default": "Failed at: {{node}}"
     },
-    "summary": {
-      "default": "{{status}}, {{date}}"
+    "day": {
+      "today": "Today",
+      "yesterday": "Yesterday"
+    }
+  },
+  "steps": {
+    "title": {
+      "default": "The chain"
+    },
+    "condition": {
+      "default": "Condition",
+      "mark": "If",
+      "stops": "If it is not met, the AREA stops there."
+    },
+    "otherwise": {
+      "default": "Runs when the condition is not met."
     }
   }
 }

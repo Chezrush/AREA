@@ -8,6 +8,7 @@
 - **Superseded by**: [ADR 0010](0010-work-queue-river.md), partially (work queue only)
 - **Updated**: 2026-12-14, state of the services and of the follow-up (last section); the decision does not change
 - **Updated**: 2026-12-21, rate limiting, Google and health checks are built (last section); the decision does not change
+- **Updated**: 2026-12-29, AI-PROMPT is built in `connector`, not in `workflow`: the version is a parameter of a reaction, so `workflow` checks it on save like any other one ([AI-PROMPT](../features/ai-prompt.md))
 
 ## Context
 
@@ -109,8 +110,8 @@ accept this one.
 |---|---|---|
 | `gateway` | REST API for accounts, connections, catalogue, workflows and runs; signs the internal token | Removing a connection (answers `501`); rate limiting; webhook route |
 | `identity` | Registration, email confirmation, login, sessions | OIDC; account deletion and export |
-| `connector` | Catalogue, OAuth 2.0 connections, encrypted tokens, polls and reactions for GitHub, Discord and Spotify | Webhooks |
-| `workflow` | Storage, immutable versions, checks on save, hooks sent to `engine` | AI-PROMPT |
+| `connector` | Catalogue, OAuth 2.0 connections, encrypted tokens, polls and reactions for GitHub, Discord and Spotify; versioned prompts (AI-PROMPT) | Webhooks |
+| `workflow` | Storage, immutable versions, checks on save, hooks sent to `engine` | - |
 | `engine` | Three processes from one image (`api`, `scheduler`, `worker`): hooks, runs, condition, retries, history | Replaying a failed run; AI-REVIEW |
 
 `compose.yaml` starts them behind Traefik with the web client on `/`, and `compose.prod.yaml` deploys
