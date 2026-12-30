@@ -586,6 +586,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/dead-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The failed runs of the user, kept to be inspected
+         * @description Newest first. Every run that fails leaves one dead letter: after its last attempt when the error
+         *     was transient, at once otherwise. The run itself stays in the history as `failed`. Codes:
+         *     `auth.unauthenticated`, `request.invalid` (unknown cursor).
+         */
+        get: operations["listDeadLetters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dead-letters/{deadLetterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A dead letter with the inputs of its failed step
+         * @description Codes: `auth.unauthenticated`, `dead_letter.not_found`.
+         */
+        get: operations["getDeadLetter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1103,6 +1145,33 @@ export interface components {
             errorCode?: components["schemas"]["ErrorCode"];
             nothingToDo?: components["schemas"]["NothingToDo"];
             nodes?: components["schemas"]["RunNodes"];
+        };
+        DeadLetter: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            runId: string;
+            /** Format: uuid */
+            workflowId: string;
+            /** @description Current name of the workflow. Absent when it has been deleted. */
+            workflowName?: string;
+            /** @description Version that ran. Absent when the workflow has been deleted. */
+            workflowVersion?: number;
+            nodeId: components["schemas"]["NodeId"];
+            node?: components["schemas"]["RunNode"];
+            /** @description Attempts made at the failed node. */
+            attempts: number;
+            errorCode: components["schemas"]["ErrorCode"];
+            errorDetail?: components["schemas"]["StepErrorDetail"];
+            createdAt: components["schemas"]["Timestamp"];
+            /** @description Parameters of the last attempt, once their references were replaced. Absent from the list. */
+            inputs?: {
+                [key: string]: unknown;
+            };
+        };
+        DeadLetterPage: {
+            items: components["schemas"]["DeadLetter"][];
+            nextCursor?: string;
         };
         RunSummaryPage: {
             items: components["schemas"]["RunSummary"][];
@@ -2233,6 +2302,61 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listDeadLetters: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of dead letters. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadLetterPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getDeadLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deadLetterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dead letter. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadLetter"];
+                };
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];

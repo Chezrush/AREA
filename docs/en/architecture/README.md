@@ -132,7 +132,10 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     job scheduled after a growing delay (`ENGINE_STEP_MAX_ATTEMPTS`, `ENGINE_STEP_RETRY_DELAY`,
     `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), longer if the provider asked for it. Every
     attempt sends the same key `run_id:node_id`. The time and the error of each attempt of a retried step are
-    kept in `run_step_attempts`.
+    kept in `run_step_attempts`. When a run fails, after its last attempt or at once for an error that a
+    new attempt cannot fix, the transaction that ends it also writes a row of `dead_letters`: the run and the
+    node that failed. The error, the attempts and the inputs stay in `run_steps`, where the row leads.
+    `GET /v1/dead-letters` lists them and `GET /v1/dead-letters/{deadLetterId}` adds the inputs.
 17. `engine api` serves the run metrics on `GET /metrics` in the Prometheus format
     (`ENGINE_METRICS_ADDR`): `area_runs_total{status}` and `area_run_duration_seconds{status}`, from the
     creation of the run to its end. They are read at scrape time from the recorded runs, through the views
@@ -276,7 +279,7 @@ belong to the human review, which is **Planned**.
 | The database is down or unreachable | `/health` answers `503` with `database` failing; the services stay up and reconnect when it returns | **Built** |
 | A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available. Polls and steps have separate queues and workers, so slow polls do not hold the steps | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
 | A transient step error | Bounded retries with growing delays; a side effect is retried only if it is idempotent or carries the key `run_id:node_id` | **Built** (`engine` step job; the key is sent on every attempt) |
-| Retries exhausted | The step and the run are `failed` with the cause and every attempt in their history; replaying them is **Planned** | **Built** in part |
+| Retries exhausted | The step and the run are `failed` with the cause and every attempt in their history, and the run is kept in the dead letter store; replaying them is **Planned** | **Built** in part |
 | A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent. After a hard stop this takes about three minutes by default ([ADR 0010](../adr/0010-work-queue-river.md)) | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
 | The same event received twice | Rejected by a unique constraint | **Built** (`engine` event ingestion) |
 | A referenced value is missing | The step and the run fail with `template.missing_value` and no later reaction runs | **Built** as ADR 0003 proposes; the choice is still open, see § 10 |
@@ -292,7 +295,7 @@ tables of all four schemas are **built**.
 | `identity` | `users`, `email_confirmations`, `sessions` |
 | `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys` |
-| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, job queue tables |
+| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `dead_letters`, job queue tables |
 
 - Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
 - Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions. No

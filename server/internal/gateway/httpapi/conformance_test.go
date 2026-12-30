@@ -123,9 +123,11 @@ var operationCodes = map[string]map[int][]string{
 		422: {"request.validation_failed"},
 		429: {"run.rate_limited"},
 	},
-	"getRun":      {401: {"auth.unauthenticated"}, 404: {"run.not_found"}},
-	"listAllRuns": {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
-	"countRuns":   {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
+	"getRun":          {401: {"auth.unauthenticated"}, 404: {"run.not_found"}},
+	"listAllRuns":     {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
+	"countRuns":       {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
+	"listDeadLetters": {401: {"auth.unauthenticated"}},
+	"getDeadLetter":   {401: {"auth.unauthenticated"}, 404: {"dead_letter.not_found"}},
 	"getRunStats": {
 		401: {"auth.unauthenticated"},
 		404: {"workflow.not_found"},
@@ -253,7 +255,7 @@ func workingFakes(t *testing.T) *fakes {
 		},
 		connector: fakeConnector{fakeConnections: &fakeConnections{}, catalog: someCatalog(t)},
 		workflows: &fakeWorkflows{versions: map[string]int32{"current": 2}},
-		runs:      &fakeRuns{runs: []*enginev1.Run{runWithEveryField(t)}, next: "after", stats: statsWithEveryField(), counts: &enginev1.CountRunsResponse{Total: 1, Failed: 1}},
+		runs:      &fakeRuns{runs: []*enginev1.Run{runWithEveryField(t)}, next: "after", stats: statsWithEveryField(), counts: &enginev1.CountRunsResponse{Total: 1, Failed: 1}, letters: []*enginev1.DeadLetter{aDeadLetter("current")}},
 		limits:    noLimits(),
 	}
 }
@@ -577,6 +579,19 @@ func contractCases(t *testing.T) []contractCase {
 			apperr.ToGRPC("area.workflow", apperr.Invalid(apperr.Field{Pointer: "/triggerValues/nope", Code: apperr.ValidationInvalid})))},
 		{operation: "startRun", status: 429, code: apperr.RunRateLimited, body: "{}", arrange: tooManyAttempts, sends: "Retry-After"},
 		{operation: "startRun", status: 503, code: apperr.ServerUnavailable, body: "{}", arrange: engineAnswers(down)},
+
+		{operation: "listDeadLetters", status: 200, query: "limit=5&cursor=c"},
+		{operation: "listDeadLetters", status: 400, code: apperr.RequestInvalid, query: "limit=101"},
+		{operation: "listDeadLetters", status: 400, code: apperr.RequestInvalid, query: "cursor=%ff"},
+		unauthenticated("listDeadLetters"),
+		{operation: "listDeadLetters", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
+		{operation: "getDeadLetter", status: 200},
+		{operation: "getDeadLetter", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("getDeadLetter"),
+		{operation: "getDeadLetter", status: 404, code: apperr.DeadLetterNotFound, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.DeadLetterNotFound, "no such dead letter")))},
+		{operation: "getDeadLetter", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
 
 		{operation: "getRun", status: 200},
 		{operation: "getRun", status: 304, header: map[string]string{"If-None-Match": "*"}},

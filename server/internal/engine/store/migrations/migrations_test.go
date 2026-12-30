@@ -256,3 +256,33 @@ SELECT has_table_privilege('grafana', 'stats_run_history', 'SELECT'),
 	}
 	check("down", false)
 }
+
+// The runs that failed before the dead letter store enter it.
+func TestEarlierFailuresBecomeDeadLetters(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.NewPool(t)
+	p := newProvider(t, pool)
+	if _, err := p.UpTo(ctx, 20261227115200); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	for i, end := range []string{"failed", "succeeded"} {
+		run := insertRun(ctx, t, pool, "running")
+		_, err := pool.Exec(ctx, `INSERT INTO run_steps (id, run_id, node_id, status) VALUES (gen_random_uuid(), $1, 'a', 'succeeded'), (gen_random_uuid(), $1, 'b', $2)`, run, end)
+		if err == nil {
+			_, err = pool.Exec(ctx, `UPDATE runs SET status = $2, finished_at = now() WHERE id = $1`, run, end)
+		}
+		if err != nil {
+			t.Fatalf("run %d: %v", i, err)
+		}
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	var total, right int
+	err := pool.QueryRow(ctx, `
+SELECT count(*), count(*) FILTER (WHERE d.node_id = 'b' AND r.status = 'failed' AND d.user_id = r.user_id AND d.created_at = r.finished_at)
+FROM dead_letters d JOIN runs r ON r.id = d.run_id`).Scan(&total, &right)
+	if err != nil || total != 1 || right != 1 {
+		t.Errorf("%d dead letters, %d right, %v; want one", total, right, err)
+	}
+}

@@ -185,12 +185,7 @@ func (s *Store) Get(ctx context.Context, userID, runID uuid.UUID) (Run, error) {
 
 			SkippedReason: st.SkippedReason.String,
 			Attempts:      attempts[st.NodeID],
-		}
-		if st.ProviderStatus.Valid || st.ProviderReason.Valid || st.RetryAfterSeconds.Valid {
-			step.Failure = &Failure{
-				Status: int(st.ProviderStatus.Int32), Reason: st.ProviderReason.String,
-				RetryAfter: time.Duration(st.RetryAfterSeconds.Int32) * time.Second,
-			}
+			Failure:       toFailure(st.ProviderStatus, st.ProviderReason, st.RetryAfterSeconds),
 		}
 		if err := json.Unmarshal(st.Inputs, &step.Inputs); err != nil {
 			return Run{}, fmt.Errorf("runs: inputs of %s: %w", st.NodeID, err)
@@ -216,6 +211,14 @@ func readAttempts(ctx context.Context, q *db.Queries, runID pgtype.UUID) (map[st
 		})
 	}
 	return attempts, nil
+}
+
+// toFailure is nil for a step that recorded no answer of a provider.
+func toFailure(status pgtype.Int4, reason pgtype.Text, retryAfter pgtype.Int4) *Failure {
+	if !status.Valid && !reason.Valid && !retryAfter.Valid {
+		return nil
+	}
+	return &Failure{Status: int(status.Int32), Reason: reason.String, RetryAfter: time.Duration(retryAfter.Int32) * time.Second}
 }
 
 func toRun(r db.GetRunRow) (Run, error) {

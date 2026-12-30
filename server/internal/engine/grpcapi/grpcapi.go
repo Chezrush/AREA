@@ -247,6 +247,7 @@ func runProto(r runs.Run) (*enginev1.Run, error) {
 			ErrorCode:  st.ErrorCode,
 
 			SkippedReason: skippedReasons[st.SkippedReason],
+			Failure:       failureProto(st.Failure),
 		}
 		for _, a := range st.Attempts {
 			step.Attempts = append(step.Attempts, &enginev1.StepAttempt{
@@ -254,15 +255,20 @@ func runProto(r runs.Run) (*enginev1.Run, error) {
 				StartedAt: timestamppb.New(a.StartedAt), ErrorCode: a.ErrorCode,
 			})
 		}
-		if f := st.Failure; f != nil {
-			step.Failure = &enginev1.StepFailure{ProviderStatus: int32(f.Status), Reason: f.Reason} //nolint:gosec // G115: an HTTP status
-			if f.RetryAfter > 0 {
-				step.Failure.RetryAfter = durationpb.New(f.RetryAfter)
-			}
-		}
 		pb.Steps = append(pb.Steps, step)
 	}
 	return pb, nil
+}
+
+func failureProto(f *runs.Failure) *enginev1.StepFailure {
+	if f == nil {
+		return nil
+	}
+	pb := &enginev1.StepFailure{ProviderStatus: int32(f.Status), Reason: f.Reason} //nolint:gosec // G115: an HTTP status
+	if f.RetryAfter > 0 {
+		pb.RetryAfter = durationpb.New(f.RetryAfter)
+	}
+	return pb
 }
 
 func timestamp(t *time.Time) *timestamppb.Timestamp {

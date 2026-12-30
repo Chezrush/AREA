@@ -139,7 +139,11 @@ production).
     suivant est une nouvelle tâche planifiée après un délai croissant (`ENGINE_STEP_MAX_ATTEMPTS`,
     `ENGINE_STEP_RETRY_DELAY`, `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), plus long si le
     fournisseur l'a demandé. Chaque essai envoie la même clé `run_id:node_id`. L'heure et l'erreur de
-    chaque essai d'une étape réessayée sont gardées dans `run_step_attempts`.
+    chaque essai d'une étape réessayée sont gardées dans `run_step_attempts`. Quand un run échoue, après
+    son dernier essai ou tout de suite pour une erreur qu'un nouvel essai ne peut pas corriger, la transaction
+    qui le termine écrit aussi une ligne de `dead_letters` : le run et le nœud en échec. L'erreur, les essais et
+    les entrées restent dans `run_steps`, où mène la ligne. `GET /v1/dead-letters` les liste et
+    `GET /v1/dead-letters/{deadLetterId}` ajoute les entrées.
 17. `engine api` sert les métriques des runs sur `GET /metrics` au format Prometheus
     (`ENGINE_METRICS_ADDR`) : `area_runs_total{status}` et `area_run_duration_seconds{status}`, de la
     création du run à sa fin. Elles sont lues à chaque collecte dans les runs enregistrés, par les vues
@@ -291,7 +295,7 @@ le moteur ne pose aujourd'hui que `queued`, `running`, `retrying`, `succeeded` e
 | La base de données est arrêtée ou injoignable | `/health` répond `503` avec `database` en échec ; les services restent démarrés et se reconnectent à son retour | **Construit** |
 | Un tiers est lent ou en erreur | Chaque appel a un délai ; polls et étapes s'exécutent hors de la requête HTTP, l'API reste disponible. Polls et étapes ont des files et des workers séparés : des polls lents ne bloquent pas les étapes | **Construit** (tâches poll et step d'`engine`) ; un test de bout en bout arrête le worker pendant qu'une étape attend sa prochaine tentative et que de nouvelles issues sont ouvertes, puis le relance : chaque run se termine, chaque réaction une seule fois (`server/internal/e2e`) |
 | Erreur passagère d'une étape | Réessais bornés à délais croissants ; un effet de bord n'est réessayé que s'il est idempotent ou porte la clé `run_id:node_id` | **Construit** (tâche step d'`engine` ; la clé part à chaque essai) |
-| Réessais épuisés | L'étape et le run passent en `failed` avec la cause, chaque essai reste dans leur historique ; les rejouer est **prévu** | **Construit** en partie |
+| Réessais épuisés | L'étape et le run passent en `failed` avec la cause, chaque essai reste dans leur historique et le run est gardé dans la dead letter store ; les rejouer est **prévu** | **Construit** en partie |
 | Un worker s'arrête en pleine tâche | La tâche est redonnée : livraison au moins une fois, donc chaque traitement est idempotent. Après un arrêt brutal, cela prend environ trois minutes par défaut ([ADR 0010](../adr/0010-work-queue-river.md)) | **Construit** (tâches poll et step d'`engine`) ; un test de bout en bout arrête le worker pendant qu'une étape attend sa prochaine tentative et que de nouvelles issues sont ouvertes, puis le relance : chaque run se termine, chaque réaction une seule fois (`server/internal/e2e`) |
 | Le même événement reçu deux fois | Refusé par une contrainte d'unicité | **Construit** (réception des événements d'`engine`) |
 | Une valeur référencée manque | L'étape et le run échouent avec `template.missing_value` et aucune réaction suivante ne s'exécute | **Construit** comme le propose l'ADR 0003 ; le choix reste ouvert, voir § 10 |
@@ -307,7 +311,7 @@ tables des quatre schémas sont **construites**.
 | `identity` | `users`, `email_confirmations`, `sessions` |
 | `connector` | `connections`, `connection_tokens` (chiffrés), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (jamais modifiées), `idempotency_keys` |
-| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, tables de la file de tâches |
+| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `dead_letters`, tables de la file de tâches |
 
 - Les clés sont des UUIDv7 créés par l'application. Les énumérations sont des `text` avec `CHECK`.
 - Les suppressions sont définitives, pour le RGPD : supprimer un utilisateur supprime ses

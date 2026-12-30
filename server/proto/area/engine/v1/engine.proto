@@ -68,6 +68,19 @@ service EngineService {
   // is NOT_FOUND, never PERMISSION_DENIED.
   rpc GetRun(GetRunRequest) returns (GetRunResponse);
 
+  // ListDeadLetters lists the failed runs of the caller that the store keeps,
+  // newest first, cursor-paginated. A run enters it in the transaction that
+  // fails it: a transient failure once its attempts have run out, any other at
+  // once.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: limit or cursor),
+  // UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+  rpc ListDeadLetters(ListDeadLettersRequest) returns (ListDeadLettersResponse);
+
+  // GetDeadLetter returns one dead letter of the caller with the inputs of the
+  // failed step. Another user's is NOT_FOUND (dead_letter.not_found).
+  rpc GetDeadLetter(GetDeadLetterRequest) returns (GetDeadLetterResponse);
+
   // GetRunStats counts the caller's runs over a period of UTC days, from the
   // same rows as the history. A run counts on the day it was created.
   //
@@ -389,4 +402,50 @@ message StartRunRequest {
 // StartRunResponse identifies the new run.
 message StartRunResponse {
   string run_id = 1;
+}
+
+// DeadLetter is a run that failed, and the step that failed it.
+message DeadLetter {
+  string id = 1;
+  string run_id = 2;
+  string workflow_id = 3;
+  string workflow_version_id = 4;
+  // The node that failed.
+  string node_id = 5;
+  // Attempts made at that node.
+  int32 attempts = 6;
+  // Error code of the last attempt.
+  string error_code = 7;
+  // Last failure at the provider; absent without one.
+  StepFailure failure = 8;
+  // When the run failed.
+  google.protobuf.Timestamp created_at = 9;
+  // Parameters of the last attempt, after substitution. Empty in
+  // ListDeadLetters, filled by GetDeadLetter.
+  google.protobuf.Struct inputs = 10;
+}
+
+// ListDeadLettersRequest paginates the caller's dead letters.
+message ListDeadLettersRequest {
+  // Default 20, maximum 100.
+  int32 limit = 1;
+  // Opaque cursor from a previous response; empty for the first page.
+  string cursor = 2;
+}
+
+// ListDeadLettersResponse is one page of dead letters.
+message ListDeadLettersResponse {
+  repeated DeadLetter dead_letters = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+}
+
+// GetDeadLetterRequest names one dead letter.
+message GetDeadLetterRequest {
+  string dead_letter_id = 1;
+}
+
+// GetDeadLetterResponse is the dead letter.
+message GetDeadLetterResponse {
+  DeadLetter dead_letter = 1;
 }

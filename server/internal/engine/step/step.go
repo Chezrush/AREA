@@ -249,7 +249,8 @@ func (w *Worker) scope(ctx context.Context, q *db.Queries, runID uuid.UUID, trig
 }
 
 // save stores the step and moves the run on in one transaction: the next
-// step is queued only if this one is recorded.
+// step is queued only if this one is recorded, and no run fails without its
+// dead letter.
 func (w *Worker) save(ctx context.Context, runID uuid.UUID, nodeID string, attempt int, started time.Time, res result, v remote.Version) error {
 	status := "succeeded"
 	if res.failCode != "" {
@@ -289,6 +290,14 @@ func (w *Worker) save(ctx context.Context, runID uuid.UUID, nodeID string, attem
 		}
 		if err != nil {
 			return fmt.Errorf("step: finish run: %w", err)
+		}
+		if res.failCode != "" {
+			err := q.KeepDeadLetter(ctx, db.KeepDeadLetterParams{
+				ID: pgUUID(uuid.NewV7()), RunID: pgUUID(runID), NodeID: nodeID, CreatedAt: now,
+			})
+			if err != nil {
+				return fmt.Errorf("step: keep dead letter: %w", err)
+			}
 		}
 		done, finishedAt = &row, now.Time
 		return nil

@@ -26,6 +26,8 @@ type Runs interface {
 	StartRun(ctx context.Context, in *enginev1.StartRunRequest, opts ...grpc.CallOption) (*enginev1.StartRunResponse, error)
 	CountRuns(ctx context.Context, in *enginev1.CountRunsRequest, opts ...grpc.CallOption) (*enginev1.CountRunsResponse, error)
 	GetRun(ctx context.Context, in *enginev1.GetRunRequest, opts ...grpc.CallOption) (*enginev1.GetRunResponse, error)
+	ListDeadLetters(ctx context.Context, in *enginev1.ListDeadLettersRequest, opts ...grpc.CallOption) (*enginev1.ListDeadLettersResponse, error)
+	GetDeadLetter(ctx context.Context, in *enginev1.GetDeadLetterRequest, opts ...grpc.CallOption) (*enginev1.GetDeadLetterResponse, error)
 	GetRunStats(ctx context.Context, in *enginev1.GetRunStatsRequest, opts ...grpc.CallOption) (*enginev1.GetRunStatsResponse, error)
 }
 
@@ -74,7 +76,7 @@ func (s *Server) ListRuns(ctx context.Context, request ListRunsRequestObject) (L
 		return nil, err
 	}
 
-	described, err := s.describe(ctx, res.GetRuns())
+	described, err := describe(ctx, s, res.GetRuns())
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +109,7 @@ func (s *Server) GetRun(ctx context.Context, request GetRunRequestObject) (GetRu
 		return nil, err
 	}
 	run := res.GetRun()
-	described, err := s.describe(ctx, []*enginev1.Run{run})
+	described, err := describe(ctx, s, []*enginev1.Run{run})
 	if err != nil {
 		return nil, err
 	}
@@ -138,9 +140,12 @@ func (s *Server) GetRun(ctx context.Context, request GetRunRequestObject) (GetRu
 	return GetRun200JSONResponse{Body: body, Headers: GetRun200ResponseHeaders{ETag: etag, XRequestID: &id}}, nil
 }
 
+// executed is what ran one version of a workflow.
+type executed interface{ GetWorkflowVersionId() string }
+
 // describe reads the versions that runs executed in one call, by identifier. A
 // version whose workflow was deleted is missing.
-func (s *Server) describe(ctx context.Context, runs []*enginev1.Run) (map[string]*workflowv1.VersionDescription, error) {
+func describe[E executed](ctx context.Context, s *Server, runs []E) (map[string]*workflowv1.VersionDescription, error) {
 	ask := &workflowv1.DescribeVersionsRequest{}
 	for _, run := range runs {
 		if id := run.GetWorkflowVersionId(); !slices.Contains(ask.GetVersionIds(), id) {
