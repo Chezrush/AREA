@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"fmt"
-	"unicode/utf8"
 	"uuid"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
@@ -60,13 +59,9 @@ func (s *Server) ReplayDeadLetter(ctx context.Context, request ReplayDeadLetterR
 // replayOf asks engine to replay a run, unless the workflow it executed was
 // deleted: its graph is gone, and the replay could only fail.
 func replayOf[E executed](ctx context.Context, s *Server, runID string, ran E, key *string) (uuid.UUID, error) {
-	ask := &enginev1.ReplayRunRequest{RunId: runID}
-	if key != nil {
-		// A header may hold any byte, a protobuf string only UTF-8.
-		if !utf8.ValidString(*key) {
-			return uuid.UUID{}, apperr.New(apperr.RequestInvalid, "The Idempotency-Key header is not UTF-8.")
-		}
-		ask.IdempotencyKey = *key
+	sent, err := idempotencyKey(key)
+	if err != nil {
+		return uuid.UUID{}, err
 	}
 	described, err := describe(ctx, s, []E{ran})
 	if err != nil {
@@ -75,7 +70,7 @@ func replayOf[E executed](ctx context.Context, s *Server, runID string, ran E, k
 	if _, ok := described[ran.GetWorkflowVersionId()]; !ok {
 		return uuid.UUID{}, apperr.New(apperr.RunNotReplayable, "The workflow of this run was deleted.")
 	}
-	res, err := s.runs.ReplayRun(ctx, ask)
+	res, err := s.runs.ReplayRun(ctx, &enginev1.ReplayRunRequest{RunId: runID, IdempotencyKey: sent})
 	if err != nil {
 		return uuid.UUID{}, err
 	}

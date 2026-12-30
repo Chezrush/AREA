@@ -42,7 +42,7 @@ func (q *Queries) GetHookForEvents(ctx context.Context, id pgtype.UUID) (GetHook
 }
 
 const getHookOfWorkflow = `-- name: GetHookOfWorkflow :one
-SELECT id, trigger_node_id
+SELECT id
 FROM hooks
 WHERE workflow_id = $1 AND user_id = $2
 FOR SHARE
@@ -53,15 +53,35 @@ type GetHookOfWorkflowParams struct {
 	UserID     pgtype.UUID
 }
 
-type GetHookOfWorkflowRow struct {
-	ID            pgtype.UUID
-	TriggerNodeID string
+func (q *Queries) GetHookOfWorkflow(ctx context.Context, arg GetHookOfWorkflowParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getHookOfWorkflow, arg.WorkflowID, arg.UserID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
-func (q *Queries) GetHookOfWorkflow(ctx context.Context, arg GetHookOfWorkflowParams) (GetHookOfWorkflowRow, error) {
-	row := q.db.QueryRow(ctx, getHookOfWorkflow, arg.WorkflowID, arg.UserID)
-	var i GetHookOfWorkflowRow
-	err := row.Scan(&i.ID, &i.TriggerNodeID)
+const getRunStartedWith = `-- name: GetRunStartedWith :one
+SELECT r.id, r.workflow_id, r.trigger_outputs
+FROM run_start_keys k
+JOIN runs r ON r.id = k.run_id
+WHERE k.user_id = $1 AND k.key = $2
+`
+
+type GetRunStartedWithParams struct {
+	UserID pgtype.UUID
+	Key    string
+}
+
+type GetRunStartedWithRow struct {
+	ID             pgtype.UUID
+	WorkflowID     pgtype.UUID
+	TriggerOutputs []byte
+}
+
+func (q *Queries) GetRunStartedWith(ctx context.Context, arg GetRunStartedWithParams) (GetRunStartedWithRow, error) {
+	row := q.db.QueryRow(ctx, getRunStartedWith, arg.UserID, arg.Key)
+	var i GetRunStartedWithRow
+	err := row.Scan(&i.ID, &i.WorkflowID, &i.TriggerOutputs)
 	return i, err
 }
 
@@ -147,4 +167,26 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
 		arg.TraceID,
 	)
 	return err
+}
+
+const takeStartKey = `-- name: TakeStartKey :execrows
+INSERT INTO run_start_keys (user_id, key, run_id)
+VALUES ($1, $2, $3)
+ON CONFLICT ON CONSTRAINT pk_run_start_keys DO NOTHING
+`
+
+type TakeStartKeyParams struct {
+	UserID pgtype.UUID
+	Key    string
+	RunID  pgtype.UUID
+}
+
+// No row when a run was already started with this key. A request that takes it at the same time is
+// waited for.
+func (q *Queries) TakeStartKey(ctx context.Context, arg TakeStartKeyParams) (int64, error) {
+	result, err := q.db.Exec(ctx, takeStartKey, arg.UserID, arg.Key, arg.RunID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

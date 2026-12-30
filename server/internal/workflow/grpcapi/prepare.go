@@ -16,9 +16,9 @@ func (s *Server) PrepareRun(ctx context.Context, req *workflowv1.PrepareRunReque
 	if err != nil {
 		return nil, s.fail(ctx, err)
 	}
-	version, err := s.workflows.PrepareRun(ctx, user, id, req.GetTriggerValues())
+	ready, err := s.workflows.PrepareRun(ctx, user, id, req.GetTriggerValues())
 	if err != nil {
 		return nil, s.fail(ctx, err)
 	}
-	return &workflowv1.PrepareRunResponse{WorkflowVersionId: version.String()}, nil
+	return &workflowv1.PrepareRunResponse{WorkflowVersionId: ready.VersionID.String(), TriggerNodeId: ready.TriggerNodeID}, nil
 }

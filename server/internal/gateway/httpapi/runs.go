@@ -24,6 +24,7 @@ import (
 type Runs interface {
 	ListRuns(ctx context.Context, in *enginev1.ListRunsRequest, opts ...grpc.CallOption) (*enginev1.ListRunsResponse, error)
 	StartRun(ctx context.Context, in *enginev1.StartRunRequest, opts ...grpc.CallOption) (*enginev1.StartRunResponse, error)
+	FindStartedRun(ctx context.Context, in *enginev1.FindStartedRunRequest, opts ...grpc.CallOption) (*enginev1.FindStartedRunResponse, error)
 	CountRuns(ctx context.Context, in *enginev1.CountRunsRequest, opts ...grpc.CallOption) (*enginev1.CountRunsResponse, error)
 	GetRun(ctx context.Context, in *enginev1.GetRunRequest, opts ...grpc.CallOption) (*enginev1.GetRunResponse, error)
 	ReplayRun(ctx context.Context, in *enginev1.ReplayRunRequest, opts ...grpc.CallOption) (*enginev1.ReplayRunResponse, error)
@@ -127,7 +128,10 @@ func (s *Server) GetRun(ctx context.Context, request GetRunRequestObject) (GetRu
 	if err != nil {
 		return nil, fmt.Errorf("run %s: %w", run.GetId(), err)
 	}
-	received, skipped := run.GetTriggerOutputs().AsMap(), skippedSteps(run.GetSteps())
+	if body.ReplayRunId, err = optionalUUID(run.GetReplayRunId()); err != nil {
+		return nil, fmt.Errorf("run %s replayed by %q: %w", run.GetId(), run.GetReplayRunId(), err)
+	}
+	received, skipped := run.GetTriggerOutputs().AsMap(), skippedSteps(run, version.GetNodes())
 	body.Steps, body.SkippedSteps, body.TriggerOutputs = &steps, &skipped, &received
 	encoded, err := json.Marshal(body)
 	if err != nil {

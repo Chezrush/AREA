@@ -41,13 +41,24 @@ service EngineService {
   // StartRun starts a run of the caller's workflow without an event. The run and
   // its first step job are created in one transaction, and the call returns
   // before any step has run. The caller checked the version and the outputs with
-  // WorkflowService.PrepareRun; a version of another user could not be read by
-  // the worker.
+  // WorkflowService.PrepareRun, which also names the trigger node of that
+  // version; a version of another user could not be read by the worker.
   //
-  // Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID),
-  // NOT_FOUND (workflow.not_found: engine has no hook for this workflow of the
-  // caller), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+  // Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID, no
+  // trigger node, unreadable key), NOT_FOUND (workflow.not_found: engine has no
+  // hook for this workflow of the caller), FAILED_PRECONDITION
+  // (idempotency.key_reused: the key started a run of another workflow or with
+  // other outputs), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
   rpc StartRun(StartRunRequest) returns (StartRunResponse);
+
+  // FindStartedRun returns the run that a request of the caller already started
+  // with its idempotency key. It is asked before PrepareRun, so that a repeated
+  // request gets its run even when the workflow changed since.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID, key
+  // empty or unreadable), FAILED_PRECONDITION (idempotency.key_reused),
+  // UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+  rpc FindStartedRun(FindStartedRunRequest) returns (FindStartedRunResponse);
 
   // ReplayRun starts a failed run of the caller again, as a new run of the same
   // version that begins at the failed node. The steps that had succeeded are
@@ -293,6 +304,9 @@ message Run {
   string last_node_id = 13;
   // The failed run that this one replays; empty for another run.
   string replay_of = 14;
+  // The run that replays this one; empty when none does. Empty in ListRuns,
+  // filled by GetRun.
+  string replay_run_id = 15;
 }
 
 // ListRunsRequest filters and paginates the caller's runs.
@@ -417,10 +431,28 @@ message StartRunRequest {
   string workflow_version_id = 2;
   // What the trigger publishes in this run.
   google.protobuf.Struct trigger_outputs = 3;
+  // The trigger of that version, where the run starts.
+  string trigger_node_id = 4;
+  // Optional, 255 characters at most, one use per user: the same request with
+  // the same key returns the first run.
+  string idempotency_key = 5;
 }
 
 // StartRunResponse identifies the new run.
 message StartRunResponse {
+  string run_id = 1;
+}
+
+// FindStartedRunRequest is a request that may have been sent before.
+message FindStartedRunRequest {
+  string workflow_id = 1;
+  google.protobuf.Struct trigger_outputs = 2;
+  string idempotency_key = 3;
+}
+
+// FindStartedRunResponse identifies the run already started.
+message FindStartedRunResponse {
+  // Empty when the key was never used.
   string run_id = 1;
 }
 

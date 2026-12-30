@@ -12,6 +12,8 @@ sql:
       - internal/engine/store/migrations/20261227115200_run_step_detail.sql
       - internal/engine/store/migrations/20261227120000_dead_letters.sql
       - internal/engine/store/migrations/20261227123000_run_replay.sql
+      - internal/engine/store/migrations/20261228090000_run_start_keys.sql
+      - internal/engine/store/migrations/20261228093000_run_replay_repair.sql
     queries: internal/engine/store/queries
     gen:
       go:

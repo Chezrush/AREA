@@ -888,8 +888,12 @@ type Run struct {
 	// ReplayOf The failed run that this one replays. Absent on another run.
 	ReplayOf *ReplayOf `json:"replayOf,omitempty"`
 
+	// ReplayRunId Run that replays this one. Absent when none does: a failed run can then be replayed. Only in
+	// `GET /v1/runs/{runId}`.
+	ReplayRunId *openapi_types.UUID `json:"replayRunId,omitempty"`
+
 	// SkippedSteps Nodes that the run did not and will not reach, with the reason. Only in `GET /v1/runs/{runId}`.
-	// It is empty for a run that finished before this field existed.
+	// Of the runs that finished before this field existed, only the failed ones have it.
 	SkippedSteps *[]SkippedStep `json:"skippedSteps,omitempty"`
 
 	// StartedAt RFC 3339, in UTC.
@@ -1126,10 +1130,10 @@ type RunSummary struct {
 	Status     RunStatus          `json:"status"`
 	WorkflowId openapi_types.UUID `json:"workflowId"`
 
-	// WorkflowName Current name of the workflow. Absent when it has been deleted.
+	// WorkflowName Current name of the workflow. Absent when it has been deleted or cannot be read now.
 	WorkflowName *string `json:"workflowName,omitempty"`
 
-	// WorkflowVersion Version that ran. Absent when the workflow has been deleted.
+	// WorkflowVersion Version that ran. Absent when the workflow has been deleted or cannot be read now.
 	WorkflowVersion *int `json:"workflowVersion,omitempty"`
 }
 
@@ -1670,6 +1674,16 @@ type ListRunsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// StartRunParams defines parameters for StartRun.
+type StartRunParams struct {
+	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
+	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
+	// `409 idempotency.in_progress`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListWorkflowVersionsParams defines parameters for ListWorkflowVersions.
 type ListWorkflowVersionsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -1793,7 +1807,7 @@ type ServerInterface interface {
 	ListRuns(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params ListRunsParams)
 	// StartRun Run a workflow now, without waiting for its trigger
 	// (POST /v1/workflows/{workflowId}/runs)
-	StartRun(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
+	StartRun(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params StartRunParams)
 	// ListWorkflowVersions Versions of a workflow, newest first
 	// (GET /v1/workflows/{workflowId}/versions)
 	ListWorkflowVersions(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params ListWorkflowVersionsParams)
@@ -2996,8 +3010,32 @@ func (siw *ServerInterfaceWrapper) StartRun(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StartRunParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StartRun(w, r, workflowId)
+		siw.Handler.StartRun(w, r, workflowId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7570,6 +7608,7 @@ func (response ListRunsdefaultApplicationProblemPlusJSONResponse) VisitListRunsR
 
 type StartRunRequestObject struct {
 	WorkflowId WorkflowId `json:"workflowId"`
+	Params     StartRunParams
 	Body       *StartRunJSONRequestBody
 }
 
@@ -9191,10 +9230,11 @@ func (sh *strictHandler) ListRuns(w http.ResponseWriter, r *http.Request, workfl
 }
 
 // StartRun operation middleware
-func (sh *strictHandler) StartRun(w http.ResponseWriter, r *http.Request, workflowId WorkflowId) {
+func (sh *strictHandler) StartRun(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params StartRunParams) {
 	var request StartRunRequestObject
 
 	request.WorkflowId = workflowId
+	request.Params = params
 
 	var body StartRunJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {

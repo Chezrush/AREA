@@ -119,8 +119,8 @@ service WorkflowService {
   //
   // Errors: NOT_FOUND, FAILED_PRECONDITION (workflow.disabled), INVALID_ARGUMENT
   // (request.validation_failed with a BadRequest detail: a key that the trigger
-  // does not publish, or a value of another type, at "/triggerValues/<key>"),
-  // UNAVAILABLE (the catalogue cannot be read, among others).
+  // does not publish, a value of another type or with a null character, at
+  // "/triggerValues/<key>"), UNAVAILABLE (the catalogue cannot be read, among others).
   rpc PrepareRun(PrepareRunRequest) returns (PrepareRunResponse);
 
   // List returns the caller's workflows, newest first, cursor-paginated.
@@ -553,4 +553,6 @@ message PrepareRunRequest {
 message PrepareRunResponse {
   // Current version of the workflow.
   string workflow_version_id = 1;
+  // Trigger node of that version.
+  string trigger_node_id = 2;
 }

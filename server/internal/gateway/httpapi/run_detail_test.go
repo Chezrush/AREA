@@ -75,6 +75,62 @@ func TestGetRunExplainsAFailure(t *testing.T) {
 	}
 }
 
+// engine could not read the graph at the last attempt, so it recorded no step
+// after the failed one.
+func TestAFailedRunNamesTheNodesThatEngineCouldNotRecord(t *testing.T) {
+	failed, branch := httpapi.SkippedStepReasonPreviousFailed, httpapi.SkippedStepReasonBranchNotTaken
+	step := func(id string, status enginev1.StepStatus, outputs map[string]any) *enginev1.Step {
+		published, err := structpb.NewStruct(outputs)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &enginev1.Step{NodeId: id, Status: status, Attempt: 1, Outputs: published}
+	}
+	const succeeded, broken = enginev1.StepStatus_STEP_STATUS_SUCCEEDED, enginev1.StepStatus_STEP_STATUS_FAILED
+	for name, tt := range map[string]struct {
+		status enginev1.RunStatus
+		steps  []*enginev1.Step
+		want   []httpapi.SkippedStep
+	}{
+		"at the trigger": {enginev1.RunStatus_RUN_STATUS_FAILED, []*enginev1.Step{step("trigger", broken, nil)}, []httpapi.SkippedStep{
+			{NodeId: "c", Reason: failed}, {NodeId: "d", Reason: failed}, {NodeId: "2", Reason: failed},
+		}},
+		"at the condition": {enginev1.RunStatus_RUN_STATUS_FAILED, []*enginev1.Step{step("trigger", succeeded, nil), step("c", broken, nil)}, []httpapi.SkippedStep{
+			{NodeId: "d", Reason: failed}, {NodeId: "2", Reason: failed},
+		}},
+		// The branch that holds was ruled out, not failed.
+		"after the condition": {
+			enginev1.RunStatus_RUN_STATUS_FAILED,
+			[]*enginev1.Step{step("trigger", succeeded, nil), step("c", succeeded, map[string]any{"result": false}), step("2", broken, nil)},
+			[]httpapi.SkippedStep{{NodeId: "d", Reason: branch}},
+		},
+		"not finished": {enginev1.RunStatus_RUN_STATUS_RETRYING, []*enginev1.Step{step("trigger", enginev1.StepStatus_STEP_STATUS_RETRYING, nil)}, []httpapi.SkippedStep{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			run := aRun("current")
+			run.Status, run.Steps = tt.status, tt.steps
+			res := runsCall(t, &fakeWorkflows{versions: map[string]int32{"current": 2}}, &fakeRuns{runs: []*enginev1.Run{run}}, "/v1/runs/"+runID)
+			var body httpapi.Run
+			if err := json.Unmarshal(res.body, &body); err != nil || res.status != http.StatusOK {
+				t.Fatalf("status %d, %v: %s", res.status, err, res.body)
+			}
+			if diff := cmp.Diff(tt.want, *body.SkippedSteps); diff != "" {
+				t.Errorf("skipped steps (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+func TestGetRunNamesItsReplay(t *testing.T) {
+	run := aFailedRun(t)
+	run.ReplayRunId = replayID
+	res := runsCall(t, &fakeWorkflows{versions: map[string]int32{"current": 2}}, &fakeRuns{runs: []*enginev1.Run{run}}, "/v1/runs/"+runID)
+	var body httpapi.Run
+	if err := json.Unmarshal(res.body, &body); err != nil || body.ReplayRunId == nil || body.ReplayRunId.String() != replayID {
+		t.Errorf("status %d, %v: %s", res.status, err, res.body)
+	}
+}
+
 func TestListsLeaveTheDetailOut(t *testing.T) {
 	for _, path := range []string{runsPath, "/v1/runs"} {
 		run := aFailedRun(t)

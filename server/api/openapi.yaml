@@ -717,10 +717,16 @@ paths:
         current version, and its reactions act for real. `triggerValues` stand for what the trigger would
         have published; a reaction that needs a value left out fails with `template.missing_value`.
 
+        With an `Idempotency-Key`, the same request returns the first run, even when the workflow was
+        edited or disabled since. Without one, each request starts a run.
+
         Codes: `auth.unauthenticated`, `workflow.not_found`, `409 workflow.disabled`,
+        `409 idempotency.key_reused` (the key started a run of another workflow, or with other values),
         `429 run.rate_limited` (runs started by one user in a minute). A `422` names each key that the
-        trigger does not publish, or whose value has another type, at `/triggerValues/<key>`
-        (`validation.invalid`).
+        trigger does not publish, or whose value has another type or a null character, at
+        `/triggerValues/<key>` (`validation.invalid`).
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: false
         content:
@@ -763,7 +769,10 @@ paths:
         | Review timed out | `expired` |
 
         The runs of a deleted workflow stay listed, without `workflowName`, `workflowVersion`,
-        `nodes` and `nothingToDo`; `GET /v1/runs/{runId}` answers `404` for them.
+        `nodes` and `nothingToDo`; `GET /v1/runs/{runId}` answers `404` for them. Those four fields are
+        also absent from every run of the page while the workflows cannot be read: the history is
+        answered without them, and has them again later. With `q`, the answer is then
+        `503 server.unavailable`, since the names are needed to filter.
       parameters:
         - $ref: "#/components/parameters/RunWorkflow"
         - name: status
@@ -1588,6 +1597,12 @@ components:
         errorCode: { $ref: "#/components/schemas/ErrorCode" }
         nothingToDo: { $ref: "#/components/schemas/NothingToDo" }
         replayOf: { $ref: "#/components/schemas/ReplayOf" }
+        replayRunId:
+          type: string
+          format: uuid
+          description: |
+            Run that replays this one. Absent when none does: a failed run can then be replayed. Only in
+            `GET /v1/runs/{runId}`.
         nodes: { $ref: "#/components/schemas/RunNodes" }
         steps:
           type: array
@@ -1597,7 +1612,7 @@ components:
           type: array
           description: |
             Nodes that the run did not and will not reach, with the reason. Only in `GET /v1/runs/{runId}`.
-            It is empty for a run that finished before this field existed.
+            Of the runs that finished before this field existed, only the failed ones have it.
           items: { $ref: "#/components/schemas/SkippedStep" }
         triggerOutputs:
           type: object
@@ -1810,11 +1825,11 @@ components:
         workflowId: { type: string, format: uuid }
         workflowName:
           type: string
-          description: Current name of the workflow. Absent when it has been deleted.
+          description: Current name of the workflow. Absent when it has been deleted or cannot be read now.
         workflowVersion:
           type: integer
           minimum: 1
-          description: Version that ran. Absent when the workflow has been deleted.
+          description: Version that ran. Absent when the workflow has been deleted or cannot be read now.
         status: { $ref: "#/components/schemas/RunStatus" }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
         startedAt: { $ref: "#/components/schemas/Timestamp" }

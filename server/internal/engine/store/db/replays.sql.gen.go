@@ -48,6 +48,26 @@ func (q *Queries) InsertReplay(ctx context.Context, arg InsertReplayParams) erro
 	return err
 }
 
+const keepMissingDeadLetter = `-- name: KeepMissingDeadLetter :exec
+INSERT INTO dead_letters (id, run_id, user_id, node_id, created_at)
+SELECT gen_random_uuid(), r.id, r.user_id, s.node_id, r.finished_at
+FROM runs r
+JOIN run_steps s ON s.run_id = r.id AND s.status = 'failed'
+WHERE r.id = $1 AND r.user_id = $2 AND r.status = 'failed' AND r.finished_at IS NOT NULL
+ON CONFLICT ON CONSTRAINT uq_dead_letters_run_id DO NOTHING
+`
+
+type KeepMissingDeadLetterParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+// A worker of an earlier version fails a run without its dead letter.
+func (q *Queries) KeepMissingDeadLetter(ctx context.Context, arg KeepMissingDeadLetterParams) error {
+	_, err := q.db.Exec(ctx, keepMissingDeadLetter, arg.ID, arg.UserID)
+	return err
+}
+
 const lockDeadLetterOfRun = `-- name: LockDeadLetterOfRun :one
 SELECT id, node_id, replay_run_id, replay_key
 FROM dead_letters

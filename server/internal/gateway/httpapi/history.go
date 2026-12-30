@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -22,8 +23,13 @@ var runGroups = map[ListAllRunsParamsGroup]enginev1.RunGroup{
 	ListAllRunsParamsGroupReview:    enginev1.RunGroup_RUN_GROUP_REVIEW,
 }
 
+// describeTimeout is what a page of the history waits for its names and nodes: it
+// is shown without them rather than late.
+const describeTimeout = time.Second
+
 // ListAllRuns implements GET /v1/runs. engine filters the runs; workflow finds
-// the workflows by name and describes the versions that ran.
+// the workflows by name and describes the versions that ran. Only the search by
+// name needs workflow: without it, the runs are listed undescribed.
 func (s *Server) ListAllRuns(ctx context.Context, request ListAllRunsRequestObject) (ListAllRunsResponseObject, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.runsTimeout)
 	defer cancel()
@@ -61,10 +67,7 @@ func (s *Server) ListAllRuns(ctx context.Context, request ListAllRunsRequestObje
 		if err != nil {
 			return nil, err
 		}
-		described, err := describe(ctx, s, res.GetRuns())
-		if err != nil {
-			return nil, err
-		}
+		described := s.describeSoon(ctx, res.GetRuns())
 		for _, run := range res.GetRuns() {
 			item, err := summaryBody(run, described[run.GetWorkflowVersionId()])
 			if err != nil {
@@ -78,6 +81,18 @@ func (s *Server) ListAllRuns(ctx context.Context, request ListAllRunsRequestObje
 	}
 	id := requestid.FromContext(ctx)
 	return ListAllRuns200JSONResponse{Body: page, Headers: ListAllRuns200ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// describeSoon reads the versions of runs, or none when workflow does not answer
+// within describeTimeout.
+func (s *Server) describeSoon(ctx context.Context, runs []*enginev1.Run) map[string]*workflowv1.VersionDescription {
+	ctx, cancel := context.WithTimeout(ctx, describeTimeout)
+	defer cancel()
+	described, err := describe(ctx, s, runs)
+	if err != nil {
+		s.auth.Logger.WarnContext(ctx, "runs listed without their workflows", slog.Any("error", err))
+	}
+	return described
 }
 
 // CountRuns implements GET /v1/runs/counts.
@@ -129,7 +144,8 @@ func (s *Server) search(ctx context.Context, q *RunSearch, ids *[]string) (bool,
 	return len(*ids) > 0, nil
 }
 
-// summaryBody is a run of a list. version is nil when its workflow was deleted.
+// summaryBody is a run of a list. version is nil when its workflow was deleted or
+// could not be read.
 func summaryBody(run *enginev1.Run, version *workflowv1.VersionDescription) (RunSummary, error) {
 	id, err := uuid.Parse(run.GetId())
 	if err != nil {

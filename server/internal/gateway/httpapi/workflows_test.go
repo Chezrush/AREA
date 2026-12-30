@@ -36,9 +36,10 @@ type fakeWorkflows struct {
 	graph *workflowv1.Graph
 	// description is that of the workflow answered.
 	description string
-	// dependentsAsked counts the calls to ListDependents, which never answers if hangs.
+	// dependentsAsked counts the calls to ListDependents.
 	dependentsAsked int
-	hangs           bool
+	// hangs makes ListDependents and DescribeVersions wait for the end of the request.
+	hangs bool
 	// versions gives the number of each version that DescribeVersions knows, on
 	// the nodes of storedGraph. described records what each call asked for.
 	versions    map[string]int32
@@ -52,6 +53,10 @@ type fakeWorkflows struct {
 
 func (f *fakeWorkflows) DescribeVersions(ctx context.Context, in *workflowv1.DescribeVersionsRequest, _ ...grpc.CallOption) (*workflowv1.DescribeVersionsResponse, error) {
 	f.described, f.describer = append(f.described, in.GetVersionIds()), userOf(ctx)
+	if f.hangs {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
 	if f.describeErr != nil {
 		return nil, f.describeErr
 	}
@@ -78,7 +83,7 @@ func (f *fakeWorkflows) PrepareRun(ctx context.Context, in *workflowv1.PrepareRu
 	if err := f.record(ctx, in); err != nil {
 		return nil, err
 	}
-	return &workflowv1.PrepareRunResponse{WorkflowVersionId: oldVersion}, nil
+	return &workflowv1.PrepareRunResponse{WorkflowVersionId: oldVersion, TriggerNodeId: "t"}, nil
 }
 
 func (f *fakeWorkflows) record(ctx context.Context, in proto.Message) error {

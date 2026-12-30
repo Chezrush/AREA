@@ -467,10 +467,14 @@ export interface paths {
          *     current version, and its reactions act for real. `triggerValues` stand for what the trigger would
          *     have published; a reaction that needs a value left out fails with `template.missing_value`.
          *
+         *     With an `Idempotency-Key`, the same request returns the first run, even when the workflow was
+         *     edited or disabled since. Without one, each request starts a run.
+         *
          *     Codes: `auth.unauthenticated`, `workflow.not_found`, `409 workflow.disabled`,
+         *     `409 idempotency.key_reused` (the key started a run of another workflow, or with other values),
          *     `429 run.rate_limited` (runs started by one user in a minute). A `422` names each key that the
-         *     trigger does not publish, or whose value has another type, at `/triggerValues/<key>`
-         *     (`validation.invalid`).
+         *     trigger does not publish, or whose value has another type or a null character, at
+         *     `/triggerValues/<key>` (`validation.invalid`).
          */
         post: operations["startRun"];
         delete?: never;
@@ -502,7 +506,10 @@ export interface paths {
          *     | Review timed out | `expired` |
          *
          *     The runs of a deleted workflow stay listed, without `workflowName`, `workflowVersion`,
-         *     `nodes` and `nothingToDo`; `GET /v1/runs/{runId}` answers `404` for them.
+         *     `nodes` and `nothingToDo`; `GET /v1/runs/{runId}` answers `404` for them. Those four fields are
+         *     also absent from every run of the page while the workflows cannot be read: the history is
+         *     answered without them, and has them again later. With `q`, the answer is then
+         *     `503 server.unavailable`, since the names are needed to filter.
          */
         get: operations["listAllRuns"];
         put?: never;
@@ -1018,12 +1025,18 @@ export interface components {
             errorCode?: components["schemas"]["ErrorCode"];
             nothingToDo?: components["schemas"]["NothingToDo"];
             replayOf?: components["schemas"]["ReplayOf"];
+            /**
+             * Format: uuid
+             * @description Run that replays this one. Absent when none does: a failed run can then be replayed. Only in
+             *     `GET /v1/runs/{runId}`.
+             */
+            replayRunId?: string;
             nodes?: components["schemas"]["RunNodes"];
             /** @description Nodes reached, in order. Only in `GET /v1/runs/{runId}`. */
             steps?: components["schemas"]["RunStep"][];
             /**
              * @description Nodes that the run did not and will not reach, with the reason. Only in `GET /v1/runs/{runId}`.
-             *     It is empty for a run that finished before this field existed.
+             *     Of the runs that finished before this field existed, only the failed ones have it.
              */
             skippedSteps?: components["schemas"]["SkippedStep"][];
             /** @description Values received from the trigger. Only in `GET /v1/runs/{runId}`. */
@@ -1191,9 +1204,9 @@ export interface components {
             id: string;
             /** Format: uuid */
             workflowId: string;
-            /** @description Current name of the workflow. Absent when it has been deleted. */
+            /** @description Current name of the workflow. Absent when it has been deleted or cannot be read now. */
             workflowName?: string;
-            /** @description Version that ran. Absent when the workflow has been deleted. */
+            /** @description Version that ran. Absent when the workflow has been deleted or cannot be read now. */
             workflowVersion?: number;
             status: components["schemas"]["RunStatus"];
             createdAt: components["schemas"]["Timestamp"];
@@ -2181,7 +2194,16 @@ export interface operations {
     startRun: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 workflowId: components["parameters"]["WorkflowId"];
             };

@@ -474,15 +474,23 @@ func (s *Service) sendHook(ctx context.Context, w Workflow) error {
 		WorkflowVersionId: w.VersionID.String(),
 		Enabled:           w.Enabled,
 	}
-	for _, node := range w.Graph.GetNodes() {
-		if node.GetKind() == workflowv1.NodeKind_NODE_KIND_TRIGGER {
-			req.TriggerNodeId, req.ProviderId = node.GetId(), node.GetProviderId()
-			req.TriggerId, req.Params = node.GetComponentId(), node.GetParams()
-		}
+	if node := triggerOf(w.Graph); node != nil {
+		req.TriggerNodeId, req.ProviderId = node.GetId(), node.GetProviderId()
+		req.TriggerId, req.Params = node.GetComponentId(), node.GetParams()
 	}
 	if _, err := s.hooks.SetHook(ctx, req); err != nil {
 		return apperr.Wrap(apperr.ServerUnavailable, fmt.Errorf("set the hook of workflow %s: %w", w.ID, err),
 			"The workflow is saved but engine was not told: repeat the request.")
+	}
+	return nil
+}
+
+// triggerOf is the only trigger of a valid graph.
+func triggerOf(graph *workflowv1.Graph) *workflowv1.Node {
+	for _, node := range graph.GetNodes() {
+		if node.GetKind() == workflowv1.NodeKind_NODE_KIND_TRIGGER {
+			return node
+		}
 	}
 	return nil
 }

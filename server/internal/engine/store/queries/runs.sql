@@ -64,3 +64,8 @@ SELECT node_id, attempt, error_code, started_at
 FROM run_step_attempts
 WHERE run_id = $1
 ORDER BY node_id, attempt;
+
+-- name: GetReplay :one
+SELECT id
+FROM runs
+WHERE replay_of = @run_id::uuid;

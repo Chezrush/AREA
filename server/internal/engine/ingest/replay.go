@@ -41,6 +41,9 @@ type Replay struct {
 func (s *Ingest) Replay(ctx context.Context, r Replay) (replayID uuid.UUID, err error) {
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		q := db.New(tx)
+		if err := q.KeepMissingDeadLetter(ctx, db.KeepMissingDeadLetterParams{ID: pgUUID(r.RunID), UserID: pgUUID(r.UserID)}); err != nil {
+			return fmt.Errorf("keep dead letter: %w", err)
+		}
 		letter, err := q.LockDeadLetterOfRun(ctx, db.LockDeadLetterOfRunParams{RunID: pgUUID(r.RunID), UserID: pgUUID(r.UserID)})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return notReplayable(ctx, q, r)

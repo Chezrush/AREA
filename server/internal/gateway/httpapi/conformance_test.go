@@ -119,7 +119,7 @@ var operationCodes = map[string]map[int][]string{
 	"startRun": {
 		401: {"auth.unauthenticated"},
 		404: {"workflow.not_found"},
-		409: {"workflow.disabled"},
+		409: {"workflow.disabled", "idempotency.key_reused"},
 		422: {"request.validation_failed"},
 		429: {"run.rate_limited"},
 	},
@@ -559,6 +559,7 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "listAllRuns", status: 200},
 		{operation: "listAllRuns", status: 200, query: "status=failed&status=expired&group=attention&from=2026-12-01T00:00:00%2B01:00&to=2026-12-23T00:00:00Z&limit=50&workflowId=" + workflowID},
 		{operation: "listAllRuns", status: 200, arrange: func(f *fakes) { f.workflows.versions = nil }},
+		{operation: "listAllRuns", status: 200, arrange: func(f *fakes) { f.workflows.describeErr = down }},
 		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "status=lost"},
 		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "group=lost"},
 		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "from=yesterday"},
@@ -585,12 +586,16 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "getRunStats", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
 
 		{operation: "startRun", status: 202, body: `{"triggerValues":{"title":"Bug","count":2}}`, sends: "Location"},
+		{operation: "startRun", status: 202, body: "{}", header: map[string]string{"Idempotency-Key": "k"}, sends: "Location"},
 		{operation: "startRun", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "startRun", status: 400, code: apperr.RequestInvalid, body: "{}", header: map[string]string{"Idempotency-Key": "\xff"}},
 		{operation: "startRun", status: 400, code: apperr.RequestInvalid, body: "{}", badID: true},
 		{operation: "startRun", status: 401, code: apperr.AuthUnauthenticated, body: "{}", anonymous: true},
 		{operation: "startRun", status: 404, code: apperr.WorkflowNotFound, body: "{}", arrange: workflowAnswers(noWorkflow)},
 		{operation: "startRun", status: 409, code: apperr.WorkflowDisabled, body: "{}", arrange: workflowAnswers(
 			apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowDisabled, "disabled")))},
+		{operation: "startRun", status: 409, code: apperr.IdempotencyKeyReused, body: "{}", header: map[string]string{"Idempotency-Key": "k"}, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.IdempotencyKeyReused, "another run")))},
 		{operation: "startRun", status: 422, code: apperr.RequestValidationFailed, body: `{"triggerValues":"x"}`},
 		{operation: "startRun", status: 422, code: apperr.RequestValidationFailed, body: `{"triggerValues":{"nope":1}}`, arrange: workflowAnswers(
 			apperr.ToGRPC("area.workflow", apperr.Invalid(apperr.Field{Pointer: "/triggerValues/nope", Code: apperr.ValidationInvalid})))},

@@ -293,9 +293,29 @@ VALUES (gen_random_uuid(), $1, '2', 'retrying', 1)`, first.GetRuns()[1].GetId())
 			return err
 		}, codes.InvalidArgument, "request.invalid"},
 		{"start another user's workflow", func() error {
-			_, err := srv.StartRun(stranger, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String()})
+			_, err := srv.StartRun(stranger, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String(), TriggerNodeId: "t"})
 			return err
 		}, codes.NotFound, "workflow.not_found"},
+		{"start without a trigger node", func() error {
+			_, err := srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String()})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"start with a null character in the key", func() error {
+			_, err := srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String(), TriggerNodeId: "t", IdempotencyKey: "a\x00"})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"find a started run without a user", func() error {
+			_, err := srv.FindStartedRun(ctx, &enginev1.FindStartedRunRequest{WorkflowId: workflow.String(), IdempotencyKey: "k"})
+			return err
+		}, codes.Unauthenticated, "auth.unauthenticated"},
+		{"find a started run without a key", func() error {
+			_, err := srv.FindStartedRun(mine, &enginev1.FindStartedRunRequest{WorkflowId: workflow.String()})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"find a started run with a long key", func() error {
+			_, err := srv.FindStartedRun(mine, &enginev1.FindStartedRunRequest{WorkflowId: workflow.String(), IdempotencyKey: strings.Repeat("k", 256)})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
 		{"replay without a user", func() error { _, err := srv.ReplayRun(ctx, &enginev1.ReplayRunRequest{}); return err }, codes.Unauthenticated, "auth.unauthenticated"},
 		{"replay a bad id", func() error { _, err := srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: "x"}); return err }, codes.NotFound, "run.not_found"},
 		{"replay another user's run", func() error {
@@ -330,7 +350,7 @@ VALUES (gen_random_uuid(), $1, '2', 'retrying', 1)`, first.GetRuns()[1].GetId())
 	assertError(t, err, codes.Unavailable, "engine.unavailable")
 	_, err = srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: r.GetId()})
 	assertError(t, err, codes.Unavailable, "engine.unavailable")
-	_, err = srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String()})
+	_, err = srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String(), TriggerNodeId: "t"})
 	assertError(t, err, codes.Unavailable, "engine.unavailable")
 	_, err = srv.CountRuns(mine, &enginev1.CountRunsRequest{})
 	assertError(t, err, codes.Unavailable, "engine.unavailable")

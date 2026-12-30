@@ -109,7 +109,8 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     add up. The group `attention` holds the runs that wait for the user or failed on a connection to
     renew, and `review` those suspended, rejected or expired. `GET /v1/runs/counts` counts the same runs
     (`CountRuns`), without the status and group filters. A run of a deleted workflow stays in both, without
-    a name. A run that will be retried carries `nextRetryAt`, stored in `runs.next_retry_at`.
+    a name. When `workflow` does not answer within a second, `GET /v1/runs` lists the runs without names,
+    versions and nodes; only `q` needs it, and then answers `503`. A run that will be retried carries `nextRetryAt`, stored in `runs.next_retry_at`.
 13. `engine worker` polls a hook: it calls `Poll` on `connector` outside any transaction, then stores the
     new events, their runs and first steps with the next cursor in one transaction, unless the cursor moved
     meanwhile (it then polls again). The first poll only sets the baseline.
@@ -121,7 +122,9 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     the reason: `previous_failed`, or `branch_not_taken` for the other branch of a condition. When the
     provider answered, the step keeps the HTTP status, a code from a closed list and the wait it asked
     for: `connector` sends them as a `ProviderFailure` detail and never the text of the provider, which
-    may quote a token.
+    may quote a token. When the graph itself could not be read, the failed run has no `skipped` step: `gateway`
+    completes `skippedSteps` with the nodes that have none. Two executions of the same attempt are told apart
+    under the lock of the run: the second one to finish records nothing and queues nothing.
 15. `engine worker` decides a condition: it looks its one reference up, compares the value with the
     literal (`equals`, `not_equals`, `contains`, `gt` and `lt` on finite numbers, `exists`, `is_empty`) and
     follows the `true` or `false` edge. `is_empty` holds for a missing value and for an empty text. An empty
@@ -135,7 +138,9 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     kept in `run_step_attempts`. When a run fails, after its last attempt or at once for an error that a
     new attempt cannot fix, the transaction that ends it also writes a row of `dead_letters`: the run and the
     node that failed. The error, the attempts and the inputs stay in `run_steps`, where the row leads.
-    `GET /v1/dead-letters` lists them and `GET /v1/dead-letters/{deadLetterId}` adds the inputs.
+    `GET /v1/dead-letters` lists them and `GET /v1/dead-letters/{deadLetterId}` adds the inputs. A worker of a
+    version before this table, back after a rollback, fails runs without that row: replaying such a run
+    creates it, and until then the list does not show it.
 17. `engine api` serves the run metrics on `GET /metrics` in the Prometheus format
     (`ENGINE_METRICS_ADDR`): `area_runs_total{status}` and `area_run_duration_seconds{status}`, from the
     creation of the run to its end. They are read at scrape time from the recorded runs, through the views
@@ -162,19 +167,25 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     worker logs one `run finished` line with `run_id`, `status`, `duration` and `trace_id`.
 20. `POST /v1/workflows/{workflowId}/runs` runs a workflow without an event. `gateway` counts the request
     (`GATEWAY_RUN_USER_LIMIT` per user and window), `workflow` checks with `PrepareRun` that the workflow is
-    enabled and that the trigger publishes each value given, then `engine api` creates the event, the run
-    and its first step job in one transaction (`StartRun`). The answer is `202` with the id of the run: no step has
+    enabled and that the trigger publishes each value given, and names the current version with its trigger
+    node, then `engine api` creates the event, the run
+    and its first step job in one transaction (`StartRun`). With an `Idempotency-Key`, the same transaction
+    stores the key of the user (`run_start_keys`), and `gateway` first asks `FindStartedRun`: the same request
+    gets its first run, even when the workflow changed since, and another request answers
+    `409 idempotency.key_reused`. The answer is `202` with the id of the run: no step has
     run yet, and with no worker the run waits in the queue. The external id of such an event starts with
     `demand:`, so that no poll takes it for one of its own.
 21. `POST /v1/runs/{runId}/replay` and `POST /v1/dead-letters/{deadLetterId}/replay` replay a failed run
     (`ReplayRun`). One transaction creates a new run of the same version (`replay_of`), copies the steps that
     had succeeded (`reused`), queues the failed node and closes the dead letter; the failed run does not
-    change. A run is replayed once, and a replay that fails leaves a dead letter of its own. Reactions keep the
+    change, and its detail names the replay (`replayRunId`). A run is replayed once, and a replay that fails leaves a dead letter of its own. Reactions keep the
     key of the first run, `<first run id>:<node_id>`, along the whole chain: if an answer was lost on the way
     back, `connector` returns the outputs it stored instead of acting again. **Limits**: `connector` keeps those
     outputs for `CONNECTOR_EXECUTION_RETENTION` (72 h); and when the provider itself did not answer, nobody
     knows whether a reaction without native idempotency took effect, so replaying it can repeat it, as an
-    automatic attempt can.
+    automatic attempt can. A worker of a version before the replays ignores the key of the first run: it must
+    not run beside this one. The links between a run and its replays are checked at commit: one transaction can
+    delete a whole chain in any order, and cannot delete a part that others still name.
 22. `identity`, `connector`, `workflow` and `engine` publish aggregate views (`stats_*`) in their own schema,
     granted to the read-only role `grafana`, which reads no table: accounts (`users.last_login_at` is set at
     each login and feeds the count of the last 7 days), connections per provider and status, workflows,
@@ -304,7 +315,7 @@ tables of all four schemas are **built**.
 | `identity` | `users`, `email_confirmations`, `sessions` |
 | `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys` |
-| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `dead_letters`, job queue tables |
+| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, job queue tables |
 
 - Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
 - Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions. No
