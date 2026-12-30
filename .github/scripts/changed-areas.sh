@@ -31,6 +31,8 @@ else
       server/*) server=true images=true ;;
       # The identity library is built into the server images.
       authkit/* | go.mk) server=true images=true ;;
+      # The server tests read the prompts and Compose mounts them.
+      prompts/*) server=true images=true ;;
       deploy/* | compose*.yaml | .env.example) images=true ;;
       packages/* | tools/* | package.json | pnpm-lock.yaml | pnpm-workspace.yaml | biome.json* | tsconfig*.json | .npmrc)
         clients=true
