@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -19,10 +20,12 @@ import (
 
 // The errors of a token endpoint for a refresh token that is no longer accepted,
 // which only the user can fix: the one of RFC 6749, and the one that GitHub
-// documents instead ("Authorizing OAuth apps").
+// documents instead ("Authorizing OAuth apps"). Twitch names no error code
+// ("Refreshing Access Tokens"): it gives this message with a 400, or a 401.
 const (
-	invalidGrant    = "invalid_grant"
-	badRefreshToken = "bad_refresh_token"
+	invalidGrant        = "invalid_grant"
+	badRefreshToken     = "bad_refresh_token"
+	invalidRefreshToken = "Invalid refresh token"
 )
 
 const (
@@ -221,7 +224,7 @@ func (c *Connections) sendRefresh(ctx context.Context, providerID string, curren
 		c.logger.WarnContext(ctx, "token refresh failed",
 			slog.String("provider", providerID), slog.String("connection_id", current.ConnectionID.String()), describe(err))
 		if refused, ok := errors.AsType[*oauth2.RetrieveError](err); ok {
-			if refused.ErrorCode == invalidGrant || refused.ErrorCode == badRefreshToken {
+			if grantLost(refused) {
 				return "", Update{NeedsReauth: ReasonRevoked}, nil
 			}
 			if refused.Response != nil && refused.Response.StatusCode == http.StatusTooManyRequests {
@@ -235,6 +238,23 @@ func (c *Connections) sendRefresh(ctx context.Context, providerID string, curren
 	}
 	sealed := c.seal(current.ConnectionID, token)
 	return token.AccessToken, Update{Tokens: &sealed}, nil
+}
+
+// grantLost tells a refresh token that is no longer accepted from an outage and
+// from a wrong client registration, which RFC 6749 names invalid_client.
+func grantLost(refused *oauth2.RetrieveError) bool {
+	switch refused.ErrorCode {
+	case invalidGrant, badRefreshToken:
+		return true
+	case "", http.StatusText(http.StatusUnauthorized):
+		if refused.Response != nil && refused.Response.StatusCode == http.StatusUnauthorized {
+			return true
+		}
+	}
+	var answer struct {
+		Message string `json:"message"`
+	}
+	return json.Unmarshal(refused.Body, &answer) == nil && answer.Message == invalidRefreshToken
 }
 
 func (c *Connections) fresh(expiresAt time.Time) bool {

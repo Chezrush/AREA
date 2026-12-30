@@ -8,6 +8,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- Twitch service (#22): connect a Twitch account. Its tokens are validated before each use, as Twitch requires, and a refresh token that Twitch refuses asks the user to connect again. Needs `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`; see [Twitch](docs/en/providers/twitch.md).
+- Twitch action `stream_online` (#598): a followed channel goes live, once per stream.
+- Twitch action `new_follower` (#599): someone follows the channel of the user; the existing followers are not replayed.
+- Twitch reaction `send_chat_message` (#600): post in the chat of a channel in the name of the user. Twitch cannot deduplicate it, so a retry can post twice.
+- Twitch reaction `update_channel` (#601): change the title of the channel and, if given, its category; an unknown category is refused before anything changes.
 - `GET /v1/store/templates` lists and searches nine official templates, and `GET /v1/store/templates/{slug}` tells what one does, what the user has of each service it needs and what they have to fill in, in English and French (#492). The templates are files of `server/templates`, checked against the real catalogue by the CI, and a search ignores the case and the accents: see [the official templates](docs/en/server/official-templates.md).
 - `POST /v1/workflows/import` creates a paused workflow from an exported file, after the checks of a save, and binds it to the accounts of the user (#375). A damaged, unknown or invalid file and a service that is not connected are refused with nothing created; `dryRun` lists the services, the settings to fill in and the personal parameters that the file fills with a reference. A file cannot name an account. An error can now carry the `serviceId` to connect.
 - `POST /v1/store/templates/{slug}/install` creates a paused workflow from an official template with the accounts and the settings of the user, in English or French (#493). A service that is not connected and an empty required setting are named, and nothing is created.
