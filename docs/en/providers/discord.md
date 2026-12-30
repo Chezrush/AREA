@@ -35,19 +35,33 @@ product, and without access to any message. The cost: one channel per connection
 replaces it), and no action that reads Discord. Reading messages or following members would need a
 bot token.
 
-**Limit:** the product never deletes a webhook. After connecting again, or once the account is deleted,
-the previous one still exists in the channel until the user removes it (Server Settings,
+**Limit:** the product deletes a webhook only when the user disconnects Discord. After connecting again,
+or once the account is deleted, the previous one still exists in the channel until the user removes it (Server Settings,
 Integrations).
 
 The webhook URL lets anyone who holds it post in the channel. `connector` stores it encrypted, as the
 tokens; it is never logged nor returned to a client, and only a webhook of `discord.com` or
 `discordapp.com` is accepted.
 
+## Disconnection
+
+The webhook is deleted with `DELETE /webhooks/{id}/{token}`
+([webhooks](https://discord.com/developers/docs/resources/webhook#delete-webhook-with-token)), and the
+tokens are revoked with `POST /oauth2/token/revoke`
+([OAuth2](https://discord.com/developers/docs/topics/oauth2)): one of them revokes both. The two
+requests are sent together, so that one that fails or hangs does not stop the other.
+
+## Lists of choices
+
+**Not offered: the servers and the channels.** Listing the servers needs the scope `guilds`, and the
+channels of a server are read by a bot, which the product does not have. The channel is chosen on the
+consent screen of Discord, not in a workflow.
+
 ## Failures
 
 | Discord answers | Outcome |
 | --- | --- |
-| 401 or 404 (webhook deleted) | the connection must be authorized again |
+| 401 or 404 (webhook deleted) | the message is sent once more after a refresh, like for every provider; refused again, the connection must be authorized again |
 | 429 | retried after the delay that Discord gives |
 | 5xx, network error | `provider.unavailable`, retried |
 | any other status | `provider.rejected`, not retried |

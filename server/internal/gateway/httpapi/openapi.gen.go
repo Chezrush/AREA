@@ -8,8 +8,10 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -49,11 +51,13 @@ func (e ComponentOutputs) Valid() bool {
 
 // Defines values for ConditionOperator.
 const (
-	ConditionOperatorContains ConditionOperator = "contains"
-	ConditionOperatorEquals   ConditionOperator = "equals"
-	ConditionOperatorExists   ConditionOperator = "exists"
-	ConditionOperatorGt       ConditionOperator = "gt"
-	ConditionOperatorLt       ConditionOperator = "lt"
+	ConditionOperatorContains  ConditionOperator = "contains"
+	ConditionOperatorEquals    ConditionOperator = "equals"
+	ConditionOperatorExists    ConditionOperator = "exists"
+	ConditionOperatorGt        ConditionOperator = "gt"
+	ConditionOperatorIsEmpty   ConditionOperator = "is_empty"
+	ConditionOperatorLt        ConditionOperator = "lt"
+	ConditionOperatorNotEquals ConditionOperator = "not_equals"
 )
 
 // Valid indicates whether the value is a known member of the ConditionOperator enum.
@@ -67,7 +71,11 @@ func (e ConditionOperator) Valid() bool {
 		return true
 	case ConditionOperatorGt:
 		return true
+	case ConditionOperatorIsEmpty:
+		return true
 	case ConditionOperatorLt:
+		return true
+	case ConditionOperatorNotEquals:
 		return true
 	default:
 		return false
@@ -86,6 +94,24 @@ func (e ConnectionStatus) Valid() bool {
 	case ConnectionStatusConnected:
 		return true
 	case ConnectionStatusNeedsReauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConnectionStatusReason.
+const (
+	ConnectionStatusReasonExpired ConnectionStatusReason = "expired"
+	ConnectionStatusReasonRevoked ConnectionStatusReason = "revoked"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionStatusReason enum.
+func (e ConnectionStatusReason) Valid() bool {
+	switch e {
+	case ConnectionStatusReasonExpired:
+		return true
+	case ConnectionStatusReasonRevoked:
 		return true
 	default:
 		return false
@@ -185,6 +211,69 @@ const (
 func (e ParamsSchemaType) Valid() bool {
 	switch e {
 	case ParamsSchemaTypeObject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RequiredServiceState.
+const (
+	RequiredServiceStateConnected   RequiredServiceState = "connected"
+	RequiredServiceStateMissing     RequiredServiceState = "missing"
+	RequiredServiceStateNeedsReauth RequiredServiceState = "needs_reauth"
+	RequiredServiceStateNotNeeded   RequiredServiceState = "not_needed"
+)
+
+// Valid indicates whether the value is a known member of the RequiredServiceState enum.
+func (e RequiredServiceState) Valid() bool {
+	switch e {
+	case RequiredServiceStateConnected:
+		return true
+	case RequiredServiceStateMissing:
+		return true
+	case RequiredServiceStateNeedsReauth:
+		return true
+	case RequiredServiceStateNotNeeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RunNodeBranch.
+const (
+	RunNodeBranchFalse RunNodeBranch = "false"
+	RunNodeBranchTrue  RunNodeBranch = "true"
+)
+
+// Valid indicates whether the value is a known member of the RunNodeBranch enum.
+func (e RunNodeBranch) Valid() bool {
+	switch e {
+	case RunNodeBranchFalse:
+		return true
+	case RunNodeBranchTrue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RunNodeKind.
+const (
+	RunNodeKindCondition RunNodeKind = "condition"
+	RunNodeKindReaction  RunNodeKind = "reaction"
+	RunNodeKindTrigger   RunNodeKind = "trigger"
+)
+
+// Valid indicates whether the value is a known member of the RunNodeKind enum.
+func (e RunNodeKind) Valid() bool {
+	switch e {
+	case RunNodeKindCondition:
+		return true
+	case RunNodeKindReaction:
+		return true
+	case RunNodeKindTrigger:
 		return true
 	default:
 		return false
@@ -326,6 +415,219 @@ func (e ServiceAuthType) Valid() bool {
 	}
 }
 
+// Defines values for ServiceDisplayColor.
+const (
+	ServiceDisplayColorCassis    ServiceDisplayColor = "cassis"
+	ServiceDisplayColorCuracao   ServiceDisplayColor = "curacao"
+	ServiceDisplayColorGrenadine ServiceDisplayColor = "grenadine"
+	ServiceDisplayColorLitchi    ServiceDisplayColor = "litchi"
+	ServiceDisplayColorMandarine ServiceDisplayColor = "mandarine"
+	ServiceDisplayColorOrgeat    ServiceDisplayColor = "orgeat"
+	ServiceDisplayColorPistache  ServiceDisplayColor = "pistache"
+)
+
+// Valid indicates whether the value is a known member of the ServiceDisplayColor enum.
+func (e ServiceDisplayColor) Valid() bool {
+	switch e {
+	case ServiceDisplayColorCassis:
+		return true
+	case ServiceDisplayColorCuracao:
+		return true
+	case ServiceDisplayColorGrenadine:
+		return true
+	case ServiceDisplayColorLitchi:
+		return true
+	case ServiceDisplayColorMandarine:
+		return true
+	case ServiceDisplayColorOrgeat:
+		return true
+	case ServiceDisplayColorPistache:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SkippedStepReason.
+const (
+	SkippedStepReasonBranchNotTaken SkippedStepReason = "branch_not_taken"
+	SkippedStepReasonPreviousFailed SkippedStepReason = "previous_failed"
+)
+
+// Valid indicates whether the value is a known member of the SkippedStepReason enum.
+func (e SkippedStepReason) Valid() bool {
+	switch e {
+	case SkippedStepReasonBranchNotTaken:
+		return true
+	case SkippedStepReasonPreviousFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TemplateColor.
+const (
+	TemplateColorCassis    TemplateColor = "cassis"
+	TemplateColorCuracao   TemplateColor = "curacao"
+	TemplateColorGrenadine TemplateColor = "grenadine"
+	TemplateColorLitchi    TemplateColor = "litchi"
+	TemplateColorMandarine TemplateColor = "mandarine"
+	TemplateColorOrgeat    TemplateColor = "orgeat"
+	TemplateColorPistache  TemplateColor = "pistache"
+)
+
+// Valid indicates whether the value is a known member of the TemplateColor enum.
+func (e TemplateColor) Valid() bool {
+	switch e {
+	case TemplateColorCassis:
+		return true
+	case TemplateColorCuracao:
+		return true
+	case TemplateColorGrenadine:
+		return true
+	case TemplateColorLitchi:
+		return true
+	case TemplateColorMandarine:
+		return true
+	case TemplateColorOrgeat:
+		return true
+	case TemplateColorPistache:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TemplateStepKind.
+const (
+	TemplateStepKindCondition TemplateStepKind = "condition"
+	TemplateStepKindReaction  TemplateStepKind = "reaction"
+	TemplateStepKindTrigger   TemplateStepKind = "trigger"
+)
+
+// Valid indicates whether the value is a known member of the TemplateStepKind enum.
+func (e TemplateStepKind) Valid() bool {
+	switch e {
+	case TemplateStepKindCondition:
+		return true
+	case TemplateStepKindReaction:
+		return true
+	case TemplateStepKindTrigger:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowBlockerReason.
+const (
+	WorkflowBlockerReasonMissing     WorkflowBlockerReason = "missing"
+	WorkflowBlockerReasonNeedsReauth WorkflowBlockerReason = "needs_reauth"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowBlockerReason enum.
+func (e WorkflowBlockerReason) Valid() bool {
+	switch e {
+	case WorkflowBlockerReasonMissing:
+		return true
+	case WorkflowBlockerReasonNeedsReauth:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowFileFormat.
+const (
+	WorkflowFileFormatAreaWorkflow WorkflowFileFormat = "area.workflow"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowFileFormat enum.
+func (e WorkflowFileFormat) Valid() bool {
+	switch e {
+	case WorkflowFileFormatAreaWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowFileIntegrityAlgorithm.
+const (
+	WorkflowFileIntegrityAlgorithmSha256 WorkflowFileIntegrityAlgorithm = "sha256"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowFileIntegrityAlgorithm enum.
+func (e WorkflowFileIntegrityAlgorithm) Valid() bool {
+	switch e {
+	case WorkflowFileIntegrityAlgorithmSha256:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowLastRunStatus.
+const (
+	WorkflowLastRunStatusExpired   WorkflowLastRunStatus = "expired"
+	WorkflowLastRunStatusFailed    WorkflowLastRunStatus = "failed"
+	WorkflowLastRunStatusQueued    WorkflowLastRunStatus = "queued"
+	WorkflowLastRunStatusRejected  WorkflowLastRunStatus = "rejected"
+	WorkflowLastRunStatusRetrying  WorkflowLastRunStatus = "retrying"
+	WorkflowLastRunStatusRunning   WorkflowLastRunStatus = "running"
+	WorkflowLastRunStatusSucceeded WorkflowLastRunStatus = "succeeded"
+	WorkflowLastRunStatusSuspended WorkflowLastRunStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowLastRunStatus enum.
+func (e WorkflowLastRunStatus) Valid() bool {
+	switch e {
+	case WorkflowLastRunStatusExpired:
+		return true
+	case WorkflowLastRunStatusFailed:
+		return true
+	case WorkflowLastRunStatusQueued:
+		return true
+	case WorkflowLastRunStatusRejected:
+		return true
+	case WorkflowLastRunStatusRetrying:
+		return true
+	case WorkflowLastRunStatusRunning:
+		return true
+	case WorkflowLastRunStatusSucceeded:
+		return true
+	case WorkflowLastRunStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowSummaryAttention.
+const (
+	WorkflowSummaryAttentionFailed         WorkflowSummaryAttention = "failed"
+	WorkflowSummaryAttentionNeedsReauth    WorkflowSummaryAttention = "needs_reauth"
+	WorkflowSummaryAttentionNone           WorkflowSummaryAttention = "none"
+	WorkflowSummaryAttentionServiceMissing WorkflowSummaryAttention = "service_missing"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowSummaryAttention enum.
+func (e WorkflowSummaryAttention) Valid() bool {
+	switch e {
+	case WorkflowSummaryAttentionFailed:
+		return true
+	case WorkflowSummaryAttentionNeedsReauth:
+		return true
+	case WorkflowSummaryAttentionNone:
+		return true
+	case WorkflowSummaryAttentionServiceMissing:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoginJSONBodySession.
 const (
 	LoginJSONBodySessionBearer LoginJSONBodySession = "bearer"
@@ -356,6 +658,81 @@ func (e LoginSecondStepJSONBodySession) Valid() bool {
 	case LoginSecondStepJSONBodySessionBearer:
 		return true
 	case LoginSecondStepJSONBodySessionCookie:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StartConnectionJSONBodyClient.
+const (
+	StartConnectionJSONBodyClientMobile StartConnectionJSONBodyClient = "mobile"
+	StartConnectionJSONBodyClientWeb    StartConnectionJSONBodyClient = "web"
+)
+
+// Valid indicates whether the value is a known member of the StartConnectionJSONBodyClient enum.
+func (e StartConnectionJSONBodyClient) Valid() bool {
+	switch e {
+	case StartConnectionJSONBodyClientMobile:
+		return true
+	case StartConnectionJSONBodyClientWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAllRunsParamsGroup.
+const (
+	ListAllRunsParamsGroupAttention ListAllRunsParamsGroup = "attention"
+	ListAllRunsParamsGroupReview    ListAllRunsParamsGroup = "review"
+)
+
+// Valid indicates whether the value is a known member of the ListAllRunsParamsGroup enum.
+func (e ListAllRunsParamsGroup) Valid() bool {
+	switch e {
+	case ListAllRunsParamsGroupAttention:
+		return true
+	case ListAllRunsParamsGroupReview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstallTemplateJSONBodyLanguage.
+const (
+	InstallTemplateJSONBodyLanguageEn InstallTemplateJSONBodyLanguage = "en"
+	InstallTemplateJSONBodyLanguageFr InstallTemplateJSONBodyLanguage = "fr"
+)
+
+// Valid indicates whether the value is a known member of the InstallTemplateJSONBodyLanguage enum.
+func (e InstallTemplateJSONBodyLanguage) Valid() bool {
+	switch e {
+	case InstallTemplateJSONBodyLanguageEn:
+		return true
+	case InstallTemplateJSONBodyLanguageFr:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorkflowsParamsState.
+const (
+	ListWorkflowsParamsStateAttention ListWorkflowsParamsState = "attention"
+	ListWorkflowsParamsStateOn        ListWorkflowsParamsState = "on"
+	ListWorkflowsParamsStatePaused    ListWorkflowsParamsState = "paused"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkflowsParamsState enum.
+func (e ListWorkflowsParamsState) Valid() bool {
+	switch e {
+	case ListWorkflowsParamsStateAttention:
+		return true
+	case ListWorkflowsParamsStateOn:
+		return true
+	case ListWorkflowsParamsStatePaused:
 		return true
 	default:
 		return false
@@ -396,19 +773,24 @@ type ComponentOutputs string
 
 // Condition defines model for Condition.
 type Condition struct {
-	// CompareTo Literal, absent with `exists`.
-	CompareTo *string           `json:"compareTo,omitempty"`
-	Operator  ConditionOperator `json:"operator"`
+	// CompareTo Literal, absent with `exists` and `is_empty`.
+	CompareTo *string `json:"compareTo,omitempty"`
+
+	// Operator `is_empty` is true for a missing value and for an empty text; an empty text `exists`. More
+	// operators may be added: a client shows one that it does not know as it is.
+	Operator ConditionOperator `json:"operator"`
 
 	// Value Exactly one reference, looked up and not rendered: when it has no value, `exists` is
-	// false and the other operators fail the step with `template.missing_value`.
+	// false, `is_empty` is true and the other operators fail the step with
+	// `template.missing_value`.
 	//
 	//
 	// Example: {{ trigger.title }}
 	Value string `json:"value"`
 }
 
-// ConditionOperator defines model for Condition.Operator.
+// ConditionOperator `is_empty` is true for a missing value and for an empty text; an empty text `exists`. More
+// operators may be added: a client shows one that it does not know as it is.
 type ConditionOperator string
 
 // Connection defines model for Connection.
@@ -417,23 +799,103 @@ type Connection struct {
 	AccountLabel *string `json:"accountLabel,omitempty"`
 
 	// CreatedAt RFC 3339, in UTC.
-	CreatedAt Timestamp          `json:"createdAt"`
-	Id        openapi_types.UUID `json:"id"`
+	CreatedAt Timestamp `json:"createdAt"`
+
+	// DependentCount How many workflows use the service, more than `dependents` holds above 50.
+	DependentCount *int `json:"dependentCount,omitempty"`
+
+	// Dependents Workflows that use the service, newest first, paused ones included. Absent when they cannot
+	// be read for now, as `dependentCount`.
+	Dependents *[]Dependent       `json:"dependents,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// Permissions What the user has allowed, from the `permissions` of the service in `/about.json`. One that
+	// is listed there and not here was refused, or is asked for since a later version. Absent when
+	// none is known.
+	Permissions *[]Permission `json:"permissions,omitempty"`
 
 	// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
 	//
 	// Example: github
 	ServiceId CatalogId        `json:"serviceId"`
 	Status    ConnectionStatus `json:"status"`
+
+	// StatusChangedAt Since when the connection has its status.
+	StatusChangedAt *Timestamp `json:"statusChangedAt,omitempty"`
+
+	// StatusReason Why the service has to be connected again, only with `needs_reauth`. `revoked`: the service
+	// refuses the access it gave, withdrawn by the user or by the service. `expired`: the access
+	// has run out and the service gives no way to renew it.
+	StatusReason *ConnectionStatusReason `json:"statusReason,omitempty"`
 }
 
 // ConnectionStatus defines model for Connection.Status.
 type ConnectionStatus string
 
+// ConnectionStatusReason Why the service has to be connected again, only with `needs_reauth`. `revoked`: the service
+// refuses the access it gave, withdrawn by the user or by the service. `expired`: the access
+// has run out and the service gives no way to renew it.
+type ConnectionStatusReason string
+
 // ConnectionPage defines model for ConnectionPage.
 type ConnectionPage struct {
 	Items      []Connection `json:"items"`
 	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// DeadLetter defines model for DeadLetter.
+type DeadLetter struct {
+	// Attempts Attempts made at the failed node.
+	Attempts int `json:"attempts"`
+
+	// CreatedAt RFC 3339, in UTC.
+	CreatedAt Timestamp `json:"createdAt"`
+
+	// ErrorCode Example: request.not_found
+	ErrorCode ErrorCode `json:"errorCode"`
+
+	// ErrorDetail What the service answered to a step that failed or will be retried, for a technical detail. It
+	// never holds a text of the service.
+	ErrorDetail *StepErrorDetail   `json:"errorDetail,omitempty"`
+	Id          openapi_types.UUID `json:"id"`
+
+	// Inputs Parameters of the last attempt, once their references were replaced. Absent from the list.
+	Inputs *map[string]any `json:"inputs,omitempty"`
+	Node   *RunNode        `json:"node,omitempty"`
+
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId NodeId `json:"nodeId"`
+
+	// ReplayRunId Run that replayed it. Absent until then.
+	ReplayRunId *openapi_types.UUID `json:"replayRunId,omitempty"`
+
+	// ReplayedAt RFC 3339, in UTC.
+	ReplayedAt *Timestamp         `json:"replayedAt,omitempty"`
+	RunId      openapi_types.UUID `json:"runId"`
+	WorkflowId openapi_types.UUID `json:"workflowId"`
+
+	// WorkflowName Current name of the workflow. Absent when it has been deleted.
+	WorkflowName *string `json:"workflowName,omitempty"`
+
+	// WorkflowVersion Version that ran. Absent when the workflow has been deleted.
+	WorkflowVersion *int `json:"workflowVersion,omitempty"`
+}
+
+// DeadLetterPage defines model for DeadLetterPage.
+type DeadLetterPage struct {
+	Items      []DeadLetter `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// Dependent A workflow that uses a service.
+type Dependent struct {
+	Enabled    bool               `json:"enabled"`
+	Name       string             `json:"name"`
+	WorkflowId openapi_types.UUID `json:"workflowId"`
 }
 
 // Edge defines model for Edge.
@@ -508,6 +970,27 @@ type FieldError struct {
 	//
 	// Example: 2
 	NodeId *NodeId `json:"nodeId,omitempty"`
+
+	// ServiceId Service to connect first.
+	ServiceId *CatalogId `json:"serviceId,omitempty"`
+}
+
+// FilledParam defines model for FilledParam.
+type FilledParam struct {
+	Label LocalizedText `json:"label"`
+
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId NodeId `json:"nodeId"`
+	Param  string `json:"param"`
+
+	// Value One reference to an earlier step.
+	//
+	// Example: {{ trigger.repository }}
+	Value string `json:"value"`
 }
 
 // Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
@@ -535,6 +1018,28 @@ type HealthReport struct {
 // HealthStatus defines model for HealthStatus.
 type HealthStatus string
 
+// ImportPreview defines model for ImportPreview.
+type ImportPreview struct {
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description *WorkflowDescription `json:"description,omitempty"`
+	Name        string               `json:"name"`
+
+	// PersonalParams The parameters that belong to an account and that the file fills itself, such as the repository
+	// of a comment. Show them before the import: the author of the file chose where the workflow
+	// writes, not the user.
+	PersonalParams []FilledParam `json:"personalParams"`
+
+	// RequiredServices The services of the workflow, in the order of its nodes.
+	RequiredServices []RequiredService `json:"requiredServices"`
+
+	// Settings The parameters to send in `params`.
+	Settings []WorkflowSetting `json:"settings"`
+}
+
 // LocalizedText defines model for LocalizedText.
 type LocalizedText struct {
 	En string `json:"en"`
@@ -556,6 +1061,10 @@ type Me struct {
 		PassedAt *Timestamp `json:"passedAt,omitempty"`
 	} `json:"secondStep"`
 }
+
+// NextRetryAt When the next attempt is due, only while the status is `retrying`. It is in the past while that
+// attempt runs.
+type NextRetryAt = time.Time
 
 // Node `trigger` and `reaction` nodes carry `serviceId`, `componentId` and `params`; a `condition`
 // node carries only `condition`.
@@ -592,19 +1101,55 @@ type NodeKind string
 // Example: 2
 type NodeId = string
 
+// NothingToDo True when the run succeeded without a reaction after its condition: the branch it took is empty.
+type NothingToDo = bool
+
+// Option defines model for Option.
+type Option struct {
+	// Label Name to show. It comes from the service and is not translated.
+	Label string `json:"label"`
+
+	// Value What the parameter takes.
+	Value string `json:"value"`
+}
+
+// OptionPage defines model for OptionPage.
+type OptionPage struct {
+	Items      []Option `json:"items"`
+	NextCursor *string  `json:"nextCursor,omitempty"`
+}
+
+// ParamOptions The value can be chosen in a list, read with `GET /v1/services/{serviceId}/options`. A value out
+// of the list stays valid, as a `{{ reference }}` does.
+type ParamOptions struct {
+	// DependsOn Parameter of the same component whose value is the `parent` of the list.
+	DependsOn *string `json:"dependsOn,omitempty"`
+
+	// Source Example: github.repositories
+	Source string `json:"source"`
+}
+
 // ParamSchema defines model for ParamSchema.
 type ParamSchema struct {
 	Enum   *[]string `json:"enum,omitempty"`
 	Format *string   `json:"format,omitempty"`
 
 	// Label Field label, given by the server so that a new service needs no client change.
-	Label     *LocalizedText  `json:"label,omitempty"`
-	MaxLength *int            `json:"maxLength,omitempty"`
-	Maximum   *float64        `json:"maximum,omitempty"`
-	MinLength *int            `json:"minLength,omitempty"`
-	Minimum   *float64        `json:"minimum,omitempty"`
-	Pattern   *string         `json:"pattern,omitempty"`
-	Type      ParamSchemaType `json:"type"`
+	Label     *LocalizedText `json:"label,omitempty"`
+	MaxLength *int           `json:"maxLength,omitempty"`
+	Maximum   *float64       `json:"maximum,omitempty"`
+	MinLength *int           `json:"minLength,omitempty"`
+	Minimum   *float64       `json:"minimum,omitempty"`
+
+	// Options The value can be chosen in a list, read with `GET /v1/services/{serviceId}/options`. A value out
+	// of the list stays valid, as a `{{ reference }}` does.
+	Options *ParamOptions `json:"options,omitempty"`
+	Pattern *string       `json:"pattern,omitempty"`
+
+	// Personal The value is secret or belongs to the account of the user, such as a repository: an exported
+	// file leaves it out, and whoever imports the file fills it in. Absent when false.
+	Personal *bool           `json:"personal,omitempty"`
+	Type     ParamSchemaType `json:"type"`
 }
 
 // ParamSchemaType defines model for ParamSchema.Type.
@@ -641,6 +1186,16 @@ type PasskeyOptions struct {
 
 	// PublicKey `PublicKeyCredentialCreationOptions` in JSON.
 	PublicKey map[string]any `json:"publicKey"`
+}
+
+// Permission What one scope allows, in words.
+type Permission struct {
+	Description LocalizedText `json:"description"`
+
+	// Scope Name of the scope at the service. Several permissions can share it.
+	//
+	// Example: public_repo
+	Scope string `json:"scope"`
 }
 
 // Problem RFC 9457 Problem Details.
@@ -684,10 +1239,33 @@ type RegisteredPasskey struct {
 	RecoveryCodes *[]string `json:"recoveryCodes,omitempty"`
 }
 
+// ReplayOf The failed run that this one replays. Absent on another run.
+type ReplayOf = openapi_types.UUID
+
+// RequiredService defines model for RequiredService.
+type RequiredService struct {
+	// AccountLabel Name of the connected account.
+	AccountLabel *string `json:"accountLabel,omitempty"`
+
+	// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
+	//
+	// Example: github
+	ServiceId CatalogId `json:"serviceId"`
+
+	// State `missing` and `needs_reauth` prevent the creation; `not_needed` is for a service without accounts.
+	State RequiredServiceState `json:"state"`
+}
+
+// RequiredServiceState `missing` and `needs_reauth` prevent the creation; `not_needed` is for a service without accounts.
+type RequiredServiceState string
+
 // Run defines model for Run.
 type Run struct {
 	// CreatedAt RFC 3339, in UTC.
 	CreatedAt Timestamp `json:"createdAt"`
+
+	// DurationMs Milliseconds from the creation to the final status. Absent until the run finishes.
+	DurationMs *RunDuration `json:"durationMs,omitempty"`
 
 	// ErrorCode Example: request.not_found
 	ErrorCode *ErrorCode `json:"errorCode,omitempty"`
@@ -703,23 +1281,121 @@ type Run struct {
 	FinishedAt *Timestamp         `json:"finishedAt,omitempty"`
 	Id         openapi_types.UUID `json:"id"`
 
+	// LastNodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	LastNodeId *NodeId `json:"lastNodeId,omitempty"`
+
+	// NextRetryAt When the next attempt is due, only while the status is `retrying`. It is in the past while that
+	// attempt runs.
+	NextRetryAt *NextRetryAt `json:"nextRetryAt,omitempty"`
+
+	// Nodes Nodes of the version that ran, in order, the branch where the condition holds first. Those after
+	// `lastNodeId` have not run yet, or never will.
+	Nodes *RunNodes `json:"nodes,omitempty"`
+
+	// NothingToDo True when the run succeeded without a reaction after its condition: the branch it took is empty.
+	NothingToDo *NothingToDo `json:"nothingToDo,omitempty"`
+
+	// ReplayOf The failed run that this one replays. Absent on another run.
+	ReplayOf *ReplayOf `json:"replayOf,omitempty"`
+
+	// ReplayRunId Run that replays this one. Absent when none does: a failed run can then be replayed. Only in
+	// `GET /v1/runs/{runId}`.
+	ReplayRunId *openapi_types.UUID `json:"replayRunId,omitempty"`
+
+	// SkippedSteps Nodes that the run did not and will not reach, with the reason. Only in `GET /v1/runs/{runId}`.
+	// Of the runs that finished before this field existed, only the failed ones have it.
+	SkippedSteps *[]SkippedStep `json:"skippedSteps,omitempty"`
+
 	// StartedAt RFC 3339, in UTC.
 	StartedAt *Timestamp `json:"startedAt,omitempty"`
 	Status    RunStatus  `json:"status"`
 
 	// Steps Nodes reached, in order. Only in `GET /v1/runs/{runId}`.
-	Steps           *[]RunStep         `json:"steps,omitempty"`
-	WorkflowId      openapi_types.UUID `json:"workflowId"`
-	WorkflowVersion int                `json:"workflowVersion"`
+	Steps *[]RunStep `json:"steps,omitempty"`
+
+	// TriggerOutputs Values received from the trigger. Only in `GET /v1/runs/{runId}`.
+	TriggerOutputs *map[string]any    `json:"triggerOutputs,omitempty"`
+	WorkflowId     openapi_types.UUID `json:"workflowId"`
+
+	// WorkflowName Current name of the workflow.
+	WorkflowName    *string `json:"workflowName,omitempty"`
+	WorkflowVersion int     `json:"workflowVersion"`
 }
 
-// RunStatus defines model for Run.Status.
-type RunStatus string
+// RunCounts defines model for RunCounts.
+type RunCounts struct {
+	// Attention Runs of the group `attention`.
+	Attention int `json:"attention"`
+	Expired   int `json:"expired"`
+	Failed    int `json:"failed"`
+	Queued    int `json:"queued"`
+	Rejected  int `json:"rejected"`
+	Retrying  int `json:"retrying"`
+
+	// Review Runs of the group `review`.
+	Review    int `json:"review"`
+	Running   int `json:"running"`
+	Succeeded int `json:"succeeded"`
+	Suspended int `json:"suspended"`
+	Total     int `json:"total"`
+}
+
+// RunDemand defines model for RunDemand.
+type RunDemand struct {
+	// TriggerValues Values by key of the trigger, as declared in the catalogue. A date is an RFC 3339 text.
+	TriggerValues *map[string]any `json:"triggerValues,omitempty"`
+}
+
+// RunDuration Milliseconds from the creation to the final status. Absent until the run finishes.
+type RunDuration = int64
+
+// RunNode defines model for RunNode.
+type RunNode struct {
+	// Branch Branch of the condition that leads to this node. Absent before the condition.
+	Branch *RunNodeBranch `json:"branch,omitempty"`
+
+	// ComponentId Stable identifier of a service, an action or a reaction, from the catalogue.
+	//
+	// Example: github
+	ComponentId *CatalogId  `json:"componentId,omitempty"`
+	Kind        RunNodeKind `json:"kind"`
+
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId NodeId `json:"nodeId"`
+
+	// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
+	//
+	// Example: github
+	ServiceId *CatalogId `json:"serviceId,omitempty"`
+}
+
+// RunNodeBranch Branch of the condition that leads to this node. Absent before the condition.
+type RunNodeBranch string
+
+// RunNodeKind defines model for RunNode.Kind.
+type RunNodeKind string
+
+// RunNodes Nodes of the version that ran, in order, the branch where the condition holds first. Those after
+// `lastNodeId` have not run yet, or never will.
+type RunNodes = []RunNode
 
 // RunPage defines model for RunPage.
 type RunPage struct {
 	Items      []Run   `json:"items"`
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// RunStarted defines model for RunStarted.
+type RunStarted struct {
+	RunId openapi_types.UUID `json:"runId"`
 }
 
 // RunStats defines model for RunStats.
@@ -760,9 +1436,14 @@ type RunStatsDay struct {
 	Total      int      `json:"total"`
 }
 
+// RunStatus defines model for RunStatus.
+type RunStatus string
+
 // RunStep defines model for RunStep.
 type RunStep struct {
-	Attempts int `json:"attempts"`
+	// AttemptLog Every attempt, oldest first. Absent when the step was not retried.
+	AttemptLog *[]StepAttempt `json:"attemptLog,omitempty"`
+	Attempts   int            `json:"attempts"`
 
 	// Branch Branch taken, only on the condition step.
 	Branch *RunStepBranch `json:"branch,omitempty"`
@@ -774,6 +1455,10 @@ type RunStep struct {
 
 	// ErrorCode Example: request.not_found
 	ErrorCode *ErrorCode `json:"errorCode,omitempty"`
+
+	// ErrorDetail What the service answered to a step that failed or will be retried, for a technical detail. It
+	// never holds a text of the service.
+	ErrorDetail *StepErrorDetail `json:"errorDetail,omitempty"`
 
 	// FinishedAt RFC 3339, in UTC.
 	FinishedAt *Timestamp      `json:"finishedAt,omitempty"`
@@ -787,6 +1472,10 @@ type RunStep struct {
 	// Example: 2
 	NodeId  NodeId          `json:"nodeId"`
 	Outputs *map[string]any `json:"outputs,omitempty"`
+
+	// Reused True on a step that the run replayed by this one had already done: its results are used, and
+	// it is not executed again. Absent on another step.
+	Reused *bool `json:"reused,omitempty"`
 
 	// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
 	//
@@ -807,6 +1496,67 @@ type RunStepKind string
 // RunStepStatus defines model for RunStep.Status.
 type RunStepStatus string
 
+// RunSummary defines model for RunSummary.
+type RunSummary struct {
+	// CreatedAt RFC 3339, in UTC.
+	CreatedAt Timestamp `json:"createdAt"`
+
+	// DurationMs Milliseconds from the creation to the final status. Absent until the run finishes.
+	DurationMs *RunDuration `json:"durationMs,omitempty"`
+
+	// ErrorCode Example: request.not_found
+	ErrorCode *ErrorCode `json:"errorCode,omitempty"`
+
+	// FailedNodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	FailedNodeId *NodeId `json:"failedNodeId,omitempty"`
+
+	// FinishedAt RFC 3339, in UTC.
+	FinishedAt *Timestamp         `json:"finishedAt,omitempty"`
+	Id         openapi_types.UUID `json:"id"`
+
+	// LastNodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	LastNodeId *NodeId `json:"lastNodeId,omitempty"`
+
+	// NextRetryAt When the next attempt is due, only while the status is `retrying`. It is in the past while that
+	// attempt runs.
+	NextRetryAt *NextRetryAt `json:"nextRetryAt,omitempty"`
+
+	// Nodes Nodes of the version that ran, in order, the branch where the condition holds first. Those after
+	// `lastNodeId` have not run yet, or never will.
+	Nodes *RunNodes `json:"nodes,omitempty"`
+
+	// NothingToDo True when the run succeeded without a reaction after its condition: the branch it took is empty.
+	NothingToDo *NothingToDo `json:"nothingToDo,omitempty"`
+
+	// ReplayOf The failed run that this one replays. Absent on another run.
+	ReplayOf *ReplayOf `json:"replayOf,omitempty"`
+
+	// StartedAt RFC 3339, in UTC.
+	StartedAt  *Timestamp         `json:"startedAt,omitempty"`
+	Status     RunStatus          `json:"status"`
+	WorkflowId openapi_types.UUID `json:"workflowId"`
+
+	// WorkflowName Current name of the workflow. Absent when it has been deleted or cannot be read now.
+	WorkflowName *string `json:"workflowName,omitempty"`
+
+	// WorkflowVersion Version that ran. Absent when the workflow has been deleted or cannot be read now.
+	WorkflowVersion *int `json:"workflowVersion,omitempty"`
+}
+
+// RunSummaryPage defines model for RunSummaryPage.
+type RunSummaryPage struct {
+	Items      []RunSummary `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
 // SecondStepMethod defines model for SecondStepMethod.
 type SecondStepMethod string
 
@@ -826,18 +1576,43 @@ type Service struct {
 	Auth    struct {
 		Type ServiceAuthType `json:"type"`
 	} `json:"auth"`
+
+	// Category What the service is about: `dev`, `streaming`, `music`, `organization` or `communication`.
+	// Clients translate it; the list may grow, so an unknown value goes with the others.
+	//
+	//
+	// Example: dev
+	Category    *string        `json:"category,omitempty"`
 	Description *LocalizedText `json:"description,omitempty"`
+
+	// Display How to draw a service whose logo the client does not have.
+	Display *ServiceDisplay `json:"display,omitempty"`
 
 	// Id Stable identifier of a service, an action or a reaction, from the catalogue.
 	//
 	// Example: github
-	Id        CatalogId     `json:"id"`
-	Name      LocalizedText `json:"name"`
-	Reactions []Component   `json:"reactions"`
+	Id   CatalogId     `json:"id"`
+	Name LocalizedText `json:"name"`
+
+	// Permissions What connecting the service allows. Absent when it asks for no permission.
+	Permissions *[]Permission `json:"permissions,omitempty"`
+	Reactions   []Component   `json:"reactions"`
 }
 
 // ServiceAuthType defines model for Service.Auth.Type.
 type ServiceAuthType string
+
+// ServiceDisplay How to draw a service whose logo the client does not have.
+type ServiceDisplay struct {
+	// Color Name of a colour token of the clients, which gives its value in each theme.
+	Color ServiceDisplayColor `json:"color"`
+
+	// Mark Example: Gh
+	Mark string `json:"mark"`
+}
+
+// ServiceDisplayColor Name of a colour token of the clients, which gives its value in each theme.
+type ServiceDisplayColor string
 
 // Session defines model for Session.
 type Session struct {
@@ -848,6 +1623,161 @@ type Session struct {
 	Token *string `json:"token,omitempty"`
 	User  User    `json:"user"`
 }
+
+// SettingValues Values of the settings, by node id and then by parameter. An empty text leaves the parameter out.
+//
+// Example: {"trigger":{"repository":"octo/repo"}}
+type SettingValues map[string]map[string]any
+
+// SkippedStep defines model for SkippedStep.
+type SkippedStep struct {
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId NodeId `json:"nodeId"`
+
+	// Reason `previous_failed`: a step before it failed. `branch_not_taken`: it is on the branch that the
+	// condition did not take.
+	Reason SkippedStepReason `json:"reason"`
+}
+
+// SkippedStepReason `previous_failed`: a step before it failed. `branch_not_taken`: it is on the branch that the
+// condition did not take.
+type SkippedStepReason string
+
+// StepAttempt defines model for StepAttempt.
+type StepAttempt struct {
+	// At RFC 3339, in UTC.
+	At      Timestamp `json:"at"`
+	Attempt int       `json:"attempt"`
+
+	// ErrorCode Example: request.not_found
+	ErrorCode *ErrorCode `json:"errorCode,omitempty"`
+}
+
+// StepErrorDetail What the service answered to a step that failed or will be retried, for a technical detail. It
+// never holds a text of the service.
+type StepErrorDetail struct {
+	// ProviderStatus HTTP status. Absent when the service did not answer.
+	ProviderStatus *int `json:"providerStatus,omitempty"`
+
+	// Reason Code from a closed list: one of the service (`insufficientPermissions`), or `timeout`, `dns`,
+	// `network` and others when it did not answer. Clients show it as it is.
+	Reason *string `json:"reason,omitempty"`
+
+	// RetryAfterSeconds Wait that the service asked for.
+	RetryAfterSeconds *int `json:"retryAfterSeconds,omitempty"`
+}
+
+// Template defines model for Template.
+type Template struct {
+	// Category `dev`, `streaming`, `music` or `organization`. A later version may add one: a client shows an
+	// unknown category without a filter of its own.
+	//
+	//
+	// Example: music
+	Category TemplateCategory `json:"category"`
+
+	// Color Name of a colour token of the clients.
+	Color    TemplateColor `json:"color"`
+	Featured bool          `json:"featured"`
+	Name     LocalizedText `json:"name"`
+
+	// ServiceIds Service of each step, in order. The same one may come back.
+	ServiceIds []CatalogId `json:"serviceIds"`
+
+	// Slug Example: share-your-sound
+	Slug    TemplateSlug  `json:"slug"`
+	Summary LocalizedText `json:"summary"`
+
+	// UpdatedOn Day of the last change.
+	UpdatedOn openapi_types.Date `json:"updatedOn"`
+
+	// Version Raised by each change of the template.
+	Version int `json:"version"`
+}
+
+// TemplateColor Name of a colour token of the clients.
+type TemplateColor string
+
+// TemplateCategory `dev`, `streaming`, `music` or `organization`. A later version may add one: a client shows an
+// unknown category without a filter of its own.
+//
+// Example: music
+type TemplateCategory = string
+
+// TemplateDetail defines model for TemplateDetail.
+type TemplateDetail struct {
+	Description LocalizedText `json:"description"`
+
+	// RequiredServices The services of the template, each once, in the order of the steps.
+	RequiredServices []RequiredService `json:"requiredServices"`
+
+	// Settings What the user fills in.
+	Settings []TemplateSetting `json:"settings"`
+	Steps    []TemplateStep    `json:"steps"`
+	Template Template          `json:"template"`
+}
+
+// TemplatePage defines model for TemplatePage.
+type TemplatePage struct {
+	Items []Template `json:"items"`
+
+	// NextCursor Absent on the last page.
+	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Total Templates that match, over all the pages.
+	Total int `json:"total"`
+}
+
+// TemplateSetting A setting has either a `suggestion` or an `example`.
+type TemplateSetting struct {
+	// Example Shape of a value that only the user knows.
+	Example *string       `json:"example,omitempty"`
+	Label   LocalizedText `json:"label"`
+
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId   NodeId `json:"nodeId"`
+	Param    string `json:"param"`
+	Required bool   `json:"required"`
+
+	// Suggestion Value used when the user gives none. It may hold references.
+	Suggestion *LocalizedText `json:"suggestion,omitempty"`
+}
+
+// TemplateSlug Example: share-your-sound
+type TemplateSlug = string
+
+// TemplateStep A node of the template. `serviceId` and `componentId` are absent for a condition.
+type TemplateStep struct {
+	// ComponentId Stable identifier of a service, an action or a reaction, from the catalogue.
+	//
+	// Example: github
+	ComponentId *CatalogId       `json:"componentId,omitempty"`
+	Kind        TemplateStepKind `json:"kind"`
+
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId NodeId `json:"nodeId"`
+
+	// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
+	//
+	// Example: github
+	ServiceId *CatalogId    `json:"serviceId,omitempty"`
+	Title     LocalizedText `json:"title"`
+}
+
+// TemplateStepKind defines model for TemplateStep.Kind.
+type TemplateStepKind string
 
 // Timestamp RFC 3339, in UTC.
 type Timestamp = time.Time
@@ -872,9 +1802,20 @@ type User struct {
 
 // Workflow defines model for Workflow.
 type Workflow struct {
+	// Blockers Services to connect before the workflow can run, empty when there is none. Absent when the
+	// connections could not be read, and in the list.
+	Blockers *[]WorkflowBlocker `json:"blockers,omitempty"`
+
 	// CreatedAt RFC 3339, in UTC.
 	CreatedAt Timestamp `json:"createdAt"`
-	Enabled   bool      `json:"enabled"`
+
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description *WorkflowDescription `json:"description,omitempty"`
+	Enabled     bool                 `json:"enabled"`
 
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
 	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
@@ -882,15 +1823,191 @@ type Workflow struct {
 	Id    openapi_types.UUID `json:"id"`
 	Name  string             `json:"name"`
 
+	// Summary What a list shows of a workflow. Only in `GET /v1/workflows`.
+	//
+	// Example: {"attention":"none","lastRun":{"createdAt":"2026-12-14T09:00:00Z","id":"0198c0de-0000-7000-8000-00000000000b","status":"running"},"runningStep":{"index":2,"nodeId":"announce","total":3},"serviceIds":["github","discord"]}
+	Summary *WorkflowSummary `json:"summary,omitempty"`
+
 	// UpdatedAt RFC 3339, in UTC.
 	UpdatedAt Timestamp `json:"updatedAt"`
 	Version   int       `json:"version"`
 }
 
+// WorkflowBlocker defines model for WorkflowBlocker.
+type WorkflowBlocker struct {
+	// Reason `missing`: never connected. `needs_reauth`: the service no longer accepts the access.
+	Reason WorkflowBlockerReason `json:"reason"`
+
+	// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
+	//
+	// Example: github
+	ServiceId CatalogId `json:"serviceId"`
+}
+
+// WorkflowBlockerReason `missing`: never connected. `needs_reauth`: the service no longer accepts the access.
+type WorkflowBlockerReason string
+
+// WorkflowCounts Workflows that match every filter but `state`. Only on the first page. A workflow that needs
+// attention is also counted in `on` or `paused`.
+type WorkflowCounts struct {
+	All int `json:"all"`
+
+	// Attention Absent when it could not be read.
+	Attention *int `json:"attention,omitempty"`
+	On        int  `json:"on"`
+	Paused    int  `json:"paused"`
+}
+
+// WorkflowDescription What the workflow is for, on one line: no control character. An empty text removes it, and a
+// workflow without one omits the field.
+//
+// Example: Tell the team on Discord when a bug is reported
+type WorkflowDescription = string
+
+// WorkflowFile An exported workflow, version 1 of the format.
+type WorkflowFile struct {
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description   *WorkflowDescription `json:"description,omitempty"`
+	Format        WorkflowFileFormat   `json:"format"`
+	FormatVersion int                  `json:"formatVersion"`
+
+	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
+	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
+	Graph Graph `json:"graph"`
+
+	// Integrity SHA-256 of the file without this field, in canonical JSON (RFC 8785). It shows a file
+	// damaged or edited by hand. It is not a signature: it does not say who wrote the file.
+	Integrity struct {
+		Algorithm WorkflowFileIntegrityAlgorithm `json:"algorithm"`
+		Digest    string                         `json:"digest"`
+	} `json:"integrity"`
+	Name string `json:"name"`
+
+	// Settings The parameters that the file leaves to whoever imports it. Absent when there is none.
+	Settings *[]struct {
+		// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+		// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+		//
+		//
+		// Example: 2
+		NodeId NodeId `json:"nodeId"`
+		Param  string `json:"param"`
+	} `json:"settings,omitempty"`
+}
+
+// WorkflowFileFormat defines model for WorkflowFile.Format.
+type WorkflowFileFormat string
+
+// WorkflowFileIntegrityAlgorithm defines model for WorkflowFile.Integrity.Algorithm.
+type WorkflowFileIntegrityAlgorithm string
+
+// WorkflowLastRun Newest run, finished or not. Absent when the workflow never ran or when it could not be read.
+type WorkflowLastRun struct {
+	// CreatedAt RFC 3339, in UTC.
+	CreatedAt Timestamp             `json:"createdAt"`
+	Id        openapi_types.UUID    `json:"id"`
+	Status    WorkflowLastRunStatus `json:"status"`
+}
+
+// WorkflowLastRunStatus defines model for WorkflowLastRun.Status.
+type WorkflowLastRunStatus string
+
 // WorkflowPage defines model for WorkflowPage.
 type WorkflowPage struct {
-	Items      []Workflow `json:"items"`
-	NextCursor *string    `json:"nextCursor,omitempty"`
+	// Counts Workflows that match every filter but `state`. Only on the first page. A workflow that needs
+	// attention is also counted in `on` or `paused`.
+	Counts     *WorkflowCounts `json:"counts,omitempty"`
+	Items      []Workflow      `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
+
+// WorkflowRunningStep How far the last run is, while it is `running` or `retrying`. Absent when the workflow was edited
+// since the run began.
+type WorkflowRunningStep struct {
+	// Index From 1, the trigger.
+	Index int `json:"index"`
+
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId NodeId `json:"nodeId"`
+
+	// Total Steps of the longest way through this one.
+	Total int `json:"total"`
+}
+
+// WorkflowSetting defines model for WorkflowSetting.
+type WorkflowSetting struct {
+	Label LocalizedText `json:"label"`
+
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId   NodeId `json:"nodeId"`
+	Param    string `json:"param"`
+	Required bool   `json:"required"`
+}
+
+// WorkflowSummary What a list shows of a workflow. Only in `GET /v1/workflows`.
+//
+// Example: {"attention":"none","lastRun":{"createdAt":"2026-12-14T09:00:00Z","id":"0198c0de-0000-7000-8000-00000000000b","status":"running"},"runningStep":{"index":2,"nodeId":"announce","total":3},"serviceIds":["github","discord"]}
+type WorkflowSummary struct {
+	// Attention Why the workflow needs its owner. `service_missing`: a service was never connected;
+	// `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed, and the
+	// workflow was not edited since it began. When several hold, the first in this order. Absent
+	// when it could not be read.
+	Attention *WorkflowSummaryAttention `json:"attention,omitempty"`
+
+	// LastRun Newest run, finished or not. Absent when the workflow never ran or when it could not be read.
+	LastRun *WorkflowLastRun `json:"lastRun,omitempty"`
+
+	// RunningStep How far the last run is, while it is `running` or `retrying`. Absent when the workflow was edited
+	// since the run began.
+	RunningStep *WorkflowRunningStep `json:"runningStep,omitempty"`
+
+	// ServiceIds Services used, in the order of the nodes, each once.
+	ServiceIds []CatalogId `json:"serviceIds"`
+}
+
+// WorkflowSummaryAttention Why the workflow needs its owner. `service_missing`: a service was never connected;
+// `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed, and the
+// workflow was not edited since it began. When several hold, the first in this order. Absent
+// when it could not be read.
+type WorkflowSummaryAttention string
+
+// WorkflowVersion defines model for WorkflowVersion.
+type WorkflowVersion struct {
+	// CreatedAt RFC 3339, in UTC.
+	CreatedAt Timestamp `json:"createdAt"`
+
+	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
+	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
+	Graph   Graph `json:"graph"`
+	Version int   `json:"version"`
+}
+
+// WorkflowVersionPage defines model for WorkflowVersionPage.
+type WorkflowVersionPage struct {
+	Items      []WorkflowVersionSummary `json:"items"`
+	NextCursor *string                  `json:"nextCursor,omitempty"`
+}
+
+// WorkflowVersionSummary defines model for WorkflowVersionSummary.
+type WorkflowVersionSummary struct {
+	// CreatedAt RFC 3339, in UTC.
+	CreatedAt Timestamp `json:"createdAt"`
+
+	// NodeCount Trigger, condition and reactions.
+	NodeCount int `json:"nodeCount"`
+	Version   int `json:"version"`
 }
 
 // Cursor defines model for Cursor.
@@ -902,8 +2019,23 @@ type IdempotencyKey = string
 // Limit defines model for Limit.
 type Limit = int
 
+// RunSearch defines model for RunSearch.
+type RunSearch = string
+
+// RunWorkflow defines model for RunWorkflow.
+type RunWorkflow = openapi_types.UUID
+
+// RunsFrom defines model for RunsFrom.
+type RunsFrom = time.Time
+
+// RunsTo defines model for RunsTo.
+type RunsTo = time.Time
+
 // WorkflowId defines model for WorkflowId.
 type WorkflowId = openapi_types.UUID
+
+// WorkflowVersionNumber defines model for WorkflowVersionNumber.
+type WorkflowVersionNumber = int32
 
 // BadRequest RFC 9457 Problem Details.
 type BadRequest = Problem
@@ -914,11 +2046,23 @@ type Conflict = Problem
 // Error RFC 9457 Problem Details.
 type Error = Problem
 
+// ExchangeFailed RFC 9457 Problem Details.
+type ExchangeFailed = Problem
+
 // Forbidden RFC 9457 Problem Details.
 type Forbidden = Problem
 
+// NeedsReauth RFC 9457 Problem Details.
+type NeedsReauth = Problem
+
 // NotFound RFC 9457 Problem Details.
 type NotFound = Problem
+
+// OptionsRefused RFC 9457 Problem Details.
+type OptionsRefused = Problem
+
+// ProviderRateLimited RFC 9457 Problem Details.
+type ProviderRateLimited = Problem
 
 // TooManyRequests RFC 9457 Problem Details.
 type TooManyRequests = Problem
@@ -934,6 +2078,17 @@ type ValidationFailed = Problem
 
 // WorkflowInput defines model for WorkflowInput.
 type WorkflowInput struct {
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description *WorkflowDescription `json:"description,omitempty"`
+
+	// Enabled Omitted, an existing workflow keeps its state, and a new one is enabled if every
+	// service it uses is connected, paused otherwise.
+	Enabled *bool `json:"enabled,omitempty"`
+
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
 	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
 	Graph Graph  `json:"graph"`
@@ -1021,7 +2176,9 @@ type RegisterParams struct {
 
 // ListConnectionsParams defines parameters for ListConnections.
 type ListConnectionsParams struct {
-	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+	// ServiceId Keeps only the connection to this service, so one item at most.
+	ServiceId *CatalogId `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	Limit     *Limit     `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -1029,10 +2186,41 @@ type ListConnectionsParams struct {
 
 // StartConnectionJSONBody defines body for StartConnection for application/json ContentType.
 type StartConnectionJSONBody struct {
+	// Client Client that the browser comes back to. Without it, `web`.
+	Client *StartConnectionJSONBodyClient `json:"client,omitempty"`
+
+	// ReturnTo Link of the app to come back to, for `mobile` only: exactly one of those that the
+	// server allows. Without it, the first of them, `area://services` by default.
+	ReturnTo *string `json:"returnTo,omitempty"`
+
 	// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
 	//
 	// Example: github
 	ServiceId CatalogId `json:"serviceId"`
+}
+
+// StartConnectionJSONBodyClient defines model for StartConnectionJSONBody.Client.
+type StartConnectionJSONBodyClient string
+
+// ListDeadLettersParams defines parameters for ListDeadLetters.
+type ListDeadLettersParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Replayed Only those already replayed (`true`), or only the others (`false`).
+	Replayed *bool `form:"replayed,omitempty" json:"replayed,omitempty"`
+}
+
+// ReplayDeadLetterParams defines parameters for ReplayDeadLetter.
+type ReplayDeadLetterParams struct {
+	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
+	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
+	// `409 idempotency.in_progress`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // OauthCallbackParams defines parameters for OauthCallback.
@@ -1040,6 +2228,93 @@ type OauthCallbackParams struct {
 	State *string `form:"state,omitempty" json:"state,omitempty"`
 	Code  *string `form:"code,omitempty" json:"code,omitempty"`
 	Error *string `form:"error,omitempty" json:"error,omitempty"`
+}
+
+// FinishConnectionJSONBody defines body for FinishConnection for application/json ContentType.
+type FinishConnectionJSONBody struct {
+	Ticket string `json:"ticket"`
+}
+
+// ListAllRunsParams defines parameters for ListAllRuns.
+type ListAllRunsParams struct {
+	// WorkflowId Only the runs of this workflow. Another user's workflow has none.
+	WorkflowId *RunWorkflow `form:"workflowId,omitempty" json:"workflowId,omitempty"`
+
+	// Status Only the runs in one of these states. Repeat the parameter to give several.
+	Status *[]RunStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Group - `attention`: the user has something to do. The run is `suspended`, or it is `failed` with
+	//   the code `connection.needs_reauth` or `connection.not_found`. Such a failed run stays in
+	//   the group once the service is connected again.
+	// - `review`: the run is `suspended`, `rejected` or `expired`.
+	Group *ListAllRunsParamsGroup `form:"group,omitempty" json:"group,omitempty"`
+
+	// From Only the runs created at this time or later, in RFC 3339. Midnight of the user gives the runs
+	// of their day. An offset is written `%2B02:00`: a bare `+` is a space in a URL.
+	From *RunsFrom `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Only the runs created before this time.
+	To *RunsTo `form:"to,omitempty" json:"to,omitempty"`
+
+	// Q Only the runs of the workflows whose current name contains this text, whatever the case and the
+	// accents.
+	Q     *RunSearch `form:"q,omitempty" json:"q,omitempty"`
+	Limit *Limit     `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListAllRunsParamsGroup defines parameters for ListAllRuns.
+type ListAllRunsParamsGroup string
+
+// CountRunsParams defines parameters for CountRuns.
+type CountRunsParams struct {
+	// WorkflowId Only the runs of this workflow. Another user's workflow has none.
+	WorkflowId *RunWorkflow `form:"workflowId,omitempty" json:"workflowId,omitempty"`
+
+	// From Only the runs created at this time or later, in RFC 3339. Midnight of the user gives the runs
+	// of their day. An offset is written `%2B02:00`: a bare `+` is a space in a URL.
+	From *RunsFrom `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Only the runs created before this time.
+	To *RunsTo `form:"to,omitempty" json:"to,omitempty"`
+
+	// Q Only the runs of the workflows whose current name contains this text, whatever the case and the
+	// accents.
+	Q *RunSearch `form:"q,omitempty" json:"q,omitempty"`
+}
+
+// GetRunParams defines parameters for GetRun.
+type GetRunParams struct {
+	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
+// ReplayRunParams defines parameters for ReplayRun.
+type ReplayRunParams struct {
+	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
+	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
+	// `409 idempotency.in_progress`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListServiceOptionsParams defines parameters for ListServiceOptions.
+type ListServiceOptionsParams struct {
+	// Source `options.source` of the parameter.
+	Source string `form:"source" json:"source"`
+
+	// Parent Value of the parameter that `options.dependsOn` names. Required when there is one (code
+	// `request.invalid` otherwise), ignored when there is none.
+	Parent *string `form:"parent,omitempty" json:"parent,omitempty"`
+
+	// Q Keeps the choices whose label or value holds this text, whatever the case.
+	Q     *string `form:"q,omitempty" json:"q,omitempty"`
+	Limit *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // GetRunStatsParams defines parameters for GetRunStats.
@@ -1054,16 +2329,84 @@ type GetRunStatsParams struct {
 	WorkflowId *openapi_types.UUID `form:"workflowId,omitempty" json:"workflowId,omitempty"`
 }
 
+// ListTemplatesParams defines parameters for ListTemplates.
+type ListTemplatesParams struct {
+	// Q Text to look for in the name and the summary, in both languages, whatever the case and the accents.
+	Q        *string           `form:"q,omitempty" json:"q,omitempty"`
+	Category *TemplateCategory `form:"category,omitempty" json:"category,omitempty"`
+
+	// ServiceId Service used by any step of the template.
+	ServiceId *CatalogId `form:"serviceId,omitempty" json:"serviceId,omitempty"`
+	Limit     *Limit     `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// InstallTemplateJSONBody defines body for InstallTemplate for application/json ContentType.
+type InstallTemplateJSONBody struct {
+	// Enabled Omitted, the new workflow is paused.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// Language Language of the name, of the description and of the suggestions.
+	Language *InstallTemplateJSONBodyLanguage `json:"language,omitempty"`
+
+	// Name Replaces the name of the template.
+	Name *string `json:"name,omitempty"`
+
+	// Params Values of the settings, by node id and then by parameter. A setting left out takes
+	// the `suggestion` of the template; one sent as an empty text stays empty.
+	Params *SettingValues `json:"params,omitempty"`
+}
+
+// InstallTemplateParams defines parameters for InstallTemplate.
+type InstallTemplateParams struct {
+	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
+	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
+	// `409 idempotency.in_progress`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// InstallTemplateJSONBodyLanguage defines model for InstallTemplateJSONBody.Language.
+type InstallTemplateJSONBodyLanguage string
+
 // ListWorkflowsParams defines parameters for ListWorkflows.
 type ListWorkflowsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Q Text that the name or the description of the workflow contains, or the name of a service it
+	// uses, in English or in French. Case and accents do not count. Empty, it filters nothing.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// State `on` or `paused`: enabled or not. `attention`: any `summary.attention` but `none`, enabled or
+	// not.
+	State *ListWorkflowsParamsState `form:"state,omitempty" json:"state,omitempty"`
+
+	// ServiceId Only the workflows that use this service.
+	ServiceId *CatalogId `form:"serviceId,omitempty" json:"serviceId,omitempty"`
 }
+
+// ListWorkflowsParamsState defines parameters for ListWorkflows.
+type ListWorkflowsParamsState string
 
 // CreateWorkflowJSONBody defines body for CreateWorkflow for application/json ContentType.
 type CreateWorkflowJSONBody struct {
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description *WorkflowDescription `json:"description,omitempty"`
+
+	// Enabled Omitted, an existing workflow keeps its state, and a new one is enabled if every
+	// service it uses is connected, paused otherwise.
+	Enabled *bool `json:"enabled,omitempty"`
+
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
 	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
 	Graph Graph  `json:"graph"`
@@ -1080,21 +2423,98 @@ type CreateWorkflowParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ImportWorkflowJSONBody defines body for ImportWorkflow for application/json ContentType.
+type ImportWorkflowJSONBody struct {
+	// DryRun Check the file and create nothing.
+	DryRun *bool `json:"dryRun,omitempty"`
+
+	// Enabled Omitted, the new workflow is paused.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// File The content of the file, a `WorkflowFile`, sent as it was exported.
+	File json.RawMessage `json:"file"`
+
+	// Name Replaces the name that the file gives.
+	Name *string `json:"name,omitempty"`
+
+	// Params Values of the settings, by node id and then by parameter. An empty text leaves the parameter out.
+	//
+	//
+	// Example: {"trigger":{"repository":"octo/repo"}}
+	Params *SettingValues `json:"params,omitempty"`
+}
+
+// ImportWorkflowParams defines parameters for ImportWorkflow.
+type ImportWorkflowParams struct {
+	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
+	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
+	// `409 idempotency.in_progress`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // SetWorkflowEnabledJSONBody defines body for SetWorkflowEnabled for application/json ContentType.
 type SetWorkflowEnabledJSONBody struct {
-	Enabled bool `json:"enabled"`
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description *WorkflowDescription `json:"description,omitempty"`
+	Enabled     *bool                `json:"enabled,omitempty"`
+	Name        *string              `json:"name,omitempty"`
 }
 
 // UpdateWorkflowJSONBody defines body for UpdateWorkflow for application/json ContentType.
 type UpdateWorkflowJSONBody struct {
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description *WorkflowDescription `json:"description,omitempty"`
+
+	// Enabled Omitted, an existing workflow keeps its state, and a new one is enabled if every
+	// service it uses is connected, paused otherwise.
+	Enabled *bool `json:"enabled,omitempty"`
+
 	// Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
 	// workflow without merging; an empty branch has no edge. At most 100 nodes and 256 KiB.
 	Graph Graph  `json:"graph"`
 	Name  string `json:"name"`
 }
 
+// DuplicateWorkflowParams defines parameters for DuplicateWorkflow.
+type DuplicateWorkflowParams struct {
+	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
+	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
+	// `409 idempotency.in_progress`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListRunsParams defines parameters for ListRuns.
 type ListRunsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// StartRunParams defines parameters for StartRun.
+type StartRunParams struct {
+	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
+	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
+	// `409 idempotency.in_progress`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListWorkflowVersionsParams defines parameters for ListWorkflowVersions.
+type ListWorkflowVersionsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor `nextCursor` of the previous page.
@@ -1128,14 +2548,26 @@ type RegisterJSONRequestBody RegisterJSONBody
 // StartConnectionJSONRequestBody defines body for StartConnection for application/json ContentType.
 type StartConnectionJSONRequestBody StartConnectionJSONBody
 
+// FinishConnectionJSONRequestBody defines body for FinishConnection for application/json ContentType.
+type FinishConnectionJSONRequestBody FinishConnectionJSONBody
+
+// InstallTemplateJSONRequestBody defines body for InstallTemplate for application/json ContentType.
+type InstallTemplateJSONRequestBody InstallTemplateJSONBody
+
 // CreateWorkflowJSONRequestBody defines body for CreateWorkflow for application/json ContentType.
 type CreateWorkflowJSONRequestBody CreateWorkflowJSONBody
+
+// ImportWorkflowJSONRequestBody defines body for ImportWorkflow for application/json ContentType.
+type ImportWorkflowJSONRequestBody ImportWorkflowJSONBody
 
 // SetWorkflowEnabledJSONRequestBody defines body for SetWorkflowEnabled for application/json ContentType.
 type SetWorkflowEnabledJSONRequestBody SetWorkflowEnabledJSONBody
 
 // UpdateWorkflowJSONRequestBody defines body for UpdateWorkflow for application/json ContentType.
 type UpdateWorkflowJSONRequestBody UpdateWorkflowJSONBody
+
+// StartRunJSONRequestBody defines body for StartRun for application/json ContentType.
+type StartRunJSONRequestBody = RunDemand
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -1202,36 +2634,93 @@ type ServerInterface interface {
 	// DeleteConnection Disconnect a service
 	// (DELETE /v1/connections/{connectionId})
 	DeleteConnection(w http.ResponseWriter, r *http.Request, connectionId openapi_types.UUID)
+	// GetConnection A connected service, with what it allows and the workflows that depend on it
+	// (GET /v1/connections/{connectionId})
+	GetConnection(w http.ResponseWriter, r *http.Request, connectionId openapi_types.UUID)
+	// ListDeadLetters The failed runs of the user, kept to be inspected and replayed
+	// (GET /v1/dead-letters)
+	ListDeadLetters(w http.ResponseWriter, r *http.Request, params ListDeadLettersParams)
+	// GetDeadLetter A dead letter with the inputs of its failed step
+	// (GET /v1/dead-letters/{deadLetterId})
+	GetDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterId openapi_types.UUID)
+	// ReplayDeadLetter Replay the run of a dead letter
+	// (POST /v1/dead-letters/{deadLetterId}/replay)
+	ReplayDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterId openapi_types.UUID, params ReplayDeadLetterParams)
 	// OauthCallback Redirect URI registered at the providers
 	// (GET /v1/oauth/callback)
 	OauthCallback(w http.ResponseWriter, r *http.Request, params OauthCallbackParams)
+	// FinishConnection End in the mobile app an authorization that it started
+	// (POST /v1/oauth/finish)
+	FinishConnection(w http.ResponseWriter, r *http.Request)
+	// ListAllRuns Execution history of all the workflows of the user, newest first
+	// (GET /v1/runs)
+	ListAllRuns(w http.ResponseWriter, r *http.Request, params ListAllRunsParams)
+	// CountRuns Number of runs per status and per group
+	// (GET /v1/runs/counts)
+	CountRuns(w http.ResponseWriter, r *http.Request, params CountRunsParams)
 	// GetRun A run with its steps
 	// (GET /v1/runs/{runId})
-	GetRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID)
+	GetRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params GetRunParams)
+	// ReplayRun Replay a failed run from the step that failed
+	// (POST /v1/runs/{runId}/replay)
+	ReplayRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params ReplayRunParams)
+	// ListServiceOptions Choices for a parameter, read at the service
+	// (GET /v1/services/{serviceId}/options)
+	ListServiceOptions(w http.ResponseWriter, r *http.Request, serviceId CatalogId, params ListServiceOptionsParams)
 	// GetRunStats Activity of the user over a period
 	// (GET /v1/stats)
 	GetRunStats(w http.ResponseWriter, r *http.Request, params GetRunStatsParams)
-	// ListWorkflows Workflows of the user, newest first
+	// ListTemplates The templates of the official Store
+	// (GET /v1/store/templates)
+	ListTemplates(w http.ResponseWriter, r *http.Request, params ListTemplatesParams)
+	// GetTemplate What a template does and what it needs from the user
+	// (GET /v1/store/templates/{slug})
+	GetTemplate(w http.ResponseWriter, r *http.Request, slug TemplateSlug)
+	// InstallTemplate Create a workflow from a template
+	// (POST /v1/store/templates/{slug}/install)
+	InstallTemplate(w http.ResponseWriter, r *http.Request, slug TemplateSlug, params InstallTemplateParams)
+	// ListWorkflows Workflows of the user, newest first, searched and filtered
 	// (GET /v1/workflows)
 	ListWorkflows(w http.ResponseWriter, r *http.Request, params ListWorkflowsParams)
 	// CreateWorkflow Validate and save a new workflow
 	// (POST /v1/workflows)
 	CreateWorkflow(w http.ResponseWriter, r *http.Request, params CreateWorkflowParams)
+	// ImportWorkflow Create a workflow from an exported file
+	// (POST /v1/workflows/import)
+	ImportWorkflow(w http.ResponseWriter, r *http.Request, params ImportWorkflowParams)
 	// DeleteWorkflow Delete a workflow
 	// (DELETE /v1/workflows/{workflowId})
 	DeleteWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
 	// GetWorkflow A workflow with the graph of its current version
 	// (GET /v1/workflows/{workflowId})
 	GetWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
-	// SetWorkflowEnabled Enable or disable a workflow, without creating a version
+	// SetWorkflowEnabled Enable, disable, rename or describe a workflow, without creating a version
 	// (PATCH /v1/workflows/{workflowId})
 	SetWorkflowEnabled(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
 	// UpdateWorkflow Save a new version of a workflow
 	// (PUT /v1/workflows/{workflowId})
 	UpdateWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
+	// DuplicateWorkflow Copy a workflow into a new one, paused
+	// (POST /v1/workflows/{workflowId}/duplicate)
+	DuplicateWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params DuplicateWorkflowParams)
+	// ExportWorkflow The current version of a workflow as a file to share
+	// (GET /v1/workflows/{workflowId}/export)
+	ExportWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
 	// ListRuns Execution history of a workflow, newest first
 	// (GET /v1/workflows/{workflowId}/runs)
 	ListRuns(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params ListRunsParams)
+	// StartRun Run a workflow now, without waiting for its trigger
+	// (POST /v1/workflows/{workflowId}/runs)
+	StartRun(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params StartRunParams)
+	// ListWorkflowVersions Versions of a workflow, newest first
+	// (GET /v1/workflows/{workflowId}/versions)
+	ListWorkflowVersions(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params ListWorkflowVersionsParams)
+	// GetWorkflowVersion A version of a workflow with its graph
+	// (GET /v1/workflows/{workflowId}/versions/{version})
+	GetWorkflowVersion(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, version WorkflowVersionNumber)
+	// RestoreWorkflowVersion Save the graph of an earlier version as a new version
+	// (POST /v1/workflows/{workflowId}/versions/{version}/restore)
+	RestoreWorkflowVersion(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, version WorkflowVersionNumber)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -1601,6 +3090,19 @@ func (siw *ServerInterfaceWrapper) ListConnections(w http.ResponseWriter, r *htt
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListConnectionsParams
 
+	// ------------- Optional query parameter "serviceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "serviceId", r.URL.Query(), &params.ServiceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "serviceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serviceId", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "limit" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -1678,6 +3180,167 @@ func (siw *ServerInterfaceWrapper) DeleteConnection(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetConnection operation middleware
+func (siw *ServerInterfaceWrapper) GetConnection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "connectionId" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connectionId", r.PathValue("connectionId"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConnection(w, r, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDeadLetters operation middleware
+func (siw *ServerInterfaceWrapper) ListDeadLetters(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDeadLettersParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "replayed" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "replayed", r.URL.Query(), &params.Replayed, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "replayed"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "replayed", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDeadLetters(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDeadLetter operation middleware
+func (siw *ServerInterfaceWrapper) GetDeadLetter(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "deadLetterId" -------------
+	var deadLetterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deadLetterId", r.PathValue("deadLetterId"), &deadLetterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deadLetterId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDeadLetter(w, r, deadLetterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplayDeadLetter operation middleware
+func (siw *ServerInterfaceWrapper) ReplayDeadLetter(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "deadLetterId" -------------
+	var deadLetterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deadLetterId", r.PathValue("deadLetterId"), &deadLetterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deadLetterId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplayDeadLetterParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplayDeadLetter(w, r, deadLetterId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // OauthCallback operation middleware
 func (siw *ServerInterfaceWrapper) OauthCallback(w http.ResponseWriter, r *http.Request) {
 
@@ -1737,6 +3400,216 @@ func (siw *ServerInterfaceWrapper) OauthCallback(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// FinishConnection operation middleware
+func (siw *ServerInterfaceWrapper) FinishConnection(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishConnection(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAllRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListAllRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAllRunsParams
+
+	// ------------- Optional query parameter "workflowId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workflowId", r.URL.Query(), &params.WorkflowId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workflowId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "group" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "group", r.URL.Query(), &params.Group, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "group"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "group", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAllRuns(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CountRuns operation middleware
+func (siw *ServerInterfaceWrapper) CountRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CountRunsParams
+
+	// ------------- Optional query parameter "workflowId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workflowId", r.URL.Query(), &params.WorkflowId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workflowId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CountRuns(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRun operation middleware
 func (siw *ServerInterfaceWrapper) GetRun(w http.ResponseWriter, r *http.Request) {
 
@@ -1752,8 +3625,176 @@ func (siw *ServerInterfaceWrapper) GetRun(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetRunParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-None-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-None-Match")]; found {
+		var IfNoneMatch string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-None-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-None-Match", valueList[0], &IfNoneMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-None-Match", Err: err})
+			return
+		}
+
+		params.IfNoneMatch = &IfNoneMatch
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetRun(w, r, runId)
+		siw.Handler.GetRun(w, r, runId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplayRun operation middleware
+func (siw *ServerInterfaceWrapper) ReplayRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplayRunParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplayRun(w, r, runId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListServiceOptions operation middleware
+func (siw *ServerInterfaceWrapper) ListServiceOptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "serviceId" -------------
+	var serviceId CatalogId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "serviceId", r.PathValue("serviceId"), &serviceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serviceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListServiceOptionsParams
+
+	// ------------- Required query parameter "source" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "source", r.URL.Query(), &params.Source, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "source"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "parent" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "parent", r.URL.Query(), &params.Parent, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parent"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parent", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListServiceOptions(w, r, serviceId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1822,6 +3863,167 @@ func (siw *ServerInterfaceWrapper) GetRunStats(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListTemplates operation middleware
+func (siw *ServerInterfaceWrapper) ListTemplates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTemplatesParams
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category", r.URL.Query(), &params.Category, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "serviceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "serviceId", r.URL.Query(), &params.ServiceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "serviceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serviceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTemplates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTemplate operation middleware
+func (siw *ServerInterfaceWrapper) GetTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug TemplateSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", r.PathValue("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTemplate(w, r, slug)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InstallTemplate operation middleware
+func (siw *ServerInterfaceWrapper) InstallTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "slug" -------------
+	var slug TemplateSlug
+
+	err = runtime.BindStyledParameterWithOptions("simple", "slug", r.PathValue("slug"), &slug, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "slug", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params InstallTemplateParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InstallTemplate(w, r, slug, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWorkflows operation middleware
 func (siw *ServerInterfaceWrapper) ListWorkflows(w http.ResponseWriter, r *http.Request) {
 
@@ -1853,6 +4055,45 @@ func (siw *ServerInterfaceWrapper) ListWorkflows(w http.ResponseWriter, r *http.
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "serviceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "serviceId", r.URL.Query(), &params.ServiceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "serviceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serviceId", Err: err})
 		}
 		return
 	}
@@ -1900,6 +4141,47 @@ func (siw *ServerInterfaceWrapper) CreateWorkflow(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateWorkflow(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportWorkflow operation middleware
+func (siw *ServerInterfaceWrapper) ImportWorkflow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ImportWorkflowParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportWorkflow(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2013,6 +4295,82 @@ func (siw *ServerInterfaceWrapper) UpdateWorkflow(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// DuplicateWorkflow operation middleware
+func (siw *ServerInterfaceWrapper) DuplicateWorkflow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowId WorkflowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DuplicateWorkflowParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DuplicateWorkflow(w, r, workflowId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportWorkflow operation middleware
+func (siw *ServerInterfaceWrapper) ExportWorkflow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowId WorkflowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportWorkflow(w, r, workflowId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRuns operation middleware
 func (siw *ServerInterfaceWrapper) ListRuns(w http.ResponseWriter, r *http.Request) {
 
@@ -2059,6 +4417,181 @@ func (siw *ServerInterfaceWrapper) ListRuns(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListRuns(w, r, workflowId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartRun operation middleware
+func (siw *ServerInterfaceWrapper) StartRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowId WorkflowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StartRunParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartRun(w, r, workflowId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkflowVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkflowVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowId WorkflowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkflowVersionsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkflowVersions(w, r, workflowId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWorkflowVersion operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkflowVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowId WorkflowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version WorkflowVersionNumber
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int32", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkflowVersion(w, r, workflowId, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreWorkflowVersion operation middleware
+func (siw *ServerInterfaceWrapper) RestoreWorkflowVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowId WorkflowId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version WorkflowVersionNumber
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int32", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreWorkflowVersion(w, r, workflowId, version)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2209,16 +4742,35 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/connections", wrapper.ListConnections)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/connections", wrapper.StartConnection)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/connections/{connectionId}", wrapper.DeleteConnection)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/connections/{connectionId}", wrapper.GetConnection)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/services/{serviceId}/options", wrapper.ListServiceOptions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/oauth/callback", wrapper.OauthCallback)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/oauth/finish", wrapper.FinishConnection)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workflows", wrapper.ListWorkflows)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workflows", wrapper.CreateWorkflow)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workflows/import", wrapper.ImportWorkflow)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/store/templates", wrapper.ListTemplates)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/store/templates/{slug}", wrapper.GetTemplate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/store/templates/{slug}/install", wrapper.InstallTemplate)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.DeleteWorkflow)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.GetWorkflow)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.SetWorkflowEnabled)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.UpdateWorkflow)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workflows/{workflowId}/duplicate", wrapper.DuplicateWorkflow)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workflows/{workflowId}/export", wrapper.ExportWorkflow)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workflows/{workflowId}/versions", wrapper.ListWorkflowVersions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workflows/{workflowId}/versions/{version}", wrapper.GetWorkflowVersion)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workflows/{workflowId}/versions/{version}/restore", wrapper.RestoreWorkflowVersion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workflows/{workflowId}/runs", wrapper.ListRuns)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workflows/{workflowId}/runs", wrapper.StartRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/runs", wrapper.ListAllRuns)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/runs/counts", wrapper.CountRuns)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/stats", wrapper.GetRunStats)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/runs/{runId}", wrapper.GetRun)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/runs/{runId}/replay", wrapper.ReplayRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/dead-letters", wrapper.ListDeadLetters)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/dead-letters/{deadLetterId}", wrapper.GetDeadLetter)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/dead-letters/{deadLetterId}/replay", wrapper.ReplayDeadLetter)
 
 	return m
 }
@@ -2250,6 +4802,15 @@ type ErrorApplicationProblemPlusJSONResponse struct {
 	Headers ErrorResponseHeaders
 }
 
+type ExchangeFailedResponseHeaders struct {
+	XRequestID *string
+}
+type ExchangeFailedApplicationProblemPlusJSONResponse struct {
+	Body Problem
+
+	Headers ExchangeFailedResponseHeaders
+}
+
 type ForbiddenResponseHeaders struct {
 	XRequestID *string
 }
@@ -2259,6 +4820,15 @@ type ForbiddenApplicationProblemPlusJSONResponse struct {
 	Headers ForbiddenResponseHeaders
 }
 
+type NeedsReauthResponseHeaders struct {
+	XRequestID *string
+}
+type NeedsReauthApplicationProblemPlusJSONResponse struct {
+	Body Problem
+
+	Headers NeedsReauthResponseHeaders
+}
+
 type NotFoundResponseHeaders struct {
 	XRequestID *string
 }
@@ -2266,6 +4836,25 @@ type NotFoundApplicationProblemPlusJSONResponse struct {
 	Body Problem
 
 	Headers NotFoundResponseHeaders
+}
+
+type OptionsRefusedResponseHeaders struct {
+	XRequestID *string
+}
+type OptionsRefusedApplicationProblemPlusJSONResponse struct {
+	Body Problem
+
+	Headers OptionsRefusedResponseHeaders
+}
+
+type ProviderRateLimitedResponseHeaders struct {
+	RetryAfter *int
+	XRequestID *string
+}
+type ProviderRateLimitedApplicationProblemPlusJSONResponse struct {
+	Body Problem
+
+	Headers ProviderRateLimitedResponseHeaders
 }
 
 type TooManyRequestsResponseHeaders struct {
@@ -5282,6 +7871,609 @@ func (response DeleteConnectiondefaultApplicationProblemPlusJSONResponse) VisitD
 	return err
 }
 
+type GetConnectionRequestObject struct {
+	ConnectionId openapi_types.UUID `json:"connectionId"`
+}
+
+type GetConnectionResponseObject interface {
+	VisitGetConnectionResponse(w http.ResponseWriter) error
+}
+
+type GetConnection200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type GetConnection200JSONResponse struct {
+	Body    Connection
+	Headers GetConnection200ResponseHeaders
+}
+
+func (response GetConnection200JSONResponse) VisitGetConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnection400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetConnection400ApplicationProblemPlusJSONResponse) VisitGetConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnection401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetConnection401ApplicationProblemPlusJSONResponse) VisitGetConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnection404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetConnection404ApplicationProblemPlusJSONResponse) VisitGetConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConnectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response GetConnectiondefaultApplicationProblemPlusJSONResponse) VisitGetConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDeadLettersRequestObject struct {
+	Params ListDeadLettersParams
+}
+
+type ListDeadLettersResponseObject interface {
+	VisitListDeadLettersResponse(w http.ResponseWriter) error
+}
+
+type ListDeadLetters200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type ListDeadLetters200JSONResponse struct {
+	Body    DeadLetterPage
+	Headers ListDeadLetters200ResponseHeaders
+}
+
+func (response ListDeadLetters200JSONResponse) VisitListDeadLettersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDeadLetters400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListDeadLetters400ApplicationProblemPlusJSONResponse) VisitListDeadLettersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDeadLetters401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListDeadLetters401ApplicationProblemPlusJSONResponse) VisitListDeadLettersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDeadLettersdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ListDeadLettersdefaultApplicationProblemPlusJSONResponse) VisitListDeadLettersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeadLetterRequestObject struct {
+	DeadLetterId openapi_types.UUID `json:"deadLetterId"`
+}
+
+type GetDeadLetterResponseObject interface {
+	VisitGetDeadLetterResponse(w http.ResponseWriter) error
+}
+
+type GetDeadLetter200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type GetDeadLetter200JSONResponse struct {
+	Body    DeadLetter
+	Headers GetDeadLetter200ResponseHeaders
+}
+
+func (response GetDeadLetter200JSONResponse) VisitGetDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeadLetter400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetDeadLetter400ApplicationProblemPlusJSONResponse) VisitGetDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeadLetter401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetDeadLetter401ApplicationProblemPlusJSONResponse) VisitGetDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeadLetter404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetDeadLetter404ApplicationProblemPlusJSONResponse) VisitGetDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDeadLetterdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response GetDeadLetterdefaultApplicationProblemPlusJSONResponse) VisitGetDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetterRequestObject struct {
+	DeadLetterId openapi_types.UUID `json:"deadLetterId"`
+	Params       ReplayDeadLetterParams
+}
+
+type ReplayDeadLetterResponseObject interface {
+	VisitReplayDeadLetterResponse(w http.ResponseWriter) error
+}
+
+type ReplayDeadLetter202ResponseHeaders struct {
+	Location   string
+	XRequestID *string
+}
+
+type ReplayDeadLetter202JSONResponse struct {
+	Body    RunStarted
+	Headers ReplayDeadLetter202ResponseHeaders
+}
+
+func (response ReplayDeadLetter202JSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Location", response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+		if err != nil {
+			return fmt.Errorf("error styling response header Location: %w", err)
+		}
+		w.Header().Set("Location", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetter400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayDeadLetter400ApplicationProblemPlusJSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetter401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayDeadLetter401ApplicationProblemPlusJSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetter404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayDeadLetter404ApplicationProblemPlusJSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetter409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayDeadLetter409ApplicationProblemPlusJSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetter429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayDeadLetter429ApplicationProblemPlusJSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetterdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ReplayDeadLetterdefaultApplicationProblemPlusJSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type OauthCallbackRequestObject struct {
 	Params OauthCallbackParams
 }
@@ -5347,24 +8539,29 @@ func (response OauthCallbackdefaultApplicationProblemPlusJSONResponse) VisitOaut
 	return err
 }
 
-type GetRunRequestObject struct {
-	RunId openapi_types.UUID `json:"runId"`
+type FinishConnectionRequestObject struct {
+	Body *FinishConnectionJSONRequestBody
 }
 
-type GetRunResponseObject interface {
-	VisitGetRunResponse(w http.ResponseWriter) error
+type FinishConnectionResponseObject interface {
+	VisitFinishConnectionResponse(w http.ResponseWriter) error
 }
 
-type GetRun200ResponseHeaders struct {
+type FinishConnection200ResponseHeaders struct {
 	XRequestID *string
 }
 
-type GetRun200JSONResponse struct {
-	Body    Run
-	Headers GetRun200ResponseHeaders
+type FinishConnection200JSONResponse struct {
+	Body struct {
+		// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
+		//
+		// Example: github
+		ServiceId CatalogId `json:"serviceId"`
+	}
+	Headers FinishConnection200ResponseHeaders
 }
 
-func (response GetRun200JSONResponse) VisitGetRunResponse(w http.ResponseWriter) error {
+func (response FinishConnection200JSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -5383,6 +8580,515 @@ func (response GetRun200JSONResponse) VisitGetRunResponse(w http.ResponseWriter)
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
+}
+
+type FinishConnection400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response FinishConnection400ApplicationProblemPlusJSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishConnection401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response FinishConnection401ApplicationProblemPlusJSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishConnection422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response FinishConnection422ApplicationProblemPlusJSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishConnection502ApplicationProblemPlusJSONResponse struct {
+	ExchangeFailedApplicationProblemPlusJSONResponse
+}
+
+func (response FinishConnection502ApplicationProblemPlusJSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishConnection503ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response FinishConnection503ApplicationProblemPlusJSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishConnectiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response FinishConnectiondefaultApplicationProblemPlusJSONResponse) VisitFinishConnectionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAllRunsRequestObject struct {
+	Params ListAllRunsParams
+}
+
+type ListAllRunsResponseObject interface {
+	VisitListAllRunsResponse(w http.ResponseWriter) error
+}
+
+type ListAllRuns200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type ListAllRuns200JSONResponse struct {
+	Body    RunSummaryPage
+	Headers ListAllRuns200ResponseHeaders
+}
+
+func (response ListAllRuns200JSONResponse) VisitListAllRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAllRuns400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListAllRuns400ApplicationProblemPlusJSONResponse) VisitListAllRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAllRuns401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAllRuns401ApplicationProblemPlusJSONResponse) VisitListAllRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAllRuns422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAllRuns422ApplicationProblemPlusJSONResponse) VisitListAllRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAllRunsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ListAllRunsdefaultApplicationProblemPlusJSONResponse) VisitListAllRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CountRunsRequestObject struct {
+	Params CountRunsParams
+}
+
+type CountRunsResponseObject interface {
+	VisitCountRunsResponse(w http.ResponseWriter) error
+}
+
+type CountRuns200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type CountRuns200JSONResponse struct {
+	Body    RunCounts
+	Headers CountRuns200ResponseHeaders
+}
+
+func (response CountRuns200JSONResponse) VisitCountRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CountRuns400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CountRuns400ApplicationProblemPlusJSONResponse) VisitCountRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CountRuns401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CountRuns401ApplicationProblemPlusJSONResponse) VisitCountRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CountRuns422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CountRuns422ApplicationProblemPlusJSONResponse) VisitCountRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CountRunsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response CountRunsdefaultApplicationProblemPlusJSONResponse) VisitCountRunsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRunRequestObject struct {
+	RunId  openapi_types.UUID `json:"runId"`
+	Params GetRunParams
+}
+
+type GetRunResponseObject interface {
+	VisitGetRunResponse(w http.ResponseWriter) error
+}
+
+type GetRun200ResponseHeaders struct {
+	ETag       string
+	XRequestID *string
+}
+
+type GetRun200JSONResponse struct {
+	Body    Run
+	Headers GetRun200ResponseHeaders
+}
+
+func (response GetRun200JSONResponse) VisitGetRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "ETag", response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header ETag: %w", err)
+		}
+		w.Header().Set("ETag", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRun304ResponseHeaders struct {
+	ETag       string
+	XRequestID *string
+}
+
+type GetRun304Response struct {
+	Headers GetRun304ResponseHeaders
+}
+
+func (response GetRun304Response) VisitGetRunResponse(w http.ResponseWriter) error {
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "ETag", response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header ETag: %w", err)
+		}
+		w.Header().Set("ETag", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(304)
+	return nil
 }
 
 type GetRun400ApplicationProblemPlusJSONResponse struct {
@@ -5467,6 +9173,464 @@ type GetRundefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetRundefaultApplicationProblemPlusJSONResponse) VisitGetRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRunRequestObject struct {
+	RunId  openapi_types.UUID `json:"runId"`
+	Params ReplayRunParams
+}
+
+type ReplayRunResponseObject interface {
+	VisitReplayRunResponse(w http.ResponseWriter) error
+}
+
+type ReplayRun202ResponseHeaders struct {
+	Location   string
+	XRequestID *string
+}
+
+type ReplayRun202JSONResponse struct {
+	Body    RunStarted
+	Headers ReplayRun202ResponseHeaders
+}
+
+func (response ReplayRun202JSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Location", response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+		if err != nil {
+			return fmt.Errorf("error styling response header Location: %w", err)
+		}
+		w.Header().Set("Location", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRun400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayRun400ApplicationProblemPlusJSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRun401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayRun401ApplicationProblemPlusJSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRun404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayRun404ApplicationProblemPlusJSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRun409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayRun409ApplicationProblemPlusJSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRun429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayRun429ApplicationProblemPlusJSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRundefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ReplayRundefaultApplicationProblemPlusJSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListServiceOptionsRequestObject struct {
+	ServiceId CatalogId `json:"serviceId"`
+	Params    ListServiceOptionsParams
+}
+
+type ListServiceOptionsResponseObject interface {
+	VisitListServiceOptionsResponse(w http.ResponseWriter) error
+}
+
+type ListServiceOptions200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type ListServiceOptions200JSONResponse struct {
+	Body    OptionPage
+	Headers ListServiceOptions200ResponseHeaders
+}
+
+func (response ListServiceOptions200JSONResponse) VisitListServiceOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListServiceOptions400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListServiceOptions400ApplicationProblemPlusJSONResponse) VisitListServiceOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListServiceOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListServiceOptions401ApplicationProblemPlusJSONResponse) VisitListServiceOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListServiceOptions404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListServiceOptions404ApplicationProblemPlusJSONResponse) VisitListServiceOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListServiceOptions409ApplicationProblemPlusJSONResponse struct {
+	NeedsReauthApplicationProblemPlusJSONResponse
+}
+
+func (response ListServiceOptions409ApplicationProblemPlusJSONResponse) VisitListServiceOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListServiceOptions422ApplicationProblemPlusJSONResponse struct {
+	OptionsRefusedApplicationProblemPlusJSONResponse
+}
+
+func (response ListServiceOptions422ApplicationProblemPlusJSONResponse) VisitListServiceOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListServiceOptions429ApplicationProblemPlusJSONResponse struct {
+	ProviderRateLimitedApplicationProblemPlusJSONResponse
+}
+
+func (response ListServiceOptions429ApplicationProblemPlusJSONResponse) VisitListServiceOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListServiceOptions503ApplicationProblemPlusJSONResponse struct {
+	UnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ListServiceOptions503ApplicationProblemPlusJSONResponse) VisitListServiceOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListServiceOptionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ListServiceOptionsdefaultApplicationProblemPlusJSONResponse) VisitListServiceOptionsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -5632,6 +9796,461 @@ type GetRunStatsdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetRunStatsdefaultApplicationProblemPlusJSONResponse) VisitGetRunStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTemplatesRequestObject struct {
+	Params ListTemplatesParams
+}
+
+type ListTemplatesResponseObject interface {
+	VisitListTemplatesResponse(w http.ResponseWriter) error
+}
+
+type ListTemplates200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type ListTemplates200JSONResponse struct {
+	Body    TemplatePage
+	Headers ListTemplates200ResponseHeaders
+}
+
+func (response ListTemplates200JSONResponse) VisitListTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTemplates400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListTemplates400ApplicationProblemPlusJSONResponse) VisitListTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTemplates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListTemplates401ApplicationProblemPlusJSONResponse) VisitListTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTemplatesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ListTemplatesdefaultApplicationProblemPlusJSONResponse) VisitListTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTemplateRequestObject struct {
+	Slug TemplateSlug `json:"slug"`
+}
+
+type GetTemplateResponseObject interface {
+	VisitGetTemplateResponse(w http.ResponseWriter) error
+}
+
+type GetTemplate200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type GetTemplate200JSONResponse struct {
+	Body    TemplateDetail
+	Headers GetTemplate200ResponseHeaders
+}
+
+func (response GetTemplate200JSONResponse) VisitGetTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTemplate400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetTemplate400ApplicationProblemPlusJSONResponse) VisitGetTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTemplate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetTemplate401ApplicationProblemPlusJSONResponse) VisitGetTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTemplate404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetTemplate404ApplicationProblemPlusJSONResponse) VisitGetTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response GetTemplatedefaultApplicationProblemPlusJSONResponse) VisitGetTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplateRequestObject struct {
+	Slug   TemplateSlug `json:"slug"`
+	Params InstallTemplateParams
+	Body   *InstallTemplateJSONRequestBody
+}
+
+type InstallTemplateResponseObject interface {
+	VisitInstallTemplateResponse(w http.ResponseWriter) error
+}
+
+type InstallTemplate201ResponseHeaders struct {
+	Location   string
+	XRequestID *string
+}
+
+type InstallTemplate201JSONResponse struct {
+	Body    Workflow
+	Headers InstallTemplate201ResponseHeaders
+}
+
+func (response InstallTemplate201JSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Location", response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+		if err != nil {
+			return fmt.Errorf("error styling response header Location: %w", err)
+		}
+		w.Header().Set("Location", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplate400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response InstallTemplate400ApplicationProblemPlusJSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplate401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response InstallTemplate401ApplicationProblemPlusJSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplate404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response InstallTemplate404ApplicationProblemPlusJSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplate409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response InstallTemplate409ApplicationProblemPlusJSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplate422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response InstallTemplate422ApplicationProblemPlusJSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InstallTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response InstallTemplatedefaultApplicationProblemPlusJSONResponse) VisitInstallTemplateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -5921,6 +10540,235 @@ type CreateWorkflowdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateWorkflowdefaultApplicationProblemPlusJSONResponse) VisitCreateWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflowRequestObject struct {
+	Params ImportWorkflowParams
+	Body   *ImportWorkflowJSONRequestBody
+}
+
+type ImportWorkflowResponseObject interface {
+	VisitImportWorkflowResponse(w http.ResponseWriter) error
+}
+
+type ImportWorkflow200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type ImportWorkflow200JSONResponse struct {
+	Body    ImportPreview
+	Headers ImportWorkflow200ResponseHeaders
+}
+
+func (response ImportWorkflow200JSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflow201ResponseHeaders struct {
+	Location   string
+	XRequestID *string
+}
+
+type ImportWorkflow201JSONResponse struct {
+	Body    Workflow
+	Headers ImportWorkflow201ResponseHeaders
+}
+
+func (response ImportWorkflow201JSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Location", response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+		if err != nil {
+			return fmt.Errorf("error styling response header Location: %w", err)
+		}
+		w.Header().Set("Location", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflow400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ImportWorkflow400ApplicationProblemPlusJSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflow401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportWorkflow401ApplicationProblemPlusJSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflow404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ImportWorkflow404ApplicationProblemPlusJSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflow409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ImportWorkflow409ApplicationProblemPlusJSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflow422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportWorkflow422ApplicationProblemPlusJSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflowdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ImportWorkflowdefaultApplicationProblemPlusJSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6327,6 +11175,31 @@ func (response SetWorkflowEnabled404ApplicationProblemPlusJSONResponse) VisitSet
 	return err
 }
 
+type SetWorkflowEnabled409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetWorkflowEnabled409ApplicationProblemPlusJSONResponse) VisitSetWorkflowEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetWorkflowEnabled422ApplicationProblemPlusJSONResponse struct {
 	ValidationFailedApplicationProblemPlusJSONResponse
 }
@@ -6493,6 +11366,31 @@ func (response UpdateWorkflow404ApplicationProblemPlusJSONResponse) VisitUpdateW
 	return err
 }
 
+type UpdateWorkflow409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWorkflow409ApplicationProblemPlusJSONResponse) VisitUpdateWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateWorkflow422ApplicationProblemPlusJSONResponse struct {
 	ValidationFailedApplicationProblemPlusJSONResponse
 }
@@ -6525,6 +11423,353 @@ type UpdateWorkflowdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateWorkflowdefaultApplicationProblemPlusJSONResponse) VisitUpdateWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateWorkflowRequestObject struct {
+	WorkflowId WorkflowId `json:"workflowId"`
+	Params     DuplicateWorkflowParams
+}
+
+type DuplicateWorkflowResponseObject interface {
+	VisitDuplicateWorkflowResponse(w http.ResponseWriter) error
+}
+
+type DuplicateWorkflow201ResponseHeaders struct {
+	Location   string
+	XRequestID *string
+}
+
+type DuplicateWorkflow201JSONResponse struct {
+	Body    Workflow
+	Headers DuplicateWorkflow201ResponseHeaders
+}
+
+func (response DuplicateWorkflow201JSONResponse) VisitDuplicateWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Location", response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+		if err != nil {
+			return fmt.Errorf("error styling response header Location: %w", err)
+		}
+		w.Header().Set("Location", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateWorkflow400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DuplicateWorkflow400ApplicationProblemPlusJSONResponse) VisitDuplicateWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateWorkflow401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DuplicateWorkflow401ApplicationProblemPlusJSONResponse) VisitDuplicateWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateWorkflow404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DuplicateWorkflow404ApplicationProblemPlusJSONResponse) VisitDuplicateWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateWorkflow409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DuplicateWorkflow409ApplicationProblemPlusJSONResponse) VisitDuplicateWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateWorkflow422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DuplicateWorkflow422ApplicationProblemPlusJSONResponse) VisitDuplicateWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DuplicateWorkflowdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response DuplicateWorkflowdefaultApplicationProblemPlusJSONResponse) VisitDuplicateWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkflowRequestObject struct {
+	WorkflowId WorkflowId `json:"workflowId"`
+}
+
+type ExportWorkflowResponseObject interface {
+	VisitExportWorkflowResponse(w http.ResponseWriter) error
+}
+
+type ExportWorkflow200ResponseHeaders struct {
+	ContentDisposition string
+	XRequestID         *string
+}
+
+type ExportWorkflow200ApplicationVndAreaWorkflowPlusJSONResponse struct {
+	Body    WorkflowFile
+	Headers ExportWorkflow200ResponseHeaders
+}
+
+func (response ExportWorkflow200ApplicationVndAreaWorkflowPlusJSONResponse) VisitExportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.area.workflow+json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkflow400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportWorkflow400ApplicationProblemPlusJSONResponse) VisitExportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkflow401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportWorkflow401ApplicationProblemPlusJSONResponse) VisitExportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkflow404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ExportWorkflow404ApplicationProblemPlusJSONResponse) VisitExportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportWorkflowdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ExportWorkflowdefaultApplicationProblemPlusJSONResponse) VisitExportWorkflowResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -6686,6 +11931,688 @@ func (response ListRunsdefaultApplicationProblemPlusJSONResponse) VisitListRunsR
 	return err
 }
 
+type StartRunRequestObject struct {
+	WorkflowId WorkflowId `json:"workflowId"`
+	Params     StartRunParams
+	Body       *StartRunJSONRequestBody
+}
+
+type StartRunResponseObject interface {
+	VisitStartRunResponse(w http.ResponseWriter) error
+}
+
+type StartRun202ResponseHeaders struct {
+	Location   string
+	XRequestID *string
+}
+
+type StartRun202JSONResponse struct {
+	Body    RunStarted
+	Headers StartRun202ResponseHeaders
+}
+
+func (response StartRun202JSONResponse) VisitStartRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Location", response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+		if err != nil {
+			return fmt.Errorf("error styling response header Location: %w", err)
+		}
+		w.Header().Set("Location", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRun400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response StartRun400ApplicationProblemPlusJSONResponse) VisitStartRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRun401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response StartRun401ApplicationProblemPlusJSONResponse) VisitStartRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRun404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response StartRun404ApplicationProblemPlusJSONResponse) VisitStartRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRun409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response StartRun409ApplicationProblemPlusJSONResponse) VisitStartRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRun422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response StartRun422ApplicationProblemPlusJSONResponse) VisitStartRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRun429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response StartRun429ApplicationProblemPlusJSONResponse) VisitStartRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRundefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response StartRundefaultApplicationProblemPlusJSONResponse) VisitStartRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkflowVersionsRequestObject struct {
+	WorkflowId WorkflowId `json:"workflowId"`
+	Params     ListWorkflowVersionsParams
+}
+
+type ListWorkflowVersionsResponseObject interface {
+	VisitListWorkflowVersionsResponse(w http.ResponseWriter) error
+}
+
+type ListWorkflowVersions200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type ListWorkflowVersions200JSONResponse struct {
+	Body    WorkflowVersionPage
+	Headers ListWorkflowVersions200ResponseHeaders
+}
+
+func (response ListWorkflowVersions200JSONResponse) VisitListWorkflowVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkflowVersions400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListWorkflowVersions400ApplicationProblemPlusJSONResponse) VisitListWorkflowVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkflowVersions401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListWorkflowVersions401ApplicationProblemPlusJSONResponse) VisitListWorkflowVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkflowVersions404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListWorkflowVersions404ApplicationProblemPlusJSONResponse) VisitListWorkflowVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkflowVersionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ListWorkflowVersionsdefaultApplicationProblemPlusJSONResponse) VisitListWorkflowVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkflowVersionRequestObject struct {
+	WorkflowId WorkflowId            `json:"workflowId"`
+	Version    WorkflowVersionNumber `json:"version"`
+}
+
+type GetWorkflowVersionResponseObject interface {
+	VisitGetWorkflowVersionResponse(w http.ResponseWriter) error
+}
+
+type GetWorkflowVersion200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type GetWorkflowVersion200JSONResponse struct {
+	Body    WorkflowVersion
+	Headers GetWorkflowVersion200ResponseHeaders
+}
+
+func (response GetWorkflowVersion200JSONResponse) VisitGetWorkflowVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkflowVersion400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetWorkflowVersion400ApplicationProblemPlusJSONResponse) VisitGetWorkflowVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkflowVersion401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetWorkflowVersion401ApplicationProblemPlusJSONResponse) VisitGetWorkflowVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkflowVersion404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetWorkflowVersion404ApplicationProblemPlusJSONResponse) VisitGetWorkflowVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWorkflowVersiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response GetWorkflowVersiondefaultApplicationProblemPlusJSONResponse) VisitGetWorkflowVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreWorkflowVersionRequestObject struct {
+	WorkflowId WorkflowId            `json:"workflowId"`
+	Version    WorkflowVersionNumber `json:"version"`
+}
+
+type RestoreWorkflowVersionResponseObject interface {
+	VisitRestoreWorkflowVersionResponse(w http.ResponseWriter) error
+}
+
+type RestoreWorkflowVersion200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type RestoreWorkflowVersion200JSONResponse struct {
+	Body    Workflow
+	Headers RestoreWorkflowVersion200ResponseHeaders
+}
+
+func (response RestoreWorkflowVersion200JSONResponse) VisitRestoreWorkflowVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreWorkflowVersion400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreWorkflowVersion400ApplicationProblemPlusJSONResponse) VisitRestoreWorkflowVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreWorkflowVersion401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreWorkflowVersion401ApplicationProblemPlusJSONResponse) VisitRestoreWorkflowVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreWorkflowVersion404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreWorkflowVersion404ApplicationProblemPlusJSONResponse) VisitRestoreWorkflowVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreWorkflowVersion422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreWorkflowVersion422ApplicationProblemPlusJSONResponse) VisitRestoreWorkflowVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreWorkflowVersiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response RestoreWorkflowVersiondefaultApplicationProblemPlusJSONResponse) VisitRestoreWorkflowVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// GetAbout Services, actions and reactions offered by the server
@@ -6751,36 +12678,93 @@ type StrictServerInterface interface {
 	// DeleteConnection Disconnect a service
 	// (DELETE /v1/connections/{connectionId})
 	DeleteConnection(ctx context.Context, request DeleteConnectionRequestObject) (DeleteConnectionResponseObject, error)
+	// GetConnection A connected service, with what it allows and the workflows that depend on it
+	// (GET /v1/connections/{connectionId})
+	GetConnection(ctx context.Context, request GetConnectionRequestObject) (GetConnectionResponseObject, error)
+	// ListDeadLetters The failed runs of the user, kept to be inspected and replayed
+	// (GET /v1/dead-letters)
+	ListDeadLetters(ctx context.Context, request ListDeadLettersRequestObject) (ListDeadLettersResponseObject, error)
+	// GetDeadLetter A dead letter with the inputs of its failed step
+	// (GET /v1/dead-letters/{deadLetterId})
+	GetDeadLetter(ctx context.Context, request GetDeadLetterRequestObject) (GetDeadLetterResponseObject, error)
+	// ReplayDeadLetter Replay the run of a dead letter
+	// (POST /v1/dead-letters/{deadLetterId}/replay)
+	ReplayDeadLetter(ctx context.Context, request ReplayDeadLetterRequestObject) (ReplayDeadLetterResponseObject, error)
 	// OauthCallback Redirect URI registered at the providers
 	// (GET /v1/oauth/callback)
 	OauthCallback(ctx context.Context, request OauthCallbackRequestObject) (OauthCallbackResponseObject, error)
+	// FinishConnection End in the mobile app an authorization that it started
+	// (POST /v1/oauth/finish)
+	FinishConnection(ctx context.Context, request FinishConnectionRequestObject) (FinishConnectionResponseObject, error)
+	// ListAllRuns Execution history of all the workflows of the user, newest first
+	// (GET /v1/runs)
+	ListAllRuns(ctx context.Context, request ListAllRunsRequestObject) (ListAllRunsResponseObject, error)
+	// CountRuns Number of runs per status and per group
+	// (GET /v1/runs/counts)
+	CountRuns(ctx context.Context, request CountRunsRequestObject) (CountRunsResponseObject, error)
 	// GetRun A run with its steps
 	// (GET /v1/runs/{runId})
 	GetRun(ctx context.Context, request GetRunRequestObject) (GetRunResponseObject, error)
+	// ReplayRun Replay a failed run from the step that failed
+	// (POST /v1/runs/{runId}/replay)
+	ReplayRun(ctx context.Context, request ReplayRunRequestObject) (ReplayRunResponseObject, error)
+	// ListServiceOptions Choices for a parameter, read at the service
+	// (GET /v1/services/{serviceId}/options)
+	ListServiceOptions(ctx context.Context, request ListServiceOptionsRequestObject) (ListServiceOptionsResponseObject, error)
 	// GetRunStats Activity of the user over a period
 	// (GET /v1/stats)
 	GetRunStats(ctx context.Context, request GetRunStatsRequestObject) (GetRunStatsResponseObject, error)
-	// ListWorkflows Workflows of the user, newest first
+	// ListTemplates The templates of the official Store
+	// (GET /v1/store/templates)
+	ListTemplates(ctx context.Context, request ListTemplatesRequestObject) (ListTemplatesResponseObject, error)
+	// GetTemplate What a template does and what it needs from the user
+	// (GET /v1/store/templates/{slug})
+	GetTemplate(ctx context.Context, request GetTemplateRequestObject) (GetTemplateResponseObject, error)
+	// InstallTemplate Create a workflow from a template
+	// (POST /v1/store/templates/{slug}/install)
+	InstallTemplate(ctx context.Context, request InstallTemplateRequestObject) (InstallTemplateResponseObject, error)
+	// ListWorkflows Workflows of the user, newest first, searched and filtered
 	// (GET /v1/workflows)
 	ListWorkflows(ctx context.Context, request ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error)
 	// CreateWorkflow Validate and save a new workflow
 	// (POST /v1/workflows)
 	CreateWorkflow(ctx context.Context, request CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error)
+	// ImportWorkflow Create a workflow from an exported file
+	// (POST /v1/workflows/import)
+	ImportWorkflow(ctx context.Context, request ImportWorkflowRequestObject) (ImportWorkflowResponseObject, error)
 	// DeleteWorkflow Delete a workflow
 	// (DELETE /v1/workflows/{workflowId})
 	DeleteWorkflow(ctx context.Context, request DeleteWorkflowRequestObject) (DeleteWorkflowResponseObject, error)
 	// GetWorkflow A workflow with the graph of its current version
 	// (GET /v1/workflows/{workflowId})
 	GetWorkflow(ctx context.Context, request GetWorkflowRequestObject) (GetWorkflowResponseObject, error)
-	// SetWorkflowEnabled Enable or disable a workflow, without creating a version
+	// SetWorkflowEnabled Enable, disable, rename or describe a workflow, without creating a version
 	// (PATCH /v1/workflows/{workflowId})
 	SetWorkflowEnabled(ctx context.Context, request SetWorkflowEnabledRequestObject) (SetWorkflowEnabledResponseObject, error)
 	// UpdateWorkflow Save a new version of a workflow
 	// (PUT /v1/workflows/{workflowId})
 	UpdateWorkflow(ctx context.Context, request UpdateWorkflowRequestObject) (UpdateWorkflowResponseObject, error)
+	// DuplicateWorkflow Copy a workflow into a new one, paused
+	// (POST /v1/workflows/{workflowId}/duplicate)
+	DuplicateWorkflow(ctx context.Context, request DuplicateWorkflowRequestObject) (DuplicateWorkflowResponseObject, error)
+	// ExportWorkflow The current version of a workflow as a file to share
+	// (GET /v1/workflows/{workflowId}/export)
+	ExportWorkflow(ctx context.Context, request ExportWorkflowRequestObject) (ExportWorkflowResponseObject, error)
 	// ListRuns Execution history of a workflow, newest first
 	// (GET /v1/workflows/{workflowId}/runs)
 	ListRuns(ctx context.Context, request ListRunsRequestObject) (ListRunsResponseObject, error)
+	// StartRun Run a workflow now, without waiting for its trigger
+	// (POST /v1/workflows/{workflowId}/runs)
+	StartRun(ctx context.Context, request StartRunRequestObject) (StartRunResponseObject, error)
+	// ListWorkflowVersions Versions of a workflow, newest first
+	// (GET /v1/workflows/{workflowId}/versions)
+	ListWorkflowVersions(ctx context.Context, request ListWorkflowVersionsRequestObject) (ListWorkflowVersionsResponseObject, error)
+	// GetWorkflowVersion A version of a workflow with its graph
+	// (GET /v1/workflows/{workflowId}/versions/{version})
+	GetWorkflowVersion(ctx context.Context, request GetWorkflowVersionRequestObject) (GetWorkflowVersionResponseObject, error)
+	// RestoreWorkflowVersion Save the graph of an earlier version as a new version
+	// (POST /v1/workflows/{workflowId}/versions/{version}/restore)
+	RestoreWorkflowVersion(ctx context.Context, request RestoreWorkflowVersionRequestObject) (RestoreWorkflowVersionResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -7404,6 +13388,111 @@ func (sh *strictHandler) DeleteConnection(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetConnection operation middleware
+func (sh *strictHandler) GetConnection(w http.ResponseWriter, r *http.Request, connectionId openapi_types.UUID) {
+	var request GetConnectionRequestObject
+
+	request.ConnectionId = connectionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetConnection(ctx, request.(GetConnectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetConnection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetConnectionResponseObject); ok {
+		if err := validResponse.VisitGetConnectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDeadLetters operation middleware
+func (sh *strictHandler) ListDeadLetters(w http.ResponseWriter, r *http.Request, params ListDeadLettersParams) {
+	var request ListDeadLettersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDeadLetters(ctx, request.(ListDeadLettersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDeadLetters")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDeadLettersResponseObject); ok {
+		if err := validResponse.VisitListDeadLettersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDeadLetter operation middleware
+func (sh *strictHandler) GetDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterId openapi_types.UUID) {
+	var request GetDeadLetterRequestObject
+
+	request.DeadLetterId = deadLetterId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDeadLetter(ctx, request.(GetDeadLetterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDeadLetter")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDeadLetterResponseObject); ok {
+		if err := validResponse.VisitGetDeadLetterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplayDeadLetter operation middleware
+func (sh *strictHandler) ReplayDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterId openapi_types.UUID, params ReplayDeadLetterParams) {
+	var request ReplayDeadLetterRequestObject
+
+	request.DeadLetterId = deadLetterId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplayDeadLetter(ctx, request.(ReplayDeadLetterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplayDeadLetter")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplayDeadLetterResponseObject); ok {
+		if err := validResponse.VisitReplayDeadLetterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // OauthCallback operation middleware
 func (sh *strictHandler) OauthCallback(w http.ResponseWriter, r *http.Request, params OauthCallbackParams) {
 	var request OauthCallbackRequestObject
@@ -7430,11 +13519,95 @@ func (sh *strictHandler) OauthCallback(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
+// FinishConnection operation middleware
+func (sh *strictHandler) FinishConnection(w http.ResponseWriter, r *http.Request) {
+	var request FinishConnectionRequestObject
+
+	var body FinishConnectionJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FinishConnection(ctx, request.(FinishConnectionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FinishConnection")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FinishConnectionResponseObject); ok {
+		if err := validResponse.VisitFinishConnectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAllRuns operation middleware
+func (sh *strictHandler) ListAllRuns(w http.ResponseWriter, r *http.Request, params ListAllRunsParams) {
+	var request ListAllRunsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAllRuns(ctx, request.(ListAllRunsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAllRuns")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAllRunsResponseObject); ok {
+		if err := validResponse.VisitListAllRunsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CountRuns operation middleware
+func (sh *strictHandler) CountRuns(w http.ResponseWriter, r *http.Request, params CountRunsParams) {
+	var request CountRunsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CountRuns(ctx, request.(CountRunsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CountRuns")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CountRunsResponseObject); ok {
+		if err := validResponse.VisitCountRunsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetRun operation middleware
-func (sh *strictHandler) GetRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID) {
+func (sh *strictHandler) GetRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params GetRunParams) {
 	var request GetRunRequestObject
 
 	request.RunId = runId
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.GetRun(ctx, request.(GetRunRequestObject))
@@ -7449,6 +13622,60 @@ func (sh *strictHandler) GetRun(w http.ResponseWriter, r *http.Request, runId op
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRunResponseObject); ok {
 		if err := validResponse.VisitGetRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplayRun operation middleware
+func (sh *strictHandler) ReplayRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params ReplayRunParams) {
+	var request ReplayRunRequestObject
+
+	request.RunId = runId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplayRun(ctx, request.(ReplayRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplayRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplayRunResponseObject); ok {
+		if err := validResponse.VisitReplayRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListServiceOptions operation middleware
+func (sh *strictHandler) ListServiceOptions(w http.ResponseWriter, r *http.Request, serviceId CatalogId, params ListServiceOptionsParams) {
+	var request ListServiceOptionsRequestObject
+
+	request.ServiceId = serviceId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListServiceOptions(ctx, request.(ListServiceOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListServiceOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListServiceOptionsResponseObject); ok {
+		if err := validResponse.VisitListServiceOptionsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7475,6 +13702,92 @@ func (sh *strictHandler) GetRunStats(w http.ResponseWriter, r *http.Request, par
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRunStatsResponseObject); ok {
 		if err := validResponse.VisitGetRunStatsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTemplates operation middleware
+func (sh *strictHandler) ListTemplates(w http.ResponseWriter, r *http.Request, params ListTemplatesParams) {
+	var request ListTemplatesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTemplates(ctx, request.(ListTemplatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTemplates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTemplatesResponseObject); ok {
+		if err := validResponse.VisitListTemplatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTemplate operation middleware
+func (sh *strictHandler) GetTemplate(w http.ResponseWriter, r *http.Request, slug TemplateSlug) {
+	var request GetTemplateRequestObject
+
+	request.Slug = slug
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTemplate(ctx, request.(GetTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTemplateResponseObject); ok {
+		if err := validResponse.VisitGetTemplateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InstallTemplate operation middleware
+func (sh *strictHandler) InstallTemplate(w http.ResponseWriter, r *http.Request, slug TemplateSlug, params InstallTemplateParams) {
+	var request InstallTemplateRequestObject
+
+	request.Slug = slug
+	request.Params = params
+
+	var body InstallTemplateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InstallTemplate(ctx, request.(InstallTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InstallTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InstallTemplateResponseObject); ok {
+		if err := validResponse.VisitInstallTemplateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7534,6 +13847,39 @@ func (sh *strictHandler) CreateWorkflow(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateWorkflowResponseObject); ok {
 		if err := validResponse.VisitCreateWorkflowResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportWorkflow operation middleware
+func (sh *strictHandler) ImportWorkflow(w http.ResponseWriter, r *http.Request, params ImportWorkflowParams) {
+	var request ImportWorkflowRequestObject
+
+	request.Params = params
+
+	var body ImportWorkflowJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportWorkflow(ctx, request.(ImportWorkflowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportWorkflow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportWorkflowResponseObject); ok {
+		if err := validResponse.VisitImportWorkflowResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -7659,6 +14005,59 @@ func (sh *strictHandler) UpdateWorkflow(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
+// DuplicateWorkflow operation middleware
+func (sh *strictHandler) DuplicateWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params DuplicateWorkflowParams) {
+	var request DuplicateWorkflowRequestObject
+
+	request.WorkflowId = workflowId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DuplicateWorkflow(ctx, request.(DuplicateWorkflowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DuplicateWorkflow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DuplicateWorkflowResponseObject); ok {
+		if err := validResponse.VisitDuplicateWorkflowResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportWorkflow operation middleware
+func (sh *strictHandler) ExportWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId) {
+	var request ExportWorkflowRequestObject
+
+	request.WorkflowId = workflowId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportWorkflow(ctx, request.(ExportWorkflowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportWorkflow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportWorkflowResponseObject); ok {
+		if err := validResponse.VisitExportWorkflowResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListRuns operation middleware
 func (sh *strictHandler) ListRuns(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params ListRunsParams) {
 	var request ListRunsRequestObject
@@ -7679,6 +14078,124 @@ func (sh *strictHandler) ListRuns(w http.ResponseWriter, r *http.Request, workfl
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListRunsResponseObject); ok {
 		if err := validResponse.VisitListRunsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartRun operation middleware
+func (sh *strictHandler) StartRun(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params StartRunParams) {
+	var request StartRunRequestObject
+
+	request.WorkflowId = workflowId
+	request.Params = params
+
+	var body StartRunJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartRun(ctx, request.(StartRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartRunResponseObject); ok {
+		if err := validResponse.VisitStartRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWorkflowVersions operation middleware
+func (sh *strictHandler) ListWorkflowVersions(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, params ListWorkflowVersionsParams) {
+	var request ListWorkflowVersionsRequestObject
+
+	request.WorkflowId = workflowId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListWorkflowVersions(ctx, request.(ListWorkflowVersionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWorkflowVersions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWorkflowVersionsResponseObject); ok {
+		if err := validResponse.VisitListWorkflowVersionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWorkflowVersion operation middleware
+func (sh *strictHandler) GetWorkflowVersion(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, version WorkflowVersionNumber) {
+	var request GetWorkflowVersionRequestObject
+
+	request.WorkflowId = workflowId
+	request.Version = version
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWorkflowVersion(ctx, request.(GetWorkflowVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWorkflowVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWorkflowVersionResponseObject); ok {
+		if err := validResponse.VisitGetWorkflowVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreWorkflowVersion operation middleware
+func (sh *strictHandler) RestoreWorkflowVersion(w http.ResponseWriter, r *http.Request, workflowId WorkflowId, version WorkflowVersionNumber) {
+	var request RestoreWorkflowVersionRequestObject
+
+	request.WorkflowId = workflowId
+	request.Version = version
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreWorkflowVersion(ctx, request.(RestoreWorkflowVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreWorkflowVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreWorkflowVersionResponseObject); ok {
+		if err := validResponse.VisitRestoreWorkflowVersionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

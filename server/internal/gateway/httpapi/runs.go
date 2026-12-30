@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 	"unicode/utf8"
 	"uuid"
@@ -14,14 +16,20 @@ import (
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
-	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
+	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
 )
 
 // Runs is what the gateway asks engine about past runs.
 type Runs interface {
 	ListRuns(ctx context.Context, in *enginev1.ListRunsRequest, opts ...grpc.CallOption) (*enginev1.ListRunsResponse, error)
+	StartRun(ctx context.Context, in *enginev1.StartRunRequest, opts ...grpc.CallOption) (*enginev1.StartRunResponse, error)
+	FindStartedRun(ctx context.Context, in *enginev1.FindStartedRunRequest, opts ...grpc.CallOption) (*enginev1.FindStartedRunResponse, error)
+	CountRuns(ctx context.Context, in *enginev1.CountRunsRequest, opts ...grpc.CallOption) (*enginev1.CountRunsResponse, error)
 	GetRun(ctx context.Context, in *enginev1.GetRunRequest, opts ...grpc.CallOption) (*enginev1.GetRunResponse, error)
+	ReplayRun(ctx context.Context, in *enginev1.ReplayRunRequest, opts ...grpc.CallOption) (*enginev1.ReplayRunResponse, error)
+	ListDeadLetters(ctx context.Context, in *enginev1.ListDeadLettersRequest, opts ...grpc.CallOption) (*enginev1.ListDeadLettersResponse, error)
+	GetDeadLetter(ctx context.Context, in *enginev1.GetDeadLetterRequest, opts ...grpc.CallOption) (*enginev1.GetDeadLetterResponse, error)
 	GetRunStats(ctx context.Context, in *enginev1.GetRunStatsRequest, opts ...grpc.CallOption) (*enginev1.GetRunStatsResponse, error)
 }
 
@@ -36,7 +44,8 @@ var (
 		enginev1.RunStatus_RUN_STATUS_REJECTED:  RunStatusRejected,
 		enginev1.RunStatus_RUN_STATUS_EXPIRED:   RunStatusExpired,
 	}
-	// A skipped step has no entry: the API lists the nodes reached.
+	// A skipped step has no entry: the clients know these four, and find the
+	// others in skippedSteps.
 	stepStatuses = map[enginev1.StepStatus]RunStepStatus{
 		enginev1.StepStatus_STEP_STATUS_RUNNING:   RunStepStatusRunning,
 		enginev1.StepStatus_STEP_STATUS_RETRYING:  RunStepStatusRetrying,
@@ -61,8 +70,7 @@ func (s *Server) ListRuns(ctx context.Context, request ListRunsRequestObject) (L
 	}
 	// engine lists nothing for a workflow that is not the caller's: the 404
 	// comes from workflow.
-	current, err := s.workflows.Get(ctx, &workflowv1.GetRequest{WorkflowId: ask.GetWorkflowId()})
-	if err != nil {
+	if _, err := s.workflows.Get(ctx, &workflowv1.GetRequest{WorkflowId: ask.GetWorkflowId()}); err != nil {
 		return nil, err
 	}
 	res, err := s.runs.ListRuns(ctx, ask)
@@ -70,18 +78,16 @@ func (s *Server) ListRuns(ctx context.Context, request ListRunsRequestObject) (L
 		return nil, err
 	}
 
-	workflow := current.GetWorkflow()
-	versions := map[string]*workflowv1.WorkflowVersion{
-		workflow.GetVersionId(): {Version: workflow.GetVersion(), Graph: workflow.GetGraph()},
+	described, err := describe(ctx, s, res.GetRuns())
+	if err != nil {
+		return nil, err
 	}
 	page := RunPage{Items: []Run{}}
 	for _, run := range res.GetRuns() {
-		version, ok := versions[run.GetWorkflowVersionId()]
+		version, ok := described[run.GetWorkflowVersionId()]
 		if !ok {
-			if version, err = s.version(ctx, run.GetWorkflowVersionId()); err != nil {
-				return nil, err
-			}
-			versions[run.GetWorkflowVersionId()] = version
+			// The workflow was deleted after it was read above.
+			return nil, apperr.New(apperr.WorkflowNotFound, "No such workflow.")
 		}
 		item, err := runBody(run, version)
 		if err != nil {
@@ -105,69 +111,86 @@ func (s *Server) GetRun(ctx context.Context, request GetRunRequestObject) (GetRu
 		return nil, err
 	}
 	run := res.GetRun()
-	version, err := s.version(ctx, run.GetWorkflowVersionId())
+	described, err := describe(ctx, s, []*enginev1.Run{run})
 	if err != nil {
-		// The graph went with its workflow: the run can no longer be shown.
-		if apperr.From(err).Code == apperr.WorkflowNotFound {
-			return nil, apperr.Wrap(apperr.RunNotFound, err, "No such run.")
-		}
 		return nil, err
+	}
+	version, ok := described[run.GetWorkflowVersionId()]
+	if !ok {
+		// The graph went with its workflow: the run can no longer be shown.
+		return nil, apperr.New(apperr.RunNotFound, "No such run.")
 	}
 	body, err := runBody(run, version)
 	if err != nil {
 		return nil, err
 	}
-	steps, err := stepBodies(run.GetSteps(), version.GetGraph())
+	steps, err := stepBodies(run.GetSteps(), version.GetNodes())
 	if err != nil {
 		return nil, fmt.Errorf("run %s: %w", run.GetId(), err)
 	}
-	body.Steps = &steps
+	if body.ReplayRunId, err = optionalUUID(run.GetReplayRunId()); err != nil {
+		return nil, fmt.Errorf("run %s replayed by %q: %w", run.GetId(), run.GetReplayRunId(), err)
+	}
+	received, skipped := run.GetTriggerOutputs().AsMap(), skippedSteps(run, version.GetNodes())
+	body.Steps, body.SkippedSteps, body.TriggerOutputs = &steps, &skipped, &received
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("run %s: %w", run.GetId(), err)
+	}
+	etag := fmt.Sprintf(`"%x"`, crypto.Digest(encoded))
 	id := requestid.FromContext(ctx)
-	return GetRun200JSONResponse{Body: body, Headers: GetRun200ResponseHeaders{XRequestID: &id}}, nil
+	if known := request.Params.IfNoneMatch; known != nil && matches(*known, etag) {
+		return GetRun304Response{Headers: GetRun304ResponseHeaders{ETag: etag, XRequestID: &id}}, nil
+	}
+	return GetRun200JSONResponse{Body: body, Headers: GetRun200ResponseHeaders{ETag: etag, XRequestID: &id}}, nil
 }
 
-// version reads one workflow version of the caller.
-func (s *Server) version(ctx context.Context, versionID string) (*workflowv1.WorkflowVersion, error) {
-	user, _ := authtoken.User(ctx)
-	res, err := s.workflows.GetVersion(ctx, &workflowv1.GetVersionRequest{UserId: user, VersionId: versionID})
+// executed is what ran one version of a workflow.
+type executed interface{ GetWorkflowVersionId() string }
+
+// describe reads the versions that runs executed in one call, by identifier. A
+// version whose workflow was deleted is missing.
+func describe[E executed](ctx context.Context, s *Server, runs []E) (map[string]*workflowv1.VersionDescription, error) {
+	ask := &workflowv1.DescribeVersionsRequest{}
+	for _, run := range runs {
+		if id := run.GetWorkflowVersionId(); !slices.Contains(ask.GetVersionIds(), id) {
+			ask.VersionIds = append(ask.VersionIds, id)
+		}
+	}
+	described := map[string]*workflowv1.VersionDescription{}
+	if len(ask.GetVersionIds()) == 0 {
+		return described, nil
+	}
+	res, err := s.workflows.DescribeVersions(ctx, ask)
 	if err != nil {
 		return nil, err
 	}
-	return res.GetVersion(), nil
+	for _, version := range res.GetVersions() {
+		described[version.GetVersionId()] = version
+	}
+	return described, nil
 }
 
-// runBody is a run without its steps.
-func runBody(run *enginev1.Run, version *workflowv1.WorkflowVersion) (Run, error) {
-	id, err := uuid.Parse(run.GetId())
+// runBody is a run without its steps, described by the version it executed.
+func runBody(run *enginev1.Run, version *workflowv1.VersionDescription) (Run, error) {
+	summary, err := summaryBody(run, version)
 	if err != nil {
-		return Run{}, fmt.Errorf("engine sent the run id %q: %w", run.GetId(), err)
+		return Run{}, err
 	}
-	workflowID, err := uuid.Parse(run.GetWorkflowId())
-	if err != nil {
-		return Run{}, fmt.Errorf("run %s of the workflow id %q: %w", run.GetId(), run.GetWorkflowId(), err)
-	}
-	status, ok := runStatuses[run.GetStatus()]
-	if !ok {
-		return Run{}, fmt.Errorf("run %s with the unknown status %v", run.GetId(), run.GetStatus())
-	}
-	body := Run{
-		Id: [16]byte(id), WorkflowId: [16]byte(workflowID), WorkflowVersion: int(version.GetVersion()), Status: status,
-		CreatedAt: run.GetCreatedAt().AsTime(), StartedAt: optionalTime(run.GetStartedAt()), FinishedAt: optionalTime(run.GetFinishedAt()),
-	}
-	if node := run.GetFailedNodeId(); node != "" {
-		body.FailedNodeId = &node
-	}
-	if code := run.GetErrorCode(); code != "" {
-		body.ErrorCode = &code
-	}
-	return body, nil
+	return Run{
+		Id: summary.Id, WorkflowId: summary.WorkflowId, WorkflowName: summary.WorkflowName, WorkflowVersion: int(version.GetVersion()),
+		Status: summary.Status, CreatedAt: summary.CreatedAt, StartedAt: summary.StartedAt, FinishedAt: summary.FinishedAt,
+		DurationMs: summary.DurationMs, NextRetryAt: summary.NextRetryAt, FailedNodeId: summary.FailedNodeId,
+		LastNodeId: summary.LastNodeId, ErrorCode: summary.ErrorCode, NothingToDo: summary.NothingToDo, Nodes: summary.Nodes,
+		ReplayOf: summary.ReplayOf,
+	}, nil
 }
 
-// stepBodies describes each step with its node of graph, the one the run
+// stepBodies describes each step with its node of the version that the run
 // executed.
-func stepBodies(steps []*enginev1.Step, graph *workflowv1.Graph) ([]RunStep, error) {
-	nodes := make(map[string]*workflowv1.Node, len(graph.GetNodes()))
-	for _, n := range graph.GetNodes() {
+func stepBodies(steps []*enginev1.Step, described []*workflowv1.NodeDescription) ([]RunStep, error) {
+	nodes := make(map[string]*workflowv1.NodeDescription, len(described))
+	for _, n := range described {
 		nodes[n.GetId()] = n
 	}
 	bodies := []RunStep{}
@@ -202,9 +225,14 @@ func stepBodies(steps []*enginev1.Step, graph *workflowv1.Graph) ([]RunStep, err
 		if component := node.GetComponentId(); component != "" {
 			body.ComponentId = &component
 		}
+		if step.GetReused() {
+			reused := true
+			body.Reused = &reused
+		}
 		if code := step.GetErrorCode(); code != "" {
 			body.ErrorCode = &code
 		}
+		body.ErrorDetail, body.AttemptLog = errorDetail(step.GetFailure()), attemptLog(step.GetAttempts())
 		if kind == NodeKindCondition {
 			body.Branch = branchTaken(step.GetOutputs())
 		}
