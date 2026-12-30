@@ -41,7 +41,7 @@ func (s *stack) run(t *testing.T, id string) *enginev1.Run {
 // The request is answered while no worker runs: the run waits in the queue, and
 // completes when a worker is back.
 func TestARunOnDemandIsQueuedThenCompletes(t *testing.T) {
-	s := newStack(t, nil)
+	s := newStack(t, bugTriage(t), nil)
 	s.worker.stop()
 
 	id := s.startRun(t, map[string]any{"title": "bug: asked for", "issue_number": "7", "repository": "octo/repo"})

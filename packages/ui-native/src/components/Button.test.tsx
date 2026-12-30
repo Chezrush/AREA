@@ -30,7 +30,9 @@ describe('Button', () => {
     await fireEvent.press(button);
     expect(button).toBeBusy();
     expect(button.props.accessibilityValue).toEqual({ text: 'Sending' });
-    expect(screen.getByLabelText('Sending')).toBeOnTheScreen();
+    // Drawn, but no second stop for a screen reader.
+    expect(screen.queryByLabelText('Sending')).toBeNull();
+    expect(screen.getByLabelText('Sending', { includeHiddenElements: true })).toBeOnTheScreen();
     expect(onPress).not.toHaveBeenCalled();
   });
 
