@@ -31,6 +31,12 @@ intervals and whether a reaction can be repeated, and `connector` needs the OAut
 Each provider is a folder `server/internal/connector/providers/<name>/` with a `manifest.yaml`,
 embedded in the binary, and one line in `providers/all.go`.
 
+**Exception (2026-12-28): `ai`.** Its manifest is embedded like the others, but the `enum` of
+`prompt_version` is the list of the prompt files found when `connector` starts, so that a new prompt
+version needs no change of code. Its module therefore depends on the configuration and can fail to load:
+`cmd/connector/main.go` adds it to `providers.All()`, instead of a line in `all.go`. The tests of
+`providers` check it with the others. A provider whose catalogue is fixed does not use this exception.
+
 `internal/connector/catalog` reads every registered manifest at start-up, format `manifest_version: 1`:
 
 - an unknown key, a missing translation, a parameter without label or an unknown type is an error, and
