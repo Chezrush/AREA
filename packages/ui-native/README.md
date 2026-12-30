@@ -54,9 +54,10 @@ Components hold no text of their own. One page per component:
 
 ## Known limits
 
-- The mobile client does not use the library yet, and nothing was run on a device or a simulator.
-  The browser Storybook does not show the Android variants.
+- The mobile client uses the text, form and list components only (#282). The others were not run on a device
+  or a simulator, and the browser Storybook does not show the Android variants.
 - Widgets and live activities only draw their look: real ones need WidgetKit, ActivityKit and
   Android code.
-- Contrast is not corrected and not tested: the colours are those of the design.
+- Contrast is tested in the mobile client only, for the pairs its screens use
+  (`mobile/src/theme/theme.test.ts`). The syrups and the other pairs are not: the colours are those of the design.
 - AREA Poster is a static instance of Anybody, under the SIL Open Font License (`fonts/OFL.txt`).

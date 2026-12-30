@@ -9,21 +9,25 @@
   },
   "server": {
     "title": {
-      "default": "Serveur"
+      "idle": "Votre serveur",
+      "checking": "On cherche votre serveur",
+      "found": "Serveur trouvé",
+      "failed": "Aucun serveur trouvé"
     },
     "intro": {
-      "default": "Saisissez l'adresse du serveur AREA à utiliser."
+      "default": "AREA tourne sur un serveur. Saisissez son adresse : votre équipe peut vous la donner."
     },
     "address": {
       "label": "Adresse du serveur",
       "hint": "Par exemple 192.168.1.20:8080. Sur l'émulateur Android, votre ordinateur est 10.0.2.2."
     },
     "check": {
-      "default": "Vérifier le serveur",
-      "loading": "Vérification…"
+      "default": "Vérifier",
+      "loading": "Vérification…",
+      "retry": "Réessayer",
+      "contacting": "On contacte {{address}}. Cela prend quelques secondes."
     },
     "result": {
-      "success": "Connecté à {{address}}.",
       "degraded": "Connecté à {{address}}, mais certains de ses services sont en panne. Certaines fonctions peuvent ne pas marcher pour l'instant.",
       "invalidAddress": "Cette adresse n'est pas valide. Utilisez une forme comme 192.168.1.20:8080 ou https://area.example.com.",
       "unreachable": "Le serveur est injoignable. Vérifiez l'adresse, et que le téléphone et le serveur sont sur le même réseau.",
@@ -33,6 +37,22 @@
     },
     "continue": {
       "default": "Continuer"
+    },
+    "state": {
+      "idle": "À vérifier",
+      "checking": "Vérification",
+      "found": "Trouvé",
+      "failed": "Échec"
+    },
+    "found": {
+      "one": "AREA répond, avec 1 service.",
+      "other": "AREA répond, avec {{count}} services."
+    },
+    "back": {
+      "default": "Retour"
+    },
+    "suggested": {
+      "default": "Revenir à l'adresse proposée"
     }
   },
   "login": {
@@ -63,10 +83,13 @@
       "pending": "Connexion en cours…"
     },
     "title": {
-      "default": "Se connecter"
+      "default": "Connexion"
     },
     "toRegister": {
       "default": "Créer un compte"
+    },
+    "noAccount": {
+      "default": "Pas encore de compte ?"
     }
   },
   "register": {
@@ -75,10 +98,10 @@
       "pending": "Création du compte…"
     },
     "title": {
-      "default": "Créer un compte"
+      "default": "Bienvenue"
     },
     "toLogin": {
-      "default": "J'ai déjà un compte"
+      "default": "Retour à la connexion"
     },
     "done": {
       "default": "Compte créé. Ouvrez le lien envoyé à {{email}} pour le confirmer, puis connectez-vous."
@@ -93,7 +116,9 @@
       "default": "Mot de passe",
       "hint": "12 caractères minimum",
       "too_short": "Utilisez au moins 12 caractères.",
-      "too_long": "Utilisez 128 caractères au maximum."
+      "too_long": "Utilisez 128 caractères au maximum.",
+      "show": "Afficher le mot de passe",
+      "hide": "Masquer le mot de passe"
     }
   },
   "errors": {
@@ -127,20 +152,22 @@
   },
   "workflows": {
     "title": {
-      "default": "Mes workflows"
+      "default": "Mes AREA"
     },
     "state": {
-      "enabled": "Activé",
-      "disabled": "Désactivé"
+      "enabled": "Actif",
+      "disabled": "En pause",
+      "broken": "À reconnecter"
     },
     "toggle": {
       "label": "Activer {{name}}"
     },
     "empty": {
-      "default": "Vous n'avez pas encore de workflow. Créez-les dans l'application web, puis tirez vers le bas ici pour actualiser."
+      "title": "Un AREA se crée sur le web, dans le builder.",
+      "default": "Il apparaîtra ici tout seul. Vous pourrez l'activer, le mettre en pause et voir chaque exécution depuis votre téléphone."
     },
     "loading": {
-      "default": "Chargement de vos workflows…"
+      "default": "Chargement de vos AREA…"
     },
     "more": {
       "default": "Afficher plus",
@@ -151,35 +178,80 @@
     },
     "toggleFailed": {
       "default": "{{name}} n'a pas pu être modifié. {{reason}}"
+    },
+    "allGood": {
+      "default": "Tout roule"
+    },
+    "needs": {
+      "one": "1 AREA a besoin de vous",
+      "other": "{{count}} AREA ont besoin de vous"
+    },
+    "none": {
+      "default": "Pas encore d'AREA"
+    },
+    "stale": {
+      "default": "Voici les dernières informations lues"
+    },
+    "reconnect": {
+      "default": "Reconnecter {{service}}"
+    },
+    "back": {
+      "default": "Retour à Mes AREA"
+    },
+    "web": {
+      "open": "Ouvrir AREA sur le web",
+      "browser": "S'ouvre dans le navigateur",
+      "before": "Pour créer ou modifier un AREA, ouvrez",
+      "after": "sur un ordinateur. Ici, vous les activez, les mettez en pause et les suivez."
     }
   },
   "settings": {
     "title": {
-      "default": "Réglages"
+      "default": "Profil"
     },
     "open": {
-      "default": "Réglages"
-    },
-    "signedInAs": {
-      "default": "Connecté en tant que {{email}}"
-    },
-    "server": {
-      "default": "Serveur : {{address}}"
+      "default": "Profil"
     },
     "changeServer": {
       "default": "Changer de serveur"
     },
     "logout": {
       "default": "Se déconnecter",
-      "pending": "Déconnexion…"
+      "pending": "Déconnexion…",
+      "question": "Se déconnecter ?",
+      "message": "Vous serez déconnecté de ce téléphone. Vos AREA continuent de tourner sur le serveur."
+    },
+    "language": {
+      "default": "Langue",
+      "system": "Système"
+    },
+    "theme": {
+      "default": "Thème",
+      "system": "Système",
+      "light": "Clair",
+      "dark": "Sombre"
+    },
+    "section": {
+      "settings": "Réglages",
+      "server": "Serveur",
+      "account": "Compte"
+    },
+    "cancel": {
+      "default": "Annuler"
+    },
+    "ok": {
+      "default": "OK"
+    },
+    "version": {
+      "default": "AREA {{version}}"
     }
   },
   "runs": {
     "title": {
-      "default": "Historique"
+      "default": "Dernières exécutions"
     },
     "empty": {
-      "default": "Ce workflow ne s'est pas encore exécuté."
+      "default": "Cet AREA ne s'est pas encore exécuté."
     },
     "loading": {
       "default": "Chargement de l'historique…"
@@ -194,14 +266,25 @@
       "rejected": "Refusé par un validateur",
       "expired": "Expiré sans validation"
     },
-    "startedAt": {
-      "default": "Lancé {{date}}"
-    },
     "failedAt": {
       "default": "Échec à : {{node}}"
     },
-    "summary": {
-      "default": "{{status}}, {{date}}"
+    "day": {
+      "today": "Aujourd'hui",
+      "yesterday": "Hier"
+    }
+  },
+  "steps": {
+    "title": {
+      "default": "La chaîne"
+    },
+    "condition": {
+      "default": "Condition",
+      "mark": "Si",
+      "stops": "Si elle n'est pas remplie, l'AREA s'arrête là."
+    },
+    "otherwise": {
+      "default": "S'exécute quand la condition n'est pas remplie."
     }
   }
 }
