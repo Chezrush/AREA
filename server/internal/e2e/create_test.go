@@ -18,7 +18,7 @@ const webDraft = `{"name":"Playlist","graph":{"nodes":[
 ],"edges":[{"from":"trigger","to":"1","branch":"next"}]}}`
 
 func TestADraftOfTheWebClientIsNeverLost(t *testing.T) {
-	s := newStack(t, nil)
+	s := newStack(t, bugTriage(t), nil)
 	key := http.Header{"Idempotency-Key": {"0123456789abcdef0123456789abcdef"}}
 	var first httpapi.Workflow
 	for range 2 {
