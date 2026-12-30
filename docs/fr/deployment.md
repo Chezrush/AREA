@@ -59,7 +59,7 @@ Limites connues :
 
 - Derrière Cloudflare, l'adresse comptée est l'une de celles de Cloudflare tant que le proxy de l'hôte ne fait pas confiance à
   ses plages, si bien que de nombreux utilisateurs partagent une même limite. En attendant, augmenter `GATEWAY_LOGIN_IP_LIMIT` et
-  `GATEWAY_REGISTER_IP_LIMIT` dans `env/gateway.env` si besoin.
+  `GATEWAY_REGISTER_IP_LIMIT` (et `GATEWAY_CONFIRM_IP_LIMIT`) dans `env/gateway.env` si besoin.
 - `AREA_PROXY_HOPS=3` sans ce changement sur l'hôte met tout le monde dans le même compteur : l'en-tête
   contient alors moins d'adresses que prévu, et la gateway compte l'adresse de `edge`.
 - Les adresses IPv6 sont comptées par /64, et un /48 en contient 65 536.
@@ -77,8 +77,8 @@ environnement, et seulement depuis les références indiquées ici :
 
 | Environnement | Se lance depuis | Protégé par |
 | --- | --- | --- |
-| `staging` | `main` | la protection de `main` |
-| `production` | `main` et les tags `v*.*.*` | la même, et seul un administrateur peut créer un tag `v*` |
+| `staging` | `main` et les tags `v*.*.*` | la protection de `main`, et seul un administrateur peut créer un tag `v*` |
+| `production` | `main` et les tags `v*.*.*` | la même |
 
 Chacun contient trois secrets et une variable :
 
@@ -97,11 +97,11 @@ clé le contrôle. Pour la révoquer, supprimer sa ligne dans `authorized_keys`,
 | Quand | Ce qui est déployé | Par |
 | --- | --- | --- |
 | Une pull request est fusionnée dans `main` | Son commit, en préproduction, une fois ses six images publiées | [`images.yml`](../../.github/workflows/images.yml) |
-| Un tag `vX.Y.Z` est poussé | Les images du commit tagué, en production, une fois la GitHub Release créée | [`release.yml`](../../.github/workflows/release.yml) |
-| Quelqu'un lance `redeploy` | Une version plus ancienne, sur l'un ou l'autre | [`redeploy.yml`](../../.github/workflows/redeploy.yml) |
+| Un tag `vX.Y.Z` est poussé | Les images du commit tagué, en production, une fois la GitHub Release créée, et son APK Android, sur les deux | [`release.yml`](../../.github/workflows/release.yml) |
+| Quelqu'un lance `redeploy` | Une version plus ancienne et son APK, sur l'un ou l'autre | [`redeploy.yml`](../../.github/workflows/redeploy.yml) |
 
 Les trois lancent [`deploy.sh`](../../deploy/ssh/deploy.sh). Deux déploiements d'un même environnement ne
-tournent jamais ensemble, et la préproduction ignore un commit qui n'est plus le dernier de `main`.
+tournent jamais ensemble (un APK peut être envoyé pendant l'un d'eux : il ne touche à rien d'autre), et la préproduction ignore un commit qui n'est plus le dernier de `main`.
 
 Le script envoie les fichiers Compose du commit, tire ses images, démarre la pile et attend les health
 checks des conteneurs. Il demande ensuite au produit, à travers son propre proxy, la page web,
@@ -113,6 +113,12 @@ checks des conteneurs. Il demande ensuite au produit, à travers son propre prox
   catalogue suffisent à détecter une version cassée, sans `/api/health`.
 - **Deux fois le même commit** : rien ne change.
 
+L'APK Android ne suit pas les commits de `main`, seulement les versions publiées.
+[`publish-apk.sh`](../../deploy/ssh/publish-apk.sh) envoie celui qui est joint à la GitHub Release dans le
+volume `apk`, que `web` sert sur `/download/area.apk` : en production après le déploiement, en préproduction
+sans déploiement. Il ne remplace le fichier précédent qu'une fois sa somme de contrôle vérifiée, et rien ne
+redémarre. Une version sans APK (`v0.1.0`) laisse le fichier tel quel.
+
 Le vérifier de l'extérieur : `curl https://<host name>/api/health` répond `200`.
 
 Pour déployer sans GitHub Actions, depuis un clone qui contient le commit, quand aucun workflow ne déploie
@@ -120,6 +126,7 @@ sur le même environnement :
 
 ```sh
 DEPLOY_HOST=<VPS address> deploy/ssh/deploy.sh staging "$(git rev-parse origin/main)"
+DEPLOY_HOST=<VPS address> deploy/ssh/publish-apk.sh staging area-vX.Y.Z.apk
 ```
 
 ## Revenir en arrière
@@ -131,12 +138,14 @@ gh workflow run redeploy.yml -f tag=vX.Y.Z -f environment=production
 ```
 
 Un tag qui n'existe pas échoue avant tout déploiement. Le prochain merge dans `main` remplace une version
-remise en préproduction.
+remise en préproduction, mais son APK reste jusqu'à la prochaine version publiée. L'APK vient après le
+déploiement : quand seul l'APK échoue, le job est rouge, son message le dit, et la version tourne.
 
 **Les migrations de la base ne sont jamais annulées**, ni par ce workflow ni par le retour automatique à
 la version précédente. Chaque migration doit donc laisser un schéma que la version précédente sait encore
 utiliser : ajouter d'abord, et ne supprimer une colonne ou une table que dans une version postérieure à
-celle qui a cessé de s'en servir.
+celle qui a cessé de s'en servir. Quand une migration a abîmé les données,
+[restaurer une sauvegarde](backups.md#restaurer).
 
 ## Sur l'hôte
 
@@ -153,13 +162,15 @@ docker compose -p area-staging --env-file .env --env-file release.env \
 
 ## Limites
 
-- Aucun workflow ni script ne déploie l'APK Android : `deploy.sh` laisse tel quel le volume `apk` que `web`
-  sert sur `/download/area.apk`, et nginx répond 404 tant que ce volume est vide. L'APK d'une version est
-  joint à sa GitHub Release.
+- Un nouvel environnement répond 404 sur `/download/area.apk` jusqu'à ce qu'une version publiée, ou
+  `redeploy`, lui donne un APK. Quand un déploiement raté remet la version précédente, l'APK ne change pas non
+  plus.
+- Cloudflare demande aux navigateurs de garder l'APK quatre heures, bien que `web` réponde `no-cache` : qui
+  vient de télécharger le précédent peut le recevoir à nouveau.
 - Les images des versions précédentes restent sur le disque de l'hôte : les supprimer à la main quand il se
   remplit.
 - Une connexion coupée pendant un déploiement peut le laisser à moitié fait : le relancer. S'il échoue, la
   dernière version qui répondait est remise en place.
-- Rien ne sauvegarde la base de données.
+- Les [sauvegardes](backups.md) de la base de données restent sur le même hôte.
 - Le Traefik de l'hôte peut journaliser le callback OAuth avec son code dans la query. Le proxy du
   produit, lui, ne le fait pas.

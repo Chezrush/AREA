@@ -79,6 +79,7 @@ func branchFits(kind workflowv1.NodeKind, branch workflowv1.Branch) bool {
 		return branch == workflowv1.Branch_BRANCH_TRUE || branch == workflowv1.Branch_BRANCH_FALSE
 	case workflowv1.NodeKind_NODE_KIND_TRIGGER, workflowv1.NodeKind_NODE_KIND_REACTION:
 		return branch == workflowv1.Branch_BRANCH_NEXT
+	default:
 	}
 	return true
 }

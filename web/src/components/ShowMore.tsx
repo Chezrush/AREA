@@ -1,7 +1,6 @@
+import { Button, FormMessage } from '@area/ui';
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
 import { errorMessage } from '@/i18n/errorMessage';
 
 interface ShowMoreProps {
@@ -22,18 +21,20 @@ export function ShowMore({ list, onAdded }: ShowMoreProps) {
 
   return (
     <>
-      {list.isFetchNextPageError && <Alert>{errorMessage(t, list.error.message)}</Alert>}
+      {list.isFetchNextPageError && (
+        <FormMessage>{errorMessage(t, list.error.message)}</FormMessage>
+      )}
       {list.hasNextPage && (
-        <p>
+        <div className="flex justify-center">
           <Button
-            variant="secondary"
+            variant="soft"
+            size="sm"
+            label={t('list.more.default')}
             isPending={list.isFetchingNextPage}
             pendingLabel={t('list.more.pending')}
             onPress={showMore}
-          >
-            {t('list.more.default')}
-          </Button>
-        </p>
+          />
+        </div>
       )}
     </>
   );

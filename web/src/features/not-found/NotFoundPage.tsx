@@ -1,5 +1,5 @@
+import { Link, PageHeader } from '@area/ui';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { usePageTitle } from '@/components/usePageTitle';
 
 /** Page shown for any address that matches no route. */
@@ -9,11 +9,10 @@ export function NotFoundPage() {
 
   return (
     <>
-      <h1 tabIndex={-1}>{t('notFound.title.default')}</h1>
-      <p>{t('notFound.message.default')}</p>
-      <p>
-        <Link to="/">{t('notFound.homeLink.default')}</Link>
-      </p>
+      <PageHeader title={t('notFound.title.default')} intro={t('notFound.message.default')} />
+      <div>
+        <Link href="/">{t('notFound.homeLink.default')}</Link>
+      </div>
     </>
   );
 }

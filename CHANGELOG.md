@@ -6,23 +6,74 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Changed
+
+- Mobile client (#294): the settings become the profile, with the account, the language (system, English or French), the theme (system, light or dark), the server address and a confirmation before logging out. The two choices are kept on the phone. On iOS, the writing of the system bar follows the chosen theme.
+- The `Menu` of `@area/ui-native` stands out from the rows it covers: lighter in the dark theme, over a dimmed screen, and it grows from its control. It keeps its place while it closes, where it flashed in the top left corner on iOS.
+- The scrim of a `Dialog` or a `Sheet` of `@area/ui-native` covers the system bars of Android, and a long `value` of `ListRow` leaves room for the title.
+- Mobile client (#285, #287): the list shows each AREA as a card with its chain of services, and puts first the ones whose service must be connected. It is read again when the user comes back to the app. The screen of an AREA shows its switch, its steps and its runs by day. When the server stops answering, the list read before stays on screen.
+- A `FlowChain` of `@area/ui-native` with few steps no longer leaves an empty space above and below it.
+- Mobile client (#298, #295): the server, login and registration screens follow the AREA UI design. The server screen lists the services it found, and checks by itself the address set at build time with `EXPO_PUBLIC_SERVER_ADDRESS`, if any. The login screen names the server, and a password can be shown.
+- Mobile client: what was read for an account is forgotten when its session ends, and leaving the server screen during a check gives up the change.
+- `HeroPanel` of `@area/ui-native` takes `refreshControl` and `sideInset`, keeps a field above the keyboard and never lets its header fill the screen; the arrow of `AppBar` takes the ink of the colour behind it on Android; a password shown by `TextField` is no longer capitalised by the keyboard.
+- Mobile client (#299): the AREA icon replaces the one of the Expo template, with the adaptive and themed icons of Android. The app opens on the AREA splash screen: animated for 2.8 s at first launch and 0.9 s later, still when the phone asks for less motion.
+- Mobile client (#282): the screens use `@area/ui-native` and the tokens of `@area/ui-tokens` instead of their own components and palette. The app has a light and a dark theme and follows the phone. What the screens do does not change.
+- `TextField` of `@area/ui-native` takes `onSubmit` and `returnKey`. A pending `Button` is one stop for a screen reader, a `Notice` is announced on iOS too, and the target of `Switch` is 48 dp on Android. `debug` no longer pulls `supports-color`, which installed React Native twice in the workspace.
+- The mobile client has an iOS bundle identifier (`com.area.mobile`), so that it can be installed on an iPhone from Xcode, for development.
+- The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.
+
+## [0.3.0] - 2026-12-28
+
 ### Security
 
+- Production no longer serves the API documentation (#690): `/api/docs` and `/api/openapi.yaml` answer `404`. Staging and the development stack still serve them.
+- Compose networks are split (#655): the proxy, the web client and Redis can no longer open a connection to a gRPC service or to PostgreSQL. Callers are still not authenticated (ADR 0017), and OrbStack does not enforce the separation. The first deployment recreates every container; the former `area-<environment>_default` network stays, empty. The SYS-OBS demo now sends its events through the `area_services` network.
+
+### Added
+
+- Database backups (#390): the `backup` service copies the database every 6 hours and keeps 14 days, on the disk of the host for a deployment (`BACKUP_INTERVAL_HOURS`, `BACKUP_RETENTION_DAYS`). They do not leave the host yet. See [backups](https://github.com/Chezrush/AREA/blob/v0.3.0/docs/en/backups.md).
+- `make restore BACKUP=<latest or a name>`, and `deploy/ssh/restore.sh` on a server, restore a copy in one command (#391). A copy that cannot be restored leaves the data unchanged. A deployment and a restore never run at the same time on a server. CI destroys and restores the database of a whole stack.
+- The Android APK of a release is served on `/download/area.apk` of production and staging as soon as the tag is released, and `redeploy` puts back the APK of the release it deploys (#386). Until now it was copied by hand.
+- `authkit/`, the identity library of ADR 0027, as a Go module of its own (#669). It holds no identity logic yet. `server/` points to it with a `replace` directive, the server images receive it as a named build context (`docker build --build-context authkit=authkit … server`), and `make check`, `make test`, the CI, the daily scan and Dependabot cover it. Its lint rules and a test refuse any import of `server/`.
+- A contrast test of the design tokens of `packages/ui-tokens`, in both themes (#248).
+
+### Changed
+
+- Lint enforces the code contract (#681), in `server/` and `authkit/`: boundaries between services and layers (`depguard`), no `time.Now`, `panic` or global logger (`forbidigo`), wrapped errors and about forty other linters. Size and complexity linters stay off. `connector` hands the time of a call to its providers (`catalog.Call.Now`), and the additional data of its sealed columns moved from `connector/store/aad` to `connector/aad`.
+- The Go checks of `server/` and `authkit/` share `go.mk`. The `Lint`, `Tests` and `Vulnérabilités` CI jobs now run once per module (#669).
+- The Go code of the server is in English (#680): comments, log messages, errors and test messages. Log messages such as `appel gRPC` or `requête HTTP` are now `gRPC call` and `HTTP request`, the internal error sent to gRPC callers is `internal error`, and the API documentation page declares `lang="en"`.
+- `@area/ui` (#592): grouped choices in `Select` and `Menu`, an account panel in `SideNav`, and small options that the web client needs (title levels, ids, `inputRef`, `inputMode`, `aria-label`).
+- Web client (#592, #248, #249): the frame of the pages and the sign-in pages use the component library `@area/ui` and its tokens. A user has a side navigation, which becomes a rail on a tablet and two bars on a phone.
+- Web client (#248): a dark theme, which follows the system. The browser accessibility checks also run in it.
+- Web client (#593): the activity, services, workflows and runs pages use `@area/ui`. They show the same data and offer the same actions as before.
+- Web client (#593): the workflow builder uses `@area/ui`, with the same steps and the same rules.
+
+### Fixed
+
+- `@area/ui`: a long list or menu scrolls inside a low window, instead of covering its button and choosing an option by itself. The block of an AREA fits a 320 px screen, and the phone bars of `SideNav` scroll away on a very low window.
+
+### Removed
+
+- Web client (#593): the local components, the CSS Modules and the first palette, which nothing uses any more.
+
+## [0.2.0] - 2026-12-27
+
+### Security
+
+- **Breaking (API 0.3.0):** confirming an account now asks for the password of the registration (#654): `POST /v1/auth/confirm` takes `token` and `password`, and the web page has a password field. A link alone confirmed an account that a stranger had created with someone else's address. Registering an address that was never confirmed now replaces the pending account. Confirmations are rate limited (`GATEWAY_CONFIRM_*`).
 - `main` is protected (#108): changes go through a pull request with one approval from a code owner and two green checks, `CI gate` and `Changelog updated`. Only an administrator can create a `v*` tag. The rules are in `.github/rulesets/`.
-- The dependencies of `main` and its published images are scanned every day; a finding opens an issue (#398). Dependabot proposes updates every week, except for the spikes and benchmarks kept in `docs/`. See [vulnerable dependencies](docs/en/security/dependencies.md).
+- The dependencies of `main` and its published images are scanned every day; a finding opens an issue (#398). Dependabot proposes updates every week, except for the spikes and benchmarks kept in `docs/`. See [vulnerable dependencies](https://github.com/Chezrush/AREA/blob/v0.2.0/docs/en/security/dependencies.md).
 - Limits on what one user can consume (#650): a rendered parameter value stops at 256 KiB (`template.too_large`) and one value takes at most 50 references; a workflow has at most 100 nodes and 256 KiB; a user has at most 100 workflows (`WORKFLOW_MAX_PER_USER`, `409 workflow.limit_reached`). A repeated reference could exhaust the memory of the worker shared by all users.
 - Gateway: request bodies are limited to 16 KiB, except when saving a workflow (1 MiB, at most four large ones handled at once); a large invalid body reports its first error only. Parameter errors no longer quote the parser. A login attempt is not refunded when it could not be counted.
 - The long-running Go containers of production have a memory limit.
 - A provider that hangs while a token is refreshed can no longer take every database connection; provider failures are logged by status or kind, without URL.
 - `SetHook` never moves a hook to another user. The action that mirrors the repository is pinned to a commit.
-
-### Fixed
-
-- Polls have their own queue (`ENGINE_POLL_CONCURRENCY`), so a slow provider no longer delays every run; the jobs of a dead worker are retried after minutes instead of one hour; changing a trigger or enabling a workflow again polls within 30 seconds.
-- A request the client abandons is no longer logged as an internal error.
+- Dependencies: `domutils`, brought by the new email and mobile UI packages, is pinned to 4.1.0 in `pnpm-workspace.yaml` (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr).
+- Dependencies (#212): `plist` is pinned to 5.2.2 and `parse5` to 8.1.1 in `pnpm-workspace.yaml`, which removes the two high advisories (GHSA-rwwr-mcmf-whxp, GHSA-wp8c-jm64-5g84) that made the `pnpm audit` job fail. Both come through Expo's iOS build tools and the mobile test tooling (jest-expo), not through the shipped app.
 
 ### Added
 
+- ADR 0027 (proposed, #498): the identity library `authkit/` as a separate Go module, platform roles apart from team roles, mandatory TOTP for staff and assisted access without a second validation. Nothing is built yet.
 - Automatic deployment (#105): every merge into `main` is deployed to staging, and a `vX.Y.Z` tag to production, by GitHub Actions over SSH with the images already built. Deployments of one environment never overlap.
 - A release that does not start or does not answer is replaced by the one that ran before it, and the deployment fails (#388). The check asks for the web page, the catalogue and `/api/health`.
 - `redeploy` workflow (#389): deploys any earlier release again, to staging or production, from the Actions tab. `README.md` shows the CI status of `main`.
@@ -32,7 +83,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - A `trace_id` on each run, carried through the queue jobs, and one `run finished` log line. Queue metrics `area_queue_jobs` and `area_queue_oldest_available_age_seconds` on `/metrics`.
 - Read-only aggregate views of accounts, connections and workflows for the `grafana` role; accounts record their last login. `GET /v1/stats` gives the longest run of the period.
 - Web client: an Activity page (`/activity`) with the runs of a period, the failure rate and the workflows that fail most, in English and French.
-- Documentation (#381): [SYS-OBS](docs/en/features/sys-obs.md), its [demo](docs/en/demo/sys-obs-demo.md) and an update of ADR 0013.
+- Documentation (#381): [SYS-OBS](https://github.com/Chezrush/AREA/blob/v0.2.0/docs/en/features/sys-obs.md), its [demo](https://github.com/Chezrush/AREA/blob/v0.2.0/docs/en/demo/sys-obs-demo.md) and an update of ADR 0013.
 - `pnpm --filter @area/ui-email preview`: react-email's preview of the 35 emails in the browser, in English or French.
 - Mobile application screens in the Storybook of `@area/ui-native`, on sample data: the iOS and Android boards as working screens in French and English, with the home screen widgets and live follow. The mobile app does not use them yet.
 - Web application screens in Storybook, on sample data: sign in, sign up and account recovery, store and reviews, AREA sharing and share images, teams and invitations. No real client uses them yet.
@@ -58,6 +109,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
+- Code contract 1.5.0 (#668): the identity library is a separate Go module, `authkit/`, with the `authkit` commit scope; `identity` may talk to the sign-in providers; the internal token carries the platform roles; `pquerna/otp` and `go-webauthn/webauthn` are approved. Nothing of it is implemented yet ([ADR 0027](docs/en/adr/0027-identity-library.md)).
 - CI: a pull request that changes code or configuration without an entry in `CHANGELOG.md` fails, unless it has the label `skip-changelog` (#111).
 - CI: every environment variable that the code or a Compose file reads must be described in a `.env.example` (#114). `AREA_SHA` and `AREA_PROXY_CONFIG` were missing.
 - CI: the product is started from the example files alone, as after a fresh clone, and must answer (#394).
@@ -67,10 +119,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - Run metrics (#377): `area_runs_total` and `area_run_duration_seconds` are now read from the recorded runs and served by `engine-api` instead of being counted in the memory of each worker, so a restart no longer resets them. New setting `ENGINE_METRICS_CACHE_TTL` (10 s). Every `engine-api` replica serves the same totals: aggregate them with `max`, not `sum`.
 - Tests: the screen tests of `@area/ui-native` no longer run out of memory on a slow machine (fake timers for the whole package), and the web tests wait for the page title, and for the focus before closing the account panel (#648).
 
-### Sécurité
+### Fixed
 
-- Dependencies: `domutils`, brought by the new email and mobile UI packages, is pinned to 4.1.0 in `pnpm-workspace.yaml` (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr).
-- Dependencies (#212): `plist` is pinned to 5.2.2 and `parse5` to 8.1.1 in `pnpm-workspace.yaml`, which removes the two high advisories (GHSA-rwwr-mcmf-whxp, GHSA-wp8c-jm64-5g84) that made the `pnpm audit` job fail. Both come through Expo's iOS build tools and the mobile test tooling (jest-expo), not through the shipped app.
+- Polls have their own queue (`ENGINE_POLL_CONCURRENCY`), so a slow provider no longer delays every run; the jobs of a dead worker are retried after minutes instead of one hour; changing a trigger or enabling a workflow again polls within 30 seconds.
+- A request the client abandons is no longer logged as an internal error.
 
 ### Documentation
 

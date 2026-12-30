@@ -20,6 +20,7 @@ The main control for an action, or for a navigation that must stand out.
 - `onPress, type`: Action, and HTML type (`button` by default).
 - `isDisabled, isPending, pendingLabel`: States; a disabled button keeps its colours, faded: say why beside it with `DisabledWithReason`; `pendingLabel`, required with `isPending`, is announced while pending. A form can still be submitted with Enter meanwhile: its `onSubmit` must guard itself.
 - `variant="cassis"`: A dark pill for a button on a syrup, the same in both themes.
+- `aria-label`: Read instead of the label, to tell alike buttons apart. It must contain the label.
 
 ## Do
 

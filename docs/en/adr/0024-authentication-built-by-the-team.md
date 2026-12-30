@@ -33,7 +33,7 @@ What `identity` implements on `main` today:
 | Session in a `__Host-area_session` cookie (Secure, HttpOnly, SameSite=Lax) or a bearer token | `server/internal/gateway/httpapi/session.go:18-20`, `54-55`, `137-141` |
 | Same error and same hashing work for an unknown email and a wrong password | `server/internal/identity/app/session.go:37-58` |
 | Login and registration attempts limited in the gateway, counters in Redis | `server/internal/gateway/httpapi/ratelimit.go:25-49`; limits in [`architecture/README.md`](../architecture/README.md), "Login and registration attempts" |
-| Confirmation email sent over SMTP; the account is removed if it cannot be sent | `server/internal/identity/mail/mail.go:1`; `server/internal/identity/app/app.go:216-229` |
+| Confirmation email sent over SMTP; the account is removed if it cannot be sent | `server/internal/identity/mail/mail.go:1`; `server/internal/identity/app/app.go:218-231` |
 
 What is **not** built: sign-in with an external OIDC provider (`coreos/go-oidc` is approved by the code
 contract, section 6, but is not in `server/go.mod`), password reset, account deletion and export
@@ -88,7 +88,7 @@ without adopting the library.
   callbacks and code interception ([`fiches-sec.md`](../plan/features/fiches-sec.md), SEC-AUTH) can be
   shown on sign-in only once OIDC sign-in exists.
 - **Accepted risk: account enumeration.** Registration answers `auth.email_taken` on the `/email`
-  field when an address has an account (`server/internal/identity/app/app.go:257-259`,
+  field when an address has an account (`server/internal/identity/app/app.go:280-282`,
   `server/internal/platform/apperr/apperr.go:60`). Login hides it; registration does not. The
   registration limit of the gateway slows a scan but does not stop it.
 - **Accepted risk: password policy.** The only rule is a length of 12 to 128 characters; there is no

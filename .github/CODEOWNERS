@@ -11,6 +11,7 @@
 /server/internal/platform/queue/    @R0GW1N @Chezrush
 /server/cmd/identity/               @Chezrush @gigabyteZ390
 /server/internal/identity/          @Chezrush @gigabyteZ390
+/authkit/                           @Chezrush @gigabyteZ390
 /server/proto/                      @Chezrush @R0GW1N
 /server/api/openapi.yaml            @Chezrush @R0GW1N @gigabyteZ390 @gabdao
 

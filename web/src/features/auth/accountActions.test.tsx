@@ -67,13 +67,15 @@ describe('useRegister', () => {
 });
 
 describe('useConfirmEmail', () => {
-  it('sends the token', async () => {
+  it('sends the token and the password', async () => {
     const requests = answerAuth({ confirm: noContent });
     const confirm = render(() => useConfirmEmail());
 
-    await act(() => confirm.current.mutateAsync('a-token'));
+    const body = { token: 'a-token', password: credentials.password };
 
-    expect(await requests[0]?.json()).toEqual({ token: 'a-token' });
+    await act(() => confirm.current.mutateAsync(body));
+
+    expect(await requests[0]?.json()).toEqual(body);
   });
 });
 

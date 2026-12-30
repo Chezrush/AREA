@@ -5,8 +5,8 @@
 #   docker compose watch                # idem, et reconstruit un service quand son code change
 #   docker compose --profile observability up --build   # + Alloy, Prometheus, Loki, Tempo, Grafana et GlitchTip
 #
-# Seul Traefik est exposé sur le réseau. Les services internes ne sont joignables que par le
-# réseau privé de Compose ; PostgreSQL, Redis et les outils d'observabilité sont liés à 127.0.0.1.
+# Seul Traefik est exposé sur le réseau. Les services internes ne sont joignables que par les
+# réseaux privés de Compose ; PostgreSQL, Redis et les outils d'observabilité sont liés à 127.0.0.1.
 
 name: area
 
@@ -14,6 +14,10 @@ x-otel-env: &otel-env
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
   # Milliseconds. The default of a minute leaves a rate over one minute with a single point.
   OTEL_METRIC_EXPORT_INTERVAL: "15000"
+
+# The server images also build the identity library, outside their context ./server (ADR 0027).
+x-go-contexts: &go-contexts
+  authkit: ./authkit
 
 # Used by the services and by their migration jobs, so that a new migration is built and applied
 # together with the code that needs it.
@@ -23,11 +27,16 @@ x-develop: &develop
       path: ./server
       ignore:
         - "**/.env"
+    - action: rebuild
+      path: ./authkit
+      ignore:
+        - "**/.env"
 
 x-go-service: &go-service
   restart: unless-stopped
   # Above SHUTDOWN_TIMEOUT (10 s) plus the final exports of traces (5 s) and errors (2 s).
   stop_grace_period: 20s
+  networks: [services, data]
   environment: *otel-env
   develop: *develop
 
@@ -44,6 +53,7 @@ x-grpc-healthcheck: &grpc-healthcheck
 # One-shot job that applies the migrations of a service, then exits (code contract, section 9).
 x-migrate: &migrate
   restart: "no"
+  networks: [data]
   develop: *develop
   command: ["migrate"]
   depends_on:
@@ -70,6 +80,7 @@ services:
         condition: service_healthy
       web:
         condition: service_healthy
+    networks: [front]
 
   # Web client: static files served by nginx, routed by Traefik on / (ADR 0005).
   web:
@@ -97,11 +108,13 @@ services:
             - .env
         - action: rebuild
           path: ./pnpm-lock.yaml
+    networks: [front]
 
   gateway:
     <<: *go-service
     build:
       context: ./server
+      additional_contexts: *go-contexts
       args:
         SERVICE: gateway
     environment:
@@ -135,11 +148,13 @@ services:
       # Counters of the login and registration limits; without it attempts pass unlimited.
       redis:
         condition: service_started
+    networks: [front, services, cache]
 
   identity:
     <<: *go-service
     build: &identity-build
       context: ./server
+      additional_contexts: *go-contexts
       args:
         SERVICE: identity
     environment:
@@ -167,6 +182,7 @@ services:
     <<: *go-service
     build: &connector-build
       context: ./server
+      additional_contexts: *go-contexts
       args:
         SERVICE: connector
     environment:
@@ -192,6 +208,7 @@ services:
     <<: *go-service
     build: &workflow-build
       context: ./server
+      additional_contexts: *go-contexts
       args:
         SERVICE: workflow
     environment:
@@ -216,6 +233,7 @@ services:
     <<: *go-service
     build: &engine-build
       context: ./server
+      additional_contexts: *go-contexts
       args:
         SERVICE: engine
     command: ["api"]
@@ -280,6 +298,8 @@ services:
     build:
       context: .
       dockerfile: mobile/Dockerfile
+      args:
+        EXPO_PUBLIC_SERVER_ADDRESS: ${EXPO_PUBLIC_SERVER_ADDRESS:-}
     volumes:
       - apk:/out
 
@@ -303,6 +323,7 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    networks: [data]
 
   # Creates the role and the schema of each service before any migration runs.
   db-init:
@@ -325,6 +346,30 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    networks: [data]
+
+  # Copies the database on a schedule, outside its container and its volume, and restores it
+  # (deploy/compose/restore.sh, docs/en/backups.md).
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    init: true
+    # A failed backup is tried again five minutes later. The script says so in the log.
+    entrypoint: ["/bin/sh", "-c", "while :; do /bin/sh /backup.sh due || true; sleep 300; done"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-area}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env (voir .env.example)}
+      PGDATABASE: ${POSTGRES_DB:-area}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-6}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+    volumes:
+      - ./deploy/compose/backup.sh:/backup.sh:ro
+      - backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
 
   # Development SMTP server: nothing leaves the machine, every message is shown in its web page.
   mailpit:
@@ -337,6 +382,7 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
+    networks: [services]
 
   redis:
     image: redis:8-alpine
@@ -355,6 +401,7 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    networks: [cache]
 
   # --- Profil « observability » (ADR 0013) -----------------------------------------------------
 
@@ -373,6 +420,7 @@ services:
       # Reading the container logs needs the Docker socket, which gives full control of the host:
       # for a developer machine only.
       - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [observability, services]
 
   prometheus:
     image: prom/prometheus:v3.17.0
@@ -387,6 +435,7 @@ services:
     volumes:
       - ./deploy/observability/prometheus:/etc/prometheus:ro
       - prometheus-data:/prometheus
+    networks: [observability, services, front]
 
   loki:
     image: grafana/loki:3.7.11
@@ -396,6 +445,7 @@ services:
     volumes:
       - ./deploy/observability/loki:/etc/loki:ro
       - loki-data:/loki
+    networks: [observability]
 
   tempo:
     image: grafana/tempo:3.1.2
@@ -407,6 +457,7 @@ services:
     volumes:
       - ./deploy/observability/tempo:/etc/tempo:ro
       - tempo-data:/var/tempo
+    networks: [observability]
 
   grafana:
     image: grafana/grafana:13.4.1
@@ -426,6 +477,7 @@ services:
       - ./deploy/observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./deploy/observability/grafana/dashboards:/var/lib/area-dashboards:ro
       - grafana-data:/var/lib/grafana
+    networks: [observability, data]
 
   postgres-exporter:
     image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1
@@ -436,6 +488,7 @@ services:
       DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-area}?sslmode=disable
       DATA_SOURCE_USER: metrics
       DATA_SOURCE_PASS: ${METRICS_DB_PASSWORD:-}
+    networks: [observability, data]
 
   redis-exporter:
     image: oliver006/redis_exporter:v1.100.0
@@ -443,6 +496,7 @@ services:
     restart: unless-stopped
     environment:
       REDIS_ADDR: redis://redis:6379
+    networks: [observability, cache]
 
   # Developer machines only: the Docker socket under /var/run gives full control of the host, the
   # read-only mount does not limit it.
@@ -460,6 +514,7 @@ services:
       - /var/run:/var/run:ro
       - /sys:/sys:ro
       - /var/lib/docker:/var/lib/docker:ro
+    networks: [observability]
 
   glitchtip:
     image: glitchtip/glitchtip:6
@@ -481,6 +536,7 @@ services:
     depends_on:
       glitchtip-db:
         condition: service_healthy
+    networks: [observability, services]
 
   # Base dédiée : les données d'observabilité restent séparées des données du produit.
   glitchtip-db:
@@ -499,9 +555,20 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+    networks: [observability]
+
+# Who can open a connection to whom (docs/en/architecture, section 8). None is `internal`: the
+# services call the providers, and the published ports need it.
+networks:
+  front: # proxy, web client, gateway
+  services: # gateway and the internal services, gRPC
+  data: # internal services, migrations, PostgreSQL
+  cache: # gateway, Redis
+  observability: # monitoring tools, which join the other networks as clients
 
 volumes:
   apk:
+  backups:
   postgres-data:
   redis-data:
   alloy-data:

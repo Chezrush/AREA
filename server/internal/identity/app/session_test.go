@@ -8,6 +8,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Chezrush/AREA/authkit/storage"
+
 	"github.com/Chezrush/AREA/server/internal/identity/app"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -17,7 +19,7 @@ import (
 func (f *fixture) confirmed(t *testing.T) app.User {
 	t.Helper()
 	user := f.register(t, app.Registration{Email: email, Password: password})
-	if err := f.accounts.ConfirmEmail(context.Background(), f.mailer.sent[len(f.mailer.sent)-1].token); err != nil {
+	if err := f.accounts.ConfirmEmail(context.Background(), f.mailer.sent[len(f.mailer.sent)-1].token, password); err != nil {
 		t.Fatalf("confirm: %v", err)
 	}
 	return user
@@ -186,19 +188,19 @@ type failingSessions struct {
 	err error
 }
 
-func (s failingSessions) CreateSession(context.Context, app.NewSession) error { return s.err }
+func (s failingSessions) CreateSession(context.Context, storage.NewSession) error { return s.err }
 
-func (s failingSessions) Session(context.Context, []byte, time.Time) (app.Session, error) {
-	return app.Session{}, s.err
+func (s failingSessions) Session(context.Context, []byte, time.Time) (storage.Session, error) {
+	return storage.Session{}, s.err
 }
 
 func (s failingSessions) DeleteSession(context.Context, []byte) error { return s.err }
 
-func (s failingSessions) Account(ctx context.Context, email string, now time.Time) (app.Account, error) {
+func (s failingSessions) Account(_ context.Context, email string) (app.Account, error) {
 	if email == "down@example.org" {
 		return app.Account{}, s.err
 	}
-	return app.Account{User: app.User{ID: uuid.NewV7(), Confirmed: true}, PasswordHash: accountHash}, nil
+	return app.Account{ID: uuid.NewV7(), Confirmed: true, PasswordHash: accountHash}, nil
 }
 
 func TestAStoreFailureIsNotARefusal(t *testing.T) {

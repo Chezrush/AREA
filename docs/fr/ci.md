@@ -14,18 +14,18 @@ sont ignorés quand ils ne s'appliquent pas. Un push sur `main` compte toutes le
 | Vérification | S'exécute quand | Ce qu'elle fait |
 | --- | --- | --- |
 | `Detect changed areas` | toujours | Lance les tests de `.github/scripts`, puis détecte les zones |
-| `Lint (golangci-lint)` | serveur | golangci-lint avec `server/.golangci.yml`, gosec compris |
-| `Tests (-race) et contrat OpenAPI` | serveur | `go vet`, `go test -race`, test de conformité OpenAPI compris |
+| `Lint (golangci-lint, <module>)` | serveur | golangci-lint sur `server/` et `authkit/`, un job chacun avec le `.golangci.yml` du module, gosec compris |
+| `Tests (-race, <module>)` | serveur | `go vet`, `go test -race` de `server/` et `authkit/`, test de conformité OpenAPI compris |
 | `Code généré à jour` | serveur | Régénère depuis OpenAPI, proto et SQL ; échoue si le résultat diffère de ce qui est commité |
 | `Protobuf (buf lint, buf breaking)` | serveur | `buf lint`, et `buf breaking` par rapport à la branche de base |
-| `Vulnérabilités (govulncheck)` | serveur | govulncheck |
-| `Images Docker et Compose (<service>)` | serveur ou déploiement | Valide `compose.yaml` avec tous les profils et `compose.prod.yaml`, teste `deploy.sh`, construit l'image de chaque service et la scanne |
+| `Vulnérabilités (govulncheck, <module>)` | serveur | govulncheck sur `server/` et `authkit/` |
+| `Images Docker et Compose (<service>)` | serveur ou déploiement | Valide `compose.yaml` avec tous les profils et `compose.prod.yaml`, teste `deploy.sh` et `publish-apk.sh`, construit l'image de chaque service et la scanne |
 | `TypeScript (<package>)` | ce paquet | Code généré à jour, Biome, `tsc`, tests, build |
 | `Vulnerabilities (pnpm audit)` | un paquet TypeScript | `pnpm audit`, échoue à partir de la sévérité `high` |
 | `Web pages (axe, EN and FR)` | web | Ouvre les pages principales du build de production dans Chromium, avec une API simulée, en anglais puis en français ; échoue sur une violation axe `serious` ou `critical` |
 | `Web Docker image` | web, dès que `web/Dockerfile` existe | Construit l'image web et la scanne |
 | `Environment variables documented` | toujours | Échoue quand le code ou un fichier Compose lit une variable que le `.env.example` correspondant ne liste pas, ou quand une variable n'a pas de description ([`check-env.py`](../../.github/scripts/check-env.py)) |
-| `Start from a fresh clone` | serveur, déploiement ou web | Copie chaque `.env.example`, démarre le produit avec Compose et demande la page web, `/api/health` et `/api/about.json` ([`fresh-start.sh`](../../.github/scripts/fresh-start.sh)) |
+| `Start from a fresh clone` | serveur, déploiement ou web | Copie chaque `.env.example`, démarre le produit avec Compose et demande la page web, `/api/health` et `/api/about.json`, puis détruit la base et restaure une [sauvegarde](backups.md) ([`fresh-start.sh`](../../.github/scripts/fresh-start.sh)) |
 | `Secret scan (gitleaks)` | toujours | Scanne l'historique de la branche et son contenu |
 | `CI gate` | toujours | Échoue si l'un des jobs ci-dessus a échoué ou a été annulé |
 
@@ -34,6 +34,7 @@ sont ignorés quand ils ne s'appliquent pas. Un push sur `main` compte toutes le
 | Chemin modifié | Zones |
 | --- | --- |
 | `server/` | serveur, images |
+| `authkit/`, `go.mk` | serveur, images (la bibliothèque d'identité est compilée dans les images du serveur) |
 | `server/api/` | serveur, images, tous les paquets TypeScript (ils utilisent le client d'API généré) |
 | `deploy/`, `compose*.yaml`, `.env.example` | images |
 | `web/`, `.dockerignore` | web |
@@ -103,7 +104,8 @@ privés : les récupérer demande `docker login ghcr.io` avec un jeton qui a `re
 [`release.yml`](../../.github/workflows/release.yml) s'exécute sur chaque tag `vX.Y.Z`, dans `Chezrush/AREA`
 seulement. Il vérifie que `CHANGELOG.md` a une section pour le tag
 ([`release-notes.sh`](../../.github/scripts/release-notes.sh)), puis appelle `images.yml` et construit
-l'APK Android, puis crée la GitHub Release, puis déploie les images en production. Un échec arrête la suite.
+l'APK Android, puis crée la GitHub Release, puis déploie les images en production et
+sert l'APK en production et en préproduction. Un échec arrête la suite.
 [`release-body.sh`](../../.github/scripts/release-body.sh) écrit les notes : la section du CHANGELOG, chaque
 image avec son digest, et les commits depuis le tag précédent. La procédure est dans [`HOWTOCONTRIBUTE.md`](../../HOWTOCONTRIBUTE.md#release-a-version).
 
@@ -172,14 +174,12 @@ Les actions qu'appellent tous les workflows sauf `mirror.yml` sont épinglées p
 la version en commentaire, et l'image gitleaks, l'image buf du job `Protobuf` et l'image Trivy de
 `scan-image.sh` par tag et digest. Dependabot propose les mises à jour des actions
 ([dépendances](security/dependencies.md)). Mettre à jour les images à la main, et garder la version de buf
-de `server/Makefile` alignée.
+de `server/Makefile` alignée. Le tag de sqlc est aussi dans `authkit/Makefile` : changer les deux.
 
 Pas épinglés aussi finement : `make proto` et `make sqlc` récupèrent leurs images par tag
 (`server/Makefile`), et `govulncheck-action` installe la dernière version de govulncheck.
 
 ## Pas encore couvert
 
-- `sqlclosecheck`, `gocritic`, `misspell`, `revive` et `gofumpt`, que le contrat de code liste en
-  section 6 mais que `server/.golangci.yml` n'active pas.
 - Seuil de couverture des paquets critiques (section 13).
 - Le parcours principal du client web face au vrai serveur (#37), et le build de l'APK Android.

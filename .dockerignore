@@ -12,7 +12,7 @@
 !packages/ui
 !packages/ui-tokens
 !packages/ui-email
-!packages/ui-native/fonts
+!packages/ui-native
 !mobile
 web/node_modules
 web/dist
@@ -21,6 +21,7 @@ web/.env.*
 web/*.tsbuildinfo
 packages/*/node_modules
 packages/ui/storybook-static
+packages/ui-native/storybook-static
 packages/ui-email/dist
 packages/ui-email/.react-email
 packages/ui-email/src/emails/static

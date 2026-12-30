@@ -14,9 +14,10 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Chezrush/AREA/authkit/storage/postgres"
+	"github.com/Chezrush/AREA/authkit/storage/postgres/migrations"
+
 	"github.com/Chezrush/AREA/server/internal/identity/app"
-	"github.com/Chezrush/AREA/server/internal/identity/store"
-	"github.com/Chezrush/AREA/server/internal/identity/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -62,7 +63,7 @@ func (m *mailer) SendConfirmation(_ context.Context, to, locale, token string) e
 
 type fixture struct {
 	accounts *app.Accounts
-	store    *store.Store
+	store    *postgres.Store
 	pool     *pgxpool.Pool
 	mailer   *mailer
 	clock    *clock.Fake
@@ -82,7 +83,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	t.Cleanup(pool.Close)
 	f := &fixture{
-		store:  store.New(pool),
+		store:  postgres.New(pool),
 		pool:   pool,
 		mailer: &mailer{},
 		clock:  clock.NewFake(time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)),
@@ -105,12 +106,12 @@ type faultyStore struct {
 	misses                 int // reads that do not see the account yet
 }
 
-func (s *faultyStore) Account(ctx context.Context, email string, now time.Time) (app.Account, error) {
+func (s *faultyStore) Account(ctx context.Context, email string) (app.Account, error) {
 	if s.misses > 0 {
 		s.misses--
 		return app.Account{}, app.ErrNotFound
 	}
-	return s.Store.Account(ctx, email, now)
+	return s.Store.Account(ctx, email)
 }
 
 func (s *faultyStore) RemoveUnconfirmed(ctx context.Context, id uuid.UUID) error {
@@ -226,13 +227,21 @@ func TestRegisterRefusesInvalidValues(t *testing.T) {
 }
 
 func TestOneAccountPerAddressWhateverItsCase(t *testing.T) {
+	ctx := context.Background()
 	f := newFixture(t)
 	f.register(t, request())
-	_, err := f.accounts.Register(context.Background(), app.Registration{Email: "ada@example.ORG", Password: password})
+	f.register(t, app.Registration{Email: "ada@example.ORG", Password: password})
+	if f.count(t, "users") != 1 {
+		t.Fatalf("%d users for one address", f.count(t, "users"))
+	}
+	if err := f.accounts.ConfirmEmail(ctx, f.mailer.sent[1].token, password); err != nil {
+		t.Fatalf("confirm: %v", err)
+	}
+	_, err := f.accounts.Register(ctx, request())
 	wantFields(t, err, "/email auth.email_taken")
 }
 
-func TestAnExpiredUnconfirmedAccountFreesItsAddress(t *testing.T) {
+func TestOnlyAConfirmedAccountKeepsItsAddress(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
 	first := f.register(t, request())
@@ -242,14 +251,94 @@ func TestAnExpiredUnconfirmedAccountFreesItsAddress(t *testing.T) {
 	if second.ID == first.ID || f.count(t, "users") != 1 {
 		t.Fatalf("the abandoned account is still there: %d users", f.count(t, "users"))
 	}
-	wantCode(t, f.accounts.ConfirmEmail(ctx, f.mailer.sent[0].token), apperr.AuthInvalidConfirmationToken)
+	wantCode(t, f.accounts.ConfirmEmail(ctx, f.mailer.sent[0].token, password), apperr.AuthInvalidConfirmationToken)
 
-	if err := f.accounts.ConfirmEmail(ctx, f.mailer.sent[1].token); err != nil {
+	if err := f.accounts.ConfirmEmail(ctx, f.mailer.sent[1].token, "another password"); err != nil {
 		t.Fatalf("confirm: %v", err)
 	}
 	f.clock.Advance(365 * 24 * time.Hour)
 	_, err := f.accounts.Register(ctx, request())
 	wantFields(t, err, "/email auth.email_taken")
+}
+
+func TestConfirmEmailAsksForThePasswordOfTheRegistration(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.register(t, request())
+	token := f.mailer.sent[0].token
+
+	wantFields(t, f.accounts.ConfirmEmail(ctx, token, ""), "/password validation.required")
+	wantFields(t, f.accounts.ConfirmEmail(ctx, token, strings.Repeat("a", 129)), "/password validation.too_long")
+	wantFields(t, f.accounts.ConfirmEmail(ctx, token, "not the password"), "/password auth.invalid_credentials")
+	if err := f.accounts.ConfirmEmail(ctx, token, password); err != nil {
+		t.Fatalf("confirm after a wrong password: %v", err)
+	}
+}
+
+func TestANewRegistrationReplacesAPendingOne(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.register(t, app.Registration{Email: email, Password: "another password"})
+	f.register(t, request())
+	if f.count(t, "users") != 1 {
+		t.Fatalf("%d users, want the last one only", f.count(t, "users"))
+	}
+
+	wantCode(t, f.accounts.ConfirmEmail(ctx, f.mailer.sent[0].token, "another password"), apperr.AuthInvalidConfirmationToken)
+	wantFields(t, f.accounts.ConfirmEmail(ctx, f.mailer.sent[1].token, "another password"), "/password auth.invalid_credentials")
+	if err := f.accounts.ConfirmEmail(ctx, f.mailer.sent[1].token, password); err != nil {
+		t.Fatalf("confirm: %v", err)
+	}
+}
+
+// The retry of an old request arrives after another registration has replaced its account: the key
+// went with the account, so it registers again.
+func TestAnIdempotencyKeyGoesWithTheReplacedAccount(t *testing.T) {
+	f := newFixture(t)
+	old := request()
+	old.IdempotencyKey = "key-1"
+	first := f.register(t, old)
+	newer := request()
+	newer.IdempotencyKey = "key-2"
+	f.register(t, newer)
+
+	if again := f.register(t, old); again.ID == first.ID || f.count(t, "users") != 1 || len(f.mailer.sent) != 3 {
+		t.Fatalf("user %v, %d users, %d emails", again, f.count(t, "users"), len(f.mailer.sent))
+	}
+}
+
+func TestARequestThatLosesTheRaceReplacesAFinishedPendingWinner(t *testing.T) {
+	f := newFixture(t)
+	first := f.register(t, request())
+
+	second, err := f.on(&faultyStore{Store: f.store, misses: 1}).Register(context.Background(), request())
+	if err != nil || second.ID == first.ID || f.count(t, "users") != 1 {
+		t.Fatalf("second = %v, %v, %d users", second, err, f.count(t, "users"))
+	}
+}
+
+// replacingStore registers the address again once the password of a confirmation has been read.
+type replacingStore struct {
+	app.Store
+	replace func()
+}
+
+func (s replacingStore) ConfirmationPasswordHash(ctx context.Context, tokenHash []byte, now time.Time) (string, error) {
+	hash, err := s.Store.ConfirmationPasswordHash(ctx, tokenHash, now)
+	s.replace()
+	return hash, err
+}
+
+func TestAnAccountReplacedDuringItsConfirmationIsNotConfirmed(t *testing.T) {
+	f := newFixture(t)
+	f.register(t, request())
+	accounts := f.on(replacingStore{Store: f.store, replace: func() { f.register(t, request()) }})
+
+	err := accounts.ConfirmEmail(context.Background(), f.mailer.sent[0].token, password)
+	wantCode(t, err, apperr.AuthInvalidConfirmationToken)
+	if err := f.accounts.ConfirmEmail(context.Background(), f.mailer.sent[1].token, password); err != nil {
+		t.Fatalf("confirm the replacement: %v", err)
+	}
 }
 
 func TestConfirmEmailWorksOnceAndUntilExpiry(t *testing.T) {
@@ -259,19 +348,19 @@ func TestConfirmEmailWorksOnceAndUntilExpiry(t *testing.T) {
 	token := f.mailer.sent[0].token
 
 	for _, bad := range []string{"", "unknown", strings.Repeat("a", 257)} {
-		wantCode(t, f.accounts.ConfirmEmail(ctx, bad), apperr.AuthInvalidConfirmationToken)
+		wantCode(t, f.accounts.ConfirmEmail(ctx, bad, password), apperr.AuthInvalidConfirmationToken)
 	}
 	f.clock.Advance(ttl - time.Second)
-	if err := f.accounts.ConfirmEmail(ctx, token); err != nil {
+	if err := f.accounts.ConfirmEmail(ctx, token, password); err != nil {
 		t.Fatalf("confirm: %v", err)
 	}
-	wantCode(t, f.accounts.ConfirmEmail(ctx, token), apperr.AuthInvalidConfirmationToken)
+	wantCode(t, f.accounts.ConfirmEmail(ctx, token, password), apperr.AuthInvalidConfirmationToken)
 
 	other := request()
 	other.Email = "grace@example.org"
 	f.register(t, other)
 	f.clock.Advance(ttl)
-	wantCode(t, f.accounts.ConfirmEmail(ctx, f.mailer.sent[1].token), apperr.AuthInvalidConfirmationToken)
+	wantCode(t, f.accounts.ConfirmEmail(ctx, f.mailer.sent[1].token, password), apperr.AuthInvalidConfirmationToken)
 }
 
 func TestIdempotencyKeyReturnsTheFirstResponse(t *testing.T) {
@@ -287,7 +376,7 @@ func TestIdempotencyKeyReturnsTheFirstResponse(t *testing.T) {
 		t.Fatalf("replay = %+v, want %+v", got, first)
 	}
 	// The first response, even once the account is confirmed and much later.
-	if err := f.accounts.ConfirmEmail(ctx, f.mailer.sent[0].token); err != nil {
+	if err := f.accounts.ConfirmEmail(ctx, f.mailer.sent[0].token, password); err != nil {
 		t.Fatal(err)
 	}
 	f.clock.Advance(ttl)
@@ -399,8 +488,9 @@ func TestConcurrentRegistrationsOfOneAddress(t *testing.T) {
 			wantFields(t, err, "/email auth.email_taken")
 		}
 	}
-	if created != 1 || f.count(t, "users") != 1 {
-		t.Fatalf("%d successes, %d users, want 1 and 1", created, f.count(t, "users"))
+	// A request that arrives after another has finished replaces its account.
+	if created == 0 || f.count(t, "users") != 1 {
+		t.Fatalf("%d successes, %d users, want at least 1 and exactly 1", created, f.count(t, "users"))
 	}
 }
 
@@ -439,6 +529,9 @@ func TestARequestThatLosesTheRaceSeesTheWinner(t *testing.T) {
 	r := request()
 	r.IdempotencyKey = "key-1"
 	first := f.register(t, r)
+	if err := f.accounts.ConfirmEmail(context.Background(), f.mailer.sent[0].token, password); err != nil {
+		t.Fatalf("confirm: %v", err)
+	}
 
 	_, err := f.on(&faultyStore{Store: f.store, misses: 1}).Register(context.Background(), request())
 	wantFields(t, err, "/email auth.email_taken")

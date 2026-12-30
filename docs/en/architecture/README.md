@@ -78,7 +78,8 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
      database failure is in the logs of the service.
 
    To see it fail: `docker compose stop postgres`, then `curl -i http://localhost:8080/api/health`.
-3. `GET /api/openapi.yaml` serves the contract and `GET /api/docs` its browsable reference (Scalar).
+3. `GET /api/openapi.yaml` serves the contract and `GET /api/docs` its browsable reference (Scalar), except in
+   production, which answers `404` on both.
 4. Every response carries `X-Request-ID`. Errors use `application/problem+json` (RFC 9457).
 5. A test validates real responses against the contract, so the code cannot drift from it.
 6. Traefik also sends `/hooks/*` to the gateway, path unchanged. No hook endpoint exists yet.
@@ -89,9 +90,10 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
 8. `POST /api/v1/auth/register` makes `identity` check the values, store the account with an argon2id
    password hash and a confirmation token, then send the link by SMTP (Mailpit in development). If the
    email cannot be sent, the account is removed and the request answers `503`.
-9. `POST /api/v1/auth/confirm` uses up the token and confirms the account. A token works once and
-   expires after `IDENTITY_CONFIRMATION_TTL` (24 h). An unconfirmed account whose link has expired no
-   longer keeps its address.
+9. `POST /api/v1/auth/confirm` takes the token and the password of the registration, so that a link
+   alone cannot confirm an account somebody else created for the address. A wrong password leaves the
+   link usable. A token works once and expires after `IDENTITY_CONFIRMATION_TTL` (24 h). Registering
+   an address whose account was never confirmed replaces that account.
 10. `engine api` serves `SetHook`: `workflow` sends the whole desired state of a workflow's hook with a
     revision, and an older or equal revision changes nothing. Enabling the hook again or changing its
     trigger clears the polling cursor and makes the next poll due within 30 seconds, not sooner, so that toggling a workflow cannot force polls. A hook never changes user.
@@ -254,7 +256,7 @@ tables of all four schemas are **built**.
 - Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
 - Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions. No
   endpoint deletes an account yet (**Planned**). Only an unconfirmed account is removed: when its
-  confirmation email cannot be sent, or when its address is registered again after its link expired.
+  confirmation email cannot be sent, or when its address is registered again.
 - Email confirmation tokens and session tokens are stored as SHA-256 hashes only (**Built**): the
   columns hold 32 bytes. A session lasts `IDENTITY_SESSION_TTL` (7 days by default); using it does
   not extend it.
@@ -302,12 +304,33 @@ tables of all four schemas are **built**.
 - Only Traefik and the gateway are meant to be reached from outside. In development PostgreSQL, Redis
   Mailpit and the observability tools are bound to `127.0.0.1`. (**Built**)
 - A service role cannot read or write another service's schema. (**Built**)
+- Compose splits the containers into networks, and two containers talk only if they share one
+  (**Built**, checked by `deploy/compose/networks.test.sh`):
+
+  | Network | Members |
+  |---|---|
+  | `front` | Traefik (`edge` in a deployment), web client, `gateway` |
+  | `services` | `gateway`, the internal services, and Mailpit in development |
+  | `data` | the internal services, the migrations, PostgreSQL |
+  | `cache` | `gateway`, Redis |
+  | `observability` | the monitoring tools of the development profile, which join the other networks to collect |
+
+  So the proxy, the web client and Redis share no network with a gRPC service or PostgreSQL. This
+  narrows who can reach a service, it does not authenticate the caller: `gateway` and every internal
+  service still reach each other's anonymous methods
+  ([ADR 0017](../adr/0017-service-identity-and-webhooks.md)). The proxy and the web client still reach
+  `gateway`, outgoing traffic is not filtered, and nothing is encrypted. In the observability profile,
+  Alloy, Prometheus and GlitchTip are on `services`, Prometheus also on `front`, Grafana and
+  `postgres-exporter` on `data`, and `redis-exporter` on `cache`. The separation is verified on Docker
+  Engine on Linux, the engine of a deployment. **OrbStack does not enforce it**: another network is
+  hidden by name but reachable by IP address, and a container reaches the ports that development
+  publishes on `127.0.0.1` (PostgreSQL among them) through `host.docker.internal`.
 - Traefik reads its routes from a file and has no access to the Docker socket. (**Built**)
 - A service accepts a user identity only from the token signed by the gateway: a JWT (Ed25519)
   valid 60 seconds, in the `authorization` gRPC metadata. Only the gateway has the private key.
   A service refuses every method called without it, except the ones it lists as anonymous.
   (**Built**) Calls made outside a user request (polling, execution, hooks) name the user in the
-  request itself: only the private network protects those.
+  request itself: only the private networks protect those.
 - Calls to third parties go through one filtered HTTP client (`platform/egress`), against
   server-side request forgery: it dials public addresses only, checked on the resolved address at
   connection time, ignores the proxy variables, does not follow redirects, and bounds the duration
@@ -319,12 +342,15 @@ tables of all four schemas are **built**.
 - Login and registration attempts are limited by the gateway, with counters in Redis that every
   replica shares and that expire with their window: by default 5 failed logins per email and IP
   address and 20 per IP address in 15 minutes, 50 per email from all addresses in an hour, 3
-  registrations per email and per IP address in an hour. Redis is capped at 128 MB and evicts the
+  registrations per email and per IP address in an hour, 10 confirmations per link and 20 per IP
+  address in 15 minutes. Redis is capped at 128 MB and evicts the
   least recently used counters first. Past a limit the answer is `429` with `Retry-After`, the same whether the account exists or
   not. Each attempt is logged with its IP address and outcome, without the password or the email
   address. The client address comes from `X-Forwarded-For`, counted from the right over the proxies
   of the deployment (`GATEWAY_TRUSTED_PROXY_HOPS`). (**Built**)
   Known limits:
+  - until an address is confirmed, anybody can register it again, which cancels the pending
+    registration and its link, and use up its registrations of the hour;
   - without Redis attempts pass and an error is logged;
   - someone using several addresses can fill the limit of an email and delay the login of its owner
     until the window ends;

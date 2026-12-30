@@ -1,8 +1,8 @@
-> **Traduction** de `CODE_CONTRACT.md` (version 1.4.0). En cas d'écart, la version anglaise fait foi.
+> **Traduction** de `CODE_CONTRACT.md` (version 1.5.0). En cas d'écart, la version anglaise fait foi.
 
 # AREA — Contrat de code
 
-- **Version** : 1.4.0 — 2026-12-22 (bibliothèque AREA UI et Tailwind CSS v4, ADR 0019)
+- **Version** : 1.5.0 — 2026-12-27 (bibliothèque d'identité `authkit/` et rôles de plateforme, ADR 0027)
 - **Statut** : accepté par l'équipe (décisions consignées le 2026-12-09)
 - **Référence** : `docs/en/CODE_CONTRACT.md` (anglais). Ce fichier en est la traduction.
 - **Portée** : chaque ligne de code, de configuration et de documentation du dépôt, quel qu'en soit l'auteur (membre de l'équipe ou agent de code automatisé).
@@ -20,8 +20,8 @@ En casser un exige un ADR dans `docs/en/adr/`.
 2. **Exposition.** Seuls Traefik et `gateway` sont joignables de l'extérieur. Les clients n'appellent jamais un service directement.
 3. **Contrats.** L'API publique est en REST/JSON, décrite **d'abord** dans `server/api/openapi.yaml`. Les appels internes passent par gRPC, avec les contrats dans `server/proto/`.
 4. **Propriété des données.** Chaque service a son schéma PostgreSQL, son rôle et sa variable d'URL de base (`<SERVICE>_DATABASE_URL`, § 15). Les jointures et clés étrangères entre schémas sont interdites.
-5. **Orchestration.** `engine` pilote chaque run. `connector` est le seul service qui parle aux tiers, et le seul qui lit ou déchiffre leurs jetons.
-6. **Fournisseurs.** Un fournisseur est un module de `connector` : `server/internal/connector/providers/<nom>/`. Aucun plugin n'est chargé à l'exécution (ENG-EXT interdit le chargement dynamique de code tiers).
+5. **Orchestration.** `engine` pilote chaque run. `connector` est le seul service qui parle aux Services tiers, et le seul qui lit ou déchiffre leurs jetons. `identity` parle aux fournisseurs de connexion, pour connecter un utilisateur et rien d'autre (ADR 0027).
+6. **Fournisseurs.** Un fournisseur de Service est un module de `connector` : `server/internal/connector/providers/<nom>/`. Un fournisseur de connexion (OIDC) est un paquet de la bibliothèque d'identité : `authkit/providers/<nom>/`. Aucun plugin n'est chargé à l'exécution (ENG-EXT interdit le chargement dynamique de code tiers).
 7. **File de travail.** On n'y accède que par l'interface `internal/platform/queue`. L'implémentation actuelle est River (PostgreSQL). Le code d'`engine` n'importe jamais River directement.
 8. **Mise à l'échelle.** Les services sont sans état. On les fait grandir en ajoutant des répliques, et le nombre de workers se règle par configuration.
 9. **Environnements d'exécution.** Docker Compose est la référence : développement, évaluation et build de l'APK. Les manifestes Kubernetes sont une cible en plus, pas un remplacement.
@@ -30,7 +30,7 @@ En casser un exige un ADR dans `docs/en/adr/`.
 ## 2. Organisation du dépôt
 
 ```
-server/                       un seul module Go (Makefile, .golangci.yml, Dockerfile y vivent)
+server/                       module Go des services (Makefile, .golangci.yml, Dockerfile y vivent)
   cmd/<service>/              un paquet main par service, avec son propre .env.example
   internal/<service>/         code du service (jamais importé par un autre service)
   internal/platform/          code partagé : apperr, clock, config, crypto, egress, queue, authtoken,
@@ -38,6 +38,9 @@ server/                       un seul module Go (Makefile, .golangci.yml, Docker
   internal/connector/providers/<nom>/   un dossier par fournisseur
   proto/area/<service>/v1/    contrats gRPC
   api/openapi.yaml            contrat de l'API publique
+authkit/                      bibliothèque d'identité, un module Go séparé (ADR 0027)
+  principal/  access/         appelant, rôles de plateforme, permissions : tout service, sans base
+  providers/<nom>/            un dossier par fournisseur de connexion
 web/                          SPA React
 back-office/                  SPA React de l'équipe support et exploitation (ADR 0018)
 mobile/                       application Expo
@@ -83,7 +86,7 @@ design/design-system/passation/   passation du design : jetons, écrans, composa
 
 - **Une seule branche permanente : `main`**, protégée : pas de push direct, squash merge uniquement, historique linéaire.
 - **Branches** : `<type>/<ticket>-<description-courte>`, par exemple `feat/T26-local-login`.
-- **Commits** au format Conventional Commits : `type(scope): résumé`, sur une seule ligne (`git commit -m "…"`), sans corps ni pied de message ; ce qui a été fait et pourquoi s'écrit dans la description de la pull request. Le scope est omis quand le changement touche plusieurs zones. Types : `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`. Scopes : `gateway`, `identity`, `connector`, `workflow`, `engine`, `platform`, `proto`, `api`, `web`, `mobile`, `deploy`, `ci`, `doc`.
+- **Commits** au format Conventional Commits : `type(scope): résumé`, sur une seule ligne (`git commit -m "…"`), sans corps ni pied de message ; ce qui a été fait et pourquoi s'écrit dans la description de la pull request. Le scope est omis quand le changement touche plusieurs zones. Types : `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`. Scopes : `gateway`, `identity`, `connector`, `workflow`, `engine`, `platform`, `authkit`, `proto`, `api`, `web`, `mobile`, `deploy`, `ci`, `doc`.
 - **Pull requests** :
   - liées à leur ticket (`Closes #N`) ;
   - avec la checklist du modèle remplie (c'est la définition de « fini ») ;
@@ -120,10 +123,18 @@ design/design-system/passation/   passation du design : jetons, écrans, composa
 | Suivi des erreurs | `sentry-go`, pointé vers GlitchTip |
 | OIDC / OAuth | `coreos/go-oidc/v3`, `golang.org/x/oauth2` |
 | Cryptographie | bibliothèque standard (`crypto/aes`, `crypto/cipher` en GCM, `crypto/ed25519`, `crypto/rand`) + `golang.org/x/crypto/argon2`, uniquement via `platform/crypto` |
+| Second facteur | `pquerna/otp` (TOTP), `go-webauthn/webauthn` (passkeys), uniquement dans `authkit/secondfactor` |
 | Identifiants | UUIDv7 : paquet standard `uuid` s'il sait générer des v7, sinon `google/uuid` |
 | Tests | `testing`, `google/go-cmp`, `testcontainers-go` |
 
 Toute dépendance absente de ce tableau doit être justifiée par écrit dans la pull request : usage, maintenance, licence, vulnérabilités connues.
+
+Les deux bibliothèques du second facteur, vérifiées le 2026-12-27 (ADR 0027) :
+
+| Bibliothèque | Usage | Maintenance | Licence | Vulnérabilités connues |
+|---|---|---|---|---|
+| `pquerna/otp` | secrets TOTP et vérification des codes (RFC 6238) | v1.5.0 ; peu de changements, dernier push en août 2025 | Apache-2.0 | aucune sur osv.dev |
+| `go-webauthn/webauthn` | vérification des enregistrements et assertions WebAuthn | v0.18.2 de septembre 2026, active ; encore en 0.x, une version mineure peut casser l'API | BSD-3-Clause | aucune sur osv.dev |
 
 ### Règles
 
@@ -131,17 +142,20 @@ Toute dépendance absente de ce tableau doit être justifiée par écrit dans la
 - Les constructeurs sont assemblés à la main dans `main.go`, sans framework d'injection de dépendances.
 - Les interfaces sont déclarées par le code qui les consomme et restent petites (une à trois méthodes). Les doublures de test sont des faux objets écrits à la main.
 - **Frontières.** `internal/<service>` peut importer `internal/platform`, jamais un autre `internal/<service>`. Les services se parlent par des clients gRPC. Vérifié par `depguard`.
+- **Bibliothèque d'identité.** `authkit/` n'importe rien de `server/`. `identity` l'importe en entier ; `gateway`, `workflow`, `engine` et `connector` n'importent que `authkit/principal` et `authkit/access`. Elle reçoit le stockage, le hachage des mots de passe, l'aléatoire, le chiffrement, l'horloge, le HTTP sortant et l'e-mail par de petites interfaces que le serveur implémente. Le `go.mod` séparé impose la première règle, `depguard` la seconde.
 - **Erreurs.**
   - On les enveloppe avec `fmt.Errorf("...: %w", err)`.
   - Les erreurs métier utilisent `apperr.Error{Code, Message, Cause}`.
   - Une seule table de correspondance transforme un code `apperr` en statut gRPC, puis en réponse HTTP `problem+json`.
-- **Le temps** vient d'un `platform/clock` injecté. Appeler `time.Now()` directement dans le code métier (`internal/<service>/app` et `store`) est interdit.
+- **Le temps** vient d'un `platform/clock` injecté. Appeler `time.Now()`, `time.Since` ou `time.Until` est interdit (`forbidigo`), hors de `platform/clock`, des mesures de latence listées dans `server/.golangci.yml` et des tests.
 - **Pas de `panic`** en dehors du démarrage. **Pas d'état global modifiable**, sauf les registres remplis au démarrage.
 - **Les appels HTTP sortants** passent uniquement par `platform/egress`. `http.DefaultClient`, `http.Get` et les appels du même genre sont interdits (`forbidigo`). La sonde locale du `-healthcheck` utilise son propre `http.Client` avec un délai maximal et reste la seule exception.
 - Le code généré (sqlc, oapi-codegen, buf) est commité. La CI échoue s'il n'est pas à jour.
 - **Commentaires de documentation.** Tout identifiant exporté a un commentaire de documentation, et tout paquet a un commentaire de paquet (`revive` : `exported`, `package-comments`). Dans le corps d'une fonction, un commentaire n'est permis que pour une raison non évidente ; il ne répète jamais le code.
 - **Outillage.**
-  - golangci-lint v2 (`server/.golangci.yml`) lance `govet`, `staticcheck`, `errcheck`, `gosec`, `errorlint`, `bodyclose`, `noctx`, `sqlclosecheck`, `contextcheck`, `gocritic`, `misspell`, `revive`, `depguard`, `forbidigo`. C'est la cible mise en place par FND-6 : aujourd'hui le fichier n'en active qu'une partie, donc les règles ci-dessus qui reposent sur `depguard`, `forbidigo` ou `revive` sont vérifiées en relecture d'ici là.
+  - golangci-lint v2 lance les linters listés dans `server/.golangci.yml` et `authkit/.golangci.yml`, dont `govet`, `staticcheck`, `errcheck`, `gosec`, `errorlint`, `bodyclose`, `noctx`, `sqlclosecheck`, `contextcheck`, `gocritic`, `misspell`, `revive`, `depguard`, `forbidigo` et `wrapcheck`. `depguard` porte aussi les couches de `app`, `grpcapi` et des fournisseurs (`server/CONVENTIONS.md`) ; les autres paquets d'`engine` ne sont pas découpés en couches et n'ont pas cette règle.
+  - Les linters de taille et de complexité ne sont pas encore activés : le code doit d'abord être refactorisé.
+  - Une exception s'écrit sur sa ligne, sous la forme `//nolint:<linter> // raison`, ou dans les `exclusions` du fichier avec sa raison.
   - Le formatage utilise `gofumpt` et `goimports`.
   - `go test -race` tourne en CI.
 
@@ -208,7 +222,7 @@ Toute dépendance absente de ce tableau doit être justifiée par écrit dans la
 
 - React 19.2+, Vite 8, `@vitejs/plugin-react` v6, React Router 8 (mode bibliothèque).
 - **Composants** : React Aria Components. Les composants partagés vivent dans `packages/ui` (`@area/ui`) et reprennent les noms et les props de l'inventaire de la passation (ADR 0019).
-- **Styles** : Tailwind CSS v4 avec `tailwind-variants`. Les couleurs, espacements, rayons, tailles de texte et ombres viennent de `packages/ui-tokens`, jamais d'une valeur écrite en dur. Les CSS Modules de `web/` sont migrés un écran par pull request ; aucun nouveau n'est ajouté pour un écran migré.
+- **Styles** : Tailwind CSS v4 avec `tailwind-variants`. Les couleurs, espacements, rayons, tailles de texte et ombres viennent de `packages/ui-tokens`, jamais d'une valeur écrite en dur. `web/` n'a plus de CSS Module ; on n'en ajoute pas.
 - **Builder** : un flux vertical guidé. Le déclencheur vient en premier, les réactions suivent l'une sous l'autre, et la condition est une étape qui ouvre deux branches verticales (oui et sinon) qui ne se rejoignent jamais, chacune finie par un « Fin » explicite. Pas de canevas libre, de zoom ni de déplacement. Une vue graphique en lecture seule (`@xyflow/react`) pourra venir plus tard.
 - **Back-office** (ADR 0018) : une seconde SPA construite avec la même pile et les mêmes composants que `web`. Elle a son propre conteneur, sa propre adresse, sa propre politique de sécurité de contenu et sa propre cible de redirection dans la liste qu'`identity` accepte, et elle n'apparaît nulle part dans l'application web.
 - **Sécurité** :
@@ -242,7 +256,7 @@ Toute dépendance absente de ce tableau doit être justifiée par écrit dans la
 
 ## 14. CI, images et chaîne d'approvisionnement
 
-- Plateforme : GitHub Actions. Un seul workflow tourne sur chaque pull request ; il détecte lesquels de `server`, `web`, `mobile`, `proto`, `api`, `deploy` ont changé et saute les jobs inutiles (un job sauté compte comme réussi ; un workflow écarté par un filtre de chemins laisserait le check obligatoire en attente pour toujours).
+- Plateforme : GitHub Actions. Un seul workflow tourne sur chaque pull request ; il détecte lesquels de `server`, `web`, `mobile`, `proto`, `api`, `deploy`, `authkit` ont changé et saute les jobs inutiles (un job sauté compte comme réussi ; un workflow écarté par un filtre de chemins laisserait le check obligatoire en attente pour toujours).
 - **Scans de sécurité** : `govulncheck`, `gosec` (dans golangci-lint), `pnpm audit`, Trivy (images), gitleaks (contenu et historique). Les résultats de sévérité **High** ou plus bloquent la fusion.
 - **Les vulnérabilités acceptées** sont consignées, avec leur justification et les mesures compensatoires, dans `docs/en/security/accepted-findings.md`.
 - **Dockerfiles** :
@@ -268,15 +282,15 @@ Toute dépendance absente de ce tableau doit être justifiée par écrit dans la
 ## 17. Règles de sécurité
 
 - Le SQL s'écrit uniquement via sqlc. Construire une requête en concaténant des chaînes est interdit.
-- Les appels sortants passent uniquement par `platform/egress`. La cryptographie passe uniquement par `platform/crypto`.
+- Les appels sortants passent uniquement par `platform/egress`. La cryptographie passe uniquement par `platform/crypto` ; `authkit/` l'atteint par ses interfaces. La seule exception concerne les vérifications de codes et de signatures faites dans `pquerna/otp` et `go-webauthn/webauthn` (§ 6).
 - Les jetons tiers ne sont déchiffrés qu'à l'intérieur de `connector`.
 - Les cookies utilisent le préfixe `__Host-` et sont `HttpOnly`, `Secure`, `SameSite=Lax`.
 - Toute entrée est validée contre un contrat avant d'être utilisée : l'OpenAPI pour le HTTP, les JSON Schemas des nœuds pour les workflows.
-- Les services n'acceptent une identité d'utilisateur que depuis le jeton interne signé émis par `gateway`.
+- Les services n'acceptent l'identité d'un utilisateur et ses rôles de plateforme que depuis le jeton interne signé émis par `gateway`, jamais depuis un champ de la requête. `authkit/access` dit ce qu'un rôle permet. Les rôles de plateforme et les rôles d'équipe sont deux types différents (ADR 0027).
 
 ## 18. Idempotent, modulaire, rien de codé en dur
 
-- Le code propre à un fournisseur n'existe que dans `providers/<nom>/`. Une condition comme `if provider == "github"` ailleurs bloque la revue.
+- Le code propre à un fournisseur n'existe que dans `providers/<nom>/`, dans `connector` pour un Service et dans `authkit` pour la connexion. Une condition comme `if provider == "github"` ailleurs bloque la revue.
 - Chaque gestionnaire de tâche est idempotent, et chaque tâche porte une clé d'unicité. La livraison se fait **au moins une fois**.
 - Chaque effet chez un tiers porte la clé d'idempotence `run_id:node_id`. Si le fournisseur ne sait pas l'honorer, la limite est documentée dans son manifeste.
 - Les délais, intervalles, nombres de réessais et quotas viennent du manifeste, de l'environnement ou de la base, **jamais d'une constante dans le code**.

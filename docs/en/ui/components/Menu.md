@@ -13,6 +13,7 @@ Commands behind one control.
 - `trigger`: Names the menu.
 - `items`: `{ id, label, icon?, isDanger?, isDisabled? }`.
 - `onAction`: Receives the id.
+- `groups`: `{ id, label, items }`, commands under a title, after `items`.
 
 ## Notes
 

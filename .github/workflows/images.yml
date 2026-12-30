@@ -71,6 +71,8 @@ jobs:
         with:
           context: ${{ matrix.service == 'web' && '.' || 'server' }}
           file: ${{ matrix.service == 'web' && 'web/Dockerfile' || 'server/Dockerfile' }}
+          # The identity library, outside the context of the server images.
+          build-contexts: ${{ matrix.service != 'web' && 'authkit=authkit' || '' }}
           build-args: |
             SERVICE=${{ matrix.service }}
             VERSION=${{ steps.commit.outputs.sha }}

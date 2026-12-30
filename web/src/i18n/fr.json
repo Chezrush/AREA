@@ -93,7 +93,7 @@
       "not_connected": "Non connecté",
       "not_needed": "Aucun compte nécessaire"
     },
-    "account": { "default": "compte {{account}}" },
+    "account": { "default": "Compte {{account}}" },
     "connect": {
       "not_connected": "Connecter {{service}}",
       "needs_reauth": "Reconnecter {{service}}",
@@ -149,15 +149,15 @@
     },
     "branch": { "yes": "Si oui", "no": "Si non" },
     "param": { "optional": "{{label}} (facultatif)", "placeholder": "Choisir une valeur" },
-    "reference": { "default": "Insérer une donnée", "label": "Insérer une donnée : {{field}}" },
+    "reference": { "default": "Insérer une donnée" },
     "add": {
       "default": "Ajouter une réaction",
       "first": "Ajouter une réaction au début : {{step}}",
       "after": "Ajouter une réaction après : {{step}}"
     },
-    "up": { "default": "Monter", "label": "Monter : {{step}}" },
-    "down": { "default": "Descendre", "label": "Descendre : {{step}}" },
-    "remove": { "default": "Retirer", "label": "Retirer : {{step}}" },
+    "up": { "default": "Monter" },
+    "down": { "default": "Descendre" },
+    "remove": { "default": "Retirer" },
     "announce": {
       "added": "Étape ajoutée : {{step}}.",
       "moved": "Étape déplacée : {{step}}.",
@@ -191,7 +191,7 @@
   "confirmEmail": {
     "title": { "default": "Confirmez votre compte", "done": "Compte confirmé" },
     "message": {
-      "default": "Dernière étape avant de pouvoir vous connecter.",
+      "default": "Saisissez le mot de passe choisi à l'inscription.",
       "done": "Vous pouvez maintenant vous connecter."
     },
     "submit": { "default": "Confirmer mon compte", "pending": "Confirmation en cours…" }
@@ -206,7 +206,8 @@
       "default": "Mot de passe",
       "hint": "12 caractères minimum",
       "too_short": "Utilisez au moins 12 caractères.",
-      "too_long": "Utilisez 128 caractères au maximum."
+      "too_long": "Utilisez 128 caractères au maximum.",
+      "invalid_credentials": "Ce n'est pas le mot de passe choisi à l'inscription. Si vous ne le connaissez pas, inscrivez-vous de nouveau avec cette adresse."
     }
   },
   "errors": {

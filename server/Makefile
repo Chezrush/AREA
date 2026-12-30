@@ -7,28 +7,14 @@
 #   make vuln       govulncheck (vulnérabilités connues des dépendances)
 #   make check      tout ce que la CI vérifie
 
-GO_IMAGE   := golang:1.27-alpine
-LINT_IMAGE := golangci/golangci-lint:v2.15.0
 BUF_IMAGE  := bufbuild/buf:1.76.0
 SQLC_IMAGE := sqlc/sqlc:1.31.1
 
-DOCKER_RUN := docker run --rm -v "$(CURDIR)":/src -w /src \
-	-v area-gomod:/go/pkg/mod -v area-gocache:/root/.cache/go-build
+include ../go.mk
 
-# Les tests lancent PostgreSQL avec testcontainers : le conteneur de test reçoit le socket Docker
-# et joint les conteneurs qu'il crée par l'hôte.
-TEST_DOCKER := -v /var/run/docker.sock:/var/run/docker.sock \
-	-e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal --add-host=host.docker.internal:host-gateway
+.DEFAULT_GOAL := generate
 
-ifdef LOCAL
-GO   :=
-LINT :=
-else
-GO   := $(DOCKER_RUN) $(GO_IMAGE)
-LINT := $(DOCKER_RUN) $(LINT_IMAGE)
-endif
-
-.PHONY: generate proto sqlc test lint vuln check
+.PHONY: generate proto sqlc check
 
 generate: proto sqlc
 	$(GO) go generate ./...
@@ -41,19 +27,6 @@ proto:
 
 sqlc:
 	docker run --rm -v "$(CURDIR)":/src -w /src $(SQLC_IMAGE) generate
-
-test:
-ifdef LOCAL
-	go test -race -count=1 ./...
-else
-	$(DOCKER_RUN) $(TEST_DOCKER) $(GO_IMAGE) sh -c 'apk add --no-cache -q build-base && CGO_ENABLED=1 go test -race -count=1 ./...'
-endif
-
-lint:
-	$(LINT) golangci-lint run ./...
-
-vuln:
-	$(GO) go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 check: generate lint test vuln
 	@if [ -n "$$(git status --porcelain -- gen '*.gen.go')" ]; then \

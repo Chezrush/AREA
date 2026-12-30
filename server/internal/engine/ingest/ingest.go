@@ -109,7 +109,10 @@ func (s *Ingest) Record(ctx context.Context, hookID uuid.UUID, events []Event) (
 		for i, e := range events {
 			results[i] = Result{ExternalID: e.ExternalID, Status: Ignored}
 		}
-		return results, tx.Commit(ctx)
+		if err := tx.Commit(ctx); err != nil {
+			return nil, fmt.Errorf("ingest: commit: %w", err)
+		}
+		return results, nil
 	}
 
 	hook := Hook{

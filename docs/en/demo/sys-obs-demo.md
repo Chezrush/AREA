@@ -41,7 +41,7 @@ Wait until the services are healthy.
 ## 3. Create an account
 
 1. Open <http://localhost:8080/register> and register.
-2. Open the message in Mailpit (<http://localhost:8025>), follow its link and confirm.
+2. Open the message in Mailpit (<http://localhost:8025>), follow its link and confirm with the password.
 3. Log in.
 
 ## 4. Create a workflow
@@ -67,7 +67,7 @@ docker compose exec postgres psql -U area -d area -c "SELECT id, workflow_id, pr
 Send events to `engine`, with the identifier in place of `HOOK_ID`:
 
 ```sh
-docker run --rm --network area_default -v "$PWD/server/proto":/p:ro fullstorydev/grpcurl:latest \
+docker run --rm --network area_services -v "$PWD/server/proto":/p:ro fullstorydev/grpcurl:latest \
   -plaintext -import-path /p -proto area/engine/v1/engine.proto \
   -d '{"hook_id":"HOOK_ID","events":[
         {"external_id":"1","occurred_at":"2026-12-24T10:00:00Z","outputs":{"title":"First"}},

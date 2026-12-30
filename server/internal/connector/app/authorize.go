@@ -9,8 +9,8 @@ import (
 
 	"golang.org/x/oauth2"
 
+	"github.com/Chezrush/AREA/server/internal/connector/aad"
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
-	"github.com/Chezrush/AREA/server/internal/connector/store/aad"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 )

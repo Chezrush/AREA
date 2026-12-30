@@ -1,5 +1,5 @@
-// Package grpcx fournit le serveur et le client gRPC communs aux services, déjà équipés :
-// traces OpenTelemetry, identifiant de requête, journalisation, récupération des panics.
+// Package grpcx provides the gRPC server and client shared by the services, already equipped with
+// OpenTelemetry traces, request identifiers, logging and panic recovery.
 package grpcx
 
 import (
@@ -21,9 +21,9 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
 )
 
-// NewServer crée un serveur gRPC équipé des intercepteurs communs.
+// NewServer returns a gRPC server with the shared interceptors.
 func NewServer(logger *slog.Logger, opts ...grpc.ServerOption) *grpc.Server {
-	base := []grpc.ServerOption{
+	base := []grpc.ServerOption{ //nolint:prealloc // a literal of three options, extended once
 		grpc.StatsHandler(otelgrpc.NewServerHandler()),
 		grpc.ChainUnaryInterceptor(
 			requestid.UnaryServerInterceptor(),
@@ -38,11 +38,11 @@ func NewServer(logger *slog.Logger, opts ...grpc.ServerOption) *grpc.Server {
 	return grpc.NewServer(append(base, opts...)...)
 }
 
-// NewClient crée une connexion gRPC vers un service interne. La connexion est paresseuse : elle
-// s'établit au premier appel et se rétablit seule si le service redémarre.
+// NewClient returns a gRPC connection to an internal service. The connection is lazy: it opens on
+// the first call and recovers by itself when the service restarts.
 //
-// Le transport n'est pas chiffré : le trafic reste dans le réseau privé de Compose, puis passera
-// par le mTLS du service mesh en Kubernetes (ADR 0011).
+// The transport is not encrypted: the traffic stays inside the private network of Compose, and will
+// go through the mTLS of the service mesh in Kubernetes (ADR 0011).
 func NewClient(addr string, opts ...grpc.DialOption) (*grpc.ClientConn, error) {
 	base := []grpc.DialOption{
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
@@ -51,13 +51,13 @@ func NewClient(addr string, opts ...grpc.DialOption) (*grpc.ClientConn, error) {
 	}
 	conn, err := grpc.NewClient(addr, append(base, opts...)...)
 	if err != nil {
-		return nil, fmt.Errorf("client gRPC vers %s: %w", addr, err)
+		return nil, fmt.Errorf("gRPC client to %s: %w", addr, err)
 	}
 	return conn, nil
 }
 
-// Probe interroge le service de santé gRPC à l'adresse addr. Elle sert de healthcheck Docker
-// (`<service> -healthcheck`), sans outil supplémentaire dans l'image.
+// Probe asks the gRPC health service at addr. It is the Docker healthcheck
+// (`<service> -healthcheck`), with no extra tool in the image.
 func Probe(ctx context.Context, addr string, timeout time.Duration) error {
 	conn, err := NewClient(LocalAddr(addr))
 	if err != nil {
@@ -68,16 +68,16 @@ func Probe(ctx context.Context, addr string, timeout time.Duration) error {
 	defer cancel()
 	resp, err := healthpb.NewHealthClient(conn).Check(ctx, &healthpb.HealthCheckRequest{})
 	if err != nil {
-		return fmt.Errorf("vérification de santé: %w", err)
+		return fmt.Errorf("health check: %w", err)
 	}
 	if resp.GetStatus() != healthpb.HealthCheckResponse_SERVING {
-		return fmt.Errorf("vérification de santé: statut %s", resp.GetStatus())
+		return fmt.Errorf("health check: status %s", resp.GetStatus())
 	}
 	return nil
 }
 
-// LocalAddr transforme une adresse d'écoute (":50051", "0.0.0.0:50051") en adresse joignable
-// depuis la même machine ("localhost:50051").
+// LocalAddr turns a listen address (":50051", "0.0.0.0:50051") into an address reachable from the
+// same machine ("localhost:50051").
 func LocalAddr(listen string) string {
 	host, port, err := net.SplitHostPort(listen)
 	if err != nil {
@@ -95,8 +95,8 @@ const DatabaseHealthService = "database"
 
 const healthMethodPrefix = "/grpc.health.v1.Health/"
 
-// unaryLogging journalise chaque appel. Les vérifications de santé, très fréquentes, sont
-// journalisées au niveau Debug pour ne pas noyer les journaux.
+// unaryLogging logs every call. Health checks are very frequent: they are logged at the Debug level
+// so that they do not drown the rest.
 func unaryLogging(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (any, error) {
 		start := time.Now()
@@ -109,7 +109,7 @@ func unaryLogging(logger *slog.Logger) grpc.UnaryServerInterceptor {
 		if code == codes.Internal || code == codes.Unknown {
 			level = slog.LevelError
 		}
-		logger.Log(ctx, level, "appel gRPC",
+		logger.Log(ctx, level, "gRPC call",
 			slog.String("method", info.FullMethod),
 			slog.String("code", code.String()),
 			slog.Float64("duration_ms", float64(time.Since(start).Microseconds())/1000),
@@ -118,8 +118,8 @@ func unaryLogging(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	}
 }
 
-// unaryRecovery transforme un panic en erreur Internal, sans divulguer son contenu à l'appelant,
-// et le signale au suivi des erreurs.
+// unaryRecovery turns a panic into an Internal error, without showing its content to the caller,
+// and reports it to error tracking.
 func unaryRecovery(logger *slog.Logger) grpc.UnaryServerInterceptor {
 	return func(ctx context.Context, req any, info *grpc.UnaryServerInfo, handler grpc.UnaryHandler) (resp any, err error) {
 		defer func() {
@@ -144,6 +144,6 @@ func streamRecovery(logger *slog.Logger) grpc.StreamServerInterceptor {
 
 func recovered(ctx context.Context, logger *slog.Logger, method string, r any) error {
 	sentry.CurrentHub().Clone().RecoverWithContext(ctx, r)
-	logger.ErrorContext(ctx, "panic dans un appel gRPC", slog.String("method", method), slog.Any("panic", r))
-	return status.Error(codes.Internal, "erreur interne")
+	logger.ErrorContext(ctx, "panic in a gRPC call", slog.String("method", method), slog.Any("panic", r))
+	return status.Error(codes.Internal, "internal error")
 }

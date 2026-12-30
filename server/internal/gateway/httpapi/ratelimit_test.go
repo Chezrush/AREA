@@ -74,7 +74,7 @@ func (f *fakeLimiter) Refund(_ context.Context, rules ...ratelimit.Rule) error {
 func noLimits() httpapi.AuthLimits {
 	generous := httpapi.AttemptLimit{PerAccount: 1000, PerIP: 1000, Window: time.Minute}
 	return httpapi.AuthLimits{
-		Limiter: newFakeLimiter(), Login: generous, Register: generous,
+		Limiter: newFakeLimiter(), Login: generous, Register: generous, Confirm: generous,
 		TrustedProxyHops: 1, Logger: slog.New(slog.DiscardHandler),
 	}
 }
@@ -98,6 +98,7 @@ func newLimited(t *testing.T, hops int) *limited {
 			Limiter:          l.limiter,
 			Login:            httpapi.AttemptLimit{PerAccount: 3, PerIP: 5, Window: 15 * time.Minute, PerEmail: 8, EmailWindow: time.Hour},
 			Register:         httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: time.Hour},
+			Confirm:          httpapi.AttemptLimit{PerAccount: 2, PerIP: 3, Window: time.Hour},
 			TrustedProxyHops: hops,
 			Logger:           logger,
 		})
@@ -135,7 +136,22 @@ func (l *limited) register(email, forwarded string) *httptest.ResponseRecorder {
 	return l.send("/v1/auth/register", `{"email":"`+email+`","password":"`+typed+`"}`, forwarded)
 }
 
-var wrongCredentials = apperr.ToGRPC("area.identity", apperr.New(apperr.AuthInvalidCredentials, "wrong"))
+func (l *limited) confirm(token, forwarded string) *httptest.ResponseRecorder {
+	l.t.Helper()
+	return l.send("/v1/auth/confirm", `{"token":"`+token+`","password":"`+typed+`"}`, forwarded)
+}
+
+func TestConfirmationIsLimitedPerTokenAndPerAddress(t *testing.T) {
+	l := newLimited(t, 1)
+	for range 2 {
+		expect(t, l.confirm("first", "203.0.113.7"), http.StatusNoContent)
+	}
+	expect(t, l.confirm("first", "203.0.113.8"), http.StatusTooManyRequests)
+	expect(t, l.confirm("second", "203.0.113.7"), http.StatusNoContent)
+	expect(t, l.confirm("third", "203.0.113.7"), http.StatusTooManyRequests)
+}
+
+var errWrongCredentials = apperr.ToGRPC("area.identity", apperr.New(apperr.AuthInvalidCredentials, "wrong"))
 
 func expect(t *testing.T, rec *httptest.ResponseRecorder, status int) {
 	t.Helper()
@@ -146,7 +162,7 @@ func expect(t *testing.T, rec *httptest.ResponseRecorder, status int) {
 
 func TestLoginIsLimitedAfterFailuresAndOpensAgainAfterTheDelay(t *testing.T) {
 	l := newLimited(t, 1)
-	l.identity.err = wrongCredentials
+	l.identity.err = errWrongCredentials
 	for range 3 {
 		expect(t, l.login("ada@example.org", "203.0.113.7"), http.StatusUnauthorized)
 	}
@@ -204,7 +220,7 @@ func TestACallerWhoLeavesKeepsTheAttempt(t *testing.T) {
 
 func TestLoginIsLimitedPerIPAcrossAccounts(t *testing.T) {
 	l := newLimited(t, 1)
-	l.identity.err = wrongCredentials
+	l.identity.err = errWrongCredentials
 	for _, name := range []string{"a", "b", "c", "d", "e"} {
 		expect(t, l.login(name+"@example.org", "203.0.113.7"), http.StatusUnauthorized)
 	}
@@ -220,7 +236,7 @@ func TestLoginIsLimitedPerAccountAcrossAddresses(t *testing.T) {
 	// An unknown address gets the very same answers as a known one.
 	// Each uses its own addresses, so that the limit of an address does not interfere.
 	for n, email := range []string{"ada@example.org", "nobody@example.org"} {
-		l.identity.err = wrongCredentials
+		l.identity.err = errWrongCredentials
 		for i := range 8 {
 			expect(t, l.login(email, fmt.Sprintf("203.0.%d.%d", 113+n, i/3)), http.StatusUnauthorized)
 		}
@@ -263,7 +279,7 @@ func TestRegistrationIsLimited(t *testing.T) {
 func TestRefusalsMatchTheContract(t *testing.T) {
 	router := loadContract(t)
 	l := newLimited(t, 0)
-	l.identity.err = wrongCredentials
+	l.identity.err = errWrongCredentials
 	for path, body := range map[string]string{
 		"/v1/auth/login":    `{"email":"ada@example.org","password":"p","session":"bearer"}`,
 		"/v1/auth/register": registerBody,
@@ -308,7 +324,7 @@ func TestClientAddressBehindProxies(t *testing.T) {
 
 func TestAForgedHeaderDoesNotResetTheLimit(t *testing.T) {
 	l := newLimited(t, 1)
-	l.identity.err = wrongCredentials
+	l.identity.err = errWrongCredentials
 	for _, forged := range []string{"1.1.1.1", "2.2.2.2", "3.3.3.3"} {
 		expect(t, l.login("ada@example.org", forged+", 203.0.113.7"), http.StatusUnauthorized)
 	}
@@ -317,7 +333,7 @@ func TestAForgedHeaderDoesNotResetTheLimit(t *testing.T) {
 
 func TestOneIPv6NetworkIsOneCaller(t *testing.T) {
 	l := newLimited(t, 1)
-	l.identity.err = wrongCredentials
+	l.identity.err = errWrongCredentials
 	for _, addr := range []string{"2001:db8:0:1::1", "2001:db8:0:1::2", "2001:db8:0:1:ffff::3"} {
 		expect(t, l.login("ada@example.org", addr), http.StatusUnauthorized)
 	}
@@ -328,7 +344,7 @@ func TestOneIPv6NetworkIsOneCaller(t *testing.T) {
 func TestEveryAttemptIsLoggedWithoutSecrets(t *testing.T) {
 	l := newLimited(t, 1)
 	l.register("ada@example.org", "203.0.113.7")
-	l.identity.err = wrongCredentials
+	l.identity.err = errWrongCredentials
 	for range 4 {
 		l.login("ada@example.org", "203.0.113.7")
 	}
@@ -375,7 +391,7 @@ func TestAttemptsPassWhenTheCountersCannotBeReached(t *testing.T) {
 
 func TestASuccessWhileTheCountersAreDownGivesNothingBack(t *testing.T) {
 	l := newLimited(t, 1)
-	l.identity.err = wrongCredentials
+	l.identity.err = errWrongCredentials
 	for range 3 {
 		expect(t, l.login("ada@example.org", "203.0.113.7"), http.StatusUnauthorized)
 	}

@@ -82,12 +82,12 @@ The server architecture (HTTP gateway, gRPC microservices, Traefik, PostgreSQL, 
 
 ## Tests
 
-Server, from `server/`:
+Server, from `server/`; the identity library `authkit/` ([ADR 0027](docs/en/adr/0027-identity-library.md)) is a Go module of its own with the same `generate`, `test`, `lint`, `vuln` and `check` targets:
 
 | Command | Effect |
 | --- | --- |
 | `make test` | Tests with the data race detector, including the OpenAPI contract conformance test |
-| `make lint` | golangci-lint (rules in `server/.golangci.yml`) |
+| `make lint` | golangci-lint (rules in the `.golangci.yml` of the module) |
 | `make vuln` | govulncheck: known vulnerabilities in dependencies |
 | `make generate` | Regenerates the code from `api/openapi.yaml`, the gRPC contracts of `proto/` and the SQL queries (sqlc) |
 | `make check` | Lint, tests, vulnerabilities and generated-code check |
@@ -133,13 +133,13 @@ curl -i http://localhost:8080/api/v1/auth/register -H 'Content-Type: application
   -d '{"email":"ada@example.org","password":"a long enough password"}'
 ```
 
-The confirmation email arrives in Mailpit (http://localhost:8025). Open its link and confirm on the page, or copy the value after `#token=` and send it:
+The confirmation email arrives in Mailpit (http://localhost:8025). Open its link and enter the password on the page, or copy the value after `#token=` and send it with that password:
 
 ```bash
-curl -i http://localhost:8080/api/v1/auth/confirm -H 'Content-Type: application/json' -d '{"token":"<token>"}'
+curl -i http://localhost:8080/api/v1/auth/confirm -H 'Content-Type: application/json' -d '{"token":"<token>","password":"a long enough password"}'
 ```
 
-Then log in. Repeated attempts are refused with `429` and a `Retry-After` header: after 5 failed logins for one account from one address, or 20 from one address, within 15 minutes; after 50 failed logins for one account from all addresses within an hour; after 3 registrations from one address or for one email address within an hour. The limits are the `GATEWAY_*_LIMIT` and `GATEWAY_*_WINDOW` variables of [`server/cmd/gateway/.env.example`](server/cmd/gateway/.env.example). With `"session":"bearer"` the answer holds a `token`, to send back in `Authorization: Bearer`; with `"session":"cookie"` it is set in an `HttpOnly` cookie instead. A session lasts seven days.
+Then log in. Repeated attempts are refused with `429` and a `Retry-After` header: after 5 failed logins for one account from one address, or 20 from one address, within 15 minutes; after 50 failed logins for one account from all addresses within an hour; after 3 registrations from one address or for one email address within an hour; after 10 confirmations of one link, or 20 from one address, within 15 minutes. The limits are the `GATEWAY_*_LIMIT` and `GATEWAY_*_WINDOW` variables of [`server/cmd/gateway/.env.example`](server/cmd/gateway/.env.example). With `"session":"bearer"` the answer holds a `token`, to send back in `Authorization: Bearer`; with `"session":"cookie"` it is set in an `HttpOnly` cookie instead. A session lasts seven days.
 
 ```bash
 curl -i http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
@@ -162,6 +162,7 @@ The documentation is in `docs/en/`, the reference, and `docs/fr/`, its French tr
 | [`docs/en/adr/`](docs/en/adr/README.md) | Architecture decision log |
 | [`docs/en/server/`](docs/en/server/choix-techno-serveur.md), [`web/`](docs/en/web/choix-techno-web.md), [`mobile/`](docs/en/mobile/choix-techno-mobile.md), [`persistence/`](docs/en/persistence/choix-techno-persistance.md) | Technology comparisons |
 | [`docs/en/deployment.md`](docs/en/deployment.md) | Staging and production on a server: preparation, deployment, rollback (English) |
+| [`docs/en/backups.md`](docs/en/backups.md) | Database backups: schedule, worst-case loss, restore (English) |
 | [`HOWTOCONTRIBUTE.md`](HOWTOCONTRIBUTE.md) | Add a service, an Action, a REAction or a node type |
 
 More sections will be added as the project goes on:

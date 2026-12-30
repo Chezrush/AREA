@@ -23,8 +23,7 @@ func describe(err error) slog.Attr {
 	if errors.As(err, &refused) && refused.Response != nil {
 		return slog.Group("answer", slog.Int("status", refused.Response.StatusCode), slog.String("code", refused.ErrorCode))
 	}
-	var status catalog.StatusError
-	if errors.As(err, &status) {
+	if status, ok := errors.AsType[catalog.StatusError](err); ok {
 		return slog.Group("answer", slog.Int("status", int(status)))
 	}
 	return slog.String("cause", kind(err))

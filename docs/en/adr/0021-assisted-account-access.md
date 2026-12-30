@@ -18,7 +18,7 @@ What the code gives today:
 - **Sessions** (`identity`). A session is an opaque random token. The client gets it once, in the
   `__Host-area_session` cookie or as a bearer token; the `sessions` table keeps only its SHA-256 hash, a
   user and an expiry (168 h by default, not extended by use). Rows are hard deleted
-  ([`identity_init.sql`](../../../server/internal/identity/store/migrations/20261213090000_identity_init.sql)).
+  ([`identity_init.sql`](../../../authkit/storage/postgres/migrations/20261213090000_identity_init.sql)).
 - **Internal token** ([`authtoken`](../../../server/internal/platform/authtoken/token.go)). For each
   request, `gateway` asks `identity` for the user of the session, then signs a 60-second Ed25519 token
   whose only claims are `iss`, `sub` (the user), `iat` and `exp`. Services hold the public key and

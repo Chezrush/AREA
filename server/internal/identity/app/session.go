@@ -3,8 +3,11 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 	"uuid"
+
+	"github.com/Chezrush/AREA/authkit/storage"
 
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -18,35 +21,18 @@ type Session struct {
 	ExpiresAt time.Time
 }
 
-// NewSession is a session to store: the hash of its token, never the token.
-type NewSession struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	TokenHash []byte
-	CreatedAt time.Time // kept as the last login of the user
-	ExpiresAt time.Time
-}
-
-type sessions interface {
-	CreateSession(ctx context.Context, session NewSession) error
-	// Session returns ErrNotFound when no live session has this token.
-	Session(ctx context.Context, tokenHash []byte, now time.Time) (Session, error)
-	// DeleteSession succeeds when there is nothing to delete.
-	DeleteSession(ctx context.Context, tokenHash []byte) error
-}
-
 // Login checks a password and opens a session. An unknown email and a wrong
 // password give the same error, after the same hashing work.
 func (a *Accounts) Login(ctx context.Context, email, password string) (Session, error) {
 	if fields := checkLogin(email, password); len(fields) > 0 {
 		return Session{}, apperr.Invalid(fields...)
 	}
-	account, err := a.store.Account(ctx, email, a.clock.Now())
+	account, err := a.store.Account(ctx, email)
 	known := err == nil
 	if errors.Is(err, ErrNotFound) {
 		account.PasswordHash = a.unknownHash
 	} else if err != nil {
-		return Session{}, err
+		return Session{}, fmt.Errorf("log in: %w", err)
 	}
 	right, err := a.verifyPassword(ctx, password, account.PasswordHash)
 	switch {
@@ -61,7 +47,7 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 	token := crypto.NewToken()
 	now := a.clock.Now()
 	expiresAt := now.Add(a.settings.SessionTTL)
-	err = a.store.CreateSession(ctx, NewSession{
+	err = a.store.CreateSession(ctx, storage.NewSession{
 		ID:        uuid.NewV7(),
 		UserID:    account.ID,
 		TokenHash: crypto.HashToken(token),
@@ -69,7 +55,7 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 		ExpiresAt: expiresAt,
 	})
 	if err != nil {
-		return Session{}, err
+		return Session{}, fmt.Errorf("log in: %w", err)
 	}
 	return Session{User: account.User, Token: token, ExpiresAt: expiresAt}, nil
 }
@@ -84,7 +70,10 @@ func (a *Accounts) ValidateSession(ctx context.Context, token string) (Session, 
 	if errors.Is(err, ErrNotFound) {
 		return Session{}, unauthenticated
 	}
-	return session, err
+	if err != nil {
+		return Session{}, fmt.Errorf("validate session: %w", err)
+	}
+	return Session{User: session.User, ExpiresAt: session.ExpiresAt}, nil
 }
 
 // Logout closes the session of a token. Closing it again succeeds.
@@ -92,5 +81,8 @@ func (a *Accounts) Logout(ctx context.Context, token string) error {
 	if token == "" || len(token) > maxTokenLength {
 		return nil
 	}
-	return a.store.DeleteSession(ctx, crypto.HashToken(token))
+	if err := a.store.DeleteSession(ctx, crypto.HashToken(token)); err != nil {
+		return fmt.Errorf("log out: %w", err)
+	}
+	return nil
 }

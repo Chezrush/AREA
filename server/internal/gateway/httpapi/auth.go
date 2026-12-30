@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 	"uuid"
 
-	openapi_types "github.com/oapi-codegen/runtime/types"
+	openapitypes "github.com/oapi-codegen/runtime/types"
 	"golang.org/x/text/language"
 	"google.golang.org/grpc"
 
@@ -55,7 +55,7 @@ func (s *Server) Register(ctx context.Context, request RegisterRequestObject) (R
 		}
 		req.IdempotencyKey = *key
 	}
-	attempt, err := s.auth.allow(ctx, operationRegister, s.auth.Register, req.Email)
+	attempt, err := s.auth.allow(ctx, operationRegister, s.auth.Register, req.GetEmail())
 	if err != nil {
 		return nil, err
 	}
@@ -76,9 +76,16 @@ func (s *Server) Register(ctx context.Context, request RegisterRequestObject) (R
 
 // ConfirmEmail implements POST /v1/auth/confirm.
 func (s *Server) ConfirmEmail(ctx context.Context, request ConfirmEmailRequestObject) (ConfirmEmailResponseObject, error) {
-	ctx, cancel := context.WithTimeout(ctx, s.identityTimeout)
+	// The token stands for the account: it bounds the passwords tried on one link.
+	attempt, err := s.auth.allow(ctx, operationConfirm, s.auth.Confirm, request.Body.Token)
+	if err != nil {
+		return nil, err
+	}
+	callCtx, cancel := context.WithTimeout(ctx, s.identityTimeout)
 	defer cancel()
-	if _, err := s.identity.ConfirmEmail(ctx, &identityv1.ConfirmEmailRequest{Token: request.Body.Token}); err != nil {
+	_, err = s.identity.ConfirmEmail(callCtx, &identityv1.ConfirmEmailRequest{Token: request.Body.Token, Password: request.Body.Password})
+	attempt.done(ctx, err)
+	if err != nil {
 		return nil, err
 	}
 	id := requestid.FromContext(ctx)
@@ -99,7 +106,7 @@ func userBody(u *identityv1.User) (User, error) {
 		return User{}, fmt.Errorf("identity sent a user without a UUID: %w", err)
 	}
 	return User{
-		Id:             openapi_types.UUID(id),
+		Id:             openapitypes.UUID(id),
 		Email:          u.GetEmail(),
 		EmailConfirmed: u.GetEmailConfirmed(),
 		CreatedAt:      u.GetCreatedAt().AsTime(),

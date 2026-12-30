@@ -21,7 +21,7 @@ Ce que le code offre aujourd'hui :
 - **Sessions** (`identity`). Une session est un jeton aléatoire opaque. Le client le reçoit une seule fois, dans
   le cookie `__Host-area_session` ou comme jeton bearer ; la table `sessions` ne garde que son empreinte
   SHA-256, un utilisateur et une expiration (168 h par défaut, non prolongée par l'usage). Les lignes sont
-  supprimées pour de bon ([`identity_init.sql`](../../../server/internal/identity/store/migrations/20261213090000_identity_init.sql)).
+  supprimées pour de bon ([`identity_init.sql`](../../../authkit/storage/postgres/migrations/20261213090000_identity_init.sql)).
 - **Jeton interne** ([`authtoken`](../../../server/internal/platform/authtoken/token.go)). À chaque requête,
   `gateway` demande à `identity` l'utilisateur de la session, puis signe un jeton Ed25519 de 60 secondes dont
   les seuls claims sont `iss`, `sub` (l'utilisateur), `iat` et `exp`. Les services détiennent la clé publique et

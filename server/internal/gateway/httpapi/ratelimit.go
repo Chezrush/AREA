@@ -33,7 +33,7 @@ type AttemptLimit struct {
 	EmailWindow time.Duration
 }
 
-// AuthLimits protects registration and login against repeated attempts.
+// AuthLimits protects registration, confirmation and login against repeated attempts.
 type AuthLimits struct {
 	Limiter Limiter
 	// Login counts failed logins only. PerAccount is per email address and IP
@@ -43,6 +43,8 @@ type AuthLimits struct {
 	Login AttemptLimit
 	// Register counts every registration. PerAccount is per email address.
 	Register AttemptLimit
+	// Confirm counts every confirmation. PerAccount is per confirmation token.
+	Confirm AttemptLimit
 	// TrustedProxyHops is the number of reverse proxies that each append to
 	// X-Forwarded-For in front of the gateway. Zero ignores the header.
 	TrustedProxyHops int
@@ -89,7 +91,7 @@ func network(addr netip.Addr) string {
 	return addr.String()
 }
 
-// attempt is one registration or login that the limits let through.
+// attempt is one registration, confirmation or login that the limits let through.
 type attempt struct {
 	limits    AuthLimits
 	operation string
@@ -139,6 +141,7 @@ func (l AuthLimits) allow(ctx context.Context, operation string, limit AttemptLi
 const (
 	operationLogin    = "login"
 	operationRegister = "register"
+	operationConfirm  = "confirm"
 )
 
 // done logs the outcome of the attempt. A login that did not fail on its

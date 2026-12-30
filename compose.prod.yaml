@@ -27,7 +27,7 @@ services:
     volumes:
       - ./deploy/traefik/prod/traefik.yml:/etc/traefik/traefik.yml:ro
       - ./deploy/traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro
-    networks: [default, proxy]
+    networks: [front, proxy]
     labels:
       - traefik.enable=true
       - traefik.docker.network=proxy
@@ -60,7 +60,7 @@ services:
     build: !reset null
     develop: !reset null
     networks:
-      default:
+      front:
         aliases: ["area-${AREA_ENVIRONMENT}-web"]
 
   gateway:
@@ -78,7 +78,7 @@ services:
       - path: ./env/gateway.env
         required: false
     networks:
-      default:
+      front:
         aliases: ["area-${AREA_ENVIRONMENT}-gateway"]
 
   identity:
@@ -183,11 +183,18 @@ services:
     build: !reset null
     develop: !reset null
 
-  # The database and the cache are only reached from the private network.
+  # The database and the cache are only reached from the private networks.
   postgres:
     ports: !reset []
     # pg_stat_statements is read by the development observability stack only.
     command: !reset null
+
+  # On the disk of the host, not in a volume of the project: removing the stack with its volumes leaves
+  # the copies.
+  backup:
+    mem_limit: 256m
+    volumes:
+      - /opt/area/backups/${AREA_ENVIRONMENT}:/backups
 
   redis:
     ports: !reset []

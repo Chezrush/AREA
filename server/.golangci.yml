@@ -1,54 +1,424 @@
-# Configuration de golangci-lint (v2), lancée en local (`make lint`) et dans la CI.
-# Ne pas désactiver une règle pour faire passer la CI : corriger la cause, ou justifier
-# l'exception sur la ligne concernée avec `//nolint:<linter> // raison`.
+# golangci-lint v2 configuration, run by `make lint` and by CI.
+#
+# Sources: Effective Go, Go Code Review Comments, the Google Go Style Guide, the
+# Uber Go Style Guide, and docs/en/CODE_CONTRACT.md § 6.
+#
+# Never relax a rule to make CI pass: fix the cause, or justify the exception on
+# its line with `//nolint:<linter> // reason`.
 version: "2"
 
+run:
+  timeout: 5m
+  relative-path-mode: gomod # same paths whatever the folder of the config
+  modules-download-mode: readonly
+
 linters:
-  default: standard # errcheck, govet, ineffassign, staticcheck, unused
+  default: none
   enable:
-    - bodyclose # corps de réponse HTTP toujours fermé
-    - containedctx # pas de context.Context stocké dans une struct
-    - contextcheck # le contexte de l'appelant est propagé
-    - depguard # frontières entre paquets (contrat § 1.7 et § 6)
-    - errorlint # comparaison d'erreurs avec errors.Is / errors.As
-    - forbidigo # no default HTTP client: outbound calls use internal/platform/egress (contract § 6)
-    - gosec # règles de sécurité (secrets, injections, crypto faible)
-    - noctx # requêtes HTTP toujours liées à un contexte
-    - nolintlint # chaque //nolint est ciblé et justifié
-    - sloglint # usage cohérent de log/slog
-    - testifylint
+    # --- Promised by the contract (§ 6) ---
+    - govet
+    - staticcheck # includes stylecheck (ST*) and gosimple (S*)
+    - errcheck
+    - gosec
+    - errorlint
+    - bodyclose
+    - noctx
+    - sqlclosecheck
+    - contextcheck
+    - gocritic
+    - misspell
+    - revive
+    - depguard # service, layer and library boundaries
+    - forbidigo # outbound HTTP, clock, panic, process state
+
+    # --- Correctness ---
+    - unused
+    - ineffassign
+    - containedctx
+    - durationcheck
+    - errchkjson
+    - exhaustive
+    - fatcontext
+    - forcetypeassert
+    - makezero
+    - nilerr
+    - nilnesserr
+    - nilnil
+    - nosprintfhostport
+    - protogetter
+    - reassign # package variables are never reassigned (no mutable global state)
+    - recvcheck
+    - rowserrcheck
+    - spancheck
+    - wastedassign
+    - wrapcheck
+
+    # --- Security of the source itself ---
+    - asciicheck
+    - bidichk
+    - gocheckcompilerdirectives
+    - gomoddirectives
+
+    # --- Naming, API and idiom ---
+    - copyloopvar
+    - errname
+    - funcorder
+    - gochecknoinits
+    - godoclint
+    - godot
+    - iface
+    - importas
+    - inamedparam
+    - intrange
+    - mirror
+    - modernize
+    - nolintlint
+    - predeclared
+    - sloglint
+    - unconvert
+    - unparam
     - usestdlibvars
+    - whitespace
+
+    # --- Tests ---
+    - prealloc
+    - thelper
+    - tparallel
+    - usetesting
+
   settings:
+
     depguard:
       rules:
-        river:
-          files:
-            - "$all"
-            - "!**/internal/platform/queue/**"
+        # A service never imports another one: they talk through gRPC (gen/).
+        gateway:
+          files: ["**/internal/gateway/**", "**/cmd/gateway/**"]
           deny:
-            - pkg: github.com/riverqueue/river
-              desc: "the work queue is reached only through internal/platform/queue (contract § 1.7)"
+            - {pkg: github.com/Chezrush/AREA/server/internal/connector, desc: "call connector through gRPC (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/engine, desc: "call engine through gRPC (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/identity, desc: "call identity through gRPC (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/workflow, desc: "call workflow through gRPC (contract § 6)"}
+            - {pkg: github.com/jackc/pgx, desc: "gateway has no database"}
+        identity:
+          files: ["**/internal/identity/**", "**/cmd/identity/**"]
+          deny:
+            - {pkg: github.com/Chezrush/AREA/server/internal/connector, desc: "call connector through gRPC (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/engine, desc: "call engine through gRPC (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/gateway, desc: "a service does not know gateway (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/workflow, desc: "call workflow through gRPC (contract § 6)"}
+        connector:
+          files: ["**/internal/connector/**", "**/cmd/connector/**"]
+          deny:
+            - {pkg: github.com/Chezrush/AREA/server/internal/engine, desc: "call engine through gRPC (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/gateway, desc: "a service does not know gateway (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/identity, desc: "call identity through gRPC (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/workflow, desc: "call workflow through gRPC (contract § 6)"}
+        workflow:
+          files: ["**/internal/workflow/**", "**/cmd/workflow/**"]
+          deny:
+            - {pkg: github.com/Chezrush/AREA/server/internal/connector, desc: "call connector through gRPC (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/engine, desc: "call engine through gRPC (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/gateway, desc: "a service does not know gateway (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/identity, desc: "call identity through gRPC (contract § 6)"}
+        engine:
+          files: ["**/internal/engine/**", "**/cmd/engine/**"]
+          deny:
+            - {pkg: github.com/Chezrush/AREA/server/internal/connector, desc: "call connector through gRPC (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/gateway, desc: "a service does not know gateway (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/identity, desc: "call identity through gRPC (contract § 6)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/workflow, desc: "call workflow through gRPC (contract § 6)"}
+        platform:
+          files: ["**/internal/platform/**", "!$test"]
+          deny:
+            - {pkg: github.com/Chezrush/AREA/server/internal/connector, desc: "platform knows no service"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/engine, desc: "platform knows no service"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/gateway, desc: "platform knows no service"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/identity, desc: "platform knows no service"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/workflow, desc: "platform knows no service"}
+            - {pkg: github.com/Chezrush/AREA/server/gen, desc: "platform knows no service contract"}
+
+        # Inside a service: grpcapi -> app <- store (server/CONVENTIONS.md).
+        app-layer:
+          files: ["**/internal/*/app/**", "!$test"]
+          deny:
+            - {pkg: github.com/Chezrush/AREA/server/internal/connector/store, desc: "app declares the interface that store implements"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/engine/store, desc: "app declares the interface that store implements"}
+            - {pkg: github.com/Chezrush/AREA/authkit/storage/postgres, desc: "app declares the interface that store implements"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/workflow/store, desc: "app declares the interface that store implements"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/connector/grpcapi, desc: "app knows no transport"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/engine/grpcapi, desc: "app knows no transport"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/identity/grpcapi, desc: "app knows no transport"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/workflow/grpcapi, desc: "app knows no transport"}
+            - {pkg: github.com/jackc/pgx, desc: "SQL belongs to store"}
+            - {pkg: google.golang.org/grpc, desc: "transport belongs to grpcapi or to a client adapter"}
+        grpcapi-layer:
+          files: ["**/internal/*/grpcapi/**", "!$test"]
+          deny:
+            - {pkg: github.com/Chezrush/AREA/server/internal/connector/store, desc: "grpcapi calls app, not store"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/engine/store, desc: "grpcapi calls app, not store"}
+            - {pkg: github.com/Chezrush/AREA/authkit/storage/postgres, desc: "grpcapi calls app, not store"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/workflow/store, desc: "grpcapi calls app, not store"}
+            - {pkg: github.com/jackc/pgx, desc: "SQL belongs to store"}
+        providers:
+          files: ["**/internal/connector/providers/**", "!$test"]
+          deny:
+            - {pkg: github.com/Chezrush/AREA/server/internal/connector/app, desc: "a provider only knows catalog (contract § 19)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/connector/store, desc: "a provider only knows catalog (contract § 19)"}
+            - {pkg: github.com/Chezrush/AREA/server/internal/connector/grpcapi, desc: "a provider only knows catalog (contract § 19)"}
+
+        # Only identity runs the sign-in library; the others read who calls (ADR 0027).
+        authkit:
+          list-mode: lax
+          files: ["$all", "!**/internal/identity/**", "!**/cmd/identity/**"]
+          allow:
+            - github.com/Chezrush/AREA/authkit/access
+            - github.com/Chezrush/AREA/authkit/principal
+          deny:
+            - {pkg: github.com/Chezrush/AREA/authkit, desc: "only identity imports all of authkit (contract § 6)"}
+
+        # Libraries reached through one platform package.
+        river:
+          files: ["$all", "!**/internal/platform/queue/**"]
+          deny:
+            - {pkg: github.com/riverqueue/river, desc: "use internal/platform/queue (contract § 1.7)"}
+        crypto:
+          list-mode: lax # the longer "allow" wins over the "deny"
+          files: ["$all", "!$test", "!**/internal/platform/crypto/**"]
+          allow:
+            - crypto/tls # transport settings, not an operation on data
+          deny:
+            - {pkg: crypto/, desc: "use internal/platform/crypto (contract § 6)"}
+            - {pkg: golang.org/x/crypto, desc: "use internal/platform/crypto (contract § 6)"}
+        banned:
+          files: ["$all"]
+          deny:
+            - {pkg: log$, desc: "use log/slog (contract § 6)"}
+            - {pkg: math/rand$, desc: "use crypto through platform/crypto, or math/rand/v2 for non-security needs"}
+            - {pkg: io/ioutil, desc: "deprecated"}
+            - {pkg: github.com/pkg/errors, desc: "use errors and fmt.Errorf with %w"}
+            - {pkg: github.com/google/uuid, desc: "use the standard uuid package (contract § 6)"}
+            - {pkg: github.com/stretchr/testify, desc: "use testing and google/go-cmp (contract § 6)"}
+
+    errcheck:
+      exclude-functions:
+        - (io.Closer).Close
+
+    exhaustive:
+      default-signifies-exhaustive: true
+
     forbidigo:
-      analyze-types: true # catches the call through an import alias too
+      analyze-types: true # sees through an import alias
       forbid:
         - pattern: ^http\.(DefaultClient|DefaultTransport|Get|Head|Post|PostForm)$
           pkg: ^net/http$
           msg: "outbound calls go through internal/platform/egress (contract § 6)"
+        - pattern: ^time\.(Now|Since|Until)$
+          pkg: ^time$
+          msg: "inject internal/platform/clock (contract § 6)"
+        - pattern: ^os\.(Getenv|LookupEnv|Environ)$
+          pkg: ^os$
+          msg: "read the environment with internal/platform/config (contract § 15)"
+        - pattern: ^fmt\.Print(f|ln)?$
+          pkg: ^fmt$
+          msg: "log with the injected slog.Logger"
+        - pattern: ^slog\.(Debug|Info|Warn|Error|Log)(Context)?$|^slog\.(Default|SetDefault)$
+          pkg: ^log/slog$
+          msg: "log with the injected slog.Logger"
+        - pattern: ^panic$
+          msg: "return an error: panic is for start-up only (contract § 6)"
+
+    funcorder:
+      constructor: true # a constructor follows its type
+      struct-method: false # exported before unexported would split a caller from its helper
+
+    gocritic:
+      enabled-tags: [diagnostic, style, performance, experimental, opinionated]
+      disabled-checks:
+        - hugeParam # values are passed on purpose; measure before switching to pointers
+        - rangeValCopy # same
+        - importShadow # `status`, `version`... are the natural local names
+        - unnamedResult # Go Code Review Comments: name results only when it clarifies
+        - regexpSimplify # [0-9] says ASCII digits, \d makes the reader check
+        - evalOrder # false positives on `return x, decode(&x)`
+        - whyNoLint # covered by nolintlint
+
+    gosec:
+      excludes:
+        - G104 # unchecked errors: errcheck
+
+    govet:
+      enable-all: true
+      disable:
+        - fieldalignment # order fields for the reader, not for a few bytes
+        - shadow # `if err := …` in an inner scope is idiomatic
+
+    gomoddirectives:
+      replace-local: true # server reaches authkit by a relative path (ADR 0027)
+
+    iface:
+      enable: [identical, unused, opaque, unexported] # `unused`: an interface belongs to its consumer
+
+    importas:
+      no-unaliased: true
+      alias:
+        - pkg: github.com/Chezrush/AREA/server/gen/area/(\w+)/v1
+          alias: ${1}v1
+        - pkg: google.golang.org/grpc/health/grpc_health_v1
+          alias: healthpb
+        - pkg: github.com/oapi-codegen/runtime/types
+          alias: openapitypes
+
+    misspell:
+      locale: US
+      # Project term, and the name of a River job state: never let --fix rewrite them.
+      ignore-rules: [catalogue, catalogues, cancelled]
+
     nolintlint:
       require-explanation: true
       require-specific: true
+
+    reassign:
+      patterns: [".*"]
+
+    revive:
+      severity: warning
+      rules:
+        # golint defaults
+        - {name: blank-imports}
+        - {name: context-as-argument}
+        - {name: context-keys-type}
+        - {name: dot-imports}
+        - {name: error-naming}
+        - {name: error-return}
+        - {name: error-strings}
+        - {name: errorf}
+        - {name: exported}
+        - {name: increment-decrement}
+        - {name: indent-error-flow}
+        - {name: package-comments}
+        - {name: range}
+        - {name: receiver-naming}
+        - {name: redefines-builtin-id}
+        - {name: superfluous-else}
+        - {name: time-naming}
+        - {name: unexported-return}
+        - {name: unreachable-code}
+        - {name: unused-parameter}
+        - {name: var-declaration}
+        - {name: var-naming}
+        # beyond the defaults
+        - {name: atomic}
+        - {name: bare-return}
+        - {name: bool-literal-in-expr}
+        - {name: confusing-results}
+        - {name: constant-logical-expr}
+        - {name: datarace}
+        - {name: deep-exit}
+        - {name: defer, arguments: [[call-chain, loop, method-call, immediate-recover, return]]}
+        - {name: duplicated-imports}
+        - {name: early-return, arguments: [preserveScope]}
+        - {name: empty-block}
+        - {name: get-return}
+        - {name: identical-branches}
+        - {name: import-alias-naming}
+        - {name: modifies-parameter}
+        - {name: modifies-value-receiver}
+        - {name: optimize-operands-order}
+        - {name: string-of-int}
+        - {name: struct-tag}
+        - {name: unconditional-recursion}
+        - {name: unnecessary-format}
+        - {name: unnecessary-stmt}
+        - {name: use-any}
+        - {name: use-errors-new}
+        - {name: useless-break}
+        - {name: waitgroup-by-value}
+
     sloglint:
-      attr-only: true # slog.String("clé", v) plutôt que paires clé/valeur libres
+      attr-only: true
+      no-global: all
+      static-msg: true
+      context: scope # *Context variants when a ctx is in scope: that is what links a log to its trace
+      msg-style: lowercased
+      key-naming-case: snake
+      forbidden-keys: [time, level, msg, source]
+
+    spancheck:
+      checks: [end]
+      extra-start-span-signatures:
+        - "riverq.startJobSpan:opentelemetry"
+
+    staticcheck:
+      checks: [all]
+
+    unparam:
+      check-exported: false
+
+    wrapcheck:
+      # Inside the module, the callee has already added the context; wrapping
+      # again at each layer repeats it. What crosses the module is wrapped.
+      ignore-package-globs:
+        - github.com/Chezrush/AREA/server/*
+      # Pass-through implementations of a standard interface, and errors made for the caller.
+      extra-ignore-sigs:
+        - .Close() error
+        - .Err() error
+        - .Check(
+        - .Handle(
+        - .RoundTrip(
+        - .Write([]byte)
+        - status.Error(
+        - river.JobCancel(
+
   exclusions:
     generated: strict
-    presets:
-      - std-error-handling
+    warn-unused: true
+    rules:
+      # A test may wait on the real clock and stop on a failed assertion.
+      - path: _test\.go$
+        linters: [errchkjson, forcetypeassert, nilnil, prealloc, unparam, wrapcheck]
+      - path: _test\.go$
+        linters: [forbidigo]
+        text: "^use of `(time\\.|panic|slog\\.Default)"
+      # strings.Index on a text that the test has just written.
+      - path: _test\.go$
+        linters: [gocritic]
+        text: "^offBy1"
+      # Test helpers live in ordinary files.
+      - path: (pgtest|storetest|remotetest)/
+        linters: [forbidigo]
+        text: "^use of `(time\\.|panic)"
+      # The clock itself, and the latency of a call: a duration is read on the monotonic clock, not injected.
+      - path: ^internal/platform/clock/
+        linters: [forbidigo]
+        text: "^use of `time\\."
+      - path: ^internal/(platform/grpcx/grpcx|gateway/health/health|gateway/httpapi/middleware)\.go$
+        linters: [forbidigo]
+        text: "^use of `time\\.(Now|Since)"
+      # Composition roots hand the environment over; OpenTelemetry names its own variables.
+      - path: ^(cmd/|internal/platform/telemetry/)
+        linters: [forbidigo]
+        text: "^use of `os\\.Getenv"
+      # Queue contract shared by its two implementations and by every handler.
+      - path: ^internal/platform/queue/queue\.go$
+        linters: [iface]
 
 formatters:
   enable:
-    - gofmt
+    - gofumpt
     - goimports
   settings:
+    gofumpt:
+      module-path: github.com/Chezrush/AREA/server
+      extra:
+        group-params: true
     goimports:
       local-prefixes:
         - github.com/Chezrush/AREA/server
+  exclusions:
+    generated: strict
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false # one line can break two rules: show both

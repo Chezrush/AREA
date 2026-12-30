@@ -21,6 +21,8 @@ const tool = tv({
 /** Props of {@link ToolButton}: a visible label, or a name for the icon alone. */
 export type ToolButtonProps = {
   icon: LucideIcon;
+  /** Id of the control, such as to move the focus there. */
+  id?: string;
   /** Read after the label and not shown, to tell alike rows apart, such as a name. */
   context?: string;
 } & (
@@ -39,6 +41,7 @@ export type ToolButtonProps = {
 /** A quiet control for toolbars and rows, often an icon alone. */
 export function ToolButton({
   icon,
+  id,
   onPress,
   isDisabled = false,
   href,
@@ -46,6 +49,7 @@ export function ToolButton({
   context,
   ...name
 }: ToolButtonProps) {
+  const own = id !== undefined && { id };
   const content = (
     <>
       <Icon icon={icon} size={name.label === undefined ? 'md' : 'sm'} />
@@ -58,6 +62,7 @@ export function ToolButton({
   if (href !== undefined) {
     return (
       <AriaLink
+        {...own}
         href={href}
         {...(isNewTab && { target: '_blank', rel: 'noreferrer' })}
         {...(name['aria-label'] !== undefined && { 'aria-label': name['aria-label'] })}
@@ -69,6 +74,7 @@ export function ToolButton({
   }
   return (
     <AriaButton
+      {...own}
       {...(onPress && { onPress })}
       {...(name['aria-label'] !== undefined && { 'aria-label': name['aria-label'] })}
       isDisabled={isDisabled}

@@ -141,13 +141,13 @@ func TestAnIdempotencyKeyThatIsNotUTF8IsRefused(t *testing.T) {
 
 func TestConfirmEmailMatchesContract(t *testing.T) {
 	identity := &fakeIdentity{}
-	res := post(t, identity, "/v1/auth/confirm", `{"token":"tok-123"}`, nil)
-	if res.status != http.StatusNoContent || identity.confirm.GetToken() != "tok-123" {
+	res := post(t, identity, "/v1/auth/confirm", `{"token":"tok-123","password":"correct horse"}`, nil)
+	if res.status != http.StatusNoContent || identity.confirm.GetToken() != "tok-123" || identity.confirm.GetPassword() != "correct horse" {
 		t.Fatalf("status %d, token %q", res.status, identity.confirm.GetToken())
 	}
 
 	invalid := apperr.ToGRPC("area.identity", apperr.New(apperr.AuthInvalidConfirmationToken, "used"))
-	res = post(t, &fakeIdentity{err: invalid}, "/v1/auth/confirm", `{"token":"tok-123"}`, nil)
+	res = post(t, &fakeIdentity{err: invalid}, "/v1/auth/confirm", `{"token":"tok-123","password":"correct horse"}`, nil)
 	assertProblem(t, res, http.StatusUnprocessableEntity, "auth.invalid_confirmation_token")
 }
 

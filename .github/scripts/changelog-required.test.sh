@@ -18,7 +18,7 @@ check() {
   fi
 }
 
-for path in server/go.mod web/src/main.tsx mobile/app.json packages/ui/src/index.ts deploy/ssh/deploy.sh \
+for path in server/go.mod authkit/doc.go go.mk web/src/main.tsx mobile/app.json packages/ui/src/index.ts deploy/ssh/deploy.sh \
   compose.yaml compose.prod.yaml .github/workflows/ci.yml .env.example 'server/a"b.go'; do
   check "$path alone" 1 "$path"
   check "$path with an entry" 0 "$path" CHANGELOG.md

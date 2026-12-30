@@ -14,6 +14,7 @@ Un champ de saisie avec libellé, d'une ou plusieurs lignes.
 
 - `label`, `hint`, `error`.
 - `value`, `defaultValue`, `onChange`, `onBlur`.
+- `onSubmit` : la touche retour du clavier, dont `returnKey` choisit le mot (`done`, `go`, `next`, `search`, `send`).
 - `type` : `text`, `email`, `password`, `url`, `tel`, `number`.
 - `autoComplete`, `placeholder`, `isRequired` avec `requiredLabel` (par exemple « obligatoire », écrit et lu après le libellé), `isDisabled`, `isReadOnly`, `isMultiline`.
 - `icon`, `action`, `labelAction`.

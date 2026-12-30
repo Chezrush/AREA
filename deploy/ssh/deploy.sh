@@ -18,21 +18,13 @@ sha=${2:?$usage}
 [[ $environment == staging || $environment == production ]] || { echo "$usage" >&2; exit 2; }
 [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "$usage" >&2; exit 2; }
 : "${DEPLOY_HOST:?set DEPLOY_HOST}"
-
-# ServerAlive: pulling the images can leave the connection silent for a while.
-options=(-o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15)
-if [[ -n ${DEPLOY_SSH_KEY_FILE:-} ]]; then
-  options+=(-i "$DEPLOY_SSH_KEY_FILE" -o IdentitiesOnly=yes)
-fi
-if [[ -n ${DEPLOY_KNOWN_HOSTS_FILE:-} ]]; then
-  options+=(-o "UserKnownHostsFile=$DEPLOY_KNOWN_HOSTS_FILE" -o StrictHostKeyChecking=yes)
-fi
-target=${DEPLOY_USER:-deploy}@$DEPLOY_HOST
+# shellcheck source=deploy/ssh/connection.sh
+source "$(dirname "${BASH_SOURCE[0]}")/connection.sh"
 directory=/opt/area/$environment
 
 proxy_config=$(git rev-parse "$sha:deploy/traefik")
 # The files land in next/: the running release keeps its own until its images are pulled.
-git archive "$sha" compose.yaml compose.prod.yaml deploy/compose/db-init.sh deploy/traefik |
+git archive "$sha" compose.yaml compose.prod.yaml deploy/compose deploy/traefik |
   ssh "${options[@]}" "$target" "rm -rf $directory/next && mkdir $directory/next && tar -x -C $directory/next"
 
 ssh "${options[@]}" "$target" bash -s -- "$environment" "$sha" "$proxy_config" <<'REMOTE'
@@ -69,6 +61,9 @@ start() {
 main() {
   cd "/opt/area/$1"
   [[ -f .env ]] || { echo "missing $PWD/.env: see docs/en/deployment.md" >&2; exit 1; }
+  # restore.sh takes the same lock.
+  exec 9>lock
+  flock -w 600 9 || { echo "a restore or another deployment is still running" >&2; exit 1; }
   printf 'AREA_ENVIRONMENT=%s\nAREA_SHA=%s\nAREA_PROXY_CONFIG=%s\n' "$1" "$2" "$3" >release.env.next
   project=area-$1
   release=release.env.next
