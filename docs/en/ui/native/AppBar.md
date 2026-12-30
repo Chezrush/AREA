@@ -12,7 +12,7 @@ The top of a screen reached from another.
 
 - `onBack`, `backLabel`, `backIcon`: `back` (default) or `close`.
 - `center`, `trailing`: a badge, a switch.
-- `color`: the ink of a coloured header (Android).
+- `color`: the ink of the bare arrow (Android). By default the ink of the colour behind the bar.
 
 ## On mobile
 
