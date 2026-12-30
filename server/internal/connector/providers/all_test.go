@@ -43,7 +43,7 @@ func TestEveryProviderKeepsTheStatusOfARefusal(t *testing.T) {
 		}
 	}
 	for _, module := range modules(t) {
-		if module.Account == nil { // no account to ask for, as AI
+		if module.Account == nil { // no account to ask for, as AI or Text
 			continue
 		}
 		_, err := module.Account(context.Background(), client, "token")
