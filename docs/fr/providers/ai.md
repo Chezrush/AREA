@@ -21,7 +21,9 @@ condition peut ensuite tester `{{ node_<id>.category }}`.
 | --- | --- |
 | `sort_messages` | `urgent`, `billing`, `other` |
 
-`v1` ne connaît que des mots anglais, `v2` connaît des mots anglais et français.
+`v1` ne connaît que des mots anglais, `v2` connaît des mots anglais et français, et `v3` reconnaît aussi
+quelques façons de dire qu'un message n'est pas urgent. Les
+[comparaisons](../features/ai-prompt.md#5-des-comparaisons-datées-sont-commitées) les mesurent.
 
 ## Versions des prompts
 
@@ -37,8 +39,10 @@ condition peut ensuite tester `{{ node_<id>.category }}`.
 
 ## Revenir à une version plus ancienne
 
-1. Choisir l'ancienne version dans l'étape et enregistrer : dans le builder, ou avec
-   `PUT /api/v1/workflows/{workflowId}`.
+1. Enregistrer le workflow avec l'ancienne version dans l'étape : `PUT /api/v1/workflows/{workflowId}`
+   ([commande](../features/ai-prompt.md#2-la-version-est-de-la-configuration-et-un-retour-arrière-sapplique-au-run-suivant)).
+   Le builder choisit une version à la création d'un workflow, mais ne sait pas encore rouvrir un workflow
+   enregistré.
 2. Le run suivant l'utilise. Rien n'est reconstruit ni redémarré, et un run déjà créé garde sa version.
 
 `GET /api/v1/runs/{runId}` montre `prompt_name` et `prompt_version` dans les `inputs` de l'étape.
@@ -69,7 +73,8 @@ réaction `classify`, comme un workflow, et n'a besoin ni d'une pile lancée ni 
 
 - Les messages étiquetés sont peu nombreux et écrits par l'équipe : l'exactitude compare deux versions,
   elle ne dit pas ce que vaut le prompt sur de vrais messages.
-- Le modèle déterministe cherche des mots entiers. Il ne comprend ni une phrase ni une négation :
-  « this is not urgent » donne `urgent`.
+- Le modèle déterministe cherche des mots entiers. Il ne comprend pas les phrases :
+  « this isn't urgent » donne `urgent`, même avec `v3`, qui ne connaît que quelques expressions comme
+  « not urgent ».
 - IA ne compte pas dans le nombre de services exigé par le sujet (S ≥ 5) : il n'appelle aucun tiers. Il
   n'a aucune action, donc il ne peut pas démarrer un workflow.
