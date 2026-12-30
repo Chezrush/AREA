@@ -88,6 +88,12 @@ var operationCodes = map[string]map[int][]string{
 		422: {"request.validation_failed"},
 		503: {"provider.unavailable"},
 	},
+	"finishConnection": {
+		400: {"connection.invalid_state"},
+		401: {"auth.unauthenticated"},
+		422: {"request.validation_failed"},
+		502: {"connection.exchange_failed"},
+	},
 	"deleteConnection": {401: {"auth.unauthenticated"}, 404: {"connection.not_found"}},
 	"listWorkflows":    {401: {"auth.unauthenticated"}},
 	"createWorkflow": {
@@ -509,7 +515,21 @@ func contractCases(t *testing.T) []contractCase {
 			apperr.New(apperr.ConnectionNotFound, "No such connection.")))},
 		{operation: "deleteConnection", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
+		{operation: "finishConnection", status: 200},
+		{operation: "finishConnection", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "finishConnection", status: 400, code: apperr.ConnectionInvalidState, arrange: connectorAnswers(apperr.ToGRPC("area.connector",
+			apperr.New(apperr.ConnectionInvalidState, "used")))},
+		unauthenticated("finishConnection"),
+		{operation: "finishConnection", status: 422, code: apperr.RequestValidationFailed, body: `{"ticket":""}`},
+		{operation: "finishConnection", status: 502, code: apperr.ConnectionExchangeFailed, arrange: connectorAnswers(apperr.ToGRPC("area.connector",
+			apperr.New(apperr.ConnectionExchangeFailed, "refused")))},
+		{operation: "finishConnection", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
+		{operation: "finishConnection", status: 500, code: apperr.ServerInternal, arrange: connectorAnswers(status.Error(codes.Internal, "broken"))},
+
 		{operation: "oauthCallback", status: 303},
+		{operation: "oauthCallback", status: 303, anonymous: true, arrange: func(f *fakes) {
+			f.connector = fakeConnector{fakeConnections: &fakeConnections{appURL: "area://services?ticket=t"}}
+		}},
 		{operation: "oauthCallback", status: 303, anonymous: true},
 		{operation: "oauthCallback", status: 303, arrange: connectorAnswers(down)},
 		{operation: "oauthCallback", status: 400, code: apperr.RequestInvalid, query: "state=a&state=b"},

@@ -59,6 +59,8 @@ func (s *Store) CreateState(ctx context.Context, state app.State) error {
 		KeyID:        text(state.KeyID),
 		CodeVerifier: state.CodeVerifier,
 		ExpiresAt:    timestamp(state.ExpiresAt),
+		ReturnUrl:    text(state.ReturnURL),
+		Code:         state.Code,
 	})
 	if err != nil {
 		return fmt.Errorf("create OAuth state: %w", err)
@@ -81,6 +83,38 @@ func (s *Store) ConsumeState(ctx context.Context, hash []byte, userID uuid.UUID,
 		ProviderID:   row.ProviderID,
 		KeyID:        row.KeyID.String,
 		CodeVerifier: row.CodeVerifier,
+	}, nil
+}
+
+// TakeAppState removes and returns a live authorization that the app started and
+// that has not come back yet, whoever it belongs to.
+func (s *Store) TakeAppState(ctx context.Context, hash []byte, now time.Time) (app.State, error) {
+	row, err := s.queries.TakeAppState(ctx, db.TakeAppStateParams{StateHash: hash, Now: timestamp(now)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.State{}, app.ErrNotFound
+	}
+	if err != nil {
+		return app.State{}, fmt.Errorf("take OAuth state: %w", err)
+	}
+	return app.State{
+		ID: row.ID.Bytes, UserID: row.UserID.Bytes, ProviderID: row.ProviderID,
+		KeyID: row.KeyID.String, CodeVerifier: row.CodeVerifier, ReturnURL: row.ReturnUrl.String,
+	}, nil
+}
+
+// ConsumeTicket removes and returns the authorization of userID that came back
+// to the app with this ticket.
+func (s *Store) ConsumeTicket(ctx context.Context, hash []byte, userID uuid.UUID, now time.Time) (app.State, error) {
+	row, err := s.queries.ConsumeAppTicket(ctx, db.ConsumeAppTicketParams{StateHash: hash, UserID: id(userID), Now: timestamp(now)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return app.State{}, app.ErrNotFound
+	}
+	if err != nil {
+		return app.State{}, fmt.Errorf("consume OAuth ticket: %w", err)
+	}
+	return app.State{
+		ID: row.ID.Bytes, UserID: row.UserID.Bytes, ProviderID: row.ProviderID,
+		KeyID: row.KeyID.String, CodeVerifier: row.CodeVerifier, Code: row.Code,
 	}, nil
 }
 

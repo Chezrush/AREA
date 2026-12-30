@@ -40,6 +40,10 @@ type fakeConnections struct {
 	complete *connectorv1.CompleteConnectionRequest
 	options  *connectorv1.ListOptionsRequest
 	deleted  *connectorv1.DeleteConnectionRequest
+	finish   *connectorv1.FinishConnectionRequest
+	back     *connectorv1.ReturnToAppRequest
+	// appURL is the answer to ReturnToApp, empty for a flow of the web client.
+	appURL string
 	// user is the user that the context of the last call carried.
 	user string
 	err  error
@@ -75,6 +79,23 @@ func (f *fakeConnections) GetConnection(ctx context.Context, in *connectorv1.Get
 		StatusReason: connectorv1.ConnectionStatusReason_CONNECTION_STATUS_REASON_REVOKED,
 		Permissions:  []*connectorv1.Permission{{Scope: "public_repo", Description: &connectorv1.LocalizedText{En: "Read", Fr: "Lire"}}},
 	}}, nil
+}
+
+// ReturnToApp needs no user, so it does not record one.
+func (f *fakeConnections) ReturnToApp(_ context.Context, in *connectorv1.ReturnToAppRequest, _ ...grpc.CallOption) (*connectorv1.ReturnToAppResponse, error) {
+	f.back = in
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &connectorv1.ReturnToAppResponse{AppUrl: f.appURL}, nil
+}
+
+func (f *fakeConnections) FinishConnection(ctx context.Context, in *connectorv1.FinishConnectionRequest, _ ...grpc.CallOption) (*connectorv1.FinishConnectionResponse, error) {
+	f.finish, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &connectorv1.FinishConnectionResponse{ProviderId: "github"}, nil
 }
 
 func (f *fakeConnections) DeleteConnection(ctx context.Context, in *connectorv1.DeleteConnectionRequest, _ ...grpc.CallOption) (*connectorv1.DeleteConnectionResponse, error) {
@@ -268,8 +289,41 @@ func TestStartConnection(t *testing.T) {
 	if res.status != http.StatusOK || !strings.Contains(string(res.body), `"authorizationUrl":"https://github.example/authorize?state=s"`) {
 		t.Fatalf("status %d: %s", res.status, res.body)
 	}
-	if connections.start.GetProviderId() != "github" || connections.user != userOfLiveSession {
+	if connections.start.GetProviderId() != "github" || connections.start.GetClient() != connectorv1.ClientKind_CLIENT_KIND_UNSPECIFIED || connections.user != userOfLiveSession {
 		t.Errorf("asked %v for %q", connections.start, connections.user)
+	}
+}
+
+func TestStartConnectionFromTheApp(t *testing.T) {
+	connections := &fakeConnections{}
+	res := connectionsCall(t, connections, http.MethodPost, "/v1/connections", `{"serviceId":"github","client":"mobile","returnTo":"area://services"}`, true)
+	if res.status != http.StatusOK || connections.start.GetClient() != connectorv1.ClientKind_CLIENT_KIND_MOBILE || connections.start.GetReturnTo() != "area://services" {
+		t.Errorf("status %d, asked %v", res.status, connections.start)
+	}
+	res = connectionsCall(t, connections, http.MethodPost, "/v1/connections", `{"serviceId":"github","client":"desktop"}`, true)
+	assertProblem(t, res, http.StatusUnprocessableEntity, "request.validation_failed")
+}
+
+// The browser of the app has no session, and its flow does not end there.
+func TestOAuthCallbackOpensTheApp(t *testing.T) {
+	connections := &fakeConnections{appURL: "area://services?ticket=t"}
+	res := connectionsCall(t, connections, http.MethodGet, "/v1/oauth/callback?state=s&code=c&error=e", "", false)
+	if res.status != http.StatusSeeOther || res.header.Get("Location") != "area://services?ticket=t" {
+		t.Errorf("status %d, Location %q", res.status, res.header.Get("Location"))
+	}
+	if connections.back.GetState() != "s" || connections.back.GetCode() != "c" || connections.back.GetError() != "e" || connections.complete != nil {
+		t.Errorf("asked %v, then %v", connections.back, connections.complete)
+	}
+}
+
+func TestFinishConnection(t *testing.T) {
+	connections := &fakeConnections{}
+	res := connectionsCall(t, connections, http.MethodPost, "/v1/oauth/finish", `{"ticket":"t"}`, true)
+	if res.status != http.StatusOK || strings.TrimSpace(string(res.body)) != `{"serviceId":"github"}` {
+		t.Errorf("status %d: %s", res.status, res.body)
+	}
+	if connections.finish.GetTicket() != "t" || connections.user != userOfLiveSession {
+		t.Errorf("asked %v for %q", connections.finish, connections.user)
 	}
 }
 
@@ -342,6 +396,8 @@ func TestOAuthCallbackSecretsAreNotRecorded(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/v1/oauth/callback?state=secret-state&code=secret-code", nil)
 	req.Header.Set("Cookie", "__Host-area_session=live")
 	handler.ServeHTTP(httptest.NewRecorder(), req)
+	connector.err, connector.appURL = nil, "area://services?ticket=secret-ticket"
+	handler.ServeHTTP(httptest.NewRecorder(), req)
 
 	recorded := logs.String()
 	for _, span := range spans.Ended() {
@@ -352,7 +408,7 @@ func TestOAuthCallbackSecretsAreNotRecorded(t *testing.T) {
 	if len(spans.Ended()) == 0 || !strings.Contains(recorded, "/v1/oauth/callback") {
 		t.Fatalf("nothing was recorded: %s", recorded)
 	}
-	for _, secret := range []string{"secret-state", "secret-code"} {
+	for _, secret := range []string{"secret-state", "secret-code", "secret-ticket"} {
 		if strings.Contains(recorded, secret) {
 			t.Errorf("%q was recorded: %s", secret, recorded)
 		}

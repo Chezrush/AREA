@@ -53,6 +53,8 @@ type OauthState struct {
 	CodeVerifier []byte
 	ExpiresAt    pgtype.Timestamptz
 	CreatedAt    pgtype.Timestamptz
+	ReturnUrl    pgtype.Text
+	Code         []byte
 }
 
 type StatsConnection struct {

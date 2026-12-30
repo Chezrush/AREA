@@ -291,7 +291,11 @@ paths:
       description: |
         The client sends the browser to `authorizationUrl`. The provider then calls
         `/v1/oauth/callback`. A user has at most one connection per service: authorizing again
-        replaces it. Field code: `connection.unknown_service`.
+        replaces it. Field codes: `connection.unknown_service`, `connection.unknown_return` (`returnTo`
+        is not one of the links of the app, or the client is not `mobile`).
+
+        The mobile app sends `client: mobile`, opens `authorizationUrl` in the system browser, and is
+        opened again by its link with `?ticket=` or `?error=`: see `/v1/oauth/finish`.
         `503 provider.unavailable` when the server is not registered at the service.
       requestBody:
         required: true
@@ -303,6 +307,17 @@ paths:
               additionalProperties: false
               properties:
                 serviceId: { $ref: "#/components/schemas/CatalogId" }
+                client:
+                  type: string
+                  enum: [web, mobile]
+                  description: Client that the browser comes back to. Without it, `web`.
+                returnTo:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                  description: |
+                    Link of the app to come back to, for `mobile` only: exactly one of those that the
+                    server allows. Without it, the first of them, `area://services` by default.
       responses:
         "200":
           description: Where to send the user to grant access.
@@ -427,6 +442,9 @@ paths:
         Reached by a browser redirect, not called by client code. The server checks that `state` is
         unused, unexpired and belongs to the session of the browser, exchanges `code`, then redirects
         to the web client. It answers `303` in success and in failure.
+
+        The browser of the mobile app has no session. For a flow that the app started, nothing is
+        connected yet: the redirect opens the app, which calls `/v1/oauth/finish`.
       security: []
       parameters:
         - { name: state, in: query, required: false, schema: { type: string } }
@@ -434,16 +452,59 @@ paths:
         - { name: error, in: query, required: false, schema: { type: string } }
       responses:
         "303":
-          description: Back to the web client.
+          description: Back to the client that started the flow.
           headers:
             X-Request-ID: { $ref: "#/components/headers/RequestID" }
             Location:
               description: |
                 Web page of the services, with `?connected=<serviceId>` or `?error=<code>`, where
                 code is `connection.consent_refused`, `connection.invalid_state` or
-                `connection.exchange_failed`.
+                `connection.exchange_failed`. For the app, its link with `?ticket=<ticket>` or the same
+                `?error=<code>`.
               required: true
               schema: { type: string, format: uri-reference }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/oauth/finish:
+    post:
+      operationId: finishConnection
+      tags: [Connections]
+      summary: End in the mobile app an authorization that it started
+      description: |
+        The app sends the `ticket` of the link that opened it, with its session. The ticket works once,
+        within two minutes, and only for the user who started the flow: a ticket received by someone
+        else connects nothing.
+
+        Codes: `auth.unauthenticated`, `connection.invalid_state` (`400`: unknown, used, expired or
+        another user's ticket), `connection.exchange_failed` (`502`: start again).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticket]
+              additionalProperties: false
+              properties:
+                ticket: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Service connected.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [serviceId]
+                additionalProperties: false
+                properties:
+                  serviceId: { $ref: "#/components/schemas/CatalogId" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "502": { $ref: "#/components/responses/ExchangeFailed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
         default: { $ref: "#/components/responses/Error" }
 
   /v1/workflows:
@@ -1297,6 +1358,13 @@ components:
         Retry-After:
           description: Seconds to wait before the next attempt.
           schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ExchangeFailed:
+      description: The third-party service did not give access (`connection.exchange_failed`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }

@@ -102,6 +102,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		RedirectURL:     cfg.OAuthRedirectURL,
 		StateTTL:        cfg.OAuthStateTTL,
 		RefreshMargin:   cfg.TokenRefreshMargin,
+		ReturnURLs:      cfg.MobileReturnURLs,
 		ProviderTimeout: cfg.ProviderTimeout,
 		RevokeTimeout:   cfg.RevokeTimeout,
 	}, rt.Logger)

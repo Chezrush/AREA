@@ -69,6 +69,7 @@ const (
 const (
 	AuthEmailTaken           Code = "auth.email_taken"
 	ConnectionUnknownService Code = "connection.unknown_service"
+	ConnectionUnknownReturn  Code = "connection.unknown_return"
 	ValidationRequired       Code = "validation.required"
 	ValidationFormat         Code = "validation.format"
 	ValidationTooShort       Code = "validation.too_short"
@@ -138,6 +139,7 @@ var table = map[Code]mapping{
 
 	AuthEmailTaken:           {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	ConnectionUnknownService: {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ConnectionUnknownReturn:  {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	ValidationRequired:       {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	ValidationFormat:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	ValidationTooShort:       {codes.InvalidArgument, http.StatusUnprocessableEntity},

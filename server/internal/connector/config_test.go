@@ -48,7 +48,8 @@ func TestExampleKeyIsOnlyForDevelopment(t *testing.T) {
 func TestTheLimitsOfPollsAndReactions(t *testing.T) {
 	valid := connector.Config{
 		OAuthRedirectURL: "http://localhost:8080/api/v1/oauth/callback", OAuthStateTTL: time.Minute,
-		ProviderTimeout: 8 * time.Second, ProviderMaxResponseBytes: 1, PollBatchEvents: 100, PollBatchBytes: 1 << 20,
+		MobileReturnURLs: []string{"area://services", "https://app.example/services"},
+		ProviderTimeout:  8 * time.Second, ProviderMaxResponseBytes: 1, PollBatchEvents: 100, PollBatchBytes: 1 << 20,
 		ExecutionLease: time.Minute, ExecutionRetention: time.Hour,
 		RevokeTimeout: time.Second, OptionsTimeout: time.Second, OptionsCacheTTL: time.Minute, OptionsCacheSize: 1,
 	}
@@ -69,6 +70,24 @@ func TestTheLimitsOfPollsAndReactions(t *testing.T) {
 		change(&config)
 		if err := config.Validate(); err == nil || !strings.HasPrefix(err.Error(), variable) {
 			t.Errorf("Validate() = %v, want an error about %s", err, variable)
+		}
+	}
+}
+
+func TestTheLinksOfTheAppAreExact(t *testing.T) {
+	for name, links := range map[string][]string{
+		"none":            nil,
+		"empty":           {""},
+		"one of two":      {"area://services", "area:services"},
+		"script":          {"javascript:alert(1)"},
+		"http":            {"http://app.example/services"},
+		"query":           {"area://services?next=a"},
+		"fragment":        {"area://services#a"},
+		"user in the URL": {"https://area@evil.example/services"},
+	} {
+		err := connector.Config{MobileReturnURLs: links}.Validate()
+		if err == nil || !strings.Contains(err.Error(), "CONNECTOR_MOBILE_RETURN_URLS") {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

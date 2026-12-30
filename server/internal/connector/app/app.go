@@ -92,10 +92,14 @@ type State struct {
 	Hash       []byte
 	UserID     uuid.UUID
 	ProviderID string
-	// KeyID and CodeVerifier are empty for a provider without PKCE.
+	// CodeVerifier is empty for a provider without PKCE.
 	KeyID        string
 	CodeVerifier []byte
 	ExpiresAt    time.Time
+	// ReturnURL is the link of the app that started the flow, empty for the web
+	// client. Code is set once the provider answered: Hash is then the ticket's.
+	ReturnURL string
+	Code      []byte
 }
 
 // Store keeps connections and pending authorizations.
@@ -104,6 +108,12 @@ type Store interface {
 	// ConsumeState removes and returns the live state of userID that has this
 	// hash, or ErrNotFound.
 	ConsumeState(ctx context.Context, hash []byte, userID uuid.UUID, now time.Time) (State, error)
+	// TakeAppState removes and returns the live state of the app that has this
+	// hash and no code yet, whoever it belongs to, or ErrNotFound.
+	TakeAppState(ctx context.Context, hash []byte, now time.Time) (State, error)
+	// ConsumeTicket removes and returns the live state of userID whose ticket has
+	// this hash, or ErrNotFound.
+	ConsumeTicket(ctx context.Context, hash []byte, userID uuid.UUID, now time.Time) (State, error)
 	DeleteExpiredStates(ctx context.Context, now time.Time) error
 	// SaveConnection stores a new authorization. When the user already has a
 	// connection to the provider, it is kept and takes the new tokens. seal is
@@ -132,6 +142,9 @@ type Store interface {
 type Settings struct {
 	// RedirectURL is the redirect URI registered at every provider.
 	RedirectURL string
+	// ReturnURLs are the only links that a flow of the app may come back to. The
+	// first one is the default.
+	ReturnURLs []string
 	// StateTTL is how long a user has to grant access.
 	StateTTL time.Duration
 	// RefreshMargin refreshes a token that is about to expire, so that it does

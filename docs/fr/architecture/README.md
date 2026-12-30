@@ -397,6 +397,25 @@ tables des quatre schémas sont **construites**.
   avec l'ancienne ne seraient plus lisibles.
 - Un `state` OAuth est stocké sous forme de hachage SHA-256, lié à l'utilisateur qui a lancé le flux,
   expire et est supprimé quand il sert. (**Construit**)
+- Le navigateur que l'app mobile ouvre n'a pas de session : le callback ne peut pas vérifier qui revient.
+  `POST /api/v1/connections` avec `client: mobile` (#290) démarre un flux qui se termine en deux étapes :
+  1. le callback consomme le `state`, garde chiffré le code du fournisseur, ne connecte rien, et ouvre
+     l'app avec un `ticket` à usage unique, valable deux minutes ;
+  2. l'app envoie le ticket à `POST /api/v1/oauth/finish` avec sa session. Seul l'utilisateur qui a
+     démarré le flux peut s'en servir : le code est alors échangé et la connexion enregistrée.
+
+  En une seule étape, le `state` déciderait seul à qui est le compte : un attaquant pourrait envoyer sa
+  propre URL d'autorisation et faire relier à son compte celui du lecteur. Ici, l'attaquant ne voit
+  jamais le ticket, et l'app du lecteur est refusée avec `connection.invalid_state`. Une app qui
+  intercepte le lien détient un ticket que seule la session de cet utilisateur peut utiliser. Un callback
+  rejoué ne trouve plus de `state`, car le premier l'a remplacé par le ticket. (**Construit** côté serveur)
+- L'app n'est ouverte que par les liens de `CONNECTOR_MOBILE_RETURN_URLS` (`area://services` par défaut),
+  comparés à l'identique. Celui qui déploie le serveur contrôle la liste ; un client ne fait qu'en
+  choisir un (`returnTo`), et `connector` refuse de démarrer avec un lien `http` ou qui a une query. Le
+  schéma personnalisé est la solution de repli : un lien vérifié (Android App Links, iOS Universal Links)
+  demande que `/.well-known/assetlinks.json` et `apple-app-site-association` nomment le certificat et
+  l'équipe qui signent l'app pour l'hôte du serveur, ce que le projet n'a pas fixé. Un tel lien `https`
+  s'ajoute à la liste sans changer le code. (**Construit**)
 - Un jeton d'accès est rafraîchi quand il sert et qu'il va expirer, la connexion étant verrouillée
   pour que deux appels ne le rafraîchissent pas en même temps. Un fournisseur qui répond
   `invalid_grant` fait passer la connexion en `needs_reauth`, de même qu'un fournisseur qui refuse le

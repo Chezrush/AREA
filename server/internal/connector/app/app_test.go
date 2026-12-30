@@ -41,6 +41,7 @@ import (
 const (
 	redirectURL  = "http://localhost:8080/api/v1/oauth/callback"
 	clientSecret = "client-secret-value"
+	appLink      = "area://services"
 	webhookURL   = "https://hooks.example/webhook-secret-value"
 )
 
@@ -260,7 +261,7 @@ func newFixture(t *testing.T) *fixture {
 	f.replica = func(data *store.Store, timeout time.Duration) *app.Connections {
 		return app.New(data, envelope, f.provider.Client(), f.clock, declared,
 			func(name string) string { return env[name] },
-			app.Settings{RedirectURL: redirectURL, StateTTL: 10 * time.Minute, RefreshMargin: time.Minute, ProviderTimeout: timeout, RevokeTimeout: time.Second},
+			app.Settings{RedirectURL: redirectURL, ReturnURLs: []string{appLink, "area-preview://services"}, StateTTL: 10 * time.Minute, RefreshMargin: time.Minute, ProviderTimeout: timeout, RevokeTimeout: time.Second},
 			logger)
 	}
 	f.connections = f.replica(f.store, 10*time.Second)
@@ -289,7 +290,12 @@ func (s *syncWriter) Write(p []byte) (int, error) {
 // start begins a flow and returns the query of the authorization URL.
 func (f *fixture) start(t *testing.T, providerID string) url.Values {
 	t.Helper()
-	address, err := f.connections.Start(context.Background(), f.user, providerID)
+	return f.startFrom(t, providerID, app.Return{})
+}
+
+func (f *fixture) startFrom(t *testing.T, providerID string, back app.Return) url.Values {
+	t.Helper()
+	address, err := f.connections.Start(context.Background(), f.user, providerID, back)
 	if err != nil {
 		t.Fatalf("Start(): %v", err)
 	}
@@ -426,13 +432,13 @@ func TestRefusedAuthorizations(t *testing.T) {
 
 func TestStartRefusals(t *testing.T) {
 	f := newFixture(t)
-	_, err := f.connections.Start(context.Background(), f.user, "unknown")
+	_, err := f.connections.Start(context.Background(), f.user, "unknown", app.Return{})
 	var invalid *apperr.Error
 	if !errors.As(err, &invalid) || len(invalid.Fields) != 1 || invalid.Fields[0].Code != apperr.ConnectionUnknownService ||
 		invalid.Fields[0].Pointer != "/serviceId" {
 		t.Errorf("unknown service: %v", err)
 	}
-	_, err = f.connections.Start(context.Background(), f.user, "unregistered")
+	_, err = f.connections.Start(context.Background(), f.user, "unregistered", app.Return{})
 	wantCode(t, err, apperr.ProviderUnavailable)
 }
 
