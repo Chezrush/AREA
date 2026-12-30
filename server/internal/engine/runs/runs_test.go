@@ -146,6 +146,9 @@ VALUES (gen_random_uuid(), $1, 'trigger', 'succeeded', 1, '{}', '{"title": "Bug"
 	if err != nil {
 		t.Fatal(err)
 	}
+	if r.FailedNodeID != "2" || r.LastNodeID != "2" {
+		t.Fatalf("run = %+v", r)
+	}
 	if len(r.Steps) != 2 || r.Steps[0].NodeID != "trigger" || r.Steps[1].NodeID != "2" {
 		t.Fatalf("steps = %+v", r.Steps)
 	}
@@ -161,6 +164,30 @@ VALUES (gen_random_uuid(), $1, 'trigger', 'succeeded', 1, '{}', '{"title": "Bug"
 	} {
 		if err := call(); !errors.Is(err, runs.ErrNotFound) {
 			t.Errorf("%s: %v, want ErrNotFound", name, err)
+		}
+	}
+}
+
+// A worker of an earlier version leaves next_retry_at when the run goes on.
+func TestNextRetryIsThatOfARetryingRun(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	store, user := runs.New(f.pool, clock.System{}), uuid.NewV7()
+	run := f.addRun(ctx, t, user, uuid.NewV7(), base)
+	for _, status := range []string{"retrying", "running", "failed"} {
+		if _, err := f.pool.Exec(ctx, `UPDATE runs SET status = $2, next_retry_at = now() WHERE id = $1`, run.String(), status); err != nil {
+			t.Fatal(err)
+		}
+		one, err := store.Get(ctx, user, run)
+		if err != nil {
+			t.Fatal(err)
+		}
+		list, _, err := store.List(ctx, user, runs.Filter{Limit: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := status == "retrying"; (one.NextRetryAt != nil) != want || (list[0].NextRetryAt != nil) != want {
+			t.Errorf("%s: next retry at %v, %v in the list", status, one.NextRetryAt, list[0].NextRetryAt)
 		}
 	}
 }

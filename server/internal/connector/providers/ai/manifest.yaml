@@ -3,6 +3,8 @@ id: ai
 manifest_version: 1
 name: { en: AI, fr: IA }
 description: { en: "Sort texts with a versioned prompt", fr: "Trier des textes avec un prompt versionné" }
+category: organization
+display: { mark: Ai, color: litchi }
 auth: { type: none }
 reactions:
   - id: classify

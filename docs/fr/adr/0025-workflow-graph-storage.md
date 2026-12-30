@@ -102,6 +102,9 @@ contrainte `CHECK` de `runs`, jamais positionnés par le code) ; la dead letter 
 d'une revue restée sans réponse. Aucun ticket ne les couvre au 2026-12-21 ; #106 (figer la sélection des fonctionnalités pour
 le produit final) est l'endroit où le groupe décide si AI-REVIEW et ENG-RETRY sont conservées.
 
+**Mise à jour, 2026-12-27** : la dead letter store (#341) et le rejeu d'un run en échec (#342) sont construits. Voir
+les points 16 et 21 de l'[architecture](../architecture/README.md).
+
 ## ADR liés
 
 - [ADR 0003](0003-modele-moteur-workflows.md) : modèle du moteur, remplacé en partie par cet ADR

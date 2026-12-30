@@ -51,8 +51,8 @@ table below says what each service does today.
 | `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), re-authentication, second-factor routes, session check on every route that needs one, signed internal token; the catalogue (`/about.json`), the connection routes and the OAuth callback; the workflow routes; the run history routes. **Planned**: the `/hooks` endpoints |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: create, update, read, list, enable, disable and delete workflows, one immutable version per save, checks on save (§ 4.1), and the hook of each change sent to `engine` (§ 4.2) |
-| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs (no service calls it yet), `ListRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: replaying a failed run |
-| `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE), lazy token refresh, `Poll` and `Execute` with idempotency keys; four providers: Discord, GitHub, Google and Spotify. **Planned**: `IngestWebhook`, `Subscribe` and `Unsubscribe`, declared in the gRPC contract and not implemented |
+| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs (no service calls it yet), `ListRuns`, `CountRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. `ReplayRun` starts a failed run again from its failed node |
+| `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE), lazy token refresh, `Poll` and `Execute` with idempotency keys; six providers: Discord, GitHub, Google, Microsoft, Spotify and Twitch, plus AI and Text, which need no account. **Planned**: `IngestWebhook`, `Subscribe` and `Unsubscribe`, declared in the gRPC contract and not implemented |
 | web client | Builder and management screens | none | **Built**, in English and French, served on `/`: registration, email confirmation, login, logout, the services page (catalogue and OAuth connection), a builder that creates a workflow, the workflow list with enable and disable, and the run history of a workflow. Editing and deleting a workflow from the web are not built |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Built**, in English and French: server address, registration, login, logout, the workflow list with enable and disable, and the run history of a workflow |
 
@@ -103,8 +103,15 @@ production).
     that calls no third party. The worker handles these jobs (item 13).
 12. `engine api` serves `ListRuns` and `GetRun` to a caller signed in through the gateway: the user's runs,
     newest first, paginated by a cursor on creation time and id, and one run with its steps. Another
-    user's run is `NOT_FOUND`. The gateway serves both over HTTP, and reads from `workflow` the version
-    number and the nodes that `engine` does not send.
+    user's run is `NOT_FOUND`. The gateway serves both over HTTP, and asks `workflow` in one
+    `DescribeVersions` call for the names, version numbers and nodes that `engine` does not send.
+    `GET /v1/runs` lists the runs of every workflow of the user, filtered by workflow, status, group,
+    period and workflow name (`q`, which `workflow` resolves with `FindByName`); the filters
+    add up. The group `attention` holds the runs that wait for the user or failed on a connection to
+    renew, and `review` those suspended, rejected or expired. `GET /v1/runs/counts` counts the same runs
+    (`CountRuns`), without the status and group filters. A run of a deleted workflow stays in both, without
+    a name. When `workflow` does not answer within a second, `GET /v1/runs` lists the runs without names,
+    versions and nodes; only `q` needs it, and then answers `503`. A run that will be retried carries `nextRetryAt`, stored in `runs.next_retry_at`.
 13. `engine worker` polls a hook: it calls `Poll` on `connector` outside any transaction, then stores the
     new events, their runs and first steps with the next cursor in one transaction, unless the cursor moved
     meanwhile (it then polls again). The first poll only sets the baseline.
@@ -112,15 +119,29 @@ production).
     a reaction and calls `Execute` on `connector` with the key `run_id:node_id`, outside any transaction.
     One transaction then stores the step and queues the next one, or finishes the run. A missing value or
     a permanent error fails the step and the run; a transient error is retried, and fails them on the
-    last attempt.
+    last attempt. The nodes that the run will not reach are stored `skipped` in the same transaction, with
+    the reason: `previous_failed`, or `branch_not_taken` for the other branch of a condition. When the
+    provider answered, the step keeps the HTTP status, a code from a closed list and the wait it asked
+    for: `connector` sends them as a `ProviderFailure` detail and never the text of the provider, which
+    may quote a token. When the graph itself could not be read, the failed run has no `skipped` step: `gateway`
+    completes `skippedSteps` with the nodes that have none. Two executions of the same attempt are told apart
+    under the lock of the run: the second one to finish records nothing and queues nothing.
 15. `engine worker` decides a condition: it looks its one reference up, compares the value with the
-    literal (`equals`, `contains`, `gt`, `lt` on finite numbers, `exists`) and follows the `true` or `false`
-    edge. An empty branch ends the run `succeeded`; a missing value or a text compared as a number fails it.
+    literal (`equals`, `not_equals`, `contains`, `gt` and `lt` on finite numbers, `exists`, `is_empty`) and
+    follows the `true` or `false` edge. `is_empty` holds for a missing value and for an empty text. An empty
+    branch ends the run `succeeded`; with the operators that compare, a missing value fails it, as does a text
+    compared as a number.
 16. A transient step error is retried by the engine itself, with no broker: the failed attempt is stored
     in `run_steps` (`retrying`, attempt number, cause), the run is `retrying`, and the next attempt is a new
     job scheduled after a growing delay (`ENGINE_STEP_MAX_ATTEMPTS`, `ENGINE_STEP_RETRY_DELAY`,
     `ENGINE_STEP_RETRY_FACTOR`, `ENGINE_STEP_RETRY_MAX_DELAY`), longer if the provider asked for it. Every
-    attempt sends the same key `run_id:node_id`.
+    attempt sends the same key `run_id:node_id`. The time and the error of each attempt of a retried step are
+    kept in `run_step_attempts`. When a run fails, after its last attempt or at once for an error that a
+    new attempt cannot fix, the transaction that ends it also writes a row of `dead_letters`: the run and the
+    node that failed. The error, the attempts and the inputs stay in `run_steps`, where the row leads.
+    `GET /v1/dead-letters` lists them and `GET /v1/dead-letters/{deadLetterId}` adds the inputs. A worker of a
+    version before this table, back after a rollback, fails runs without that row: replaying such a run
+    creates it, and until then the list does not show it.
 17. `engine api` serves the run metrics on `GET /metrics` in the Prometheus format
     (`ENGINE_METRICS_ADDR`): `area_runs_total{status}` and `area_run_duration_seconds{status}`, from the
     creation of the run to its end. They are read at scrape time from the recorded runs, through the views
@@ -145,7 +166,28 @@ production).
     and the W3C trace context travels in the metadata of each River job, so the steps belong to the same
     trace. The runs created by one poll or by one `RecordEvents` call share it. When a run finishes, the
     worker logs one `run finished` line with `run_id`, `status`, `duration` and `trace_id`.
-20. `identity`, `connector`, `workflow` and `engine` publish aggregate views (`stats_*`) in their own schema,
+20. `POST /v1/workflows/{workflowId}/runs` runs a workflow without an event. `gateway` counts the request
+    (`GATEWAY_RUN_USER_LIMIT` per user and window), `workflow` checks with `PrepareRun` that the workflow is
+    enabled and that the trigger publishes each value given, and names the current version with its trigger
+    node, then `engine api` creates the event, the run
+    and its first step job in one transaction (`StartRun`). With an `Idempotency-Key`, the same transaction
+    stores the key of the user (`run_start_keys`), and `gateway` first asks `FindStartedRun`: the same request
+    gets its first run, even when the workflow changed since, and another request answers
+    `409 idempotency.key_reused`. The answer is `202` with the id of the run: no step has
+    run yet, and with no worker the run waits in the queue. The external id of such an event starts with
+    `demand:`, so that no poll takes it for one of its own.
+21. `POST /v1/runs/{runId}/replay` and `POST /v1/dead-letters/{deadLetterId}/replay` replay a failed run
+    (`ReplayRun`). One transaction creates a new run of the same version (`replay_of`), copies the steps that
+    had succeeded (`reused`), queues the failed node and closes the dead letter; the failed run does not
+    change, and its detail names the replay (`replayRunId`). A run is replayed once, and a replay that fails leaves a dead letter of its own. Reactions keep the
+    key of the first run, `<first run id>:<node_id>`, along the whole chain: if an answer was lost on the way
+    back, `connector` returns the outputs it stored instead of acting again. **Limits**: `connector` keeps those
+    outputs for `CONNECTOR_EXECUTION_RETENTION` (72 h); and when the provider itself did not answer, nobody
+    knows whether a reaction without native idempotency took effect, so replaying it can repeat it, as an
+    automatic attempt can. A worker of a version before the replays ignores the key of the first run: it must
+    not run beside this one. The links between a run and its replays are checked at commit: one transaction can
+    delete a whole chain in any order, and cannot delete a part that others still name.
+22. `identity`, `connector`, `workflow` and `engine` publish aggregate views (`stats_*`) in their own schema,
     granted to the read-only role `grafana`, which reads no table: accounts (`users.last_login_at` is set at
     each login and feeds the count of the last 7 days), connections per provider and status, workflows,
     and runs. See [SYS-OBS](../features/sys-obs.md).
@@ -170,7 +212,7 @@ are returned. The rules are in `server/internal/workflow/validation/`, with thei
 | The component is in the catalogue: an action for the trigger, a reaction otherwise | `workflow.unknown_component` |
 | Parameters follow the schema of the component: required, declared, type, `enum`, lengths, bounds, `pattern`, and the formats `email`, `uri`, `uuid`, `date` and `date-time` | `workflow.invalid_param` |
 | A reference names a key published by a node that always runs before; the trigger takes none; the value of a condition is exactly one reference | `workflow.invalid_reference`, `template.syntax` |
-| `exists` takes no value to compare to, the other operators need one | `validation.required`, `validation.invalid` |
+| `exists` and `is_empty` take no value to compare to, the other operators need one | `validation.required`, `validation.invalid` |
 | No null character: PostgreSQL stores none | `validation.invalid` |
 
 A string that holds a reference is only known at run time: its `enum`, lengths, `pattern` and format are
@@ -179,16 +221,75 @@ not checked on save. A numeric or boolean parameter takes no reference, since a 
 These sizes are limits of protection, not of the model: they bound what one workflow costs to the
 engine shared by every user. A user also has at most `WORKFLOW_MAX_PER_USER` workflows (100 by default),
 enabled or not: a creation beyond it is refused with `409 workflow.limit_reached`. Workflows saved
-before these limits keep running; saving them again, even to rename them, must respect them. Each save adds a version of the
-graph, and old versions are not pruned yet. `GET /v1/workflows` reads
-graphs by batches of 25 and ends a page before 3 MiB, so a page may hold fewer items than `limit`.
+before these limits keep running; saving their graph again must respect them, renaming them with
+`PATCH` need not. Each save adds a version of the graph, and old versions are not pruned yet.
+`GET /v1/workflows` reads graphs by batches of 25 and ends a page before 3 MiB, so a page may hold
+fewer items than `limit`.
+
+**The list and its summaries.** A row needs data of three services: the workflow, its last run
+(`engine`) and its connections (`connector`). `workflow` puts them together, because it owns the list, its
+filters and its cursor: `state=attention` and `counts` depend on the other two services and must be known
+before a page is cut. `gateway` only turns `q` into the services whose name contains it, from the
+catalogue; `workflow` looks for it in the names and the descriptions. Both ignore case and accents.
+`workflow` reads the caller's workflows without their graphs, asks `engine` (`LatestRuns`) and `connector`
+(`CheckConnections`) once each for all of them, at the same time and for one second at most, filters, then
+reads the graphs of the page. The number of internal calls does not depend on the number of workflows, up to 1000 of them per user.
+
+| `summary.attention`, first match | Meaning |
+|---|---|
+| `service_missing` | a service was never connected |
+| `needs_reauth` | a service no longer accepts the access |
+| `failed` | the last run failed, on the current version: editing the workflow clears it |
+| `none` | nothing to do |
+
+`state=attention` is every value but `none`, for enabled and paused workflows. When `engine` or `connector`
+does not answer in time, the list still does, without `attention`; only `state=attention` answers
+`503 server.unavailable`. A cursor holds a digest of its filters and is refused with others.
 
 ### 4.2 Saving a workflow and telling the engine
 
 **Built**. `workflow` owns the desired state of each hook. It first commits its own transaction, then
-sends the whole state to `engine` with `SetHook` and a `revision` raised by every change, so a state
-that arrives late is ignored. A new workflow is enabled. The call to `engine` keeps running when the
-client hangs up, within `WORKFLOW_ENGINE_TIMEOUT`.
+sends the whole state to `engine` with `SetHook` and a `revision` raised by every change of the hook,
+so a state that arrives late is ignored. The call to `engine` keeps running when the client hangs up,
+within `WORKFLOW_ENGINE_TIMEOUT`.
+
+A new workflow is enabled when every service it uses is connected and paused otherwise, unless `POST`
+gives its state; the hook of a paused workflow is sent disabled. `PUT` replaces the name and the graph and creates a version; a `description` or an `enabled` left out keeps
+its value, so a paused workflow stays paused. `PATCH` changes `enabled`, `name` or `description` without a
+version, and calls `engine` only when `enabled` is sent.
+
+An enabled workflow needs a connection to the services it uses. `workflow` asks `connector` with one
+`CheckConnections` call, only for the services that the request puts in play. A service without
+authentication never blocks.
+
+| Request | Services checked | When one is not connected |
+|---|---|---|
+| `POST` without `enabled` | all | saved paused, `201` with its `blockers`: a refusal would lose the draft |
+| `POST` with `enabled: true` | all | `409` |
+| `PATCH` or `PUT` that enables a paused workflow | all | `409` |
+| `PUT` or restore on an enabled workflow | those its current graph does not use | `409` |
+| `PATCH` or `PUT` with `enabled: true` on an enabled workflow | those its current graph does not use, so none for `PATCH` | `409` |
+| Any request that leaves the workflow paused | none | |
+
+The `409 workflow.service_not_connected` has one `errors` entry per service, `connection.not_found` or
+`connection.needs_reauth`, and nothing is saved. A connection lost since fails the runs of an enabled
+workflow, not its edition nor the repair of its hook. The state that was checked is the one saved: the
+write carries the `revision` it was read at, and starts again when another change came first.
+
+When `connector` cannot be reached, a request that would answer `409` answers `503 server.unavailable` and
+saves nothing, since the answer would be a guess; `POST` without `enabled` saves the workflow paused. An
+answer about one workflow gives its services to connect in `blockers`, which waits for `connector` one
+second at most and is left out beyond. `connector` only learns that a provider revoked an access when it uses the token, so such a connection does not block
+until then.
+
+`POST /v1/workflows/{workflowId}/duplicate` creates a paused workflow at version 1 from the current graph,
+with the checks of the graph and the limits of a creation. Its idempotency key covers the identifier alone, so a
+repetition returns the first copy even when the original changed.
+
+`GET /v1/workflows/{workflowId}/versions` lists the versions without their graphs, and
+`GET .../versions/{version}` reads one. `POST .../versions/{version}/restore` is a `PUT` of that old graph:
+it is checked against the present catalogue and becomes a new version. The name, the description and the
+enabled state do not belong to a version, so they do not change.
 
 When `engine` cannot be told, the request fails with `503 server.unavailable` and what was saved
 stays saved. Repeating the request sends the state again:
@@ -197,12 +298,28 @@ stays saved. Repeating the request sends the state again:
 |---|---|---|
 | `POST /v1/workflows` | the workflow is stored | with the same `Idempotency-Key`, creates nothing and sends the hook; without a key, creates a second workflow |
 | `PUT` | the new version is stored | adds one more version and sends the hook |
-| `PATCH` | the new state is stored | sends the hook |
+| `PATCH` with `enabled` | the change is stored | sends the hook |
 | `DELETE` | nothing is removed, the workflow is disabled | sends the hook, then removes the workflow |
 
 **Limit**: nothing resends a state in the background. Until the request is repeated, `engine` keeps
 watching the previous state, so a workflow shown as disabled can still run. A workflow is removed only
 after `engine` accepted its disabled hook. Idempotency keys are kept without expiry: no purge exists yet.
+
+### 4.3 Sharing a workflow
+
+**Built**. `GET /v1/workflows/{workflowId}/export` gives the current version as a file, without any account
+and without the values that the catalogue marks as personal. `workflow` reads the catalogue for that: when
+it cannot, nothing is exported. The format, what its digest proves and its limits are in
+[the workflow file](../server/area-file-format.md).
+
+`POST /v1/workflows/import` creates a workflow from such a file, paused by default. The file goes through the
+checks of 4.1, and every service it uses that needs an account must be connected by the user who imports it. `workflow` asks
+`connector` for these connections with the gateway token of the request, which it forwards as it is: it
+cannot sign one for another user.
+
+The Store (`GET /v1/store/templates`) serves the [official templates](../server/official-templates.md): files
+of the repository, embedded in `workflow`, that the table `template_listings` can unpublish or feature.
+`POST /v1/store/templates/{slug}/install` creates a workflow from one, through the same code as an import.
 
 ## 5. Life of a run (Built)
 
@@ -236,7 +353,7 @@ belong to the human review, which is **Planned**.
 | The database is down or unreachable | `/health` answers `503` with `database` failing; the services stay up and reconnect when it returns | **Built** |
 | A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available. Polls and steps have separate queues and workers, so slow polls do not hold the steps | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
 | A transient step error | Bounded retries with growing delays; a side effect is retried only if it is idempotent or carries the key `run_id:node_id` | **Built** (`engine` step job; the key is sent on every attempt) |
-| Retries exhausted | The step and the run are `failed` with the cause and every attempt in their history; replaying them is **Planned** | **Built** in part |
+| Retries exhausted | The step and the run are `failed` with the cause and every attempt in their history, and the run is kept in the dead letter store, from which its user replays it from the failed step | **Built**; an end-to-end test replays a run once the provider answers again |
 | A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent. After a hard stop this takes about three minutes by default ([ADR 0010](../adr/0010-work-queue-river.md)) | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
 | The same event received twice | Rejected by a unique constraint | **Built** (`engine` event ingestion) |
 | A referenced value is missing | The step and the run fail with `template.missing_value` and no later reaction runs | **Built** as ADR 0003 proposes; the choice is still open, see § 10 |
@@ -251,8 +368,8 @@ tables of all four schemas are **built**.
 |---|---|
 | `identity` | `users`, `email_confirmations`, `sessions`, `login_challenges`, `enrolment_challenges`, `staff_roles`, `outbox_events`, job queue tables |
 | `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states`, `executions` |
-| `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys` |
-| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, job queue tables |
+| `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys`, `template_listings` |
+| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, job queue tables |
 
 - Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
 - Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions. No
@@ -303,16 +420,86 @@ tables of all four schemas are **built**.
   not supported yet: rows sealed with the old one could no longer be read.
 - An OAuth state is stored as a SHA-256 hash, is bound to the user who started the flow, expires
   and is deleted when it is used. (**Built**)
+- The browser that the mobile app opens has no session, so the callback cannot check who came back.
+  `POST /api/v1/connections` with `client: mobile` (#290) starts a flow that ends in two steps:
+  1. the callback consumes the state, keeps the code of the provider encrypted, connects nothing, and
+     opens the app with a one-time `ticket`, valid two minutes;
+  2. the app sends the ticket to `POST /api/v1/oauth/finish` with its session. Only the user who started
+     the flow can use it: then the code is exchanged and the connection saved.
+
+  With one step, the state alone would decide whose account it is: an attacker could send their own
+  authorization URL and have the reader's account connected to theirs. Here the link
+  opens the reader's app, which is refused with `connection.invalid_state`, and the attacker does not
+  see the ticket, as long as the link opens our app. A replayed callback finds no state, since the
+  first one replaced it by the ticket. (**Built** on the server)
+
+  **Limit of a custom scheme.** Any app can register `area://`. A hostile app on the phone of a victim can
+  open an authorization URL that an attacker started, receive the ticket, and hand it to the attacker,
+  who finishes with their own session: the account of the victim is then connected to the attacker's. The
+  victim sees at most the consent screen of the provider, and nothing at all when the access was already
+  granted. The two steps do not prevent this. In production, `CONNECTOR_MOBILE_RETURN_URLS` must hold a
+  verified `https` link only, which the system opens in our app alone.
+- The app is only opened by the links of `CONNECTOR_MOBILE_RETURN_URLS` (`area://services` by default),
+  compared exactly. Whoever deploys the server controls the list; a client only picks one of them
+  (`returnTo`), and `connector` refuses to start with an `http` link or one with a query. The custom
+  scheme is meant for development: a verified link (Android App Links, iOS Universal Links) needs
+  `/.well-known/assetlinks.json` and `apple-app-site-association` to name the certificate and the team
+  that sign the app for the host of the server. The project does not serve these files yet, so the limit
+  above holds until it does; the `https` link then replaces the scheme in the list without a change of
+  code. (List **Built**, verified links **not built**)
 - An access token is refreshed when it is used and about to expire, with the connection locked so
   that two calls never refresh it at once. A provider that answers `invalid_grant` puts the
-  connection in `needs_reauth`, as does a provider that refuses the token during a poll or a
-  reaction; an outage leaves it connected. (**Built**)
+  connection in `needs_reauth`; an outage leaves it connected. (**Built**)
+- A provider may refuse a token before it expires. The poll, the reaction or the list of choices that
+  finds it refreshes the token once, under the same lock, and runs once more; a call refused at the same
+  time takes the new token instead of refreshing again. The connection only becomes `needs_reauth` when
+  there is no refresh token, when the refresh is refused, or when the new token is refused too. A
+  reaction can be repeated here because the provider refused the first request: nothing was done. No
+  other failure is retried by `connector`. (**Built**)
+- A lost connection keeps why and since when. `revoked`: the provider refuses the access, whether the
+  user or the provider withdrew it, which no provider tells apart. `expired`: the access has run out and
+  the provider gave no refresh token. The first loss is kept until the user connects again. (**Built**)
+- `GET /api/v1/connections` and `GET /api/v1/connections/{connectionId}` also say what the user allowed,
+  in the words of the catalogue, and which workflows depend on the service. The gateway asks `workflow`
+  for those of a whole page in one call (`ListDependents`, 50 per provider with their total, from the
+  current version of each workflow). When `workflow` does not answer, the connections are still
+  returned, without these two fields. (**Built**)
+- `DELETE /api/v1/connections/{connectionId}` (#482) first pauses the workflows that depend on the
+  service, with their hooks (`PauseDependents`), then deletes the connection and its tokens in one
+  transaction, which waits for a refresh that is running, so that the last tokens are the ones revoked.
+  The answer is sent then. The provider is asked to revoke the access after it, within
+  `CONNECTOR_REVOKE_TIMEOUT` (3 s), and `connector` waits for that before it stops. Google withdraws
+  everything the user granted when it is given one token, so a user who connects the same service again
+  waits for the revocation to end, at most as long, before the authorization starts and before its code
+  is exchanged. If pausing fails,
+  nothing is deleted and the request can be sent again. If the revocation fails, the tokens are gone all
+  the same: the failure is logged by its kind and not tried again. A crash between the deletion and the
+  revocation leaves the same thing without a log: the product holds no token any more, but the provider
+  still accepts them until they expire, still lists the application, and Discord keeps the webhook. The
+  user can remove the access at the provider. A workflow enabled between the two steps fails at its next
+  poll with `connection.not_found`. Connecting again does not enable the workflows. (**Built**)
+- **Limit with several replicas of `connector`.** A replica does not know the revocations of the others.
+  A user who disconnects through one and connects again through another within
+  `CONNECTOR_REVOKE_TIMEOUT` can have the new access withdrawn as well: the connection then becomes
+  `needs_reauth` at its first use, and connecting once more repairs it. Compose runs one replica. An
+  authorization that is being finished at the very moment of the disconnection meets the same limit.
+- When `connector` stops, it starts no refresh and no revocation any more, and waits for those that run,
+  at most `CONNECTOR_PROVIDER_TIMEOUT` plus 2 s (10 s). A disconnection that arrives then deletes nothing
+  and answers `503`. A panic in this work is logged without its value and does not stop the process.
+  (**Built**)
+- `GET /api/v1/services/{serviceId}/options` lists the choices of a parameter (#485). `connector` reads at
+  most five pages of the provider for one request, within `CONNECTOR_OPTIONS_TIMEOUT` (4 s), and keeps
+  them 60 s per connection, account, source and parent. A rate limit of the provider becomes a `429` with
+  `Retry-After`. When a page of the provider fails after some choices were found, they are returned with
+  a cursor that starts at the failed page. ([ADR 0015](../adr/0015-provider-manifests.md), **Built**)
 - A refresh holds a row lock, and so a database connection, during its call to the provider: the
   lock is what keeps a rotated refresh token from being lost, across replicas too. Each replica
   therefore runs at most two refreshes per provider; the others wait in memory, at most
   `CONNECTOR_PROVIDER_TIMEOUT`, then answer `provider.unavailable`. The pool holds two connections per
   provider plus four, so a provider that hangs delays neither the others nor the rest of the
-  service. (**Built**)
+  service. A caller stops waiting at its own deadline and gets `provider.unavailable`; the refresh goes
+  on without it, and `connector` waits for it before it stops. A rate limit of the token endpoint gives
+  the delay that the provider names, one minute without one. (**Built**)
 - When a call to a provider fails, `connector` logs the HTTP status, or a kind of failure (`timeout`,
   `dns`, `network`, `forbidden address`...), never the text of the error, which may quote a URL, a
   token or the answer. An error that no handler classified is logged with the known secrets redacted. (**Built**)
@@ -320,14 +507,16 @@ tables of all four schemas are **built**.
   `CONNECTOR_EXECUTION_RETENTION` (72 h): a repeated call returns them without reaching the provider,
   and the same key with another user or request is refused. While the call runs, a lease
   (`CONNECTOR_EXECUTION_LEASE`, 1 min) holds the key, so that a crash does not block it forever. A
-  reaction is stopped after half of the lease. (**Built**)
+  reaction is stopped after half of the lease. It only calls the provider while a whole
+  `CONNECTOR_PROVIDER_TIMEOUT` is left: a request cut short could have its effect without an answer, and
+  be sent again under the same key. Otherwise it answers `provider.unavailable`, and nothing was done. (**Built**)
 - The cursor that `Poll` returns is bound to the third-party account, the action and its parameters:
   when one of them changes, the next poll only sets a new baseline. A batch is capped by
   `CONNECTOR_POLL_BATCH_EVENTS` and `CONNECTOR_POLL_BATCH_BYTES`; an event that could never be sent
   (larger than the byte cap, or without id or time) is dropped with a warning. (**Built**)
 - Access uses `pgx` and `sqlc`; migrations use `goose`, with an `up` and a `down`.
-- A workflow (`workflows`) holds its name, its enabled state, the number of its current version and a
-  `revision`, raised by every change, to order what `SetHook` sends to `engine`. Each save adds a row
+- A workflow (`workflows`) holds its name, its description, its enabled state, the number of its current version and a
+  `revision`, raised by every change of its hook, to order what `SetHook` sends to `engine`. Each save adds a row
   to `workflow_versions` with the whole graph as `jsonb`, in one transaction (**Built**).
 - A version never changes: a trigger refuses any `UPDATE` of its row, and the version number is unique
   within its workflow. It protects against application code; the `workflow` role owns the table and

@@ -62,11 +62,8 @@ func New(catalog Catalog, timeout time.Duration) *Validator {
 // server.unavailable when the catalogue cannot be read. A graph over the limits
 // gets that violation alone.
 func (v *Validator) Validate(ctx context.Context, graph *workflowv1.Graph) ([]*workflowv1.Violation, error) {
-	if len(graph.GetNodes()) > MaxNodes {
-		return tooLong("/graph/nodes", "A workflow has at most 100 nodes."), nil
-	}
-	if proto.Size(graph) > MaxGraphBytes {
-		return tooLong("/graph", "A graph is at most 256 KiB."), nil
+	if refused := overLimits(graph); refused != nil {
+		return refused, nil
 	}
 	ctx, cancel := context.WithTimeout(ctx, v.timeout)
 	defer cancel()
@@ -75,14 +72,35 @@ func (v *Validator) Validate(ctx context.Context, graph *workflowv1.Graph) ([]*w
 		return nil, apperr.Wrap(apperr.ServerUnavailable, err, "The service catalogue cannot be read.")
 	}
 
-	c := newChecker(graph, indexCatalog(response))
+	violations, _, err := Check(graph, response, nil)
+	return violations, err
+}
+
+// Check is Validate with a catalogue already read. A required parameter without a
+// value that isOpen accepts goes to empty: it does not count among the violations.
+func Check(graph *workflowv1.Graph, from *connectorv1.GetCatalogResponse, isOpen func(nodeID, param string) bool) (violations, empty []*workflowv1.Violation, err error) {
+	if refused := overLimits(graph); refused != nil {
+		return refused, nil, nil
+	}
+	c := newChecker(graph, indexCatalog(from))
+	c.isOpen = isOpen
 	c.checkNodes()
 	c.checkEdges()
 	c.checkShape()
 	if err := c.checkContents(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return c.violations, nil
+	return c.violations, c.empty, nil
+}
+
+func overLimits(graph *workflowv1.Graph) []*workflowv1.Violation {
+	if len(graph.GetNodes()) > MaxNodes {
+		return tooLong("/graph/nodes", "A workflow has at most 100 nodes.")
+	}
+	if proto.Size(graph) > MaxGraphBytes {
+		return tooLong("/graph", "A graph is at most 256 KiB.")
+	}
+	return nil
 }
 
 func tooLong(pointer, message string) []*workflowv1.Violation {
@@ -107,6 +125,9 @@ type checker struct {
 	// those below a node are numbered from enter+1 to last.
 	enter, last []int
 	violations  []*workflowv1.Violation
+	// isOpen tells which required parameters go to empty; nil: none.
+	isOpen func(nodeID, param string) bool
+	empty  []*workflowv1.Violation
 }
 
 func newChecker(graph *workflowv1.Graph, cat catalogue) *checker {
@@ -137,14 +158,17 @@ func newChecker(graph *workflowv1.Graph, cat catalogue) *checker {
 // report records a rule broken at pointer. node is the node in cause, or -1;
 // its id is given only when the API contract accepts it.
 func (c *checker) report(code apperr.Code, node int, pointer, message string) {
-	if len(c.violations) == MaxViolations {
-		return
+	if len(c.violations) < MaxViolations {
+		c.violations = append(c.violations, c.violation(code, node, pointer, message))
 	}
+}
+
+func (c *checker) violation(code apperr.Code, node int, pointer, message string) *workflowv1.Violation {
 	v := &workflowv1.Violation{Field: pointer, Code: string(code), Message: message}
 	if node >= 0 && nodeIDPattern.MatchString(c.nodes[node].GetId()) {
 		v.NodeId = c.nodes[node].GetId()
 	}
-	c.violations = append(c.violations, v)
+	return v
 }
 
 var pointerEscaper = strings.NewReplacer("~", "~0", "/", "~1")

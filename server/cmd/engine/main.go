@@ -27,6 +27,7 @@ func main() {
 		AnonymousMethods: []string{
 			enginev1.EngineService_SetHook_FullMethodName,
 			enginev1.EngineService_RecordEvents_FullMethodName,
+			enginev1.EngineService_LatestRuns_FullMethodName,
 		},
 	})
 }

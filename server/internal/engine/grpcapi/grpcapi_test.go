@@ -3,6 +3,7 @@ package grpcapi_test
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -225,6 +226,30 @@ VALUES (gen_random_uuid(), $1, '2', 'retrying', 1)`, first.GetRuns()[1].GetId())
 		t.Fatalf("another user's ListRuns() = %v, %v", others, err)
 	}
 
+	for name, tt := range map[string]struct {
+		request *enginev1.ListRunsRequest
+		want    int
+	}{
+		"queued": {&enginev1.ListRunsRequest{
+			Statuses: []enginev1.RunStatus{enginev1.RunStatus_RUN_STATUS_QUEUED}, WorkflowIds: []string{workflow.String()},
+		}, 3},
+		"review":    {&enginev1.ListRunsRequest{Group: enginev1.RunGroup_RUN_GROUP_REVIEW}, 0},
+		"attention": {&enginev1.ListRunsRequest{Group: enginev1.RunGroup_RUN_GROUP_ATTENTION}, 0},
+		"future":    {&enginev1.ListRunsRequest{From: timestamppb.New(time.Now().Add(time.Hour))}, 0},
+		"past":      {&enginev1.ListRunsRequest{To: timestamppb.New(time.Now().Add(-time.Hour))}, 0},
+	} {
+		if list, err := srv.ListRuns(mine, tt.request); err != nil || len(list.GetRuns()) != tt.want {
+			t.Errorf("%s: %d runs, %v, want %d", name, len(list.GetRuns()), err, tt.want)
+		}
+	}
+	counts, err := srv.CountRuns(mine, &enginev1.CountRunsRequest{WorkflowId: workflow.String()})
+	if err != nil || counts.GetTotal() != 3 || counts.GetQueued() != 3 || counts.GetFailed() != 0 {
+		t.Errorf("CountRuns() = %v, %v", counts, err)
+	}
+	if others, err := srv.CountRuns(stranger, &enginev1.CountRunsRequest{WorkflowId: workflow.String()}); err != nil || others.GetTotal() != 0 {
+		t.Errorf("another user's CountRuns() = %v, %v", others, err)
+	}
+
 	tests := []struct {
 		name   string
 		call   func() error
@@ -237,6 +262,79 @@ VALUES (gen_random_uuid(), $1, '2', 'retrying', 1)`, first.GetRuns()[1].GetId())
 		{"negative limit", func() error { _, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{Limit: -1}); return err }, codes.InvalidArgument, "request.invalid"},
 		{"bad cursor", func() error { _, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{Cursor: "x"}); return err }, codes.InvalidArgument, "request.invalid"},
 		{"bad workflow id", func() error { _, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{WorkflowId: "x"}); return err }, codes.InvalidArgument, "request.invalid"},
+		{"too many workflows", func() error {
+			_, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{WorkflowIds: make([]string, 1001)})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"bad id among the workflows", func() error {
+			_, err := srv.CountRuns(mine, &enginev1.CountRunsRequest{WorkflowIds: []string{"x"}})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"unknown status", func() error {
+			_, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{Statuses: []enginev1.RunStatus{0}})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"unknown group", func() error { _, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{Group: 9}); return err }, codes.InvalidArgument, "request.invalid"},
+		{"list of a period upside down", func() error {
+			_, err := srv.ListRuns(mine, &enginev1.ListRunsRequest{From: timestamppb.New(time.Unix(2, 0)), To: timestamppb.New(time.Unix(1, 0))})
+			return err
+		}, codes.InvalidArgument, "request.validation_failed"},
+		{"count of a period upside down", func() error {
+			_, err := srv.CountRuns(mine, &enginev1.CountRunsRequest{From: timestamppb.New(time.Unix(2, 0)), To: timestamppb.New(time.Unix(1, 0))})
+			return err
+		}, codes.InvalidArgument, "request.validation_failed"},
+		{"start without a user", func() error { _, err := srv.StartRun(ctx, &enginev1.StartRunRequest{}); return err }, codes.Unauthenticated, "auth.unauthenticated"},
+		{"start with a bad version", func() error {
+			_, err := srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: "x"})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"start with a bad workflow", func() error {
+			_, err := srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: "x", WorkflowVersionId: workflow.String()})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"start another user's workflow", func() error {
+			_, err := srv.StartRun(stranger, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String(), TriggerNodeId: "t"})
+			return err
+		}, codes.NotFound, "workflow.not_found"},
+		{"start without a trigger node", func() error {
+			_, err := srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String()})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"start with a null character in the key", func() error {
+			_, err := srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String(), TriggerNodeId: "t", IdempotencyKey: "a\x00"})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"find a started run without a user", func() error {
+			_, err := srv.FindStartedRun(ctx, &enginev1.FindStartedRunRequest{WorkflowId: workflow.String(), IdempotencyKey: "k"})
+			return err
+		}, codes.Unauthenticated, "auth.unauthenticated"},
+		{"find a started run without a key", func() error {
+			_, err := srv.FindStartedRun(mine, &enginev1.FindStartedRunRequest{WorkflowId: workflow.String()})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"find a started run with a long key", func() error {
+			_, err := srv.FindStartedRun(mine, &enginev1.FindStartedRunRequest{WorkflowId: workflow.String(), IdempotencyKey: strings.Repeat("k", 256)})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"replay without a user", func() error { _, err := srv.ReplayRun(ctx, &enginev1.ReplayRunRequest{}); return err }, codes.Unauthenticated, "auth.unauthenticated"},
+		{"replay a bad id", func() error { _, err := srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: "x"}); return err }, codes.NotFound, "run.not_found"},
+		{"replay another user's run", func() error {
+			_, err := srv.ReplayRun(stranger, &enginev1.ReplayRunRequest{RunId: r.GetId()})
+			return err
+		}, codes.NotFound, "run.not_found"},
+		{"replay with a long key", func() error {
+			_, err := srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: r.GetId(), IdempotencyKey: strings.Repeat("k", 256)})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"replay with a null character", func() error {
+			_, err := srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: r.GetId(), IdempotencyKey: "a\x00"})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"replay a queued run", func() error {
+			_, err := srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: r.GetId()})
+			return err
+		}, codes.FailedPrecondition, "run.not_replayable"},
+		{"count without a user", func() error { _, err := srv.CountRuns(ctx, &enginev1.CountRunsRequest{}); return err }, codes.Unauthenticated, "auth.unauthenticated"},
 		{"no user", func() error { _, err := srv.ListRuns(ctx, &enginev1.ListRunsRequest{}); return err }, codes.Unauthenticated, "auth.unauthenticated"},
 		{"user not a UUID", func() error {
 			_, err := srv.GetRun(authtoken.WithUser(ctx, "x"), &enginev1.GetRunRequest{RunId: r.GetId()})
@@ -249,6 +347,12 @@ VALUES (gen_random_uuid(), $1, '2', 'retrying', 1)`, first.GetRuns()[1].GetId())
 
 	pool.Close()
 	_, err = srv.ListRuns(mine, &enginev1.ListRunsRequest{})
+	assertError(t, err, codes.Unavailable, "engine.unavailable")
+	_, err = srv.ReplayRun(mine, &enginev1.ReplayRunRequest{RunId: r.GetId()})
+	assertError(t, err, codes.Unavailable, "engine.unavailable")
+	_, err = srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String(), TriggerNodeId: "t"})
+	assertError(t, err, codes.Unavailable, "engine.unavailable")
+	_, err = srv.CountRuns(mine, &enginev1.CountRunsRequest{})
 	assertError(t, err, codes.Unavailable, "engine.unavailable")
 	_, err = srv.GetRun(mine, &enginev1.GetRunRequest{RunId: r.GetId()})
 	assertError(t, err, codes.Unavailable, "engine.unavailable")

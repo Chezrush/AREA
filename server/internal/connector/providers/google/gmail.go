@@ -169,13 +169,19 @@ func readEmail(ctx context.Context, call catalog.Call, id string) (catalog.Event
 	return catalog.Event{ExternalID: id, OccurredAt: at, Outputs: outputs}, true, nil
 }
 
-// headerText makes a header written by the sender safe to reuse: it decodes the
-// encoded words and replaces the control characters, the line and paragraph
-// separators and the characters that reorder text.
+// headerText makes a header written by the sender safe to reuse, once its encoded
+// words are decoded.
 func headerText(value string) string {
 	if decoded, err := new(mime.WordDecoder).DecodeHeader(value); err == nil {
 		value = decoded
 	}
+	return singleLine(value)
+}
+
+// singleLine makes a text written by a stranger safe to reuse in a title: it
+// replaces the control characters, the line and paragraph separators and the
+// characters that reorder text.
+func singleLine(text string) string {
 	return strings.Map(func(r rune) rune {
 		// The zero width joiner is kept: emojis need it.
 		if unicode.IsControl(r) || r == '\u2028' || r == '\u2029' ||
@@ -183,5 +189,5 @@ func headerText(value string) string {
 			return ' '
 		}
 		return r
-	}, strings.ToValidUTF8(value, "�"))
+	}, strings.ToValidUTF8(text, "�"))
 }

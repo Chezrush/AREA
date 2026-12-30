@@ -15,7 +15,7 @@ info:
     - every error is `application/problem+json` (RFC 9457) with a stable `code` that clients translate;
     - every request is checked against this document before it is handled;
     - a request that cannot be parsed (JSON, path, query or header), whose path, query or header
-      breaks its schema, or whose body is missing or larger than 16 KiB (1 MiB for a workflow graph),
+      breaks its schema, or whose body is missing or larger than 16 KiB (1 MiB for a workflow graph or file),
       is a `400`; a JSON body that parses but breaks its schema is a `422` with one `errors` entry
       per field (20 at most, the first one only for a body over 16 KiB), coded
       `validation.required`, `validation.format`, `validation.too_short`, `validation.too_long` or
@@ -39,6 +39,8 @@ tags:
   - name: Connections
     description: Delegated OAuth 2.0 access to third-party services
   - name: Workflows
+  - name: Store
+    description: Official templates of workflows
   - name: Runs
 security:
   - cookieSession: []
@@ -823,6 +825,11 @@ paths:
       summary: Services the user has connected
       description: A service absent from the list is not connected. Code `auth.unauthenticated`.
       parameters:
+        - name: serviceId
+          in: query
+          required: false
+          description: Keeps only the connection to this service, so one item at most.
+          schema: { $ref: "#/components/schemas/CatalogId" }
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -843,7 +850,11 @@ paths:
       description: |
         The client sends the browser to `authorizationUrl`. The provider then calls
         `/v1/oauth/callback`. A user has at most one connection per service: authorizing again
-        replaces it. Field code: `connection.unknown_service`.
+        replaces it. Field codes: `connection.unknown_service`, `connection.unknown_return` (`returnTo`
+        is not one of the links of the app, or the client is not `mobile`).
+
+        The mobile app sends `client: mobile`, opens `authorizationUrl` in the system browser, and is
+        opened again by its link with `?ticket=` or `?error=`: see `/v1/oauth/finish`.
         `503 provider.unavailable` when the server is not registered at the service.
       requestBody:
         required: true
@@ -855,6 +866,17 @@ paths:
               additionalProperties: false
               properties:
                 serviceId: { $ref: "#/components/schemas/CatalogId" }
+                client:
+                  type: string
+                  enum: [web, mobile]
+                  description: Client that the browser comes back to. Without it, `web`.
+                returnTo:
+                  type: string
+                  minLength: 1
+                  maxLength: 512
+                  description: |
+                    Link of the app to come back to, for `mobile` only: exactly one of those that the
+                    server allows. Without it, the first of them, `area://services` by default.
       responses:
         "200":
           description: Where to send the user to grant access.
@@ -875,13 +897,37 @@ paths:
         default: { $ref: "#/components/responses/Error" }
 
   /v1/connections/{connectionId}:
+    get:
+      operationId: getConnection
+      tags: [Connections]
+      summary: A connected service, with what it allows and the workflows that depend on it
+      description: "Codes: `auth.unauthenticated`, `connection.not_found`."
+      parameters:
+        - { name: connectionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The connection.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Connection" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
     delete:
       operationId: deleteConnection
       tags: [Connections]
       summary: Disconnect a service
       description: |
-        Revokes the token at the provider when it can, and deletes it. Workflows that use the service
-        fail until it is connected again. Codes: `auth.unauthenticated`, `connection.not_found`.
+        Pauses the workflows that use the service and deletes the connection with its tokens. The tokens
+        are revoked at the service after the answer, when it can: a failure changes nothing here. The
+        workflows keep their graph and their history. They stay paused when the service is connected
+        again: `GET /v1/connections/{connectionId}` lists them beforehand in `dependents`.
+
+        On a `503` some workflows may be paused: send the request again. If it answers `404`, the first
+        one had deleted the connection. Codes: `auth.unauthenticated`, `connection.not_found`.
       parameters:
         - { name: connectionId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -894,6 +940,58 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/services/{serviceId}/options:
+    get:
+      operationId: listServiceOptions
+      tags: [Catalogue]
+      summary: Choices for a parameter, read at the service
+      description: |
+        For a parameter whose schema has `options`: the repositories of the user, their playlists... They
+        are read with the user's connection to the service and kept for a minute.
+
+        Codes: `auth.unauthenticated`, `connection.not_found` (the service is not connected),
+        `connection.needs_reauth`, `options.unknown_source` (unknown service, or one without this
+        source), `provider.rejected` (the service refuses, for example because the user did not grant the
+        permission), `provider.rate_limited`, `provider.unavailable`.
+      parameters:
+        - { name: serviceId, in: path, required: true, schema: { $ref: "#/components/schemas/CatalogId" } }
+        - name: source
+          in: query
+          required: true
+          description: "`options.source` of the parameter."
+          schema: { type: string, minLength: 1, maxLength: 129 }
+        - name: parent
+          in: query
+          required: false
+          description: |
+            Value of the parameter that `options.dependsOn` names. Required when there is one (code
+            `request.invalid` otherwise), ignored when there is none.
+          schema: { type: string, maxLength: 512 }
+        - name: q
+          in: query
+          required: false
+          description: Keeps the choices whose label or value holds this text, whatever the case.
+          schema: { type: string, maxLength: 100 }
+        - { $ref: "#/components/parameters/Limit" }
+        - { $ref: "#/components/parameters/Cursor" }
+      responses:
+        "200":
+          description: |
+            The choices, in the order of the service. A page can hold fewer items than `limit`, even none,
+            and still have a `nextCursor`: a search reads a bounded part of the service at a time.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OptionPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/NeedsReauth" }
+        "422": { $ref: "#/components/responses/OptionsRefused" }
+        "429": { $ref: "#/components/responses/ProviderRateLimited" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+        default: { $ref: "#/components/responses/Error" }
   /v1/oauth/callback:
     get:
       operationId: oauthCallback
@@ -903,6 +1001,9 @@ paths:
         Reached by a browser redirect, not called by client code. The server checks that `state` is
         unused, unexpired and belongs to the session of the browser, exchanges `code`, then redirects
         to the web client. It answers `303` in success and in failure.
+
+        The browser of the mobile app has no session. For a flow that the app started, nothing is
+        connected yet: the redirect opens the app, which calls `/v1/oauth/finish`.
       security: []
       parameters:
         - { name: state, in: query, required: false, schema: { type: string } }
@@ -910,27 +1011,97 @@ paths:
         - { name: error, in: query, required: false, schema: { type: string } }
       responses:
         "303":
-          description: Back to the web client.
+          description: Back to the client that started the flow.
           headers:
             X-Request-ID: { $ref: "#/components/headers/RequestID" }
             Location:
               description: |
                 Web page of the services, with `?connected=<serviceId>` or `?error=<code>`, where
                 code is `connection.consent_refused`, `connection.invalid_state` or
-                `connection.exchange_failed`.
+                `connection.exchange_failed`. For the app, its link with `?ticket=<ticket>` or the same
+                `?error=<code>`.
               required: true
               schema: { type: string, format: uri-reference }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/oauth/finish:
+    post:
+      operationId: finishConnection
+      tags: [Connections]
+      summary: End in the mobile app an authorization that it started
+      description: |
+        The app sends the `ticket` of the link that opened it, with its session. The ticket works once,
+        within two minutes, and only for the user who started the flow: the app of someone else is
+        refused.
+
+        Codes: `auth.unauthenticated`, `connection.invalid_state` (`400`: unknown, used, expired or
+        another user's ticket), `connection.exchange_failed` (`502`: start again).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ticket]
+              additionalProperties: false
+              properties:
+                ticket: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Service connected.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [serviceId]
+                additionalProperties: false
+                properties:
+                  serviceId: { $ref: "#/components/schemas/CatalogId" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "502": { $ref: "#/components/responses/ExchangeFailed" }
+        "503": { $ref: "#/components/responses/Unavailable" }
         default: { $ref: "#/components/responses/Error" }
 
   /v1/workflows:
     get:
       operationId: listWorkflows
       tags: [Workflows]
-      summary: Workflows of the user, newest first
-      description: "Code: `auth.unauthenticated`."
+      summary: Workflows of the user, newest first, searched and filtered
+      description: |
+        A workflow is listed when it matches every filter given; none matching is an empty page. Each
+        item has a `summary` and the first page has `counts`, so a list needs no other request.
+
+        `nextCursor` only works with the filters it was given for: with others, `400 request.invalid`.
+        `503 server.unavailable` when a filter cannot be answered: `q` needs the catalogue, and
+        `state=attention` the runs and the connections. Without these filters, what cannot be read is
+        left out of `summary` and `counts`. Other code: `auth.unauthenticated`.
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
+        - name: q
+          in: query
+          required: false
+          description: |
+            Text that the name or the description of the workflow contains, or the name of a service it
+            uses, in English or in French. Case and accents do not count. Empty, it filters nothing.
+          schema: { type: string, maxLength: 100 }
+          example: release
+        - name: state
+          in: query
+          required: false
+          description: |
+            `on` or `paused`: enabled or not. `attention`: any `summary.attention` but `none`, enabled or
+            not.
+          schema: { type: string, enum: ["on", paused, attention] }
+        - name: serviceId
+          in: query
+          required: false
+          description: Only the workflows that use this service.
+          schema: { $ref: "#/components/schemas/CatalogId" }
       responses:
         "200":
           description: One page of workflows.
@@ -953,15 +1124,24 @@ paths:
         `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node`, `workflow.invalid_edge`,
         `workflow.unknown_component`, `workflow.invalid_param`, `workflow.invalid_reference`,
         `workflow.invalid_node_id` (duplicate, or `trigger` misused), `template.syntax`, and the
-        `validation.*` codes (`/name` with a null character, a missing condition...). Over 100 nodes,
+        `validation.*` codes (`/name` with a null character, `/description` with a control character, a
+        missing condition...). Over 100 nodes,
         256 KiB for the graph (in its internal encoding) or 50 references in one value, the code is
         `validation.too_long`.
 
         `409 workflow.limit_reached`: the user already has the maximum number of workflows, 100 by
         default.
 
-        A new workflow is enabled. `503 server.unavailable` can leave it saved while the engine that
-        watches its trigger was not told: repeat the request with the same `Idempotency-Key`.
+        An enabled workflow needs every service it uses to be connected. Without `enabled`, the workflow
+        is saved in any case: enabled when they all are, paused otherwise, with the services to connect
+        in `blockers`. Read `enabled` in the answer. It is also paused when the connections cannot be
+        read. `enabled: true` is refused instead, and nothing is saved: `409
+        workflow.service_not_connected`, where `errors` has one entry per service, on its first node:
+        `connection.not_found` (never connected) or `connection.needs_reauth`.
+
+        Repeating a request with its `Idempotency-Key` gives the first answer, `enabled` included, with
+        the present `blockers`. `503 server.unavailable` can leave the workflow saved while the engine
+        that watches its trigger was not told: repeat the request with the same `Idempotency-Key`.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody: { $ref: "#/components/requestBodies/WorkflowInput" }
@@ -976,6 +1156,203 @@ paths:
               schema: { $ref: "#/components/schemas/Workflow" }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/workflows/import:
+    post:
+      operationId: importWorkflow
+      tags: [Workflows]
+      summary: Create a workflow from an exported file
+      description: |
+        The file is checked in this order: version of the format, integrity, content, then the rules of
+        the creation of a workflow, then the services that the user has connected. A refusal creates
+        nothing, and nothing of the file is executed. The new workflow belongs to the user, acts with
+        their own accounts, and is paused unless `enabled` is true. As for a creation,
+        `503 server.unavailable` can leave it saved: repeat the request with the same `Idempotency-Key`.
+
+        With `dryRun`, nothing is created: the answer is a `200` that lists the services and the settings
+        to fill in. A service to connect and an empty setting are then no error; the other refusals stay.
+
+        Codes of a `422`, besides those of the creation:
+
+        - `import.invalid_format`: not a workflow file, or not one that follows its version;
+        - `import.unsupported_version`: the server does not read this version of the format;
+        - `import.integrity_failed`: the file was damaged or edited since the export;
+        - `import.service_missing`: `errors` has one entry per service to connect, with its `serviceId`
+          and the code `import.service_missing`, or `connection.needs_reauth` for an expired access;
+        - `request.validation_failed`: a `field` starts with `/file` for what the file holds and with
+          `/params/{nodeId}/{param}` for a setting. An empty required setting is `validation.required`, a
+          value for anything but a setting `validation.invalid`. A file that gives a personal parameter
+          any value but a reference is refused with `workflow.invalid_param`: an export never does.
+
+        Repeating the request with the same `Idempotency-Key` returns the workflow as it is now, or
+        `workflow.not_found` when it was deleted.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [file]
+              additionalProperties: false
+              properties:
+                file:
+                  type: object
+                  description: The content of the file, a `WorkflowFile`, sent as it was exported.
+                  x-go-type: json.RawMessage
+                params: { $ref: "#/components/schemas/SettingValues" }
+                name:
+                  type: string
+                  description: Replaces the name that the file gives.
+                  minLength: 1
+                  maxLength: 100
+                enabled: { type: boolean, description: "Omitted, the new workflow is paused." }
+                dryRun: { type: boolean, description: Check the file and create nothing. }
+      responses:
+        "200":
+          description: "Dry run: what the import would create and what it still needs."
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportPreview" }
+        "201":
+          description: Workflow created as version 1.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workflow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/store/templates:
+    get:
+      operationId: listTemplates
+      tags: [Store]
+      summary: The templates of the official Store
+      description: |
+        The published templates that match every given filter, the featured ones first. Codes:
+        `auth.unauthenticated`.
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Text to look for in the name and the summary, in both languages, whatever the case and the accents.
+          schema: { type: string, maxLength: 100 }
+        - name: category
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/TemplateCategory" }
+        - name: serviceId
+          in: query
+          required: false
+          description: Service used by any step of the template.
+          schema: { $ref: "#/components/schemas/CatalogId" }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: A page of templates.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplatePage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/store/templates/{slug}:
+    parameters:
+      - $ref: "#/components/parameters/TemplateSlug"
+    get:
+      operationId: getTemplate
+      tags: [Store]
+      summary: What a template does and what it needs from the user
+      description: |
+        The services come with what the user has of each, so no second call is needed. Codes:
+        `auth.unauthenticated`, `store.not_found` (unknown or unpublished).
+      responses:
+        "200":
+          description: The template.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TemplateDetail" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/store/templates/{slug}/install:
+    parameters:
+      - $ref: "#/components/parameters/TemplateSlug"
+    post:
+      operationId: installTemplate
+      tags: [Store]
+      summary: Create a workflow from a template
+      description: |
+        The new workflow belongs to the user, acts with their own accounts, and is paused unless
+        `enabled` is true. It goes through the checks of the creation of a workflow, and a refusal
+        creates nothing. As for a creation, `503 server.unavailable` can leave it saved: repeat the
+        request with the same `Idempotency-Key`. It is then an ordinary workflow: a later version of the
+        template does not change it. The repetition returns the workflow as it is now, even if the template
+        changed or left the Store since, or `workflow.not_found` when it was deleted.
+
+        Codes, besides those of the creation: `store.not_found`; `store.service_missing` (`422`), where
+        `errors` has one entry per service to connect, with its `serviceId` and the code
+        `store.service_missing`, or `connection.needs_reauth` for an expired access. In a
+        `request.validation_failed`, a `field` is `/params/{nodeId}/{param}` for a setting: an empty
+        required one is `validation.required`, a value for anything but a setting `validation.invalid`.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                params:
+                  allOf: [{ $ref: "#/components/schemas/SettingValues" }]
+                  description: |
+                    Values of the settings, by node id and then by parameter. A setting left out takes
+                    the `suggestion` of the template; one sent as an empty text stays empty.
+                language:
+                  type: string
+                  description: Language of the name, of the description and of the suggestions.
+                  enum: [en, fr]
+                  default: en
+                name:
+                  type: string
+                  description: Replaces the name of the template.
+                  minLength: 1
+                  maxLength: 100
+                enabled: { type: boolean, description: "Omitted, the new workflow is paused." }
+      responses:
+        "201":
+          description: Workflow created as version 1.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workflow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
         default: { $ref: "#/components/responses/Error" }
@@ -1005,9 +1382,16 @@ paths:
       tags: [Workflows]
       summary: Save a new version of a workflow
       description: |
-        Same checks and codes as the creation, plus `workflow.not_found`. Earlier versions are kept
-        unchanged for the runs that used them. `503 server.unavailable` can leave the new version
-        saved while the engine was not told: repeat the request.
+        Same checks and codes as the creation, plus `workflow.not_found`. Without `description` or
+        `enabled`, the stored value is kept: a paused workflow stays paused. Earlier versions are kept
+        unchanged for the runs that used them.
+
+        `409 workflow.service_not_connected`, with nothing saved, when the workflow becomes enabled and
+        uses a service that is not connected, or when it is enabled already and the new graph adds one.
+        A service that its graph already used never refuses an edit, even when its connection is lost.
+
+        `503 server.unavailable` can leave the new version saved while the engine was not told: repeat
+        the request.
       requestBody: { $ref: "#/components/requestBodies/WorkflowInput" }
       responses:
         "200":
@@ -1020,28 +1404,40 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
         default: { $ref: "#/components/responses/Error" }
     patch:
       operationId: setWorkflowEnabled
       tags: [Workflows]
-      summary: Enable or disable a workflow, without creating a version
+      summary: Enable, disable, rename or describe a workflow, without creating a version
       description: |
-        Codes: `auth.unauthenticated`, `workflow.not_found`. `503 server.unavailable` can leave the
-        new state saved while the engine was not told: repeat the request.
+        Changes the fields sent and keeps the others; at least one is required
+        (`validation.required`). Codes: `auth.unauthenticated`, `workflow.not_found`.
+
+        On a paused workflow, `enabled: true` answers `409 workflow.service_not_connected` and changes
+        nothing while one of its services is not connected. `errors` has one entry per service, on
+        `/enabled` and with the `nodeId` of its first node: `connection.not_found` (never connected) or
+        `connection.needs_reauth`. The same request succeeds once they are connected. On a workflow that
+        is enabled already, it is always accepted.
+
+        When `enabled` is sent, `503 server.unavailable` can leave the change saved while the engine was
+        not told: repeat the request.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [enabled]
+              minProperties: 1
               additionalProperties: false
               properties:
                 enabled: { type: boolean }
+                name: { type: string, minLength: 1, maxLength: 100 }
+                description: { $ref: "#/components/schemas/WorkflowDescription" }
       responses:
         "200":
-          description: The workflow with its new state.
+          description: The workflow with its changes.
           headers:
             X-Request-ID: { $ref: "#/components/headers/RequestID" }
           content:
@@ -1050,6 +1446,7 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationFailed" }
         default: { $ref: "#/components/responses/Error" }
     delete:
@@ -1067,6 +1464,148 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/workflows/{workflowId}/duplicate:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    post:
+      operationId: duplicateWorkflow
+      tags: [Workflows]
+      summary: Copy a workflow into a new one, paused
+      description: |
+        The copy has the current graph and the description of the workflow, its name followed by
+        ` (copy)`, and no run history. The graph is checked as at the creation: a `422` points into the
+        graph of the workflow copied.
+
+        Codes: `auth.unauthenticated`, `workflow.not_found`, `workflow.limit_reached`. Repeating the
+        request with the same `Idempotency-Key` returns the first copy as it is now, or
+        `workflow.not_found` when it was deleted.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "201":
+          description: The copy, at version 1 when it has just been created.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workflow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/workflows/{workflowId}/export:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    get:
+      operationId: exportWorkflow
+      tags: [Workflows]
+      summary: The current version of a workflow as a file to share
+      description: |
+        The file holds the steps, their order, the condition and the texts. It never holds an account, a
+        connection, a token or the history. A parameter marked `personal` in the catalogue is left out
+        and listed in `settings`, unless it is a reference. The texts, and the value that a condition
+        compares with, are exported as typed: warn the user before the file is shared. The same version gives the same bytes, as
+        long as the catalogue marks the same parameters. The format is described in
+        `docs/en/server/area-file-format.md`.
+
+        Codes: `auth.unauthenticated`, `workflow.not_found`.
+      responses:
+        "200":
+          description: The file, named after the workflow and ending with `.area.json`.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Content-Disposition:
+              required: true
+              description: "`attachment`, with the name of the file."
+              schema: { type: string }
+          content:
+            application/vnd.area.workflow+json:
+              schema: { $ref: "#/components/schemas/WorkflowFile" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/workflows/{workflowId}/versions:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+    get:
+      operationId: listWorkflowVersions
+      tags: [Workflows]
+      summary: Versions of a workflow, newest first
+      description: "Items carry no `graph`. Codes: `auth.unauthenticated`, `workflow.not_found`."
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of versions.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowVersionPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/workflows/{workflowId}/versions/{version}:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+      - $ref: "#/components/parameters/WorkflowVersionNumber"
+    get:
+      operationId: getWorkflowVersion
+      tags: [Workflows]
+      summary: A version of a workflow with its graph
+      description: |
+        The version of a run is its `workflowVersion`. Codes: `auth.unauthenticated`,
+        `workflow.not_found`, `workflow.version_not_found`.
+      responses:
+        "200":
+          description: The version, as it was saved.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkflowVersion" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/workflows/{workflowId}/versions/{version}/restore:
+    parameters:
+      - $ref: "#/components/parameters/WorkflowId"
+      - $ref: "#/components/parameters/WorkflowVersionNumber"
+    post:
+      operationId: restoreWorkflowVersion
+      tags: [Workflows]
+      summary: Save the graph of an earlier version as a new version
+      description: |
+        Same as saving that graph again with `PUT /v1/workflows/{workflowId}`: the name, the description
+        and the state of the workflow are kept, and the graph is checked against the catalogue of today.
+        A `422` points into the graph of the version. Repeating the request adds one more version.
+
+        Codes: `auth.unauthenticated`, `workflow.not_found`, `workflow.version_not_found`.
+      responses:
+        "200":
+          description: The workflow at its new version.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Workflow" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
         default: { $ref: "#/components/responses/Error" }
 
   /v1/workflows/{workflowId}/runs:
@@ -1091,6 +1630,134 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: startRun
+      tags: [Runs]
+      summary: Run a workflow now, without waiting for its trigger
+      description: |
+        Answers before any step has run: follow the run with `GET /v1/runs/{runId}`. The run executes the
+        current version, and its reactions act for real. `triggerValues` stand for what the trigger would
+        have published; a reaction that needs a value left out fails with `template.missing_value`.
+
+        With an `Idempotency-Key`, the same request returns the first run, even when the workflow was
+        edited or disabled since. Without one, each request starts a run.
+
+        Codes: `auth.unauthenticated`, `workflow.not_found`, `409 workflow.disabled`,
+        `409 idempotency.key_reused` (the key started a run of another workflow, or with other values),
+        `429 run.rate_limited` (runs started by one user in a minute). A `422` names each key that the
+        trigger does not publish, or whose value has another type or a null character, at
+        `/triggerValues/<key>` (`validation.invalid`).
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RunDemand" }
+      responses:
+        "202":
+          description: The run is queued.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunStarted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/runs:
+    get:
+      operationId: listAllRuns
+      tags: [Runs]
+      summary: Execution history of all the workflows of the user, newest first
+      description: |
+        Filters combine: a run is listed when it passes all of them. Codes: `auth.unauthenticated`,
+        `request.validation_failed` (`from` after `to`).
+
+        What a history shows, and where it is:
+
+        | Shown | Status of the run |
+        |---|---|
+        | Nothing to do | `succeeded` with `nothingToDo` |
+        | Retry planned | `retrying`, for `nextRetryAt` |
+        | Waiting for a review | `suspended` |
+        | Refused in review | `rejected` |
+        | Review timed out | `expired` |
+
+        The runs of a deleted workflow stay listed, without `workflowName`, `workflowVersion`,
+        `nodes` and `nothingToDo`; `GET /v1/runs/{runId}` answers `404` for them. Those four fields are
+        also absent from every run of the page while the workflows cannot be read: the history is
+        answered without them, and has them again later. With `q`, the answer is then
+        `503 server.unavailable`, since the names are needed to filter.
+      parameters:
+        - $ref: "#/components/parameters/RunWorkflow"
+        - name: status
+          in: query
+          required: false
+          description: Only the runs in one of these states. Repeat the parameter to give several.
+          schema:
+            type: array
+            maxItems: 8
+            items: { $ref: "#/components/schemas/RunStatus" }
+        - name: group
+          in: query
+          required: false
+          description: |
+            - `attention`: the user has something to do. The run is `suspended`, or it is `failed` with
+              the code `connection.needs_reauth` or `connection.not_found`. Such a failed run stays in
+              the group once the service is connected again.
+            - `review`: the run is `suspended`, `rejected` or `expired`.
+          schema: { type: string, enum: [attention, review] }
+        - $ref: "#/components/parameters/RunsFrom"
+        - $ref: "#/components/parameters/RunsTo"
+        - $ref: "#/components/parameters/RunSearch"
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page of runs.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunSummaryPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/runs/counts:
+    get:
+      operationId: countRuns
+      tags: [Runs]
+      summary: Number of runs per status and per group
+      description: |
+        For the filters of `GET /v1/runs`: with the same `workflowId`, `from`, `to` and `q`, each count
+        is the number of runs that the list gives for that `status` or `group` over all its pages.
+        Codes: `auth.unauthenticated`, `request.validation_failed` (`from` after `to`).
+      parameters:
+        - $ref: "#/components/parameters/RunWorkflow"
+        - $ref: "#/components/parameters/RunsFrom"
+        - $ref: "#/components/parameters/RunsTo"
+        - $ref: "#/components/parameters/RunSearch"
+      responses:
+        "200":
+          description: The counts.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunCounts" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
         default: { $ref: "#/components/responses/Error" }
 
   /v1/stats:
@@ -1145,19 +1812,141 @@ paths:
         `connection.needs_reauth`, `provider.rejected`, `provider.rate_limited`,
         `provider.unavailable`, `template.missing_value`, `template.too_large` (a value over 256 KiB
         once its references are replaced), among others.
+
+        A client that polls sends the `ETag` of the last answer back in `If-None-Match`, and gets `304`
+        while the run has not changed.
       parameters:
         - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-None-Match, in: header, required: false, schema: { type: string } }
       responses:
         "200":
           description: The run.
           headers:
             X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            ETag: { required: true, schema: { type: string } }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Run" }
+        "304":
+          description: The run has not changed since the version given in `If-None-Match`.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            ETag: { required: true, schema: { type: string } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/runs/{runId}/replay:
+    post:
+      operationId: replayRun
+      tags: [Runs]
+      summary: Replay a failed run from the step that failed
+      description: |
+        Creates a new run of the same version, whose `replayOf` is this one, and answers before any step
+        has run. The steps that had succeeded are not executed again: the new run shows them with
+        `reused`. This run does not change. A run is replayed once: a replay that fails is itself
+        replayed.
+
+        A disabled workflow can be replayed. Repeating the request with the same `Idempotency-Key`
+        returns the first replay. Replays count in the limit of the runs started by hand. Codes:
+        `auth.unauthenticated`, `run.not_found`, `run.not_replayable` (the run did not fail, or its
+        workflow was deleted), `run.already_replayed`, `run.rate_limited`.
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: The replay is queued.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunStarted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/dead-letters:
+    get:
+      operationId: listDeadLetters
+      tags: [Runs]
+      summary: The failed runs of the user, kept to be inspected and replayed
+      description: |
+        Newest first. Every run that fails leaves one dead letter: after its last attempt when the error
+        was transient, at once otherwise. The run itself stays in the history as `failed`. Codes:
+        `auth.unauthenticated`, `request.invalid` (unknown cursor).
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: replayed
+          in: query
+          required: false
+          description: Only those already replayed (`true`), or only the others (`false`).
+          schema: { type: boolean }
+      responses:
+        "200":
+          description: One page of dead letters.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeadLetterPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/dead-letters/{deadLetterId}:
+    get:
+      operationId: getDeadLetter
+      tags: [Runs]
+      summary: A dead letter with the inputs of its failed step
+      description: "Codes: `auth.unauthenticated`, `dead_letter.not_found`."
+      parameters:
+        - { name: deadLetterId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The dead letter.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeadLetter" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/dead-letters/{deadLetterId}/replay:
+    post:
+      operationId: replayDeadLetter
+      tags: [Runs]
+      summary: Replay the run of a dead letter
+      description: |
+        Same as `POST /v1/runs/{runId}/replay` for the run of this dead letter, which then has a
+        `replayRunId`. Codes: `auth.unauthenticated`, `dead_letter.not_found`, `run.not_replayable`,
+        `run.already_replayed`, `run.rate_limited`.
+      parameters:
+        - { name: deadLetterId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: The replay is queued.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunStarted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         default: { $ref: "#/components/responses/Error" }
 
 components:
@@ -1180,6 +1969,34 @@ components:
       required: false
       description: "`nextCursor` of the previous page."
       schema: { type: string, maxLength: 512 }
+    RunWorkflow:
+      name: workflowId
+      in: query
+      required: false
+      description: Only the runs of this workflow. Another user's workflow has none.
+      schema: { type: string, format: uuid }
+    RunsFrom:
+      name: from
+      in: query
+      required: false
+      description: |
+        Only the runs created at this time or later, in RFC 3339. Midnight of the user gives the runs
+        of their day. An offset is written `%2B02:00`: a bare `+` is a space in a URL.
+      schema: { type: string, format: date-time }
+    RunsTo:
+      name: to
+      in: query
+      required: false
+      description: Only the runs created before this time.
+      schema: { type: string, format: date-time }
+    RunSearch:
+      name: q
+      in: query
+      required: false
+      description: |
+        Only the runs of the workflows whose current name contains this text, whatever the case and the
+        accents.
+      schema: { type: string, minLength: 1, maxLength: 100 }
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -1196,6 +2013,17 @@ components:
       in: path
       required: true
       schema: { type: string, format: uuid }
+    WorkflowVersionNumber:
+      name: version
+      in: path
+      required: true
+      schema: { type: integer, format: int32, minimum: 1 }
+
+    TemplateSlug:
+      name: slug
+      in: path
+      required: true
+      schema: { $ref: "#/components/schemas/TemplateSlug" }
   requestBodies:
     WorkflowInput:
       required: true
@@ -1207,6 +2035,12 @@ components:
             additionalProperties: false
             properties:
               name: { type: string, minLength: 1, maxLength: 100 }
+              description: { $ref: "#/components/schemas/WorkflowDescription" }
+              enabled:
+                type: boolean
+                description: |
+                  Omitted, an existing workflow keeps its state, and a new one is enabled if every
+                  service it uses is connected, paused otherwise.
               graph: { $ref: "#/components/schemas/Graph" }
   responses:
     BadRequest:
@@ -1243,8 +2077,9 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
     Conflict:
       description: |
-        The request conflicts with an earlier one with the same `Idempotency-Key`, a limit of the
-        account is reached, or its second factor is not in the state that the operation needs.
+        The request conflicts with an earlier one with the same `Idempotency-Key`, with the state of the
+        resource, a limit of the account is reached, a service is not connected, or the second factor of
+        the account is not in the state that the operation needs.
       headers:
         X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
@@ -1260,12 +2095,45 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     TooManyRequests:
-      description: Too many attempts (`auth.rate_limited`).
+      description: Too many attempts (`auth.rate_limited`), or too many runs started (`run.rate_limited`).
       headers:
         X-Request-ID: { $ref: "#/components/headers/RequestID" }
         Retry-After:
           description: Seconds to wait before the next attempt.
           schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    NeedsReauth:
+      description: The user has to connect the service again (`connection.needs_reauth`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    OptionsRefused:
+      description: |
+        No such list of choices (`options.unknown_source`), or the third-party service refuses to give it
+        (`provider.rejected`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ProviderRateLimited:
+      description: The third-party service refuses more requests for now (`provider.rate_limited`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        Retry-After:
+          description: Seconds to wait before the next attempt.
+          schema: { type: integer, minimum: 1 }
+      content:
+        application/problem+json:
+          schema: { $ref: "#/components/schemas/Problem" }
+    ExchangeFailed:
+      description: The third-party service did not give access (`connection.exchange_failed`).
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
@@ -1318,6 +2186,9 @@ components:
         code: { $ref: "#/components/schemas/ErrorCode" }
         message: { type: string, description: English text for developers. }
         nodeId: { $ref: "#/components/schemas/NodeId" }
+        serviceId:
+          allOf: [{ $ref: "#/components/schemas/CatalogId" }]
+          description: Service to connect first.
     HealthStatus:
       type: string
       enum: [ok, fail]
@@ -1377,12 +2248,46 @@ components:
           additionalProperties: false
           properties:
             type: { type: string, enum: [oauth2, none] }
+        category:
+          type: string
+          description: |
+            What the service is about: `dev`, `streaming`, `music`, `organization` or `communication`.
+            Clients translate it; the list may grow, so an unknown value goes with the others.
+          pattern: "^[a-z][a-z0-9_]{0,63}$"
+          example: dev
+        display: { $ref: "#/components/schemas/ServiceDisplay" }
+        permissions:
+          type: array
+          description: What connecting the service allows. Absent when it asks for no permission.
+          items: { $ref: "#/components/schemas/Permission" }
         actions:
           type: array
           items: { $ref: "#/components/schemas/Component" }
         reactions:
           type: array
           items: { $ref: "#/components/schemas/Component" }
+    ServiceDisplay:
+      type: object
+      description: How to draw a service whose logo the client does not have.
+      required: [mark, color]
+      additionalProperties: false
+      properties:
+        mark: { type: string, pattern: "^[A-Z][a-z0-9]$", example: Gh }
+        color:
+          type: string
+          description: Name of a colour token of the clients, which gives its value in each theme.
+          enum: [mandarine, curacao, litchi, pistache, grenadine, orgeat, cassis]
+    Permission:
+      type: object
+      description: What one scope allows, in words.
+      required: [scope, description]
+      additionalProperties: false
+      properties:
+        scope:
+          type: string
+          description: Name of the scope at the service. Several permissions can share it.
+          example: public_repo
+        description: { $ref: "#/components/schemas/LocalizedText" }
     Component:
       type: object
       description: An action or a reaction.
@@ -1423,6 +2328,40 @@ components:
         minimum: { type: number, format: double }
         maximum: { type: number, format: double }
         pattern: { type: string }
+        personal:
+          type: boolean
+          description: |
+            The value is secret or belongs to the account of the user, such as a repository: an exported
+            file leaves it out, and whoever imports the file fills it in. Absent when false.
+        options: { $ref: "#/components/schemas/ParamOptions" }
+    ParamOptions:
+      type: object
+      description: |
+        The value can be chosen in a list, read with `GET /v1/services/{serviceId}/options`. A value out
+        of the list stays valid, as a `{{ reference }}` does.
+      required: [source]
+      additionalProperties: false
+      properties:
+        source: { type: string, example: github.repositories }
+        dependsOn:
+          description: Parameter of the same component whose value is the `parent` of the list.
+          type: string
+    OptionPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Option" }
+        nextCursor: { type: string }
+    Option:
+      type: object
+      required: [value, label]
+      additionalProperties: false
+      properties:
+        value: { type: string, description: What the parameter takes. }
+        label: { type: string, description: Name to show. It comes from the service and is not translated. }
     User:
       type: object
       required: [id, email, emailConfirmed, createdAt]
@@ -1572,8 +2511,45 @@ components:
         id: { type: string, format: uuid }
         serviceId: { $ref: "#/components/schemas/CatalogId" }
         status: { type: string, enum: [connected, needs_reauth] }
+        statusReason:
+          type: string
+          enum: [revoked, expired]
+          description: |
+            Why the service has to be connected again, only with `needs_reauth`. `revoked`: the service
+            refuses the access it gave, withdrawn by the user or by the service. `expired`: the access
+            has run out and the service gives no way to renew it.
+        statusChangedAt:
+          description: Since when the connection has its status.
+          allOf: [{ $ref: "#/components/schemas/Timestamp" }]
         accountLabel: { type: string, description: Name of the third-party account. }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
+        permissions:
+          type: array
+          description: |
+            What the user has allowed, from the `permissions` of the service in `/about.json`. One that
+            is listed there and not here was refused, or is asked for since a later version. Absent when
+            none is known.
+          items: { $ref: "#/components/schemas/Permission" }
+        dependents:
+          type: array
+          maxItems: 50
+          description: |
+            Workflows that use the service, newest first, paused ones included. Absent when they cannot
+            be read for now, as `dependentCount`.
+          items: { $ref: "#/components/schemas/Dependent" }
+        dependentCount:
+          type: integer
+          minimum: 0
+          description: How many workflows use the service, more than `dependents` holds above 50.
+    Dependent:
+      type: object
+      description: A workflow that uses a service.
+      required: [workflowId, name, enabled]
+      additionalProperties: false
+      properties:
+        workflowId: { type: string, format: uuid }
+        name: { type: string }
+        enabled: { type: boolean }
     ConnectionPage:
       type: object
       required: [items]
@@ -1624,10 +2600,16 @@ components:
           type: string
           description: |
             Exactly one reference, looked up and not rendered: when it has no value, `exists` is
-            false and the other operators fail the step with `template.missing_value`.
+            false, `is_empty` is true and the other operators fail the step with
+            `template.missing_value`.
           example: "{{ trigger.title }}"
-        operator: { type: string, enum: [equals, contains, gt, lt, exists] }
-        compareTo: { type: string, description: "Literal, absent with `exists`." }
+        operator:
+          type: string
+          enum: [equals, not_equals, contains, gt, lt, exists, is_empty]
+          description: |
+            `is_empty` is true for a missing value and for an empty text; an empty text `exists`. More
+            operators may be added: a client shows one that it does not know as it is.
+        compareTo: { type: string, description: "Literal, absent with `exists` and `is_empty`." }
     Edge:
       type: object
       required: [from, to, branch]
@@ -1639,6 +2621,13 @@ components:
           type: string
           description: "`true` and `false` leave a condition; `next` leaves any other node."
           enum: [next, "true", "false"]
+    WorkflowDescription:
+      type: string
+      maxLength: 280
+      description: |
+        What the workflow is for, on one line: no control character. An empty text removes it, and a
+        workflow without one omits the field.
+      example: Tell the team on Discord when a bug is reported
     Workflow:
       type: object
       required: [id, name, enabled, version, graph, createdAt, updatedAt]
@@ -1646,11 +2635,111 @@ components:
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
+        description: { $ref: "#/components/schemas/WorkflowDescription" }
         enabled: { type: boolean }
         version: { type: integer, minimum: 1 }
         graph: { $ref: "#/components/schemas/Graph" }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
         updatedAt: { $ref: "#/components/schemas/Timestamp" }
+        blockers:
+          type: array
+          description: |
+            Services to connect before the workflow can run, empty when there is none. Absent when the
+            connections could not be read, and in the list.
+          items: { $ref: "#/components/schemas/WorkflowBlocker" }
+        summary: { $ref: "#/components/schemas/WorkflowSummary" }
+    WorkflowSummary:
+      type: object
+      description: What a list shows of a workflow. Only in `GET /v1/workflows`.
+      required: [serviceIds]
+      additionalProperties: false
+      properties:
+        serviceIds:
+          type: array
+          description: Services used, in the order of the nodes, each once.
+          items: { $ref: "#/components/schemas/CatalogId" }
+        attention:
+          type: string
+          enum: [none, failed, needs_reauth, service_missing]
+          description: |
+            Why the workflow needs its owner. `service_missing`: a service was never connected;
+            `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed, and the
+            workflow was not edited since it began. When several hold, the first in this order. Absent
+            when it could not be read.
+        lastRun: { $ref: "#/components/schemas/WorkflowLastRun" }
+        runningStep: { $ref: "#/components/schemas/WorkflowRunningStep" }
+      example:
+        serviceIds: [github, discord]
+        attention: none
+        lastRun: { id: 0198c0de-0000-7000-8000-00000000000b, status: running, createdAt: "2026-12-14T09:00:00Z" }
+        runningStep: { index: 2, total: 3, nodeId: announce }
+    WorkflowLastRun:
+      type: object
+      description: Newest run, finished or not. Absent when the workflow never ran or when it could not be read.
+      required: [id, status, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [queued, running, retrying, suspended, succeeded, failed, rejected, expired]
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+    WorkflowRunningStep:
+      type: object
+      description: |
+        How far the last run is, while it is `running` or `retrying`. Absent when the workflow was edited
+        since the run began.
+      required: [index, total, nodeId]
+      additionalProperties: false
+      properties:
+        index: { type: integer, minimum: 1, description: "From 1, the trigger." }
+        total: { type: integer, minimum: 1, description: Steps of the longest way through this one. }
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+    WorkflowCounts:
+      type: object
+      description: |
+        Workflows that match every filter but `state`. Only on the first page. A workflow that needs
+        attention is also counted in `on` or `paused`.
+      required: [all, "on", paused]
+      additionalProperties: false
+      properties:
+        all: { type: integer, minimum: 0 }
+        "on": { type: integer, minimum: 0 }
+        paused: { type: integer, minimum: 0 }
+        attention: { type: integer, minimum: 0, description: Absent when it could not be read. }
+    WorkflowBlocker:
+      type: object
+      required: [serviceId, reason]
+      additionalProperties: false
+      properties:
+        serviceId: { $ref: "#/components/schemas/CatalogId" }
+        reason:
+          type: string
+          enum: [missing, needs_reauth]
+          description: "`missing`: never connected. `needs_reauth`: the service no longer accepts the access."
+    WorkflowVersionSummary:
+      type: object
+      required: [version, createdAt, nodeCount]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        nodeCount: { type: integer, minimum: 0, description: "Trigger, condition and reactions." }
+    WorkflowVersionPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WorkflowVersionSummary" } }
+        nextCursor: { type: string }
+    WorkflowVersion:
+      type: object
+      required: [version, createdAt, graph]
+      additionalProperties: false
+      properties:
+        version: { type: integer, minimum: 1 }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        graph: { $ref: "#/components/schemas/Graph" }
     WorkflowPage:
       type: object
       required: [items]
@@ -1658,6 +2747,185 @@ components:
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Workflow" } }
         nextCursor: { type: string }
+        counts: { $ref: "#/components/schemas/WorkflowCounts" }
+    WorkflowFile:
+      type: object
+      description: An exported workflow, version 1 of the format.
+      required: [format, formatVersion, name, graph, integrity]
+      additionalProperties: false
+      properties:
+        format: { type: string, enum: [area.workflow] }
+        formatVersion: { type: integer, minimum: 1, maximum: 1 }
+        name: { type: string, minLength: 1, maxLength: 100 }
+        description: { $ref: "#/components/schemas/WorkflowDescription" }
+        graph: { $ref: "#/components/schemas/Graph" }
+        settings:
+          type: array
+          description: The parameters that the file leaves to whoever imports it. Absent when there is none.
+          items:
+            type: object
+            required: [nodeId, param]
+            additionalProperties: false
+            properties:
+              nodeId: { $ref: "#/components/schemas/NodeId" }
+              param: { type: string }
+        integrity:
+          type: object
+          description: |
+            SHA-256 of the file without this field, in canonical JSON (RFC 8785). It shows a file
+            damaged or edited by hand. It is not a signature: it does not say who wrote the file.
+          required: [algorithm, digest]
+          additionalProperties: false
+          properties:
+            algorithm: { type: string, enum: [sha256] }
+            digest: { type: string, pattern: "^[0-9a-f]{64}$" }
+    SettingValues:
+      type: object
+      description: |
+        Values of the settings, by node id and then by parameter. An empty text leaves the parameter out.
+      example: { trigger: { repository: octo/repo } }
+      maxProperties: 100
+      additionalProperties: { type: object, additionalProperties: true }
+    ImportPreview:
+      type: object
+      required: [name, requiredServices, settings, personalParams]
+      additionalProperties: false
+      properties:
+        name: { type: string }
+        description: { $ref: "#/components/schemas/WorkflowDescription" }
+        requiredServices:
+          type: array
+          description: The services of the workflow, in the order of its nodes.
+          items: { $ref: "#/components/schemas/RequiredService" }
+        settings:
+          type: array
+          description: The parameters to send in `params`.
+          items: { $ref: "#/components/schemas/WorkflowSetting" }
+        personalParams:
+          type: array
+          description: |
+            The parameters that belong to an account and that the file fills itself, such as the repository
+            of a comment. Show them before the import: the author of the file chose where the workflow
+            writes, not the user.
+          items: { $ref: "#/components/schemas/FilledParam" }
+    FilledParam:
+      type: object
+      required: [nodeId, param, label, value]
+      additionalProperties: false
+      properties:
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        param: { type: string }
+        label: { $ref: "#/components/schemas/LocalizedText" }
+        value:
+          type: string
+          description: One reference to an earlier step.
+          example: "{{ trigger.repository }}"
+    RequiredService:
+      type: object
+      required: [serviceId, state]
+      additionalProperties: false
+      properties:
+        serviceId: { $ref: "#/components/schemas/CatalogId" }
+        state:
+          type: string
+          description: |
+            `missing` and `needs_reauth` prevent the creation; `not_needed` is for a service without accounts.
+          enum: [connected, needs_reauth, missing, not_needed]
+        accountLabel: { type: string, description: Name of the connected account. }
+    WorkflowSetting:
+      type: object
+      required: [nodeId, param, label, required]
+      additionalProperties: false
+      properties:
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        param: { type: string }
+        label: { $ref: "#/components/schemas/LocalizedText" }
+        required: { type: boolean }
+    TemplateSlug:
+      type: string
+      pattern: "^[a-z0-9]+(-[a-z0-9]+)*$"
+      maxLength: 64
+      example: share-your-sound
+    TemplateCategory:
+      type: string
+      description: |
+        `dev`, `streaming`, `music` or `organization`. A later version may add one: a client shows an
+        unknown category without a filter of its own.
+      pattern: "^[a-z][a-z0-9_]{0,63}$"
+      example: music
+    TemplatePage:
+      type: object
+      required: [items, total]
+      additionalProperties: false
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Template" }
+        nextCursor: { type: string, description: Absent on the last page. }
+        total: { type: integer, minimum: 0, description: "Templates that match, over all the pages." }
+    Template:
+      type: object
+      required: [slug, name, summary, category, color, featured, serviceIds, version, updatedOn]
+      additionalProperties: false
+      properties:
+        slug: { $ref: "#/components/schemas/TemplateSlug" }
+        name: { $ref: "#/components/schemas/LocalizedText" }
+        summary: { $ref: "#/components/schemas/LocalizedText" }
+        category: { $ref: "#/components/schemas/TemplateCategory" }
+        color:
+          type: string
+          description: Name of a colour token of the clients.
+          enum: [mandarine, curacao, litchi, pistache, grenadine, orgeat, cassis]
+        featured: { type: boolean }
+        serviceIds:
+          type: array
+          description: Service of each step, in order. The same one may come back.
+          items: { $ref: "#/components/schemas/CatalogId" }
+        version: { type: integer, minimum: 1, description: Raised by each change of the template. }
+        updatedOn: { type: string, format: date, description: Day of the last change. }
+    TemplateDetail:
+      type: object
+      required: [template, description, steps, requiredServices, settings]
+      additionalProperties: false
+      properties:
+        template: { $ref: "#/components/schemas/Template" }
+        description: { $ref: "#/components/schemas/LocalizedText" }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/TemplateStep" }
+        requiredServices:
+          type: array
+          description: The services of the template, each once, in the order of the steps.
+          items: { $ref: "#/components/schemas/RequiredService" }
+        settings:
+          type: array
+          description: What the user fills in.
+          items: { $ref: "#/components/schemas/TemplateSetting" }
+    TemplateStep:
+      type: object
+      description: "A node of the template. `serviceId` and `componentId` are absent for a condition."
+      required: [nodeId, kind, title]
+      additionalProperties: false
+      properties:
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        kind: { type: string, enum: [trigger, reaction, condition] }
+        serviceId: { $ref: "#/components/schemas/CatalogId" }
+        componentId: { $ref: "#/components/schemas/CatalogId" }
+        title: { $ref: "#/components/schemas/LocalizedText" }
+    TemplateSetting:
+      type: object
+      description: A setting has either a `suggestion` or an `example`.
+      required: [nodeId, param, label, required]
+      additionalProperties: false
+      properties:
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        param: { type: string }
+        label: { $ref: "#/components/schemas/LocalizedText" }
+        required: { type: boolean }
+        suggestion:
+          allOf: [{ $ref: "#/components/schemas/LocalizedText" }]
+          description: Value used when the user gives none. It may hold references.
+        example: { type: string, description: Shape of a value that only the user knows. }
     Run:
       type: object
       required: [id, workflowId, workflowVersion, status, createdAt]
@@ -1666,18 +2934,60 @@ components:
         id: { type: string, format: uuid }
         workflowId: { type: string, format: uuid }
         workflowVersion: { type: integer, minimum: 1 }
-        status:
+        workflowName:
           type: string
-          enum: [queued, running, retrying, suspended, succeeded, failed, rejected, expired]
+          description: Current name of the workflow.
+        status: { $ref: "#/components/schemas/RunStatus" }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
         startedAt: { $ref: "#/components/schemas/Timestamp" }
         finishedAt: { $ref: "#/components/schemas/Timestamp" }
+        durationMs: { $ref: "#/components/schemas/RunDuration" }
+        nextRetryAt: { $ref: "#/components/schemas/NextRetryAt" }
         failedNodeId: { $ref: "#/components/schemas/NodeId" }
+        lastNodeId: { $ref: "#/components/schemas/NodeId" }
         errorCode: { $ref: "#/components/schemas/ErrorCode" }
+        nothingToDo: { $ref: "#/components/schemas/NothingToDo" }
+        replayOf: { $ref: "#/components/schemas/ReplayOf" }
+        replayRunId:
+          type: string
+          format: uuid
+          description: |
+            Run that replays this one. Absent when none does: a failed run can then be replayed. Only in
+            `GET /v1/runs/{runId}`.
+        nodes: { $ref: "#/components/schemas/RunNodes" }
         steps:
           type: array
           description: Nodes reached, in order. Only in `GET /v1/runs/{runId}`.
           items: { $ref: "#/components/schemas/RunStep" }
+        skippedSteps:
+          type: array
+          description: |
+            Nodes that the run did not and will not reach, with the reason. Only in `GET /v1/runs/{runId}`.
+            Of the runs that finished before this field existed, only the failed ones have it.
+          items: { $ref: "#/components/schemas/SkippedStep" }
+        triggerOutputs:
+          type: object
+          additionalProperties: true
+          description: Values received from the trigger. Only in `GET /v1/runs/{runId}`.
+    RunDemand:
+      type: object
+      additionalProperties: false
+      properties:
+        triggerValues:
+          type: object
+          maxProperties: 50
+          additionalProperties: true
+          description: Values by key of the trigger, as declared in the catalogue. A date is an RFC 3339 text.
+    ReplayOf:
+      type: string
+      format: uuid
+      description: The failed run that this one replays. Absent on another run.
+    RunStarted:
+      type: object
+      required: [runId]
+      additionalProperties: false
+      properties:
+        runId: { type: string, format: uuid }
     RunStep:
       type: object
       required: [nodeId, kind, status, attempts]
@@ -1693,11 +3003,64 @@ components:
           description: Branch taken, only on the condition step.
         status: { type: string, enum: [running, retrying, succeeded, failed] }
         attempts: { type: integer, minimum: 1 }
+        reused:
+          type: boolean
+          description: |
+            True on a step that the run replayed by this one had already done: its results are used, and
+            it is not executed again. Absent on another step.
         inputs: { type: object, additionalProperties: true }
         outputs: { type: object, additionalProperties: true }
         errorCode: { $ref: "#/components/schemas/ErrorCode" }
+        errorDetail: { $ref: "#/components/schemas/StepErrorDetail" }
+        attemptLog:
+          type: array
+          description: Every attempt, oldest first. Absent when the step was not retried.
+          items: { $ref: "#/components/schemas/StepAttempt" }
         startedAt: { $ref: "#/components/schemas/Timestamp" }
         finishedAt: { $ref: "#/components/schemas/Timestamp" }
+    SkippedStep:
+      type: object
+      required: [nodeId, reason]
+      additionalProperties: false
+      properties:
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        reason:
+          type: string
+          enum: [previous_failed, branch_not_taken]
+          description: |
+            `previous_failed`: a step before it failed. `branch_not_taken`: it is on the branch that the
+            condition did not take.
+    StepAttempt:
+      type: object
+      required: [attempt, at]
+      additionalProperties: false
+      properties:
+        attempt: { type: integer, minimum: 1 }
+        at: { $ref: "#/components/schemas/Timestamp" }
+        errorCode: { $ref: "#/components/schemas/ErrorCode" }
+    StepErrorDetail:
+      type: object
+      additionalProperties: false
+      description: |
+        What the service answered to a step that failed or will be retried, for a technical detail. It
+        never holds a text of the service.
+      properties:
+        providerStatus:
+          type: integer
+          minimum: 100
+          maximum: 599
+          description: HTTP status. Absent when the service did not answer.
+        reason:
+          type: string
+          pattern: "^[A-Za-z]+(_[A-Za-z]+)*$"
+          maxLength: 40
+          description: |
+            Code from a closed list: one of the service (`insufficientPermissions`), or `timeout`, `dns`,
+            `network` and others when it did not answer. Clients show it as it is.
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+          description: Wait that the service asked for.
     RunStats:
       type: object
       required: [from, to, total, succeeded, failed, rejected, expired, days, failingWorkflows]
@@ -1767,3 +3130,136 @@ components:
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Run" } }
         nextCursor: { type: string }
+    RunStatus:
+      type: string
+      enum: [queued, running, retrying, suspended, succeeded, failed, rejected, expired]
+    RunDuration:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Milliseconds from the creation to the final status. Absent until the run finishes.
+    NextRetryAt:
+      type: string
+      format: date-time
+      description: |
+        When the next attempt is due, only while the status is `retrying`. It is in the past while that
+        attempt runs.
+    NothingToDo:
+      type: boolean
+      description: |
+        True when the run succeeded without a reaction after its condition: the branch it took is empty.
+    RunNodes:
+      type: array
+      description: |
+        Nodes of the version that ran, in order, the branch where the condition holds first. Those after
+        `lastNodeId` have not run yet, or never will.
+      items: { $ref: "#/components/schemas/RunNode" }
+    RunNode:
+      type: object
+      required: [nodeId, kind]
+      additionalProperties: false
+      properties:
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        kind: { type: string, enum: [trigger, reaction, condition] }
+        serviceId: { $ref: "#/components/schemas/CatalogId" }
+        componentId: { $ref: "#/components/schemas/CatalogId" }
+        branch:
+          type: string
+          enum: ["true", "false"]
+          description: Branch of the condition that leads to this node. Absent before the condition.
+    RunSummary:
+      type: object
+      required: [id, workflowId, status, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        workflowId: { type: string, format: uuid }
+        workflowName:
+          type: string
+          description: Current name of the workflow. Absent when it has been deleted or cannot be read now.
+        workflowVersion:
+          type: integer
+          minimum: 1
+          description: Version that ran. Absent when the workflow has been deleted or cannot be read now.
+        status: { $ref: "#/components/schemas/RunStatus" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        startedAt: { $ref: "#/components/schemas/Timestamp" }
+        finishedAt: { $ref: "#/components/schemas/Timestamp" }
+        durationMs: { $ref: "#/components/schemas/RunDuration" }
+        nextRetryAt: { $ref: "#/components/schemas/NextRetryAt" }
+        failedNodeId: { $ref: "#/components/schemas/NodeId" }
+        lastNodeId: { $ref: "#/components/schemas/NodeId" }
+        errorCode: { $ref: "#/components/schemas/ErrorCode" }
+        nothingToDo: { $ref: "#/components/schemas/NothingToDo" }
+        replayOf: { $ref: "#/components/schemas/ReplayOf" }
+        nodes: { $ref: "#/components/schemas/RunNodes" }
+    DeadLetter:
+      type: object
+      required: [id, runId, workflowId, nodeId, attempts, errorCode, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        workflowId: { type: string, format: uuid }
+        workflowName:
+          type: string
+          description: Current name of the workflow. Absent when it has been deleted.
+        workflowVersion:
+          type: integer
+          minimum: 1
+          description: Version that ran. Absent when the workflow has been deleted.
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        node: { $ref: "#/components/schemas/RunNode" }
+        attempts:
+          type: integer
+          minimum: 1
+          description: Attempts made at the failed node.
+        errorCode: { $ref: "#/components/schemas/ErrorCode" }
+        errorDetail: { $ref: "#/components/schemas/StepErrorDetail" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        replayRunId:
+          type: string
+          format: uuid
+          description: Run that replayed it. Absent until then.
+        replayedAt: { $ref: "#/components/schemas/Timestamp" }
+        inputs:
+          type: object
+          additionalProperties: true
+          description: Parameters of the last attempt, once their references were replaced. Absent from the list.
+    DeadLetterPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/DeadLetter" } }
+        nextCursor: { type: string }
+    RunSummaryPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/RunSummary" } }
+        nextCursor: { type: string }
+    RunCounts:
+      type: object
+      required:
+        [total, queued, running, retrying, suspended, succeeded, failed, rejected, expired, attention, review]
+      additionalProperties: false
+      properties:
+        total: { type: integer, minimum: 0 }
+        queued: { type: integer, minimum: 0 }
+        running: { type: integer, minimum: 0 }
+        retrying: { type: integer, minimum: 0 }
+        suspended: { type: integer, minimum: 0 }
+        succeeded: { type: integer, minimum: 0 }
+        failed: { type: integer, minimum: 0 }
+        rejected: { type: integer, minimum: 0 }
+        expired: { type: integer, minimum: 0 }
+        attention:
+          type: integer
+          minimum: 0
+          description: Runs of the group `attention`.
+        review:
+          type: integer
+          minimum: 0
+          description: Runs of the group `review`.
