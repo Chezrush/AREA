@@ -165,7 +165,7 @@ var implemented = map[string]bool{
 	"getRunStats": true, "listDeadLetters": true, "getDeadLetter": true, "replayRun": true,
 	"replayDeadLetter": true, "importWorkflow": true, "listTemplates": true, "getTemplate": true,
 	"installTemplate": true,
-	"getFactors": true, "startTotpEnrolment": true, "confirmTotpEnrolment": true, "disableTotp": true,
+	"getFactors":      true, "startTotpEnrolment": true, "confirmTotpEnrolment": true, "disableTotp": true,
 	"regenerateRecoveryCodes": true,
 }
 
