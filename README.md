@@ -109,7 +109,7 @@ Shared UI rules for the web and mobile clients (tokens, contrasts, components): 
 
 CI runs on every pull request and runs the checks of the areas that changed, plus a secret scan; `CI gate` sums them up. See [docs/en/ci.md](docs/en/ci.md).
 
-From the repository root, `make dev` starts the stack, `make check` runs every check, `make test` the tests and `make gen` the code generation.
+From the repository root, `make dev` starts the stack, `make check` runs every check, `make test` the tests and `make gen` the code generation. `make prompt-compare A=v1 B=v2` measures two versions of a prompt on the same messages ([`prompts/`](prompts/README.md)).
 
 ## Public API
 
