@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-27",
+  "category": "music",
+  "color": "pistache",
+  "name": {"en": "Your likes in a playlist", "fr": "Tes likes dans une playlist"},
+  "summary": {
+    "en": "Every track you like joins the Spotify playlist you choose.",
+    "fr": "Chaque titre liké rejoint la playlist Spotify de ton choix."
+  },
+  "description": {
+    "en": "When you add a track to your liked songs on Spotify, it is also added to one of your playlists, which you can then share.",
+    "fr": "Quand tu ajoutes un titre à tes titres likés sur Spotify, il est aussi ajouté à l’une de tes playlists, que tu peux ensuite partager."
+  },
+  "steps": {
+    "trigger": {"en": "You like a track", "fr": "Tu likes un titre"},
+    "add": {"en": "Add the track to a playlist", "fr": "Ajouter le titre à une playlist"}
+  },
+  "settings": [
+    {
+      "nodeId": "add",
+      "param": "playlist",
+      "label": {"en": "Playlist (link, URI or id)", "fr": "Playlist (lien, URI ou identifiant)"},
+      "example": "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {"id": "trigger", "kind": "trigger", "serviceId": "spotify", "componentId": "saved_track", "params": {}},
+      {"id": "add", "kind": "reaction", "serviceId": "spotify", "componentId": "add_to_playlist", "params": {"track_uri": "{{ trigger.track_uri }}"}}
+    ],
+    "edges": [
+      {"from": "trigger", "to": "add", "branch": "next"}
+    ]
+  }
+}

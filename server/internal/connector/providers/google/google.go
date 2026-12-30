@@ -1,5 +1,6 @@
-// Package google is the Google provider: it watches the Gmail inbox of a user
-// and creates events in their calendar (docs/en/providers/google.md).
+// Package google is the Google provider: it watches the Gmail inbox, the
+// calendar and a Drive folder of a user, creates events in the calendar,
+// sends emails and adds rows to a spreadsheet (docs/en/providers/google.md).
 package google
 
 import (
@@ -12,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 
@@ -71,35 +73,82 @@ func send(ctx context.Context, call catalog.Call, method, address string, body [
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return resp.StatusCode, failure(resp)
 	}
-	err = json.NewDecoder(resp.Body).Decode(into)
-	switch {
-	case errors.Is(err, egress.ErrResponseTooLarge):
-		// The same answer would be too large again: retrying cannot succeed.
-		return resp.StatusCode, apperr.Wrap(apperr.ProviderRejected, err, "The answer of Google is too large to be read.")
-	case err != nil:
-		return resp.StatusCode, apperr.Wrap(apperr.ProviderUnavailable, err, "The answer of Google is unreadable.")
+	if err := json.NewDecoder(resp.Body).Decode(into); err != nil {
+		return resp.StatusCode, unreadable(err)
 	}
 	return resp.StatusCode, nil
 }
 
+// unreadable is the error of an accepted request whose answer cannot be used.
+func unreadable(err error) error {
+	if errors.Is(err, egress.ErrResponseTooLarge) {
+		// The same answer would be too large again: retrying cannot succeed.
+		return apperr.Wrap(apperr.ProviderRejected, err, "The answer of Google is too large to be read.")
+	}
+	return apperr.Wrap(apperr.ProviderUnavailable, err, "The answer of Google is unreadable.")
+}
+
 func failure(resp *http.Response) error {
-	cause := fmt.Errorf("google: %w", catalog.StatusError(resp.StatusCode))
 	answer, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<10))
+	why := reason(answer)
+	cause := fmt.Errorf("google: %w", catalog.Refused(resp.StatusCode, why, reasons...))
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized:
 		return catalog.ErrTokenRejected
 	// Google also limits with 403, told apart by the reason.
 	case resp.StatusCode == http.StatusTooManyRequests,
 		resp.StatusCode == http.StatusForbidden && limitReason.Match(answer):
-		return catalog.RateLimitedError{RetryAfter: retryAfter(resp.Header)}
-	case resp.StatusCode == http.StatusForbidden:
+		return catalog.RateLimitedError{RetryAfter: retryAfter(resp.Header), Status: resp.StatusCode}
+	case why == "insufficientPermissions", why == "ACCESS_TOKEN_SCOPE_INSUFFICIENT":
 		return apperr.Wrap(apperr.ProviderRejected, cause,
 			"Google refuses the request: connect the service again and grant every permission.")
+	case why == "accessNotConfigured", why == "SERVICE_DISABLED":
+		return apperr.Wrap(apperr.ProviderRejected, cause,
+			"The API of Google that this needs is not enabled for the product: only its administrator can enable it.")
+	case resp.StatusCode == http.StatusForbidden:
+		return apperr.Wrap(apperr.ProviderRejected, cause,
+			"Google refuses the request: this account may not do it, or did not grant the permission.")
+	case resp.StatusCode == http.StatusNotFound:
+		return apperr.Wrap(apperr.ProviderRejected, cause,
+			"Google does not find what the request names: it is missing, or this account cannot see it.")
 	case resp.StatusCode >= http.StatusInternalServerError:
 		return apperr.Wrap(apperr.ProviderUnavailable, cause, "Google fails for now.")
 	default:
 		return apperr.Wrap(apperr.ProviderRejected, cause, "Google refuses the request.")
 	}
+}
+
+// reasons are the codes of the Google APIs that help to understand a refusal.
+var reasons = []string{
+	"accessNotConfigured", "badRequest", "domainPolicy", "failedPrecondition", "forbidden",
+	"insufficientPermissions", "invalid", "invalidArgument", "notFound", "required",
+	"ACCESS_TOKEN_SCOPE_INSUFFICIENT", "FAILED_PRECONDITION", "INVALID_ARGUMENT", "NOT_FOUND", "PERMISSION_DENIED", "SERVICE_DISABLED",
+}
+
+// reason reads the code of an error answer, the most precise first; empty when
+// it has none. The older APIs of Google list errors, the others give details.
+func reason(answer []byte) string {
+	var body struct {
+		Error struct {
+			Status string       `json:"status"`
+			Errors []withReason `json:"errors"`
+			// Some details have no reason.
+			Details []withReason `json:"details"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(answer, &body); err != nil {
+		return ""
+	}
+	for _, detail := range slices.Concat(body.Error.Errors, body.Error.Details) {
+		if detail.Reason != "" {
+			return detail.Reason
+		}
+	}
+	return body.Error.Status
+}
+
+type withReason struct {
+	Reason string `json:"reason"`
 }
 
 func retryAfter(header http.Header) time.Duration {

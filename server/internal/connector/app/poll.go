@@ -11,6 +11,8 @@ import (
 
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/structpb"
+
+	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 )
 
 // Event is one occurrence of an action, ready to be sent.
@@ -68,9 +70,14 @@ func (r *Runner) Poll(ctx context.Context, trigger Component, previous []byte) (
 		from = cursor{Binding: binding}
 	}
 
-	polled, err := action.Handler(ctx, s.call, from.Provider)
+	var polled catalog.Batch
+	err = r.attempt(ctx, trigger, &s, func(call catalog.Call) error {
+		var err error
+		polled, err = action.Handler(ctx, call, from.Provider)
+		return err
+	})
 	if err != nil {
-		return Batch{}, r.failure(ctx, trigger, s, err)
+		return Batch{}, err
 	}
 	if len(polled.Cursor) == 0 {
 		return Batch{}, r.failure(ctx, trigger, s, errors.New("the handler returned no cursor"))

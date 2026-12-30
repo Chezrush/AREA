@@ -117,8 +117,14 @@ func (c *checker) checkComponent(i int, node *workflowv1.Node) error {
 	}
 	params := node.GetParams().GetFields()
 	for _, name := range declared.Required {
-		if _, given := params[name]; !given {
-			c.report(apperr.WorkflowInvalidParam, i, nodePointer(i, "params", name), "The parameter is required.")
+		if _, given := params[name]; given {
+			continue
+		}
+		pointer := nodePointer(i, "params", name)
+		if c.isOpen != nil && c.isOpen(node.GetId(), name) {
+			c.empty = append(c.empty, c.violation(apperr.ValidationRequired, i, pointer, "The parameter is required."))
+		} else {
+			c.report(apperr.WorkflowInvalidParam, i, pointer, "The parameter is required.")
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(params)) {
@@ -254,7 +260,7 @@ func (c *checker) checkCondition(i int, condition *workflowv1.Condition) {
 
 	compareTo := nodePointer(i, "condition", "compareTo")
 	switch condition.GetOperator() {
-	case workflowv1.Operator_OPERATOR_EQUALS, workflowv1.Operator_OPERATOR_CONTAINS,
+	case workflowv1.Operator_OPERATOR_EQUALS, workflowv1.Operator_OPERATOR_NOT_EQUALS, workflowv1.Operator_OPERATOR_CONTAINS,
 		workflowv1.Operator_OPERATOR_GT, workflowv1.Operator_OPERATOR_LT:
 		switch {
 		case condition.CompareTo == nil:
@@ -262,12 +268,12 @@ func (c *checker) checkCondition(i int, condition *workflowv1.Condition) {
 		case strings.ContainsRune(condition.GetCompareTo(), 0):
 			c.report(apperr.ValidationInvalid, i, compareTo, "The value holds a null character.")
 		}
-	case workflowv1.Operator_OPERATOR_EXISTS:
+	case workflowv1.Operator_OPERATOR_EXISTS, workflowv1.Operator_OPERATOR_IS_EMPTY:
 		if condition.CompareTo != nil {
-			c.report(apperr.ValidationInvalid, i, compareTo, `"exists" takes no value to compare to.`)
+			c.report(apperr.ValidationInvalid, i, compareTo, "This operator takes no value to compare to.")
 		}
 	default:
-		c.report(apperr.ValidationInvalid, i, nodePointer(i, "condition", "operator"), "The operator is equals, contains, gt, lt or exists.")
+		c.report(apperr.ValidationInvalid, i, nodePointer(i, "condition", "operator"), "The operator is equals, not_equals, contains, gt, lt, exists or is_empty.")
 	}
 }
 
