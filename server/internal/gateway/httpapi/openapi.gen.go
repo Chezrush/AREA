@@ -49,11 +49,13 @@ func (e ComponentOutputs) Valid() bool {
 
 // Defines values for ConditionOperator.
 const (
-	ConditionOperatorContains ConditionOperator = "contains"
-	ConditionOperatorEquals   ConditionOperator = "equals"
-	ConditionOperatorExists   ConditionOperator = "exists"
-	ConditionOperatorGt       ConditionOperator = "gt"
-	ConditionOperatorLt       ConditionOperator = "lt"
+	ConditionOperatorContains  ConditionOperator = "contains"
+	ConditionOperatorEquals    ConditionOperator = "equals"
+	ConditionOperatorExists    ConditionOperator = "exists"
+	ConditionOperatorGt        ConditionOperator = "gt"
+	ConditionOperatorIsEmpty   ConditionOperator = "is_empty"
+	ConditionOperatorLt        ConditionOperator = "lt"
+	ConditionOperatorNotEquals ConditionOperator = "not_equals"
 )
 
 // Valid indicates whether the value is a known member of the ConditionOperator enum.
@@ -67,7 +69,11 @@ func (e ConditionOperator) Valid() bool {
 		return true
 	case ConditionOperatorGt:
 		return true
+	case ConditionOperatorIsEmpty:
+		return true
 	case ConditionOperatorLt:
+		return true
+	case ConditionOperatorNotEquals:
 		return true
 	default:
 		return false
@@ -360,19 +366,24 @@ type ComponentOutputs string
 
 // Condition defines model for Condition.
 type Condition struct {
-	// CompareTo Literal, absent with `exists`.
-	CompareTo *string           `json:"compareTo,omitempty"`
-	Operator  ConditionOperator `json:"operator"`
+	// CompareTo Literal, absent with `exists` and `is_empty`.
+	CompareTo *string `json:"compareTo,omitempty"`
+
+	// Operator `is_empty` is true for a missing value and for an empty text; an empty text `exists`. More
+	// operators may be added: a client shows one that it does not know as it is.
+	Operator ConditionOperator `json:"operator"`
 
 	// Value Exactly one reference, looked up and not rendered: when it has no value, `exists` is
-	// false and the other operators fail the step with `template.missing_value`.
+	// false, `is_empty` is true and the other operators fail the step with
+	// `template.missing_value`.
 	//
 	//
 	// Example: {{ trigger.title }}
 	Value string `json:"value"`
 }
 
-// ConditionOperator defines model for Condition.Operator.
+// ConditionOperator `is_empty` is true for a missing value and for an empty text; an empty text `exists`. More
+// operators may be added: a client shows one that it does not know as it is.
 type ConditionOperator string
 
 // Connection defines model for Connection.

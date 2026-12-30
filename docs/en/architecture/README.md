@@ -113,8 +113,10 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     a permanent error fails the step and the run; a transient error is retried, and fails them on the
     last attempt.
 15. `engine worker` decides a condition: it looks its one reference up, compares the value with the
-    literal (`equals`, `contains`, `gt`, `lt` on finite numbers, `exists`) and follows the `true` or `false`
-    edge. An empty branch ends the run `succeeded`; a missing value or a text compared as a number fails it.
+    literal (`equals`, `not_equals`, `contains`, `gt` and `lt` on finite numbers, `exists`, `is_empty`) and
+    follows the `true` or `false` edge. `is_empty` holds for a missing value and for an empty text. An empty
+    branch ends the run `succeeded`; with the operators that compare, a missing value fails it, as does a text
+    compared as a number.
 16. A transient step error is retried by the engine itself, with no broker: the failed attempt is stored
     in `run_steps` (`retrying`, attempt number, cause), the run is `retrying`, and the next attempt is a new
     job scheduled after a growing delay (`ENGINE_STEP_MAX_ATTEMPTS`, `ENGINE_STEP_RETRY_DELAY`,
@@ -169,7 +171,7 @@ are returned. The rules are in `server/internal/workflow/validation/`, with thei
 | The component is in the catalogue: an action for the trigger, a reaction otherwise | `workflow.unknown_component` |
 | Parameters follow the schema of the component: required, declared, type, `enum`, lengths, bounds, `pattern`, and the formats `email`, `uri`, `uuid`, `date` and `date-time` | `workflow.invalid_param` |
 | A reference names a key published by a node that always runs before; the trigger takes none; the value of a condition is exactly one reference | `workflow.invalid_reference`, `template.syntax` |
-| `exists` takes no value to compare to, the other operators need one | `validation.required`, `validation.invalid` |
+| `exists` and `is_empty` take no value to compare to, the other operators need one | `validation.required`, `validation.invalid` |
 | No null character: PostgreSQL stores none | `validation.invalid` |
 
 A string that holds a reference is only known at run time: its `enum`, lengths, `pattern` and format are

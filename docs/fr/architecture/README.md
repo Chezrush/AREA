@@ -119,9 +119,10 @@ production).
     run. Une valeur manquante ou une erreur définitive font échouer l'étape et le run ; une erreur
     passagère est réessayée, et les fait échouer au dernier essai.
 15. `engine worker` tranche une condition : il cherche la valeur de son unique référence, la compare au
-    littéral (`equals`, `contains`, `gt` et `lt` sur des nombres finis, `exists`) et suit l'arête `true` ou
-    `false`. Une branche vide termine le run en `succeeded` ; une valeur manquante ou un texte comparé comme
-    un nombre le font échouer.
+    littéral (`equals`, `not_equals`, `contains`, `gt` et `lt` sur des nombres finis, `exists`, `is_empty`) et
+    suit l'arête `true` ou `false`. `is_empty` est vrai pour une valeur manquante et pour un texte vide. Une
+    branche vide termine le run en `succeeded` ; avec les opérateurs qui comparent, une valeur manquante le
+    fait échouer, comme un texte comparé comme un nombre.
 16. Une erreur passagère d'une étape est réessayée par l'engine lui-même, sans broker : l'essai raté est
     enregistré dans `run_steps` (`retrying`, numéro d'essai, cause), le run passe en `retrying`, et l'essai
     suivant est une nouvelle tâche planifiée après un délai croissant (`ENGINE_STEP_MAX_ATTEMPTS`,
@@ -178,7 +179,7 @@ plus sont renvoyées. Les règles sont dans `server/internal/workflow/validation
 | Le composant est au catalogue : une action pour le déclencheur, une réaction sinon | `workflow.unknown_component` |
 | Les paramètres suivent le schéma du composant : obligatoires, déclarés, type, `enum`, longueurs, bornes, `pattern`, et les formats `email`, `uri`, `uuid`, `date` et `date-time` | `workflow.invalid_param` |
 | Une référence nomme une clé publiée par un nœud qui s'exécute toujours avant ; le déclencheur n'en prend aucune ; la valeur d'une condition est exactement une référence | `workflow.invalid_reference`, `template.syntax` |
-| `exists` ne prend pas de valeur à comparer, les autres opérateurs en exigent une | `validation.required`, `validation.invalid` |
+| `exists` et `is_empty` ne prennent pas de valeur à comparer, les autres opérateurs en exigent une | `validation.required`, `validation.invalid` |
 | Aucun caractère nul : PostgreSQL n'en stocke pas | `validation.invalid` |
 
 Une chaîne qui contient une référence n'est connue qu'à l'exécution : son `enum`, ses longueurs, son

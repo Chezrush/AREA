@@ -122,6 +122,9 @@ enum Operator {
   OPERATOR_GT = 3;
   OPERATOR_LT = 4;
   OPERATOR_EXISTS = 5;
+  OPERATOR_NOT_EQUALS = 6;
+  // True for a missing value and for an empty text.
+  OPERATOR_IS_EMPTY = 7;
 }
 
 // Branch is which way an edge leaves its node.
@@ -138,11 +141,11 @@ enum Branch {
 // Condition is the test of a condition node.
 message Condition {
   // Exactly one reference, looked up and not rendered: when it has no value,
-  // OPERATOR_EXISTS is false and the other operators fail the step with
-  // template.missing_value.
+  // OPERATOR_EXISTS is false, OPERATOR_IS_EMPTY is true and the other operators
+  // fail the step with template.missing_value.
   string value = 1;
   Operator operator = 2;
-  // Literal, unset with OPERATOR_EXISTS. An empty string is a value.
+  // Literal, unset with OPERATOR_EXISTS and OPERATOR_IS_EMPTY. An empty string is a value.
   optional string compare_to = 3;
 }
 
