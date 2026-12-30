@@ -252,6 +252,19 @@ désactivé. `PUT` remplace le nom et le graphe et crée une version ; une `desc
 garde sa valeur, donc un workflow en pause le reste. `PATCH` change `enabled`, `name` ou `description` sans
 version, et n'appelle `engine` que si `enabled` est envoyé.
 
+Demander un workflow activé, par `POST` (le défaut), `PUT` ou `PATCH`, exige une connexion à chaque
+service utilisé. `workflow` interroge `connector` par un seul appel `CheckConnections`, et refuse en
+`409 workflow.service_not_connected` avec une entrée `errors` par service : `connection.not_found` ou
+`connection.needs_reauth`. Rien n'est enregistré. Un service sans authentification ne bloque jamais. Un
+workflow déjà activé reste modifiable et restaurable quand une connexion est perdue, tant que la requête
+n'envoie pas `enabled: true` : la connexion perdue fait échouer ses runs, pas son édition. La lecture d'un
+workflow donne la même information dans `blockers`.
+
+Quand `connector` est injoignable, une requête qui active répond `503 server.unavailable` et n'enregistre
+rien, car la réponse serait une supposition. Une lecture répond quand même, sans `blockers`. `connector`
+n'apprend qu'un fournisseur a révoqué un accès qu'en utilisant le jeton : une telle connexion ne bloque
+donc pas avant.
+
 `POST /v1/workflows/{workflowId}/duplicate` crée un workflow en pause, à la version 1, à partir du graphe
 courant, avec les contrôles et les limites d'une création. Sa clé d'idempotence ne couvre que
 l'identifiant : une répétition renvoie donc la première copie, même si l'original a changé.

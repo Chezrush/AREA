@@ -423,6 +423,24 @@ func (e SkippedStepReason) Valid() bool {
 	}
 }
 
+// Defines values for WorkflowBlockerReason.
+const (
+	WorkflowBlockerReasonMissing     WorkflowBlockerReason = "missing"
+	WorkflowBlockerReasonNeedsReauth WorkflowBlockerReason = "needs_reauth"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowBlockerReason enum.
+func (e WorkflowBlockerReason) Valid() bool {
+	switch e {
+	case WorkflowBlockerReasonMissing:
+		return true
+	case WorkflowBlockerReasonNeedsReauth:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkflowFileFormat.
 const (
 	WorkflowFileFormatAreaWorkflow WorkflowFileFormat = "area.workflow"
@@ -1253,6 +1271,10 @@ type User struct {
 
 // Workflow defines model for Workflow.
 type Workflow struct {
+	// Blockers Services to connect before the workflow can run, empty when there is none. Absent when the
+	// connections could not be read, and in the list.
+	Blockers *[]WorkflowBlocker `json:"blockers,omitempty"`
+
 	// CreatedAt RFC 3339, in UTC.
 	CreatedAt Timestamp `json:"createdAt"`
 
@@ -1274,6 +1296,20 @@ type Workflow struct {
 	UpdatedAt Timestamp `json:"updatedAt"`
 	Version   int       `json:"version"`
 }
+
+// WorkflowBlocker defines model for WorkflowBlocker.
+type WorkflowBlocker struct {
+	// Reason `missing`: never connected. `needs_reauth`: the service no longer accepts the access.
+	Reason WorkflowBlockerReason `json:"reason"`
+
+	// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
+	//
+	// Example: github
+	ServiceId CatalogId `json:"serviceId"`
+}
+
+// WorkflowBlockerReason `missing`: never connected. `needs_reauth`: the service no longer accepts the access.
+type WorkflowBlockerReason string
 
 // WorkflowDescription What the workflow is for, on one line: no control character. An empty text removes it, and a
 // workflow without one omits the field.
@@ -6900,6 +6936,31 @@ func (response SetWorkflowEnabled404ApplicationProblemPlusJSONResponse) VisitSet
 	return err
 }
 
+type SetWorkflowEnabled409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SetWorkflowEnabled409ApplicationProblemPlusJSONResponse) VisitSetWorkflowEnabledResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetWorkflowEnabled422ApplicationProblemPlusJSONResponse struct {
 	ValidationFailedApplicationProblemPlusJSONResponse
 }
@@ -7062,6 +7123,31 @@ func (response UpdateWorkflow404ApplicationProblemPlusJSONResponse) VisitUpdateW
 		}
 	}
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateWorkflow409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateWorkflow409ApplicationProblemPlusJSONResponse) VisitUpdateWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

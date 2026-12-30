@@ -54,7 +54,7 @@ func (s *Server) Create(ctx context.Context, req *workflowv1.CreateRequest) (*wo
 	if err != nil {
 		return nil, s.fail(ctx, err)
 	}
-	return &workflowv1.CreateResponse{Workflow: workflowProto(w)}, nil
+	return &workflowv1.CreateResponse{Workflow: s.workflow(ctx, w)}, nil
 }
 
 // Duplicate implements WorkflowService.
@@ -67,7 +67,7 @@ func (s *Server) Duplicate(ctx context.Context, req *workflowv1.DuplicateRequest
 	if err != nil {
 		return nil, s.fail(ctx, err)
 	}
-	return &workflowv1.DuplicateResponse{Workflow: workflowProto(w)}, nil
+	return &workflowv1.DuplicateResponse{Workflow: s.workflow(ctx, w)}, nil
 }
 
 // Update implements WorkflowService.
@@ -83,7 +83,7 @@ func (s *Server) Update(ctx context.Context, req *workflowv1.UpdateRequest) (*wo
 	if err != nil {
 		return nil, s.fail(ctx, err)
 	}
-	return &workflowv1.UpdateResponse{Workflow: workflowProto(w)}, nil
+	return &workflowv1.UpdateResponse{Workflow: s.workflow(ctx, w)}, nil
 }
 
 // Get implements WorkflowService.
@@ -96,7 +96,7 @@ func (s *Server) Get(ctx context.Context, req *workflowv1.GetRequest) (*workflow
 	if err != nil {
 		return nil, s.fail(ctx, err)
 	}
-	return &workflowv1.GetResponse{Workflow: workflowProto(w)}, nil
+	return &workflowv1.GetResponse{Workflow: s.workflow(ctx, w)}, nil
 }
 
 // GetVersion implements WorkflowService. It is anonymous: engine reads versions
@@ -144,7 +144,7 @@ func (s *Server) Patch(ctx context.Context, req *workflowv1.PatchRequest) (*work
 	if err != nil {
 		return nil, s.fail(ctx, err)
 	}
-	return &workflowv1.PatchResponse{Workflow: workflowProto(w)}, nil
+	return &workflowv1.PatchResponse{Workflow: s.workflow(ctx, w)}, nil
 }
 
 // SetEnabled implements WorkflowService.
@@ -157,7 +157,7 @@ func (s *Server) SetEnabled(ctx context.Context, req *workflowv1.SetEnabledReque
 	if err != nil {
 		return nil, s.fail(ctx, err)
 	}
-	return &workflowv1.SetEnabledResponse{Workflow: workflowProto(w)}, nil
+	return &workflowv1.SetEnabledResponse{Workflow: s.workflow(ctx, w)}, nil
 }
 
 // Delete implements WorkflowService.
@@ -188,7 +188,10 @@ func (s *Server) Validate(ctx context.Context, req *workflowv1.ValidateRequest) 
 // fail is the gRPC error answered for err, with its cause in the logs.
 func (s *Server) fail(ctx context.Context, err error) error {
 	if invalid, ok := errors.AsType[*app.InvalidGraphError](err); ok {
-		return refusal(invalid.Violations)
+		return refusal(apperr.Invalid(), invalid.Violations)
+	}
+	if missing, ok := errors.AsType[*app.NotConnectedError](err); ok {
+		return refusal(apperr.New(apperr.WorkflowServiceNotConnected, "Connect the services of the workflow to enable it."), missing.Violations)
 	}
 	e := apperr.From(err)
 	if code := e.Code.GRPC(); code == codes.Internal || code == codes.Unavailable {
@@ -197,14 +200,13 @@ func (s *Server) fail(ctx context.Context, err error) error {
 	return apperr.ToGRPC(errorDomain, e)
 }
 
-// refusal carries the violations twice: as invalid fields, and with the node of
-// each in a GraphViolations detail.
-func refusal(violations []*workflowv1.Violation) error {
-	fields := make([]apperr.Field, len(violations))
-	for i, v := range violations {
-		fields[i] = apperr.Field{Pointer: v.GetField(), Code: apperr.Code(v.GetCode()), Message: v.GetMessage()}
+// refusal is e with the violations, carried twice: as invalid fields, and with
+// the node of each in a GraphViolations detail.
+func refusal(e *apperr.Error, violations []*workflowv1.Violation) error {
+	for _, v := range violations {
+		e.Fields = append(e.Fields, apperr.Field{Pointer: v.GetField(), Code: apperr.Code(v.GetCode()), Message: v.GetMessage()})
 	}
-	st := status.Convert(apperr.ToGRPC(errorDomain, apperr.Invalid(fields...)))
+	st := status.Convert(apperr.ToGRPC(errorDomain, e))
 	if detailed, err := st.WithDetails(&workflowv1.GraphViolations{Violations: violations}); err == nil {
 		st = detailed
 	}
@@ -238,6 +240,19 @@ func parseID(field, value string) (uuid.UUID, error) {
 }
 
 func noGraph() error { return apperr.New(apperr.RequestInvalid, "A graph is required.") }
+
+// workflow is w with its blockers. They are left out when connector cannot tell:
+// what was read or saved is worth an answer.
+func (s *Server) workflow(ctx context.Context, w app.Workflow) *workflowv1.Workflow {
+	message := workflowProto(w)
+	blockers, err := s.workflows.Blockers(ctx, w)
+	if err != nil {
+		s.logger.WarnContext(ctx, "blockers left out", slog.Any("error", err))
+		return message
+	}
+	message.Blockers = &workflowv1.Blockers{Items: blockers}
+	return message
+}
 
 func workflowProto(w app.Workflow) *workflowv1.Workflow {
 	return &workflowv1.Workflow{

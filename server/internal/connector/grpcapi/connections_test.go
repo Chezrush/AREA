@@ -41,6 +41,11 @@ func (f *fakeConnections) List(_ context.Context, userID uuid.UUID, providerID s
 	}, "next", f.err
 }
 
+func (f *fakeConnections) Check(_ context.Context, userID uuid.UUID, _ []string) ([]app.Status, error) {
+	f.user = userID
+	return []app.Status{app.StatusConnected, app.StatusNeedsReauth, app.StatusMissing}, f.err
+}
+
 func (f *fakeConnections) Start(_ context.Context, userID uuid.UUID, providerID string) (string, error) {
 	f.user = userID
 	return "https://provider.example/" + providerID, f.err

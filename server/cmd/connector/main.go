@@ -47,6 +47,7 @@ func main() {
 			connectorv1.ConnectorService_IngestWebhook_FullMethodName,
 			connectorv1.ConnectorService_Subscribe_FullMethodName,
 			connectorv1.ConnectorService_Unsubscribe_FullMethodName,
+			connectorv1.ConnectorService_CheckConnections_FullMethodName,
 		},
 	})
 }

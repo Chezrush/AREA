@@ -58,6 +58,10 @@ var (
 		EdgeBranchTrue:  workflowv1.Branch_BRANCH_TRUE,
 		EdgeBranchFalse: workflowv1.Branch_BRANCH_FALSE,
 	}
+	blockerReasons = map[WorkflowBlockerReason]workflowv1.BlockerReason{
+		WorkflowBlockerReasonMissing:     workflowv1.BlockerReason_BLOCKER_REASON_MISSING,
+		WorkflowBlockerReasonNeedsReauth: workflowv1.BlockerReason_BLOCKER_REASON_NEEDS_REAUTH,
+	}
 )
 
 // ListWorkflows implements GET /v1/workflows.
@@ -204,7 +208,7 @@ func (s *Server) SetWorkflowEnabled(ctx context.Context, request SetWorkflowEnab
 		Name:       request.Body.Name, Description: request.Body.Description, Enabled: request.Body.Enabled,
 	})
 	if err != nil {
-		return nil, err
+		return nil, graphRefusal(err)
 	}
 	body, err := workflowBodyOf(res.GetWorkflow())
 	if err != nil {
@@ -225,8 +229,8 @@ func (s *Server) DeleteWorkflow(ctx context.Context, request DeleteWorkflowReque
 	return DeleteWorkflow204Response{Headers: DeleteWorkflow204ResponseHeaders{XRequestID: &id}}, nil
 }
 
-// graphRefusal names the node of each invalid field of a refused graph. Any
-// other error is returned as it is.
+// graphRefusal names the node of each field of a refused graph. Any other error
+// is returned as it is.
 func graphRefusal(err error) error {
 	for _, detail := range status.Convert(err).Details() {
 		refused, ok := detail.(*workflowv1.GraphViolations)
@@ -237,7 +241,8 @@ func graphRefusal(err error) error {
 		for _, v := range refused.GetViolations() {
 			fields = append(fields, apperr.Field{Pointer: v.GetField(), Code: apperr.Code(v.GetCode()), Message: v.GetMessage(), NodeID: v.GetNodeId()})
 		}
-		return apperr.Invalid(fields...)
+		e := apperr.From(err)
+		return &apperr.Error{Code: e.Code, Message: e.Message, Fields: fields}
 	}
 	return err
 }
@@ -290,6 +295,17 @@ func workflowBodyOf(w *workflowv1.Workflow) (Workflow, error) {
 	}
 	if description := w.GetDescription(); description != "" {
 		body.Description = &description
+	}
+	if known := w.GetBlockers(); known != nil {
+		blockers := []WorkflowBlocker{}
+		for _, b := range known.GetItems() {
+			reason, ok := keyOf(blockerReasons, b.GetReason())
+			if !ok {
+				return Workflow{}, fmt.Errorf("workflow %s blocked by the unknown reason %v", w.GetId(), b.GetReason())
+			}
+			blockers = append(blockers, WorkflowBlocker{ServiceId: b.GetProviderId(), Reason: reason})
+		}
+		body.Blockers = &blockers
 	}
 	return body, nil
 }

@@ -121,6 +121,8 @@ type Store interface {
 	Connections(ctx context.Context, userID uuid.UUID, providerID string, after uuid.UUID, limit int) ([]Connection, error)
 	// Connection returns ErrNotFound for the connection of another user.
 	Connection(ctx context.Context, userID, id uuid.UUID) (Connection, error)
+	// Statuses leaves out a provider that the user has not connected.
+	Statuses(ctx context.Context, userID uuid.UUID, providerIDs []string) (map[string]Status, error)
 }
 
 // Settings are the durations and the address of the authorization flow.

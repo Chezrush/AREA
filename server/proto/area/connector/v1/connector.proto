@@ -10,13 +10,13 @@ import "google/protobuf/timestamp.proto";
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
 // Callers: gateway (GetCatalog, ListConnections, GetConnection, StartConnection,
-// CompleteConnection, IngestWebhook), workflow (GetCatalog), engine
+// CompleteConnection, IngestWebhook), workflow (GetCatalog, CheckConnections), engine
 // (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
 //
 // ListConnections, GetConnection, StartConnection and CompleteConnection act for the user that
 // the gateway token names: no request carries a user_id.
 //
-// Poll, Execute, Subscribe and Unsubscribe run in the background, without a
+// Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
 // only uses a connection that belongs to that user. This is an exception to
 // code contract section 17: until background calls carry a signed identity,
@@ -63,6 +63,14 @@ service ConnectorService {
   // Errors: NOT_FOUND (connection.not_found: unknown, or another user's),
   // UNAUTHENTICATED.
   rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse);
+
+  // CheckConnections tells which providers a user can use now, in one call. A
+  // connection that its provider revoked counts as connected until a use of its
+  // token finds out.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: user_id is not a UUID, or more
+  // than 100 providers), UNAVAILABLE.
+  rpc CheckConnections(CheckConnectionsRequest) returns (CheckConnectionsResponse);
 
   // StartConnection begins an OAuth 2.0 authorization code flow and returns
   // where to send the browser. The state is bound to the user, is used once and
@@ -429,6 +437,35 @@ message GetConnectionRequest {
 // GetConnectionResponse carries the connection.
 message GetConnectionResponse {
   Connection connection = 1;
+}
+
+// CheckConnectionsRequest names a user and the providers to check.
+message CheckConnectionsRequest {
+  string user_id = 1;
+  // At most 100.
+  repeated string provider_ids = 2;
+}
+
+// CheckStatus tells whether a user can use a provider.
+enum CheckStatus {
+  CHECK_STATUS_UNSPECIFIED = 0;
+  // Also a provider that takes no account, and one that the catalogue does not
+  // have: connecting would not help.
+  CHECK_STATUS_CONNECTED = 1;
+  CHECK_STATUS_NEEDS_REAUTH = 2;
+  // The user never connected the provider.
+  CHECK_STATUS_MISSING = 3;
+}
+
+// ConnectionCheck is the answer for one provider.
+message ConnectionCheck {
+  string provider_id = 1;
+  CheckStatus status = 2;
+}
+
+// CheckConnectionsResponse has one check per provider asked, in the same order.
+message CheckConnectionsResponse {
+  repeated ConnectionCheck checks = 1;
 }
 
 // StartConnectionRequest names the provider to authorize.

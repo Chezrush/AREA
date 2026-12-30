@@ -65,6 +65,9 @@ func (f *fakeCatalog) GetCatalog(context.Context, *connectorv1.GetCatalogRequest
 		Reactions: []*connectorv1.Reaction{{Id: "note", ParamsSchema: schema("text")}},
 	}, {
 		Id: "former", Reactions: []*connectorv1.Reaction{{Id: "note", ParamsSchema: schema("text")}},
+	}, {
+		Id:        "lamp",
+		Reactions: []*connectorv1.Reaction{{Id: "blink", ParamsSchema: schema("color")}},
 	}}}
 	if f.withoutReactions {
 		catalog.Providers[0].Reactions = nil
@@ -108,13 +111,14 @@ func (f *fakeEngine) last(t *testing.T) *enginev1.SetHookRequest {
 }
 
 type env struct {
-	server  *grpcapi.Server
-	service *app.Service
-	engine  *fakeEngine
-	catalog *fakeCatalog
-	pool    *pgxpool.Pool
-	store   *store.Store
-	clock   *clock.Fake
+	server   *grpcapi.Server
+	service  *app.Service
+	engine   *fakeEngine
+	accounts *fakeAccounts
+	catalog  *fakeCatalog
+	pool     *pgxpool.Pool
+	store    *store.Store
+	clock    *clock.Fake
 }
 
 func newEnv(t *testing.T) *env {
@@ -130,11 +134,11 @@ func newEnv(t *testing.T) *env {
 	}
 	t.Cleanup(pool.Close)
 	e := &env{
-		engine: &fakeEngine{}, catalog: &fakeCatalog{}, pool: pool, store: store.New(pool),
+		engine: &fakeEngine{}, accounts: &fakeAccounts{}, catalog: &fakeCatalog{}, pool: pool, store: store.New(pool),
 		clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 123456789, time.UTC)),
 	}
 	validator := validation.New(e.catalog, time.Second)
-	e.service = app.New(e.store, validator, e.engine, e.clock, time.Second)
+	e.service = app.New(e.store, validator, e.engine, e.accounts, e.clock, app.Timeouts{Connector: time.Second, Engine: time.Second})
 	e.server = grpcapi.New(e.service, validator, logger)
 	return e
 }
@@ -556,6 +560,11 @@ func TestMethodsNeedAUserAndValidArguments(t *testing.T) {
 func violations(t *testing.T, err error) [][3]string {
 	t.Helper()
 	wantStatus(t, err, codes.InvalidArgument, "request.validation_failed")
+	return entries(err)
+}
+
+// entries are the field, the code and the node of each violation of err.
+func entries(err error) [][3]string {
 	var got [][3]string
 	for _, detail := range status.Convert(err).Details() {
 		if d, ok := detail.(*workflowv1.GraphViolations); ok {

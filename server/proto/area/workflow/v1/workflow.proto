@@ -27,14 +27,20 @@ import "google/protobuf/timestamp.proto";
 //	UNAUTHENTICATED      auth.unauthenticated
 //	NOT_FOUND            workflow.not_found (also another user's workflow or version),
 //	                     workflow.version_not_found
-//	FAILED_PRECONDITION  idempotency.key_reused
+//	FAILED_PRECONDITION  idempotency.key_reused, workflow.limit_reached,
+//	                     workflow.service_not_connected
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
 //	INTERNAL             server.internal
 //
 // request.validation_failed carries a google.rpc.BadRequest, as in
 // IdentityService, and a GraphViolations detail with the same entries in the
-// same order, which also names the node of each.
+// same order, which also names the node of each. So does
+// workflow.service_not_connected, with one entry per service to connect.
+//
+// A call that asks for an enabled workflow checks the connections of its owner
+// first (ConnectorService.CheckConnections), and saves nothing when a service
+// misses one or when connector cannot be reached.
 service WorkflowService {
   // Create checks the graph and saves a new workflow as version 1. A refused
   // graph is not stored.
@@ -45,7 +51,7 @@ service WorkflowService {
   // with the same key creates nothing and sends the hook again.
   //
   // Errors: INVALID_ARGUMENT (request.validation_failed),
-  // FAILED_PRECONDITION (same key, other request), ABORTED (first call with
+  // FAILED_PRECONDITION (same key, other request; a service to connect), ABORTED (first call with
   // this key still running), UNAVAILABLE.
   rpc Create(CreateRequest) returns (CreateResponse);
 
@@ -60,9 +66,10 @@ service WorkflowService {
 
   // Update checks the graph, then saves it as the next version, with the name
   // and the other fields given. Earlier versions are unchanged, so a run already
-  // created keeps its own.
+  // created keeps its own. Connections are checked only when enabled is given: a
+  // workflow that is enabled already can be edited whatever they are.
   //
-  // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+  // Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
   rpc Update(UpdateRequest) returns (UpdateResponse);
 
   // Get returns a workflow with the graph of its current version.
@@ -133,12 +140,12 @@ service WorkflowService {
   // With enabled, repeating the call is safe and sends the hook to engine again,
   // which repairs a call that failed. Without it, engine is not called.
   //
-  // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+  // Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
   rpc Patch(PatchRequest) returns (PatchResponse);
 
   // SetEnabled is Patch with enabled only, for the callers older than Patch.
   //
-  // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+  // Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
   rpc SetEnabled(SetEnabledRequest) returns (SetEnabledResponse);
 
   // Delete disables a workflow and its hook, then removes it with all its
@@ -259,6 +266,27 @@ message Workflow {
   google.protobuf.Timestamp updated_at = 8;
   // Empty when the workflow has none.
   string description = 9;
+  // Unset when connector could not tell, and in List.
+  Blockers blockers = 10;
+}
+
+// BlockerReason is what is wrong with a connection.
+enum BlockerReason {
+  BLOCKER_REASON_UNSPECIFIED = 0;
+  // The owner never connected the service.
+  BLOCKER_REASON_MISSING = 1;
+  BLOCKER_REASON_NEEDS_REAUTH = 2;
+}
+
+// Blocker is a service to connect before the workflow can run.
+message Blocker {
+  string provider_id = 1;
+  BlockerReason reason = 2;
+}
+
+// Blockers has one item per service, in the order of the nodes.
+message Blockers {
+  repeated Blocker items = 1;
 }
 
 // WorkflowVersion is one saved graph, never modified.
@@ -278,7 +306,9 @@ message Violation {
   // "/graph/nodes/2/params/title".
   string field = 1;
   // Stable code: a field code of createWorkflow in the HTTP API
-  // ("workflow.second_condition", "template.syntax") or a validation.* code.
+  // ("workflow.second_condition", "template.syntax"), a validation.* code, or
+  // with workflow.service_not_connected, connection.not_found or
+  // connection.needs_reauth.
   string code = 2;
   // English text for developers.
   string message = 3;

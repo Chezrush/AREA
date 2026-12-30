@@ -60,7 +60,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if err != nil {
 		return service.Process{}, fmt.Errorf("workflow: %w", err)
 	}
-	// GetCatalog and SetHook are anonymous where they are served: no token goes with them.
+	// GetCatalog, CheckConnections and SetHook are anonymous where they are served: no token goes with them.
 	connector, err := grpcx.NewClient(cfg.ConnectorAddr)
 	if err != nil {
 		pool.Close()
@@ -74,7 +74,8 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	}
 	connectorClient := connectorv1.NewConnectorServiceClient(connector)
 	validator := validation.New(connectorClient, cfg.ConnectorTimeout)
-	workflows := app.New(store.New(pool), validator, enginev1.NewEngineServiceClient(engine), clock.System{}, cfg.EngineTimeout)
+	workflows := app.New(store.New(pool), validator, enginev1.NewEngineServiceClient(engine), connectorClient, clock.System{},
+		app.Timeouts{Connector: cfg.ConnectorTimeout, Engine: cfg.EngineTimeout})
 	workflows.LimitPerUser(cfg.MaxPerUser)
 	server := grpcapi.New(workflows, validator, rt.Logger)
 	workflowv1.RegisterWorkflowServiceServer(rt.GRPC, server)

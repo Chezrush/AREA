@@ -46,6 +46,7 @@ func TestMessagesHaveTheFieldsOfTheAPI(t *testing.T) {
 		internal []string
 	}{
 		{schema: "Workflow", message: &workflowv1.Workflow{}, internal: []string{"versionId"}},
+		{schema: "WorkflowBlocker", message: &workflowv1.Blocker{}, renamed: map[string]string{"providerId": "serviceId"}},
 		{schema: "Graph", message: &workflowv1.Graph{}},
 		{schema: "Node", message: &workflowv1.Node{}, renamed: map[string]string{"providerId": "serviceId"}},
 		{schema: "Edge", message: &workflowv1.Edge{}},
@@ -83,6 +84,7 @@ func TestEnumsHaveTheValuesOfTheAPI(t *testing.T) {
 	}{
 		{"Node", "kind", workflowv1.NodeKind(0).Descriptor(), "NODE_KIND_"},
 		{"Edge", "branch", workflowv1.Branch(0).Descriptor(), "BRANCH_"},
+		{"WorkflowBlocker", "reason", workflowv1.BlockerReason(0).Descriptor(), "BLOCKER_REASON_"},
 		{"Condition", "operator", workflowv1.Operator(0).Descriptor(), "OPERATOR_"},
 	} {
 		t.Run(tc.schema+"."+tc.property, func(t *testing.T) {
