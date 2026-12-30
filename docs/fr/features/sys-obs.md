@@ -25,7 +25,9 @@ Pour le voir :
 - **Web** : « Mes workflows » → « Historique » à côté d'un workflow, puis ouvrir une exécution : chaque
   nœud, son statut, ses tentatives et son erreur. Cet écran ne montre ni les entrées ni les sorties.
 - **API** : `GET /api/v1/runs/{runId}` renvoie les étapes avec leurs `inputs` et `outputs`
-  ([démo, étape 7](../demo/sys-obs-demo.md#7-lire-lenregistrement-dune-exécution)).
+  ([démo, étape 7](../demo/sys-obs-demo.md#7-lire-lenregistrement-dune-exécution)), les `triggerOutputs`, chaque
+  essai d'une étape réessayée (`attemptLog`), la réponse du service à une étape échouée (`errorDetail` :
+  statut, code et attente, jamais son texte) et les nœuds non atteints avec la raison (`skippedSteps`).
 - **Base de données**, utilisateur compris :
 
   ```sh
@@ -125,7 +127,7 @@ Il n'y a qu'un enregistrement d'une exécution : les tables `engine.runs` et `en
 
 | Lecteur | Comment il les lit |
 |---|---|
-| Historique (web, mobile, API) | `ListRuns` et `GetRun`, sur les tables |
+| Historique (web, mobile, API) | `ListRuns`, `CountRuns` et `GetRun`, sur les tables |
 | `/activity` et `GET /v1/stats` | `GetRunStats`, sur les tables |
 | `/metrics` | vues `stats_run_totals` et `stats_run_duration_buckets` |
 | Grafana, tableaux Overview, Product et Runs | vues `engine.stats_*`, par le rôle `grafana`, qui lit des vues et aucune table |

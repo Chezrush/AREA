@@ -4,12 +4,14 @@ package grpcapi_test
 // store. connector and engine are fakes.
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -28,6 +30,7 @@ import (
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
+	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 	"github.com/Chezrush/AREA/server/internal/platform/migrate"
 	"github.com/Chezrush/AREA/server/internal/platform/pgtest"
 	"github.com/Chezrush/AREA/server/internal/workflow/app"
@@ -37,27 +40,70 @@ import (
 	"github.com/Chezrush/AREA/server/internal/workflow/validation"
 )
 
-type fakeCatalog struct{ err error }
+type fakeCatalog struct {
+	err error
+	// withoutReactions removes the reactions of the service.
+	withoutReactions bool
+	// during runs once, while the catalogue is being read.
+	during func()
+	// connections are those of whoever asks; the account of demo by default.
+	connections []*connectorv1.Connection
+	// older gives the reaction note a parameter that left the catalogue since.
+	older bool
+	// catalogues and lists count the calls.
+	catalogues, lists atomic.Int32
+}
+
+func (f *fakeCatalog) ListConnections(context.Context, *connectorv1.ListConnectionsRequest, ...grpc.CallOption) (*connectorv1.ListConnectionsResponse, error) {
+	f.lists.Add(1)
+	return &connectorv1.ListConnectionsResponse{Connections: f.connections}, f.err
+}
 
 func (f *fakeCatalog) GetCatalog(context.Context, *connectorv1.GetCatalogRequest, ...grpc.CallOption) (*connectorv1.GetCatalogResponse, error) {
+	if during := f.during; during != nil {
+		f.during = nil
+		during()
+	}
+	f.catalogues.Add(1)
 	if f.err != nil {
 		return nil, f.err
 	}
 	schema := func(name string) *structpb.Struct {
-		s, err := structpb.NewStruct(map[string]any{"type": "object", "properties": map[string]any{name: map[string]any{"type": "string"}}})
+		property := map[string]any{"type": "string", "label": map[string]any{"en": "The " + name, "fr": "Le " + name}}
+		if name == "folder" { // it belongs to an account
+			property["personal"], property["maxLength"] = true, 200
+		}
+		properties := map[string]any{name: property}
+		if name == "text" && f.older {
+			properties["color"] = map[string]any{"type": "string"}
+		}
+		s, err := structpb.NewStruct(map[string]any{"type": "object", "properties": properties, "required": []any{name}})
 		if err != nil {
 			panic(err)
 		}
 		return s
 	}
-	return &connectorv1.GetCatalogResponse{Providers: []*connectorv1.Provider{{
+	catalog := &connectorv1.GetCatalogResponse{Providers: []*connectorv1.Provider{{
 		Id: "demo",
 		Actions: []*connectorv1.Action{{
 			Id: "new_item", ParamsSchema: schema("folder"),
 			Outputs: map[string]connectorv1.OutputType{"title": connectorv1.OutputType_OUTPUT_TYPE_STRING},
 		}},
 		Reactions: []*connectorv1.Reaction{{Id: "note", ParamsSchema: schema("text")}},
-	}}}, nil
+	}, {
+		Id: "former", Reactions: []*connectorv1.Reaction{{Id: "note", ParamsSchema: schema("text")}},
+	}, {
+		Id:        "lamp",
+		Reactions: []*connectorv1.Reaction{{Id: "blink", ParamsSchema: schema("color")}},
+	}, {
+		// Anyone uses it, without an account.
+		Id: "free", AuthType: connectorv1.AuthType_AUTH_TYPE_NONE,
+		Reactions: []*connectorv1.Reaction{{Id: "file", ParamsSchema: schema("folder")}},
+	}}}
+	if f.withoutReactions {
+		catalog.Providers[0].Reactions = nil
+	}
+	return catalog, nil
 }
 
 // fakeEngine records the hooks it receives, and can be unreachable.
@@ -65,6 +111,10 @@ type fakeEngine struct {
 	mu    sync.Mutex
 	hooks []*enginev1.SetHookRequest
 	down  bool
+	// runs answers LatestRuns, which records its requests.
+	runs        map[string]*enginev1.LatestRun
+	runsDown    bool
+	runRequests []*enginev1.LatestRunsRequest
 	// during runs while a hook is being received.
 	during func(*enginev1.SetHookRequest)
 }
@@ -96,13 +146,14 @@ func (f *fakeEngine) last(t *testing.T) *enginev1.SetHookRequest {
 }
 
 type env struct {
-	server  *grpcapi.Server
-	service *app.Service
-	engine  *fakeEngine
-	catalog *fakeCatalog
-	pool    *pgxpool.Pool
-	store   *store.Store
-	clock   *clock.Fake
+	server   *grpcapi.Server
+	service  *app.Service
+	engine   *fakeEngine
+	accounts *fakeAccounts
+	catalog  *fakeCatalog
+	pool     *pgxpool.Pool
+	store    *store.Store
+	clock    *clock.Fake
 }
 
 func newEnv(t *testing.T) *env {
@@ -118,13 +169,17 @@ func newEnv(t *testing.T) *env {
 	}
 	t.Cleanup(pool.Close)
 	e := &env{
-		engine: &fakeEngine{}, catalog: &fakeCatalog{}, pool: pool, store: store.New(pool),
+		engine: &fakeEngine{}, accounts: &fakeAccounts{}, catalog: &fakeCatalog{connections: demoConnected()}, pool: pool, store: store.New(pool),
 		clock: clock.NewFake(time.Date(2026, 12, 14, 9, 0, 0, 123456789, time.UTC)),
 	}
 	validator := validation.New(e.catalog, time.Second)
-	e.service = app.New(e.store, validator, e.engine, e.clock, time.Second)
+	e.service = app.New(e.store, validator, e.engine, e.accounts, e.clock, app.Timeouts{Connector: time.Second, Engine: time.Second})
 	e.server = grpcapi.New(e.service, validator, logger)
 	return e
+}
+
+func demoConnected() []*connectorv1.Connection {
+	return []*connectorv1.Connection{{ProviderId: "demo", Status: connectorv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED, AccountLabel: "ada"}}
 }
 
 func (e *env) count(t *testing.T, table string) int {
@@ -206,6 +261,11 @@ func (e *env) version(user uuid.UUID, id string) (*workflowv1.WorkflowVersion, e
 
 func (e *env) setEnabled(user uuid.UUID, id string, enabled bool) (*workflowv1.Workflow, error) {
 	res, err := e.server.SetEnabled(as(user), &workflowv1.SetEnabledRequest{WorkflowId: id, Enabled: enabled})
+	return res.GetWorkflow(), err
+}
+
+func (e *env) patch(user uuid.UUID, change *workflowv1.PatchRequest) (*workflowv1.Workflow, error) {
+	res, err := e.server.Patch(as(user), change)
 	return res.GetWorkflow(), err
 }
 
@@ -291,6 +351,180 @@ func TestEnablingAndDisablingCreateNoVersion(t *testing.T) {
 	}
 }
 
+func TestAWorkflowIsCreatedPausedWithADescription(t *testing.T) {
+	e, user := newEnv(t), uuid.NewV7()
+	off, on := false, true
+	request := &workflowv1.CreateRequest{
+		Name: "a", Description: "Tell the team", Graph: graph(t, "a"), Enabled: &off, IdempotencyKey: "key-1",
+	}
+	res, err := e.server.Create(as(user), request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created := res.GetWorkflow()
+	if created.GetEnabled() || created.GetDescription() != "Tell the team" || created.GetVersion() != 1 {
+		t.Fatalf("created = %v", created)
+	}
+	wantHook(t, e.engine.last(t), user, created, 1, false)
+	if diff := cmp.Diff(created, e.get(t, user, created.GetId()), protocmp.Transform()); diff != "" {
+		t.Errorf("read back (-created +got):\n%s", diff)
+	}
+	res, err = e.server.Create(as(user), request)
+	if diff := cmp.Diff(created, res.GetWorkflow(), protocmp.Transform()); diff != "" || err != nil {
+		t.Errorf("replay: %v (-created +got):\n%s", err, diff)
+	}
+	for _, hook := range e.engine.hooks {
+		if hook.GetEnabled() {
+			t.Errorf("a paused workflow was sent enabled: %v", hook)
+		}
+	}
+
+	// Another state or description is another request, and so is asking for the state or not.
+	for _, other := range []*workflowv1.CreateRequest{
+		{Name: "a", Description: "Tell the team", Graph: graph(t, "a"), IdempotencyKey: "key-1"},
+		{Name: "a", Graph: graph(t, "a"), Enabled: &off, IdempotencyKey: "key-1"},
+	} {
+		_, err = e.server.Create(as(user), other)
+		wantStatus(t, err, codes.FailedPrecondition, "idempotency.key_reused")
+	}
+	e.create(t, user, "b", "key-2")
+	_, err = e.server.Create(as(user), &workflowv1.CreateRequest{Name: "b", Graph: graph(t, "b"), Enabled: &on, IdempotencyKey: "key-2"})
+	wantStatus(t, err, codes.FailedPrecondition, "idempotency.key_reused")
+}
+
+// The keys stored before the description and the state existed must still match
+// their request, so a creation without them keeps its digest.
+func TestACreationKeepsTheDigestOfTheKeysAlreadyStored(t *testing.T) {
+	e, user := newEnv(t), uuid.NewV7()
+	e.create(t, user, "a", "key-1")
+
+	before, err := proto.MarshalOptions{Deterministic: true}.Marshal(&workflowv1.CreateRequest{Name: "a", Graph: graph(t, "a")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stored []byte
+	if err := e.pool.QueryRow(t.Context(), "SELECT request_digest FROM idempotency_keys WHERE user_id = $1", user).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(stored, crypto.Digest(before)) {
+		t.Error("the digest changed: a creation retried across the deployment would be refused")
+	}
+}
+
+func TestPatchChangesOnlyTheFieldsGiven(t *testing.T) {
+	e, user := newEnv(t), uuid.NewV7()
+	want := e.create(t, user, "a", "")
+	hooks := len(e.engine.hooks)
+	name, description, none := "renamed", "Tell the team", ""
+
+	// Neither the name nor the description concerns engine, which may be unreachable.
+	e.engine.down = true
+	for _, step := range []struct {
+		change *workflowv1.PatchRequest
+		apply  func(*workflowv1.Workflow)
+	}{
+		{&workflowv1.PatchRequest{Name: &name}, func(w *workflowv1.Workflow) { w.Name = name }},
+		{&workflowv1.PatchRequest{Description: &description}, func(w *workflowv1.Workflow) { w.Description = description }},
+		{&workflowv1.PatchRequest{Description: &none}, func(w *workflowv1.Workflow) { w.Description = "" }},
+	} {
+		e.clock.Advance(time.Hour)
+		step.change.WorkflowId = want.GetId()
+		got, err := e.patch(user, step.change)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.GetUpdatedAt().AsTime().After(want.GetUpdatedAt().AsTime()) {
+			t.Errorf("updated at %v after %v", got.GetUpdatedAt().AsTime(), step.change)
+		}
+		step.apply(want)
+		want.UpdatedAt = got.GetUpdatedAt()
+		for from, w := range map[string]*workflowv1.Workflow{"answered": got, "stored": e.get(t, user, want.GetId())} {
+			if diff := cmp.Diff(want, w, protocmp.Transform()); diff != "" {
+				t.Errorf("%s after %v (-want +got):\n%s", from, step.change, diff)
+			}
+		}
+	}
+	e.engine.down = false
+	if n := e.count(t, "workflow_versions"); n != 1 || len(e.engine.hooks) != hooks {
+		t.Errorf("%d versions, %d hooks sent", n, len(e.engine.hooks)-hooks)
+	}
+
+	// The next state sent is not taken for an old one.
+	off := false
+	got, err := e.patch(user, &workflowv1.PatchRequest{WorkflowId: want.GetId(), Name: &name, Enabled: &off})
+	if err != nil || got.GetEnabled() {
+		t.Fatalf("paused = %v, %v", got, err)
+	}
+	wantHook(t, e.engine.last(t), user, want, 2, false)
+}
+
+func TestARefusedPatchChangesNothing(t *testing.T) {
+	e, user := newEnv(t), uuid.NewV7()
+	created := e.create(t, user, "a", "")
+	text := func(s string) *string { return &s }
+	for name, tc := range map[string]struct {
+		change *workflowv1.PatchRequest
+		want   [][3]string
+	}{
+		"nothing":    {&workflowv1.PatchRequest{}, [][3]string{{"", "validation.required", ""}}},
+		"empty name": {&workflowv1.PatchRequest{Name: text("")}, [][3]string{{"/name", "validation.required", ""}}},
+		"both too long": {
+			&workflowv1.PatchRequest{Name: text(strings.Repeat("é", 101)), Description: text(strings.Repeat("é", 281))},
+			[][3]string{{"/name", "validation.too_long", ""}, {"/description", "validation.too_long", ""}},
+		},
+		"line break": {&workflowv1.PatchRequest{Name: text("b"), Description: text("a\nb")}, [][3]string{{"/description", "validation.invalid", ""}}},
+	} {
+		tc.change.WorkflowId = created.GetId()
+		_, err := e.patch(user, tc.change)
+		if diff := cmp.Diff(tc.want, violations(t, err)); diff != "" {
+			t.Errorf("%s (-want +got):\n%s", name, diff)
+		}
+	}
+	if diff := cmp.Diff(created, e.get(t, user, created.GetId()), protocmp.Transform()); diff != "" {
+		t.Errorf("after refused patches (-before +after):\n%s", diff)
+	}
+	name := "mine"
+	_, err := e.patch(uuid.NewV7(), &workflowv1.PatchRequest{WorkflowId: created.GetId(), Name: &name})
+	wantStatus(t, err, codes.NotFound, "workflow.not_found")
+}
+
+// The clients that know neither the description nor the state of a save must not erase them.
+func TestUpdateKeepsTheFieldsLeftOut(t *testing.T) {
+	e, user := newEnv(t), uuid.NewV7()
+	off, on, description, none := false, true, "Tell the team", ""
+	res, err := e.server.Create(as(user), &workflowv1.CreateRequest{Name: "a", Description: description, Graph: graph(t, "a"), Enabled: &off})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := res.GetWorkflow().GetId()
+	for i, step := range []struct {
+		request     *workflowv1.UpdateRequest
+		description string
+		enabled     bool
+	}{
+		{&workflowv1.UpdateRequest{Name: "b"}, description, false},
+		{&workflowv1.UpdateRequest{Name: "c", Enabled: &on}, description, true},
+		{&workflowv1.UpdateRequest{Name: "d", Description: &none}, "", true},
+	} {
+		step.request.WorkflowId, step.request.Graph = id, graph(t, step.request.GetName())
+		res, err := e.server.Update(as(user), step.request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := res.GetWorkflow()
+		if got.GetName() != step.request.GetName() || got.GetDescription() != step.description || got.GetEnabled() != step.enabled ||
+			got.GetVersion() != int32(i)+2 {
+			t.Errorf("after %v: %v", step.request, got)
+		}
+		wantHook(t, e.engine.last(t), user, got, int64(i)+2, step.enabled)
+	}
+	long := strings.Repeat("é", 281)
+	_, err = e.server.Update(as(user), &workflowv1.UpdateRequest{WorkflowId: id, Name: "e", Description: &long, Graph: graph(t, "e")})
+	if diff := cmp.Diff([][3]string{{"/description", "validation.too_long", ""}}, violations(t, err)); diff != "" {
+		t.Errorf("violations (-want +got):\n%s", diff)
+	}
+}
+
 func TestDeleteDisablesTheHookThenRemovesEverything(t *testing.T) {
 	e, user := newEnv(t), uuid.NewV7()
 	created := e.create(t, user, "a", "")
@@ -363,6 +597,11 @@ func TestMethodsNeedAUserAndValidArguments(t *testing.T) {
 func violations(t *testing.T, err error) [][3]string {
 	t.Helper()
 	wantStatus(t, err, codes.InvalidArgument, "request.validation_failed")
+	return entries(err)
+}
+
+// entries are the field, the code and the node of each violation of err.
+func entries(err error) [][3]string {
 	var got [][3]string
 	for _, detail := range status.Convert(err).Details() {
 		if d, ok := detail.(*workflowv1.GraphViolations); ok {

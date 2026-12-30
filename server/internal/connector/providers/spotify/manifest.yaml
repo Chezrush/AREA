@@ -3,6 +3,8 @@ id: spotify
 manifest_version: 1
 name: { en: Spotify, fr: Spotify }
 description: { en: "Follow your liked songs and fill your playlists", fr: "Suivre vos titres likés et remplir vos playlists" }
+category: music
+display: { mark: Sp, color: pistache }
 auth:
   type: oauth2
   authorize_url: https://accounts.spotify.com/authorize
@@ -15,6 +17,15 @@ auth:
   scopes: [user-library-read, user-read-currently-playing, playlist-modify-private, playlist-modify-public]
   client_id_env: SPOTIFY_CLIENT_ID
   client_secret_env: SPOTIFY_CLIENT_SECRET
+permissions:
+  - scope: user-library-read
+    description: { en: "See the saved content: songs, albums, podcasts and audiobooks", fr: "Voir le contenu enregistré : titres, albums, podcasts et livres audio" }
+  - scope: user-read-currently-playing
+    description: { en: "See the track that is playing", fr: "Voir le titre en cours d'écoute" }
+  - scope: playlist-modify-private
+    description: { en: "Create and change the private playlists, and add or remove their tracks: AREA only adds tracks", fr: "Créer et modifier les playlists privées, y ajouter ou en retirer des titres : AREA ne fait qu'en ajouter" }
+  - scope: playlist-modify-public
+    description: { en: "Create and change the public playlists, and add or remove their tracks: AREA only adds tracks", fr: "Créer et modifier les playlists publiques, y ajouter ou en retirer des titres : AREA ne fait qu'en ajouter" }
 actions:
   - id: saved_track
     description: { en: "I save a track to my liked songs", fr: "J'ajoute un titre à mes titres likés" }
@@ -43,6 +54,6 @@ reactions:
       type: object
       required: [playlist, track_uri]
       properties:
-        playlist: { type: string, label: { en: "Playlist (link, URI or id)", fr: "Playlist (lien, URI ou identifiant)" }, pattern: '^(spotify:playlist:|https://open\.spotify\.com/(intl-[a-z]{2}(-[A-Za-z]{2})?/)?playlist/)?[A-Za-z0-9]{1,64}(\?[A-Za-z0-9=&_\-]*)?$' }
+        playlist: { type: string, label: { en: "Playlist (link, URI or id)", fr: "Playlist (lien, URI ou identifiant)" }, personal: true, pattern: '^(spotify:playlist:|https://open\.spotify\.com/(intl-[a-z]{2}(-[A-Za-z]{2})?/)?playlist/)?[A-Za-z0-9]{1,64}(\?[A-Za-z0-9=&_\-]*)?$' }
         track_uri: { type: string, label: { en: "Track URI", fr: "URI du titre" }, pattern: '^spotify:track:[A-Za-z0-9]{1,64}$' }
     outputs: { snapshot_id: string }

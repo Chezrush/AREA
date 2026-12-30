@@ -16,7 +16,8 @@ UPDATE runs
 SET status      = $1,
     error_code  = $2,
     started_at  = COALESCE(started_at, $3),
-    finished_at = $3
+    finished_at = $3,
+    next_retry_at = NULL
 WHERE id = $4 AND status NOT IN ('succeeded', 'failed', 'rejected', 'expired')
 RETURNING created_at, trace_id
 `
@@ -48,7 +49,7 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (FinishRun
 }
 
 const getRunForStep = `-- name: GetRunForStep :one
-SELECT status, user_id, workflow_version_id, trigger_outputs
+SELECT status, user_id, workflow_version_id, trigger_outputs, COALESCE(first_run_id, id)::uuid AS key_run_id
 FROM runs
 WHERE id = $1
 `
@@ -58,8 +59,11 @@ type GetRunForStepRow struct {
 	UserID            pgtype.UUID
 	WorkflowVersionID pgtype.UUID
 	TriggerOutputs    []byte
+	KeyRunID          pgtype.UUID
 }
 
+// The idempotency keys of a replay are those of its original: a reaction whose answer was lost there
+// is not sent twice.
 func (q *Queries) GetRunForStep(ctx context.Context, id pgtype.UUID) (GetRunForStepRow, error) {
 	row := q.db.QueryRow(ctx, getRunForStep, id)
 	var i GetRunForStepRow
@@ -68,6 +72,7 @@ func (q *Queries) GetRunForStep(ctx context.Context, id pgtype.UUID) (GetRunForS
 		&i.UserID,
 		&i.WorkflowVersionID,
 		&i.TriggerOutputs,
+		&i.KeyRunID,
 	)
 	return i, err
 }
@@ -144,24 +149,26 @@ func (q *Queries) LockRun(ctx context.Context, id pgtype.UUID) (string, error) {
 
 const markRunRetrying = `-- name: MarkRunRetrying :exec
 UPDATE runs
-SET status = 'retrying', started_at = COALESCE(started_at, $1)
-WHERE id = $2 AND status IN ('queued', 'running')
+SET status = 'retrying', started_at = COALESCE(started_at, $1), next_retry_at = $2
+WHERE id = $3 AND status IN ('queued', 'running', 'retrying')
 `
 
 type MarkRunRetryingParams struct {
-	Now pgtype.Timestamptz
-	ID  pgtype.UUID
+	Now         pgtype.Timestamptz
+	NextRetryAt pgtype.Timestamptz
+	ID          pgtype.UUID
 }
 
 func (q *Queries) MarkRunRetrying(ctx context.Context, arg MarkRunRetryingParams) error {
-	_, err := q.db.Exec(ctx, markRunRetrying, arg.Now, arg.ID)
+	_, err := q.db.Exec(ctx, markRunRetrying, arg.Now, arg.NextRetryAt, arg.ID)
 	return err
 }
 
 const saveStep = `-- name: SaveStep :exec
-INSERT INTO run_steps (id, run_id, node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at, provider_id)
+INSERT INTO run_steps (id, run_id, node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at, provider_id,
+                       provider_status, provider_reason, retry_after_seconds)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
-        $11)
+        $11, $12, $13, $14)
 ON CONFLICT ON CONSTRAINT uq_run_steps_run_id_node_id DO UPDATE
 SET status      = excluded.status,
     attempt     = excluded.attempt,
@@ -171,22 +178,28 @@ SET status      = excluded.status,
     started_at  = excluded.started_at,
     finished_at = excluded.finished_at,
     -- An attempt that could not read the workflow does not know the provider.
-    provider_id = COALESCE(excluded.provider_id, run_steps.provider_id)
+    provider_id = COALESCE(excluded.provider_id, run_steps.provider_id),
+    provider_status     = excluded.provider_status,
+    provider_reason     = excluded.provider_reason,
+    retry_after_seconds = excluded.retry_after_seconds
 WHERE run_steps.status NOT IN ('succeeded', 'failed', 'skipped')
 `
 
 type SaveStepParams struct {
-	ID         pgtype.UUID
-	RunID      pgtype.UUID
-	NodeID     string
-	Status     string
-	Attempt    int32
-	Inputs     []byte
-	Outputs    []byte
-	ErrorCode  pgtype.Text
-	StartedAt  pgtype.Timestamptz
-	FinishedAt pgtype.Timestamptz
-	ProviderID pgtype.Text
+	ID                pgtype.UUID
+	RunID             pgtype.UUID
+	NodeID            string
+	Status            string
+	Attempt           int32
+	Inputs            []byte
+	Outputs           []byte
+	ErrorCode         pgtype.Text
+	StartedAt         pgtype.Timestamptz
+	FinishedAt        pgtype.Timestamptz
+	ProviderID        pgtype.Text
+	ProviderStatus    pgtype.Int4
+	ProviderReason    pgtype.Text
+	RetryAfterSeconds pgtype.Int4
 }
 
 // A finished step is never written again.
@@ -203,13 +216,67 @@ func (q *Queries) SaveStep(ctx context.Context, arg SaveStepParams) error {
 		arg.StartedAt,
 		arg.FinishedAt,
 		arg.ProviderID,
+		arg.ProviderStatus,
+		arg.ProviderReason,
+		arg.RetryAfterSeconds,
+	)
+	return err
+}
+
+const saveStepAttempt = `-- name: SaveStepAttempt :exec
+INSERT INTO run_step_attempts (id, run_id, node_id, attempt, error_code, started_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT ON CONSTRAINT uq_run_step_attempts_run_id_node_id_attempt DO NOTHING
+`
+
+type SaveStepAttemptParams struct {
+	ID        pgtype.UUID
+	RunID     pgtype.UUID
+	NodeID    string
+	Attempt   int32
+	ErrorCode pgtype.Text
+	StartedAt pgtype.Timestamptz
+}
+
+func (q *Queries) SaveStepAttempt(ctx context.Context, arg SaveStepAttemptParams) error {
+	_, err := q.db.Exec(ctx, saveStepAttempt,
+		arg.ID,
+		arg.RunID,
+		arg.NodeID,
+		arg.Attempt,
+		arg.ErrorCode,
+		arg.StartedAt,
+	)
+	return err
+}
+
+const skipSteps = `-- name: SkipSteps :exec
+INSERT INTO run_steps (id, run_id, node_id, status, skipped_reason)
+SELECT unnest($1::uuid[]), $2, unnest($3::text[]), 'skipped', $4::text
+ON CONFLICT ON CONSTRAINT uq_run_steps_run_id_node_id DO NOTHING
+`
+
+type SkipStepsParams struct {
+	Ids     []pgtype.UUID
+	RunID   pgtype.UUID
+	NodeIds []string
+	Reason  string
+}
+
+// The nodes that this run will never reach. A step already recorded stays as it is.
+func (q *Queries) SkipSteps(ctx context.Context, arg SkipStepsParams) error {
+	_, err := q.db.Exec(ctx, skipSteps,
+		arg.Ids,
+		arg.RunID,
+		arg.NodeIds,
+		arg.Reason,
 	)
 	return err
 }
 
 const startRun = `-- name: StartRun :exec
 UPDATE runs
-SET status = 'running', started_at = COALESCE(started_at, $1)
+SET status = 'running', started_at = COALESCE(started_at, $1), next_retry_at = NULL
 WHERE id = $2 AND status IN ('queued', 'retrying')
 `
 

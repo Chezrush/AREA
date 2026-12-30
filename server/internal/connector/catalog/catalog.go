@@ -49,10 +49,16 @@ type Module struct {
 	// handlers need, such as a webhook URL; extra returns one of its fields.
 	// connector stores it encrypted. Nil: nothing is kept.
 	Secret func(extra func(string) any) (string, error)
+	// Revoke withdraws an access at the provider when the user disconnects it.
+	// Nil: the provider has no way to, and its tokens are only deleted.
+	Revoke Revoke
 	// Actions holds the handler of each action of the manifest, by action id.
 	Actions map[string]Poll
 	// Reactions holds the handler of each reaction, by reaction id.
 	Reactions map[string]Execute
+	// Options holds the handler of each option source of the manifest, by its
+	// full name ("github.repositories"). Nil: the provider has none.
+	Options map[string]ListOptions
 }
 
 // Account is a user account at a provider.
@@ -80,6 +86,7 @@ type OAuth struct {
 	ClientSecretEnv string
 	Account         func(ctx context.Context, client *http.Client, accessToken string) (Account, error)
 	Secret          func(extra func(string) any) (string, error)
+	Revoke          Revoke
 }
 
 // OAuthProviders returns the OAuth declaration of every module whose provider
@@ -105,6 +112,7 @@ func OAuthProviders(modules []Module) (map[string]OAuth, error) {
 			ClientSecretEnv:   m.Auth.ClientSecretEnv,
 			Account:           module.Account,
 			Secret:            module.Secret,
+			Revoke:            module.Revoke,
 		}
 	}
 	return declared, nil
@@ -145,6 +153,10 @@ func (m manifest) proto() (*connectorv1.Provider, error) {
 		Id:       m.ID,
 		Name:     m.Name.proto(),
 		AuthType: connectorv1.AuthType_AUTH_TYPE_NONE,
+		Category: m.Category,
+		Display:  &connectorv1.Display{Mark: m.Display.Mark, Color: m.Display.Color},
+
+		Permissions: m.permissionsProto(),
 	}
 	if m.Description != nil {
 		p.Description = m.Description.proto()

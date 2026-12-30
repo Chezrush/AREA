@@ -42,6 +42,10 @@ func newStore(t *testing.T) (*pgxpool.Pool, *db.Queries) {
 
 func newID() pgtype.UUID { return pgtype.UUID{Bytes: uuid.NewV7(), Valid: true} }
 
+func text(s string) pgtype.Text { return pgtype.Text{String: s, Valid: true} }
+
+func state(enabled bool) pgtype.Bool { return pgtype.Bool{Bool: enabled, Valid: true} }
+
 func at(t time.Time) pgtype.Timestamptz { return pgtype.Timestamptz{Time: t, Valid: true} }
 
 func pgCode(err error) string {
@@ -90,7 +94,7 @@ func update(pool *pgxpool.Pool, workflow db.Workflow, name, graph string) (db.Wo
 		q := db.New(tx)
 		var err error
 		updated, err = q.UpdateWorkflow(ctx, db.UpdateWorkflowParams{
-			ID: workflow.ID, UserID: workflow.UserID, Name: name, Now: at(now.Add(time.Hour)),
+			ID: workflow.ID, UserID: workflow.UserID, Name: text(name), Now: at(now.Add(time.Hour)),
 		})
 		if err != nil {
 			return err
@@ -226,7 +230,7 @@ func TestWorkflowNeedsItsCurrentVersion(t *testing.T) {
 	}
 
 	workflow, version := mustCreate(t, pool, newID())
-	_, err = q.UpdateWorkflow(ctx, db.UpdateWorkflowParams{ID: workflow.ID, UserID: workflow.UserID, Name: "no graph", Now: at(now)})
+	_, err = q.UpdateWorkflow(ctx, db.UpdateWorkflowParams{ID: workflow.ID, UserID: workflow.UserID, Name: text("no graph"), Now: at(now)})
 	if got := pgCode(err); got != "23503" {
 		t.Fatalf("new number without version: code %q, want 23503, err %v", got, err)
 	}
@@ -268,11 +272,11 @@ func TestDeleteRefusesAWorkflowChangedSinceItWasDisabled(t *testing.T) {
 	workflow, _ := mustCreate(t, pool, newID())
 	setEnabled := func(enabled bool) db.Workflow {
 		t.Helper()
-		got, err := q.SetWorkflowEnabled(ctx, db.SetWorkflowEnabledParams{
-			ID: workflow.ID, UserID: workflow.UserID, Enabled: enabled, Now: at(now),
+		got, err := q.PatchWorkflow(ctx, db.PatchWorkflowParams{
+			ID: workflow.ID, UserID: workflow.UserID, Enabled: state(enabled), Now: at(now),
 		})
 		if err != nil {
-			t.Fatalf("SetWorkflowEnabled(%v): %v", enabled, err)
+			t.Fatalf("PatchWorkflow(%v): %v", enabled, err)
 		}
 		return got
 	}
@@ -303,37 +307,48 @@ func TestAnotherUserSeesAndChangesNothing(t *testing.T) {
 	if !errors.Is(err, pgx.ErrNoRows) {
 		t.Errorf("GetWorkflowVersion: err %v, want no rows", err)
 	}
-	_, err = q.UpdateWorkflow(ctx, db.UpdateWorkflowParams{ID: workflow.ID, UserID: stranger, Name: "stolen", Now: at(now)})
+	_, err = q.UpdateWorkflow(ctx, db.UpdateWorkflowParams{ID: workflow.ID, UserID: stranger, Name: text("stolen"), Now: at(now)})
 	if !errors.Is(err, pgx.ErrNoRows) {
 		t.Errorf("UpdateWorkflow: err %v, want no rows", err)
 	}
-	_, err = q.SetWorkflowEnabled(ctx, db.SetWorkflowEnabledParams{ID: workflow.ID, UserID: stranger, Enabled: true, Now: at(now)})
+	_, err = q.PatchWorkflow(ctx, db.PatchWorkflowParams{ID: workflow.ID, UserID: stranger, Enabled: state(true), Now: at(now)})
 	if !errors.Is(err, pgx.ErrNoRows) {
-		t.Errorf("SetWorkflowEnabled: err %v, want no rows", err)
+		t.Errorf("PatchWorkflow: err %v, want no rows", err)
 	}
 	deleted, err := q.DeleteWorkflow(ctx, db.DeleteWorkflowParams{ID: workflow.ID, UserID: stranger, Revision: workflow.Revision})
 	if err != nil || deleted != 0 {
 		t.Errorf("DeleteWorkflow() = %d, %v, want 0", deleted, err)
 	}
-	rows, err := q.ListWorkflows(ctx, db.ListWorkflowsParams{UserID: stranger, PageSize: 10})
+	rows, err := q.ListWorkflows(ctx, db.ListWorkflowsParams{UserID: stranger, Ids: []pgtype.UUID{workflow.ID}})
 	if err != nil || len(rows) != 0 {
 		t.Errorf("ListWorkflows() = %d rows, %v, want none", len(rows), err)
 	}
+	overviews, err := q.ListWorkflowOverviews(ctx, db.ListWorkflowOverviewsParams{UserID: stranger})
+	if err != nil || len(overviews) != 0 {
+		t.Errorf("ListWorkflowOverviews() = %d rows, %v, want none", len(overviews), err)
+	}
 }
 
-func TestSetEnabledCreatesNoVersion(t *testing.T) {
+func TestPatchCreatesNoVersion(t *testing.T) {
 	ctx := context.Background()
 	pool, q := newStore(t)
 	workflow, _ := mustCreate(t, pool, newID())
 
 	// The same state twice still raises the revision, so that engine applies the second send.
 	for i, enabled := range []bool{true, true, false} {
-		got, err := q.SetWorkflowEnabled(ctx, db.SetWorkflowEnabledParams{
-			ID: workflow.ID, UserID: workflow.UserID, Enabled: enabled, Now: at(now.Add(time.Hour)),
+		got, err := q.PatchWorkflow(ctx, db.PatchWorkflowParams{
+			ID: workflow.ID, UserID: workflow.UserID, Enabled: state(enabled), Now: at(now.Add(time.Hour)),
 		})
-		if err != nil || got.Enabled != enabled || got.Version != 1 || got.Revision != int64(i+2) {
-			t.Fatalf("SetWorkflowEnabled(%v) = %+v, %v", enabled, got, err)
+		if err != nil || got.Enabled != enabled || got.Name != "first" || got.Version != 1 || got.Revision != int64(i+2) {
+			t.Fatalf("PatchWorkflow(%v) = %+v, %v", enabled, got, err)
 		}
+	}
+	// Another change has nothing to tell engine.
+	got, err := q.PatchWorkflow(ctx, db.PatchWorkflowParams{
+		ID: workflow.ID, UserID: workflow.UserID, Name: text("renamed"), Description: text("why"), Now: at(now),
+	})
+	if err != nil || got.Name != "renamed" || got.Description != "why" || got.Enabled || got.Version != 1 || got.Revision != 4 {
+		t.Fatalf("PatchWorkflow(name, description) = %+v, %v", got, err)
 	}
 	if n := countVersions(t, pool); n != 1 {
 		t.Fatalf("%d versions, want 1", n)
@@ -355,11 +370,51 @@ func TestNameHoldsOneTo100Characters(t *testing.T) {
 	}
 }
 
-func TestListIsNewestFirstPageByPage(t *testing.T) {
+func TestDescriptionHoldsAtMost280Characters(t *testing.T) {
+	pool, q := newStore(t)
+	workflow, _ := mustCreate(t, pool, newID())
+	for length, want := range map[int]string{0: "", 280: "", 281: "23514"} {
+		_, err := q.PatchWorkflow(context.Background(), db.PatchWorkflowParams{
+			ID: workflow.ID, UserID: workflow.UserID, Description: text(strings.Repeat("é", length)), Now: at(now),
+		})
+		if got := pgCode(err); got != want || (want == "" && err != nil) {
+			t.Errorf("description of %d characters: code %q, want %q, err %v", length, got, want, err)
+		}
+	}
+}
+
+func TestAWorkflowOlderThanTheDescriptionHasNone(t *testing.T) {
+	ctx := context.Background()
+	pool, q := newStore(t)
+	sqlDB := stdlib.OpenDBFromPool(pool)
+	defer func() { _ = sqlDB.Close() }()
+	p, err := goose.NewProvider(goose.DialectPostgres, sqlDB, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.DownTo(ctx, 20261224100000); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+	workflowID, userID := newID(), newID()
+	if _, err := pool.Exec(ctx, `
+WITH w AS (INSERT INTO workflows (id, user_id, name, enabled) VALUES ($1, $2, 'old', true) RETURNING id)
+INSERT INTO workflow_versions (id, workflow_id, version, graph) SELECT gen_random_uuid(), id, 1, '{}' FROM w`, workflowID, userID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Up(ctx); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	got, err := q.GetWorkflow(ctx, db.GetWorkflowParams{ID: workflowID, UserID: userID})
+	if err != nil || got.Workflow.Name != "old" || got.Workflow.Description != "" {
+		t.Fatalf("GetWorkflow() = %+v, %v", got.Workflow, err)
+	}
+}
+
+func TestListsAreNewestFirstWithTheCurrentVersion(t *testing.T) {
 	ctx := context.Background()
 	pool, q := newStore(t)
 	userID := newID()
-	// Two workflows share a date: the identifier breaks the tie, across pages too.
+	// Two workflows share a date: the identifier breaks the tie.
 	var want []pgtype.UUID
 	for _, age := range []time.Duration{3 * time.Hour, 2 * time.Hour, time.Hour, time.Hour, 0} {
 		workflow, _, err := create(t, pool, userID, "w", `{}`, now.Add(-age))
@@ -370,34 +425,38 @@ func TestListIsNewestFirstPageByPage(t *testing.T) {
 	}
 	slices.Reverse(want)
 	mustCreate(t, pool, newID())
-	// The list shows the current version only.
-	if _, _, err := update(pool, db.Workflow{ID: want[0], UserID: userID}, "renamed", `{}`); err != nil {
+	const graph = `{"nodes": [{"providerId": "github"}, {"condition": {}}, {"providerId": "discord"}, {"providerId": "github"}]}`
+	if _, _, err := update(pool, db.Workflow{ID: want[0], UserID: userID}, "renamed", graph); err != nil {
 		t.Fatalf("update: %v", err)
 	}
 
+	overviews, err := q.ListWorkflowOverviews(ctx, db.ListWorkflowOverviewsParams{UserID: userID, Search: "NAMÉ"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	var got []pgtype.UUID
-	page := db.ListWorkflowsParams{UserID: userID, PageSize: 2}
-	for {
-		rows, err := q.ListWorkflows(ctx, page)
-		if err != nil {
-			t.Fatalf("list: %v", err)
-		}
-		if len(rows) == 0 {
-			break
-		}
-		for _, row := range rows {
-			if row.WorkflowVersion.Version != row.Workflow.Version {
-				t.Errorf("listed version %d, current %d", row.WorkflowVersion.Version, row.Workflow.Version)
-			}
-			got = append(got, row.Workflow.ID)
-		}
-		last := rows[len(rows)-1].Workflow
-		page.BeforeCreatedAt, page.BeforeID = last.CreatedAt, last.ID
-		if len(got) > len(want) {
-			break
-		}
+	for _, row := range overviews {
+		got = append(got, row.ID)
 	}
 	if !slices.Equal(got, want) {
-		t.Fatalf("listed %v, want %v", got, want)
+		t.Fatalf("overviews %v, want %v", got, want)
+	}
+	if o := overviews[0]; !o.Matches || overviews[1].Matches || o.VersionID == overviews[1].VersionID || !slices.Equal(o.ProviderIds, []string{"github", "discord", "github"}) || len(overviews[1].ProviderIds) != 0 {
+		t.Errorf("overviews = %+v", overviews)
+	}
+
+	rows, err := q.ListWorkflows(ctx, db.ListWorkflowsParams{UserID: userID, Ids: []pgtype.UUID{want[3], newID(), want[0], want[1]}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = nil
+	for _, row := range rows {
+		if row.WorkflowVersion.Version != row.Workflow.Version {
+			t.Errorf("listed version %d, current %d", row.WorkflowVersion.Version, row.Workflow.Version)
+		}
+		got = append(got, row.Workflow.ID)
+	}
+	if !slices.Equal(got, []pgtype.UUID{want[0], want[1], want[3]}) {
+		t.Errorf("listed %v, want the first, second and fourth of %v", got, want)
 	}
 }

@@ -157,18 +157,25 @@ func TestUnknownRouteIsProblemJSON(t *testing.T) {
 var implemented = map[string]bool{
 	"getHealth": true, "register": true, "confirmEmail": true,
 	"login": true, "logout": true, "getMe": true, "getAbout": true, "reauthenticate": true,
-	"listConnections": true, "startConnection": true, "oauthCallback": true,
+	"listConnections": true, "getConnection": true, "deleteConnection": true, "listServiceOptions": true, "startConnection": true, "oauthCallback": true, "finishConnection": true,
 	"listWorkflows": true, "createWorkflow": true, "getWorkflow": true, "updateWorkflow": true,
-	"setWorkflowEnabled": true, "deleteWorkflow": true,
-	"listRuns": true, "getRun": true, "getRunStats": true,
+	"setWorkflowEnabled": true, "deleteWorkflow": true, "duplicateWorkflow": true, "exportWorkflow": true,
+	"listWorkflowVersions": true, "getWorkflowVersion": true, "restoreWorkflowVersion": true, "listRuns": true,
+	"startRun": true, "listAllRuns": true, "countRuns": true, "getRun": true,
+	"getRunStats": true, "listDeadLetters": true, "getDeadLetter": true, "replayRun": true,
+	"replayDeadLetter": true, "importWorkflow": true, "listTemplates": true, "getTemplate": true,
+	"installTemplate": true,
 }
 
 // validBodies holds a request body that the contract accepts, per operation.
 var validBodies = map[string]string{
 	"startConnection":    `{"serviceId":"github"}`,
 	"reauthenticate":     reauthBody,
+	"finishConnection":   `{"ticket":"t"}`,
 	"createWorkflow":     workflowBody,
 	"updateWorkflow":     workflowBody,
+	"importWorkflow":     `{"file":{}}`,
+	"installTemplate":    `{}`,
 	"setWorkflowEnabled": `{"enabled":true}`,
 }
 
@@ -188,9 +195,12 @@ func eachOperation(t *testing.T, test func(t *testing.T, id, method, url string)
 	params := regexp.MustCompile(`\{[^}]+\}`)
 	for path, item := range loadDocument(t).Paths.Map() {
 		for method, op := range item.Operations() {
-			url := params.ReplaceAllString(path, "0198c0de-0000-7000-8000-000000000000")
+			url := params.ReplaceAllString(strings.ReplaceAll(path, "{version}", "1"), "0198c0de-0000-7000-8000-000000000000")
 			if op.OperationID == "oauthCallback" {
 				url += "?state=a&code=b"
+			}
+			if op.OperationID == "listServiceOptions" {
+				url = "/v1/services/github/options?source=github.repositories"
 			}
 			t.Run(op.OperationID, func(t *testing.T) { test(t, op.OperationID, method, url) })
 		}

@@ -28,16 +28,32 @@ const (
 	StatusNeedsReauth Status = "needs_reauth"
 )
 
+// Reason tells why a connection has to be authorized again.
+type Reason string
+
+// The reasons of StatusNeedsReauth, as the database keeps them.
+const (
+	// ReasonRevoked: the provider refuses the access it gave.
+	ReasonRevoked Reason = "revoked"
+	// ReasonExpired: the access has run out and the provider gave no way to renew it.
+	ReasonExpired Reason = "expired"
+)
+
 // Connection is a third-party account that a user has connected.
 type Connection struct {
-	ID           uuid.UUID
-	UserID       uuid.UUID
-	ProviderID   string
-	Status       Status
-	AccountID    string
-	AccountLabel string
-	Scopes       []string
-	CreatedAt    time.Time
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	ProviderID string
+	Status     Status
+	// StatusReason is empty unless Status is StatusNeedsReauth.
+	StatusReason Reason
+	// StatusChangedAt is since when Status holds.
+	StatusChangedAt time.Time
+	AccountID       string
+	AccountLabel    string
+	// Scopes are those that the provider granted.
+	Scopes    []string
+	CreatedAt time.Time
 }
 
 // Tokens are the tokens of a connection as they are stored: sealed.
@@ -65,8 +81,9 @@ type Stored struct {
 // Update is what a refresh changes. The zero value changes nothing.
 type Update struct {
 	// Tokens replaces the stored ones; a nil Refresh keeps the current one.
-	Tokens      *Tokens
-	NeedsReauth bool
+	Tokens *Tokens
+	// NeedsReauth says why the connection is lost; empty: it is not.
+	NeedsReauth Reason
 }
 
 // State is an authorization that was started and not finished.
@@ -75,10 +92,14 @@ type State struct {
 	Hash       []byte
 	UserID     uuid.UUID
 	ProviderID string
-	// KeyID and CodeVerifier are empty for a provider without PKCE.
+	// CodeVerifier is empty for a provider without PKCE.
 	KeyID        string
 	CodeVerifier []byte
 	ExpiresAt    time.Time
+	// ReturnURL is the link of the app that started the flow, empty for the web
+	// client. Code is set once the provider answered: Hash is then the ticket's.
+	ReturnURL string
+	Code      []byte
 }
 
 // Store keeps connections and pending authorizations.
@@ -87,6 +108,12 @@ type Store interface {
 	// ConsumeState removes and returns the live state of userID that has this
 	// hash, or ErrNotFound.
 	ConsumeState(ctx context.Context, hash []byte, userID uuid.UUID, now time.Time) (State, error)
+	// TakeAppState removes and returns the live state of the app that has this
+	// hash and no code yet, whoever it belongs to, or ErrNotFound.
+	TakeAppState(ctx context.Context, hash []byte, now time.Time) (State, error)
+	// ConsumeTicket removes and returns the live state of userID whose ticket has
+	// this hash, or ErrNotFound.
+	ConsumeTicket(ctx context.Context, hash []byte, userID uuid.UUID, now time.Time) (State, error)
 	DeleteExpiredStates(ctx context.Context, now time.Time) error
 	// SaveConnection stores a new authorization. When the user already has a
 	// connection to the provider, it is kept and takes the new tokens. seal is
@@ -99,14 +126,26 @@ type Store interface {
 	// ctx bounds the wait for the connection, not update.
 	Refresh(ctx context.Context, userID uuid.UUID, providerID string, now time.Time, update func(Stored) (Update, error)) error
 	// Connections returns up to limit connections of the user that come after
-	// the connection after, oldest first.
-	Connections(ctx context.Context, userID, after uuid.UUID, limit int) ([]Connection, error)
+	// the connection after, oldest first. A providerID that is not empty keeps
+	// only its connection.
+	Connections(ctx context.Context, userID uuid.UUID, providerID string, after uuid.UUID, limit int) ([]Connection, error)
+	// Connection returns ErrNotFound for the connection of another user.
+	Connection(ctx context.Context, userID, id uuid.UUID) (Connection, error)
+	// Statuses leaves out a provider that the user has not connected.
+	Statuses(ctx context.Context, userID uuid.UUID, providerIDs []string) (map[string]Status, error)
+	// DeleteConnection removes a connection of the user with its tokens, and
+	// returns its provider and what it held. ErrNotFound: there was none.
+	DeleteConnection(ctx context.Context, userID, id uuid.UUID) (string, Stored, error)
 }
 
 // Settings are the durations and the address of the authorization flow.
 type Settings struct {
 	// RedirectURL is the redirect URI registered at every provider.
 	RedirectURL string
+	// ReturnURLs are the only links that a flow of the app may come back to. The
+	// first one is the default. A custom scheme is not safe in production: see
+	// ReturnToApp.
+	ReturnURLs []string
 	// StateTTL is how long a user has to grant access.
 	StateTTL time.Duration
 	// RefreshMargin refreshes a token that is about to expire, so that it does
@@ -114,6 +153,9 @@ type Settings struct {
 	RefreshMargin time.Duration
 	// ProviderTimeout bounds the call that refreshes a token.
 	ProviderTimeout time.Duration
+	// RevokeTimeout bounds the revocation of a deleted connection, for which wait
+	// the stop of the process and a new authorization of the same provider.
+	RevokeTimeout time.Duration
 }
 
 // RefreshesPerProvider is how many refreshes of one provider run at once. Each
@@ -129,6 +171,7 @@ type provider struct {
 	params     map[string]string
 	account    func(context.Context, *http.Client, string) (catalog.Account, error)
 	secret     func(func(string) any) (string, error)
+	revoke     catalog.Revoke
 	configured bool
 	// slots bounds the refreshes of the provider.
 	slots chan struct{}
@@ -141,8 +184,11 @@ type Connections struct {
 	client    *http.Client
 	clock     Clock
 	providers map[string]provider
-	settings  Settings
-	logger    *slog.Logger
+	lasting   *lasting
+	// revoking holds the revocations that have not ended.
+	revoking revocations
+	settings Settings
+	logger   *slog.Logger
 }
 
 // New returns the use cases. client makes every call to a provider. getenv reads
@@ -172,6 +218,7 @@ func New(store Store, envelope *crypto.Envelope, client *http.Client, clk Clock,
 			params:     d.AuthorizeParams,
 			account:    d.Account,
 			secret:     d.Secret,
+			revoke:     d.Revoke,
 			configured: clientID != "" && clientSecret != "",
 			slots:      make(chan struct{}, RefreshesPerProvider),
 		}
@@ -184,8 +231,15 @@ func New(store Store, envelope *crypto.Envelope, client *http.Client, clk Clock,
 	return &Connections{
 		store: store, envelope: envelope, client: client, clock: clk,
 		providers: providers, settings: settings, logger: logger,
+		lasting: newLasting(logger),
 	}
 }
+
+// Close waits for the refreshes and the revocations that go on without their
+// caller, until ctx ends, and lets no other start: the process does not stop
+// between the answer of a provider and its storage, nor before a deleted access
+// is revoked. The store must stay open until then.
+func (c *Connections) Close(ctx context.Context) { c.lasting.close(ctx) }
 
 // withClient makes oauth2 use the client of the service.
 func (c *Connections) withClient(ctx context.Context) context.Context {
