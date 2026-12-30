@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- `POST /v1/workflows/{workflowId}/runs` runs an enabled workflow on demand (#339), with optional values in place of those of the trigger, and answers `202` before any step has run. New codes: `workflow.disabled` and `run.rate_limited` (`GATEWAY_RUN_USER_LIMIT`, 20 per `GATEWAY_RUN_WINDOW`, one minute).
 - `GET /v1/runs/{runId}` explains a run (#481): `triggerOutputs`, `skippedSteps` with the reason, `attemptLog` of a retried step, `errorDetail` with the status and a code of the service but never its text, and an `ETag` for clients that poll. `steps` still holds only the nodes reached.
 - `GET /v1/runs` lists the runs of every workflow of the user, filtered by status, group (`attention`, `review`), workflow, period and workflow name, and `GET /v1/runs/counts` counts them (#480). A run also gives its `workflowName`, `durationMs`, `nextRetryAt`, `lastNodeId`, `nothingToDo` and `nodes`; every existing field is unchanged.
 - `engine` filters runs by status, group, period and a set of workflows, counts them (`CountRuns`) and stores when a run will be retried; `workflow` describes many versions in one call (`DescribeVersions`) and finds workflows by name (`FindByName`) (#480).

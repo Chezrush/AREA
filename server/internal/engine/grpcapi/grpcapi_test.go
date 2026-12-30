@@ -282,6 +282,19 @@ VALUES (gen_random_uuid(), $1, '2', 'retrying', 1)`, first.GetRuns()[1].GetId())
 			_, err := srv.CountRuns(mine, &enginev1.CountRunsRequest{From: timestamppb.New(time.Unix(2, 0)), To: timestamppb.New(time.Unix(1, 0))})
 			return err
 		}, codes.InvalidArgument, "request.validation_failed"},
+		{"start without a user", func() error { _, err := srv.StartRun(ctx, &enginev1.StartRunRequest{}); return err }, codes.Unauthenticated, "auth.unauthenticated"},
+		{"start with a bad version", func() error {
+			_, err := srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: "x"})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"start with a bad workflow", func() error {
+			_, err := srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: "x", WorkflowVersionId: workflow.String()})
+			return err
+		}, codes.InvalidArgument, "request.invalid"},
+		{"start another user's workflow", func() error {
+			_, err := srv.StartRun(stranger, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String()})
+			return err
+		}, codes.NotFound, "workflow.not_found"},
 		{"count without a user", func() error { _, err := srv.CountRuns(ctx, &enginev1.CountRunsRequest{}); return err }, codes.Unauthenticated, "auth.unauthenticated"},
 		{"no user", func() error { _, err := srv.ListRuns(ctx, &enginev1.ListRunsRequest{}); return err }, codes.Unauthenticated, "auth.unauthenticated"},
 		{"user not a UUID", func() error {
@@ -295,6 +308,8 @@ VALUES (gen_random_uuid(), $1, '2', 'retrying', 1)`, first.GetRuns()[1].GetId())
 
 	pool.Close()
 	_, err = srv.ListRuns(mine, &enginev1.ListRunsRequest{})
+	assertError(t, err, codes.Unavailable, "engine.unavailable")
+	_, err = srv.StartRun(mine, &enginev1.StartRunRequest{WorkflowId: workflow.String(), WorkflowVersionId: workflow.String()})
 	assertError(t, err, codes.Unavailable, "engine.unavailable")
 	_, err = srv.CountRuns(mine, &enginev1.CountRunsRequest{})
 	assertError(t, err, codes.Unavailable, "engine.unavailable")

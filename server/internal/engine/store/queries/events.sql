@@ -4,10 +4,22 @@ FROM hooks
 WHERE id = $1
 FOR SHARE;
 
+-- name: GetHookOfWorkflow :one
+SELECT id, trigger_node_id
+FROM hooks
+WHERE workflow_id = $1 AND user_id = $2
+FOR SHARE;
+
 -- name: InsertHookEvent :one
 INSERT INTO hook_events (id, hook_id, external_id, occurred_at, outputs)
 VALUES ($1, $2, $3, $4, $5)
 ON CONFLICT ON CONSTRAINT uq_hook_events_hook_id_external_id DO NOTHING
+RETURNING id;
+
+-- name: InsertDemandEvent :one
+-- The event of a run that a user asked for: no provider sent it, and no poll finds its external id.
+INSERT INTO hook_events (id, hook_id, external_id, occurred_at, outputs)
+VALUES (@id, @hook_id, 'demand:' || @run_id::uuid, now(), @outputs)
 RETURNING id;
 
 -- name: InsertRun :exec

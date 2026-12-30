@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/types/known/structpb"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
@@ -48,6 +49,10 @@ func (vanishedKeyStore) Create(context.Context, app.Workflow, *app.Key, int) err
 type acceptsAll struct{}
 
 func (acceptsAll) Validate(context.Context, *workflowv1.Graph) ([]*workflowv1.Violation, error) {
+	return nil, nil
+}
+
+func (acceptsAll) TriggerValues(context.Context, *workflowv1.Graph, *structpb.Struct) ([]apperr.Field, error) {
 	return nil, nil
 }
 

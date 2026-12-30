@@ -113,6 +113,16 @@ service WorkflowService {
   // or with a null one), UNAVAILABLE.
   rpc FindByName(FindByNameRequest) returns (FindByNameResponse);
 
+  // PrepareRun checks that a workflow of the caller can run on demand with
+  // trigger_values, and names the version to run. It stores nothing: engine
+  // starts the run.
+  //
+  // Errors: NOT_FOUND, FAILED_PRECONDITION (workflow.disabled), INVALID_ARGUMENT
+  // (request.validation_failed with a BadRequest detail: a key that the trigger
+  // does not publish, or a value of another type, at "/triggerValues/<key>"),
+  // UNAVAILABLE (the catalogue cannot be read, among others).
+  rpc PrepareRun(PrepareRunRequest) returns (PrepareRunResponse);
+
   // List returns the caller's workflows, newest first, cursor-paginated.
   //
   // Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
@@ -529,4 +539,18 @@ message FindByNameRequest {
 // FindByNameResponse identifies the workflows found.
 message FindByNameResponse {
   repeated string workflow_ids = 1;
+}
+
+// PrepareRunRequest is a run that a user asks for.
+message PrepareRunRequest {
+  string workflow_id = 1;
+  // Values that stand for those of an event, by key of the trigger. A key left
+  // out has no value in the run.
+  google.protobuf.Struct trigger_values = 2;
+}
+
+// PrepareRunResponse names what to run.
+message PrepareRunResponse {
+  // Current version of the workflow.
+  string workflow_version_id = 1;
 }

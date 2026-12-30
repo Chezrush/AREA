@@ -158,6 +158,7 @@ type Store interface {
 // Validator checks a graph and returns the rules it breaks.
 type Validator interface {
 	Validate(ctx context.Context, graph *workflowv1.Graph) ([]*workflowv1.Violation, error)
+	TriggerChecker
 }
 
 // Hooks is engine, which watches the trigger of each workflow.

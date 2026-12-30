@@ -1949,6 +1949,113 @@ func (x *GetRunStatsResponse) GetLongestSeconds() float64 {
 	return 0
 }
 
+// StartRunRequest is a run asked for by the caller.
+type StartRunRequest struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	WorkflowId        string                 `protobuf:"bytes,1,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	WorkflowVersionId string                 `protobuf:"bytes,2,opt,name=workflow_version_id,json=workflowVersionId,proto3" json:"workflow_version_id,omitempty"`
+	// What the trigger publishes in this run.
+	TriggerOutputs *structpb.Struct `protobuf:"bytes,3,opt,name=trigger_outputs,json=triggerOutputs,proto3" json:"trigger_outputs,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *StartRunRequest) Reset() {
+	*x = StartRunRequest{}
+	mi := &file_area_engine_v1_engine_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartRunRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartRunRequest) ProtoMessage() {}
+
+func (x *StartRunRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_area_engine_v1_engine_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartRunRequest.ProtoReflect.Descriptor instead.
+func (*StartRunRequest) Descriptor() ([]byte, []int) {
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *StartRunRequest) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
+}
+
+func (x *StartRunRequest) GetWorkflowVersionId() string {
+	if x != nil {
+		return x.WorkflowVersionId
+	}
+	return ""
+}
+
+func (x *StartRunRequest) GetTriggerOutputs() *structpb.Struct {
+	if x != nil {
+		return x.TriggerOutputs
+	}
+	return nil
+}
+
+// StartRunResponse identifies the new run.
+type StartRunResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartRunResponse) Reset() {
+	*x = StartRunResponse{}
+	mi := &file_area_engine_v1_engine_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartRunResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartRunResponse) ProtoMessage() {}
+
+func (x *StartRunResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_area_engine_v1_engine_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartRunResponse.ProtoReflect.Descriptor instead.
+func (*StartRunResponse) Descriptor() ([]byte, []int) {
+	return file_area_engine_v1_engine_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *StartRunResponse) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
 var File_area_engine_v1_engine_proto protoreflect.FileDescriptor
 
 const file_area_engine_v1_engine_proto_rawDesc = "" +
@@ -2107,7 +2214,14 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\x11failing_workflows\x18\x06 \x03(\v2 .area.engine.v1.WorkflowFailuresR\x10failingWorkflows\x12,\n" +
 	"\x0flongest_seconds\x18\a \x01(\x01H\x01R\x0elongestSeconds\x88\x01\x01B\x0f\n" +
 	"\r_failure_rateB\x12\n" +
-	"\x10_longest_seconds*{\n" +
+	"\x10_longest_seconds\"\xa4\x01\n" +
+	"\x0fStartRunRequest\x12\x1f\n" +
+	"\vworkflow_id\x18\x01 \x01(\tR\n" +
+	"workflowId\x12.\n" +
+	"\x13workflow_version_id\x18\x02 \x01(\tR\x11workflowVersionId\x12@\n" +
+	"\x0ftrigger_outputs\x18\x03 \x01(\v2\x17.google.protobuf.StructR\x0etriggerOutputs\")\n" +
+	"\x10StartRunResponse\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId*{\n" +
 	"\vEventStatus\x12\x1c\n" +
 	"\x18EVENT_STATUS_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14EVENT_STATUS_CREATED\x10\x01\x12\x1a\n" +
@@ -2138,10 +2252,11 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\rSkippedReason\x12\x1e\n" +
 	"\x1aSKIPPED_REASON_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eSKIPPED_REASON_PREVIOUS_FAILED\x10\x01\x12#\n" +
-	"\x1fSKIPPED_REASON_BRANCH_NOT_TAKEN\x10\x022\xf8\x03\n" +
+	"\x1fSKIPPED_REASON_BRANCH_NOT_TAKEN\x10\x022\xc7\x04\n" +
 	"\rEngineService\x12J\n" +
 	"\aSetHook\x12\x1e.area.engine.v1.SetHookRequest\x1a\x1f.area.engine.v1.SetHookResponse\x12Y\n" +
 	"\fRecordEvents\x12#.area.engine.v1.RecordEventsRequest\x1a$.area.engine.v1.RecordEventsResponse\x12M\n" +
+	"\bStartRun\x12\x1f.area.engine.v1.StartRunRequest\x1a .area.engine.v1.StartRunResponse\x12M\n" +
 	"\bListRuns\x12\x1f.area.engine.v1.ListRunsRequest\x1a .area.engine.v1.ListRunsResponse\x12P\n" +
 	"\tCountRuns\x12 .area.engine.v1.CountRunsRequest\x1a!.area.engine.v1.CountRunsResponse\x12G\n" +
 	"\x06GetRun\x12\x1d.area.engine.v1.GetRunRequest\x1a\x1e.area.engine.v1.GetRunResponse\x12V\n" +
@@ -2161,7 +2276,7 @@ func file_area_engine_v1_engine_proto_rawDescGZIP() []byte {
 }
 
 var file_area_engine_v1_engine_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_area_engine_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_area_engine_v1_engine_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_area_engine_v1_engine_proto_goTypes = []any{
 	(EventStatus)(0),              // 0: area.engine.v1.EventStatus
 	(RunStatus)(0),                // 1: area.engine.v1.RunStatus
@@ -2189,63 +2304,68 @@ var file_area_engine_v1_engine_proto_goTypes = []any{
 	(*DayStats)(nil),              // 23: area.engine.v1.DayStats
 	(*WorkflowFailures)(nil),      // 24: area.engine.v1.WorkflowFailures
 	(*GetRunStatsResponse)(nil),   // 25: area.engine.v1.GetRunStatsResponse
-	(*structpb.Struct)(nil),       // 26: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil), // 27: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),   // 28: google.protobuf.Duration
+	(*StartRunRequest)(nil),       // 26: area.engine.v1.StartRunRequest
+	(*StartRunResponse)(nil),      // 27: area.engine.v1.StartRunResponse
+	(*structpb.Struct)(nil),       // 28: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil), // 29: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),   // 30: google.protobuf.Duration
 }
 var file_area_engine_v1_engine_proto_depIdxs = []int32{
-	26, // 0: area.engine.v1.SetHookRequest.params:type_name -> google.protobuf.Struct
-	27, // 1: area.engine.v1.Event.occurred_at:type_name -> google.protobuf.Timestamp
-	26, // 2: area.engine.v1.Event.outputs:type_name -> google.protobuf.Struct
+	28, // 0: area.engine.v1.SetHookRequest.params:type_name -> google.protobuf.Struct
+	29, // 1: area.engine.v1.Event.occurred_at:type_name -> google.protobuf.Timestamp
+	28, // 2: area.engine.v1.Event.outputs:type_name -> google.protobuf.Struct
 	7,  // 3: area.engine.v1.RecordEventsRequest.events:type_name -> area.engine.v1.Event
 	0,  // 4: area.engine.v1.EventResult.status:type_name -> area.engine.v1.EventStatus
 	9,  // 5: area.engine.v1.RecordEventsResponse.results:type_name -> area.engine.v1.EventResult
-	27, // 6: area.engine.v1.StepAttempt.started_at:type_name -> google.protobuf.Timestamp
-	28, // 7: area.engine.v1.StepFailure.retry_after:type_name -> google.protobuf.Duration
+	29, // 6: area.engine.v1.StepAttempt.started_at:type_name -> google.protobuf.Timestamp
+	30, // 7: area.engine.v1.StepFailure.retry_after:type_name -> google.protobuf.Duration
 	3,  // 8: area.engine.v1.Step.status:type_name -> area.engine.v1.StepStatus
-	27, // 9: area.engine.v1.Step.started_at:type_name -> google.protobuf.Timestamp
-	27, // 10: area.engine.v1.Step.finished_at:type_name -> google.protobuf.Timestamp
-	26, // 11: area.engine.v1.Step.inputs:type_name -> google.protobuf.Struct
-	26, // 12: area.engine.v1.Step.outputs:type_name -> google.protobuf.Struct
+	29, // 9: area.engine.v1.Step.started_at:type_name -> google.protobuf.Timestamp
+	29, // 10: area.engine.v1.Step.finished_at:type_name -> google.protobuf.Timestamp
+	28, // 11: area.engine.v1.Step.inputs:type_name -> google.protobuf.Struct
+	28, // 12: area.engine.v1.Step.outputs:type_name -> google.protobuf.Struct
 	4,  // 13: area.engine.v1.Step.skipped_reason:type_name -> area.engine.v1.SkippedReason
 	11, // 14: area.engine.v1.Step.attempts:type_name -> area.engine.v1.StepAttempt
 	12, // 15: area.engine.v1.Step.failure:type_name -> area.engine.v1.StepFailure
 	1,  // 16: area.engine.v1.Run.status:type_name -> area.engine.v1.RunStatus
-	27, // 17: area.engine.v1.Run.created_at:type_name -> google.protobuf.Timestamp
-	27, // 18: area.engine.v1.Run.started_at:type_name -> google.protobuf.Timestamp
-	27, // 19: area.engine.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
-	26, // 20: area.engine.v1.Run.trigger_outputs:type_name -> google.protobuf.Struct
+	29, // 17: area.engine.v1.Run.created_at:type_name -> google.protobuf.Timestamp
+	29, // 18: area.engine.v1.Run.started_at:type_name -> google.protobuf.Timestamp
+	29, // 19: area.engine.v1.Run.finished_at:type_name -> google.protobuf.Timestamp
+	28, // 20: area.engine.v1.Run.trigger_outputs:type_name -> google.protobuf.Struct
 	13, // 21: area.engine.v1.Run.steps:type_name -> area.engine.v1.Step
-	27, // 22: area.engine.v1.Run.next_retry_at:type_name -> google.protobuf.Timestamp
+	29, // 22: area.engine.v1.Run.next_retry_at:type_name -> google.protobuf.Timestamp
 	1,  // 23: area.engine.v1.ListRunsRequest.statuses:type_name -> area.engine.v1.RunStatus
 	2,  // 24: area.engine.v1.ListRunsRequest.group:type_name -> area.engine.v1.RunGroup
-	27, // 25: area.engine.v1.ListRunsRequest.from:type_name -> google.protobuf.Timestamp
-	27, // 26: area.engine.v1.ListRunsRequest.to:type_name -> google.protobuf.Timestamp
+	29, // 25: area.engine.v1.ListRunsRequest.from:type_name -> google.protobuf.Timestamp
+	29, // 26: area.engine.v1.ListRunsRequest.to:type_name -> google.protobuf.Timestamp
 	14, // 27: area.engine.v1.ListRunsResponse.runs:type_name -> area.engine.v1.Run
-	27, // 28: area.engine.v1.CountRunsRequest.from:type_name -> google.protobuf.Timestamp
-	27, // 29: area.engine.v1.CountRunsRequest.to:type_name -> google.protobuf.Timestamp
+	29, // 28: area.engine.v1.CountRunsRequest.from:type_name -> google.protobuf.Timestamp
+	29, // 29: area.engine.v1.CountRunsRequest.to:type_name -> google.protobuf.Timestamp
 	14, // 30: area.engine.v1.GetRunResponse.run:type_name -> area.engine.v1.Run
 	22, // 31: area.engine.v1.DayStats.counts:type_name -> area.engine.v1.RunCounts
 	22, // 32: area.engine.v1.GetRunStatsResponse.counts:type_name -> area.engine.v1.RunCounts
 	23, // 33: area.engine.v1.GetRunStatsResponse.days:type_name -> area.engine.v1.DayStats
 	24, // 34: area.engine.v1.GetRunStatsResponse.failing_workflows:type_name -> area.engine.v1.WorkflowFailures
-	5,  // 35: area.engine.v1.EngineService.SetHook:input_type -> area.engine.v1.SetHookRequest
-	8,  // 36: area.engine.v1.EngineService.RecordEvents:input_type -> area.engine.v1.RecordEventsRequest
-	15, // 37: area.engine.v1.EngineService.ListRuns:input_type -> area.engine.v1.ListRunsRequest
-	17, // 38: area.engine.v1.EngineService.CountRuns:input_type -> area.engine.v1.CountRunsRequest
-	19, // 39: area.engine.v1.EngineService.GetRun:input_type -> area.engine.v1.GetRunRequest
-	21, // 40: area.engine.v1.EngineService.GetRunStats:input_type -> area.engine.v1.GetRunStatsRequest
-	6,  // 41: area.engine.v1.EngineService.SetHook:output_type -> area.engine.v1.SetHookResponse
-	10, // 42: area.engine.v1.EngineService.RecordEvents:output_type -> area.engine.v1.RecordEventsResponse
-	16, // 43: area.engine.v1.EngineService.ListRuns:output_type -> area.engine.v1.ListRunsResponse
-	18, // 44: area.engine.v1.EngineService.CountRuns:output_type -> area.engine.v1.CountRunsResponse
-	20, // 45: area.engine.v1.EngineService.GetRun:output_type -> area.engine.v1.GetRunResponse
-	25, // 46: area.engine.v1.EngineService.GetRunStats:output_type -> area.engine.v1.GetRunStatsResponse
-	41, // [41:47] is the sub-list for method output_type
-	35, // [35:41] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	28, // 35: area.engine.v1.StartRunRequest.trigger_outputs:type_name -> google.protobuf.Struct
+	5,  // 36: area.engine.v1.EngineService.SetHook:input_type -> area.engine.v1.SetHookRequest
+	8,  // 37: area.engine.v1.EngineService.RecordEvents:input_type -> area.engine.v1.RecordEventsRequest
+	26, // 38: area.engine.v1.EngineService.StartRun:input_type -> area.engine.v1.StartRunRequest
+	15, // 39: area.engine.v1.EngineService.ListRuns:input_type -> area.engine.v1.ListRunsRequest
+	17, // 40: area.engine.v1.EngineService.CountRuns:input_type -> area.engine.v1.CountRunsRequest
+	19, // 41: area.engine.v1.EngineService.GetRun:input_type -> area.engine.v1.GetRunRequest
+	21, // 42: area.engine.v1.EngineService.GetRunStats:input_type -> area.engine.v1.GetRunStatsRequest
+	6,  // 43: area.engine.v1.EngineService.SetHook:output_type -> area.engine.v1.SetHookResponse
+	10, // 44: area.engine.v1.EngineService.RecordEvents:output_type -> area.engine.v1.RecordEventsResponse
+	27, // 45: area.engine.v1.EngineService.StartRun:output_type -> area.engine.v1.StartRunResponse
+	16, // 46: area.engine.v1.EngineService.ListRuns:output_type -> area.engine.v1.ListRunsResponse
+	18, // 47: area.engine.v1.EngineService.CountRuns:output_type -> area.engine.v1.CountRunsResponse
+	20, // 48: area.engine.v1.EngineService.GetRun:output_type -> area.engine.v1.GetRunResponse
+	25, // 49: area.engine.v1.EngineService.GetRunStats:output_type -> area.engine.v1.GetRunStatsResponse
+	43, // [43:50] is the sub-list for method output_type
+	36, // [36:43] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_area_engine_v1_engine_proto_init() }
@@ -2261,7 +2381,7 @@ func file_area_engine_v1_engine_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_area_engine_v1_engine_proto_rawDesc), len(file_area_engine_v1_engine_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   21,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

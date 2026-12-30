@@ -23,6 +23,7 @@ import (
 // Runs is what the gateway asks engine about past runs.
 type Runs interface {
 	ListRuns(ctx context.Context, in *enginev1.ListRunsRequest, opts ...grpc.CallOption) (*enginev1.ListRunsResponse, error)
+	StartRun(ctx context.Context, in *enginev1.StartRunRequest, opts ...grpc.CallOption) (*enginev1.StartRunResponse, error)
 	CountRuns(ctx context.Context, in *enginev1.CountRunsRequest, opts ...grpc.CallOption) (*enginev1.CountRunsResponse, error)
 	GetRun(ctx context.Context, in *enginev1.GetRunRequest, opts ...grpc.CallOption) (*enginev1.GetRunResponse, error)
 	GetRunStats(ctx context.Context, in *enginev1.GetRunStatsRequest, opts ...grpc.CallOption) (*enginev1.GetRunStatsResponse, error)

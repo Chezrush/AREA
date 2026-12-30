@@ -29,6 +29,7 @@ const (
 	WorkflowService_RestoreVersion_FullMethodName     = "/area.workflow.v1.WorkflowService/RestoreVersion"
 	WorkflowService_DescribeVersions_FullMethodName   = "/area.workflow.v1.WorkflowService/DescribeVersions"
 	WorkflowService_FindByName_FullMethodName         = "/area.workflow.v1.WorkflowService/FindByName"
+	WorkflowService_PrepareRun_FullMethodName         = "/area.workflow.v1.WorkflowService/PrepareRun"
 	WorkflowService_List_FullMethodName               = "/area.workflow.v1.WorkflowService/List"
 	WorkflowService_Patch_FullMethodName              = "/area.workflow.v1.WorkflowService/Patch"
 	WorkflowService_SetEnabled_FullMethodName         = "/area.workflow.v1.WorkflowService/SetEnabled"
@@ -139,6 +140,15 @@ type WorkflowServiceClient interface {
 	// Errors: INVALID_ARGUMENT (request.invalid: text empty, over 100 characters
 	// or with a null one), UNAVAILABLE.
 	FindByName(ctx context.Context, in *FindByNameRequest, opts ...grpc.CallOption) (*FindByNameResponse, error)
+	// PrepareRun checks that a workflow of the caller can run on demand with
+	// trigger_values, and names the version to run. It stores nothing: engine
+	// starts the run.
+	//
+	// Errors: NOT_FOUND, FAILED_PRECONDITION (workflow.disabled), INVALID_ARGUMENT
+	// (request.validation_failed with a BadRequest detail: a key that the trigger
+	// does not publish, or a value of another type, at "/triggerValues/<key>"),
+	// UNAVAILABLE (the catalogue cannot be read, among others).
+	PrepareRun(ctx context.Context, in *PrepareRunRequest, opts ...grpc.CallOption) (*PrepareRunResponse, error)
 	// List returns the caller's workflows, newest first, cursor-paginated.
 	//
 	// Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
@@ -279,6 +289,16 @@ func (c *workflowServiceClient) FindByName(ctx context.Context, in *FindByNameRe
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(FindByNameResponse)
 	err := c.cc.Invoke(ctx, WorkflowService_FindByName_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) PrepareRun(ctx context.Context, in *PrepareRunRequest, opts ...grpc.CallOption) (*PrepareRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PrepareRunResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_PrepareRun_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -447,6 +467,15 @@ type WorkflowServiceServer interface {
 	// Errors: INVALID_ARGUMENT (request.invalid: text empty, over 100 characters
 	// or with a null one), UNAVAILABLE.
 	FindByName(context.Context, *FindByNameRequest) (*FindByNameResponse, error)
+	// PrepareRun checks that a workflow of the caller can run on demand with
+	// trigger_values, and names the version to run. It stores nothing: engine
+	// starts the run.
+	//
+	// Errors: NOT_FOUND, FAILED_PRECONDITION (workflow.disabled), INVALID_ARGUMENT
+	// (request.validation_failed with a BadRequest detail: a key that the trigger
+	// does not publish, or a value of another type, at "/triggerValues/<key>"),
+	// UNAVAILABLE (the catalogue cannot be read, among others).
+	PrepareRun(context.Context, *PrepareRunRequest) (*PrepareRunResponse, error)
 	// List returns the caller's workflows, newest first, cursor-paginated.
 	//
 	// Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
@@ -522,6 +551,9 @@ func (UnimplementedWorkflowServiceServer) DescribeVersions(context.Context, *Des
 }
 func (UnimplementedWorkflowServiceServer) FindByName(context.Context, *FindByNameRequest) (*FindByNameResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method FindByName not implemented")
+}
+func (UnimplementedWorkflowServiceServer) PrepareRun(context.Context, *PrepareRunRequest) (*PrepareRunResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrepareRun not implemented")
 }
 func (UnimplementedWorkflowServiceServer) List(context.Context, *ListRequest) (*ListResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method List not implemented")
@@ -742,6 +774,24 @@ func _WorkflowService_FindByName_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkflowService_PrepareRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrepareRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).PrepareRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_PrepareRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).PrepareRun(ctx, req.(*PrepareRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkflowService_List_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListRequest)
 	if err := dec(in); err != nil {
@@ -896,6 +946,10 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "FindByName",
 			Handler:    _WorkflowService_FindByName_Handler,
+		},
+		{
+			MethodName: "PrepareRun",
+			Handler:    _WorkflowService_PrepareRun_Handler,
 		},
 		{
 			MethodName: "List",

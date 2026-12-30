@@ -166,7 +166,13 @@ production).
     à la même trace. Les runs créés par une même relève ou un même appel `RecordEvents` la partagent. Quand
     un run se termine, le worker écrit une ligne `run finished` avec `run_id`, `status`, `duration` et
     `trace_id`.
-20. `identity`, `connector`, `workflow` et `engine` publient des vues d'agrégats (`stats_*`) dans leur
+20. `POST /v1/workflows/{workflowId}/runs` lance un workflow sans événement. `gateway` compte la demande
+    (`GATEWAY_RUN_USER_LIMIT` par utilisateur et par fenêtre), `workflow` vérifie avec `PrepareRun` que le
+    workflow est activé et que le déclencheur publie chaque valeur donnée, puis `engine api` crée
+    l'événement, le run et sa première tâche d'étape dans une transaction (`StartRun`). La réponse est `202` avec
+    l'identifiant du run : aucune étape n'a encore tourné et, sans worker, le run attend dans la file.
+    L'identifiant externe d'un tel événement commence par `demand:` : aucun poll ne le prend pour un des siens.
+21. `identity`, `connector`, `workflow` et `engine` publient des vues d'agrégats (`stats_*`) dans leur
     propre schéma, accordées au rôle en lecture seule `grafana`, qui ne lit aucune table : comptes
     (`users.last_login_at` est écrit à chaque connexion et alimente le compte des 7 derniers jours),
     connexions par fournisseur et par statut, workflows et runs. Voir [SYS-OBS](../features/sys-obs.md).
