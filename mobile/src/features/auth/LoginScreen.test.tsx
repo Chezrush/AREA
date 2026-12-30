@@ -8,8 +8,11 @@ import { LoginScreen } from './LoginScreen';
 import { useSession } from './SessionProvider';
 
 const mockRouter = { push: jest.fn() };
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 jest.mock('./SessionProvider', () => ({ useSession: jest.fn() }));
+jest.mock('@/features/server/ServerAddressProvider', () => ({
+  useServerAddress: () => ({ address: 'http://10.0.2.2:8080', ready: true, setAddress: jest.fn() }),
+}));
 
 const signIn = jest.fn(async (_token: string) => {});
 const realFetch = globalThis.fetch;
@@ -92,5 +95,23 @@ describe('LoginScreen', () => {
     await render(<LoginScreen />);
 
     expect(screen.getByRole('alert')).toHaveTextContent(/Your session has ended\. Log in again\./);
+  });
+
+  it('shows the password on demand, without changing how it is typed', async () => {
+    withSession();
+    await render(<LoginScreen />);
+    const password = () => screen.getByLabelText('Password').props;
+    expect(password().secureTextEntry).toBe(true);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Show the password' }));
+    expect(password()).toMatchObject({ secureTextEntry: false, autoCapitalize: 'none' });
+    expect(screen.getByRole('button', { name: 'Hide the password' })).toBeOnTheScreen();
+  });
+
+  it('names the server and opens the screen to change it', async () => {
+    withSession();
+    await render(<LoginScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: '10.0.2.2:8080' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/server');
   });
 });

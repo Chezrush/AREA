@@ -14,6 +14,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/connector/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/connector/providers"
+	"github.com/Chezrush/AREA/server/internal/connector/providers/ai"
 	"github.com/Chezrush/AREA/server/internal/connector/store"
 	"github.com/Chezrush/AREA/server/internal/connector/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
@@ -53,18 +54,24 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if err != nil {
 		return service.Process{}, err
 	}
+	// An unusable prompt file stops the service now, not at the first run.
+	assistant, err := ai.Load(cfg.AIPromptsDir, cfg.AIModelImpl)
+	if err != nil {
+		return service.Process{}, err
+	}
+	modules := append(providers.All(), assistant)
 	// An invalid manifest stops the service now, not at the first request.
-	built, err := catalog.Build(providers.All())
+	built, err := catalog.Build(modules)
 	if err != nil {
 		return service.Process{}, err
 	}
 	rt.Logger.InfoContext(ctx, "catalogue loaded", slog.Int("providers", len(built.GetProviders())), slog.String("catalog_version", built.GetCatalogVersion()))
-	declared, err := catalog.OAuthProviders(providers.All())
+	declared, err := catalog.OAuthProviders(modules)
 	if err != nil {
 		return service.Process{}, err
 	}
 	// A component without handler stops the service now, not at its first run.
-	handlers, err := catalog.Registry(providers.All())
+	handlers, err := catalog.Registry(modules)
 	if err != nil {
 		return service.Process{}, err
 	}

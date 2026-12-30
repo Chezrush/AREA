@@ -1,12 +1,11 @@
 import { palette, radius } from '@area/ui-tokens';
 import { ArrowLeft, ChevronLeft, X } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
 import { Animated, Platform, Pressable, View } from 'react-native';
 import { useTheme } from '../theme';
 import { Icon } from './Icon';
+import { InkContext } from './ink';
 import { usePress } from './press';
-
-const isAndroid = Platform.OS === 'android';
 
 /** Props of {@link AppBar}. */
 export type AppBarProps = {
@@ -14,7 +13,7 @@ export type AppBarProps = {
   center?: ReactNode;
   /** At the end, such as a Switch. */
   trailing?: ReactNode;
-  /** The ink of a coloured header behind the bar. */
+  /** The ink of the bare arrow of Android. By default the one of the colour behind the bar. */
   color?: string;
 } & (
   | {
@@ -37,7 +36,9 @@ export function AppBar({
   color,
 }: AppBarProps) {
   const { colors } = useTheme();
+  const ink = useContext(InkContext);
   const press = usePress();
+  const isAndroid = Platform.OS === 'android';
   const arrow = isAndroid ? ArrowLeft : ChevronLeft;
   return (
     <View
@@ -72,7 +73,7 @@ export function AppBar({
               <Icon
                 icon={backIcon === 'close' ? X : arrow}
                 size="lg"
-                color={isAndroid ? (color ?? colors.ink) : palette.orgeat}
+                color={isAndroid ? (color ?? ink ?? colors.ink) : palette.orgeat}
               />
             </Pressable>
           </Animated.View>

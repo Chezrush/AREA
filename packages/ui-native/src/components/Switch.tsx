@@ -86,12 +86,11 @@ export function Switch({
       onPress={() => setOn(!isOn)}
       onPressIn={() => setPressed(true)}
       onPressOut={() => setPressed(false)}
-      hitSlop={(touchTarget - 44) / 2}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         gap: 12,
-        minHeight: 44,
+        minHeight: touchTarget,
         opacity: isDisabled ? 0.45 : 1,
       }}
     >
