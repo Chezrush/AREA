@@ -21,6 +21,8 @@ type Provider struct {
 	OAuth     bool
 	Actions   map[string]Component[Poll]
 	Reactions map[string]Component[Execute]
+	// Options are the sources of choices, by their full name.
+	Options map[string]OptionSource
 }
 
 // Registry pairs every component of the manifests with its handler, by provider
@@ -64,6 +66,9 @@ func Registry(modules []Module) (map[string]Provider, error) {
 			if _, declared := p.Reactions[id]; !declared {
 				return nil, fmt.Errorf("provider %q: the handler of the reaction %q has no component in the manifest", m.ID, id)
 			}
+		}
+		if p.Options, err = m.optionHandlers(module.Options); err != nil {
+			return nil, fmt.Errorf("provider %q: %w", m.ID, err)
 		}
 		providers[m.ID] = p
 	}

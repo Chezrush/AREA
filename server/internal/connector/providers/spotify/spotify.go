@@ -32,6 +32,8 @@ const (
 	// how long; maxWait bounds an announced delay.
 	defaultWait = 30 * time.Second
 	maxWait     = 24 * time.Hour
+	// quotaExceeded is the reason of a 429 that must not be retried.
+	quotaExceeded = "QUOTA_EXCEEDED"
 )
 
 var (
@@ -88,10 +90,11 @@ func send(ctx context.Context, call catalog.Call, method, path string, body io.R
 	case resp.StatusCode == http.StatusTooManyRequests:
 		// Spotify asks not to retry a request that exhausted a quota.
 		answer, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<10))
-		if bytes.Contains(answer, []byte("QUOTA_EXCEEDED")) {
+		if bytes.Contains(answer, []byte(quotaExceeded)) {
+			cause = fmt.Errorf("spotify: %w", catalog.Refused(resp.StatusCode, quotaExceeded, quotaExceeded))
 			return nil, apperr.Wrap(apperr.ProviderRejected, cause, "The Spotify quota of the product is used up.")
 		}
-		return nil, catalog.RateLimitedError{RetryAfter: retryAfter(resp.Header)}
+		return nil, catalog.RateLimitedError{RetryAfter: retryAfter(resp.Header), Status: resp.StatusCode}
 	case resp.StatusCode >= http.StatusInternalServerError:
 		return nil, apperr.Wrap(apperr.ProviderUnavailable, cause, "Spotify fails for now.")
 	default:

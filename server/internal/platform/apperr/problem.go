@@ -19,7 +19,7 @@ type Problem struct {
 	Detail    string `json:"detail,omitempty"`
 	Instance  string `json:"instance,omitempty"`
 	RequestID string `json:"requestId,omitempty"`
-	// Errors has one entry per invalid value of a request.validation_failed.
+	// Errors has one entry per invalid value, or per service to connect.
 	Errors []FieldError `json:"errors,omitempty"`
 }
 
@@ -30,6 +30,8 @@ type FieldError struct {
 	Message string `json:"message"`
 	// NodeID names the node of a workflow graph in cause.
 	NodeID string `json:"nodeId,omitempty"`
+	// ServiceID names the service that the user has to connect.
+	ServiceID string `json:"serviceId,omitempty"`
 }
 
 // NewProblem describes err to a client. A 5xx carries no detail: nothing about
@@ -51,7 +53,7 @@ func NewProblem(ctx context.Context, err error) Problem {
 	if !internal && p.Status < http.StatusInternalServerError {
 		p.Detail = e.Message
 		for _, f := range e.Fields {
-			p.Errors = append(p.Errors, FieldError{Field: f.Pointer, Code: f.Code.listed(), Message: f.Message, NodeID: f.NodeID})
+			p.Errors = append(p.Errors, FieldError{Field: f.Pointer, Code: f.Code.listed(), Message: f.Message, NodeID: f.NodeID, ServiceID: f.ServiceID})
 		}
 	}
 	return p
