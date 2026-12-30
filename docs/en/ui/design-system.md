@@ -14,7 +14,7 @@ same elements. So the clients share everything except the rendering code.
 
 | Shared between web and mobile | Written once per platform |
 |---|---|
-| Design tokens, once mobile takes those of `packages/ui-tokens` (section 2) | Visible components (`<button>` on web, `<Pressable>` on Android) |
+| Design tokens, in `packages/ui-tokens` (section 2) | Visible components (`<button>` on web, `<Pressable>` on Android) |
 | Translation keys and texts (section 5) | Layout and navigation (React Router on web, Expo Router on mobile) |
 | API client and types (`packages/api-client`, contract § 10) | Platform accessibility APIs (ARIA on web, `accessibilityLabel` on Android) |
 | Component names, props and behaviour (section 3) | Styling technique (Tailwind CSS on web, `StyleSheet` on mobile: ADR 0019) |
@@ -24,58 +24,15 @@ and drop React Aria Components, which the contract requires on the web (§ 11).
 
 ## 2. Design tokens
 
-**Built** on the web: the tokens of `packages/ui-tokens`, in a light and a dark theme. `source.ts` is the only
+**Built** on both clients: the tokens of `packages/ui-tokens`, in a light and a dark theme. `source.ts` is the only
 place they are written; `pnpm --filter @area/ui-tokens gen` makes the CSS variables and the TypeScript object.
 `packages/ui-tokens/src/contrast.test.ts` lists the pairs in use and fails when a text falls under 4.5:1 or a
-border under 3:1, in either theme. The web follows the theme of the system; it has no theme picker yet.
+border under 3:1, in either theme.
 
-**Built** on mobile: an earlier palette, in `mobile/src/theme/tokens.ts`. The tables below describe it.
-**Planned**: mobile takes the tokens of `packages/ui-tokens` (#282), and these tables go away.
+- On the web, `@area/ui` uses them. The web follows the theme of the system; it has no theme picker yet.
+- On mobile, `@area/ui-native` uses them, and `mobile/src/theme/theme.test.ts` checks the texts of the screens again.
 
 Names describe a **role**, never a colour, so a value can change without renaming anything.
-
-### Colours
-
-Palette: <https://coolors.co/fafafa-e3f2fd-db5461-686963-8aa29e>, plus two darker shades (`#C24A56`,
-`#667774`) that reach the text contrast.
-
-| Mobile | Value | Role |
-|---|---|---|
-| `colorBackground` | `#FAFAFA` | Page background |
-| `colorSurface` | `#E3F2FD` | Header, cards, hovered or focused rows |
-| `colorText` | `#686963` | Body text, on any background |
-| `colorTextMuted` | `#667774` | Secondary text on background; borders |
-| `colorPrimary` | `#C24A56` | Links and primary buttons |
-| `colorOnPrimary` | `#FFFFFF` | Text on a primary button |
-| `colorAccent` | `#DB5461` | Focus ring and borders only, never text |
-| `colorDecorative` | `#8AA29E` | Decoration only, never information |
-
-### Which colour on which background
-
-Measured with the WCAG 2.2 formula; `mobile/src/theme/tokens.test.ts` fails if a value change breaks a required pair.
-
-| Foreground | On | Ratio | Allowed for |
-|---|---|---|---|
-| text | background | 5.31:1 | text |
-| text | surface | 4.85:1 | text |
-| text-muted | background | 4.52:1 | text |
-| text-muted | surface | 4.13:1 | borders only (below 4.5:1) |
-| primary | background | 4.56:1 | text |
-| primary | surface | 4.17:1 | borders only (below 4.5:1) |
-| on-primary | primary | 4.76:1 | text |
-| accent | background | 3.69:1 | focus ring, borders (at least 3:1) |
-| accent | surface | 3.37:1 | focus ring, borders (at least 3:1) |
-| decorative | background | 2.60:1 | nothing that carries information |
-
-### Other tokens
-
-| Mobile | Value | Use |
-|---|---|---|
-| `fontSizeSm` … `fontSizeXl` | 14, 16, 20, 28 | Text sizes |
-| `lineHeight` | 1.5 | Body text |
-| `space1` … `space8` | 4 to 32 | Margins and padding |
-| `radiusSm`, `radiusMd` | 4, 8 | Corners |
-| `targetMin` | **48 dp** | Smallest touch or click target |
 
 On the web, text sizes are in `rem`, so they follow the browser setting. On mobile the numbers are
 density-independent pixels, and text sizes must scale with the system font size (`allowFontScaling`
@@ -90,14 +47,14 @@ entry below says where it is built.
 |---|---|---|---|---|
 | `Layout` | none (wraps the current screen) | On web, a user has the `SideNav` of `@area/ui`: a column, a rail of icons, then bars on a phone. The current page is marked by a filled pill and `aria-current`. The account button opens a panel with the email, the language and the logout; Escape closes it and gives focus back; a failed logout closes it, and the page says why. A visitor has links to log in and register, and the language. Every page starts with a "Skip to content" link, and focus moves to the new page's `h1` after each navigation | **Built**: `web/src/components/Layout.tsx`, `AppLayout.tsx` and `AccountPanel.tsx`; `AuthPage.tsx` for the signed-out pages | **Planned** |
 | `LanguageSelect` | none | Lists EN and FR, each named in itself (`English`, `Français`); the selected one has a check mark; the choice is saved and applied at once | **Built**: `web/src/components/LanguageSelect.tsx` (on `Select`) | **Planned** |
-| `Select` | `label`, `value`, `onChange`, `options`, `groups`, `placeholder`, `error`, `isRequired`, `isLabelInline` | Drop-down list with a visible label. Groups have a title, and the choice is shown as `group · option`; the selected option has a check mark | **Built**: `Select` of `@area/ui` | **Planned** |
-| `Checkbox` | `label`, `isSelected`, `onChange` | Box to tick with its label, for a yes or no value. Ticked: a check mark, not the colour alone | **Built**: `Checkbox` of `@area/ui` | **Planned** |
-| `Switch` | `label`, `isSelected`, `onChange` | Turns something on or off. `label` says what. On: a check mark, not the colour alone; a badge beside it gives the state in words | **Built**: `Switch` of `@area/ui` | No shared component: the list screen uses the React Native `Switch` |
+| `Select` | `label`, `value`, `onChange`, `options`, `placeholder`, `error`, and `groups`, `isRequired`, `isLabelInline` (web only) | Drop-down list with a visible label. Groups have a title, and the choice is shown as `group · option`; the selected option has a check mark | **Built**: `Select` of `@area/ui` | In `@area/ui-native`, not used by the app yet |
+| `Checkbox` | `label`, `isSelected`, `onChange` | Box to tick with its label, for a yes or no value. Ticked: a check mark, not the colour alone | **Built**: `Checkbox` of `@area/ui` | In `@area/ui-native`, not used by the app yet |
+| `Switch` | `label`, `isSelected`, `onChange` | Turns something on or off. `label` says what. On: a check mark, not the colour alone; a badge beside it gives the state in words | **Built**: `Switch` of `@area/ui` | **Built**: `Switch` of `@area/ui-native` |
 | `ShowMore` | `list`, `onAdded` | Adds the next page to a list, while there is one, and says why it could not. Focus moves to the first item added | **Built**: `web/src/components/ShowMore.tsx` | No shared component: the list screen has its own button |
-| `TextField` | `label`, `hint` (web) or `description` (mobile), `error`, `isMultiline` (web only for now), and the usual field props (`type`, `autoComplete`, `value`…) | Visible label, help and error with the field, both read out with it. Invalid: icon, text and thicker border | **Built**: `TextField` of `@area/ui` | **Built**: `mobile/src/components/TextField.tsx` (`TextInput`; the error and the help are its accessibility hint) |
-| `Button` | `label` (web) or `children` (mobile), `variant` (web only for now), `pendingLabel`, `isPending`, `onPress`, `type` | Pending: announces `pendingLabel`, ignores presses and keeps focus. On web the label stays, with a spinner; on mobile `pendingLabel` replaces it | **Built**: `Button` of `@area/ui`; with `href` it is a link | **Built**: `mobile/src/components/Button.tsx` (`Pressable`, at least 48 dp; pending also shows a spinner and is announced as busy) |
-| `Alert` | `children` | Error about a whole form or page, with an icon; screen readers read it out when it appears | **Built**: `FormMessage` and `Notice` of `@area/ui` | **Built**: `mobile/src/components/Alert.tsx` (`alert` role and a polite live region) |
-| `RetryAlert` | `children`, `isRetrying`, `onRetry` | `Alert` about something that could not be loaded, followed by a button to try again | **Built**: `web/src/components/RetryAlert.tsx` | **Planned** |
+| `TextField` | `label`, `hint`, `error`, `isMultiline`, and the usual field props (`type`, `autoComplete`, `value`…) | Visible label, help and error with the field, both read out with it. Invalid: icon, text and thicker border | **Built**: `TextField` of `@area/ui` | **Built**: `TextField` of `@area/ui-native` (the error, or else the help, is its accessibility hint) |
+| `Button` | `label`, `variant`, `pendingLabel`, `isPending`, `onPress`, `type` | Pending: announces `pendingLabel`, ignores presses and keeps focus. The label stays, with a spinner | **Built**: `Button` of `@area/ui`; with `href` it is a link | **Built**: `Button` of `@area/ui-native` |
+| `Alert` | `children` | Error about a whole form or page, with an icon; screen readers read it out when it appears | **Built**: `FormMessage` and `Notice` of `@area/ui` | **Built**: `FormMessage` of `@area/ui-native` (`alert` role and an assertive live region) |
+| `RetryAlert` | `children`, `isRetrying`, `onRetry` | `Alert` about something that could not be loaded, followed by a button to try again | **Built**: `web/src/components/RetryAlert.tsx` | **Built**: `LoadError` in `mobile/src/components/QueryStates.tsx` |
 
 To add a component, add a row here in the same pull request, with its props and the states it shows
 (focused, disabled, error, loading, selected).
@@ -114,9 +71,9 @@ Both clients:
 - **Labels**: every control has a visible label or an accessible name (`aria-label` on web,
   `accessibilityLabel` on Android); a decorative icon is hidden from assistive technologies.
 - **Text size**: web in `rem`, Android follows the system font size; layouts reflow at 200 % text.
-- **Motion**: on web, every animation is under `motion-safe:`, so it stops when the system asks for less
-  motion. None on mobile today; a future one checks `AccessibilityInfo.isReduceMotionEnabled()`
-  on Android.
+- **Motion**: every animation stops when the system asks for less motion. On web it is under `motion-safe:`; on
+  mobile the components of `@area/ui-native` (switch, spinner, field in error) check it, and any new animation
+  checks `AccessibilityInfo.isReduceMotionEnabled()`.
 
 ## 5. Translations
 
@@ -129,9 +86,6 @@ Both clients:
 
 ## 6. Changing a token
 
-On the web:
-
 1. Change the value in `packages/ui-tokens/src/source.ts`, then run `pnpm --filter @area/ui-tokens gen`.
-2. Run `pnpm --filter @area/ui-tokens test`: the contrast test fails if a required pair drops below its minimum.
-
-On mobile, until #282: change `mobile/src/theme/tokens.ts` and the tables of section 2, then run the mobile tests.
+2. Run `pnpm --filter @area/ui-tokens test` and `pnpm --filter mobile test`: the contrast tests fail if a required
+   pair drops below its minimum.

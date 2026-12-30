@@ -1,3 +1,5 @@
+// For the apps, which compile this source: how to type the images it imports.
+/// <reference path="./assets.d.ts" />
 export { ActionSheet, type ActionSheetProps, type SheetAction } from './components/ActionSheet';
 export { AppBar, type AppBarProps } from './components/AppBar';
 export {

@@ -10,6 +10,7 @@
 - **Remplacé par** : [ADR 0010](0010-work-queue-river.md), partiellement (file de travail seulement)
 - **Mis à jour** : 2026-12-14, état des services et du suivi (dernière section) ; la décision ne change pas
 - **Mis à jour** : 2026-12-21, limitation de débit, Google et contrôles de santé sont construits (dernière section) ; la décision ne change pas
+- **Mis à jour** : 2026-12-29, AI-PROMPT est construit dans `connector`, pas dans `workflow` : la version est un paramètre d'une réaction, donc `workflow` la contrôle à l'enregistrement comme les autres ([AI-PROMPT](../features/ai-prompt.md))
 
 ## Contexte
 
@@ -113,8 +114,8 @@ accepterait celui-ci.
 |---|---|---|
 | `gateway` | API REST pour les comptes, les connexions, le catalogue, les workflows et les runs ; signe le jeton interne | Limitation de débit ; route des webhooks |
 | `identity` | Inscription, confirmation par e-mail, connexion, sessions | OIDC ; suppression et export du compte |
-| `connector` | Catalogue, connexions OAuth 2.0, jetons chiffrés, polls et réactions pour GitHub, Discord et Spotify | Webhooks |
-| `workflow` | Stockage, versions immuables, contrôles à l'enregistrement, hooks envoyés à `engine` | AI-PROMPT |
+| `connector` | Catalogue, connexions OAuth 2.0, jetons chiffrés, polls et réactions pour GitHub, Discord et Spotify ; prompts versionnés (AI-PROMPT) | Webhooks |
+| `workflow` | Stockage, versions immuables, contrôles à l'enregistrement, hooks envoyés à `engine` | - |
 | `engine` | Trois processus d'une même image (`api`, `scheduler`, `worker`) : hooks, runs, condition, retries, historique | Rejeu d'un run en échec ; AI-REVIEW |
 
 `compose.yaml` les démarre derrière Traefik avec le client web sur `/`, et `compose.prod.yaml` les

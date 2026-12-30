@@ -15,14 +15,7 @@ export const categories: readonly { id: 'all' | Category; label: Pair }[] = [
 ];
 
 export type ServiceId =
-  | 'github'
-  | 'discord'
-  | 'google'
-  | 'gmail'
-  | 'microsoft'
-  | 'spotify'
-  | 'twitch'
-  | 'webhook';
+  'github' | 'discord' | 'google' | 'gmail' | 'microsoft' | 'spotify' | 'twitch' | 'webhook';
 
 export interface Service {
   name: string;
