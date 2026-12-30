@@ -23,9 +23,9 @@
   "dependencies": {
     "@area/ui-tokens": "workspace:*",
     "@fontsource-variable/inter": "5.3.2",
-    "lucide-react": "1.94.0",
+    "lucide-react": "1.96.0",
     "react-aria-components": "1.23.0",
-    "tailwind-variants": "4.1.0",
+    "tailwind-variants": "4.2.1",
     "tailwindcss": "4.3.5",
     "tailwindcss-react-aria-components": "2.2.0"
   },
@@ -34,21 +34,21 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "@storybook/react-vite": "11.0.7",
+    "@biomejs/biome": "2.6.12",
+    "@storybook/react-vite": "11.1.0",
     "@tailwindcss/vite": "4.3.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/react": "16.3.3",
-    "@testing-library/user-event": "14.6.14",
-    "@types/react": "19.3.3",
+    "@testing-library/user-event": "14.6.15",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "addon-storybook-sync": "0.1.0",
-    "jsdom": "31.0.1",
+    "jsdom": "31.3.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "storybook": "11.0.7",
+    "storybook": "11.1.0",
     "typescript": "7.0.2",
-    "vite": "8.4.2",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
   }
 }

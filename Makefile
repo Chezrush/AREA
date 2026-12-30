@@ -5,12 +5,13 @@
 #   make check   lint, tests, vulnerabilities and generated-code check
 #   make test    tests only
 #   make gen     regenerate the code from the contracts
+#   make prompt-compare A=v1 B=v2   measure two versions of a prompt on the same inputs
 #   make backup  copy the database now; make restore BACKUP=<latest|file name> puts a copy back
 #   make apk     build the Android APK, then served by web on /download/area.apk
 
 JS_PACKAGES := $(wildcard web/package.json mobile/package.json packages/*/package.json)
 
-.PHONY: dev check test gen migrate migration apk backup restore
+.PHONY: dev check test gen migrate migration apk backup restore prompt-compare
 
 dev:
 	docker compose up --build --watch
@@ -35,6 +36,9 @@ gen:
 ifneq ($(JS_PACKAGES),)
 	pnpm -r --if-present run gen
 endif
+
+prompt-compare:
+	@$(MAKE) --no-print-directory -C server prompt-compare
 
 backup:
 	docker compose exec backup sh /backup.sh create
