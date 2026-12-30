@@ -1,7 +1,7 @@
 import { radius } from '@area/ui-tokens';
 import { CircleAlert, Info, type LucideIcon, TriangleAlert, Wrench, X } from 'lucide-react-native';
-import type { ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { type ReactNode, useEffect } from 'react';
+import { AccessibilityInfo, Platform, Pressable, Text, View } from 'react-native';
 import { text, touchTarget, useTheme } from '../theme';
 import { Icon } from './Icon';
 
@@ -29,6 +29,11 @@ export function Notice({
   dismissLabel,
 }: NoticeProps) {
   const { colors } = useTheme();
+  // Android reads the live region, iOS has to be told.
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    AccessibilityInfo.announceForAccessibility(body === undefined ? title : `${title}. ${body}`);
+  }, [title, body]);
   const looks = {
     info: { ground: colors.s2, ink: colors.ink, glyph: colors.ink },
     warning: { ground: colors.warningSoft, ink: colors.ink, glyph: colors.warning },

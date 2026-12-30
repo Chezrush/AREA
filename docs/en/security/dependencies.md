@@ -51,7 +51,7 @@ nothing above:
 | Package | Findings | Reached through | Why it is not urgent |
 | --- | --- | --- | --- |
 | `minimatch`, `glob` | 4, among them a denial of service by a crafted pattern (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) | Jest, in the tests of the mobile client | Runs on developer machines and in CI, on patterns written by the team. Not in the APK |
-| `css-what` | 3: a selector that is crafted or deeply nested | `react-native-svg`, in `packages/ui-native` | It parses the selectors of the SVG files of the team, never a text of a user |
+| `css-what` | 3: a selector that is crafted or deeply nested | `react-native-svg`, in `packages/ui-native` and `mobile` | It parses the selectors of the SVG files of the team, never a text of a user |
 
 The versions that fix them are major ones that Jest and `react-native-svg` do not accept yet.
 

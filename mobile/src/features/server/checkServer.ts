@@ -1,3 +1,5 @@
+import type { Schema } from '@area/api-client';
+
 import { createAreaApi } from '@/api/client';
 
 /** Version of the `/about.json` shape this app understands. */
@@ -8,11 +10,7 @@ export const CHECK_TIMEOUT_MS = 5000;
 
 /** Why an address was refused; each reason has its own translated message. */
 export type ServerCheckFailure =
-  | 'invalid_address'
-  | 'unreachable'
-  | 'timeout'
-  | 'not_area'
-  | 'incompatible';
+  'invalid_address' | 'unreachable' | 'timeout' | 'not_area' | 'incompatible';
 
 /** Outcome of {@link checkServer}. */
 export type ServerCheck =
@@ -22,6 +20,8 @@ export type ServerCheck =
       address: string;
       /** The server answers but one of its internal services is down (`/health` answered 503). */
       degraded: boolean;
+      /** The services of its catalogue. */
+      services: Schema<'Service'>[];
     }
   | { ok: false; reason: ServerCheckFailure };
 
@@ -75,7 +75,7 @@ export async function checkServer(
       return { ok: false, reason: 'incompatible' };
     }
 
-    return { ok: true, address, degraded: status === 503 };
+    return { ok: true, address, degraded: status === 503, services: about.data.services };
   } catch (error) {
     if (controller.signal.aborted) {
       return { ok: false, reason: 'timeout' };
