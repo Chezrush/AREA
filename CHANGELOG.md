@@ -8,6 +8,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- Google action `event_starting`: an event of the primary calendar starts in a few minutes, with no new permission. The refusals of Google now say what to do (#607).
+- Google action `new_file`: a file appears in a Drive folder. It needs a new permission: a Google account that is already connected must be connected again (#608).
+- Google reaction `send_email`: send a text email with Gmail. It needs a new permission (connect the account again). Gmail has no idempotency key, so a retry after a lost answer can send it twice (#609).
+- Google reaction `append_row`: add a row to a Google Sheet, its values stored as text so that none becomes a formula, unless the user opts in. It needs a new permission (connect the account again). A retry after a lost answer can add the row twice (#610).
 - GitHub action `new_pull_request`: a pull request is opened in a repository, with its title, author, branches and link (#611).
 - GitHub action `new_commit`: a commit reaches a branch, in order and once, merges and forced pushes included (#612).
 - GitHub action `new_release`: a release is published, drafts ignored until then (#613).

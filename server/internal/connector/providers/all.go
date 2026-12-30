@@ -31,7 +31,20 @@ func All() []catalog.Module {
 			},
 			Options: map[string]catalog.ListOptions{"github.repositories": github.Repositories, "github.labels": github.Labels},
 		},
-		{Manifest: google.Manifest, Account: google.Account, Revoke: google.Revoke, Actions: map[string]catalog.Poll{"new_email": google.NewEmail}, Reactions: map[string]catalog.Execute{"create_event": google.CreateEvent}, Options: map[string]catalog.ListOptions{"google.mail_labels": google.MailLabels}},
+		{
+			Manifest: google.Manifest, Account: google.Account, Revoke: google.Revoke,
+			Actions: map[string]catalog.Poll{
+				"event_starting": google.EventStarting,
+				"new_email":      google.NewEmail,
+				"new_file":       google.NewFile,
+			},
+			Reactions: map[string]catalog.Execute{
+				"append_row":   google.AppendRow,
+				"create_event": google.CreateEvent,
+				"send_email":   google.SendEmail,
+			},
+			Options: map[string]catalog.ListOptions{"google.mail_labels": google.MailLabels},
+		},
 		{Manifest: microsoft.Manifest, Account: microsoft.Account, Actions: map[string]catalog.Poll{"new_email": microsoft.NewEmail, "event_starting": microsoft.EventStarting}, Reactions: map[string]catalog.Execute{"send_email": microsoft.SendEmail, "create_event": microsoft.CreateEvent, "save_file": microsoft.SaveFile}},
 		{Manifest: spotify.Manifest, Account: spotify.Account, Actions: map[string]catalog.Poll{"saved_track": spotify.SavedTracks, "playing_track": spotify.PlayingTrack}, Reactions: map[string]catalog.Execute{"add_to_playlist": spotify.AddToPlaylist}},
 		{Manifest: text.Manifest, Reactions: map[string]catalog.Execute{"compose": text.Compose}},
