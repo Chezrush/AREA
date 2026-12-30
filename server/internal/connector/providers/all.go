@@ -7,6 +7,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/connector/providers/github"
 	"github.com/Chezrush/AREA/server/internal/connector/providers/google"
 	"github.com/Chezrush/AREA/server/internal/connector/providers/spotify"
+	"github.com/Chezrush/AREA/server/internal/connector/providers/text"
 )
 
 // All lists every provider of the product.
@@ -16,5 +17,6 @@ func All() []catalog.Module {
 		{Manifest: github.Manifest, Account: github.Account, Actions: map[string]catalog.Poll{"new_issue": github.NewIssue}, Reactions: map[string]catalog.Execute{"comment_issue": github.CommentIssue}},
 		{Manifest: google.Manifest, Account: google.Account, Actions: map[string]catalog.Poll{"new_email": google.NewEmail}, Reactions: map[string]catalog.Execute{"create_event": google.CreateEvent}},
 		{Manifest: spotify.Manifest, Account: spotify.Account, Actions: map[string]catalog.Poll{"saved_track": spotify.SavedTracks, "playing_track": spotify.PlayingTrack}, Reactions: map[string]catalog.Execute{"add_to_playlist": spotify.AddToPlaylist}},
+		{Manifest: text.Manifest, Reactions: map[string]catalog.Execute{"compose": text.Compose}},
 	}
 }

@@ -35,6 +35,7 @@ sont ignorés quand ils ne s'appliquent pas. Un push sur `main` compte toutes le
 | --- | --- |
 | `server/` | serveur, images |
 | `authkit/`, `go.mk` | serveur, images (la bibliothèque d'identité est compilée dans les images du serveur) |
+| `prompts/` | serveur, images (les tests du serveur lisent les prompts, Compose les monte) |
 | `server/api/` | serveur, images, tous les paquets TypeScript (ils utilisent le client d'API généré) |
 | `deploy/`, `compose*.yaml`, `.env.example` | images |
 | `web/`, `.dockerignore` | web |

@@ -16,4 +16,4 @@ An immediate on or off.
 
 ## On mobile
 
-68 by 44, drawn here and not the system switch: the knob stretches like a drop, and jumps when motion is reduced. Web counterpart: [`Switch`](../components/Switch.md).
+68 by 44 in a target of 48 dp on Android, drawn here and not the system switch: the knob stretches like a drop, and jumps when motion is reduced. Web counterpart: [`Switch`](../components/Switch.md).
