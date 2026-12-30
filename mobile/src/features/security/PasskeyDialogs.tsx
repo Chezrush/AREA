@@ -1,14 +1,10 @@
 import type { Schema } from '@area/api-client';
+import { Button, Dialog, DialogButton, FormMessage, Text, TextField } from '@area/ui-native';
+import { Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text } from 'react-native';
 
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
-import { Dialog } from '@/components/Dialog';
-import { TextField } from '@/components/TextField';
 import { errorMessage } from '@/i18n/errorMessage';
-import { tokens } from '@/theme/tokens';
 
 import { useRenamePasskey } from './factorsApi';
 import { checkName, failureCode, refusedName } from './nameError';
@@ -48,26 +44,32 @@ export function RenamePasskeyDialog({ passkey, onRenamed, onClose }: RenamePassk
   };
 
   return (
-    <Dialog title={t('security.passkeys.rename.title')} onClose={onClose}>
-      {formError ? <Alert>{formError}</Alert> : null}
+    <Dialog
+      isOpen
+      onOpenChange={onClose}
+      title={t('security.passkeys.rename.title')}
+      actions={
+        <>
+          <DialogButton label={t('security.passkeys.rename.cancel')} onPress={onClose} />
+          <Button
+            label={t('security.passkeys.rename.submit')}
+            size="sm"
+            isPending={rename.isPending}
+            pendingLabel={t('security.passkeys.rename.pending')}
+            onPress={submit}
+          />
+        </>
+      }
+    >
+      {formError ? <FormMessage>{formError}</FormMessage> : null}
       <TextField
         label={t('security.passkeys.name.label')}
         value={name}
-        onChangeText={setName}
-        onSubmitEditing={submit}
-        returnKeyType="done"
-        error={fieldError}
+        onChange={setName}
+        onSubmit={submit}
+        returnKey="done"
+        {...(fieldError !== undefined && { error: fieldError })}
       />
-      <Button
-        onPress={submit}
-        isPending={rename.isPending}
-        pendingLabel={t('security.passkeys.rename.pending')}
-      >
-        {t('security.passkeys.rename.submit')}
-      </Button>
-      <Button variant="secondary" onPress={onClose}>
-        {t('security.passkeys.rename.cancel')}
-      </Button>
     </Dialog>
   );
 }
@@ -90,17 +92,26 @@ export function DeletePasskeyDialog({
   const { t } = useTranslation();
 
   return (
-    <Dialog title={t('security.passkeys.delete.title', { name: passkey.name })} onClose={onClose}>
-      <Text style={styles.text}>{t('security.passkeys.delete.text')}</Text>
-      {isLastFactor ? <Alert>{t('security.passkeys.delete.last')}</Alert> : null}
-      <Button onPress={onConfirm}>{t('security.passkeys.delete.submit')}</Button>
-      <Button variant="secondary" onPress={onClose}>
-        {t('security.passkeys.delete.cancel')}
-      </Button>
+    <Dialog
+      isOpen
+      isDanger
+      onOpenChange={onClose}
+      title={t('security.passkeys.delete.title', { name: passkey.name })}
+      icon={Trash2}
+      actions={
+        <>
+          <DialogButton label={t('security.passkeys.delete.cancel')} onPress={onClose} />
+          <Button
+            label={t('security.passkeys.delete.submit')}
+            variant="danger"
+            size="sm"
+            onPress={onConfirm}
+          />
+        </>
+      }
+    >
+      <Text>{t('security.passkeys.delete.text')}</Text>
+      {isLastFactor ? <FormMessage>{t('security.passkeys.delete.last')}</FormMessage> : null}
     </Dialog>
   );
 }
-
-const styles = StyleSheet.create({
-  text: { color: tokens.colorText, fontSize: tokens.fontSizeMd },
-});

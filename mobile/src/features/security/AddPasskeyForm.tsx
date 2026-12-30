@@ -1,13 +1,12 @@
+import { Button, FormMessage, TextField } from '@area/ui-native';
+import { space } from '@area/ui-tokens';
+import { Plus } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
-import { TextField } from '@/components/TextField';
 import { cancelPasskey } from '@/features/auth/passkey';
 import { errorMessage } from '@/i18n/errorMessage';
-import { tokens } from '@/theme/tokens';
 
 import { useAddPasskey } from './factorsApi';
 import { checkName, failureCode, refusedName } from './nameError';
@@ -72,29 +71,26 @@ export function AddPasskeyForm({ guard, isDisabled, onStart, onAdded }: AddPassk
   };
 
   return (
-    <View style={styles.form}>
-      {formError ? <Alert>{formError}</Alert> : null}
+    <View style={{ gap: space['4'] }}>
+      {formError ? <FormMessage>{formError}</FormMessage> : null}
       <TextField
         label={t('security.passkeys.name.label')}
-        description={t('security.passkeys.name.hint')}
+        hint={t('security.passkeys.name.hint')}
         value={name}
-        onChangeText={setName}
-        onSubmitEditing={submit}
-        returnKeyType="done"
-        error={fieldError}
+        onChange={setName}
+        onSubmit={submit}
+        returnKey="done"
+        {...(fieldError !== undefined && { error: fieldError })}
       />
       <Button
-        onPress={submit}
-        disabled={isDisabled}
+        label={t('security.passkeys.add.submit')}
+        icon={Plus}
+        isFullWidth
+        isDisabled={isDisabled}
         isPending={add.isPending}
         pendingLabel={t('security.passkeys.add.pending')}
-      >
-        {t('security.passkeys.add.submit')}
-      </Button>
+        onPress={submit}
+      />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  form: { gap: tokens.space4 },
-});

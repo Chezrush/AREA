@@ -8,7 +8,7 @@ obtenir des codes de secours, les remplacer, retirer l'application et enregistre
 qu'un facteur est activé, la connexion demande une seconde étape : un code de l'application, une passkey ou
 un code de secours. Une passkey sert aussi à se réauthentifier. Le client web et l'application mobile proposent
 les trois méthodes, l'application seulement là où une passkey peut marcher ([passkeys](mobile/passkeys.md)). Les
-passkeys se gèrent sur `/settings/security` sur le web et dans **Réglages > Sécurité** dans l'application ; aucun
+passkeys se gèrent sur `/settings/security` sur le web et dans **Profil > Sécurité** dans l'application ; aucun
 écran ne gère encore l'application d'authentification (#508, #512). Un compte d'équipe sans TOTP doit l'enrôler à
 la connexion (ci-dessous), par l'API seulement. La connexion par passkey sans mot de passe (#507) viendra plus tard
 (ADR 0027). Le back-office n'a pas

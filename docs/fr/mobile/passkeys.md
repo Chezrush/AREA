@@ -6,7 +6,7 @@ Ce que fait l'application, comment configurer un hôte, et ce qui n'a pas été 
 ## Ce que fait l'application
 
 - **Seconde étape** : **Utiliser ma passkey** après le mot de passe.
-- **Réglages > Sécurité** : lister, ajouter, renommer et supprimer des passkeys ; un changement qui
+- **Profil > Sécurité** : lister, ajouter, renommer et supprimer des passkeys ; un changement qui
   demande une preuve d'identité récente demande le mot de passe ou une passkey ; les codes de secours d'un
   premier facteur sont affichés une fois.
 - Téléphone sans passkeys (avant Android 9 ou iOS 15), serveur non joint en `https` avec un nom de

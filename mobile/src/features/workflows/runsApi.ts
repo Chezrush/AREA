@@ -4,13 +4,15 @@ import { ApiError } from '@/api/ApiError';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
 
+import { workflowKey } from './workflowsApi';
+
 /** The workflow, for its name and the graph that names its nodes. */
 export function useWorkflow(id: string) {
   const { api } = useSession();
   const { address } = useServerAddress();
 
   return useQuery({
-    queryKey: ['workflow', address, id],
+    queryKey: workflowKey(address, id),
     enabled: api !== null,
     queryFn: async () => {
       if (!api) throw new ApiError('unknown.default');

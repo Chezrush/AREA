@@ -1,9 +1,7 @@
+import { Button, Dialog, Text, useTheme } from '@area/ui-native';
+import { space, type } from '@area/ui-tokens';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
-
-import { Button } from '@/components/Button';
-import { Dialog } from '@/components/Dialog';
-import { tokens } from '@/theme/tokens';
+import { Text as NativeText, Platform, View } from 'react-native';
 
 interface RecoveryCodesDialogProps {
   codes: string[];
@@ -12,33 +10,45 @@ interface RecoveryCodesDialogProps {
 
 /**
  * Shows the recovery codes the one time the server gives them. Only its button closes it, never the
- * back button of the phone.
+ * back button of the phone nor a press outside.
  */
 export function RecoveryCodesDialog({ codes, onClose }: RecoveryCodesDialogProps) {
   const { t } = useTranslation();
+  const { colors } = useTheme();
 
   return (
-    <Dialog title={t('security.codes.title')} onClose={() => {}}>
-      <Text style={styles.text}>{t('security.codes.intro')}</Text>
-      <View accessibilityLabel={t('security.codes.list')} style={styles.codes}>
+    <Dialog
+      isOpen
+      onOpenChange={() => {}}
+      title={t('security.codes.title')}
+      actions={<Button label={t('security.codes.done')} size="sm" onPress={onClose} />}
+    >
+      <Text>{t('security.codes.intro')}</Text>
+      <View
+        role="list"
+        accessibilityLabel={t('security.codes.list')}
+        style={{
+          gap: space['2'],
+          padding: space['4'],
+          borderRadius: 20,
+          backgroundColor: colors.s2,
+        }}
+      >
         {codes.map((code) => (
-          <Text key={code} selectable style={styles.code}>
+          <NativeText
+            key={code}
+            role="listitem"
+            selectable
+            style={{
+              color: colors.ink,
+              fontSize: type.body.size,
+              fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace',
+            }}
+          >
             {code}
-          </Text>
+          </NativeText>
         ))}
       </View>
-      <Button onPress={onClose}>{t('security.codes.done')}</Button>
     </Dialog>
   );
 }
-
-const styles = StyleSheet.create({
-  text: { color: tokens.colorText, fontSize: tokens.fontSizeMd },
-  codes: {
-    gap: tokens.space2,
-    padding: tokens.space3,
-    borderRadius: tokens.radiusSm,
-    backgroundColor: tokens.colorSurface,
-  },
-  code: { color: tokens.colorText, fontSize: tokens.fontSizeMd, fontFamily: 'monospace' },
-});

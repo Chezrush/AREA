@@ -1,15 +1,15 @@
 import type { Schema } from '@area/api-client';
+import { Button, Card, FormMessage, Heading, Text } from '@area/ui-native';
+import { space } from '@area/ui-tokens';
 import { useIsMutating } from '@tanstack/react-query';
+import { Pencil, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
 import { canUsePasskeys, passkeyDomain } from '@/features/auth/passkey';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
 import { errorMessage } from '@/i18n/errorMessage';
-import { tokens } from '@/theme/tokens';
 
 import { AddPasskeyForm } from './AddPasskeyForm';
 import { useDeletePasskey } from './factorsApi';
@@ -44,8 +44,6 @@ export function PasskeySection({ factors, guard }: PasskeySectionProps) {
   const say = (message?: string) => {
     setDone(message);
     setError(undefined);
-    // A live region only speaks on Android.
-    if (message) AccessibilityInfo.announceForAccessibility(message);
   };
 
   const confirmDelete = ({ id, name }: Passkey) => {
@@ -68,54 +66,75 @@ export function PasskeySection({ factors, guard }: PasskeySectionProps) {
       : undefined;
 
   return (
-    <View style={styles.section}>
-      <Text accessibilityRole="header" style={styles.title}>
-        {t('security.passkeys.title')}
-      </Text>
-      <Text style={styles.muted}>{t('security.passkeys.intro')}</Text>
-      {done ? <Text style={styles.text}>{done}</Text> : null}
-      {error ? <Alert>{error}</Alert> : null}
+    <View style={{ gap: space['4'] }}>
+      <View style={{ gap: space['2'] }}>
+        <Heading level={2} size="title">
+          {t('security.passkeys.title')}
+        </Heading>
+        <Text tone="muted">{t('security.passkeys.intro')}</Text>
+      </View>
+      {done ? <FormMessage kind="success">{done}</FormMessage> : null}
+      {error ? <FormMessage>{error}</FormMessage> : null}
       {passkeys.length === 0 ? (
-        <Text style={styles.text}>{t('security.passkeys.empty')}</Text>
+        <Text>{t('security.passkeys.empty')}</Text>
       ) : (
-        <View accessibilityLabel={t('security.passkeys.list')} style={styles.list}>
+        <View
+          role="list"
+          accessibilityLabel={t('security.passkeys.list')}
+          style={{ gap: space['3'] }}
+        >
           {passkeys.map((passkey) => (
-            <View key={passkey.id} style={styles.row}>
-              <Text style={styles.name}>{passkey.name}</Text>
-              <Text style={styles.muted}>
-                {t('security.passkeys.added', { date: day(passkey.createdAt) })}
-              </Text>
-              <Text style={styles.muted}>
-                {passkey.lastUsedAt
-                  ? t('security.passkeys.used', { date: day(passkey.lastUsedAt) })
-                  : t('security.passkeys.neverUsed')}
-              </Text>
-              {passkey.synced ? (
-                <Text style={styles.muted}>{t('security.passkeys.synced')}</Text>
-              ) : null}
-              <Button
-                variant="secondary"
-                accessibilityLabel={t('security.passkeys.rename.label', { name: passkey.name })}
-                onPress={() => setRenamed(passkey)}
-              >
-                {t('security.passkeys.rename.button')}
-              </Button>
-              <Button
-                variant="secondary"
-                accessibilityLabel={t('security.passkeys.delete.label', { name: passkey.name })}
-                disabled={isBusy}
-                isPending={remove.isPending && remove.variables === passkey.id}
-                pendingLabel={t('security.passkeys.delete.pending')}
-                onPress={() => setDeleted(passkey)}
-              >
-                {t('security.passkeys.delete.button')}
-              </Button>
+            <View key={passkey.id} role="listitem">
+              <Card>
+                <Text variant="strong">{passkey.name}</Text>
+                <Text variant="label" tone="muted">
+                  {t('security.passkeys.added', { date: day(passkey.createdAt) })}
+                </Text>
+                <Text variant="label" tone="muted">
+                  {passkey.lastUsedAt
+                    ? t('security.passkeys.used', { date: day(passkey.lastUsedAt) })
+                    : t('security.passkeys.neverUsed')}
+                </Text>
+                {passkey.synced ? (
+                  <Text variant="label" tone="muted">
+                    {t('security.passkeys.synced')}
+                  </Text>
+                ) : null}
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    gap: space['2'],
+                    marginTop: space['2'],
+                  }}
+                >
+                  <Button
+                    label={t('security.passkeys.rename.button')}
+                    aria-label={t('security.passkeys.rename.label', { name: passkey.name })}
+                    icon={Pencil}
+                    variant="soft"
+                    size="sm"
+                    onPress={() => setRenamed(passkey)}
+                  />
+                  <Button
+                    label={t('security.passkeys.delete.button')}
+                    aria-label={t('security.passkeys.delete.label', { name: passkey.name })}
+                    icon={Trash2}
+                    variant="soft"
+                    size="sm"
+                    isDisabled={isBusy}
+                    isPending={remove.isPending && remove.variables === passkey.id}
+                    pendingLabel={t('security.passkeys.delete.pending')}
+                    onPress={() => setDeleted(passkey)}
+                  />
+                </View>
+              </Card>
             </View>
           ))}
         </View>
       )}
       {unavailable ? (
-        <Text style={styles.text}>{unavailable}</Text>
+        <Text>{unavailable}</Text>
       ) : (
         <AddPasskeyForm
           guard={guard}
@@ -145,19 +164,3 @@ export function PasskeySection({ factors, guard }: PasskeySectionProps) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  section: { gap: tokens.space4 },
-  title: { color: tokens.colorText, fontSize: tokens.fontSizeLg, fontWeight: '600' },
-  text: { color: tokens.colorText, fontSize: tokens.fontSizeMd },
-  muted: { color: tokens.colorTextMuted, fontSize: tokens.fontSizeSm },
-  list: { gap: tokens.space3 },
-  row: {
-    gap: tokens.space2,
-    padding: tokens.space3,
-    borderWidth: 1,
-    borderColor: tokens.colorTextMuted,
-    borderRadius: tokens.radiusMd,
-  },
-  name: { color: tokens.colorText, fontSize: tokens.fontSizeMd, fontWeight: '600' },
-});

@@ -11,14 +11,13 @@ import { useSession } from './SessionProvider';
 
 const mockRouter = { push: jest.fn() };
 jest.mock('expo-router', () => ({
-  Stack: { Screen: () => null },
   useFocusEffect: () => {},
   useRouter: () => mockRouter,
 }));
 jest.mock('./SessionProvider', () => ({ useSession: jest.fn() }));
 let mockAddress = 'https://area.example';
 jest.mock('@/features/server/ServerAddressProvider', () => ({
-  useServerAddress: () => ({ address: mockAddress }),
+  useServerAddress: () => ({ address: mockAddress, ready: true, setAddress: jest.fn() }),
 }));
 jest.mock('react-native-passkey', () => ({
   Passkey: { isSupported: jest.fn(), create: jest.fn(), get: jest.fn(), cancel: jest.fn() },
@@ -344,5 +343,24 @@ describe('LoginScreen', () => {
 
     expect(screen.getByRole('alert')).toHaveTextContent(/Sign in on the web/);
     expect(screen.queryByRole('button', { name: 'Verify' })).toBeNull();
+  });
+
+  it('shows the password on demand, without changing how it is typed', async () => {
+    withSession();
+    await render(<LoginScreen />);
+    const password = () => screen.getByLabelText('Password').props;
+    expect(password().secureTextEntry).toBe(true);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Show the password' }));
+    expect(password()).toMatchObject({ secureTextEntry: false, autoCapitalize: 'none' });
+    expect(screen.getByRole('button', { name: 'Hide the password' })).toBeOnTheScreen();
+  });
+
+  it('names the server and opens the screen to change it', async () => {
+    mockAddress = 'http://10.0.2.2:8080';
+    withSession();
+    await render(<LoginScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: '10.0.2.2:8080' }));
+    expect(mockRouter.push).toHaveBeenCalledWith('/server');
   });
 });

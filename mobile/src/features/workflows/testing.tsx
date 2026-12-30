@@ -1,3 +1,4 @@
+import type { Schema } from '@area/api-client';
 import { jest } from '@jest/globals';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -61,9 +62,38 @@ export function workflow(id: string, name: string, enabled: boolean) {
           componentId: 'send_message',
         },
       ],
-      edges: [],
+      edges: [{ from: 'trigger', to: 'node_2', branch: 'next' as const }],
     },
     createdAt: '2026-12-10T10:00:00Z',
     updatedAt: '2026-12-10T10:00:00Z',
   };
 }
+
+const component = (id: string, en: string, fr: string) => ({
+  id,
+  description: { en, fr },
+  params: { type: 'object' as const, properties: {} },
+  outputs: {},
+});
+
+/** The services {@link workflow} uses. */
+export const catalogue: Schema<'About'> = {
+  schema_version: 1,
+  catalog_version: 'v1',
+  services: [
+    {
+      id: 'github',
+      name: { en: 'GitHub', fr: 'GitHub' },
+      auth: { type: 'oauth2' },
+      actions: [component('new_issue', 'New issue', 'Nouvelle issue')],
+      reactions: [],
+    },
+    {
+      id: 'discord',
+      name: { en: 'Discord', fr: 'Discord' },
+      auth: { type: 'oauth2' },
+      actions: [],
+      reactions: [component('send_message', 'Send a message', 'Envoyer un message')],
+    },
+  ],
+};

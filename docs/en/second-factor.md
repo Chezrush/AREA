@@ -8,7 +8,7 @@ replace them and remove the application, and register passkeys through the API. 
 signing in asks for a second step: a code of the application, a passkey or a recovery code. A passkey also
 re-authenticates. The web client and the mobile app offer the three
 methods, the app only where a passkey can work ([passkeys](mobile/passkeys.md)). Passkeys are managed at
-`/settings/security` on the web and in **Settings > Security** in the app; no screen manages the authenticator
+`/settings/security` on the web and in **Profile > Security** in the app; no screen manages the authenticator
 application yet (#508, #512). A staff account without TOTP has to enroll it at sign-in (below), through the API
 only. Signing in with a passkey and no password (#507) comes later (ADR 0027). The
 back-office has no sign-in route yet (#423), so it has no passkey route either.

@@ -1,13 +1,12 @@
 import type { Schema } from '@area/api-client';
+import { Button, FormMessage, Text, TextField } from '@area/ui-native';
+import { space } from '@area/ui-tokens';
+import { KeyRound } from 'lucide-react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, View } from 'react-native';
 
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
-import { TextField } from '@/components/TextField';
 import { errorMessage } from '@/i18n/errorMessage';
-import { tokens } from '@/theme/tokens';
 
 import type { Challenge } from './auth';
 import { cancelPasskey } from './passkey';
@@ -111,66 +110,68 @@ export function SecondStepForm({
       : errorMessage(t, error));
 
   return (
-    <View style={styles.form}>
+    <View style={{ gap: space['4'] }}>
       {isPasskeyHidden ? (
-        <Alert>
+        <FormMessage>
           {t(
             offered.length === 0
               ? 'login.secondStep.passkey.unsupportedOnly'
               : 'login.secondStep.passkey.unsupported',
           )}
-        </Alert>
+        </FormMessage>
       ) : null}
       {offered.length === 0 ? null : (
         <>
           {method === 'passkey' ? (
             <>
-              <Text style={styles.hint}>{t('login.secondStep.passkey.hint')}</Text>
-              {message ? <Alert>{message}</Alert> : null}
+              <Text>{t('login.secondStep.passkey.hint')}</Text>
+              {message ? <FormMessage>{message}</FormMessage> : null}
             </>
           ) : (
             <TextField
               autoFocus
               label={t(`login.secondStep.${method}.label`)}
-              description={t(`login.secondStep.${method}.hint`)}
-              value={code}
-              onChangeText={setCode}
-              onSubmitEditing={() => void submit()}
-              keyboardType={method === 'totp' ? 'number-pad' : 'default'}
+              hint={t(`login.secondStep.${method}.hint`)}
+              type={method === 'totp' ? 'number' : 'text'}
               autoCapitalize={method === 'totp' ? 'none' : 'characters'}
-              autoCorrect={false}
               autoComplete={method === 'totp' ? 'one-time-code' : 'off'}
-              returnKeyType="go"
-              error={message}
+              value={code}
+              onChange={setCode}
+              onSubmit={() => void submit()}
+              returnKey="go"
+              {...(message && { error: message })}
             />
           )}
           <Button
-            onPress={() => void submit()}
+            label={t(
+              method === 'passkey'
+                ? 'login.secondStep.passkey.use'
+                : 'login.secondStep.submit.default',
+            )}
+            {...(method === 'passkey' && { icon: KeyRound })}
+            isFullWidth
             isPending={isPending}
             pendingLabel={t(
               method === 'passkey'
                 ? 'login.secondStep.passkey.pending'
                 : 'login.secondStep.submit.pending',
             )}
-          >
-            {t(
-              method === 'passkey'
-                ? 'login.secondStep.passkey.use'
-                : 'login.secondStep.submit.default',
-            )}
-          </Button>
+            onPress={() => void submit()}
+          />
         </>
       )}
       {offered
         .filter((other) => other !== method)
         .map((other) => (
-          <SecondaryAction
+          <Button
             key={other}
             label={t(
               other === 'passkey'
                 ? 'login.secondStep.passkey.use'
                 : `login.secondStep.${other}.use`,
             )}
+            variant="line"
+            isFullWidth
             onPress={() => {
               abandon();
               setMethod(other);
@@ -179,26 +180,6 @@ export function SecondStepForm({
             }}
           />
         ))}
-      <SecondaryAction label={t('login.secondStep.back.default')} onPress={onBack} />
     </View>
   );
 }
-
-function SecondaryAction({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}>
-      <Text style={styles.actionText}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  form: { gap: tokens.space4 },
-  hint: { color: tokens.colorText, fontSize: tokens.fontSizeMd },
-  action: { minHeight: tokens.targetMin, justifyContent: 'center', alignItems: 'center' },
-  actionText: {
-    color: tokens.colorPrimary,
-    fontSize: tokens.fontSizeMd,
-    textDecorationLine: 'underline',
-  },
-});

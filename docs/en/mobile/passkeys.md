@@ -6,7 +6,7 @@ What the app does, how to configure a host for it, and what has not been verifie
 ## What the app does
 
 - **Second step**: **Use my passkey** after the password.
-- **Settings > Security**: list, add, rename and delete passkeys; a change that needs a recent proof of
+- **Profile > Security**: list, add, rename and delete passkeys; a change that needs a recent proof of
   identity asks for the password or a passkey; the recovery codes of a first factor are shown once.
 - A phone without passkeys (before Android 9 or iOS 15), a server that is not reached with `https` and a
   domain name, or a server without the passkey routes: a message says so. Codes keep working.

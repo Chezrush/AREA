@@ -30,7 +30,9 @@ describe('Button', () => {
     await fireEvent.press(button);
     expect(button).toBeBusy();
     expect(button.props.accessibilityValue).toEqual({ text: 'Sending' });
-    expect(screen.getByLabelText('Sending')).toBeOnTheScreen();
+    // Drawn, but no second stop for a screen reader.
+    expect(screen.queryByLabelText('Sending')).toBeNull();
+    expect(screen.getByLabelText('Sending', { includeHiddenElements: true })).toBeOnTheScreen();
     expect(onPress).not.toHaveBeenCalled();
   });
 
@@ -70,5 +72,11 @@ describe('Button', () => {
   it('keeps its name with a mark before it', async () => {
     await render(<Button label="Continue" leading={<Text>Go</Text>} />);
     expect(screen.getByRole('button', { name: 'Continue' })).toBeOnTheScreen();
+  });
+
+  it('is read with its longer name when it has one', async () => {
+    await render(<Button label="Delete" aria-label="Delete My phone" />);
+    expect(screen.getByRole('button', { name: 'Delete My phone' })).toBeOnTheScreen();
+    expect(screen.getByText('Delete')).toBeOnTheScreen();
   });
 });

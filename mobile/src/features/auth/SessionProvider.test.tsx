@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
@@ -28,13 +29,19 @@ function Probe() {
 }
 
 async function renderSession() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { gcTime: Number.POSITIVE_INFINITY } },
+  });
   await render(
-    <ServerAddressProvider>
-      <SessionProvider>
-        <Probe />
-      </SessionProvider>
-    </ServerAddressProvider>,
+    <QueryClientProvider client={client}>
+      <ServerAddressProvider>
+        <SessionProvider>
+          <Probe />
+        </SessionProvider>
+      </ServerAddressProvider>
+    </QueryClientProvider>,
   );
+  return client;
 }
 
 describe('SessionProvider', () => {
@@ -43,6 +50,28 @@ describe('SessionProvider', () => {
     jest.mocked(saveSessionToken).mockClear();
     jest.mocked(clearSessionToken).mockClear();
     jest.mocked(loadServerAddress).mockResolvedValue('http://10.0.2.2:8080');
+  });
+
+  it('forgets what was read for an account when its session ends', async () => {
+    jest.mocked(loadSessionToken).mockResolvedValue('saved-token');
+    const client = await renderSession();
+    await screen.findByText('signed in');
+    client.setQueryData(['workflows'], ['of the first account']);
+
+    await act(async () => session?.signOut());
+
+    expect(client.getQueryData(['workflows'])).toBeUndefined();
+  });
+
+  it('keeps what is read before a login', async () => {
+    jest.mocked(loadSessionToken).mockResolvedValue(null);
+    const client = await renderSession();
+    await screen.findByText(/signed out/);
+    client.setQueryData(['server'], 'known');
+
+    await act(async () => session?.signIn('new-token'));
+
+    expect(client.getQueryData(['server'])).toBe('known');
   });
 
   it('stays signed in with the token saved on the phone, and sends it as a bearer token', async () => {
