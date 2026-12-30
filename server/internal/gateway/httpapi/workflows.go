@@ -19,12 +19,20 @@ import (
 // Workflows is what the gateway asks the workflow service.
 type Workflows interface {
 	Create(ctx context.Context, in *workflowv1.CreateRequest, opts ...grpc.CallOption) (*workflowv1.CreateResponse, error)
+	Duplicate(ctx context.Context, in *workflowv1.DuplicateRequest, opts ...grpc.CallOption) (*workflowv1.DuplicateResponse, error)
 	Update(ctx context.Context, in *workflowv1.UpdateRequest, opts ...grpc.CallOption) (*workflowv1.UpdateResponse, error)
 	Get(ctx context.Context, in *workflowv1.GetRequest, opts ...grpc.CallOption) (*workflowv1.GetResponse, error)
 	List(ctx context.Context, in *workflowv1.ListRequest, opts ...grpc.CallOption) (*workflowv1.ListResponse, error)
-	SetEnabled(ctx context.Context, in *workflowv1.SetEnabledRequest, opts ...grpc.CallOption) (*workflowv1.SetEnabledResponse, error)
+	Patch(ctx context.Context, in *workflowv1.PatchRequest, opts ...grpc.CallOption) (*workflowv1.PatchResponse, error)
+	ListDependents(ctx context.Context, in *workflowv1.ListDependentsRequest, opts ...grpc.CallOption) (*workflowv1.ListDependentsResponse, error)
+	PauseDependents(ctx context.Context, in *workflowv1.PauseDependentsRequest, opts ...grpc.CallOption) (*workflowv1.PauseDependentsResponse, error)
 	Delete(ctx context.Context, in *workflowv1.DeleteRequest, opts ...grpc.CallOption) (*workflowv1.DeleteResponse, error)
-	GetVersion(ctx context.Context, in *workflowv1.GetVersionRequest, opts ...grpc.CallOption) (*workflowv1.GetVersionResponse, error)
+	ListVersions(ctx context.Context, in *workflowv1.ListVersionsRequest, opts ...grpc.CallOption) (*workflowv1.ListVersionsResponse, error)
+	GetVersionByNumber(ctx context.Context, in *workflowv1.GetVersionByNumberRequest, opts ...grpc.CallOption) (*workflowv1.GetVersionByNumberResponse, error)
+	RestoreVersion(ctx context.Context, in *workflowv1.RestoreVersionRequest, opts ...grpc.CallOption) (*workflowv1.RestoreVersionResponse, error)
+	DescribeVersions(ctx context.Context, in *workflowv1.DescribeVersionsRequest, opts ...grpc.CallOption) (*workflowv1.DescribeVersionsResponse, error)
+	PrepareRun(ctx context.Context, in *workflowv1.PrepareRunRequest, opts ...grpc.CallOption) (*workflowv1.PrepareRunResponse, error)
+	FindByName(ctx context.Context, in *workflowv1.FindByNameRequest, opts ...grpc.CallOption) (*workflowv1.FindByNameResponse, error)
 }
 
 // maxGraphBytes keeps a request below gRPC's default message limit of 4 MiB: a
@@ -38,51 +46,24 @@ var (
 		NodeKindCondition: workflowv1.NodeKind_NODE_KIND_CONDITION,
 	}
 	operators = map[ConditionOperator]workflowv1.Operator{
-		ConditionOperatorEquals:   workflowv1.Operator_OPERATOR_EQUALS,
-		ConditionOperatorContains: workflowv1.Operator_OPERATOR_CONTAINS,
-		ConditionOperatorGt:       workflowv1.Operator_OPERATOR_GT,
-		ConditionOperatorLt:       workflowv1.Operator_OPERATOR_LT,
-		ConditionOperatorExists:   workflowv1.Operator_OPERATOR_EXISTS,
+		ConditionOperatorEquals:    workflowv1.Operator_OPERATOR_EQUALS,
+		ConditionOperatorNotEquals: workflowv1.Operator_OPERATOR_NOT_EQUALS,
+		ConditionOperatorContains:  workflowv1.Operator_OPERATOR_CONTAINS,
+		ConditionOperatorGt:        workflowv1.Operator_OPERATOR_GT,
+		ConditionOperatorLt:        workflowv1.Operator_OPERATOR_LT,
+		ConditionOperatorExists:    workflowv1.Operator_OPERATOR_EXISTS,
+		ConditionOperatorIsEmpty:   workflowv1.Operator_OPERATOR_IS_EMPTY,
 	}
 	branches = map[EdgeBranch]workflowv1.Branch{
 		EdgeBranchNext:  workflowv1.Branch_BRANCH_NEXT,
 		EdgeBranchTrue:  workflowv1.Branch_BRANCH_TRUE,
 		EdgeBranchFalse: workflowv1.Branch_BRANCH_FALSE,
 	}
+	blockerReasons = map[WorkflowBlockerReason]workflowv1.BlockerReason{
+		WorkflowBlockerReasonMissing:     workflowv1.BlockerReason_BLOCKER_REASON_MISSING,
+		WorkflowBlockerReasonNeedsReauth: workflowv1.BlockerReason_BLOCKER_REASON_NEEDS_REAUTH,
+	}
 )
-
-// ListWorkflows implements GET /v1/workflows.
-func (s *Server) ListWorkflows(ctx context.Context, request ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error) {
-	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
-	defer cancel()
-	ask := &workflowv1.ListRequest{}
-	if limit := request.Params.Limit; limit != nil {
-		ask.Limit = int32(*limit) //nolint:gosec // G115: the contract bounds it to 100
-	}
-	if cursor := request.Params.Cursor; cursor != nil {
-		if !utf8.ValidString(*cursor) {
-			return nil, apperr.New(apperr.RequestInvalid, "The cursor is unreadable.")
-		}
-		ask.Cursor = *cursor
-	}
-	res, err := s.workflows.List(ctx, ask)
-	if err != nil {
-		return nil, err
-	}
-	page := WorkflowPage{Items: []Workflow{}}
-	for _, w := range res.GetWorkflows() {
-		item, err := workflowBodyOf(w)
-		if err != nil {
-			return nil, err
-		}
-		page.Items = append(page.Items, item)
-	}
-	if next := res.GetNextCursor(); next != "" {
-		page.NextCursor = &next
-	}
-	id := requestid.FromContext(ctx)
-	return ListWorkflows200JSONResponse{Body: page, Headers: ListWorkflows200ResponseHeaders{XRequestID: &id}}, nil
-}
 
 // CreateWorkflow implements POST /v1/workflows.
 func (s *Server) CreateWorkflow(ctx context.Context, request CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error) {
@@ -90,13 +71,12 @@ func (s *Server) CreateWorkflow(ctx context.Context, request CreateWorkflowReque
 	if err != nil {
 		return nil, err
 	}
-	ask := &workflowv1.CreateRequest{Name: request.Body.Name, Graph: graph}
-	if key := request.Params.IdempotencyKey; key != nil {
-		// A header may hold any byte, a protobuf string only UTF-8.
-		if !utf8.ValidString(*key) {
-			return nil, apperr.New(apperr.RequestInvalid, "The Idempotency-Key header is not UTF-8.")
-		}
-		ask.IdempotencyKey = *key
+	ask := &workflowv1.CreateRequest{Name: request.Body.Name, Graph: graph, Enabled: request.Body.Enabled}
+	if description := request.Body.Description; description != nil {
+		ask.Description = *description
+	}
+	if ask.IdempotencyKey, err = idempotencyKey(request.Params.IdempotencyKey); err != nil {
+		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
 	defer cancel()
@@ -112,6 +92,40 @@ func (s *Server) CreateWorkflow(ctx context.Context, request CreateWorkflowReque
 	// Relative to /v1/workflows, so it holds behind any prefix.
 	headers := CreateWorkflow201ResponseHeaders{XRequestID: &id, Location: "workflows/" + res.GetWorkflow().GetId()}
 	return CreateWorkflow201JSONResponse{Body: body, Headers: headers}, nil
+}
+
+// idempotencyKey reads the header, empty when absent: it may hold any byte, a
+// protobuf string only UTF-8.
+func idempotencyKey(header *string) (string, error) {
+	if header == nil {
+		return "", nil
+	}
+	if !utf8.ValidString(*header) {
+		return "", apperr.New(apperr.RequestInvalid, "The Idempotency-Key header is not UTF-8.")
+	}
+	return *header, nil
+}
+
+// DuplicateWorkflow implements POST /v1/workflows/{workflowId}/duplicate.
+func (s *Server) DuplicateWorkflow(ctx context.Context, request DuplicateWorkflowRequestObject) (DuplicateWorkflowResponseObject, error) {
+	key, err := idempotencyKey(request.Params.IdempotencyKey)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
+	defer cancel()
+	res, err := s.workflows.Duplicate(ctx, &workflowv1.DuplicateRequest{WorkflowId: uuid.UUID(request.WorkflowId).String(), IdempotencyKey: key})
+	if err != nil {
+		return nil, graphRefusal(err)
+	}
+	body, err := workflowBodyOf(res.GetWorkflow())
+	if err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	// Relative to this route, so it holds behind any prefix.
+	headers := DuplicateWorkflow201ResponseHeaders{XRequestID: &id, Location: "../" + res.GetWorkflow().GetId()}
+	return DuplicateWorkflow201JSONResponse{Body: body, Headers: headers}, nil
 }
 
 // GetWorkflow implements GET /v1/workflows/{workflowId}.
@@ -140,6 +154,7 @@ func (s *Server) UpdateWorkflow(ctx context.Context, request UpdateWorkflowReque
 	defer cancel()
 	res, err := s.workflows.Update(ctx, &workflowv1.UpdateRequest{
 		WorkflowId: uuid.UUID(request.WorkflowId).String(), Name: request.Body.Name, Graph: graph,
+		Description: request.Body.Description, Enabled: request.Body.Enabled,
 	})
 	if err != nil {
 		return nil, graphRefusal(err)
@@ -156,11 +171,12 @@ func (s *Server) UpdateWorkflow(ctx context.Context, request UpdateWorkflowReque
 func (s *Server) SetWorkflowEnabled(ctx context.Context, request SetWorkflowEnabledRequestObject) (SetWorkflowEnabledResponseObject, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
 	defer cancel()
-	res, err := s.workflows.SetEnabled(ctx, &workflowv1.SetEnabledRequest{
-		WorkflowId: uuid.UUID(request.WorkflowId).String(), Enabled: request.Body.Enabled,
+	res, err := s.workflows.Patch(ctx, &workflowv1.PatchRequest{
+		WorkflowId: uuid.UUID(request.WorkflowId).String(),
+		Name:       request.Body.Name, Description: request.Body.Description, Enabled: request.Body.Enabled,
 	})
 	if err != nil {
-		return nil, err
+		return nil, graphRefusal(err)
 	}
 	body, err := workflowBodyOf(res.GetWorkflow())
 	if err != nil {
@@ -181,8 +197,8 @@ func (s *Server) DeleteWorkflow(ctx context.Context, request DeleteWorkflowReque
 	return DeleteWorkflow204Response{Headers: DeleteWorkflow204ResponseHeaders{XRequestID: &id}}, nil
 }
 
-// graphRefusal names the node of each invalid field of a refused graph. Any
-// other error is returned as it is.
+// graphRefusal names the node of each field of a refused graph. Any other error
+// is returned as it is.
 func graphRefusal(err error) error {
 	for _, detail := range status.Convert(err).Details() {
 		refused, ok := detail.(*workflowv1.GraphViolations)
@@ -193,7 +209,8 @@ func graphRefusal(err error) error {
 		for _, v := range refused.GetViolations() {
 			fields = append(fields, apperr.Field{Pointer: v.GetField(), Code: apperr.Code(v.GetCode()), Message: v.GetMessage(), NodeID: v.GetNodeId()})
 		}
-		return apperr.Invalid(fields...)
+		e := apperr.From(err)
+		return &apperr.Error{Code: e.Code, Message: e.Message, Fields: fields}
 	}
 	return err
 }
@@ -240,10 +257,25 @@ func workflowBodyOf(w *workflowv1.Workflow) (Workflow, error) {
 	if err != nil {
 		return Workflow{}, fmt.Errorf("workflow %s: %w", w.GetId(), err)
 	}
-	return Workflow{
+	body := Workflow{
 		Id: [16]byte(id), Name: w.GetName(), Enabled: w.GetEnabled(), Version: int(w.GetVersion()), Graph: graph,
 		CreatedAt: w.GetCreatedAt().AsTime(), UpdatedAt: w.GetUpdatedAt().AsTime(),
-	}, nil
+	}
+	if description := w.GetDescription(); description != "" {
+		body.Description = &description
+	}
+	if known := w.GetBlockers(); known != nil {
+		blockers := []WorkflowBlocker{}
+		for _, b := range known.GetItems() {
+			reason, ok := keyOf(blockerReasons, b.GetReason())
+			if !ok {
+				return Workflow{}, fmt.Errorf("workflow %s blocked by the unknown reason %v", w.GetId(), b.GetReason())
+			}
+			blockers = append(blockers, WorkflowBlocker{ServiceId: b.GetProviderId(), Reason: reason})
+		}
+		body.Blockers = &blockers
+	}
+	return body, nil
 }
 
 func graphBody(graph *workflowv1.Graph) (Graph, error) {

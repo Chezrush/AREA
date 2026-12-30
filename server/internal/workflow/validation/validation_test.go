@@ -528,6 +528,14 @@ func TestReferencesAndConditions(t *testing.T) {
 		{name: "nothing to compare to", graph: condition(when("c", "{{ trigger.subject }}", workflowv1.Operator_OPERATOR_EQUALS)), want: []string{
 			"validation.required /graph/nodes/1/condition/compareTo c",
 		}},
+		{name: "not equals", graph: condition(when("c", "{{ trigger.subject }}", workflowv1.Operator_OPERATOR_NOT_EQUALS, "false"))},
+		{name: "not equals to nothing", graph: condition(when("c", "{{ trigger.subject }}", workflowv1.Operator_OPERATOR_NOT_EQUALS)), want: []string{
+			"validation.required /graph/nodes/1/condition/compareTo c",
+		}},
+		{name: "is empty", graph: condition(when("c", "{{ trigger.subject }}", workflowv1.Operator_OPERATOR_IS_EMPTY))},
+		{name: "is empty with a literal", graph: condition(when("c", "{{ trigger.subject }}", workflowv1.Operator_OPERATOR_IS_EMPTY, "")), want: []string{
+			"validation.invalid /graph/nodes/1/condition/compareTo c",
+		}},
 		{name: "exists with a literal", graph: condition(when("c", "{{ trigger.subject }}", workflowv1.Operator_OPERATOR_EXISTS, "")), want: []string{
 			"validation.invalid /graph/nodes/1/condition/compareTo c",
 		}},

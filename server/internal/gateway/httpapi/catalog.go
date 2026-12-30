@@ -18,6 +18,11 @@ import (
 type Connector interface {
 	GetCatalog(ctx context.Context, in *connectorv1.GetCatalogRequest, opts ...grpc.CallOption) (*connectorv1.GetCatalogResponse, error)
 	ListConnections(ctx context.Context, in *connectorv1.ListConnectionsRequest, opts ...grpc.CallOption) (*connectorv1.ListConnectionsResponse, error)
+	GetConnection(ctx context.Context, in *connectorv1.GetConnectionRequest, opts ...grpc.CallOption) (*connectorv1.GetConnectionResponse, error)
+	ReturnToApp(ctx context.Context, in *connectorv1.ReturnToAppRequest, opts ...grpc.CallOption) (*connectorv1.ReturnToAppResponse, error)
+	FinishConnection(ctx context.Context, in *connectorv1.FinishConnectionRequest, opts ...grpc.CallOption) (*connectorv1.FinishConnectionResponse, error)
+	DeleteConnection(ctx context.Context, in *connectorv1.DeleteConnectionRequest, opts ...grpc.CallOption) (*connectorv1.DeleteConnectionResponse, error)
+	ListOptions(ctx context.Context, in *connectorv1.ListOptionsRequest, opts ...grpc.CallOption) (*connectorv1.ListOptionsResponse, error)
 	StartConnection(ctx context.Context, in *connectorv1.StartConnectionRequest, opts ...grpc.CallOption) (*connectorv1.StartConnectionResponse, error)
 	CompleteConnection(ctx context.Context, in *connectorv1.CompleteConnectionRequest, opts ...grpc.CallOption) (*connectorv1.CompleteConnectionResponse, error)
 }
@@ -77,6 +82,9 @@ func aboutBody(catalog *connectorv1.GetCatalogResponse) (About, error) {
 			Description: optionalText(provider.GetDescription()),
 			Actions:     []Component{},
 			Reactions:   []Component{},
+			Category:    optional(provider.GetCategory()),
+			Display:     displayBody(provider.GetDisplay()),
+			Permissions: permissionsBody(provider.GetPermissions()),
 		}
 		switch provider.GetAuthType() {
 		case connectorv1.AuthType_AUTH_TYPE_OAUTH2:
@@ -103,6 +111,36 @@ func aboutBody(catalog *connectorv1.GetCatalogResponse) (About, error) {
 		body.Services = append(body.Services, service)
 	}
 	return body, nil
+}
+
+// displayBody leaves out a color that this version of the contract does not
+// have: a drawing detail must not take the catalogue down.
+func displayBody(d *connectorv1.Display) *ServiceDisplay {
+	color := ServiceDisplayColor(d.GetColor())
+	if !color.Valid() {
+		return nil
+	}
+	return &ServiceDisplay{Mark: d.GetMark(), Color: color}
+}
+
+// permissionsBody is nil without permission: the field is then left out.
+func permissionsBody(permissions []*connectorv1.Permission) *[]Permission {
+	if len(permissions) == 0 {
+		return nil
+	}
+	body := make([]Permission, len(permissions))
+	for i, p := range permissions {
+		body[i] = Permission{Scope: p.GetScope(), Description: localizedText(p.GetDescription())}
+	}
+	return &body
+}
+
+// optional is nil for an empty text, which the contract leaves out.
+func optional(text string) *string {
+	if text == "" {
+		return nil
+	}
+	return &text
 }
 
 // declaration is what an action and a reaction of the catalogue have in common.
@@ -137,7 +175,13 @@ func component(d declaration) (Component, error) {
 	return c, nil
 }
 
-func localizedText(t *connectorv1.LocalizedText) LocalizedText {
+// translated is a text of any service of the catalogue or of the workflows.
+type translated interface {
+	GetEn() string
+	GetFr() string
+}
+
+func localizedText(t translated) LocalizedText {
 	return LocalizedText{En: t.GetEn(), Fr: t.GetFr()}
 }
 

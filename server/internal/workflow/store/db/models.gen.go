@@ -16,6 +16,7 @@ type IdempotencyKey struct {
 	WorkflowID    pgtype.UUID
 	VersionID     pgtype.UUID
 	CreatedAt     pgtype.Timestamptz
+	Enabled       bool
 }
 
 type StatsWorkflowsTotal struct {
@@ -23,15 +24,24 @@ type StatsWorkflowsTotal struct {
 	Enabled int64
 }
 
-type Workflow struct {
+type TemplateListing struct {
 	ID        pgtype.UUID
-	UserID    pgtype.UUID
-	Name      string
-	Enabled   bool
-	Version   int32
-	Revision  int64
-	CreatedAt pgtype.Timestamptz
+	Slug      string
+	Published bool
+	Featured  bool
 	UpdatedAt pgtype.Timestamptz
+}
+
+type Workflow struct {
+	ID          pgtype.UUID
+	UserID      pgtype.UUID
+	Name        string
+	Enabled     bool
+	Version     int32
+	Revision    int64
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	Description string
 }
 
 type WorkflowVersion struct {

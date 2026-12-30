@@ -193,6 +193,29 @@ func TestGRPCWorkflowsGetVersion(t *testing.T) {
 		t.Fatal("GetVersion() accepted an unknown branch")
 	}
 	pb.Graph.Edges[1].Branch = workflowv1.Branch_BRANCH_TRUE
+	operators := map[workflowv1.Operator]remote.Operator{
+		workflowv1.Operator_OPERATOR_EQUALS:     remote.Equals,
+		workflowv1.Operator_OPERATOR_CONTAINS:   remote.Contains,
+		workflowv1.Operator_OPERATOR_GT:         remote.GreaterThan,
+		workflowv1.Operator_OPERATOR_LT:         remote.LessThan,
+		workflowv1.Operator_OPERATOR_EXISTS:     remote.Exists,
+		workflowv1.Operator_OPERATOR_NOT_EQUALS: remote.NotEquals,
+		workflowv1.Operator_OPERATOR_IS_EMPTY:   remote.IsEmpty,
+	}
+	if known := len(workflowv1.Operator_name) - 1; len(operators) != known {
+		t.Errorf("%d operators are tested, the contract has %d", len(operators), known)
+	}
+	for operator, want := range operators {
+		pb.Graph.Nodes[1].Condition.Operator = operator
+		got, err := w.GetVersion(context.Background(), user, id)
+		if err != nil {
+			t.Errorf("GetVersion() refused %v: %v", operator, err)
+			continue
+		}
+		if got.Nodes[1].Test.Operator != want {
+			t.Errorf("%v is read as %v, want %v", operator, got.Nodes[1].Test.Operator, want)
+		}
+	}
 	pb.Graph.Nodes[1].Condition.Operator = workflowv1.Operator_OPERATOR_UNSPECIFIED
 	if _, err := w.GetVersion(context.Background(), user, id); err == nil {
 		t.Fatal("GetVersion() accepted an unknown operator")
