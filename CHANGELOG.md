@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Added
+
+- Text provider (#337): a `compose` reaction that publishes a constant text, or one that holds references, for the next steps. It needs no account and calls no third party.
+
 ### Changed
 
 - Mobile client (#294): the settings become the profile, with the account, the language (system, English or French), the theme (system, light or dark), the server address and a confirmation before logging out. The two choices are kept on the phone. On iOS, the writing of the system bar follows the chosen theme.
