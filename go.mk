@@ -5,10 +5,12 @@
 GO_IMAGE   := golang:1.27-alpine
 LINT_IMAGE := golangci/golangci-lint:v2.15.0
 
-# Only the two Go modules are mounted, side by side as in the repository: one reaches the other by a
-# relative replace directive, and the tools never see the rest (the .env of the root included).
+# Only the two Go modules and the prompts, which the tests read, are mounted, side by side as in the
+# repository: one module reaches the other by a relative replace directive, and the tools never see the
+# rest (the .env of the root included).
 # No $(notdir) nor $(abspath): they split a path that holds a space.
 DOCKER_RUN = docker run --rm -v "$(CURDIR)/../server":/src/server -v "$(CURDIR)/../authkit":/src/authkit \
+	-v "$(CURDIR)/../prompts":/src/prompts:ro \
 	-w /src/$(lastword $(subst /, ,$(CURDIR))) \
 	-v area-gomod:/go/pkg/mod -v area-gocache:/root/.cache/go-build
 
