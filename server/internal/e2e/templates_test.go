@@ -41,7 +41,7 @@ func readTemplate(t *testing.T, name string) officialTemplate {
 // Every official template, in each language, is saved through the real validation
 // with the real catalogue: a change of the catalogue that breaks one fails here.
 func TestEveryOfficialTemplateIsAValidWorkflow(t *testing.T) {
-	s := newStack(t, nil)
+	s := newStack(t, bugTriage(t), nil)
 	files, err := templates.FS.ReadDir(".")
 	if err != nil || len(files) == 0 {
 		t.Fatalf("%d templates, %v", len(files), err)
@@ -72,7 +72,7 @@ func TestEveryOfficialTemplateIsAValidWorkflow(t *testing.T) {
 
 // GitHub and Discord are connected in the stack, Google is not.
 func TestATemplateTellsWhatTheUserHasToConnectAndToFillIn(t *testing.T) {
-	s := newStack(t, nil)
+	s := newStack(t, bugTriage(t), nil)
 	res := s.call(t, http.MethodGet, "/v1/store/templates/book-the-hour", nil)
 	var detail httpapi.TemplateDetail
 	if err := json.Unmarshal(res.Body.Bytes(), &detail); err != nil || res.Code != http.StatusOK {
@@ -110,7 +110,7 @@ func TestATemplateTellsWhatTheUserHasToConnectAndToFillIn(t *testing.T) {
 // GitHub and Discord are connected in the stack: the template that needs them is
 // installed with the words of the user, the one that needs Google is refused.
 func TestInstallingATemplateWithTheConnectionsOfTheUser(t *testing.T) {
-	s := newStack(t, nil)
+	s := newStack(t, bugTriage(t), nil)
 	res := s.call(t, http.MethodPost, "/v1/store/templates/no-bug-unnoticed/install",
 		[]byte(`{"language":"fr","params":{"trigger":{"repository":"octo/repo"}}}`))
 	var created httpapi.Workflow

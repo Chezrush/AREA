@@ -6,6 +6,7 @@
 #   make lint       golangci-lint
 #   make vuln       govulncheck (vulnérabilités connues des dépendances)
 #   make check      tout ce que la CI vérifie
+#   make prompt-compare A=v1 B=v2   compare two versions of a prompt (prompts/README.md)
 
 BUF_IMAGE  := bufbuild/buf:1.76.0
 SQLC_IMAGE := sqlc/sqlc:1.31.1
@@ -14,7 +15,7 @@ include ../go.mk
 
 .DEFAULT_GOAL := generate
 
-.PHONY: generate proto sqlc check
+.PHONY: generate proto sqlc check prompt-compare
 
 generate: proto sqlc
 	$(GO) go generate ./...
@@ -33,3 +34,7 @@ check: generate lint test vuln
 		git status --short -- gen '*.gen.go'; \
 		echo "Code généré obsolète : lancer make generate et commiter." >&2; exit 1; \
 	fi
+
+prompt-compare:
+	@$(GO) go run ./internal/connector/providers/ai/promptcompare -name "$(or $(NAME),sort_messages)" \
+		-a "$(or $(A),$(error A=<version> is missing))" -b "$(or $(B),$(error B=<version> is missing))"
