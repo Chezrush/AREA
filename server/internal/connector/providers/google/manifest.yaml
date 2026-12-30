@@ -1,22 +1,42 @@
-# Gmail and Google Calendar APIs (docs/en/providers/google.md).
+# Gmail, Google Calendar, Google Drive and Google Sheets APIs (docs/en/providers/google.md).
 id: google
 manifest_version: 1
 name: { en: Google, fr: Google }
-description: { en: "Follow your Gmail inbox and fill your calendar", fr: "Suivre votre boîte Gmail et remplir votre agenda" }
+description: { en: "Follow your Gmail inbox, your calendar and a Drive folder, send emails and fill a spreadsheet", fr: "Suivre votre boîte Gmail, votre agenda et un dossier Drive, envoyer des e-mails et remplir une feuille de calcul" }
+category: organization
+display: { mark: Go, color: mandarine }
 auth:
   type: oauth2
   authorize_url: https://accounts.google.com/o/oauth2/v2/auth
   token_url: https://oauth2.googleapis.com/token
   pkce: true
   # Headers of the emails only, never their content; events of the calendars
-  # that the user owns only.
-  scopes: [https://www.googleapis.com/auth/gmail.metadata, https://www.googleapis.com/auth/calendar.events.owned]
+  # that the user owns only; description of the files only, never their content.
+  scopes:
+    - https://www.googleapis.com/auth/gmail.metadata
+    - https://www.googleapis.com/auth/calendar.events.owned
+    - https://www.googleapis.com/auth/drive.metadata.readonly
+    - https://www.googleapis.com/auth/gmail.send
+    - https://www.googleapis.com/auth/spreadsheets
   # Google gives a refresh token for offline access, and again at a new
   # authorization only when consent is asked again.
   authorize_params: { access_type: offline, prompt: consent }
   client_auth: body
   client_id_env: GOOGLE_CLIENT_ID
   client_secret_env: GOOGLE_CLIENT_SECRET
+permissions:
+  - scope: https://www.googleapis.com/auth/gmail.metadata
+    description: { en: "Gmail: read the headers (sender, recipients, subject, date and others) and the labels of the emails, never their content", fr: "Gmail : lire les en-têtes (expéditeur, destinataires, objet, date et autres) et les libellés des e-mails, jamais leur contenu" }
+  - scope: https://www.googleapis.com/auth/calendar.events.owned
+    description: { en: "Calendar: see, create, change and delete the events of the calendars that you own", fr: "Agenda : voir, créer, modifier et supprimer les événements des agendas dont vous êtes propriétaire" }
+  - scope: https://www.googleapis.com/auth/drive.metadata.readonly
+    description: { en: "Drive: see the names and the other details of your files, never their content", fr: "Drive : voir les noms et les autres informations de vos fichiers, jamais leur contenu" }
+  - scope: https://www.googleapis.com/auth/gmail.send
+    description: { en: "Gmail: send emails in your name, without reading any", fr: "Gmail : envoyer des e-mails en votre nom, sans en lire aucun" }
+  - scope: https://www.googleapis.com/auth/spreadsheets
+    description: { en: "Sheets: see, edit, create and delete your spreadsheets; AREA only adds rows", fr: "Sheets : voir, modifier, créer et supprimer vos feuilles de calcul ; AREA ne fait qu'y ajouter des lignes" }
+option_sources:
+  - { source: google.mail_labels }
 actions:
   - id: new_email
     description: { en: "I receive a new email", fr: "Je reçois un nouvel email" }
@@ -24,6 +44,25 @@ actions:
     interval: { default: 60s, min: 30s }
     params: { type: object, properties: {} }
     outputs: { message_id: string, from: string, subject: string, received_at: datetime }
+  - id: event_starting
+    description: { en: "An event of my calendar is about to start", fr: "Un événement de mon agenda va commencer" }
+    detection: poll
+    interval: { default: 60s, min: 30s }
+    params:
+      type: object
+      properties:
+        lead_minutes: { type: integer, label: { en: "How many minutes before (15 if empty)", fr: "Combien de minutes avant (15 si vide)" }, minimum: 5, maximum: 1440 }
+    outputs: { event_id: string, title: string, start: datetime, end: datetime, location: string, url: string }
+  - id: new_file
+    description: { en: "A file appears in a Drive folder", fr: "Un fichier apparaît dans un dossier Drive" }
+    detection: poll
+    interval: { default: 60s, min: 30s }
+    params:
+      type: object
+      required: [folder]
+      properties:
+        folder: { type: string, label: { en: "Folder id (end of its address, or root for My Drive)", fr: "Identifiant du dossier (fin de son adresse, ou root pour Mon Drive)" }, personal: true, pattern: '^(root|[A-Za-z0-9_\-]{10,128})$' }
+    outputs: { file_id: string, name: string, type: string, url: string, created_at: datetime }
 reactions:
   - id: create_event
     description: { en: "Create an event in my calendar", fr: "Créer un événement dans mon agenda" }
@@ -40,3 +79,47 @@ reactions:
         duration_minutes: { type: integer, label: { en: "Duration in minutes (30 if empty)", fr: "Durée en minutes (30 si vide)" }, minimum: 1, maximum: 1440 }
         description: { type: string, label: { en: Description, fr: Description }, maxLength: 8000 }
     outputs: { event_id: string, url: string }
+  - id: send_email
+    description: { en: "Send an email from my Gmail address", fr: "Envoyer un email depuis mon adresse Gmail" }
+    side_effect: true
+    # Gmail has no idempotency key for an email: retrying after an answer that was
+    # lost sends it twice.
+    idempotency: none
+    params:
+      type: object
+      required: [to, subject, body]
+      properties:
+        to:
+          type: string
+          personal: true
+          label: { en: "Recipients (10 at most, separated by commas)", fr: "Destinataires (10 au plus, séparés par des virgules)" }
+          minLength: 3
+          maxLength: 1000
+          pattern: '^ *[A-Za-z0-9.!#$%&''*+/=?^_`{|}~\-]{1,64}@[A-Za-z0-9\-]{1,63}(\.[A-Za-z0-9\-]{1,63})+ *(, *[A-Za-z0-9.!#$%&''*+/=?^_`{|}~\-]{1,64}@[A-Za-z0-9\-]{1,63}(\.[A-Za-z0-9\-]{1,63})+ *){0,9}$'
+        # A line break would add a header to the email.
+        subject: { type: string, label: { en: Subject, fr: Objet }, minLength: 1, maxLength: 255, pattern: '^[^\x00-\x1F\x7F-\x9F]*$' }
+        body: { type: string, label: { en: Text, fr: Texte }, minLength: 1, maxLength: 20000 }
+    outputs: { message_id: string }
+  - id: append_row
+    description: { en: "Add a row to a Google Sheet", fr: "Ajouter une ligne à une feuille Google Sheets" }
+    side_effect: true
+    # Google Sheets has no idempotency key for a row: retrying after an answer that
+    # was lost adds it twice.
+    idempotency: none
+    params:
+      type: object
+      required: [spreadsheet, sheet, value_1]
+      properties:
+        spreadsheet: { type: string, label: { en: "Spreadsheet id (in its address, after /d/)", fr: "Identifiant du classeur (dans son adresse, après /d/)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{10,128}$' }
+        sheet: { type: string, label: { en: "Name of the sheet (its tab)", fr: "Nom de la feuille (son onglet)" }, minLength: 1, maxLength: 100, pattern: '^[^\x00-\x1F\x7F]*$' }
+        value_1: { type: string, label: { en: "Column 1", fr: "Colonne 1" }, maxLength: 20000 }
+        value_2: { type: string, label: { en: "Column 2", fr: "Colonne 2" }, maxLength: 20000 }
+        value_3: { type: string, label: { en: "Column 3", fr: "Colonne 3" }, maxLength: 20000 }
+        value_4: { type: string, label: { en: "Column 4", fr: "Colonne 4" }, maxLength: 20000 }
+        value_5: { type: string, label: { en: "Column 5", fr: "Colonne 5" }, maxLength: 20000 }
+        value_6: { type: string, label: { en: "Column 6", fr: "Colonne 6" }, maxLength: 20000 }
+        value_7: { type: string, label: { en: "Column 7", fr: "Colonne 7" }, maxLength: 20000 }
+        value_8: { type: string, label: { en: "Column 8", fr: "Colonne 8" }, maxLength: 20000 }
+        # Off, a value that starts with = is stored as text and never runs.
+        interpret_values: { type: boolean, label: { en: "Let Google interpret the values (formulas, numbers, dates). Leave off for values that others write.", fr: "Laisser Google interpréter les valeurs (formules, nombres, dates). À laisser désactivé pour des valeurs écrites par d'autres." } }
+    outputs: { range: string }
