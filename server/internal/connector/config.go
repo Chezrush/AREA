@@ -47,6 +47,10 @@ type Config struct {
 	// OptionsCacheSize how many of them.
 	OptionsCacheTTL  time.Duration `env:"OPTIONS_CACHE_TTL"  envDefault:"60s"`
 	OptionsCacheSize int           `env:"OPTIONS_CACHE_SIZE" envDefault:"50000"`
+	// AIModelImpl names the implementation of the model behind the AI provider.
+	AIModelImpl string `env:"AI_MODEL_IMPL" envDefault:"deterministic"`
+	// AIPromptsDir is the folder of the versioned prompts.
+	AIPromptsDir string `env:"AI_PROMPTS_DIR" envDefault:"/etc/area/prompts"`
 }
 
 // maxBatchBytes stays below the message limit of gRPC, 4 MiB, with room for
