@@ -1,0 +1,65 @@
+# Twitch API, "Helix" (docs/en/providers/twitch.md).
+id: twitch
+manifest_version: 1
+name: { en: Twitch, fr: Twitch }
+description: { en: "Follow the channels you like and manage your own", fr: "Suivre les chaînes que vous aimez et gérer la vôtre" }
+category: streaming
+display: { mark: Tw, color: cassis }
+auth:
+  type: oauth2
+  authorize_url: https://id.twitch.tv/oauth2/authorize
+  token_url: https://id.twitch.tv/oauth2/token
+  # Twitch documents PKCE for the applications that cannot keep a secret only.
+  pkce: false
+  scopes: [user:read:follows, moderator:read:followers, user:write:chat, channel:manage:broadcast]
+  client_auth: body
+  client_id_env: TWITCH_CLIENT_ID
+  client_secret_env: TWITCH_CLIENT_SECRET
+permissions:
+  - scope: user:read:follows
+    description: { en: "See the channels that the account follows, and which ones are live", fr: "Voir les chaînes que le compte suit, et lesquelles sont en direct" }
+  - scope: moderator:read:followers
+    description: { en: "See who follows the channel of the account and the channels it moderates", fr: "Voir qui suit la chaîne du compte et celles qu'il modère" }
+  - scope: user:write:chat
+    description: { en: "Send messages in the chats in the name of the account", fr: "Envoyer des messages dans les chats au nom du compte" }
+  - scope: channel:manage:broadcast
+    description: { en: "Manage the settings of the broadcast: title, category, tags and stream markers. AREA only changes the title and the category", fr: "Gérer les réglages de la diffusion : titre, catégorie, tags et marqueurs du direct. AREA ne change que le titre et la catégorie" }
+actions:
+  - id: stream_online
+    description: { en: "A channel I follow goes live", fr: "Une chaîne que je suis passe en direct" }
+    detection: poll
+    interval: { default: 60s, min: 30s }
+    params: { type: object, properties: {} }
+    outputs: { channel: string, channel_login: string, title: string, game: string, url: string, started_at: datetime }
+  - id: new_follower
+    description: { en: "Someone follows my channel", fr: "Quelqu'un suit ma chaîne" }
+    detection: poll
+    interval: { default: 60s, min: 30s }
+    params: { type: object, properties: {} }
+    outputs: { follower: string, follower_login: string, followed_at: datetime }
+reactions:
+  - id: send_chat_message
+    description: { en: "Send a message in a chat", fr: "Envoyer un message dans un chat" }
+    side_effect: true
+    # Twitch has no idempotency key: a retry after a lost answer posts the message
+    # twice, unless it comes within 30 seconds.
+    idempotency: none
+    params:
+      type: object
+      required: [channel, message]
+      properties:
+        channel: { type: string, label: { en: "Channel (the name in its address)", fr: "Chaîne (le nom dans son adresse)" }, personal: true, pattern: '^[A-Za-z0-9_]{1,25}$' }
+        message: { type: string, label: { en: Message, fr: Message }, minLength: 1, maxLength: 500 }
+    outputs: { message_id: string }
+  - id: update_channel
+    description: { en: "Change the title or the category of my stream", fr: "Changer le titre ou la catégorie de mon direct" }
+    side_effect: true
+    # Setting the same title and category again changes nothing: a retry is safe.
+    idempotency: native
+    params:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, label: { en: Title, fr: Titre }, minLength: 1, maxLength: 140 }
+        category: { type: string, label: { en: "Category (its exact name on Twitch, unchanged if empty)", fr: "Catégorie (son nom exact sur Twitch, inchangée si vide)" }, maxLength: 200 }
+    outputs: { title: string, category: string, url: string }

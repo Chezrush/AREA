@@ -39,19 +39,33 @@ utilisateurs du produit, et sans accès à aucun message. Le coût : un salon pa
 de nouveau le remplace), et aucune action qui lit Discord. Lire des messages ou suivre des membres
 demanderait un jeton de bot.
 
-**Limite :** le produit ne supprime jamais un webhook. Après une nouvelle connexion, ou une fois le
-compte supprimé, le précédent existe toujours dans le salon jusqu'à ce que l'utilisateur le retire
+**Limite :** le produit ne supprime un webhook que quand l'utilisateur déconnecte Discord. Après une
+nouvelle connexion, ou une fois le compte supprimé, le précédent existe toujours dans le salon jusqu'à ce que l'utilisateur le retire
 (Paramètres du serveur, Intégrations).
 
 L'URL du webhook permet à quiconque la détient de publier dans le salon. `connector` la stocke
 chiffrée, comme les jetons ; elle n'est jamais journalisée ni renvoyée à un client, et seul un webhook
 de `discord.com` ou `discordapp.com` est accepté.
 
+## Déconnexion
+
+Le webhook est supprimé avec `DELETE /webhooks/{id}/{token}`
+([webhooks](https://discord.com/developers/docs/resources/webhook#delete-webhook-with-token)), et les
+jetons sont révoqués avec `POST /oauth2/token/revoke`
+([OAuth2](https://discord.com/developers/docs/topics/oauth2)) : un seul révoque les deux. Les deux
+requêtes partent ensemble : l'une qui échoue ou ne répond pas n'arrête pas l'autre.
+
+## Listes de choix
+
+**Pas proposés : les serveurs et les salons.** Lister les serveurs demande le scope `guilds`, et les
+salons d'un serveur se lisent avec un bot, que le produit n'a pas. Le salon se choisit sur l'écran de
+consentement de Discord, pas dans un workflow.
+
 ## Échecs
 
 | Réponse de Discord | Résultat |
 | --- | --- |
-| 401 ou 404 (webhook supprimé) | la connexion doit être autorisée de nouveau |
+| 401 ou 404 (webhook supprimé) | le message est renvoyé une fois après un rafraîchissement, comme pour chaque fournisseur ; refusé encore, la connexion doit être autorisée de nouveau |
 | 429 | réessayé après le délai que Discord indique |
 | 5xx, erreur réseau | `provider.unavailable`, réessayé |
 | tout autre statut | `provider.rejected`, non réessayé |

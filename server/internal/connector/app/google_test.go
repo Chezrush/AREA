@@ -55,7 +55,8 @@ func TestConnectingAGoogleAccount(t *testing.T) {
 	query := f.start(t, "google")
 	for name, want := range map[string]string{
 		"access_type": "offline", "prompt": "consent", "code_challenge_method": "S256",
-		"scope": "https://www.googleapis.com/auth/gmail.metadata https://www.googleapis.com/auth/calendar.events.owned",
+		"scope": "https://www.googleapis.com/auth/gmail.metadata https://www.googleapis.com/auth/calendar.events.owned " +
+			"https://www.googleapis.com/auth/drive.metadata.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/spreadsheets",
 	} {
 		if got := query.Get(name); got != want {
 			t.Errorf("%s = %q, want %q", name, got, want)

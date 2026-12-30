@@ -8,7 +8,7 @@ import (
 
 // Config is the configuration of workflow, read from WORKFLOW_* variables.
 type Config struct {
-	// ConnectorAddr is where the catalogue is read.
+	// ConnectorAddr is where the catalogue and the connections are read.
 	ConnectorAddr    string        `env:"CONNECTOR_ADDR"    envDefault:"connector:50051"`
 	ConnectorTimeout time.Duration `env:"CONNECTOR_TIMEOUT" envDefault:"5s"`
 	// EngineAddr is where the hooks are sent.
