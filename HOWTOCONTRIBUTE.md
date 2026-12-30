@@ -46,6 +46,8 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
    id: example
    manifest_version: 1
    name: { en: Example, fr: Exemple }
+   category: dev             # dev | streaming | music | organization | communication
+   display: { mark: Ex, color: cassis }   # two letters and a colour token, for a client without the logo
    auth:
      type: oauth2            # or: none, with no other key
      authorize_url: https://example.com/oauth/authorize
@@ -56,6 +58,11 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
      client_auth: header     # optional: header (default) or body, how the token endpoint takes the client secret
      client_id_env: EXAMPLE_CLIENT_ID
      client_secret_env: EXAMPLE_CLIENT_SECRET
+   permissions:              # what each scope allows, in words; a scope without wording is refused
+     - scope: read
+       description: { en: Read the items, fr: Lire les éléments }
+   option_sources:           # optional: lists of choices for the parameters, read at the provider
+     - source: example.folders # <provider id>.<name>; `needs_parent: true` when it depends on another parameter
    actions:
      - id: new_item
        description: { en: An item appears, fr: Un élément apparaît }
@@ -65,7 +72,7 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
          type: object
          required: [folder]
          properties:
-           folder: { type: string, label: { en: Folder, fr: Dossier }, minLength: 1 }
+           folder: { type: string, label: { en: Folder, fr: Dossier }, minLength: 1, options: { source: example.folders } }
        outputs: { title: string, created_at: datetime }
    reactions:
      - id: add_note
@@ -75,6 +82,8 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
        params: { type: object, properties: {} }
        outputs: { note_id: string }
    ```
+
+   Add `personal: true` to a parameter whose value is secret or belongs to the account of the user (a repository, a playlist): an [exported workflow](docs/en/server/area-file-format.md) leaves it out. Add it too to a parameter that says where data goes (an address, a folder): an imported file can then not choose it for the user. Nothing checks that a new parameter needs it: think of it in review.
 
 2. Next to it, `<id>.go` embeds the file:
 
@@ -98,20 +107,29 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
        Reactions: map[string]catalog.Execute{"add_note": example.AddNote}},
    ```
 
-   The signatures and their rules are in `server/internal/connector/catalog/handlers.go`. A handler reaches the provider with `call.Client` and sets the credential itself; `call.Params` are already checked against the manifest, and `call.Now` is the time of the call: lint refuses `time.Now`. It returns `catalog.ErrTokenRejected` when the access token is refused, `catalog.RateLimitedError` when the provider asks to wait, and an `apperr` error otherwise (`provider.rejected`, `provider.unavailable`); it never puts a token, a secret or an answer of the provider in the message. `connector` binds the cursor of a poll to the account and the parameters, caps the batch, and calls a reaction once per idempotency key. A handler leaves out an output key that the provider did not give. It is only called with a usable access token, even when it needs nothing but the secret: a refresh that fails for now is retried by `engine`.
+   The signatures and their rules are in `server/internal/connector/catalog/handlers.go`. A handler reaches the provider with `call.Client` and sets the credential itself; `call.Params` are already checked against the manifest, and `call.Now` is the time of the call: lint refuses `time.Now`. It returns `catalog.ErrTokenRejected` when the access token is refused (`connector` then refreshes it and calls the handler once more, so a reaction returns it only when the provider has done nothing yet), `catalog.RateLimitedError` when the provider asks to wait, and an `apperr` error otherwise (`provider.rejected`, `provider.unavailable`) whose cause is `catalog.Refused`: the HTTP status, and the code of the provider when a closed list of the module holds it, which the user reads in the run; it never puts a token, a secret or an answer of the provider in the message. `connector` binds the cursor of a poll to the account and the parameters, caps the batch, and calls a reaction once per idempotency key. A handler leaves out an output key that the provider did not give. It is only called with a usable access token, even when it needs nothing but the secret: a refresh that fails for now is retried by `engine`.
 4. For `oauth2`, add the two variables named by `client_id_env` and `client_secret_env` to `server/cmd/connector/.env.example`, with a comment and an empty value. No check finds a missing one. At the provider, register the product with the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL`. A new authorization replaces both tokens: a provider that gives a refresh token only on first consent needs a parameter that forces it again (Google: `{ access_type: offline, prompt: consent }`). Without both variables the service is listed but cannot be connected.
-5. For `oauth2`, to show the name of the connected account (required when the provider has actions), write `func Account(ctx context.Context, client *http.Client, accessToken string) (catalog.Account, error)` in the package and register `{Manifest: example.Manifest, Account: example.Account}`. The client adds no credential: the function sets the `Authorization` header itself. The flow needs no other code. If the handlers need a secret of the answer of the token endpoint, such as a webhook URL, register `Secret` too: `connector` stores it encrypted and gives it back as `call.Secret`.
+5. For `oauth2`, to show the name of the connected account (required when the provider has actions), write `func Account(ctx context.Context, client *http.Client, accessToken string) (catalog.Account, error)` in the package and register `{Manifest: example.Manifest, Account: example.Account}`. The client adds no credential: the function sets the `Authorization` header itself. The flow needs no other code. If the handlers need a secret of the answer of the token endpoint, such as a webhook URL, register `Secret` too: `connector` stores it encrypted and gives it back as `call.Secret`. If the provider documents an endpoint that revokes a token, write `func Revoke(ctx context.Context, access catalog.Revocation) error` and register it as `Revoke`: it is called when the user disconnects the service, once the tokens are deleted here. If it documents none, say so in the page of the provider.
 6. `make test`: an invalid manifest fails with the provider, the component and the rule.
 
 The `ai` provider is the one exception to step 3: the versions it offers are read from `prompts/` at start-up, so `server/cmd/connector/main.go` adds it to `providers.All()` ([ADR 0015](docs/en/adr/0015-provider-manifests.md)). To add a version of a prompt, add a file and change no code: [`prompts/README.md`](prompts/README.md).
 
 ## Add an Action
 
-An Action is a component of a Service: add an entry under `actions:` in the manifest of its provider (step 1 of [Add a Service](#add-a-service)), with its `outputs`, the keys that later nodes can reference, and register its `catalog.Poll` handler in `all.go` (step 3). The handler returns the new occurrences, oldest first, each with an `ExternalID`, and the cursor of the next poll (`catalog.Batch`); `engine` stores the cursor and records each occurrence once, by its `ExternalID`. Every action needs a `catalog.Poll` handler, even with `detection: push`: Traefik routes `/hooks` to the gateway, but no gateway handler serves it yet.
+An Action is a component of a Service: add an entry under `actions:` in the manifest of its provider (step 1 of [Add a Service](#add-a-service)), with its `outputs`, the keys that later nodes can reference, and register its `catalog.Poll` handler in `all.go` (step 3). The handler returns the new occurrences, oldest first, each with an `ExternalID`, and the cursor of the next poll (`catalog.Batch`); `engine` stores the cursor and records each occurrence once, by its `ExternalID`. Every action needs a `catalog.Poll` handler, even with `detection: push`: Traefik routes `/hooks` to the gateway, but no gateway handler serves it yet. Add the action to the table of `server/internal/e2e/components_test.go`, which checks that a workflow can use it.
 
 ## Add a REAction
 
-A REAction is a component of a Service: add an entry under `reactions:` in the manifest (step 1 of [Add a Service](#add-a-service)), with `side_effect`, `idempotency` and its `outputs`, and register its `catalog.Execute` handler in `all.go` (step 3). Errors follow the rules of step 3.
+A REAction is a component of a Service: add an entry under `reactions:` in the manifest (step 1 of [Add a Service](#add-a-service)), with `side_effect`, `idempotency` and its `outputs`, and register its `catalog.Execute` handler in `all.go` (step 3). Errors follow the rules of step 3. Add it to the table of `server/internal/e2e/components_test.go` too.
+
+## Add an option source
+
+An option source gives the choices of a parameter, such as the repositories of the user, through `GET /api/v1/services/{serviceId}/options`.
+
+1. Declare it under `option_sources:` in the manifest (step 1 of [Add a Service](#add-a-service)), named `<provider id>.<name>`. With `needs_parent: true`, the choices depend on another parameter (the labels of a repository).
+2. On each parameter that takes them, a string without `enum`, add `options: { source: example.folders }`, and `dependsOn: <parameter>` when the source needs a parent. The value is not checked against the list: a user can always type one.
+3. Write a `catalog.ListOptions` handler and register it in `all.go`: `Options: map[string]catalog.ListOptions{"example.folders": example.Folders}`. It returns one page of the provider and the name of the next one; `connector` does the search, the page size and the cache. `parent` and `cursor` come from the client: refuse with `request.invalid` what is not of the expected form, and escape them in a URL. Errors follow the rules of step 3 of [Add a Service](#add-a-service).
+4. Use only scopes that the manifest already asks for: a new scope makes every connected user connect again.
 
 ## Add a node type
 
@@ -122,6 +140,10 @@ Not pluggable yet. The kinds `trigger`, `reaction` and `condition` are fixed in 
 Run `docker compose up --build`, then `curl http://localhost:8080/api/about.json`: the service is listed with its actions and reactions, and `catalog_version` has changed. No client is modified.
 
 _To be written: web client and mobile client._
+
+## Add an official template
+
+Add one JSON file to `server/templates/`: the format and the checks are in [the official templates](docs/en/server/official-templates.md). A template only uses actions and reactions of the catalogue, and the tests save each one with the real validation. Changing a manifest that a template uses may require changing the template in the same pull request.
 
 ## Add a UI component
 

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-27",
+  "category": "music",
+  "color": "litchi",
+  "name": {"en": "Share your sound", "fr": "Partage ton son"},
+  "summary": {
+    "en": "The tracks you like on Spotify are posted on Discord.",
+    "fr": "Les titres que tu likes sur Spotify sont postés sur Discord."
+  },
+  "description": {
+    "en": "When you add a track to your liked songs on Spotify, its name, its artist and its link go to the Discord channel that you connected.",
+    "fr": "Quand tu ajoutes un titre à tes titres likés sur Spotify, son nom, son artiste et son lien partent dans le salon Discord que tu as connecté."
+  },
+  "steps": {
+    "trigger": {"en": "You like a track", "fr": "Tu likes un titre"},
+    "announce": {"en": "Send a message", "fr": "Envoyer un message"}
+  },
+  "settings": [
+    {
+      "nodeId": "announce",
+      "param": "message",
+      "label": {"en": "Text of the message", "fr": "Texte du message"},
+      "suggestion": {
+        "en": "I love this one: {{ trigger.track_name }}, {{ trigger.artist_name }} {{ trigger.track_url }}",
+        "fr": "J’adore celui-ci : {{ trigger.track_name }}, {{ trigger.artist_name }} {{ trigger.track_url }}"
+      }
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {"id": "trigger", "kind": "trigger", "serviceId": "spotify", "componentId": "saved_track", "params": {}},
+      {"id": "announce", "kind": "reaction", "serviceId": "discord", "componentId": "send_message", "params": {}}
+    ],
+    "edges": [
+      {"from": "trigger", "to": "announce", "branch": "next"}
+    ]
+  }
+}

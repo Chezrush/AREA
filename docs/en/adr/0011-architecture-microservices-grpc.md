@@ -108,7 +108,7 @@ accept this one.
 
 | Service | Built | Missing |
 |---|---|---|
-| `gateway` | REST API for accounts, connections, catalogue, workflows and runs; signs the internal token | Removing a connection (answers `501`); rate limiting; webhook route |
+| `gateway` | REST API for accounts, connections, catalogue, workflows and runs; signs the internal token | Rate limiting; webhook route |
 | `identity` | Registration, email confirmation, login, sessions | OIDC; account deletion and export |
 | `connector` | Catalogue, OAuth 2.0 connections, encrypted tokens, polls and reactions for GitHub, Discord and Spotify; versioned prompts (AI-PROMPT) | Webhooks |
 | `workflow` | Storage, immutable versions, checks on save, hooks sent to `engine` | - |
@@ -141,5 +141,7 @@ The decision stands. It corrects three lines of the table and the list above.
   (`server/internal/connector/providers/all.go`).
 - `/health` now asks the three modes of `engine` (`engine-api`, `engine-scheduler`, `engine-worker`),
   as well as the database (#202, `server/cmd/gateway/main.go`). A stopped scheduler or worker shows there.
-- Still true: removing a connection answers `501`, and there is still no Kubernetes manifest, so no
+- Removing a connection is built (#482): `gateway` pauses the dependent workflows through `workflow`,
+  then `connector` deletes the connection and revokes the access.
+- Still true: there is no Kubernetes manifest, so no
   Ingress and no service mesh (`deploy/` holds Compose, SSH and Traefik files only).

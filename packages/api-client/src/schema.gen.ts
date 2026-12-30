@@ -330,7 +330,11 @@ export interface paths {
          * Start the OAuth 2.0 authorization of a service
          * @description The client sends the browser to `authorizationUrl`. The provider then calls
          *     `/v1/oauth/callback`. A user has at most one connection per service: authorizing again
-         *     replaces it. Field code: `connection.unknown_service`.
+         *     replaces it. Field codes: `connection.unknown_service`, `connection.unknown_return` (`returnTo`
+         *     is not one of the links of the app, or the client is not `mobile`).
+         *
+         *     The mobile app sends `client: mobile`, opens `authorizationUrl` in the system browser, and is
+         *     opened again by its link with `?ticket=` or `?error=`: see `/v1/oauth/finish`.
          *     `503 provider.unavailable` when the server is not registered at the service.
          */
         post: operations["startConnection"];
@@ -347,15 +351,50 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * A connected service, with what it allows and the workflows that depend on it
+         * @description Codes: `auth.unauthenticated`, `connection.not_found`.
+         */
+        get: operations["getConnection"];
         put?: never;
         post?: never;
         /**
          * Disconnect a service
-         * @description Revokes the token at the provider when it can, and deletes it. Workflows that use the service
-         *     fail until it is connected again. Codes: `auth.unauthenticated`, `connection.not_found`.
+         * @description Pauses the workflows that use the service and deletes the connection with its tokens. The tokens
+         *     are revoked at the service after the answer, when it can: a failure changes nothing here. The
+         *     workflows keep their graph and their history. They stay paused when the service is connected
+         *     again: `GET /v1/connections/{connectionId}` lists them beforehand in `dependents`.
+         *
+         *     On a `503` some workflows may be paused: send the request again. If it answers `404`, the first
+         *     one had deleted the connection. Codes: `auth.unauthenticated`, `connection.not_found`.
          */
         delete: operations["deleteConnection"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/services/{serviceId}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Choices for a parameter, read at the service
+         * @description For a parameter whose schema has `options`: the repositories of the user, their playlists... They
+         *     are read with the user's connection to the service and kept for a minute.
+         *
+         *     Codes: `auth.unauthenticated`, `connection.not_found` (the service is not connected),
+         *     `connection.needs_reauth`, `options.unknown_source` (unknown service, or one without this
+         *     source), `provider.rejected` (the service refuses, for example because the user did not grant the
+         *     permission), `provider.rate_limited`, `provider.unavailable`.
+         */
+        get: operations["listServiceOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -373,10 +412,38 @@ export interface paths {
          * @description Reached by a browser redirect, not called by client code. The server checks that `state` is
          *     unused, unexpired and belongs to the session of the browser, exchanges `code`, then redirects
          *     to the web client. It answers `303` in success and in failure.
+         *
+         *     The browser of the mobile app has no session. For a flow that the app started, nothing is
+         *     connected yet: the redirect opens the app, which calls `/v1/oauth/finish`.
          */
         get: operations["oauthCallback"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/oauth/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End in the mobile app an authorization that it started
+         * @description The app sends the `ticket` of the link that opened it, with its session. The ticket works once,
+         *     within two minutes, and only for the user who started the flow: the app of someone else is
+         *     refused.
+         *
+         *     Codes: `auth.unauthenticated`, `connection.invalid_state` (`400`: unknown, used, expired or
+         *     another user's ticket), `connection.exchange_failed` (`502`: start again).
+         */
+        post: operations["finishConnection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -391,8 +458,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Workflows of the user, newest first
-         * @description Code: `auth.unauthenticated`.
+         * Workflows of the user, newest first, searched and filtered
+         * @description A workflow is listed when it matches every filter given; none matching is an empty page. Each
+         *     item has a `summary` and the first page has `counts`, so a list needs no other request.
+         *
+         *     `nextCursor` only works with the filters it was given for: with others, `400 request.invalid`.
+         *     `503 server.unavailable` when a filter cannot be answered: `q` needs the catalogue, and
+         *     `state=attention` the runs and the connections. Without these filters, what cannot be read is
+         *     left out of `summary` and `counts`. Other code: `auth.unauthenticated`.
          */
         get: operations["listWorkflows"];
         put?: never;
@@ -404,17 +477,145 @@ export interface paths {
          *     `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node`, `workflow.invalid_edge`,
          *     `workflow.unknown_component`, `workflow.invalid_param`, `workflow.invalid_reference`,
          *     `workflow.invalid_node_id` (duplicate, or `trigger` misused), `template.syntax`, and the
-         *     `validation.*` codes (`/name` with a null character, a missing condition...). Over 100 nodes,
+         *     `validation.*` codes (`/name` with a null character, `/description` with a control character, a
+         *     missing condition...). Over 100 nodes,
          *     256 KiB for the graph (in its internal encoding) or 50 references in one value, the code is
          *     `validation.too_long`.
          *
          *     `409 workflow.limit_reached`: the user already has the maximum number of workflows, 100 by
          *     default.
          *
-         *     A new workflow is enabled. `503 server.unavailable` can leave it saved while the engine that
-         *     watches its trigger was not told: repeat the request with the same `Idempotency-Key`.
+         *     An enabled workflow needs every service it uses to be connected. Without `enabled`, the workflow
+         *     is saved in any case: enabled when they all are, paused otherwise, with the services to connect
+         *     in `blockers`. Read `enabled` in the answer. It is also paused when the connections cannot be
+         *     read. `enabled: true` is refused instead, and nothing is saved: `409
+         *     workflow.service_not_connected`, where `errors` has one entry per service, on its first node:
+         *     `connection.not_found` (never connected) or `connection.needs_reauth`.
+         *
+         *     Repeating a request with its `Idempotency-Key` gives the first answer, `enabled` included, with
+         *     the present `blockers`. `503 server.unavailable` can leave the workflow saved while the engine
+         *     that watches its trigger was not told: repeat the request with the same `Idempotency-Key`.
          */
         post: operations["createWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a workflow from an exported file
+         * @description The file is checked in this order: version of the format, integrity, content, then the rules of
+         *     the creation of a workflow, then the services that the user has connected. A refusal creates
+         *     nothing, and nothing of the file is executed. The new workflow belongs to the user, acts with
+         *     their own accounts, and is paused unless `enabled` is true. As for a creation,
+         *     `503 server.unavailable` can leave it saved: repeat the request with the same `Idempotency-Key`.
+         *
+         *     With `dryRun`, nothing is created: the answer is a `200` that lists the services and the settings
+         *     to fill in. A service to connect and an empty setting are then no error; the other refusals stay.
+         *
+         *     Codes of a `422`, besides those of the creation:
+         *
+         *     - `import.invalid_format`: not a workflow file, or not one that follows its version;
+         *     - `import.unsupported_version`: the server does not read this version of the format;
+         *     - `import.integrity_failed`: the file was damaged or edited since the export;
+         *     - `import.service_missing`: `errors` has one entry per service to connect, with its `serviceId`
+         *       and the code `import.service_missing`, or `connection.needs_reauth` for an expired access;
+         *     - `request.validation_failed`: a `field` starts with `/file` for what the file holds and with
+         *       `/params/{nodeId}/{param}` for a setting. An empty required setting is `validation.required`, a
+         *       value for anything but a setting `validation.invalid`. A file that gives a personal parameter
+         *       any value but a reference is refused with `workflow.invalid_param`: an export never does.
+         *
+         *     Repeating the request with the same `Idempotency-Key` returns the workflow as it is now, or
+         *     `workflow.not_found` when it was deleted.
+         */
+        post: operations["importWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The templates of the official Store
+         * @description The published templates that match every given filter, the featured ones first. Codes:
+         *     `auth.unauthenticated`.
+         */
+        get: operations["listTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/templates/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["TemplateSlug"];
+            };
+            cookie?: never;
+        };
+        /**
+         * What a template does and what it needs from the user
+         * @description The services come with what the user has of each, so no second call is needed. Codes:
+         *     `auth.unauthenticated`, `store.not_found` (unknown or unpublished).
+         */
+        get: operations["getTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/store/templates/{slug}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["TemplateSlug"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a workflow from a template
+         * @description The new workflow belongs to the user, acts with their own accounts, and is paused unless
+         *     `enabled` is true. It goes through the checks of the creation of a workflow, and a refusal
+         *     creates nothing. As for a creation, `503 server.unavailable` can leave it saved: repeat the
+         *     request with the same `Idempotency-Key`. It is then an ordinary workflow: a later version of the
+         *     template does not change it. The repetition returns the workflow as it is now, even if the template
+         *     changed or left the Store since, or `workflow.not_found` when it was deleted.
+         *
+         *     Codes, besides those of the creation: `store.not_found`; `store.service_missing` (`422`), where
+         *     `errors` has one entry per service to connect, with its `serviceId` and the code
+         *     `store.service_missing`, or `connection.needs_reauth` for an expired access. In a
+         *     `request.validation_failed`, a `field` is `/params/{nodeId}/{param}` for a setting: an empty
+         *     required one is `validation.required`, a value for anything but a setting `validation.invalid`.
+         */
+        post: operations["installTemplate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -437,9 +638,16 @@ export interface paths {
         get: operations["getWorkflow"];
         /**
          * Save a new version of a workflow
-         * @description Same checks and codes as the creation, plus `workflow.not_found`. Earlier versions are kept
-         *     unchanged for the runs that used them. `503 server.unavailable` can leave the new version
-         *     saved while the engine was not told: repeat the request.
+         * @description Same checks and codes as the creation, plus `workflow.not_found`. Without `description` or
+         *     `enabled`, the stored value is kept: a paused workflow stays paused. Earlier versions are kept
+         *     unchanged for the runs that used them.
+         *
+         *     `409 workflow.service_not_connected`, with nothing saved, when the workflow becomes enabled and
+         *     uses a service that is not connected, or when it is enabled already and the new graph adds one.
+         *     A service that its graph already used never refuses an edit, even when its connection is lost.
+         *
+         *     `503 server.unavailable` can leave the new version saved while the engine was not told: repeat
+         *     the request.
          */
         put: operations["updateWorkflow"];
         post?: never;
@@ -452,11 +660,150 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Enable or disable a workflow, without creating a version
-         * @description Codes: `auth.unauthenticated`, `workflow.not_found`. `503 server.unavailable` can leave the
-         *     new state saved while the engine was not told: repeat the request.
+         * Enable, disable, rename or describe a workflow, without creating a version
+         * @description Changes the fields sent and keeps the others; at least one is required
+         *     (`validation.required`). Codes: `auth.unauthenticated`, `workflow.not_found`.
+         *
+         *     On a paused workflow, `enabled: true` answers `409 workflow.service_not_connected` and changes
+         *     nothing while one of its services is not connected. `errors` has one entry per service, on
+         *     `/enabled` and with the `nodeId` of its first node: `connection.not_found` (never connected) or
+         *     `connection.needs_reauth`. The same request succeeds once they are connected. On a workflow that
+         *     is enabled already, it is always accepted.
+         *
+         *     When `enabled` is sent, `503 server.unavailable` can leave the change saved while the engine was
+         *     not told: repeat the request.
          */
         patch: operations["setWorkflowEnabled"];
+        trace?: never;
+    };
+    "/v1/workflows/{workflowId}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a workflow into a new one, paused
+         * @description The copy has the current graph and the description of the workflow, its name followed by
+         *     ` (copy)`, and no run history. The graph is checked as at the creation: a `422` points into the
+         *     graph of the workflow copied.
+         *
+         *     Codes: `auth.unauthenticated`, `workflow.not_found`, `workflow.limit_reached`. Repeating the
+         *     request with the same `Idempotency-Key` returns the first copy as it is now, or
+         *     `workflow.not_found` when it was deleted.
+         */
+        post: operations["duplicateWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{workflowId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The current version of a workflow as a file to share
+         * @description The file holds the steps, their order, the condition and the texts. It never holds an account, a
+         *     connection, a token or the history. A parameter marked `personal` in the catalogue is left out
+         *     and listed in `settings`, unless it is a reference. The texts, and the value that a condition
+         *     compares with, are exported as typed: warn the user before the file is shared. The same version gives the same bytes, as
+         *     long as the catalogue marks the same parameters. The format is described in
+         *     `docs/en/server/area-file-format.md`.
+         *
+         *     Codes: `auth.unauthenticated`, `workflow.not_found`.
+         */
+        get: operations["exportWorkflow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{workflowId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Versions of a workflow, newest first
+         * @description Items carry no `graph`. Codes: `auth.unauthenticated`, `workflow.not_found`.
+         */
+        get: operations["listWorkflowVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{workflowId}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+                version: components["parameters"]["WorkflowVersionNumber"];
+            };
+            cookie?: never;
+        };
+        /**
+         * A version of a workflow with its graph
+         * @description The version of a run is its `workflowVersion`. Codes: `auth.unauthenticated`,
+         *     `workflow.not_found`, `workflow.version_not_found`.
+         */
+        get: operations["getWorkflowVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/workflows/{workflowId}/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+                version: components["parameters"]["WorkflowVersionNumber"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save the graph of an earlier version as a new version
+         * @description Same as saving that graph again with `PUT /v1/workflows/{workflowId}`: the name, the description
+         *     and the state of the workflow are kept, and the graph is checked against the catalogue of today.
+         *     A `422` points into the graph of the version. Repeating the request adds one more version.
+         *
+         *     Codes: `auth.unauthenticated`, `workflow.not_found`, `workflow.version_not_found`.
+         */
+        post: operations["restoreWorkflowVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/workflows/{workflowId}/runs": {
@@ -473,6 +820,80 @@ export interface paths {
          * @description Items carry no `steps`. Codes: `auth.unauthenticated`, `workflow.not_found`.
          */
         get: operations["listRuns"];
+        put?: never;
+        /**
+         * Run a workflow now, without waiting for its trigger
+         * @description Answers before any step has run: follow the run with `GET /v1/runs/{runId}`. The run executes the
+         *     current version, and its reactions act for real. `triggerValues` stand for what the trigger would
+         *     have published; a reaction that needs a value left out fails with `template.missing_value`.
+         *
+         *     With an `Idempotency-Key`, the same request returns the first run, even when the workflow was
+         *     edited or disabled since. Without one, each request starts a run.
+         *
+         *     Codes: `auth.unauthenticated`, `workflow.not_found`, `409 workflow.disabled`,
+         *     `409 idempotency.key_reused` (the key started a run of another workflow, or with other values),
+         *     `429 run.rate_limited` (runs started by one user in a minute). A `422` names each key that the
+         *     trigger does not publish, or whose value has another type or a null character, at
+         *     `/triggerValues/<key>` (`validation.invalid`).
+         */
+        post: operations["startRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Execution history of all the workflows of the user, newest first
+         * @description Filters combine: a run is listed when it passes all of them. Codes: `auth.unauthenticated`,
+         *     `request.validation_failed` (`from` after `to`).
+         *
+         *     What a history shows, and where it is:
+         *
+         *     | Shown | Status of the run |
+         *     |---|---|
+         *     | Nothing to do | `succeeded` with `nothingToDo` |
+         *     | Retry planned | `retrying`, for `nextRetryAt` |
+         *     | Waiting for a review | `suspended` |
+         *     | Refused in review | `rejected` |
+         *     | Review timed out | `expired` |
+         *
+         *     The runs of a deleted workflow stay listed, without `workflowName`, `workflowVersion`,
+         *     `nodes` and `nothingToDo`; `GET /v1/runs/{runId}` answers `404` for them. Those four fields are
+         *     also absent from every run of the page while the workflows cannot be read: the history is
+         *     answered without them, and has them again later. With `q`, the answer is then
+         *     `503 server.unavailable`, since the names are needed to filter.
+         */
+        get: operations["listAllRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Number of runs per status and per group
+         * @description For the filters of `GET /v1/runs`: with the same `workflowId`, `from`, `to` and `q`, each count
+         *     is the number of runs that the list gives for that `status` or `group` over all its pages.
+         *     Codes: `auth.unauthenticated`, `request.validation_failed` (`from` after `to`).
+         */
+        get: operations["countRuns"];
         put?: never;
         post?: never;
         delete?: never;
@@ -519,10 +940,105 @@ export interface paths {
          *     `connection.needs_reauth`, `provider.rejected`, `provider.rate_limited`,
          *     `provider.unavailable`, `template.missing_value`, `template.too_large` (a value over 256 KiB
          *     once its references are replaced), among others.
+         *
+         *     A client that polls sends the `ETag` of the last answer back in `If-None-Match`, and gets `304`
+         *     while the run has not changed.
          */
         get: operations["getRun"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/runs/{runId}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay a failed run from the step that failed
+         * @description Creates a new run of the same version, whose `replayOf` is this one, and answers before any step
+         *     has run. The steps that had succeeded are not executed again: the new run shows them with
+         *     `reused`. This run does not change. A run is replayed once: a replay that fails is itself
+         *     replayed.
+         *
+         *     A disabled workflow can be replayed. Repeating the request with the same `Idempotency-Key`
+         *     returns the first replay. Replays count in the limit of the runs started by hand. Codes:
+         *     `auth.unauthenticated`, `run.not_found`, `run.not_replayable` (the run did not fail, or its
+         *     workflow was deleted), `run.already_replayed`, `run.rate_limited`.
+         */
+        post: operations["replayRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dead-letters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The failed runs of the user, kept to be inspected and replayed
+         * @description Newest first. Every run that fails leaves one dead letter: after its last attempt when the error
+         *     was transient, at once otherwise. The run itself stays in the history as `failed`. Codes:
+         *     `auth.unauthenticated`, `request.invalid` (unknown cursor).
+         */
+        get: operations["listDeadLetters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dead-letters/{deadLetterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A dead letter with the inputs of its failed step
+         * @description Codes: `auth.unauthenticated`, `dead_letter.not_found`.
+         */
+        get: operations["getDeadLetter"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/dead-letters/{deadLetterId}/replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replay the run of a dead letter
+         * @description Same as `POST /v1/runs/{runId}/replay` for the run of this dead letter, which then has a
+         *     `replayRunId`. Codes: `auth.unauthenticated`, `dead_letter.not_found`, `run.not_replayable`,
+         *     `run.already_replayed`, `run.rate_limited`.
+         */
+        post: operations["replayDeadLetter"];
         delete?: never;
         options?: never;
         head?: never;
@@ -569,6 +1085,8 @@ export interface components {
             /** @description English text for developers. */
             message: string;
             nodeId?: components["schemas"]["NodeId"];
+            /** @description Service to connect first. */
+            serviceId?: components["schemas"]["CatalogId"];
         };
         /** @enum {string} */
         HealthStatus: "ok" | "fail";
@@ -608,8 +1126,36 @@ export interface components {
                 /** @enum {string} */
                 type: "oauth2" | "none";
             };
+            /**
+             * @description What the service is about: `dev`, `streaming`, `music`, `organization` or `communication`.
+             *     Clients translate it; the list may grow, so an unknown value goes with the others.
+             * @example dev
+             */
+            category?: string;
+            display?: components["schemas"]["ServiceDisplay"];
+            /** @description What connecting the service allows. Absent when it asks for no permission. */
+            permissions?: components["schemas"]["Permission"][];
             actions: components["schemas"]["Component"][];
             reactions: components["schemas"]["Component"][];
+        };
+        /** @description How to draw a service whose logo the client does not have. */
+        ServiceDisplay: {
+            /** @example Gh */
+            mark: string;
+            /**
+             * @description Name of a colour token of the clients, which gives its value in each theme.
+             * @enum {string}
+             */
+            color: "mandarine" | "curacao" | "litchi" | "pistache" | "grenadine" | "orgeat" | "cassis";
+        };
+        /** @description What one scope allows, in words. */
+        Permission: {
+            /**
+             * @description Name of the scope at the service. Several permissions can share it.
+             * @example public_repo
+             */
+            scope: string;
+            description: components["schemas"]["LocalizedText"];
         };
         /** @description An action or a reaction. */
         Component: {
@@ -644,6 +1190,32 @@ export interface components {
             /** Format: double */
             maximum?: number;
             pattern?: string;
+            /**
+             * @description The value is secret or belongs to the account of the user, such as a repository: an exported
+             *     file leaves it out, and whoever imports the file fills it in. Absent when false.
+             */
+            personal?: boolean;
+            options?: components["schemas"]["ParamOptions"];
+        };
+        /**
+         * @description The value can be chosen in a list, read with `GET /v1/services/{serviceId}/options`. A value out
+         *     of the list stays valid, as a `{{ reference }}` does.
+         */
+        ParamOptions: {
+            /** @example github.repositories */
+            source: string;
+            /** @description Parameter of the same component whose value is the `parent` of the list. */
+            dependsOn?: string;
+        };
+        OptionPage: {
+            items: components["schemas"]["Option"][];
+            nextCursor?: string;
+        };
+        Option: {
+            /** @description What the parameter takes. */
+            value: string;
+            /** @description Name to show. It comes from the service and is not translated. */
+            label: string;
         };
         User: {
             /** Format: uuid */
@@ -715,9 +1287,38 @@ export interface components {
             serviceId: components["schemas"]["CatalogId"];
             /** @enum {string} */
             status: "connected" | "needs_reauth";
+            /**
+             * @description Why the service has to be connected again, only with `needs_reauth`. `revoked`: the service
+             *     refuses the access it gave, withdrawn by the user or by the service. `expired`: the access
+             *     has run out and the service gives no way to renew it.
+             * @enum {string}
+             */
+            statusReason?: "revoked" | "expired";
+            /** @description Since when the connection has its status. */
+            statusChangedAt?: components["schemas"]["Timestamp"];
             /** @description Name of the third-party account. */
             accountLabel?: string;
             createdAt: components["schemas"]["Timestamp"];
+            /**
+             * @description What the user has allowed, from the `permissions` of the service in `/about.json`. One that
+             *     is listed there and not here was refused, or is asked for since a later version. Absent when
+             *     none is known.
+             */
+            permissions?: components["schemas"]["Permission"][];
+            /**
+             * @description Workflows that use the service, newest first, paused ones included. Absent when they cannot
+             *     be read for now, as `dependentCount`.
+             */
+            dependents?: components["schemas"]["Dependent"][];
+            /** @description How many workflows use the service, more than `dependents` holds above 50. */
+            dependentCount?: number;
+        };
+        /** @description A workflow that uses a service. */
+        Dependent: {
+            /** Format: uuid */
+            workflowId: string;
+            name: string;
+            enabled: boolean;
         };
         ConnectionPage: {
             items: components["schemas"]["Connection"][];
@@ -756,13 +1357,18 @@ export interface components {
         Condition: {
             /**
              * @description Exactly one reference, looked up and not rendered: when it has no value, `exists` is
-             *     false and the other operators fail the step with `template.missing_value`.
+             *     false, `is_empty` is true and the other operators fail the step with
+             *     `template.missing_value`.
              * @example {{ trigger.title }}
              */
             value: string;
-            /** @enum {string} */
-            operator: "equals" | "contains" | "gt" | "lt" | "exists";
-            /** @description Literal, absent with `exists`. */
+            /**
+             * @description `is_empty` is true for a missing value and for an empty text; an empty text `exists`. More
+             *     operators may be added: a client shows one that it does not know as it is.
+             * @enum {string}
+             */
+            operator: "equals" | "not_equals" | "contains" | "gt" | "lt" | "exists" | "is_empty";
+            /** @description Literal, absent with `exists` and `is_empty`. */
             compareTo?: string;
         };
         Edge: {
@@ -774,19 +1380,261 @@ export interface components {
              */
             branch: "next" | "true" | "false";
         };
+        /**
+         * @description What the workflow is for, on one line: no control character. An empty text removes it, and a
+         *     workflow without one omits the field.
+         * @example Tell the team on Discord when a bug is reported
+         */
+        WorkflowDescription: string;
         Workflow: {
             /** Format: uuid */
             id: string;
             name: string;
+            description?: components["schemas"]["WorkflowDescription"];
             enabled: boolean;
             version: number;
             graph: components["schemas"]["Graph"];
             createdAt: components["schemas"]["Timestamp"];
             updatedAt: components["schemas"]["Timestamp"];
+            /**
+             * @description Services to connect before the workflow can run, empty when there is none. Absent when the
+             *     connections could not be read, and in the list.
+             */
+            blockers?: components["schemas"]["WorkflowBlocker"][];
+            summary?: components["schemas"]["WorkflowSummary"];
+        };
+        /**
+         * @description What a list shows of a workflow. Only in `GET /v1/workflows`.
+         * @example {
+         *       "serviceIds": [
+         *         "github",
+         *         "discord"
+         *       ],
+         *       "attention": "none",
+         *       "lastRun": {
+         *         "id": "0198c0de-0000-7000-8000-00000000000b",
+         *         "status": "running",
+         *         "createdAt": "2026-12-14T09:00:00Z"
+         *       },
+         *       "runningStep": {
+         *         "index": 2,
+         *         "total": 3,
+         *         "nodeId": "announce"
+         *       }
+         *     }
+         */
+        WorkflowSummary: {
+            /** @description Services used, in the order of the nodes, each once. */
+            serviceIds: components["schemas"]["CatalogId"][];
+            /**
+             * @description Why the workflow needs its owner. `service_missing`: a service was never connected;
+             *     `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed, and the
+             *     workflow was not edited since it began. When several hold, the first in this order. Absent
+             *     when it could not be read.
+             * @enum {string}
+             */
+            attention?: "none" | "failed" | "needs_reauth" | "service_missing";
+            lastRun?: components["schemas"]["WorkflowLastRun"];
+            runningStep?: components["schemas"]["WorkflowRunningStep"];
+        };
+        /** @description Newest run, finished or not. Absent when the workflow never ran or when it could not be read. */
+        WorkflowLastRun: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "retrying" | "suspended" | "succeeded" | "failed" | "rejected" | "expired";
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        /**
+         * @description How far the last run is, while it is `running` or `retrying`. Absent when the workflow was edited
+         *     since the run began.
+         */
+        WorkflowRunningStep: {
+            /** @description From 1, the trigger. */
+            index: number;
+            /** @description Steps of the longest way through this one. */
+            total: number;
+            nodeId: components["schemas"]["NodeId"];
+        };
+        /**
+         * @description Workflows that match every filter but `state`. Only on the first page. A workflow that needs
+         *     attention is also counted in `on` or `paused`.
+         */
+        WorkflowCounts: {
+            all: number;
+            on: number;
+            paused: number;
+            /** @description Absent when it could not be read. */
+            attention?: number;
+        };
+        WorkflowBlocker: {
+            serviceId: components["schemas"]["CatalogId"];
+            /**
+             * @description `missing`: never connected. `needs_reauth`: the service no longer accepts the access.
+             * @enum {string}
+             */
+            reason: "missing" | "needs_reauth";
+        };
+        WorkflowVersionSummary: {
+            version: number;
+            createdAt: components["schemas"]["Timestamp"];
+            /** @description Trigger, condition and reactions. */
+            nodeCount: number;
+        };
+        WorkflowVersionPage: {
+            items: components["schemas"]["WorkflowVersionSummary"][];
+            nextCursor?: string;
+        };
+        WorkflowVersion: {
+            version: number;
+            createdAt: components["schemas"]["Timestamp"];
+            graph: components["schemas"]["Graph"];
         };
         WorkflowPage: {
             items: components["schemas"]["Workflow"][];
             nextCursor?: string;
+            counts?: components["schemas"]["WorkflowCounts"];
+        };
+        /** @description An exported workflow, version 1 of the format. */
+        WorkflowFile: {
+            /** @enum {string} */
+            format: "area.workflow";
+            formatVersion: number;
+            name: string;
+            description?: components["schemas"]["WorkflowDescription"];
+            graph: components["schemas"]["Graph"];
+            /** @description The parameters that the file leaves to whoever imports it. Absent when there is none. */
+            settings?: {
+                nodeId: components["schemas"]["NodeId"];
+                param: string;
+            }[];
+            /**
+             * @description SHA-256 of the file without this field, in canonical JSON (RFC 8785). It shows a file
+             *     damaged or edited by hand. It is not a signature: it does not say who wrote the file.
+             */
+            integrity: {
+                /** @enum {string} */
+                algorithm: "sha256";
+                digest: string;
+            };
+        };
+        /**
+         * @description Values of the settings, by node id and then by parameter. An empty text leaves the parameter out.
+         * @example {
+         *       "trigger": {
+         *         "repository": "octo/repo"
+         *       }
+         *     }
+         */
+        SettingValues: {
+            [key: string]: {
+                [key: string]: unknown;
+            };
+        };
+        ImportPreview: {
+            name: string;
+            description?: components["schemas"]["WorkflowDescription"];
+            /** @description The services of the workflow, in the order of its nodes. */
+            requiredServices: components["schemas"]["RequiredService"][];
+            /** @description The parameters to send in `params`. */
+            settings: components["schemas"]["WorkflowSetting"][];
+            /**
+             * @description The parameters that belong to an account and that the file fills itself, such as the repository
+             *     of a comment. Show them before the import: the author of the file chose where the workflow
+             *     writes, not the user.
+             */
+            personalParams: components["schemas"]["FilledParam"][];
+        };
+        FilledParam: {
+            nodeId: components["schemas"]["NodeId"];
+            param: string;
+            label: components["schemas"]["LocalizedText"];
+            /**
+             * @description One reference to an earlier step.
+             * @example {{ trigger.repository }}
+             */
+            value: string;
+        };
+        RequiredService: {
+            serviceId: components["schemas"]["CatalogId"];
+            /**
+             * @description `missing` and `needs_reauth` prevent the creation; `not_needed` is for a service without accounts.
+             * @enum {string}
+             */
+            state: "connected" | "needs_reauth" | "missing" | "not_needed";
+            /** @description Name of the connected account. */
+            accountLabel?: string;
+        };
+        WorkflowSetting: {
+            nodeId: components["schemas"]["NodeId"];
+            param: string;
+            label: components["schemas"]["LocalizedText"];
+            required: boolean;
+        };
+        /** @example share-your-sound */
+        TemplateSlug: string;
+        /**
+         * @description `dev`, `streaming`, `music` or `organization`. A later version may add one: a client shows an
+         *     unknown category without a filter of its own.
+         * @example music
+         */
+        TemplateCategory: string;
+        TemplatePage: {
+            items: components["schemas"]["Template"][];
+            /** @description Absent on the last page. */
+            nextCursor?: string;
+            /** @description Templates that match, over all the pages. */
+            total: number;
+        };
+        Template: {
+            slug: components["schemas"]["TemplateSlug"];
+            name: components["schemas"]["LocalizedText"];
+            summary: components["schemas"]["LocalizedText"];
+            category: components["schemas"]["TemplateCategory"];
+            /**
+             * @description Name of a colour token of the clients.
+             * @enum {string}
+             */
+            color: "mandarine" | "curacao" | "litchi" | "pistache" | "grenadine" | "orgeat" | "cassis";
+            featured: boolean;
+            /** @description Service of each step, in order. The same one may come back. */
+            serviceIds: components["schemas"]["CatalogId"][];
+            /** @description Raised by each change of the template. */
+            version: number;
+            /**
+             * Format: date
+             * @description Day of the last change.
+             */
+            updatedOn: string;
+        };
+        TemplateDetail: {
+            template: components["schemas"]["Template"];
+            description: components["schemas"]["LocalizedText"];
+            steps: components["schemas"]["TemplateStep"][];
+            /** @description The services of the template, each once, in the order of the steps. */
+            requiredServices: components["schemas"]["RequiredService"][];
+            /** @description What the user fills in. */
+            settings: components["schemas"]["TemplateSetting"][];
+        };
+        /** @description A node of the template. `serviceId` and `componentId` are absent for a condition. */
+        TemplateStep: {
+            nodeId: components["schemas"]["NodeId"];
+            /** @enum {string} */
+            kind: "trigger" | "reaction" | "condition";
+            serviceId?: components["schemas"]["CatalogId"];
+            componentId?: components["schemas"]["CatalogId"];
+            title: components["schemas"]["LocalizedText"];
+        };
+        /** @description A setting has either a `suggestion` or an `example`. */
+        TemplateSetting: {
+            nodeId: components["schemas"]["NodeId"];
+            param: string;
+            label: components["schemas"]["LocalizedText"];
+            required: boolean;
+            /** @description Value used when the user gives none. It may hold references. */
+            suggestion?: components["schemas"]["LocalizedText"];
+            /** @description Shape of a value that only the user knows. */
+            example?: string;
         };
         Run: {
             /** Format: uuid */
@@ -794,15 +1642,52 @@ export interface components {
             /** Format: uuid */
             workflowId: string;
             workflowVersion: number;
-            /** @enum {string} */
-            status: "queued" | "running" | "retrying" | "suspended" | "succeeded" | "failed" | "rejected" | "expired";
+            /** @description Current name of the workflow. */
+            workflowName?: string;
+            status: components["schemas"]["RunStatus"];
             createdAt: components["schemas"]["Timestamp"];
             startedAt?: components["schemas"]["Timestamp"];
             finishedAt?: components["schemas"]["Timestamp"];
+            durationMs?: components["schemas"]["RunDuration"];
+            nextRetryAt?: components["schemas"]["NextRetryAt"];
             failedNodeId?: components["schemas"]["NodeId"];
+            lastNodeId?: components["schemas"]["NodeId"];
             errorCode?: components["schemas"]["ErrorCode"];
+            nothingToDo?: components["schemas"]["NothingToDo"];
+            replayOf?: components["schemas"]["ReplayOf"];
+            /**
+             * Format: uuid
+             * @description Run that replays this one. Absent when none does: a failed run can then be replayed. Only in
+             *     `GET /v1/runs/{runId}`.
+             */
+            replayRunId?: string;
+            nodes?: components["schemas"]["RunNodes"];
             /** @description Nodes reached, in order. Only in `GET /v1/runs/{runId}`. */
             steps?: components["schemas"]["RunStep"][];
+            /**
+             * @description Nodes that the run did not and will not reach, with the reason. Only in `GET /v1/runs/{runId}`.
+             *     Of the runs that finished before this field existed, only the failed ones have it.
+             */
+            skippedSteps?: components["schemas"]["SkippedStep"][];
+            /** @description Values received from the trigger. Only in `GET /v1/runs/{runId}`. */
+            triggerOutputs?: {
+                [key: string]: unknown;
+            };
+        };
+        RunDemand: {
+            /** @description Values by key of the trigger, as declared in the catalogue. A date is an RFC 3339 text. */
+            triggerValues?: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * Format: uuid
+         * @description The failed run that this one replays. Absent on another run.
+         */
+        ReplayOf: string;
+        RunStarted: {
+            /** Format: uuid */
+            runId: string;
         };
         RunStep: {
             nodeId: components["schemas"]["NodeId"];
@@ -818,6 +1703,11 @@ export interface components {
             /** @enum {string} */
             status: "running" | "retrying" | "succeeded" | "failed";
             attempts: number;
+            /**
+             * @description True on a step that the run replayed by this one had already done: its results are used, and
+             *     it is not executed again. Absent on another step.
+             */
+            reused?: boolean;
             inputs?: {
                 [key: string]: unknown;
             };
@@ -825,8 +1715,40 @@ export interface components {
                 [key: string]: unknown;
             };
             errorCode?: components["schemas"]["ErrorCode"];
+            errorDetail?: components["schemas"]["StepErrorDetail"];
+            /** @description Every attempt, oldest first. Absent when the step was not retried. */
+            attemptLog?: components["schemas"]["StepAttempt"][];
             startedAt?: components["schemas"]["Timestamp"];
             finishedAt?: components["schemas"]["Timestamp"];
+        };
+        SkippedStep: {
+            nodeId: components["schemas"]["NodeId"];
+            /**
+             * @description `previous_failed`: a step before it failed. `branch_not_taken`: it is on the branch that the
+             *     condition did not take.
+             * @enum {string}
+             */
+            reason: "previous_failed" | "branch_not_taken";
+        };
+        StepAttempt: {
+            attempt: number;
+            at: components["schemas"]["Timestamp"];
+            errorCode?: components["schemas"]["ErrorCode"];
+        };
+        /**
+         * @description What the service answered to a step that failed or will be retried, for a technical detail. It
+         *     never holds a text of the service.
+         */
+        StepErrorDetail: {
+            /** @description HTTP status. Absent when the service did not answer. */
+            providerStatus?: number;
+            /**
+             * @description Code from a closed list: one of the service (`insufficientPermissions`), or `timeout`, `dns`,
+             *     `network` and others when it did not answer. Clients show it as it is.
+             */
+            reason?: string;
+            /** @description Wait that the service asked for. */
+            retryAfterSeconds?: number;
         };
         RunStats: {
             /** Format: date */
@@ -875,6 +1797,112 @@ export interface components {
             items: components["schemas"]["Run"][];
             nextCursor?: string;
         };
+        /** @enum {string} */
+        RunStatus: "queued" | "running" | "retrying" | "suspended" | "succeeded" | "failed" | "rejected" | "expired";
+        /**
+         * Format: int64
+         * @description Milliseconds from the creation to the final status. Absent until the run finishes.
+         */
+        RunDuration: number;
+        /**
+         * Format: date-time
+         * @description When the next attempt is due, only while the status is `retrying`. It is in the past while that
+         *     attempt runs.
+         */
+        NextRetryAt: string;
+        /** @description True when the run succeeded without a reaction after its condition: the branch it took is empty. */
+        NothingToDo: boolean;
+        /**
+         * @description Nodes of the version that ran, in order, the branch where the condition holds first. Those after
+         *     `lastNodeId` have not run yet, or never will.
+         */
+        RunNodes: components["schemas"]["RunNode"][];
+        RunNode: {
+            nodeId: components["schemas"]["NodeId"];
+            /** @enum {string} */
+            kind: "trigger" | "reaction" | "condition";
+            serviceId?: components["schemas"]["CatalogId"];
+            componentId?: components["schemas"]["CatalogId"];
+            /**
+             * @description Branch of the condition that leads to this node. Absent before the condition.
+             * @enum {string}
+             */
+            branch?: "true" | "false";
+        };
+        RunSummary: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workflowId: string;
+            /** @description Current name of the workflow. Absent when it has been deleted or cannot be read now. */
+            workflowName?: string;
+            /** @description Version that ran. Absent when the workflow has been deleted or cannot be read now. */
+            workflowVersion?: number;
+            status: components["schemas"]["RunStatus"];
+            createdAt: components["schemas"]["Timestamp"];
+            startedAt?: components["schemas"]["Timestamp"];
+            finishedAt?: components["schemas"]["Timestamp"];
+            durationMs?: components["schemas"]["RunDuration"];
+            nextRetryAt?: components["schemas"]["NextRetryAt"];
+            failedNodeId?: components["schemas"]["NodeId"];
+            lastNodeId?: components["schemas"]["NodeId"];
+            errorCode?: components["schemas"]["ErrorCode"];
+            nothingToDo?: components["schemas"]["NothingToDo"];
+            replayOf?: components["schemas"]["ReplayOf"];
+            nodes?: components["schemas"]["RunNodes"];
+        };
+        DeadLetter: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            runId: string;
+            /** Format: uuid */
+            workflowId: string;
+            /** @description Current name of the workflow. Absent when it has been deleted. */
+            workflowName?: string;
+            /** @description Version that ran. Absent when the workflow has been deleted. */
+            workflowVersion?: number;
+            nodeId: components["schemas"]["NodeId"];
+            node?: components["schemas"]["RunNode"];
+            /** @description Attempts made at the failed node. */
+            attempts: number;
+            errorCode: components["schemas"]["ErrorCode"];
+            errorDetail?: components["schemas"]["StepErrorDetail"];
+            createdAt: components["schemas"]["Timestamp"];
+            /**
+             * Format: uuid
+             * @description Run that replayed it. Absent until then.
+             */
+            replayRunId?: string;
+            replayedAt?: components["schemas"]["Timestamp"];
+            /** @description Parameters of the last attempt, once their references were replaced. Absent from the list. */
+            inputs?: {
+                [key: string]: unknown;
+            };
+        };
+        DeadLetterPage: {
+            items: components["schemas"]["DeadLetter"][];
+            nextCursor?: string;
+        };
+        RunSummaryPage: {
+            items: components["schemas"]["RunSummary"][];
+            nextCursor?: string;
+        };
+        RunCounts: {
+            total: number;
+            queued: number;
+            running: number;
+            retrying: number;
+            suspended: number;
+            succeeded: number;
+            failed: number;
+            rejected: number;
+            expired: number;
+            /** @description Runs of the group `attention`. */
+            attention: number;
+            /** @description Runs of the group `review`. */
+            review: number;
+        };
     };
     responses: {
         /** @description The request cannot be parsed (`request.invalid`). */
@@ -922,8 +1950,9 @@ export interface components {
             };
         };
         /**
-         * @description The request conflicts with an earlier one with the same `Idempotency-Key`, a limit of the
-         *     account is reached, or its second factor is not in the state that the operation needs.
+         * @description The request conflicts with an earlier one with the same `Idempotency-Key`, with the state of the
+         *     resource, a limit of the account is reached, a service is not connected, or the second factor of
+         *     the account is not in the state that the operation needs.
          */
         Conflict: {
             headers: {
@@ -944,12 +1973,57 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Too many attempts (`auth.rate_limited`). */
+        /** @description Too many attempts (`auth.rate_limited`), or too many runs started (`run.rate_limited`). */
         TooManyRequests: {
             headers: {
                 "X-Request-ID": components["headers"]["RequestID"];
                 /** @description Seconds to wait before the next attempt. */
                 "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The user has to connect the service again (`connection.needs_reauth`). */
+        NeedsReauth: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestID"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /**
+         * @description No such list of choices (`options.unknown_source`), or the third-party service refuses to give it
+         *     (`provider.rejected`).
+         */
+        OptionsRefused: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestID"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The third-party service refuses more requests for now (`provider.rate_limited`). */
+        ProviderRateLimited: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestID"];
+                /** @description Seconds to wait before the next attempt. */
+                "Retry-After"?: number;
+                [name: string]: unknown;
+            };
+            content: {
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description The third-party service did not give access (`connection.exchange_failed`). */
+        ExchangeFailed: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestID"];
                 [name: string]: unknown;
             };
             content: {
@@ -981,6 +2055,20 @@ export interface components {
         Limit: number;
         /** @description `nextCursor` of the previous page. */
         Cursor: string;
+        /** @description Only the runs of this workflow. Another user's workflow has none. */
+        RunWorkflow: string;
+        /**
+         * @description Only the runs created at this time or later, in RFC 3339. Midnight of the user gives the runs
+         *     of their day. An offset is written `%2B02:00`: a bare `+` is a space in a URL.
+         */
+        RunsFrom: string;
+        /** @description Only the runs created before this time. */
+        RunsTo: string;
+        /**
+         * @description Only the runs of the workflows whose current name contains this text, whatever the case and the
+         *     accents.
+         */
+        RunSearch: string;
         /**
          * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
          *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
@@ -990,12 +2078,20 @@ export interface components {
          */
         IdempotencyKey: string;
         WorkflowId: string;
+        WorkflowVersionNumber: number;
+        TemplateSlug: components["schemas"]["TemplateSlug"];
     };
     requestBodies: {
         WorkflowInput: {
             content: {
                 "application/json": {
                     name: string;
+                    description?: components["schemas"]["WorkflowDescription"];
+                    /**
+                     * @description Omitted, an existing workflow keeps its state, and a new one is enabled if every
+                     *     service it uses is connected, paused otherwise.
+                     */
+                    enabled?: boolean;
                     graph: components["schemas"]["Graph"];
                 };
             };
@@ -1478,6 +2574,8 @@ export interface operations {
     listConnections: {
         parameters: {
             query?: {
+                /** @description Keeps only the connection to this service, so one item at most. */
+                serviceId?: components["schemas"]["CatalogId"];
                 limit?: components["parameters"]["Limit"];
                 /** @description `nextCursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
@@ -1514,6 +2612,16 @@ export interface operations {
             content: {
                 "application/json": {
                     serviceId: components["schemas"]["CatalogId"];
+                    /**
+                     * @description Client that the browser comes back to. Without it, `web`.
+                     * @enum {string}
+                     */
+                    client?: "web" | "mobile";
+                    /**
+                     * @description Link of the app to come back to, for `mobile` only: exactly one of those that the
+                     *     server allows. Without it, the first of them, `area://services` by default.
+                     */
+                    returnTo?: string;
                 };
             };
         };
@@ -1535,6 +2643,33 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["ValidationFailed"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["Error"];
         };
     };
@@ -1563,6 +2698,53 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listServiceOptions: {
+        parameters: {
+            query: {
+                /** @description `options.source` of the parameter. */
+                source: string;
+                /**
+                 * @description Value of the parameter that `options.dependsOn` names. Required when there is one (code
+                 *     `request.invalid` otherwise), ignored when there is none.
+                 */
+                parent?: string;
+                /** @description Keeps the choices whose label or value holds this text, whatever the case. */
+                q?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                serviceId: components["schemas"]["CatalogId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The choices, in the order of the service. A page can hold fewer items than `limit`, even none,
+             *     and still have a `nextCursor`: a search reads a bounded part of the service at a time.
+             */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OptionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["NeedsReauth"];
+            422: components["responses"]["OptionsRefused"];
+            429: components["responses"]["ProviderRateLimited"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
     oauthCallback: {
         parameters: {
             query?: {
@@ -1576,14 +2758,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Back to the web client. */
+            /** @description Back to the client that started the flow. */
             303: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];
                     /**
                      * @description Web page of the services, with `?connected=<serviceId>` or `?error=<code>`, where
                      *     code is `connection.consent_refused`, `connection.invalid_state` or
-                     *     `connection.exchange_failed`.
+                     *     `connection.exchange_failed`. For the app, its link with `?ticket=<ticket>` or the same
+                     *     `?error=<code>`.
                      */
                     Location: string;
                     [name: string]: unknown;
@@ -1593,12 +2776,60 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    finishConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ticket: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Service connected. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        serviceId: components["schemas"]["CatalogId"];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            502: components["responses"]["ExchangeFailed"];
+            503: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
     listWorkflows: {
         parameters: {
             query?: {
                 limit?: components["parameters"]["Limit"];
                 /** @description `nextCursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /**
+                 * @description Text that the name or the description of the workflow contains, or the name of a service it
+                 *     uses, in English or in French. Case and accents do not count. Empty, it filters nothing.
+                 * @example release
+                 */
+                q?: string;
+                /**
+                 * @description `on` or `paused`: enabled or not. `attention`: any `summary.attention` but `none`, enabled or
+                 *     not.
+                 */
+                state?: "on" | "paused" | "attention";
+                /** @description Only the workflows that use this service. */
+                serviceId?: components["schemas"]["CatalogId"];
             };
             header?: never;
             path?: never;
@@ -1657,6 +2888,186 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    importWorkflow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The content of the file, a `WorkflowFile`, sent as it was exported. */
+                    file: Record<string, never>;
+                    params?: components["schemas"]["SettingValues"];
+                    /** @description Replaces the name that the file gives. */
+                    name?: string;
+                    /** @description Omitted, the new workflow is paused. */
+                    enabled?: boolean;
+                    /** @description Check the file and create nothing. */
+                    dryRun?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Dry run: what the import would create and what it still needs. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            /** @description Workflow created as version 1. */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: {
+                /** @description Text to look for in the name and the summary, in both languages, whatever the case and the accents. */
+                q?: string;
+                category?: components["schemas"]["TemplateCategory"];
+                /** @description Service used by any step of the template. */
+                serviceId?: components["schemas"]["CatalogId"];
+                limit?: components["parameters"]["Limit"];
+                /** @description `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of templates. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplatePage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: components["parameters"]["TemplateSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    installTemplate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                slug: components["parameters"]["TemplateSlug"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Values of the settings, by node id and then by parameter. A setting left out takes
+                     *     the `suggestion` of the template; one sent as an empty text stays empty.
+                     */
+                    params?: components["schemas"]["SettingValues"];
+                    /**
+                     * @description Language of the name, of the description and of the suggestions.
+                     * @default en
+                     * @enum {string}
+                     */
+                    language?: "en" | "fr";
+                    /** @description Replaces the name of the template. */
+                    name?: string;
+                    /** @description Omitted, the new workflow is paused. */
+                    enabled?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Workflow created as version 1. */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
     getWorkflow: {
         parameters: {
             query?: never;
@@ -1708,6 +3119,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             default: components["responses"]["Error"];
         };
@@ -1749,12 +3161,171 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    enabled: boolean;
+                    enabled?: boolean;
+                    name?: string;
+                    description?: components["schemas"]["WorkflowDescription"];
                 };
             };
         };
         responses: {
-            /** @description The workflow with its new state. */
+            /** @description The workflow with its changes. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    duplicateWorkflow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The copy, at version 1 when it has just been created. */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    exportWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file, named after the workflow and ending with `.area.json`. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    /** @description `attachment`, with the name of the file. */
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.area.workflow+json": components["schemas"]["WorkflowFile"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listWorkflowVersions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of versions. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersionPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkflowVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+                version: components["parameters"]["WorkflowVersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version, as it was saved. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowVersion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreWorkflowVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+                version: components["parameters"]["WorkflowVersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The workflow at its new version. */
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];
@@ -1802,6 +3373,142 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    startRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workflowId: components["parameters"]["WorkflowId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RunDemand"];
+            };
+        };
+        responses: {
+            /** @description The run is queued. */
+            202: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStarted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listAllRuns: {
+        parameters: {
+            query?: {
+                /** @description Only the runs of this workflow. Another user's workflow has none. */
+                workflowId?: components["parameters"]["RunWorkflow"];
+                /** @description Only the runs in one of these states. Repeat the parameter to give several. */
+                status?: components["schemas"]["RunStatus"][];
+                /**
+                 * @description - `attention`: the user has something to do. The run is `suspended`, or it is `failed` with
+                 *       the code `connection.needs_reauth` or `connection.not_found`. Such a failed run stays in
+                 *       the group once the service is connected again.
+                 *     - `review`: the run is `suspended`, `rejected` or `expired`.
+                 */
+                group?: "attention" | "review";
+                /**
+                 * @description Only the runs created at this time or later, in RFC 3339. Midnight of the user gives the runs
+                 *     of their day. An offset is written `%2B02:00`: a bare `+` is a space in a URL.
+                 */
+                from?: components["parameters"]["RunsFrom"];
+                /** @description Only the runs created before this time. */
+                to?: components["parameters"]["RunsTo"];
+                /**
+                 * @description Only the runs of the workflows whose current name contains this text, whatever the case and the
+                 *     accents.
+                 */
+                q?: components["parameters"]["RunSearch"];
+                limit?: components["parameters"]["Limit"];
+                /** @description `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of runs. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunSummaryPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    countRuns: {
+        parameters: {
+            query?: {
+                /** @description Only the runs of this workflow. Another user's workflow has none. */
+                workflowId?: components["parameters"]["RunWorkflow"];
+                /**
+                 * @description Only the runs created at this time or later, in RFC 3339. Midnight of the user gives the runs
+                 *     of their day. An offset is written `%2B02:00`: a bare `+` is a space in a URL.
+                 */
+                from?: components["parameters"]["RunsFrom"];
+                /** @description Only the runs created before this time. */
+                to?: components["parameters"]["RunsTo"];
+                /**
+                 * @description Only the runs of the workflows whose current name contains this text, whatever the case and the
+                 *     accents.
+                 */
+                q?: components["parameters"]["RunSearch"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunCounts"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
     getRunStats: {
         parameters: {
             query?: {
@@ -1838,7 +3545,9 @@ export interface operations {
     getRun: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "If-None-Match"?: string;
+            };
             path: {
                 runId: string;
             };
@@ -1850,15 +3559,160 @@ export interface operations {
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];
+                    ETag: string;
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Run"];
                 };
             };
+            /** @description The run has not changed since the version given in `If-None-Match`. */
+            304: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    ETag: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    replayRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The replay is queued. */
+            202: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStarted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listDeadLetters: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Only those already replayed (`true`), or only the others (`false`). */
+                replayed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of dead letters. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadLetterPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getDeadLetter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deadLetterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dead letter. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadLetter"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    replayDeadLetter: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                deadLetterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The replay is queued. */
+            202: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunStarted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Error"];
         };
     };
