@@ -3,7 +3,7 @@
 - **Status**: Proposed
 - **Date**: 2026-12-26
 - **Deciders**: Chezrush; the group still has to confirm
-- **Milestone**: Final Product (implemented: the module, #669; the storage, #670)
+- **Milestone**: Final Product (implemented: the module, #669; accounts, confirmation and passwords, #670)
 - **Supersedes**: on acceptance, parts of [0018](0018-back-office-separate-site.md) (decisions 3 and 4) and [0021](0021-assisted-account-access.md) (second validation of changes)
 - **Superseded by**: -
 
