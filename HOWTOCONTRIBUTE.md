@@ -103,6 +103,8 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
 5. For `oauth2`, to show the name of the connected account (required when the provider has actions), write `func Account(ctx context.Context, client *http.Client, accessToken string) (catalog.Account, error)` in the package and register `{Manifest: example.Manifest, Account: example.Account}`. The client adds no credential: the function sets the `Authorization` header itself. The flow needs no other code. If the handlers need a secret of the answer of the token endpoint, such as a webhook URL, register `Secret` too: `connector` stores it encrypted and gives it back as `call.Secret`.
 6. `make test`: an invalid manifest fails with the provider, the component and the rule.
 
+The `ai` provider is the one exception to step 3: the versions it offers are read from `prompts/` at start-up, so `server/cmd/connector/main.go` adds it to `providers.All()` ([ADR 0015](docs/en/adr/0015-provider-manifests.md)). To add a version of a prompt, add a file and change no code: [`prompts/README.md`](prompts/README.md).
+
 ## Add an Action
 
 An Action is a component of a Service: add an entry under `actions:` in the manifest of its provider (step 1 of [Add a Service](#add-a-service)), with its `outputs`, the keys that later nodes can reference, and register its `catalog.Poll` handler in `all.go` (step 3). The handler returns the new occurrences, oldest first, each with an `ExternalID`, and the cursor of the next poll (`catalog.Batch`); `engine` stores the cursor and records each occurrence once, by its `ExternalID`. Every action needs a `catalog.Poll` handler, even with `detection: push`: Traefik routes `/hooks` to the gateway, but no gateway handler serves it yet.

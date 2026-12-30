@@ -55,7 +55,7 @@ rien au-dessus :
 | Paquet | Résultats | Atteint par | Pourquoi ce n'est pas urgent |
 | --- | --- | --- | --- |
 | `minimatch`, `glob` | 4, dont un déni de service par un motif forgé (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) | Jest, dans les tests du client mobile | S'exécute sur les machines de développement et en CI, sur des motifs écrits par l'équipe. Absent de l'APK |
-| `css-what` | 3 : un sélecteur forgé ou très imbriqué | `react-native-svg`, dans `packages/ui-native` | Il analyse les sélecteurs des fichiers SVG de l'équipe, jamais un texte d'utilisateur |
+| `css-what` | 3 : un sélecteur forgé ou très imbriqué | `react-native-svg`, dans `packages/ui-native` et `mobile` | Il analyse les sélecteurs des fichiers SVG de l'équipe, jamais un texte d'utilisateur |
 
 Les versions qui les corrigent sont des versions majeures que Jest et `react-native-svg` n'acceptent pas
 encore.

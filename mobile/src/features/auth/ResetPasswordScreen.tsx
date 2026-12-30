@@ -1,17 +1,15 @@
-import { Stack, useRouter } from 'expo-router';
+import { AppBar, Button, FormMessage, Link, ScreenTitle, TextField } from '@area/ui-native';
+import { space } from '@area/ui-tokens';
+import { useRouter } from 'expo-router';
+import { Link2, Lock } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
-import { Notice } from '@/components/Notice';
-import { TextField } from '@/components/TextField';
+import { Screen } from '@/components/Screen';
 import { errorMessage } from '@/i18n/errorMessage';
-import { tokens } from '@/theme/tokens';
 
 import type { CredentialsErrors } from './auth';
-import { TextLink } from './LoginScreen';
 import { resetPassword, resetTokenOf } from './passwordReset';
 import { useSession } from './SessionProvider';
 
@@ -50,65 +48,61 @@ export function ResetPasswordScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: t('resetPassword.title.default') }} />
+    <Screen>
+      <AppBar
+        onBack={() => (router.canGoBack() ? router.back() : router.replace('/login'))}
+        backLabel={t('server.back.default')}
+      />
+      <ScreenTitle size="sm">{t('resetPassword.title.default')}</ScreenTitle>
       {isDone ? (
         <>
-          <Notice>{t('resetPassword.done.default')}</Notice>
-          <Button onPress={() => router.dismissTo('/login')}>{t('login.submit.default')}</Button>
+          <FormMessage kind="success">{t('resetPassword.done.default')}</FormMessage>
+          <Button
+            label={t('login.submit.default')}
+            isFullWidth
+            onPress={() => router.dismissTo('/login')}
+          />
         </>
       ) : (
-        <View style={styles.form}>
-          {errors.form ? <Alert>{errorMessage(t, errors.form)}</Alert> : null}
+        <View style={{ gap: space['4'] }}>
+          {errors.form ? <FormMessage>{errorMessage(t, errors.form)}</FormMessage> : null}
           {isDead ? (
-            <TextLink onPress={() => router.dismissTo('/forgot-password')}>
+            <Link href="/forgot-password" onPress={() => router.dismissTo('/forgot-password')}>
               {t('resetPassword.again.default')}
-            </TextLink>
+            </Link>
           ) : null}
           <TextField
             label={t('resetPassword.link.label')}
-            description={t('resetPassword.link.hint')}
-            value={link}
-            onChangeText={setLink}
-            autoCapitalize="none"
-            autoCorrect={false}
+            hint={t('resetPassword.link.hint')}
+            type="url"
+            icon={Link2}
             autoComplete="off"
-            returnKeyType="next"
-            error={errors.link && errorMessage(t, errors.link)}
+            value={link}
+            onChange={setLink}
+            returnKey="next"
+            {...(errors.link && { error: errorMessage(t, errors.link) })}
           />
           <TextField
             label={t('resetPassword.password.label')}
-            description={t('fields.password.hint')}
-            value={password}
-            onChangeText={setPassword}
-            onSubmitEditing={() => void submit()}
-            secureTextEntry
-            autoCapitalize="none"
-            autoCorrect={false}
+            hint={t('fields.password.hint')}
+            type="password"
+            icon={Lock}
             autoComplete="new-password"
-            textContentType="newPassword"
-            returnKeyType="go"
-            error={errors.password && errorMessage(t, errors.password, 'password')}
+            value={password}
+            onChange={setPassword}
+            onSubmit={() => void submit()}
+            returnKey="go"
+            {...(errors.password && { error: errorMessage(t, errors.password, 'password') })}
           />
           <Button
-            onPress={() => void submit()}
+            label={t('resetPassword.submit.default')}
+            isFullWidth
             isPending={isPending}
             pendingLabel={t('resetPassword.submit.pending')}
-          >
-            {t('resetPassword.submit.default')}
-          </Button>
+            onPress={() => void submit()}
+          />
         </View>
       )}
-    </ScrollView>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flexGrow: 1,
-    gap: tokens.space4,
-    padding: tokens.space4,
-    backgroundColor: tokens.colorBackground,
-  },
-  form: { gap: tokens.space4 },
-});

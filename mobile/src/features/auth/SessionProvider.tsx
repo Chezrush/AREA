@@ -1,4 +1,5 @@
 import type { ApiClient } from '@area/api-client';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   createContext,
   type ReactNode,
@@ -46,6 +47,7 @@ export interface SessionProviderProps {
  */
 export function SessionProvider({ children }: SessionProviderProps) {
   const { address } = useServerAddress();
+  const queryClient = useQueryClient();
   const [token, setToken] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [endedBecause, setEndedBecause] = useState<string | null>(null);
@@ -90,6 +92,11 @@ export function SessionProvider({ children }: SessionProviderProps) {
     }
     previousAddress.current = address;
   }, [address, signOut]);
+
+  // What was read for one account is never shown to the next one.
+  useEffect(() => {
+    if (ready && token === null) queryClient.removeQueries();
+  }, [ready, token, queryClient]);
 
   const api = useMemo(() => {
     if (!address) {

@@ -16,6 +16,12 @@ describe('FlowChain', () => {
     expect(liquid()).toBeTruthy();
   });
 
+  it('is never taller than its drops', async () => {
+    await render(<FlowChain steps={steps.slice(0, 2)} summary="Short" />);
+    const { maxWidth, maxHeight, aspectRatio } = screen.getByRole('image').props.style;
+    expect(maxHeight).toBeCloseTo(maxWidth / aspectRatio);
+  });
+
   it('has no liquid when off', async () => {
     await render(<FlowChain steps={steps} summary="Paused" isOff />);
     expect(liquid()).toBeFalsy();

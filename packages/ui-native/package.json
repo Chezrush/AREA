@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@area/ui-tokens": "workspace:*",
-    "lucide-react-native": "1.94.0"
+    "lucide-react-native": "1.96.0"
   },
   "peerDependencies": {
     "react": "19.3.0",
@@ -26,21 +26,21 @@
     "react-native-svg": "15.16.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.12",
     "@jest/globals": "30.5.2",
-    "@storybook/react-native-web-vite": "11.0.7",
+    "@storybook/react-native-web-vite": "11.1.0",
     "@testing-library/react-native": "^14.1.1",
-    "@types/react": "~19.3.0",
+    "@types/react": "~19.3.4",
     "jest": "^30.5.2",
-    "jest-expo": "^58.0.16",
+    "jest-expo": "^58.0.18",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
     "react-native-svg": "15.16.0",
     "react-native-web": "0.21.2",
-    "storybook": "11.0.7",
+    "storybook": "11.1.0",
     "typescript": "7.0.2",
-    "vite": "8.4.2"
+    "vite": "8.4.6"
   },
   "jest": {
     "preset": "jest-expo",
