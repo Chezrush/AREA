@@ -12,6 +12,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - The prompt version of an AI step is a setting of the workflow (#353): going back to an older one applies to the next run, without a restart. The detail of a run shows the name and version used, and a version that does not exist is refused on save.
 - `make prompt-compare A=v1 B=v2` (#354) prints the accuracy of two versions of a prompt side by side, on 16 labeled messages of `prompts/sort_messages/inputs/`, without a network.
 - Version `v3` of the prompt `sort_messages` (#355), which no longer takes "nothing urgent" for an urgent message, two dated comparisons (`v1` with `v2`, `v2` with `v3`), and the evidence page of AI-PROMPT, one section per criterion.
+- Text provider (#337): a `compose` reaction that publishes a constant text, or one that holds references, for the next steps. It needs no account and calls no third party.
 
 ### Changed
 
@@ -28,6 +29,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - `TextField` of `@area/ui-native` takes `onSubmit` and `returnKey`. A pending `Button` is one stop for a screen reader, a `Notice` is announced on iOS too, and the target of `Switch` is 48 dp on Android. `debug` no longer pulls `supports-color`, which installed React Native twice in the workspace.
 - The mobile client has an iOS bundle identifier (`com.area.mobile`), so that it can be installed on an iPhone from Xcode, for development.
 - The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.
+- Go dependencies of `server/` updated. `otelhttp` stays at 0.72.0 and Dependabot ignores it from 0.73, which records the OAuth `code` and `state` of the callback in trace attributes.
 
 ## [0.3.0] - 2026-12-28
 

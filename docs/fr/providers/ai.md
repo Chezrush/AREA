@@ -12,7 +12,7 @@ donc rien ne quitte la machine.
 
 | Composant | Type | Paramètres | Clés publiées |
 | --- | --- | --- | --- |
-| `classify` | réaction | `text` (1 à 10 000 caractères), `prompt_name`, `prompt_version` | `category` |
+| `classify` | réaction | `text` (10 000 caractères au plus), `prompt_name`, `prompt_version` | `category` |
 
 `classify` trouve la catégorie d'un message, par exemple d'un nouvel e-mail ou d'une nouvelle issue. Une
 condition peut ensuite tester `{{ node_<id>.category }}`.
@@ -66,6 +66,7 @@ réaction `classify`, comme un workflow, et n'a besoin ni d'une pile lancée ni 
 - L'instruction et le texte du message sont deux champs séparés de la requête au modèle.
 - Une réponse qui n'est pas une catégorie du prompt fait échouer l'étape avec `provider.rejected` : elle
   n'est jamais publiée.
+- Un message vide est accepté, comme le texte d'une issue sans description : il reçoit la dernière catégorie.
 - La réaction n'a aucun effet de bord : la réessayer est toujours sans risque.
 
 ## Limites

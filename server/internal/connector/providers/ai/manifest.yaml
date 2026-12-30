@@ -12,7 +12,8 @@ reactions:
       type: object
       required: [text, prompt_name, prompt_version]
       properties:
-        text: { type: string, label: { en: Message, fr: Message }, minLength: 1, maxLength: 10000 }
+        # No minLength: a reference can give an empty text, as the body of an issue without one.
+        text: { type: string, label: { en: Message, fr: Message }, maxLength: 10000 }
         prompt_name: { type: string, label: { en: Prompt, fr: Prompt }, enum: [sort_messages] }
         # Replaced at start-up by the versions found in the prompts folder (ADR 0015).
         prompt_version: { type: string, label: { en: "Prompt version", fr: "Version du prompt" }, enum: [prompt_versions] }

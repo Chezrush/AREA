@@ -72,6 +72,21 @@ func TestClassifyFollowsTheVersionOfThePrompt(t *testing.T) {
 	}
 }
 
+// A reference can give an empty text, as the body of an issue without one.
+func TestAnEmptyMessageHasTheLastCategory(t *testing.T) {
+	registry, err := catalog.Registry([]catalog.Module{load(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	params := map[string]any{"text": "", "prompt_name": "sort_messages", "prompt_version": "v2"}
+	if problems := registry["ai"].Reactions["classify"].Params.Check(params); problems != nil {
+		t.Errorf("an empty message is refused: %v", problems)
+	}
+	if got, err := classify(t, "v2", ""); err != nil || got["category"] != "other" {
+		t.Errorf("category %v and error %v, want other", got, err)
+	}
+}
+
 func TestAnUnknownVersionFailsTheStep(t *testing.T) {
 	_, err := classify(t, "v99", "Hello")
 	var refused *apperr.Error
