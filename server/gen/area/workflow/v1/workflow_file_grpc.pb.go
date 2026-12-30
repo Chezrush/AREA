@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	WorkflowFileService_Export_FullMethodName = "/area.workflow.v1.WorkflowFileService/Export"
+	WorkflowFileService_Import_FullMethodName = "/area.workflow.v1.WorkflowFileService/Import"
 )
 
 // WorkflowFileServiceClient is the client API for WorkflowFileService service.
@@ -40,6 +41,16 @@ type WorkflowFileServiceClient interface {
 	// Errors: NOT_FOUND (workflow.not_found), INVALID_ARGUMENT, UNAVAILABLE (the
 	// catalogue cannot be read: nothing tells which parameters to leave out).
 	Export(ctx context.Context, in *ExportRequest, opts ...grpc.CallOption) (*ExportResponse, error)
+	// Import creates a workflow of the user from a file, through the checks of
+	// Create. A refusal creates nothing, and nothing of the file is executed. Like
+	// Create, UNAVAILABLE can leave the workflow saved: repeat with the same key.
+	// With dry_run, nothing is created at all: the answer tells what is missing.
+	//
+	// Errors: INVALID_ARGUMENT with import.invalid_format, import.unsupported_version
+	// or import.integrity_failed; request.validation_failed with a GraphViolations
+	// detail, whose fields point into "/file" or "/params"; import.service_missing
+	// with a MissingServices detail; and the errors of Create.
+	Import(ctx context.Context, in *ImportRequest, opts ...grpc.CallOption) (*ImportResponse, error)
 }
 
 type workflowFileServiceClient struct {
@@ -54,6 +65,16 @@ func (c *workflowFileServiceClient) Export(ctx context.Context, in *ExportReques
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ExportResponse)
 	err := c.cc.Invoke(ctx, WorkflowFileService_Export_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowFileServiceClient) Import(ctx context.Context, in *ImportRequest, opts ...grpc.CallOption) (*ImportResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ImportResponse)
+	err := c.cc.Invoke(ctx, WorkflowFileService_Import_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -78,6 +99,16 @@ type WorkflowFileServiceServer interface {
 	// Errors: NOT_FOUND (workflow.not_found), INVALID_ARGUMENT, UNAVAILABLE (the
 	// catalogue cannot be read: nothing tells which parameters to leave out).
 	Export(context.Context, *ExportRequest) (*ExportResponse, error)
+	// Import creates a workflow of the user from a file, through the checks of
+	// Create. A refusal creates nothing, and nothing of the file is executed. Like
+	// Create, UNAVAILABLE can leave the workflow saved: repeat with the same key.
+	// With dry_run, nothing is created at all: the answer tells what is missing.
+	//
+	// Errors: INVALID_ARGUMENT with import.invalid_format, import.unsupported_version
+	// or import.integrity_failed; request.validation_failed with a GraphViolations
+	// detail, whose fields point into "/file" or "/params"; import.service_missing
+	// with a MissingServices detail; and the errors of Create.
+	Import(context.Context, *ImportRequest) (*ImportResponse, error)
 	mustEmbedUnimplementedWorkflowFileServiceServer()
 }
 
@@ -90,6 +121,9 @@ type UnimplementedWorkflowFileServiceServer struct{}
 
 func (UnimplementedWorkflowFileServiceServer) Export(context.Context, *ExportRequest) (*ExportResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Export not implemented")
+}
+func (UnimplementedWorkflowFileServiceServer) Import(context.Context, *ImportRequest) (*ImportResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Import not implemented")
 }
 func (UnimplementedWorkflowFileServiceServer) mustEmbedUnimplementedWorkflowFileServiceServer() {}
 func (UnimplementedWorkflowFileServiceServer) testEmbeddedByValue()                             {}
@@ -130,6 +164,24 @@ func _WorkflowFileService_Export_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkflowFileService_Import_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ImportRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowFileServiceServer).Import(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowFileService_Import_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowFileServiceServer).Import(ctx, req.(*ImportRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // WorkflowFileService_ServiceDesc is the grpc.ServiceDesc for WorkflowFileService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -140,6 +192,10 @@ var WorkflowFileService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Export",
 			Handler:    _WorkflowFileService_Export_Handler,
+		},
+		{
+			MethodName: "Import",
+			Handler:    _WorkflowFileService_Import_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

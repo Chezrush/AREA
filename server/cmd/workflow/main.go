@@ -60,7 +60,8 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if err != nil {
 		return service.Process{}, fmt.Errorf("workflow: %w", err)
 	}
-	// GetCatalog, CheckConnections and SetHook are anonymous where they are served: no token goes with them.
+	// GetCatalog, CheckConnections and SetHook are anonymous where they are served: no token goes
+	// with them. ListConnections gets the token of the user whose call is served.
 	connector, err := grpcx.NewClient(cfg.ConnectorAddr)
 	if err != nil {
 		pool.Close()

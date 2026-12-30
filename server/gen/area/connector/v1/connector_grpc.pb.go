@@ -45,8 +45,8 @@ const (
 //
 // Callers: gateway (GetCatalog, ListConnections, GetConnection, DeleteConnection,
 // StartConnection, CompleteConnection, ReturnToApp, FinishConnection, ListOptions,
-// IngestWebhook), workflow (GetCatalog, CheckConnections), engine (GetCatalog,
-// Poll, Execute, Subscribe, Unsubscribe).
+// IngestWebhook), workflow (GetCatalog, CheckConnections, ListConnections), engine
+// (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
 //
 // ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection,
 // FinishConnection and ListOptions act for the user that the gateway token names:
@@ -395,8 +395,8 @@ func (c *connectorServiceClient) Unsubscribe(ctx context.Context, in *Unsubscrib
 //
 // Callers: gateway (GetCatalog, ListConnections, GetConnection, DeleteConnection,
 // StartConnection, CompleteConnection, ReturnToApp, FinishConnection, ListOptions,
-// IngestWebhook), workflow (GetCatalog, CheckConnections), engine (GetCatalog,
-// Poll, Execute, Subscribe, Unsubscribe).
+// IngestWebhook), workflow (GetCatalog, CheckConnections, ListConnections), engine
+// (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
 //
 // ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection,
 // FinishConnection and ListOptions act for the user that the gateway token names:
