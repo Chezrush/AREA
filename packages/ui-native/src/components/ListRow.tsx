@@ -112,7 +112,12 @@ export function ListRow(props: ListRowProps) {
         )}
       </View>
       {value !== undefined && (
-        <Text style={[text.body, { lineHeight: 20, color: colors.ink2, textAlign: 'right' }]}>
+        <Text
+          style={[
+            text.body,
+            { flexShrink: 1, lineHeight: 20, color: colors.ink2, textAlign: 'right' },
+          ]}
+        >
           {value}
         </Text>
       )}

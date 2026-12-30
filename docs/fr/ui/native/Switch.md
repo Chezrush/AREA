@@ -18,4 +18,4 @@ Un marche ou arrêt immédiat.
 
 ## Sur mobile
 
-68 sur 44, dessiné ici et non l'interrupteur du système : le bouton s'étire comme une goutte, et saute quand le mouvement est réduit. Équivalent web : [`Switch`](../components/Switch.md).
+68 sur 44 dans une cible de 48 dp sur Android, dessiné ici et non l'interrupteur du système : le bouton s'étire comme une goutte, et saute quand le mouvement est réduit. Équivalent web : [`Switch`](../components/Switch.md).

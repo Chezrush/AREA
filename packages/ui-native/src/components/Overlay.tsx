@@ -134,7 +134,15 @@ export function Overlay({
     );
   }
   return (
-    <Modal visible={isOpen} transparent animationType="none" onRequestClose={onDismiss}>
+    // The scrim also covers the system bars of Android.
+    <Modal
+      visible={isOpen}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="none"
+      onRequestClose={onDismiss}
+    >
       {layer}
     </Modal>
   );

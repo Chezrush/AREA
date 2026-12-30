@@ -11,7 +11,7 @@ import (
 
 // The list gives what a row shows from the real engine and connector.
 func TestTheListSummarisesTheLastRun(t *testing.T) {
-	s := newStack(t, nil)
+	s := newStack(t, bugTriage(t), nil)
 	s.fake.open("bug: login fails")
 	s.finishedRuns(t, 1)
 
