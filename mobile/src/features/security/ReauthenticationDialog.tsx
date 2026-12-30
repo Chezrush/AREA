@@ -1,18 +1,14 @@
+import { Button, Dialog, DialogButton, FormMessage, Text, TextField } from '@area/ui-native';
 import { useMutation } from '@tanstack/react-query';
+import { KeyRound, Lock } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text } from 'react-native';
 
 import { ApiError, bodyOrThrow } from '@/api/ApiError';
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
-import { Dialog } from '@/components/Dialog';
-import { TextField } from '@/components/TextField';
 import { askPasskey, cancelPasskey } from '@/features/auth/passkey';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
 import { errorMessage } from '@/i18n/errorMessage';
-import { tokens } from '@/theme/tokens';
 
 import { throwIfAborted } from './factorsApi';
 import { failureCode } from './nameError';
@@ -111,45 +107,47 @@ export function ReauthenticationDialog({
   };
 
   return (
-    <Dialog title={t('security.reauth.title')} onClose={onCancel}>
-      <Text style={styles.text}>{t('security.reauth.intro')}</Text>
-      {formError ? <Alert>{formError}</Alert> : null}
+    <Dialog
+      isOpen
+      onOpenChange={onCancel}
+      title={t('security.reauth.title')}
+      actions={
+        <>
+          <DialogButton label={t('security.reauth.cancel')} onPress={onCancel} />
+          <Button
+            label={t('security.reauth.submit.default')}
+            size="sm"
+            isPending={withPassword.isPending}
+            pendingLabel={t('security.reauth.submit.pending')}
+            onPress={submit}
+          />
+        </>
+      }
+    >
+      <Text>{t('security.reauth.intro')}</Text>
+      {formError ? <FormMessage>{formError}</FormMessage> : null}
       <TextField
         label={t('security.reauth.password')}
-        value={password}
-        onChangeText={setPassword}
-        onSubmitEditing={submit}
-        secureTextEntry
-        autoCapitalize="none"
-        autoCorrect={false}
+        type="password"
+        icon={Lock}
         autoComplete="current-password"
-        returnKeyType="go"
-        error={fieldError}
+        value={password}
+        onChange={setPassword}
+        onSubmit={submit}
+        returnKey="go"
+        {...(fieldError !== undefined && { error: fieldError })}
       />
-      <Button
-        onPress={submit}
-        isPending={withPassword.isPending}
-        pendingLabel={t('security.reauth.submit.pending')}
-      >
-        {t('security.reauth.submit.default')}
-      </Button>
       {hasPasskey ? (
         <Button
-          variant="secondary"
-          onPress={confirmWithPasskey}
+          label={t('security.reauth.passkey.default')}
+          icon={KeyRound}
+          variant="line"
+          isFullWidth
           isPending={withPasskey.isPending}
           pendingLabel={t('security.reauth.passkey.pending')}
-        >
-          {t('security.reauth.passkey.default')}
-        </Button>
+          onPress={confirmWithPasskey}
+        />
       ) : null}
-      <Button variant="secondary" onPress={onCancel}>
-        {t('security.reauth.cancel')}
-      </Button>
     </Dialog>
   );
 }
-
-const styles = StyleSheet.create({
-  text: { color: tokens.colorText, fontSize: tokens.fontSizeMd },
-});

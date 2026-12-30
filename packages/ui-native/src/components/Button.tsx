@@ -11,6 +11,8 @@ import { Spinner } from './Spinner';
 /** Props of {@link Button}. */
 export type ButtonProps = {
   label: string;
+  /** The name read instead of the label. It holds the label: "Delete My phone" for "Delete". */
+  'aria-label'?: string;
   /** A lighter precision after the label, such as the step a run is at. */
   detail?: string;
   /** `cassis` is the dark pill of the boards, the same in both themes. */
@@ -97,9 +99,11 @@ export function Button(props: ButtonProps) {
     >
       <Pressable
         accessibilityRole={href === undefined ? 'button' : 'link'}
-        accessibilityLabel={detail === undefined ? label : `${label}, ${detail}`}
+        accessibilityLabel={
+          props['aria-label'] ?? (detail === undefined ? label : `${label}, ${detail}`)
+        }
         accessibilityState={{ disabled: isDisabled, busy: isPending }}
-        // The button hides what it holds from screen readers: it says the wait itself.
+        // The button says the wait itself: the spinner is hidden, or Android would stop on it too.
         {...(waiting !== undefined && { accessibilityValue: { text: waiting } })}
         {...(props.accessibilityHint !== undefined && {
           accessibilityHint: props.accessibilityHint,
@@ -126,7 +130,11 @@ export function Button(props: ButtonProps) {
           borderColor: ink,
         }}
       >
-        {props.isPending && <Spinner size="sm" color={ink} label={props.pendingLabel} />}
+        {props.isPending && (
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Spinner size="sm" color={ink} label={props.pendingLabel} />
+          </View>
+        )}
         {leading !== undefined && (
           <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
             {leading}

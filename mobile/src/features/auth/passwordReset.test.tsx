@@ -14,7 +14,6 @@ import { useSession } from './SessionProvider';
 const mockRouter = { push: jest.fn(), dismissTo: jest.fn() };
 let mockFocus = () => {};
 jest.mock('expo-router', () => ({
-  Stack: { Screen: () => null },
   // Kept, to give the screen the focus back as a navigation would.
   useFocusEffect: (effect: () => void) => {
     mockFocus = effect;
@@ -23,7 +22,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('./SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/server/ServerAddressProvider', () => ({
-  useServerAddress: () => ({ address: 'https://area.example' }),
+  useServerAddress: () => ({ address: 'https://area.example', ready: true, setAddress: jest.fn() }),
 }));
 
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -225,7 +224,9 @@ describe('the confirmation of a reset', () => {
     await sendNewPassword(TOKEN, 'a new passphrase');
 
     expect(await screen.findByText(/Your password is changed/)).toBeOnTheScreen();
-    expect(announce).toHaveBeenCalledTimes(announcements);
+    // The button also says that the request runs.
+    const said = announce.mock.calls.filter(([text]) => text.startsWith('Your password'));
+    expect(said).toHaveLength(announcements);
     platform.restore();
     announce.mockRestore();
   });

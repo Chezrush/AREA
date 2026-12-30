@@ -1,17 +1,15 @@
-import { Stack, useRouter } from 'expo-router';
+import { AppBar, Button, FormMessage, ScreenTitle, TextField } from '@area/ui-native';
+import { space } from '@area/ui-tokens';
+import { useRouter } from 'expo-router';
+import { AtSign } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Alert } from '@/components/Alert';
-import { Button } from '@/components/Button';
-import { Notice } from '@/components/Notice';
-import { TextField } from '@/components/TextField';
+import { Screen } from '@/components/Screen';
 import { errorMessage } from '@/i18n/errorMessage';
-import { tokens } from '@/theme/tokens';
 
 import type { CredentialsErrors } from './auth';
-import { TextLink } from './LoginScreen';
 import { requestPasswordReset } from './passwordReset';
 import { useSession } from './SessionProvider';
 
@@ -43,54 +41,48 @@ export function ForgotPasswordScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: t('forgotPassword.title.default') }} />
+    <Screen>
+      <AppBar
+        onBack={() => router.dismissTo('/login')}
+        backLabel={t('forgotPassword.back.default')}
+      />
+      <ScreenTitle size="sm">{t('forgotPassword.title.default')}</ScreenTitle>
       {sentTo ? (
         <>
-          <Notice>{t('forgotPassword.sent.default', { email: sentTo })}</Notice>
-          <Button onPress={() => router.push('/reset-password')}>
-            {t('forgotPassword.haveLink.default')}
-          </Button>
+          <FormMessage kind="success">
+            {t('forgotPassword.sent.default', { email: sentTo })}
+          </FormMessage>
+          <Button
+            label={t('forgotPassword.haveLink.default')}
+            isFullWidth
+            onPress={() => router.push('/reset-password')}
+          />
         </>
       ) : (
-        <View style={styles.form}>
-          {errors.form ? <Alert>{errorMessage(t, errors.form)}</Alert> : null}
+        <View style={{ gap: space['4'] }}>
+          {errors.form ? <FormMessage>{errorMessage(t, errors.form)}</FormMessage> : null}
           <TextField
             label={t('fields.email.default')}
-            description={t('forgotPassword.message.default')}
+            hint={t('forgotPassword.message.default')}
+            type="email"
+            icon={AtSign}
+            // The name password managers save an account under, on both platforms.
+            autoComplete="username"
             value={email}
-            onChangeText={setEmail}
-            onSubmitEditing={() => void submit()}
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            textContentType="username"
-            returnKeyType="send"
-            error={errors.email && errorMessage(t, errors.email, 'email')}
+            onChange={setEmail}
+            onSubmit={() => void submit()}
+            returnKey="send"
+            {...(errors.email && { error: errorMessage(t, errors.email, 'email') })}
           />
           <Button
-            onPress={() => void submit()}
+            label={t('forgotPassword.submit.default')}
+            isFullWidth
             isPending={isPending}
             pendingLabel={t('forgotPassword.submit.pending')}
-          >
-            {t('forgotPassword.submit.default')}
-          </Button>
+            onPress={() => void submit()}
+          />
         </View>
       )}
-      <TextLink onPress={() => router.dismissTo('/login')}>
-        {t('forgotPassword.back.default')}
-      </TextLink>
-    </ScrollView>
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flexGrow: 1,
-    gap: tokens.space4,
-    padding: tokens.space4,
-    backgroundColor: tokens.colorBackground,
-  },
-  form: { gap: tokens.space4 },
-});

@@ -1,8 +1,7 @@
+import { Notice } from '@area/ui-native';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessibilityInfo } from 'react-native';
-
-import { Notice } from '@/components/Notice';
 
 const secondsUntil = (time: number) => Math.max(0, Math.ceil((time - Date.now()) / 1000));
 
@@ -35,5 +34,5 @@ export function LockedNotice({ until, onOver }: LockedNoticeProps) {
     return () => clearInterval(timer);
   }, [until, onOver, t]);
 
-  return <Notice>{message}</Notice>;
+  return <Notice kind="warning" title={message} />;
 }

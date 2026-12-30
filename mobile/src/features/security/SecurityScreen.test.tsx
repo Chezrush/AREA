@@ -13,7 +13,8 @@ import { PendingRecoveryCodes } from './PendingRecoveryCodes';
 import { SecurityScreen } from './SecurityScreen';
 
 let mockAddress = 'https://area.example';
-jest.mock('expo-router', () => ({ Stack: { Screen: () => null } }));
+const mockRouter = { canGoBack: () => true, back: jest.fn() };
+jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
 jest.mock('@/features/auth/SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/server/ServerAddressProvider', () => ({
   useServerAddress: () => ({ address: mockAddress }),
@@ -106,6 +107,15 @@ describe('SecurityScreen', () => {
     expect(screen.getByText('Jamais utilisée')).toBeOnTheScreen();
     expect(screen.getByText('Synchronisée entre vos appareils')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Supprimer My phone' })).toBeOnTheScreen();
+  });
+
+  it('goes back to the profile', async () => {
+    fakeServer({ 'GET /api/v1/auth/factors': () => Response.json(factors([])) });
+    await show();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+
+    expect(mockRouter.back).toHaveBeenCalledTimes(1);
   });
 
   it('adds a passkey and shows the recovery codes once', async () => {
