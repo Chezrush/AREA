@@ -69,3 +69,17 @@ WHERE user_id = sqlc.arg(user_id) AND (sqlc.narg(after)::uuid IS NULL OR id > sq
     AND (sqlc.narg(provider_id)::text IS NULL OR provider_id = sqlc.narg(provider_id)::text)
 ORDER BY id
 LIMIT sqlc.arg(page_size);
+
+-- name: LockConnection :one
+-- Waits for a refresh that is running, so that the tokens read are the last ones.
+SELECT connections.provider_id, connections.id, connections.status, connections.account_id, connection_tokens.key_id,
+    connection_tokens.access_token, connection_tokens.refresh_token, connection_tokens.expires_at, connection_tokens.secret
+FROM connections
+JOIN connection_tokens ON connection_tokens.connection_id = connections.id
+WHERE connections.id = sqlc.arg(id) AND connections.user_id = sqlc.arg(user_id)
+FOR UPDATE;
+
+-- name: DeleteConnection :exec
+-- Its tokens leave with it (ON DELETE CASCADE).
+DELETE FROM connections
+WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id);

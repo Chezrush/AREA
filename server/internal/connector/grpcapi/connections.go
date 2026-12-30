@@ -28,6 +28,7 @@ type Connections interface {
 	List(ctx context.Context, userID uuid.UUID, providerID string, limit int, cursor string) ([]app.Connection, string, error)
 	Get(ctx context.Context, userID uuid.UUID, connectionID string) (app.Connection, error)
 	Check(ctx context.Context, userID uuid.UUID, providerIDs []string) ([]app.Status, error)
+	Disconnect(ctx context.Context, userID uuid.UUID, connectionID string) error
 	Start(ctx context.Context, userID uuid.UUID, providerID string) (string, error)
 	Complete(ctx context.Context, userID uuid.UUID, state, code, providerError string) (string, error)
 }
@@ -60,6 +61,18 @@ func (s *Server) GetConnection(ctx context.Context, req *connectorv1.GetConnecti
 		return nil, s.apiError(ctx, "get connection", err)
 	}
 	return &connectorv1.GetConnectionResponse{Connection: s.connectionProto(connection)}, nil
+}
+
+// DeleteConnection implements ConnectorService.
+func (s *Server) DeleteConnection(ctx context.Context, req *connectorv1.DeleteConnectionRequest) (*connectorv1.DeleteConnectionResponse, error) {
+	userID, err := user(ctx)
+	if err != nil {
+		return nil, s.apiError(ctx, "delete connection", err)
+	}
+	if err := s.connections.Disconnect(ctx, userID, req.GetConnectionId()); err != nil {
+		return nil, s.apiError(ctx, "delete connection", err)
+	}
+	return &connectorv1.DeleteConnectionResponse{}, nil
 }
 
 func (s *Server) connectionProto(c app.Connection) *connectorv1.Connection {

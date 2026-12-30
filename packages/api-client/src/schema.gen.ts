@@ -204,8 +204,13 @@ export interface paths {
         post?: never;
         /**
          * Disconnect a service
-         * @description Revokes the token at the provider when it can, and deletes it. Workflows that use the service
-         *     fail until it is connected again. Codes: `auth.unauthenticated`, `connection.not_found`.
+         * @description Pauses the workflows that use the service, deletes the connection with its tokens, and revokes
+         *     them at the service when it can: a service that fails to does not keep the connection. The
+         *     workflows keep their graph and their history. They stay paused when the service is connected
+         *     again: `GET /v1/connections/{connectionId}` lists them beforehand in `dependents`.
+         *
+         *     On a `503` the connection is still there, but some workflows may be paused: send the request
+         *     again. Codes: `auth.unauthenticated`, `connection.not_found`.
          */
         delete: operations["deleteConnection"];
         options?: never;

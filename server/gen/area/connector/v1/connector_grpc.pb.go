@@ -23,6 +23,7 @@ const (
 	ConnectorService_ListConnections_FullMethodName    = "/area.connector.v1.ConnectorService/ListConnections"
 	ConnectorService_GetConnection_FullMethodName      = "/area.connector.v1.ConnectorService/GetConnection"
 	ConnectorService_CheckConnections_FullMethodName   = "/area.connector.v1.ConnectorService/CheckConnections"
+	ConnectorService_DeleteConnection_FullMethodName   = "/area.connector.v1.ConnectorService/DeleteConnection"
 	ConnectorService_StartConnection_FullMethodName    = "/area.connector.v1.ConnectorService/StartConnection"
 	ConnectorService_CompleteConnection_FullMethodName = "/area.connector.v1.ConnectorService/CompleteConnection"
 	ConnectorService_ListOptions_FullMethodName        = "/area.connector.v1.ConnectorService/ListOptions"
@@ -40,12 +41,13 @@ const (
 // ConnectorService is the only way to reach third parties: it owns the
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
-// Callers: gateway (GetCatalog, ListConnections, GetConnection, StartConnection,
-// CompleteConnection, ListOptions, IngestWebhook), workflow (GetCatalog,
-// CheckConnections), engine (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
+// Callers: gateway (GetCatalog, ListConnections, GetConnection, DeleteConnection,
+// StartConnection, CompleteConnection, ListOptions, IngestWebhook), workflow
+// (GetCatalog, CheckConnections), engine (GetCatalog, Poll, Execute, Subscribe,
+// Unsubscribe).
 //
-// ListConnections, GetConnection, StartConnection, CompleteConnection and ListOptions act for the
-// user that the gateway token names: no request carries a user_id.
+// ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection and
+// ListOptions act for the user that the gateway token names: no request carries a user_id.
 //
 // Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
@@ -99,6 +101,15 @@ type ConnectorServiceClient interface {
 	// Errors: INVALID_ARGUMENT (request.invalid: user_id is not a UUID, or more
 	// than 100 providers), UNAVAILABLE.
 	CheckConnections(ctx context.Context, in *CheckConnectionsRequest, opts ...grpc.CallOption) (*CheckConnectionsResponse, error)
+	// DeleteConnection removes a connection of the user with its tokens, then asks
+	// the provider to withdraw the access when it can. A provider that fails to is
+	// logged and changes nothing to the answer: the tokens are gone. It does not
+	// look at the workflows, which the caller pauses first (workflow
+	// PauseDependents).
+	//
+	// Errors: NOT_FOUND (connection.not_found: unknown, already deleted, or another
+	// user's), UNAUTHENTICATED.
+	DeleteConnection(ctx context.Context, in *DeleteConnectionRequest, opts ...grpc.CallOption) (*DeleteConnectionResponse, error)
 	// StartConnection begins an OAuth 2.0 authorization code flow and returns
 	// where to send the browser. The state is bound to the user, is used once and
 	// expires.
@@ -236,6 +247,16 @@ func (c *connectorServiceClient) CheckConnections(ctx context.Context, in *Check
 	return out, nil
 }
 
+func (c *connectorServiceClient) DeleteConnection(ctx context.Context, in *DeleteConnectionRequest, opts ...grpc.CallOption) (*DeleteConnectionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteConnectionResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_DeleteConnection_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *connectorServiceClient) StartConnection(ctx context.Context, in *StartConnectionRequest, opts ...grpc.CallOption) (*StartConnectionResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(StartConnectionResponse)
@@ -323,12 +344,13 @@ func (c *connectorServiceClient) Unsubscribe(ctx context.Context, in *Unsubscrib
 // ConnectorService is the only way to reach third parties: it owns the
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
-// Callers: gateway (GetCatalog, ListConnections, GetConnection, StartConnection,
-// CompleteConnection, ListOptions, IngestWebhook), workflow (GetCatalog,
-// CheckConnections), engine (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
+// Callers: gateway (GetCatalog, ListConnections, GetConnection, DeleteConnection,
+// StartConnection, CompleteConnection, ListOptions, IngestWebhook), workflow
+// (GetCatalog, CheckConnections), engine (GetCatalog, Poll, Execute, Subscribe,
+// Unsubscribe).
 //
-// ListConnections, GetConnection, StartConnection, CompleteConnection and ListOptions act for the
-// user that the gateway token names: no request carries a user_id.
+// ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection and
+// ListOptions act for the user that the gateway token names: no request carries a user_id.
 //
 // Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
@@ -382,6 +404,15 @@ type ConnectorServiceServer interface {
 	// Errors: INVALID_ARGUMENT (request.invalid: user_id is not a UUID, or more
 	// than 100 providers), UNAVAILABLE.
 	CheckConnections(context.Context, *CheckConnectionsRequest) (*CheckConnectionsResponse, error)
+	// DeleteConnection removes a connection of the user with its tokens, then asks
+	// the provider to withdraw the access when it can. A provider that fails to is
+	// logged and changes nothing to the answer: the tokens are gone. It does not
+	// look at the workflows, which the caller pauses first (workflow
+	// PauseDependents).
+	//
+	// Errors: NOT_FOUND (connection.not_found: unknown, already deleted, or another
+	// user's), UNAUTHENTICATED.
+	DeleteConnection(context.Context, *DeleteConnectionRequest) (*DeleteConnectionResponse, error)
 	// StartConnection begins an OAuth 2.0 authorization code flow and returns
 	// where to send the browser. The state is bound to the user, is used once and
 	// expires.
@@ -490,6 +521,9 @@ func (UnimplementedConnectorServiceServer) GetConnection(context.Context, *GetCo
 }
 func (UnimplementedConnectorServiceServer) CheckConnections(context.Context, *CheckConnectionsRequest) (*CheckConnectionsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CheckConnections not implemented")
+}
+func (UnimplementedConnectorServiceServer) DeleteConnection(context.Context, *DeleteConnectionRequest) (*DeleteConnectionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DeleteConnection not implemented")
 }
 func (UnimplementedConnectorServiceServer) StartConnection(context.Context, *StartConnectionRequest) (*StartConnectionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method StartConnection not implemented")
@@ -604,6 +638,24 @@ func _ConnectorService_CheckConnections_Handler(srv interface{}, ctx context.Con
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ConnectorServiceServer).CheckConnections(ctx, req.(*CheckConnectionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_DeleteConnection_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteConnectionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).DeleteConnection(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_DeleteConnection_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).DeleteConnection(ctx, req.(*DeleteConnectionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -774,6 +826,10 @@ var ConnectorService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CheckConnections",
 			Handler:    _ConnectorService_CheckConnections_Handler,
+		},
+		{
+			MethodName: "DeleteConnection",
+			Handler:    _ConnectorService_DeleteConnection_Handler,
 		},
 		{
 			MethodName: "StartConnection",

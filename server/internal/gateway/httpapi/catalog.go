@@ -19,6 +19,7 @@ type Connector interface {
 	GetCatalog(ctx context.Context, in *connectorv1.GetCatalogRequest, opts ...grpc.CallOption) (*connectorv1.GetCatalogResponse, error)
 	ListConnections(ctx context.Context, in *connectorv1.ListConnectionsRequest, opts ...grpc.CallOption) (*connectorv1.ListConnectionsResponse, error)
 	GetConnection(ctx context.Context, in *connectorv1.GetConnectionRequest, opts ...grpc.CallOption) (*connectorv1.GetConnectionResponse, error)
+	DeleteConnection(ctx context.Context, in *connectorv1.DeleteConnectionRequest, opts ...grpc.CallOption) (*connectorv1.DeleteConnectionResponse, error)
 	ListOptions(ctx context.Context, in *connectorv1.ListOptionsRequest, opts ...grpc.CallOption) (*connectorv1.ListOptionsResponse, error)
 	StartConnection(ctx context.Context, in *connectorv1.StartConnectionRequest, opts ...grpc.CallOption) (*connectorv1.StartConnectionResponse, error)
 	CompleteConnection(ctx context.Context, in *connectorv1.CompleteConnectionRequest, opts ...grpc.CallOption) (*connectorv1.CompleteConnectionResponse, error)

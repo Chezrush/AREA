@@ -194,6 +194,11 @@ type fixture struct {
 	replica func(data *store.Store, timeout time.Duration) *app.Connections
 	// secretReads counts the calls to Module.Secret.
 	secretReads atomic.Int32
+	// revoked holds what Module.Revoke of "fake" was given; revokeErr is its answer.
+	revoked   []catalog.Revocation
+	revokeErr error
+	// onRevoke runs during the revocation.
+	onRevoke func()
 }
 
 // newFixture registers the providers "fake" and "other" with a client
@@ -224,6 +229,7 @@ func newFixture(t *testing.T) *fixture {
 		envelope: envelope,
 		store:    store.New(pool, 5*time.Second),
 		account:  "42",
+		onRevoke: func() {},
 	}
 	account := func(_ context.Context, _ *http.Client, accessToken string) (catalog.Account, error) {
 		return catalog.Account{ID: f.account, Label: "octocat of " + accessToken}, nil
@@ -232,6 +238,13 @@ func newFixture(t *testing.T) *fixture {
 		{Manifest: f.provider.manifest("fake"), Account: account, Secret: func(extra func(string) any) (string, error) {
 			f.secretReads.Add(1)
 			return webhookSecret(extra)
+		}, Revoke: func(ctx context.Context, access catalog.Revocation) error {
+			f.onRevoke()
+			if _, bounded := ctx.Deadline(); !bounded || ctx.Err() != nil {
+				return errors.New("a revocation needs a live context with a deadline")
+			}
+			f.revoked = append(f.revoked, access)
+			return f.revokeErr
 		}},
 		{Manifest: bytes.Replace(f.provider.manifest("other"), []byte("  pkce: true"), []byte("  pkce: true\n  client_auth: body"), 1)},
 		{Manifest: f.provider.manifest("unregistered")},
@@ -247,7 +260,7 @@ func newFixture(t *testing.T) *fixture {
 	f.replica = func(data *store.Store, timeout time.Duration) *app.Connections {
 		return app.New(data, envelope, f.provider.Client(), f.clock, declared,
 			func(name string) string { return env[name] },
-			app.Settings{RedirectURL: redirectURL, StateTTL: 10 * time.Minute, RefreshMargin: time.Minute, ProviderTimeout: timeout},
+			app.Settings{RedirectURL: redirectURL, StateTTL: 10 * time.Minute, RefreshMargin: time.Minute, ProviderTimeout: timeout, RevokeTimeout: time.Second},
 			logger)
 	}
 	f.connections = f.replica(f.store, 10*time.Second)

@@ -26,7 +26,9 @@ type Config struct {
 	// TokenRefreshMargin refreshes a token that expires within it.
 	TokenRefreshMargin time.Duration `env:"TOKEN_REFRESH_MARGIN" envDefault:"1m"`
 	// ProviderTimeout bounds one call to a provider.
-	ProviderTimeout          time.Duration `env:"PROVIDER_TIMEOUT"            envDefault:"8s"`
+	ProviderTimeout time.Duration `env:"PROVIDER_TIMEOUT"            envDefault:"8s"`
+	// RevokeTimeout bounds the revocation of a deleted connection.
+	RevokeTimeout            time.Duration `env:"REVOKE_TIMEOUT"              envDefault:"3s"`
 	ProviderMaxResponseBytes int64         `env:"PROVIDER_MAX_RESPONSE_BYTES" envDefault:"5242880"`
 	// PollBatchEvents and PollBatchBytes cap the events of one poll.
 	PollBatchEvents int `env:"POLL_BATCH_EVENTS" envDefault:"100"`
@@ -68,6 +70,9 @@ func (c Config) Validate() error {
 	}
 	if c.ProviderTimeout <= 0 {
 		errs = append(errs, errors.New("CONNECTOR_PROVIDER_TIMEOUT must be positive"))
+	}
+	if c.RevokeTimeout <= 0 {
+		errs = append(errs, errors.New("CONNECTOR_REVOKE_TIMEOUT must be positive"))
 	}
 	if c.ProviderMaxResponseBytes <= 0 {
 		errs = append(errs, errors.New("CONNECTOR_PROVIDER_MAX_RESPONSE_BYTES must be positive"))

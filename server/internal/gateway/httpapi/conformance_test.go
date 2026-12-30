@@ -407,10 +407,7 @@ var requestBodies = map[string]string{
 }
 
 // unreachable lists the responses that the contract declares and that no request can obtain yet.
-var unreachable = map[string][]string{
-	// Not implemented: it answers 501 once the session and the request are accepted.
-	"deleteConnection": {"204", "404"},
-}
+var unreachable = map[string][]string{}
 
 // contractCases returns every case. An operation needs one per status that it declares, and one for
 // its `default` response, or TestEveryResponseOfTheContractHasACase fails.
@@ -505,9 +502,12 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "startConnection", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
 		{operation: "startConnection", status: 500, code: apperr.ServerInternal, arrange: connectorAnswers(status.Error(codes.Internal, "broken"))},
 
+		{operation: "deleteConnection", status: 204},
 		{operation: "deleteConnection", status: 400, code: apperr.RequestInvalid, badID: true},
 		unauthenticated("deleteConnection"),
-		{operation: "deleteConnection", status: 501, code: apperr.ServerNotImplemented},
+		{operation: "deleteConnection", status: 404, code: apperr.ConnectionNotFound, arrange: connectorAnswers(apperr.ToGRPC("area.connector",
+			apperr.New(apperr.ConnectionNotFound, "No such connection.")))},
+		{operation: "deleteConnection", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
 		{operation: "oauthCallback", status: 303},
 		{operation: "oauthCallback", status: 303, anonymous: true},

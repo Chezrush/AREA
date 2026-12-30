@@ -86,6 +86,42 @@ func (s *Server) GetConnection(ctx context.Context, request GetConnectionRequest
 // connections must not become as slow as a workflow service in trouble.
 const dependentsTimeout = time.Second
 
+// DeleteConnection implements DELETE /v1/connections/{connectionId}. The
+// workflows are paused first: if that fails nothing is deleted, and the same
+// request can be sent again. In the other order, it would then find no connection
+// and leave them enabled.
+func (s *Server) DeleteConnection(ctx context.Context, request DeleteConnectionRequestObject) (DeleteConnectionResponseObject, error) {
+	connectionID := uuid.UUID(request.ConnectionId).String()
+	connection, err := s.readConnection(ctx, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.pauseDependents(ctx, connection.GetProviderId()); err != nil {
+		return nil, err
+	}
+	deleting, cancel := context.WithTimeout(ctx, s.connectorTimeout)
+	defer cancel()
+	if _, err := s.connector.DeleteConnection(deleting, &connectorv1.DeleteConnectionRequest{ConnectionId: connectionID}); err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	return DeleteConnection204Response{Headers: DeleteConnection204ResponseHeaders{XRequestID: &id}}, nil
+}
+
+func (s *Server) readConnection(ctx context.Context, connectionID string) (*connectorv1.Connection, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.connectorTimeout)
+	defer cancel()
+	res, err := s.connector.GetConnection(ctx, &connectorv1.GetConnectionRequest{ConnectionId: connectionID})
+	return res.GetConnection(), err
+}
+
+func (s *Server) pauseDependents(ctx context.Context, providerID string) error {
+	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
+	defer cancel()
+	_, err := s.workflows.PauseDependents(ctx, &workflowv1.PauseDependentsRequest{ProviderId: providerID})
+	return err
+}
+
 // withDependents gives each connection the workflows that use it. The connections
 // are still worth showing when workflow does not answer: the fields are then
 // left out.

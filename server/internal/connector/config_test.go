@@ -50,13 +50,14 @@ func TestTheLimitsOfPollsAndReactions(t *testing.T) {
 		OAuthRedirectURL: "http://localhost:8080/api/v1/oauth/callback", OAuthStateTTL: time.Minute,
 		ProviderTimeout: 8 * time.Second, ProviderMaxResponseBytes: 1, PollBatchEvents: 100, PollBatchBytes: 1 << 20,
 		ExecutionLease: time.Minute, ExecutionRetention: time.Hour,
-		OptionsTimeout: time.Second, OptionsCacheTTL: time.Minute, OptionsCacheSize: 1,
+		RevokeTimeout: time.Second, OptionsTimeout: time.Second, OptionsCacheTTL: time.Minute, OptionsCacheSize: 1,
 	}
 	if err := valid.Validate(); err != nil {
 		t.Fatalf("Validate(): %v", err)
 	}
 	for variable, change := range map[string]func(*connector.Config){
 		"CONNECTOR_POLL_BATCH_EVENTS":   func(c *connector.Config) { c.PollBatchEvents = 1001 },
+		"CONNECTOR_REVOKE_TIMEOUT":      func(c *connector.Config) { c.RevokeTimeout = 0 },
 		"CONNECTOR_OPTIONS_TIMEOUT":     func(c *connector.Config) { c.OptionsTimeout = 0 },
 		"CONNECTOR_OPTIONS_CACHE_TTL":   func(c *connector.Config) { c.OptionsCacheTTL = 0 },
 		"CONNECTOR_OPTIONS_CACHE_SIZE":  func(c *connector.Config) { c.OptionsCacheSize = 0 },

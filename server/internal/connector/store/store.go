@@ -218,6 +218,30 @@ func (s *Store) Connection(ctx context.Context, userID, connectionID uuid.UUID) 
 	return connection(row), nil
 }
 
+// DeleteConnection removes a connection of userID with its tokens, in one
+// transaction, and returns its provider and its sealed tokens.
+func (s *Store) DeleteConnection(ctx context.Context, userID, connectionID uuid.UUID) (string, app.Stored, error) {
+	var row db.LockConnectionRow
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.queries.WithTx(tx)
+		var err error
+		if row, err = q.LockConnection(ctx, db.LockConnectionParams{ID: id(connectionID), UserID: id(userID)}); err != nil {
+			return err
+		}
+		return q.DeleteConnection(ctx, db.DeleteConnectionParams{ID: id(connectionID), UserID: id(userID)})
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", app.Stored{}, app.ErrNotFound
+	}
+	if err != nil {
+		return "", app.Stored{}, fmt.Errorf("delete connection: %w", err)
+	}
+	return row.ProviderID, stored(db.LockTokensRow{
+		ID: row.ID, Status: row.Status, AccountID: row.AccountID, KeyID: row.KeyID, AccessToken: row.AccessToken,
+		RefreshToken: row.RefreshToken, ExpiresAt: row.ExpiresAt, Secret: row.Secret,
+	}), nil
+}
+
 func connection(row db.Connection) app.Connection {
 	c := app.Connection{
 		ID:              row.ID.Bytes,

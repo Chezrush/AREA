@@ -171,6 +171,14 @@ service WorkflowService {
   // UNAVAILABLE.
   rpc ListDependents(ListDependentsRequest) returns (ListDependentsResponse);
 
+  // PauseDependents disables every workflow of the caller whose current version
+  // has a trigger or a reaction of the provider, with its hook. Graphs and
+  // history are kept. A failed call may have paused some of them: repeating it
+  // pauses the others, and sends again the hooks of those already paused.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: no provider), UNAVAILABLE.
+  rpc PauseDependents(PauseDependentsRequest) returns (PauseDependentsResponse);
+
   // Validate runs the checks of Create on a graph and stores nothing. An
   // invalid graph is a successful call that returns violations. The HTTP API
   // has no route for it.
@@ -660,4 +668,14 @@ message PrepareRunResponse {
   string workflow_version_id = 1;
   // Trigger node of that version.
   string trigger_node_id = 2;
+}
+
+// PauseDependentsRequest names the provider that is disconnected.
+message PauseDependentsRequest {
+  string provider_id = 1;
+}
+
+// PauseDependentsResponse names the workflows that were enabled until this call.
+message PauseDependentsResponse {
+  repeated string workflow_ids = 1;
 }

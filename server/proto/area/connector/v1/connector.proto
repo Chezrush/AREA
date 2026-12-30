@@ -9,12 +9,13 @@ import "google/protobuf/timestamp.proto";
 // ConnectorService is the only way to reach third parties: it owns the
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
-// Callers: gateway (GetCatalog, ListConnections, GetConnection, StartConnection,
-// CompleteConnection, ListOptions, IngestWebhook), workflow (GetCatalog,
-// CheckConnections), engine (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
+// Callers: gateway (GetCatalog, ListConnections, GetConnection, DeleteConnection,
+// StartConnection, CompleteConnection, ListOptions, IngestWebhook), workflow
+// (GetCatalog, CheckConnections), engine (GetCatalog, Poll, Execute, Subscribe,
+// Unsubscribe).
 //
-// ListConnections, GetConnection, StartConnection, CompleteConnection and ListOptions act for the
-// user that the gateway token names: no request carries a user_id.
+// ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection and
+// ListOptions act for the user that the gateway token names: no request carries a user_id.
 //
 // Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
@@ -71,6 +72,16 @@ service ConnectorService {
   // Errors: INVALID_ARGUMENT (request.invalid: user_id is not a UUID, or more
   // than 100 providers), UNAVAILABLE.
   rpc CheckConnections(CheckConnectionsRequest) returns (CheckConnectionsResponse);
+
+  // DeleteConnection removes a connection of the user with its tokens, then asks
+  // the provider to withdraw the access when it can. A provider that fails to is
+  // logged and changes nothing to the answer: the tokens are gone. It does not
+  // look at the workflows, which the caller pauses first (workflow
+  // PauseDependents).
+  //
+  // Errors: NOT_FOUND (connection.not_found: unknown, already deleted, or another
+  // user's), UNAUTHENTICATED.
+  rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse);
 
   // StartConnection begins an OAuth 2.0 authorization code flow and returns
   // where to send the browser. The state is bound to the user, is used once and
@@ -511,6 +522,14 @@ message ConnectionCheck {
 message CheckConnectionsResponse {
   repeated ConnectionCheck checks = 1;
 }
+
+// DeleteConnectionRequest names one connection.
+message DeleteConnectionRequest {
+  string connection_id = 1;
+}
+
+// DeleteConnectionResponse is empty: the connection is gone.
+message DeleteConnectionResponse {}
 
 // StartConnectionRequest names the provider to authorize.
 message StartConnectionRequest {

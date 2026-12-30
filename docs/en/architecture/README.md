@@ -389,6 +389,13 @@ tables of all four schemas are **built**.
   for those of a whole page in one call (`ListDependents`, 50 per provider with their total, from the
   current version of each workflow). When `workflow` does not answer, the connections are still
   returned, without these two fields. (**Built**)
+- `DELETE /api/v1/connections/{connectionId}` (#482) first pauses the workflows that depend on the
+  service, with their hooks (`PauseDependents`), then deletes the connection and its tokens in one
+  transaction, and only then asks the provider to revoke the access, within
+  `CONNECTOR_REVOKE_TIMEOUT` (3 s). If pausing fails, nothing is deleted and the request can be sent
+  again. If the revocation fails, the tokens are gone all the same: the failure is logged by its kind and
+  not tried again. A workflow enabled between the two steps fails at its next poll with
+  `connection.not_found`. Connecting again does not enable the workflows. (**Built**)
 - `GET /api/v1/services/{serviceId}/options` lists the choices of a parameter (#485). `connector` reads at
   most five pages of the provider for one request, within `CONNECTOR_OPTIONS_TIMEOUT` (4 s), and keeps
   them 60 s per connection, account, source and parent. A rate limit of the provider becomes a `429` with

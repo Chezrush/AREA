@@ -39,6 +39,7 @@ type fakeConnections struct {
 	start    *connectorv1.StartConnectionRequest
 	complete *connectorv1.CompleteConnectionRequest
 	options  *connectorv1.ListOptionsRequest
+	deleted  *connectorv1.DeleteConnectionRequest
 	// user is the user that the context of the last call carried.
 	user string
 	err  error
@@ -74,6 +75,14 @@ func (f *fakeConnections) GetConnection(ctx context.Context, in *connectorv1.Get
 		StatusReason: connectorv1.ConnectionStatusReason_CONNECTION_STATUS_REASON_REVOKED,
 		Permissions:  []*connectorv1.Permission{{Scope: "public_repo", Description: &connectorv1.LocalizedText{En: "Read", Fr: "Lire"}}},
 	}}, nil
+}
+
+func (f *fakeConnections) DeleteConnection(ctx context.Context, in *connectorv1.DeleteConnectionRequest, _ ...grpc.CallOption) (*connectorv1.DeleteConnectionResponse, error) {
+	f.deleted, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &connectorv1.DeleteConnectionResponse{}, nil
 }
 
 func (f *fakeConnections) ListOptions(ctx context.Context, in *connectorv1.ListOptionsRequest, _ ...grpc.CallOption) (*connectorv1.ListOptionsResponse, error) {
@@ -214,6 +223,42 @@ func TestConnectionsDoNotWaitForTheirDependents(t *testing.T) {
 	res := serveRequest(t, loadContract(t), server, req)
 	if waited := time.Since(start); res.status != http.StatusOK || strings.Contains(string(res.body), "dependent") || waited > 3*time.Second {
 		t.Errorf("status %d after %v: %s", res.status, waited, res.body)
+	}
+}
+
+func TestDeleteConnection(t *testing.T) {
+	const id = "0198c0de-0000-7000-8000-000000000001"
+	connections, workflows := &fakeConnections{}, &fakeWorkflows{}
+	res := connectionsCallWith(t, connections, workflows, http.MethodDelete, "/v1/connections/"+id, "", true)
+	if res.status != http.StatusNoContent || len(res.body) != 0 {
+		t.Fatalf("status %d: %s", res.status, res.body)
+	}
+	pause, ok := workflows.request.(*workflowv1.PauseDependentsRequest)
+	if !ok || pause.GetProviderId() != "github" || workflows.user != userOfLiveSession {
+		t.Errorf("workflow was asked %v for %q", workflows.request, workflows.user)
+	}
+	if connections.deleted.GetConnectionId() != id || connections.user != userOfLiveSession {
+		t.Errorf("connector was asked %v for %q", connections.deleted, connections.user)
+	}
+}
+
+// Nothing is deleted as long as a workflow may still run, and nothing is paused
+// for a connection that is not the user's.
+func TestDeleteConnectionInOrder(t *testing.T) {
+	const path = "/v1/connections/0198c0de-0000-7000-8000-000000000001"
+	connections := &fakeConnections{}
+	res := connectionsCallWith(t, connections, &fakeWorkflows{err: status.Error(codes.Unavailable, "down")}, http.MethodDelete, path, "", true)
+	assertProblem(t, res, http.StatusServiceUnavailable, "server.unavailable")
+	if connections.deleted != nil {
+		t.Error("the connection was deleted")
+	}
+
+	workflows := &fakeWorkflows{}
+	connections = &fakeConnections{err: apperr.ToGRPC("area.connector", apperr.New(apperr.ConnectionNotFound, "No such connection."))}
+	res = connectionsCallWith(t, connections, workflows, http.MethodDelete, path, "", true)
+	assertProblem(t, res, http.StatusNotFound, "connection.not_found")
+	if workflows.request != nil {
+		t.Errorf("workflow was asked %v", workflows.request)
 	}
 }
 

@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- A service can be disconnected (#482): `DELETE /v1/connections/{connectionId}` pauses the workflows that use it, deletes the connection with its tokens, then revokes the access at GitHub, Google and Discord (whose webhook is deleted too). Spotify documents no revocation. The route answered `501` until now. New optional variable: `CONNECTOR_REVOKE_TIMEOUT`.
 - Lists of choices of the providers (#486): the public repositories and the labels of a repository on GitHub, and the Gmail labels. The parameter `repository` proposes the repositories. The Google calendars, the Spotify playlists, the Discord servers and channels are not listed: each needs a permission that the product does not ask for.
 - A parameter can take its choices from the service (#485): its schema names a list with `options`, and `GET /v1/services/{serviceId}/options` returns it by page, with a search, from the user's connection. A rate limit of the provider is answered `429` with `Retry-After`.
 - **Behaviour change**: a workflow can only be enabled when every service it uses is connected (#476). `POST /v1/workflows` without `enabled` then saves it paused, and every answer about one workflow gives its `blockers`. `enabled: true`, or a new service in an enabled workflow, answers `409 workflow.service_not_connected` with one error per service. The default of `GATEWAY_WORKFLOW_TIMEOUT` is now 20 s.

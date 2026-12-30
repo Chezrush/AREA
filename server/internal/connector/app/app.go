@@ -123,6 +123,9 @@ type Store interface {
 	Connection(ctx context.Context, userID, id uuid.UUID) (Connection, error)
 	// Statuses leaves out a provider that the user has not connected.
 	Statuses(ctx context.Context, userID uuid.UUID, providerIDs []string) (map[string]Status, error)
+	// DeleteConnection removes a connection of the user with its tokens, and
+	// returns its provider and what it held. ErrNotFound: there was none.
+	DeleteConnection(ctx context.Context, userID, id uuid.UUID) (string, Stored, error)
 }
 
 // Settings are the durations and the address of the authorization flow.
@@ -136,6 +139,9 @@ type Settings struct {
 	RefreshMargin time.Duration
 	// ProviderTimeout bounds the call that refreshes a token.
 	ProviderTimeout time.Duration
+	// RevokeTimeout bounds the revocation of a deleted connection, for which the
+	// user waits.
+	RevokeTimeout time.Duration
 }
 
 // RefreshesPerProvider is how many refreshes of one provider run at once. Each
@@ -151,6 +157,7 @@ type provider struct {
 	params     map[string]string
 	account    func(context.Context, *http.Client, string) (catalog.Account, error)
 	secret     func(func(string) any) (string, error)
+	revoke     catalog.Revoke
 	configured bool
 	// slots bounds the refreshes of the provider.
 	slots chan struct{}
@@ -194,6 +201,7 @@ func New(store Store, envelope *crypto.Envelope, client *http.Client, clk Clock,
 			params:     d.AuthorizeParams,
 			account:    d.Account,
 			secret:     d.Secret,
+			revoke:     d.Revoke,
 			configured: clientID != "" && clientSecret != "",
 			slots:      make(chan struct{}, RefreshesPerProvider),
 		}

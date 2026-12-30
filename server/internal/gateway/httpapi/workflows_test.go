@@ -155,6 +155,13 @@ func (f *fakeWorkflows) ListDependents(ctx context.Context, in *workflowv1.ListD
 	}}, nil
 }
 
+func (f *fakeWorkflows) PauseDependents(ctx context.Context, in *workflowv1.PauseDependentsRequest, _ ...grpc.CallOption) (*workflowv1.PauseDependentsResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.PauseDependentsResponse{WorkflowIds: []string{workflowID}}, nil
+}
+
 func (f *fakeWorkflows) Patch(ctx context.Context, in *workflowv1.PatchRequest, _ ...grpc.CallOption) (*workflowv1.PatchResponse, error) {
 	if err := f.record(ctx, in); err != nil {
 		return nil, err

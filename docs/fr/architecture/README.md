@@ -410,6 +410,13 @@ tables des quatre schémas sont **construites**.
   gateway demande à `workflow` ceux de toute une page en un appel (`ListDependents`, 50 par fournisseur
   avec leur total, d'après la version courante de chaque workflow). Quand `workflow` ne répond pas, les
   connexions sont quand même renvoyées, sans ces deux champs. (**Construit**)
+- `DELETE /api/v1/connections/{connectionId}` (#482) met d'abord en pause les workflows qui dépendent du
+  service, avec leurs hooks (`PauseDependents`), puis supprime la connexion et ses jetons en une
+  transaction, et demande seulement ensuite au fournisseur de révoquer l'accès, dans la limite de
+  `CONNECTOR_REVOKE_TIMEOUT` (3 s). Si la mise en pause échoue, rien n'est supprimé et la requête peut
+  être renvoyée. Si la révocation échoue, les jetons sont supprimés quand même : l'échec est journalisé
+  par son type et n'est pas retenté. Un workflow activé entre les deux étapes échoue à son prochain poll
+  avec `connection.not_found`. Se reconnecter n'active pas les workflows. (**Construit**)
 - `GET /api/v1/services/{serviceId}/options` liste les choix d'un paramètre (#485). `connector` lit au
   plus cinq pages du fournisseur par requête, dans la limite de `CONNECTOR_OPTIONS_TIMEOUT` (4 s), et les
   garde 60 s par connexion, compte, source et parent. Une limite de débit du fournisseur devient un `429`
