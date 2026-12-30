@@ -188,6 +188,8 @@ export function FlowChain({
       style={{
         width: '100%',
         maxWidth: box.width,
+        // The ratio is applied to the width before its maximum: a short chain would be too tall.
+        maxHeight: box.height,
         margin: -room,
         aspectRatio: box.width / box.height,
       }}
