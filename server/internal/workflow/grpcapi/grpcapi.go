@@ -117,23 +117,6 @@ func (s *Server) GetVersion(ctx context.Context, req *workflowv1.GetVersionReque
 	return &workflowv1.GetVersionResponse{Version: versionProto(v)}, nil
 }
 
-// List implements WorkflowService.
-func (s *Server) List(ctx context.Context, req *workflowv1.ListRequest) (*workflowv1.ListResponse, error) {
-	user, err := caller(ctx)
-	if err != nil {
-		return nil, s.fail(ctx, err)
-	}
-	list, next, err := s.workflows.List(ctx, user, int(req.GetLimit()), req.GetCursor())
-	if err != nil {
-		return nil, s.fail(ctx, err)
-	}
-	response := &workflowv1.ListResponse{NextCursor: next}
-	for _, w := range list {
-		response.Workflows = append(response.Workflows, workflowProto(w))
-	}
-	return response, nil
-}
-
 // Patch implements WorkflowService.
 func (s *Server) Patch(ctx context.Context, req *workflowv1.PatchRequest) (*workflowv1.PatchResponse, error) {
 	user, id, err := callerAndWorkflow(ctx, req.GetWorkflowId())

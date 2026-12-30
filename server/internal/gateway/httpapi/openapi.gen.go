@@ -471,6 +471,66 @@ func (e WorkflowFileIntegrityAlgorithm) Valid() bool {
 	}
 }
 
+// Defines values for WorkflowLastRunStatus.
+const (
+	WorkflowLastRunStatusExpired   WorkflowLastRunStatus = "expired"
+	WorkflowLastRunStatusFailed    WorkflowLastRunStatus = "failed"
+	WorkflowLastRunStatusQueued    WorkflowLastRunStatus = "queued"
+	WorkflowLastRunStatusRejected  WorkflowLastRunStatus = "rejected"
+	WorkflowLastRunStatusRetrying  WorkflowLastRunStatus = "retrying"
+	WorkflowLastRunStatusRunning   WorkflowLastRunStatus = "running"
+	WorkflowLastRunStatusSucceeded WorkflowLastRunStatus = "succeeded"
+	WorkflowLastRunStatusSuspended WorkflowLastRunStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowLastRunStatus enum.
+func (e WorkflowLastRunStatus) Valid() bool {
+	switch e {
+	case WorkflowLastRunStatusExpired:
+		return true
+	case WorkflowLastRunStatusFailed:
+		return true
+	case WorkflowLastRunStatusQueued:
+		return true
+	case WorkflowLastRunStatusRejected:
+		return true
+	case WorkflowLastRunStatusRetrying:
+		return true
+	case WorkflowLastRunStatusRunning:
+		return true
+	case WorkflowLastRunStatusSucceeded:
+		return true
+	case WorkflowLastRunStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowSummaryAttention.
+const (
+	WorkflowSummaryAttentionFailed         WorkflowSummaryAttention = "failed"
+	WorkflowSummaryAttentionNeedsReauth    WorkflowSummaryAttention = "needs_reauth"
+	WorkflowSummaryAttentionNone           WorkflowSummaryAttention = "none"
+	WorkflowSummaryAttentionServiceMissing WorkflowSummaryAttention = "service_missing"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowSummaryAttention enum.
+func (e WorkflowSummaryAttention) Valid() bool {
+	switch e {
+	case WorkflowSummaryAttentionFailed:
+		return true
+	case WorkflowSummaryAttentionNeedsReauth:
+		return true
+	case WorkflowSummaryAttentionNone:
+		return true
+	case WorkflowSummaryAttentionServiceMissing:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoginJSONBodySession.
 const (
 	LoginJSONBodySessionBearer LoginJSONBodySession = "bearer"
@@ -501,6 +561,27 @@ func (e ListAllRunsParamsGroup) Valid() bool {
 	case ListAllRunsParamsGroupAttention:
 		return true
 	case ListAllRunsParamsGroupReview:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListWorkflowsParamsState.
+const (
+	ListWorkflowsParamsStateAttention ListWorkflowsParamsState = "attention"
+	ListWorkflowsParamsStateOn        ListWorkflowsParamsState = "on"
+	ListWorkflowsParamsStatePaused    ListWorkflowsParamsState = "paused"
+)
+
+// Valid indicates whether the value is a known member of the ListWorkflowsParamsState enum.
+func (e ListWorkflowsParamsState) Valid() bool {
+	switch e {
+	case ListWorkflowsParamsStateAttention:
+		return true
+	case ListWorkflowsParamsStateOn:
+		return true
+	case ListWorkflowsParamsStatePaused:
 		return true
 	default:
 		return false
@@ -1292,6 +1373,11 @@ type Workflow struct {
 	Id    openapi_types.UUID `json:"id"`
 	Name  string             `json:"name"`
 
+	// Summary What a list shows of a workflow. Only in `GET /v1/workflows`.
+	//
+	// Example: {"attention":"none","lastRun":{"createdAt":"2026-12-14T09:00:00Z","id":"0198c0de-0000-7000-8000-00000000000b","status":"running"},"runningStep":{"index":2,"total":3},"serviceIds":["github","discord"]}
+	Summary *WorkflowSummary `json:"summary,omitempty"`
+
 	// UpdatedAt RFC 3339, in UTC.
 	UpdatedAt Timestamp `json:"updatedAt"`
 	Version   int       `json:"version"`
@@ -1310,6 +1396,17 @@ type WorkflowBlocker struct {
 
 // WorkflowBlockerReason `missing`: never connected. `needs_reauth`: the service no longer accepts the access.
 type WorkflowBlockerReason string
+
+// WorkflowCounts Workflows that match every filter but `state`. Only on the first page. A workflow that needs
+// attention is also counted in `on` or `paused`.
+type WorkflowCounts struct {
+	All int `json:"all"`
+
+	// Attention Absent when it could not be read.
+	Attention *int `json:"attention,omitempty"`
+	On        int  `json:"on"`
+	Paused    int  `json:"paused"`
+}
 
 // WorkflowDescription What the workflow is for, on one line: no control character. An empty text removes it, and a
 // workflow without one omits the field.
@@ -1358,11 +1455,60 @@ type WorkflowFileFormat string
 // WorkflowFileIntegrityAlgorithm defines model for WorkflowFile.Integrity.Algorithm.
 type WorkflowFileIntegrityAlgorithm string
 
+// WorkflowLastRun Newest run, finished or not. Absent when the workflow never ran or when it could not be read.
+type WorkflowLastRun struct {
+	// CreatedAt RFC 3339, in UTC.
+	CreatedAt Timestamp             `json:"createdAt"`
+	Id        openapi_types.UUID    `json:"id"`
+	Status    WorkflowLastRunStatus `json:"status"`
+}
+
+// WorkflowLastRunStatus defines model for WorkflowLastRun.Status.
+type WorkflowLastRunStatus string
+
 // WorkflowPage defines model for WorkflowPage.
 type WorkflowPage struct {
-	Items      []Workflow `json:"items"`
-	NextCursor *string    `json:"nextCursor,omitempty"`
+	// Counts Workflows that match every filter but `state`. Only on the first page. A workflow that needs
+	// attention is also counted in `on` or `paused`.
+	Counts     *WorkflowCounts `json:"counts,omitempty"`
+	Items      []Workflow      `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
 }
+
+// WorkflowRunningStep How far the last run is, while it is `running` or `retrying`. Absent when the workflow was edited
+// since the run began.
+type WorkflowRunningStep struct {
+	// Index From 1, the trigger.
+	Index int `json:"index"`
+
+	// Total Steps of the longest way through this one.
+	Total int `json:"total"`
+}
+
+// WorkflowSummary What a list shows of a workflow. Only in `GET /v1/workflows`.
+//
+// Example: {"attention":"none","lastRun":{"createdAt":"2026-12-14T09:00:00Z","id":"0198c0de-0000-7000-8000-00000000000b","status":"running"},"runningStep":{"index":2,"total":3},"serviceIds":["github","discord"]}
+type WorkflowSummary struct {
+	// Attention Why the workflow needs its owner. `service_missing`: a service was never connected;
+	// `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed. When
+	// several hold, the first in this order. Absent when it could not be read.
+	Attention *WorkflowSummaryAttention `json:"attention,omitempty"`
+
+	// LastRun Newest run, finished or not. Absent when the workflow never ran or when it could not be read.
+	LastRun *WorkflowLastRun `json:"lastRun,omitempty"`
+
+	// RunningStep How far the last run is, while it is `running` or `retrying`. Absent when the workflow was edited
+	// since the run began.
+	RunningStep *WorkflowRunningStep `json:"runningStep,omitempty"`
+
+	// ServiceIds Services used, in the order of the nodes, each once.
+	ServiceIds []CatalogId `json:"serviceIds"`
+}
+
+// WorkflowSummaryAttention Why the workflow needs its owner. `service_missing`: a service was never connected;
+// `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed. When
+// several hold, the first in this order. Absent when it could not be read.
+type WorkflowSummaryAttention string
 
 // WorkflowVersion defines model for WorkflowVersion.
 type WorkflowVersion struct {
@@ -1632,7 +1778,21 @@ type ListWorkflowsParams struct {
 
 	// Cursor `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Q Text that the name of the workflow, or the name of a service it uses, contains, in English
+	// or in French and whatever the case. Empty, it filters nothing.
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// State `on` or `paused`: enabled or not. `attention`: any `summary.attention` but `none`, enabled or
+	// not.
+	State *ListWorkflowsParamsState `form:"state,omitempty" json:"state,omitempty"`
+
+	// ServiceId Only the workflows that use this service.
+	ServiceId *CatalogId `form:"serviceId,omitempty" json:"serviceId,omitempty"`
 }
+
+// ListWorkflowsParamsState defines parameters for ListWorkflows.
+type ListWorkflowsParamsState string
 
 // CreateWorkflowJSONBody defines body for CreateWorkflow for application/json ContentType.
 type CreateWorkflowJSONBody struct {
@@ -1814,7 +1974,7 @@ type ServerInterface interface {
 	// GetRunStats Activity of the user over a period
 	// (GET /v1/stats)
 	GetRunStats(w http.ResponseWriter, r *http.Request, params GetRunStatsParams)
-	// ListWorkflows Workflows of the user, newest first
+	// ListWorkflows Workflows of the user, newest first, searched and filtered
 	// (GET /v1/workflows)
 	ListWorkflows(w http.ResponseWriter, r *http.Request, params ListWorkflowsParams)
 	// CreateWorkflow Validate and save a new workflow
@@ -2740,6 +2900,45 @@ func (siw *ServerInterfaceWrapper) ListWorkflows(w http.ResponseWriter, r *http.
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "serviceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "serviceId", r.URL.Query(), &params.ServiceId, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "serviceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "serviceId", Err: err})
 		}
 		return
 	}
@@ -8436,7 +8635,7 @@ type StrictServerInterface interface {
 	// GetRunStats Activity of the user over a period
 	// (GET /v1/stats)
 	GetRunStats(ctx context.Context, request GetRunStatsRequestObject) (GetRunStatsResponseObject, error)
-	// ListWorkflows Workflows of the user, newest first
+	// ListWorkflows Workflows of the user, newest first, searched and filtered
 	// (GET /v1/workflows)
 	ListWorkflows(ctx context.Context, request ListWorkflowsRequestObject) (ListWorkflowsResponseObject, error)
 	// CreateWorkflow Validate and save a new workflow

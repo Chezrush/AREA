@@ -393,11 +393,38 @@ paths:
     get:
       operationId: listWorkflows
       tags: [Workflows]
-      summary: Workflows of the user, newest first
-      description: "Code: `auth.unauthenticated`."
+      summary: Workflows of the user, newest first, searched and filtered
+      description: |
+        A workflow is listed when it matches every filter given; none matching is an empty page. Each
+        item has a `summary` and the first page has `counts`, so a list needs no other request.
+
+        `nextCursor` only works with the filters it was given for: with others, `400 request.invalid`.
+        `503 server.unavailable` when a filter cannot be answered: `q` needs the catalogue, and
+        `state=attention` the runs and the connections. Without these filters, what cannot be read is
+        left out of `summary` and `counts`. Other code: `auth.unauthenticated`.
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
+        - name: q
+          in: query
+          required: false
+          description: |
+            Text that the name of the workflow, or the name of a service it uses, contains, in English
+            or in French and whatever the case. Empty, it filters nothing.
+          schema: { type: string, maxLength: 100 }
+          example: release
+        - name: state
+          in: query
+          required: false
+          description: |
+            `on` or `paused`: enabled or not. `attention`: any `summary.attention` but `none`, enabled or
+            not.
+          schema: { type: string, enum: ["on", paused, attention] }
+        - name: serviceId
+          in: query
+          required: false
+          description: Only the workflows that use this service.
+          schema: { $ref: "#/components/schemas/CatalogId" }
       responses:
         "200":
           description: One page of workflows.
@@ -1533,6 +1560,64 @@ components:
             Services to connect before the workflow can run, empty when there is none. Absent when the
             connections could not be read, and in the list.
           items: { $ref: "#/components/schemas/WorkflowBlocker" }
+        summary: { $ref: "#/components/schemas/WorkflowSummary" }
+    WorkflowSummary:
+      type: object
+      description: What a list shows of a workflow. Only in `GET /v1/workflows`.
+      required: [serviceIds]
+      additionalProperties: false
+      properties:
+        serviceIds:
+          type: array
+          description: Services used, in the order of the nodes, each once.
+          items: { $ref: "#/components/schemas/CatalogId" }
+        attention:
+          type: string
+          enum: [none, failed, needs_reauth, service_missing]
+          description: |
+            Why the workflow needs its owner. `service_missing`: a service was never connected;
+            `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed. When
+            several hold, the first in this order. Absent when it could not be read.
+        lastRun: { $ref: "#/components/schemas/WorkflowLastRun" }
+        runningStep: { $ref: "#/components/schemas/WorkflowRunningStep" }
+      example:
+        serviceIds: [github, discord]
+        attention: none
+        lastRun: { id: 0198c0de-0000-7000-8000-00000000000b, status: running, createdAt: "2026-12-14T09:00:00Z" }
+        runningStep: { index: 2, total: 3 }
+    WorkflowLastRun:
+      type: object
+      description: Newest run, finished or not. Absent when the workflow never ran or when it could not be read.
+      required: [id, status, createdAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [queued, running, retrying, suspended, succeeded, failed, rejected, expired]
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+    WorkflowRunningStep:
+      type: object
+      description: |
+        How far the last run is, while it is `running` or `retrying`. Absent when the workflow was edited
+        since the run began.
+      required: [index, total]
+      additionalProperties: false
+      properties:
+        index: { type: integer, minimum: 1, description: "From 1, the trigger." }
+        total: { type: integer, minimum: 1, description: Steps of the longest way through this one. }
+    WorkflowCounts:
+      type: object
+      description: |
+        Workflows that match every filter but `state`. Only on the first page. A workflow that needs
+        attention is also counted in `on` or `paused`.
+      required: [all, "on", paused]
+      additionalProperties: false
+      properties:
+        all: { type: integer, minimum: 0 }
+        "on": { type: integer, minimum: 0 }
+        paused: { type: integer, minimum: 0 }
+        attention: { type: integer, minimum: 0, description: Absent when it could not be read. }
     WorkflowBlocker:
       type: object
       required: [serviceId, reason]
@@ -1573,6 +1658,7 @@ components:
       properties:
         items: { type: array, items: { $ref: "#/components/schemas/Workflow" } }
         nextCursor: { type: string }
+        counts: { $ref: "#/components/schemas/WorkflowCounts" }
     WorkflowFile:
       type: object
       description: An exported workflow, version 1 of the format.

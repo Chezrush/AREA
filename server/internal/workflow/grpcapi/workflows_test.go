@@ -80,6 +80,10 @@ type fakeEngine struct {
 	mu    sync.Mutex
 	hooks []*enginev1.SetHookRequest
 	down  bool
+	// runs answers LatestRuns, which records its requests.
+	runs        map[string]*enginev1.LatestRun
+	runsDown    bool
+	runRequests []*enginev1.LatestRunsRequest
 	// during runs while a hook is being received.
 	during func(*enginev1.SetHookRequest)
 }

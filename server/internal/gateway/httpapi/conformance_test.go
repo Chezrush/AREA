@@ -481,7 +481,9 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "oauthCallback", status: 400, code: apperr.RequestInvalid, query: "state=a&state=b"},
 
 		{operation: "listWorkflows", status: 200},
+		{operation: "listWorkflows", status: 200, query: "q=release&state=attention&serviceId=github"},
 		{operation: "listWorkflows", status: 400, code: apperr.RequestInvalid, query: "limit=many"},
+		{operation: "listWorkflows", status: 400, code: apperr.RequestInvalid, query: "state=broken"},
 		unauthenticated("listWorkflows"),
 		{operation: "listWorkflows", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 

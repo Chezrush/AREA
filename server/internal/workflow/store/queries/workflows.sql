@@ -60,21 +60,6 @@ FROM workflow_versions
 JOIN workflows ON workflows.id = workflow_versions.workflow_id
 WHERE workflow_versions.id = sqlc.arg(id) AND workflows.user_id = sqlc.arg(user_id);
 
--- name: ListWorkflows :many
--- Newest first. The cursor is the (created_at, id) of the last workflow of the previous page;
--- both are absent for the first page.
-SELECT sqlc.embed(workflows), sqlc.embed(workflow_versions)
-FROM workflows
-JOIN workflow_versions
-    ON workflow_versions.workflow_id = workflows.id AND workflow_versions.version = workflows.version
-WHERE workflows.user_id = sqlc.arg(user_id)
-    AND (
-        sqlc.narg(before_created_at)::timestamptz IS NULL
-        OR (workflows.created_at, workflows.id) < (sqlc.narg(before_created_at)::timestamptz, sqlc.narg(before_id)::uuid)
-    )
-ORDER BY workflows.created_at DESC, workflows.id DESC
-LIMIT sqlc.arg(page_size);
-
 -- name: LockIdempotencyKey :one
 -- False while another transaction creates with this key. Released at the end of the transaction.
 SELECT pg_try_advisory_xact_lock(hashtextextended(sqlc.arg(owner_and_key)::text, 0));

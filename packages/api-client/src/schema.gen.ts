@@ -243,8 +243,14 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Workflows of the user, newest first
-         * @description Code: `auth.unauthenticated`.
+         * Workflows of the user, newest first, searched and filtered
+         * @description A workflow is listed when it matches every filter given; none matching is an empty page. Each
+         *     item has a `summary` and the first page has `counts`, so a list needs no other request.
+         *
+         *     `nextCursor` only works with the filters it was given for: with others, `400 request.invalid`.
+         *     `503 server.unavailable` when a filter cannot be answered: `q` needs the catalogue, and
+         *     `state=attention` the runs and the connections. Without these filters, what cannot be read is
+         *     left out of `summary` and `counts`. Other code: `auth.unauthenticated`.
          */
         get: operations["listWorkflows"];
         put?: never;
@@ -979,6 +985,68 @@ export interface components {
              *     connections could not be read, and in the list.
              */
             blockers?: components["schemas"]["WorkflowBlocker"][];
+            summary?: components["schemas"]["WorkflowSummary"];
+        };
+        /**
+         * @description What a list shows of a workflow. Only in `GET /v1/workflows`.
+         * @example {
+         *       "serviceIds": [
+         *         "github",
+         *         "discord"
+         *       ],
+         *       "attention": "none",
+         *       "lastRun": {
+         *         "id": "0198c0de-0000-7000-8000-00000000000b",
+         *         "status": "running",
+         *         "createdAt": "2026-12-14T09:00:00Z"
+         *       },
+         *       "runningStep": {
+         *         "index": 2,
+         *         "total": 3
+         *       }
+         *     }
+         */
+        WorkflowSummary: {
+            /** @description Services used, in the order of the nodes, each once. */
+            serviceIds: components["schemas"]["CatalogId"][];
+            /**
+             * @description Why the workflow needs its owner. `service_missing`: a service was never connected;
+             *     `needs_reauth`: a service no longer accepts the access; `failed`: the last run failed. When
+             *     several hold, the first in this order. Absent when it could not be read.
+             * @enum {string}
+             */
+            attention?: "none" | "failed" | "needs_reauth" | "service_missing";
+            lastRun?: components["schemas"]["WorkflowLastRun"];
+            runningStep?: components["schemas"]["WorkflowRunningStep"];
+        };
+        /** @description Newest run, finished or not. Absent when the workflow never ran or when it could not be read. */
+        WorkflowLastRun: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "queued" | "running" | "retrying" | "suspended" | "succeeded" | "failed" | "rejected" | "expired";
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        /**
+         * @description How far the last run is, while it is `running` or `retrying`. Absent when the workflow was edited
+         *     since the run began.
+         */
+        WorkflowRunningStep: {
+            /** @description From 1, the trigger. */
+            index: number;
+            /** @description Steps of the longest way through this one. */
+            total: number;
+        };
+        /**
+         * @description Workflows that match every filter but `state`. Only on the first page. A workflow that needs
+         *     attention is also counted in `on` or `paused`.
+         */
+        WorkflowCounts: {
+            all: number;
+            on: number;
+            paused: number;
+            /** @description Absent when it could not be read. */
+            attention?: number;
         };
         WorkflowBlocker: {
             serviceId: components["schemas"]["CatalogId"];
@@ -1006,6 +1074,7 @@ export interface components {
         WorkflowPage: {
             items: components["schemas"]["Workflow"][];
             nextCursor?: string;
+            counts?: components["schemas"]["WorkflowCounts"];
         };
         /** @description An exported workflow, version 1 of the format. */
         WorkflowFile: {
@@ -1854,6 +1923,19 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description `nextCursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
+                /**
+                 * @description Text that the name of the workflow, or the name of a service it uses, contains, in English
+                 *     or in French and whatever the case. Empty, it filters nothing.
+                 * @example release
+                 */
+                q?: string;
+                /**
+                 * @description `on` or `paused`: enabled or not. `attention`: any `summary.attention` but `none`, enabled or
+                 *     not.
+                 */
+                state?: "on" | "paused" | "attention";
+                /** @description Only the workflows that use this service. */
+                serviceId?: components["schemas"]["CatalogId"];
             };
             header?: never;
             path?: never;

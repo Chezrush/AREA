@@ -35,16 +35,21 @@ func (e *NotConnectedError) Error() string { return string(apperr.WorkflowServic
 // Blockers returns the services that the owner of w has to connect before it can
 // run, in the order of the nodes. It fails when connector cannot tell.
 func (s *Service) Blockers(ctx context.Context, w Workflow) ([]*workflowv1.Blocker, error) {
-	return s.blockers(ctx, w.UserID, w.Graph)
+	return s.blockers(ctx, w.UserID, providersOf(w.Graph))
 }
 
-func (s *Service) blockers(ctx context.Context, userID uuid.UUID, graph *workflowv1.Graph) ([]*workflowv1.Blocker, error) {
+// providersOf lists the services of a graph in the order of the nodes, each once.
+func providersOf(graph *workflowv1.Graph) []string {
 	var providers []string
 	for _, node := range graph.GetNodes() {
 		if id := node.GetProviderId(); id != "" && !slices.Contains(providers, id) {
 			providers = append(providers, id)
 		}
 	}
+	return providers
+}
+
+func (s *Service) blockers(ctx context.Context, userID uuid.UUID, providers []string) ([]*workflowv1.Blocker, error) {
 	if len(providers) == 0 {
 		return nil, nil
 	}
@@ -73,7 +78,7 @@ func (s *Service) blockers(ctx context.Context, userID uuid.UUID, graph *workflo
 // requireConnections refuses a graph with a blocker. pointer gives the field in
 // cause from the position of the first node of the service.
 func (s *Service) requireConnections(ctx context.Context, userID uuid.UUID, graph *workflowv1.Graph, pointer func(node int) string) error {
-	blockers, err := s.blockers(ctx, userID, graph)
+	blockers, err := s.blockers(ctx, userID, providersOf(graph))
 	if err != nil || len(blockers) == 0 {
 		return err
 	}

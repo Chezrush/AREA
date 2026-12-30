@@ -220,25 +220,6 @@ func (s *Store) ListVersions(ctx context.Context, userID, workflowID uuid.UUID, 
 	return list, nil
 }
 
-// List returns the workflows of the user, newest first.
-func (s *Store) List(ctx context.Context, userID uuid.UUID, before *app.Cursor, limit int) ([]app.Workflow, error) {
-	params := db.ListWorkflowsParams{UserID: id(userID), PageSize: int32(limit)} //nolint:gosec // G115: app bounds it
-	if before != nil {
-		params.BeforeCreatedAt, params.BeforeID = timestamp(before.CreatedAt), id(before.ID)
-	}
-	rows, err := s.queries.ListWorkflows(ctx, params)
-	if err != nil {
-		return nil, fmt.Errorf("list workflows: %w", err)
-	}
-	list := make([]app.Workflow, len(rows))
-	for i, row := range rows {
-		if list[i], err = workflow(row.Workflow, row.WorkflowVersion); err != nil {
-			return nil, err
-		}
-	}
-	return list, nil
-}
-
 // readError tells a missing row, or someone else's, from a failure.
 func readError(doing string, err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
