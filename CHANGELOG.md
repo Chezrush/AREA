@@ -8,19 +8,39 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- `GET /v1/runs` lists the runs of every workflow of the user, filtered by status, group (`attention`, `review`), workflow, period and workflow name, and `GET /v1/runs/counts` counts them (#480). A run also gives its `workflowName`, `durationMs`, `nextRetryAt`, `lastNodeId`, `nothingToDo` and `nodes`; every existing field is unchanged.
+- `engine` filters runs by status, group, period and a set of workflows, counts them (`CountRuns`) and stores when a run will be retried; `workflow` describes many versions in one call (`DescribeVersions`) and finds workflows by name (`FindByName`) (#480).
+- The versions of a workflow can be listed, read and restored (#478): `GET /v1/workflows/{workflowId}/versions`, `GET .../versions/{version}` and `POST .../versions/{version}/restore`, which saves the old graph as a new version.
 - `GET /v1/workflows/{workflowId}/export` gives a workflow as a versioned `.area.json` file without any account, connection or token (#374). A parameter marked `personal: true` in a manifest (GitHub repository, Spotify playlist) is left out, and `/about.json` shows the mark. The SHA-256 digest of the file shows an accidental change, not a forgery: see [the workflow file](docs/en/server/area-file-format.md).
-- A workflow can be created paused (`enabled: false`) and have a `description` of at most 280 characters, and `PATCH /v1/workflows/{workflowId}` also changes the name and the description, without a new version (#473). `PUT` keeps the description and the state that it does not receive.
-- Two condition operators (#479): `not_equals`, and `is_empty`, true for a missing value and for an empty text.
+- `POST /v1/workflows/{workflowId}/duplicate` copies a workflow into a new one, paused (#477).
 - `GET /v1/connections/{connectionId}` returns one connection (#484), and it as well as the list now say what the user allowed, why and since when a connection is lost (`revoked` or `expired`), and which workflows depend on it. The list takes an optional `serviceId`.
 - `/about.json` says how to show each service (#483): what each permission allows in English and French, a two-letter mark with a colour token, and a category. Manifests declare them, and one that asks for a scope without wording stops `connector` at start-up.
-- `POST /v1/workflows/{workflowId}/duplicate` copies a workflow into a new one, paused (#477).
-- The versions of a workflow can be listed, read and restored (#478): `GET /v1/workflows/{workflowId}/versions`, `GET .../versions/{version}` and `POST .../versions/{version}/restore`, which saves the old graph as a new version.
-- `engine` filters runs by status, group, period and a set of workflows, counts them (`CountRuns`) and stores when a run will be retried; `workflow` describes many versions in one call (`DescribeVersions`) and finds workflows by name (`FindByName`) (#480).
-- `GET /v1/runs` lists the runs of every workflow of the user, filtered by status, group (`attention`, `review`), workflow, period and workflow name, and `GET /v1/runs/counts` counts them (#480). A run also gives its `workflowName`, `durationMs`, `nextRetryAt`, `lastNodeId`, `nothingToDo` and `nodes`; every existing field is unchanged.
+- Two condition operators (#479): `not_equals`, and `is_empty`, true for a missing value and for an empty text.
+- A workflow can be created paused (`enabled: false`) and have a `description` of at most 280 characters, and `PATCH /v1/workflows/{workflowId}` also changes the name and the description, without a new version (#473). `PUT` keeps the description and the state that it does not receive.
+- AI provider without account (#352): its reaction `classify` finds the category of a message with a versioned prompt. The prompts are files of `prompts/`, outside the source code, and the versions found at start-up are the ones that a workflow can choose. The only model is deterministic and calls nothing (`CONNECTOR_AI_MODEL_IMPL`, `CONNECTOR_AI_PROMPTS_DIR`). A deployment ships `prompts/`, and can still go back to a commit that has none.
+- The prompt version of an AI step is a setting of the workflow (#353): going back to an older one applies to the next run, without a restart. The detail of a run shows the name and version used, and a version that does not exist is refused on save.
+- `make prompt-compare A=v1 B=v2` (#354) prints the accuracy of two versions of a prompt side by side, on 16 labeled messages of `prompts/sort_messages/inputs/`, without a network.
+- Version `v3` of the prompt `sort_messages` (#355), which no longer takes "nothing urgent" for an urgent message, two dated comparisons (`v1` with `v2`, `v2` with `v3`), and the evidence page of AI-PROMPT, one section per criterion.
+- Text provider (#337): a `compose` reaction that publishes a constant text, or one that holds references, for the next steps. It needs no account and calls no third party.
 
 ### Changed
 
+- Go dependencies updated in `server/` and `authkit/`: pgx 5.14.1, which fixes a SQL injection in its simple query protocol (GHSA-m6r9-8553-h4xj, a mode this project does not turn on), and oapi-codegen/runtime 1.10.1.
+- Mobile client (#294): the settings become the profile, with the account, the language (system, English or French), the theme (system, light or dark), the server address and a confirmation before logging out. The two choices are kept on the phone. On iOS, the writing of the system bar follows the chosen theme.
+- The `Menu` of `@area/ui-native` stands out from the rows it covers: lighter in the dark theme, over a dimmed screen, and it grows from its control. It keeps its place while it closes, where it flashed in the top left corner on iOS.
+- The scrim of a `Dialog` or a `Sheet` of `@area/ui-native` covers the system bars of Android, and a long `value` of `ListRow` leaves room for the title.
+- Mobile client (#285, #287): the list shows each AREA as a card with its chain of services, and puts first the ones whose service must be connected. It is read again when the user comes back to the app. The screen of an AREA shows its switch, its steps and its runs by day. When the server stops answering, the list read before stays on screen.
+- A `FlowChain` of `@area/ui-native` with few steps no longer leaves an empty space above and below it.
+- Mobile client (#298, #295): the server, login and registration screens follow the AREA UI design. The server screen lists the services it found, and checks by itself the address set at build time with `EXPO_PUBLIC_SERVER_ADDRESS`, if any. The login screen names the server, and a password can be shown.
+- Mobile client: what was read for an account is forgotten when its session ends, and leaving the server screen during a check gives up the change.
+- `HeroPanel` of `@area/ui-native` takes `refreshControl` and `sideInset`, keeps a field above the keyboard and never lets its header fill the screen; the arrow of `AppBar` takes the ink of the colour behind it on Android; a password shown by `TextField` is no longer capitalised by the keyboard.
+- Mobile client (#299): the AREA icon replaces the one of the Expo template, with the adaptive and themed icons of Android. The app opens on the AREA splash screen: animated for 2.8 s at first launch and 0.9 s later, still when the phone asks for less motion.
+- Mobile client (#282): the screens use `@area/ui-native` and the tokens of `@area/ui-tokens` instead of their own components and palette. The app has a light and a dark theme and follows the phone. What the screens do does not change.
+- `TextField` of `@area/ui-native` takes `onSubmit` and `returnKey`. A pending `Button` is one stop for a screen reader, a `Notice` is announced on iOS too, and the target of `Switch` is 48 dp on Android. `debug` no longer pulls `supports-color`, which installed React Native twice in the workspace.
+- The mobile client has an iOS bundle identifier (`com.area.mobile`), so that it can be installed on an iPhone from Xcode, for development.
 - The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.
+- Go dependencies of `server/` updated. `otelhttp` stays at 0.72.0 and Dependabot ignores it from 0.73, which records the OAuth `code` and `state` of the callback in trace attributes.
+- JavaScript dependencies updated. `react`, `react-dom`, `react-native`, `react-native-svg` and `react-native-web` keep their previous versions in `mobile/` and `packages/ui-native`. Dependabot no longer proposes version updates of `react`, `react-dom`, `react-native`, `react-native-safe-area-context`, `react-native-screens` or `react-native-svg`, in any package: React in the web packages is updated by hand.
 
 ## [0.3.0] - 2026-12-28
 

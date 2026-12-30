@@ -33,6 +33,7 @@ when they do not apply. A push to `main` counts every area as changed.
 | --- | --- |
 | `server/` | server, images |
 | `authkit/`, `go.mk` | server, images (the identity library is built into the server images) |
+| `prompts/` | server, images (the server tests read the prompts, Compose mounts them) |
 | `server/api/` | server, images, every TypeScript package (they use the generated API client) |
 | `deploy/`, `compose*.yaml`, `.env.example` | images |
 | `web/`, `.dockerignore` | web |
