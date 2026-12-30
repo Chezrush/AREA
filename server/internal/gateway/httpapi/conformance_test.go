@@ -73,6 +73,7 @@ var operationCodes = map[string]map[int][]string{
 	"logout":          {401: {"auth.unauthenticated"}},
 	"getMe":           {401: {"auth.unauthenticated"}},
 	"listConnections": {401: {"auth.unauthenticated"}},
+	"getConnection":   {401: {"auth.unauthenticated"}, 404: {"connection.not_found"}},
 	"startConnection": {
 		401: {"auth.unauthenticated"},
 		422: {"request.validation_failed"},
@@ -395,6 +396,14 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "listConnections", status: 400, code: apperr.RequestInvalid, query: "limit=many"},
 		unauthenticated("listConnections"),
 		{operation: "listConnections", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
+
+		{operation: "getConnection", status: 200},
+		{operation: "getConnection", status: 200, arrange: workflowAnswers(down)},
+		{operation: "getConnection", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("getConnection"),
+		{operation: "getConnection", status: 404, code: apperr.ConnectionNotFound, arrange: connectorAnswers(apperr.ToGRPC("area.connector",
+			apperr.New(apperr.ConnectionNotFound, "No such connection.")))},
+		{operation: "getConnection", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
 
 		{operation: "startConnection", status: 200},
 		{operation: "startConnection", status: 400, code: apperr.RequestInvalid, body: "{"},

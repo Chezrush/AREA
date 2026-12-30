@@ -28,16 +28,32 @@ const (
 	StatusNeedsReauth Status = "needs_reauth"
 )
 
+// Reason tells why a connection has to be authorized again.
+type Reason string
+
+// The reasons of StatusNeedsReauth, as the database keeps them.
+const (
+	// ReasonRevoked: the provider refuses the access it gave.
+	ReasonRevoked Reason = "revoked"
+	// ReasonExpired: the access has run out and the provider gave no way to renew it.
+	ReasonExpired Reason = "expired"
+)
+
 // Connection is a third-party account that a user has connected.
 type Connection struct {
-	ID           uuid.UUID
-	UserID       uuid.UUID
-	ProviderID   string
-	Status       Status
-	AccountID    string
-	AccountLabel string
-	Scopes       []string
-	CreatedAt    time.Time
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	ProviderID string
+	Status     Status
+	// StatusReason is empty unless Status is StatusNeedsReauth.
+	StatusReason Reason
+	// StatusChangedAt is since when Status holds.
+	StatusChangedAt time.Time
+	AccountID       string
+	AccountLabel    string
+	// Scopes are those that the provider granted.
+	Scopes    []string
+	CreatedAt time.Time
 }
 
 // Tokens are the tokens of a connection as they are stored: sealed.
@@ -65,8 +81,9 @@ type Stored struct {
 // Update is what a refresh changes. The zero value changes nothing.
 type Update struct {
 	// Tokens replaces the stored ones; a nil Refresh keeps the current one.
-	Tokens      *Tokens
-	NeedsReauth bool
+	Tokens *Tokens
+	// NeedsReauth says why the connection is lost; empty: it is not.
+	NeedsReauth Reason
 }
 
 // State is an authorization that was started and not finished.
@@ -99,8 +116,11 @@ type Store interface {
 	// ctx bounds the wait for the connection, not update.
 	Refresh(ctx context.Context, userID uuid.UUID, providerID string, now time.Time, update func(Stored) (Update, error)) error
 	// Connections returns up to limit connections of the user that come after
-	// the connection after, oldest first.
-	Connections(ctx context.Context, userID, after uuid.UUID, limit int) ([]Connection, error)
+	// the connection after, oldest first. A providerID that is not empty keeps
+	// only its connection.
+	Connections(ctx context.Context, userID uuid.UUID, providerID string, after uuid.UUID, limit int) ([]Connection, error)
+	// Connection returns ErrNotFound for the connection of another user.
+	Connection(ctx context.Context, userID, id uuid.UUID) (Connection, error)
 }
 
 // Settings are the durations and the address of the authorization flow.

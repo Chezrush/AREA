@@ -1724,6 +1724,220 @@ func (x *ValidateResponse) GetViolations() []*Violation {
 	return nil
 }
 
+// ListDependentsRequest names the providers to look for.
+type ListDependentsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderIds   []string               `protobuf:"bytes,1,rep,name=provider_ids,json=providerIds,proto3" json:"provider_ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDependentsRequest) Reset() {
+	*x = ListDependentsRequest{}
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDependentsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDependentsRequest) ProtoMessage() {}
+
+func (x *ListDependentsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDependentsRequest.ProtoReflect.Descriptor instead.
+func (*ListDependentsRequest) Descriptor() ([]byte, []int) {
+	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{26}
+}
+
+func (x *ListDependentsRequest) GetProviderIds() []string {
+	if x != nil {
+		return x.ProviderIds
+	}
+	return nil
+}
+
+// ListDependentsResponse has one entry per provider that a workflow uses.
+type ListDependentsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Providers     []*ProviderDependents  `protobuf:"bytes,1,rep,name=providers,proto3" json:"providers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListDependentsResponse) Reset() {
+	*x = ListDependentsResponse{}
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[27]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListDependentsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListDependentsResponse) ProtoMessage() {}
+
+func (x *ListDependentsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[27]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListDependentsResponse.ProtoReflect.Descriptor instead.
+func (*ListDependentsResponse) Descriptor() ([]byte, []int) {
+	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{27}
+}
+
+func (x *ListDependentsResponse) GetProviders() []*ProviderDependents {
+	if x != nil {
+		return x.Providers
+	}
+	return nil
+}
+
+// ProviderDependents is the workflows that use one provider.
+type ProviderDependents struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId string                 `protobuf:"bytes,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	// How many use it.
+	Total int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// Newest first, 50 at most.
+	Workflows     []*Dependent `protobuf:"bytes,3,rep,name=workflows,proto3" json:"workflows,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProviderDependents) Reset() {
+	*x = ProviderDependents{}
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[28]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProviderDependents) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProviderDependents) ProtoMessage() {}
+
+func (x *ProviderDependents) ProtoReflect() protoreflect.Message {
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[28]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProviderDependents.ProtoReflect.Descriptor instead.
+func (*ProviderDependents) Descriptor() ([]byte, []int) {
+	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{28}
+}
+
+func (x *ProviderDependents) GetProviderId() string {
+	if x != nil {
+		return x.ProviderId
+	}
+	return ""
+}
+
+func (x *ProviderDependents) GetTotal() int32 {
+	if x != nil {
+		return x.Total
+	}
+	return 0
+}
+
+func (x *ProviderDependents) GetWorkflows() []*Dependent {
+	if x != nil {
+		return x.Workflows
+	}
+	return nil
+}
+
+// Dependent is a workflow without its graph.
+type Dependent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	WorkflowId    string                 `protobuf:"bytes,1,opt,name=workflow_id,json=workflowId,proto3" json:"workflow_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Enabled       bool                   `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Dependent) Reset() {
+	*x = Dependent{}
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Dependent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Dependent) ProtoMessage() {}
+
+func (x *Dependent) ProtoReflect() protoreflect.Message {
+	mi := &file_area_workflow_v1_workflow_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Dependent.ProtoReflect.Descriptor instead.
+func (*Dependent) Descriptor() ([]byte, []int) {
+	return file_area_workflow_v1_workflow_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *Dependent) GetWorkflowId() string {
+	if x != nil {
+		return x.WorkflowId
+	}
+	return ""
+}
+
+func (x *Dependent) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Dependent) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
 var File_area_workflow_v1_workflow_proto protoreflect.FileDescriptor
 
 const file_area_workflow_v1_workflow_proto_rawDesc = "" +
@@ -1848,7 +2062,21 @@ const file_area_workflow_v1_workflow_proto_rawDesc = "" +
 	"\x10ValidateResponse\x12;\n" +
 	"\n" +
 	"violations\x18\x01 \x03(\v2\x1b.area.workflow.v1.ViolationR\n" +
-	"violations*m\n" +
+	"violations\":\n" +
+	"\x15ListDependentsRequest\x12!\n" +
+	"\fprovider_ids\x18\x01 \x03(\tR\vproviderIds\"\\\n" +
+	"\x16ListDependentsResponse\x12B\n" +
+	"\tproviders\x18\x01 \x03(\v2$.area.workflow.v1.ProviderDependentsR\tproviders\"\x86\x01\n" +
+	"\x12ProviderDependents\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\tR\n" +
+	"providerId\x12\x14\n" +
+	"\x05total\x18\x02 \x01(\x05R\x05total\x129\n" +
+	"\tworkflows\x18\x03 \x03(\v2\x1b.area.workflow.v1.DependentR\tworkflows\"Z\n" +
+	"\tDependent\x12\x1f\n" +
+	"\vworkflow_id\x18\x01 \x01(\tR\n" +
+	"workflowId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled*m\n" +
 	"\bNodeKind\x12\x19\n" +
 	"\x15NODE_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11NODE_KIND_TRIGGER\x10\x01\x12\x16\n" +
@@ -1867,7 +2095,7 @@ const file_area_workflow_v1_workflow_proto_rawDesc = "" +
 	"\x12BRANCH_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vBRANCH_NEXT\x10\x01\x12\x0f\n" +
 	"\vBRANCH_TRUE\x10\x02\x12\x10\n" +
-	"\fBRANCH_FALSE\x10\x032\xd2\x05\n" +
+	"\fBRANCH_FALSE\x10\x032\xb7\x06\n" +
 	"\x0fWorkflowService\x12K\n" +
 	"\x06Create\x12\x1f.area.workflow.v1.CreateRequest\x1a .area.workflow.v1.CreateResponse\x12K\n" +
 	"\x06Update\x12\x1f.area.workflow.v1.UpdateRequest\x1a .area.workflow.v1.UpdateResponse\x12B\n" +
@@ -1878,7 +2106,8 @@ const file_area_workflow_v1_workflow_proto_rawDesc = "" +
 	"\x05Patch\x12\x1e.area.workflow.v1.PatchRequest\x1a\x1f.area.workflow.v1.PatchResponse\x12W\n" +
 	"\n" +
 	"SetEnabled\x12#.area.workflow.v1.SetEnabledRequest\x1a$.area.workflow.v1.SetEnabledResponse\x12K\n" +
-	"\x06Delete\x12\x1f.area.workflow.v1.DeleteRequest\x1a .area.workflow.v1.DeleteResponse\x12Q\n" +
+	"\x06Delete\x12\x1f.area.workflow.v1.DeleteRequest\x1a .area.workflow.v1.DeleteResponse\x12c\n" +
+	"\x0eListDependents\x12'.area.workflow.v1.ListDependentsRequest\x1a(.area.workflow.v1.ListDependentsResponse\x12Q\n" +
 	"\bValidate\x12!.area.workflow.v1.ValidateRequest\x1a\".area.workflow.v1.ValidateResponseB\xc8\x01\n" +
 	"\x14com.area.workflow.v1B\rWorkflowProtoP\x01Z?github.com/Chezrush/AREA/server/gen/area/workflow/v1;workflowv1\xa2\x02\x03AWX\xaa\x02\x10Area.Workflow.V1\xca\x02\x10Area\\Workflow\\V1\xe2\x02\x1cArea\\Workflow\\V1\\GPBMetadata\xea\x02\x12Area::Workflow::V1b\x06proto3"
 
@@ -1895,53 +2124,57 @@ func file_area_workflow_v1_workflow_proto_rawDescGZIP() []byte {
 }
 
 var file_area_workflow_v1_workflow_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_area_workflow_v1_workflow_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_area_workflow_v1_workflow_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_area_workflow_v1_workflow_proto_goTypes = []any{
-	(NodeKind)(0),                 // 0: area.workflow.v1.NodeKind
-	(Operator)(0),                 // 1: area.workflow.v1.Operator
-	(Branch)(0),                   // 2: area.workflow.v1.Branch
-	(*Condition)(nil),             // 3: area.workflow.v1.Condition
-	(*Node)(nil),                  // 4: area.workflow.v1.Node
-	(*Edge)(nil),                  // 5: area.workflow.v1.Edge
-	(*Graph)(nil),                 // 6: area.workflow.v1.Graph
-	(*Workflow)(nil),              // 7: area.workflow.v1.Workflow
-	(*WorkflowVersion)(nil),       // 8: area.workflow.v1.WorkflowVersion
-	(*Violation)(nil),             // 9: area.workflow.v1.Violation
-	(*GraphViolations)(nil),       // 10: area.workflow.v1.GraphViolations
-	(*CreateRequest)(nil),         // 11: area.workflow.v1.CreateRequest
-	(*CreateResponse)(nil),        // 12: area.workflow.v1.CreateResponse
-	(*UpdateRequest)(nil),         // 13: area.workflow.v1.UpdateRequest
-	(*UpdateResponse)(nil),        // 14: area.workflow.v1.UpdateResponse
-	(*GetRequest)(nil),            // 15: area.workflow.v1.GetRequest
-	(*GetResponse)(nil),           // 16: area.workflow.v1.GetResponse
-	(*GetVersionRequest)(nil),     // 17: area.workflow.v1.GetVersionRequest
-	(*GetVersionResponse)(nil),    // 18: area.workflow.v1.GetVersionResponse
-	(*ListRequest)(nil),           // 19: area.workflow.v1.ListRequest
-	(*ListResponse)(nil),          // 20: area.workflow.v1.ListResponse
-	(*PatchRequest)(nil),          // 21: area.workflow.v1.PatchRequest
-	(*PatchResponse)(nil),         // 22: area.workflow.v1.PatchResponse
-	(*SetEnabledRequest)(nil),     // 23: area.workflow.v1.SetEnabledRequest
-	(*SetEnabledResponse)(nil),    // 24: area.workflow.v1.SetEnabledResponse
-	(*DeleteRequest)(nil),         // 25: area.workflow.v1.DeleteRequest
-	(*DeleteResponse)(nil),        // 26: area.workflow.v1.DeleteResponse
-	(*ValidateRequest)(nil),       // 27: area.workflow.v1.ValidateRequest
-	(*ValidateResponse)(nil),      // 28: area.workflow.v1.ValidateResponse
-	(*structpb.Struct)(nil),       // 29: google.protobuf.Struct
-	(*timestamppb.Timestamp)(nil), // 30: google.protobuf.Timestamp
+	(NodeKind)(0),                  // 0: area.workflow.v1.NodeKind
+	(Operator)(0),                  // 1: area.workflow.v1.Operator
+	(Branch)(0),                    // 2: area.workflow.v1.Branch
+	(*Condition)(nil),              // 3: area.workflow.v1.Condition
+	(*Node)(nil),                   // 4: area.workflow.v1.Node
+	(*Edge)(nil),                   // 5: area.workflow.v1.Edge
+	(*Graph)(nil),                  // 6: area.workflow.v1.Graph
+	(*Workflow)(nil),               // 7: area.workflow.v1.Workflow
+	(*WorkflowVersion)(nil),        // 8: area.workflow.v1.WorkflowVersion
+	(*Violation)(nil),              // 9: area.workflow.v1.Violation
+	(*GraphViolations)(nil),        // 10: area.workflow.v1.GraphViolations
+	(*CreateRequest)(nil),          // 11: area.workflow.v1.CreateRequest
+	(*CreateResponse)(nil),         // 12: area.workflow.v1.CreateResponse
+	(*UpdateRequest)(nil),          // 13: area.workflow.v1.UpdateRequest
+	(*UpdateResponse)(nil),         // 14: area.workflow.v1.UpdateResponse
+	(*GetRequest)(nil),             // 15: area.workflow.v1.GetRequest
+	(*GetResponse)(nil),            // 16: area.workflow.v1.GetResponse
+	(*GetVersionRequest)(nil),      // 17: area.workflow.v1.GetVersionRequest
+	(*GetVersionResponse)(nil),     // 18: area.workflow.v1.GetVersionResponse
+	(*ListRequest)(nil),            // 19: area.workflow.v1.ListRequest
+	(*ListResponse)(nil),           // 20: area.workflow.v1.ListResponse
+	(*PatchRequest)(nil),           // 21: area.workflow.v1.PatchRequest
+	(*PatchResponse)(nil),          // 22: area.workflow.v1.PatchResponse
+	(*SetEnabledRequest)(nil),      // 23: area.workflow.v1.SetEnabledRequest
+	(*SetEnabledResponse)(nil),     // 24: area.workflow.v1.SetEnabledResponse
+	(*DeleteRequest)(nil),          // 25: area.workflow.v1.DeleteRequest
+	(*DeleteResponse)(nil),         // 26: area.workflow.v1.DeleteResponse
+	(*ValidateRequest)(nil),        // 27: area.workflow.v1.ValidateRequest
+	(*ValidateResponse)(nil),       // 28: area.workflow.v1.ValidateResponse
+	(*ListDependentsRequest)(nil),  // 29: area.workflow.v1.ListDependentsRequest
+	(*ListDependentsResponse)(nil), // 30: area.workflow.v1.ListDependentsResponse
+	(*ProviderDependents)(nil),     // 31: area.workflow.v1.ProviderDependents
+	(*Dependent)(nil),              // 32: area.workflow.v1.Dependent
+	(*structpb.Struct)(nil),        // 33: google.protobuf.Struct
+	(*timestamppb.Timestamp)(nil),  // 34: google.protobuf.Timestamp
 }
 var file_area_workflow_v1_workflow_proto_depIdxs = []int32{
 	1,  // 0: area.workflow.v1.Condition.operator:type_name -> area.workflow.v1.Operator
 	0,  // 1: area.workflow.v1.Node.kind:type_name -> area.workflow.v1.NodeKind
-	29, // 2: area.workflow.v1.Node.params:type_name -> google.protobuf.Struct
+	33, // 2: area.workflow.v1.Node.params:type_name -> google.protobuf.Struct
 	3,  // 3: area.workflow.v1.Node.condition:type_name -> area.workflow.v1.Condition
 	2,  // 4: area.workflow.v1.Edge.branch:type_name -> area.workflow.v1.Branch
 	4,  // 5: area.workflow.v1.Graph.nodes:type_name -> area.workflow.v1.Node
 	5,  // 6: area.workflow.v1.Graph.edges:type_name -> area.workflow.v1.Edge
 	6,  // 7: area.workflow.v1.Workflow.graph:type_name -> area.workflow.v1.Graph
-	30, // 8: area.workflow.v1.Workflow.created_at:type_name -> google.protobuf.Timestamp
-	30, // 9: area.workflow.v1.Workflow.updated_at:type_name -> google.protobuf.Timestamp
+	34, // 8: area.workflow.v1.Workflow.created_at:type_name -> google.protobuf.Timestamp
+	34, // 9: area.workflow.v1.Workflow.updated_at:type_name -> google.protobuf.Timestamp
 	6,  // 10: area.workflow.v1.WorkflowVersion.graph:type_name -> area.workflow.v1.Graph
-	30, // 11: area.workflow.v1.WorkflowVersion.created_at:type_name -> google.protobuf.Timestamp
+	34, // 11: area.workflow.v1.WorkflowVersion.created_at:type_name -> google.protobuf.Timestamp
 	9,  // 12: area.workflow.v1.GraphViolations.violations:type_name -> area.workflow.v1.Violation
 	6,  // 13: area.workflow.v1.CreateRequest.graph:type_name -> area.workflow.v1.Graph
 	7,  // 14: area.workflow.v1.CreateResponse.workflow:type_name -> area.workflow.v1.Workflow
@@ -1954,29 +2187,33 @@ var file_area_workflow_v1_workflow_proto_depIdxs = []int32{
 	7,  // 21: area.workflow.v1.SetEnabledResponse.workflow:type_name -> area.workflow.v1.Workflow
 	6,  // 22: area.workflow.v1.ValidateRequest.graph:type_name -> area.workflow.v1.Graph
 	9,  // 23: area.workflow.v1.ValidateResponse.violations:type_name -> area.workflow.v1.Violation
-	11, // 24: area.workflow.v1.WorkflowService.Create:input_type -> area.workflow.v1.CreateRequest
-	13, // 25: area.workflow.v1.WorkflowService.Update:input_type -> area.workflow.v1.UpdateRequest
-	15, // 26: area.workflow.v1.WorkflowService.Get:input_type -> area.workflow.v1.GetRequest
-	17, // 27: area.workflow.v1.WorkflowService.GetVersion:input_type -> area.workflow.v1.GetVersionRequest
-	19, // 28: area.workflow.v1.WorkflowService.List:input_type -> area.workflow.v1.ListRequest
-	21, // 29: area.workflow.v1.WorkflowService.Patch:input_type -> area.workflow.v1.PatchRequest
-	23, // 30: area.workflow.v1.WorkflowService.SetEnabled:input_type -> area.workflow.v1.SetEnabledRequest
-	25, // 31: area.workflow.v1.WorkflowService.Delete:input_type -> area.workflow.v1.DeleteRequest
-	27, // 32: area.workflow.v1.WorkflowService.Validate:input_type -> area.workflow.v1.ValidateRequest
-	12, // 33: area.workflow.v1.WorkflowService.Create:output_type -> area.workflow.v1.CreateResponse
-	14, // 34: area.workflow.v1.WorkflowService.Update:output_type -> area.workflow.v1.UpdateResponse
-	16, // 35: area.workflow.v1.WorkflowService.Get:output_type -> area.workflow.v1.GetResponse
-	18, // 36: area.workflow.v1.WorkflowService.GetVersion:output_type -> area.workflow.v1.GetVersionResponse
-	20, // 37: area.workflow.v1.WorkflowService.List:output_type -> area.workflow.v1.ListResponse
-	22, // 38: area.workflow.v1.WorkflowService.Patch:output_type -> area.workflow.v1.PatchResponse
-	24, // 39: area.workflow.v1.WorkflowService.SetEnabled:output_type -> area.workflow.v1.SetEnabledResponse
-	26, // 40: area.workflow.v1.WorkflowService.Delete:output_type -> area.workflow.v1.DeleteResponse
-	28, // 41: area.workflow.v1.WorkflowService.Validate:output_type -> area.workflow.v1.ValidateResponse
-	33, // [33:42] is the sub-list for method output_type
-	24, // [24:33] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	31, // 24: area.workflow.v1.ListDependentsResponse.providers:type_name -> area.workflow.v1.ProviderDependents
+	32, // 25: area.workflow.v1.ProviderDependents.workflows:type_name -> area.workflow.v1.Dependent
+	11, // 26: area.workflow.v1.WorkflowService.Create:input_type -> area.workflow.v1.CreateRequest
+	13, // 27: area.workflow.v1.WorkflowService.Update:input_type -> area.workflow.v1.UpdateRequest
+	15, // 28: area.workflow.v1.WorkflowService.Get:input_type -> area.workflow.v1.GetRequest
+	17, // 29: area.workflow.v1.WorkflowService.GetVersion:input_type -> area.workflow.v1.GetVersionRequest
+	19, // 30: area.workflow.v1.WorkflowService.List:input_type -> area.workflow.v1.ListRequest
+	21, // 31: area.workflow.v1.WorkflowService.Patch:input_type -> area.workflow.v1.PatchRequest
+	23, // 32: area.workflow.v1.WorkflowService.SetEnabled:input_type -> area.workflow.v1.SetEnabledRequest
+	25, // 33: area.workflow.v1.WorkflowService.Delete:input_type -> area.workflow.v1.DeleteRequest
+	29, // 34: area.workflow.v1.WorkflowService.ListDependents:input_type -> area.workflow.v1.ListDependentsRequest
+	27, // 35: area.workflow.v1.WorkflowService.Validate:input_type -> area.workflow.v1.ValidateRequest
+	12, // 36: area.workflow.v1.WorkflowService.Create:output_type -> area.workflow.v1.CreateResponse
+	14, // 37: area.workflow.v1.WorkflowService.Update:output_type -> area.workflow.v1.UpdateResponse
+	16, // 38: area.workflow.v1.WorkflowService.Get:output_type -> area.workflow.v1.GetResponse
+	18, // 39: area.workflow.v1.WorkflowService.GetVersion:output_type -> area.workflow.v1.GetVersionResponse
+	20, // 40: area.workflow.v1.WorkflowService.List:output_type -> area.workflow.v1.ListResponse
+	22, // 41: area.workflow.v1.WorkflowService.Patch:output_type -> area.workflow.v1.PatchResponse
+	24, // 42: area.workflow.v1.WorkflowService.SetEnabled:output_type -> area.workflow.v1.SetEnabledResponse
+	26, // 43: area.workflow.v1.WorkflowService.Delete:output_type -> area.workflow.v1.DeleteResponse
+	30, // 44: area.workflow.v1.WorkflowService.ListDependents:output_type -> area.workflow.v1.ListDependentsResponse
+	28, // 45: area.workflow.v1.WorkflowService.Validate:output_type -> area.workflow.v1.ValidateResponse
+	36, // [36:46] is the sub-list for method output_type
+	26, // [26:36] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_area_workflow_v1_workflow_proto_init() }
@@ -1994,7 +2231,7 @@ func file_area_workflow_v1_workflow_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_area_workflow_v1_workflow_proto_rawDesc), len(file_area_workflow_v1_workflow_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   26,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

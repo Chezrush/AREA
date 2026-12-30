@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"uuid"
 
 	"google.golang.org/genproto/googleapis/rpc/errdetails"
@@ -22,7 +23,8 @@ const errorDomain = "area.connector"
 
 // Connections is the use cases of the delegated access served here.
 type Connections interface {
-	List(ctx context.Context, userID uuid.UUID, limit int, cursor string) ([]app.Connection, string, error)
+	List(ctx context.Context, userID uuid.UUID, providerID string, limit int, cursor string) ([]app.Connection, string, error)
+	Get(ctx context.Context, userID uuid.UUID, connectionID string) (app.Connection, error)
 	Start(ctx context.Context, userID uuid.UUID, providerID string) (string, error)
 	Complete(ctx context.Context, userID uuid.UUID, state, code, providerError string) (string, error)
 }
@@ -33,25 +35,67 @@ func (s *Server) ListConnections(ctx context.Context, req *connectorv1.ListConne
 	if err != nil {
 		return nil, s.apiError(ctx, "list connections", err)
 	}
-	connections, next, err := s.connections.List(ctx, userID, int(req.GetLimit()), req.GetCursor())
+	connections, next, err := s.connections.List(ctx, userID, req.GetProviderId(), int(req.GetLimit()), req.GetCursor())
 	if err != nil {
 		return nil, s.apiError(ctx, "list connections", err)
 	}
 	response := &connectorv1.ListConnectionsResponse{NextCursor: next}
 	for _, c := range connections {
-		status := connectorv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED
-		if c.Status == app.StatusNeedsReauth {
-			status = connectorv1.ConnectionStatus_CONNECTION_STATUS_NEEDS_REAUTH
-		}
-		response.Connections = append(response.Connections, &connectorv1.Connection{
-			Id:           c.ID.String(),
-			ProviderId:   c.ProviderID,
-			Status:       status,
-			AccountLabel: c.AccountLabel,
-			CreatedAt:    timestamppb.New(c.CreatedAt),
-		})
+		response.Connections = append(response.Connections, s.connectionProto(c))
 	}
 	return response, nil
+}
+
+// GetConnection implements ConnectorService.
+func (s *Server) GetConnection(ctx context.Context, req *connectorv1.GetConnectionRequest) (*connectorv1.GetConnectionResponse, error) {
+	userID, err := user(ctx)
+	if err != nil {
+		return nil, s.apiError(ctx, "get connection", err)
+	}
+	connection, err := s.connections.Get(ctx, userID, req.GetConnectionId())
+	if err != nil {
+		return nil, s.apiError(ctx, "get connection", err)
+	}
+	return &connectorv1.GetConnectionResponse{Connection: s.connectionProto(connection)}, nil
+}
+
+func (s *Server) connectionProto(c app.Connection) *connectorv1.Connection {
+	connection := &connectorv1.Connection{
+		Id:              c.ID.String(),
+		ProviderId:      c.ProviderID,
+		Status:          connectorv1.ConnectionStatus_CONNECTION_STATUS_CONNECTED,
+		StatusChangedAt: timestamppb.New(c.StatusChangedAt),
+		AccountLabel:    c.AccountLabel,
+		CreatedAt:       timestamppb.New(c.CreatedAt),
+		Permissions:     s.granted(c),
+	}
+	if c.Status == app.StatusNeedsReauth {
+		connection.Status = connectorv1.ConnectionStatus_CONNECTION_STATUS_NEEDS_REAUTH
+		connection.StatusReason = reasons[c.StatusReason]
+	}
+	return connection
+}
+
+var reasons = map[app.Reason]connectorv1.ConnectionStatusReason{
+	app.ReasonRevoked: connectorv1.ConnectionStatusReason_CONNECTION_STATUS_REASON_REVOKED,
+	app.ReasonExpired: connectorv1.ConnectionStatusReason_CONNECTION_STATUS_REASON_EXPIRED,
+}
+
+// granted puts the scopes of a connection into the words of the catalogue. A
+// scope that no manifest asks for any more has none.
+func (s *Server) granted(c app.Connection) []*connectorv1.Permission {
+	var permissions []*connectorv1.Permission
+	for _, provider := range s.catalog.GetProviders() {
+		if provider.GetId() != c.ProviderID {
+			continue
+		}
+		for _, permission := range provider.GetPermissions() {
+			if slices.Contains(c.Scopes, permission.GetScope()) {
+				permissions = append(permissions, permission)
+			}
+		}
+	}
+	return permissions
 }
 
 // StartConnection implements ConnectorService.

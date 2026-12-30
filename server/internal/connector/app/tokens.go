@@ -59,7 +59,7 @@ func (c *Connections) usable(ctx context.Context, userID uuid.UUID, providerID, 
 		var update Update
 		var err error
 		token, update, err = c.refresh(ctx, providerID, current)
-		lost = update.NeedsReauth || current.Status == StatusNeedsReauth
+		lost = update.NeedsReauth != "" || current.Status == StatusNeedsReauth
 		used = current
 		if update.Tokens != nil {
 			used.Tokens.Access = update.Tokens.Access
@@ -84,7 +84,10 @@ func (c *Connections) reject(ctx context.Context, userID uuid.UUID, providerID s
 	var replaced bool
 	err := c.hold(context.WithoutCancel(ctx), userID, providerID, func(current Stored) (Update, error) {
 		replaced = !bytes.Equal(current.Tokens.Access, used.Tokens.Access)
-		return Update{NeedsReauth: !replaced}, nil
+		if replaced {
+			return Update{}, nil
+		}
+		return Update{NeedsReauth: ReasonRevoked}, nil
 	})
 	if err != nil {
 		// The next call is refused the same way and marks it then.
@@ -135,7 +138,7 @@ func (c *Connections) refresh(ctx context.Context, providerID string, current St
 			token, err := c.openAccess(current)
 			return token, Update{}, err
 		}
-		return "", Update{NeedsReauth: true}, nil
+		return "", Update{NeedsReauth: ReasonExpired}, nil
 	}
 
 	unavailable := apperr.New(apperr.ProviderUnavailable, "The service cannot renew the access for now.")
@@ -156,7 +159,7 @@ func (c *Connections) refresh(ctx context.Context, providerID string, current St
 			slog.String("provider", providerID), slog.String("connection_id", current.ConnectionID.String()), describe(err))
 		if refused, ok := errors.AsType[*oauth2.RetrieveError](err); ok {
 			if refused.ErrorCode == invalidGrant || refused.ErrorCode == badRefreshToken {
-				return "", Update{NeedsReauth: true}, nil
+				return "", Update{NeedsReauth: ReasonRevoked}, nil
 			}
 			if refused.Response != nil && refused.Response.StatusCode == http.StatusTooManyRequests {
 				return "", Update{}, apperr.New(apperr.ProviderRateLimited, "The service refuses more requests for now.")

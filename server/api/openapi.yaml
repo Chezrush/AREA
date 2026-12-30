@@ -266,6 +266,11 @@ paths:
       summary: Services the user has connected
       description: A service absent from the list is not connected. Code `auth.unauthenticated`.
       parameters:
+        - name: serviceId
+          in: query
+          required: false
+          description: Keeps only the connection to this service, so one item at most.
+          schema: { $ref: "#/components/schemas/CatalogId" }
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
       responses:
@@ -318,6 +323,25 @@ paths:
         default: { $ref: "#/components/responses/Error" }
 
   /v1/connections/{connectionId}:
+    get:
+      operationId: getConnection
+      tags: [Connections]
+      summary: A connected service, with what it allows and the workflows that depend on it
+      description: "Codes: `auth.unauthenticated`, `connection.not_found`."
+      parameters:
+        - { name: connectionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The connection.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Connection" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
     delete:
       operationId: deleteConnection
       tags: [Connections]
@@ -930,8 +954,45 @@ components:
         id: { type: string, format: uuid }
         serviceId: { $ref: "#/components/schemas/CatalogId" }
         status: { type: string, enum: [connected, needs_reauth] }
+        statusReason:
+          type: string
+          enum: [revoked, expired]
+          description: |
+            Why the service has to be connected again, only with `needs_reauth`. `revoked`: the service
+            refuses the access it gave, withdrawn by the user or by the service. `expired`: the access
+            has run out and the service gives no way to renew it.
+        statusChangedAt:
+          description: Since when the connection has its status.
+          allOf: [{ $ref: "#/components/schemas/Timestamp" }]
         accountLabel: { type: string, description: Name of the third-party account. }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
+        permissions:
+          type: array
+          description: |
+            What the user has allowed, from the `permissions` of the service in `/about.json`. One that
+            is listed there and not here was refused, or is asked for since a later version. Absent when
+            none is known.
+          items: { $ref: "#/components/schemas/Permission" }
+        dependents:
+          type: array
+          maxItems: 50
+          description: |
+            Workflows that use the service, newest first, paused ones included. Absent when they cannot
+            be read for now, as `dependentCount`.
+          items: { $ref: "#/components/schemas/Dependent" }
+        dependentCount:
+          type: integer
+          minimum: 0
+          description: How many workflows use the service, more than `dependents` holds above 50.
+    Dependent:
+      type: object
+      description: A workflow that uses a service.
+      required: [workflowId, name, enabled]
+      additionalProperties: false
+      properties:
+        workflowId: { type: string, format: uuid }
+        name: { type: string }
+        enabled: { type: boolean }
     ConnectionPage:
       type: object
       required: [items]

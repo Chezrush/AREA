@@ -58,6 +58,8 @@ type fakeProvider struct {
 	lifetime int
 	// omitRefresh leaves refresh_token out of the answers to a refresh.
 	omitRefresh bool
+	// withoutRefresh gives no refresh token at all.
+	withoutRefresh bool
 	// onRefresh runs before the answer to a refresh, without holding mu.
 	onRefresh func(*http.Request)
 	issued    int
@@ -127,7 +129,7 @@ func (f *fakeProvider) token(w http.ResponseWriter, r *http.Request) {
 	if f.lifetime > 0 {
 		answer["expires_in"] = f.lifetime
 	}
-	if r.PostForm.Get("grant_type") == "authorization_code" || !f.omitRefresh {
+	if !f.withoutRefresh && (r.PostForm.Get("grant_type") == "authorization_code" || !f.omitRefresh) {
 		answer["refresh_token"] = "refresh-" + strconv.Itoa(f.issued)
 	}
 	if r.PostForm.Get("grant_type") == "authorization_code" {
@@ -296,7 +298,7 @@ func (f *fixture) connect(t *testing.T, providerID string) {
 
 func (f *fixture) list(t *testing.T) []app.Connection {
 	t.Helper()
-	connections, _, err := f.connections.List(context.Background(), f.user, 0, "")
+	connections, _, err := f.connections.List(context.Background(), f.user, "", 0, "")
 	if err != nil {
 		t.Fatalf("List(): %v", err)
 	}
@@ -463,8 +465,9 @@ func TestARefusedRefreshAsksForANewAuthorization(t *testing.T) {
 
 	_, err := f.connections.AccessToken(context.Background(), f.user, "fake")
 	wantCode(t, err, apperr.ConnectionNeedsReauth)
-	if c := f.list(t)[0]; c.Status != app.StatusNeedsReauth {
-		t.Errorf("status %q", c.Status)
+	lost := f.list(t)[0]
+	if lost.Status != app.StatusNeedsReauth || lost.StatusReason != app.ReasonRevoked || !sameTime(lost.StatusChangedAt, f.clock.Now()) {
+		t.Errorf("lost at %v: %+v", f.clock.Now(), lost)
 	}
 	// The provider is not asked again.
 	f.provider.set(func() { f.provider.status = 0 })
@@ -476,10 +479,52 @@ func TestARefusedRefreshAsksForANewAuthorization(t *testing.T) {
 
 	// Authorizing again restores the same connection, which workflows name.
 	f.connect(t, "fake")
-	if c := f.list(t)[0]; c.ID != before.ID || c.Status != app.StatusConnected {
-		t.Errorf("after authorizing again: %+v, before %+v", c, before)
+	restored := f.list(t)[0]
+	if restored.ID != before.ID || restored.Status != app.StatusConnected || restored.StatusReason != "" {
+		t.Errorf("after authorizing again: %+v, before %+v", restored, before)
 	}
 	f.token(t)
+
+	// Authorizing once more changes nothing to since when it is connected.
+	f.clock.Advance(time.Minute)
+	f.connect(t, "fake")
+	if again := f.list(t)[0]; !again.StatusChangedAt.Equal(restored.StatusChangedAt) {
+		t.Errorf("connected since %v, then since %v", restored.StatusChangedAt, again.StatusChangedAt)
+	}
+}
+
+// sameTime forgives the precision of PostgreSQL.
+func sameTime(a, b time.Time) bool { return a.Sub(b).Abs() < time.Millisecond }
+
+func TestAnAccessThatCannotBeRenewedHasExpired(t *testing.T) {
+	f := newFixture(t)
+	f.provider.set(func() { f.provider.withoutRefresh = true })
+	f.connect(t, "fake")
+	f.clock.Advance(2 * time.Hour)
+	_, err := f.connections.AccessToken(context.Background(), f.user, "fake")
+	wantCode(t, err, apperr.ConnectionNeedsReauth)
+	if c := f.list(t)[0]; c.Status != app.StatusNeedsReauth || c.StatusReason != app.ReasonExpired {
+		t.Errorf("connection: %+v", c)
+	}
+}
+
+func TestGetOneConnection(t *testing.T) {
+	f := newFixture(t)
+	ctx := context.Background()
+	f.connect(t, "fake")
+	f.connect(t, "other")
+	want := f.list(t)[1]
+	got, err := f.connections.Get(ctx, f.user, want.ID.String())
+	if err != nil || got.ID != want.ID || got.ProviderID != "other" || !slices.Equal(got.Scopes, []string{"read", "write"}) {
+		t.Errorf("Get() = %+v, %v", got, err)
+	}
+	// The connection of someone else is as absent as one that never was.
+	_, err = f.connections.Get(ctx, uuid.NewV7(), want.ID.String())
+	wantCode(t, err, apperr.ConnectionNotFound)
+	for _, unknown := range []string{uuid.NewV7().String(), "", "not an id"} {
+		_, err = f.connections.Get(ctx, f.user, unknown)
+		wantCode(t, err, apperr.ConnectionNotFound)
+	}
 }
 
 func TestAnOutageKeepsTheConnection(t *testing.T) {
@@ -645,22 +690,28 @@ func TestListPagesTheConnectionsOfOneUser(t *testing.T) {
 	f.connect(t, "other")
 	ctx := context.Background()
 
-	first, cursor, err := f.connections.List(ctx, f.user, 1, "")
+	first, cursor, err := f.connections.List(ctx, f.user, "", 1, "")
 	if err != nil || len(first) != 1 || first[0].ProviderID != "fake" || cursor == "" {
 		t.Fatalf("first page: %+v %q %v", first, cursor, err)
 	}
-	second, last, err := f.connections.List(ctx, f.user, 1, cursor)
+	second, last, err := f.connections.List(ctx, f.user, "", 1, cursor)
 	if err != nil || len(second) != 1 || second[0].ProviderID != "other" || last != "" {
 		t.Fatalf("second page: %+v %q %v", second, last, err)
 	}
-	if others, _, err := f.connections.List(ctx, uuid.NewV7(), 0, cursor); err != nil || len(others) != 0 {
+	if others, _, err := f.connections.List(ctx, uuid.NewV7(), "", 0, cursor); err != nil || len(others) != 0 {
 		t.Errorf("another user: %+v %v", others, err)
+	}
+	if one, next, err := f.connections.List(ctx, f.user, "other", 0, ""); err != nil || len(one) != 1 || one[0].ProviderID != "other" || next != "" {
+		t.Errorf("one service: %+v %q %v", one, next, err)
+	}
+	if none, _, err := f.connections.List(ctx, f.user, "unregistered", 0, ""); err != nil || len(none) != 0 {
+		t.Errorf("a service without connection: %+v %v", none, err)
 	}
 	for _, bad := range []struct {
 		limit  int
 		cursor string
 	}{{limit: -1}, {limit: 101}, {cursor: "not a cursor"}} {
-		_, _, err := f.connections.List(ctx, f.user, bad.limit, bad.cursor)
+		_, _, err := f.connections.List(ctx, f.user, "", bad.limit, bad.cursor)
 		wantCode(t, err, apperr.RequestInvalid)
 	}
 }

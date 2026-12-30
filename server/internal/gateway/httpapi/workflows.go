@@ -23,6 +23,7 @@ type Workflows interface {
 	Get(ctx context.Context, in *workflowv1.GetRequest, opts ...grpc.CallOption) (*workflowv1.GetResponse, error)
 	List(ctx context.Context, in *workflowv1.ListRequest, opts ...grpc.CallOption) (*workflowv1.ListResponse, error)
 	Patch(ctx context.Context, in *workflowv1.PatchRequest, opts ...grpc.CallOption) (*workflowv1.PatchResponse, error)
+	ListDependents(ctx context.Context, in *workflowv1.ListDependentsRequest, opts ...grpc.CallOption) (*workflowv1.ListDependentsResponse, error)
 	Delete(ctx context.Context, in *workflowv1.DeleteRequest, opts ...grpc.CallOption) (*workflowv1.DeleteResponse, error)
 	GetVersion(ctx context.Context, in *workflowv1.GetVersionRequest, opts ...grpc.CallOption) (*workflowv1.GetVersionResponse, error)
 }

@@ -195,7 +195,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * A connected service, with what it allows and the workflows that depend on it
+         * @description Codes: `auth.unauthenticated`, `connection.not_found`.
+         */
+        get: operations["getConnection"];
         put?: never;
         post?: never;
         /**
@@ -546,9 +550,38 @@ export interface components {
             serviceId: components["schemas"]["CatalogId"];
             /** @enum {string} */
             status: "connected" | "needs_reauth";
+            /**
+             * @description Why the service has to be connected again, only with `needs_reauth`. `revoked`: the service
+             *     refuses the access it gave, withdrawn by the user or by the service. `expired`: the access
+             *     has run out and the service gives no way to renew it.
+             * @enum {string}
+             */
+            statusReason?: "revoked" | "expired";
+            /** @description Since when the connection has its status. */
+            statusChangedAt?: components["schemas"]["Timestamp"];
             /** @description Name of the third-party account. */
             accountLabel?: string;
             createdAt: components["schemas"]["Timestamp"];
+            /**
+             * @description What the user has allowed, from the `permissions` of the service in `/about.json`. One that
+             *     is listed there and not here was refused, or is asked for since a later version. Absent when
+             *     none is known.
+             */
+            permissions?: components["schemas"]["Permission"][];
+            /**
+             * @description Workflows that use the service, newest first, paused ones included. Absent when they cannot
+             *     be read for now, as `dependentCount`.
+             */
+            dependents?: components["schemas"]["Dependent"][];
+            /** @description How many workflows use the service, more than `dependents` holds above 50. */
+            dependentCount?: number;
+        };
+        /** @description A workflow that uses a service. */
+        Dependent: {
+            /** Format: uuid */
+            workflowId: string;
+            name: string;
+            enabled: boolean;
         };
         ConnectionPage: {
             items: components["schemas"]["Connection"][];
@@ -1110,6 +1143,8 @@ export interface operations {
     listConnections: {
         parameters: {
             query?: {
+                /** @description Keeps only the connection to this service, so one item at most. */
+                serviceId?: components["schemas"]["CatalogId"];
                 limit?: components["parameters"]["Limit"];
                 /** @description `nextCursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
@@ -1167,6 +1202,33 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["ValidationFailed"];
             503: components["responses"]["Unavailable"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connection. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Connection"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["Error"];
         };
     };

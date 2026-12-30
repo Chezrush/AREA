@@ -281,6 +281,14 @@ tables of all four schemas are **built**.
   that two calls never refresh it at once. A provider that answers `invalid_grant` puts the
   connection in `needs_reauth`, as does a provider that refuses the token during a poll or a
   reaction; an outage leaves it connected. (**Built**)
+- A lost connection keeps why and since when. `revoked`: the provider refuses the access, whether the
+  user or the provider withdrew it, which no provider tells apart. `expired`: the access has run out and
+  the provider gave no refresh token. The first loss is kept until the user connects again. (**Built**)
+- `GET /api/v1/connections` and `GET /api/v1/connections/{connectionId}` also say what the user allowed,
+  in the words of the catalogue, and which workflows depend on the service. The gateway asks `workflow`
+  for those of a whole page in one call (`ListDependents`, 50 per provider with their total, from the
+  current version of each workflow). When `workflow` does not answer, the connections are still
+  returned, without these two fields. (**Built**)
 - A refresh holds a row lock, and so a database connection, during its call to the provider: the
   lock is what keeps a rotated refresh token from being lost, across replicas too. Each replica
   therefore runs at most two refreshes per provider; the others wait in memory, at most

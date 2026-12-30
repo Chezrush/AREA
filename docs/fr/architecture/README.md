@@ -295,6 +295,15 @@ tables des quatre schémas sont **construites**.
   pour que deux appels ne le rafraîchissent pas en même temps. Un fournisseur qui répond
   `invalid_grant` fait passer la connexion en `needs_reauth`, de même qu'un fournisseur qui refuse le
   jeton pendant un poll ou une réaction ; une panne la laisse connectée. (**Construit**)
+- Une connexion perdue garde sa raison et sa date. `revoked` : le fournisseur refuse l'accès, retiré par
+  l'utilisateur ou par le fournisseur, qu'aucun ne distingue. `expired` : l'accès est arrivé à son terme
+  et le fournisseur n'a pas donné de refresh token. La première perte est gardée jusqu'à ce que
+  l'utilisateur se reconnecte. (**Construit**)
+- `GET /api/v1/connections` et `GET /api/v1/connections/{connectionId}` disent aussi ce que
+  l'utilisateur a autorisé, avec les mots du catalogue, et quels workflows dépendent du service. La
+  gateway demande à `workflow` ceux de toute une page en un appel (`ListDependents`, 50 par fournisseur
+  avec leur total, d'après la version courante de chaque workflow). Quand `workflow` ne répond pas, les
+  connexions sont quand même renvoyées, sans ces deux champs. (**Construit**)
 - Un rafraîchissement garde un verrou de ligne, donc une connexion à la base, pendant son appel au
   fournisseur : c'est ce verrou qui évite de perdre un refresh token remplacé, y compris entre
   réplicas. Chaque réplica en lance donc au plus deux à la fois par fournisseur ; les autres attendent en

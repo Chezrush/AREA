@@ -9,11 +9,11 @@ import "google/protobuf/timestamp.proto";
 // ConnectorService is the only way to reach third parties: it owns the
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
-// Callers: gateway (GetCatalog, ListConnections, StartConnection,
+// Callers: gateway (GetCatalog, ListConnections, GetConnection, StartConnection,
 // CompleteConnection, IngestWebhook), workflow (GetCatalog), engine
 // (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
 //
-// ListConnections, StartConnection and CompleteConnection act for the user that
+// ListConnections, GetConnection, StartConnection and CompleteConnection act for the user that
 // the gateway token names: no request carries a user_id.
 //
 // Poll, Execute, Subscribe and Unsubscribe run in the background, without a
@@ -57,6 +57,12 @@ service ConnectorService {
   // Errors: INVALID_ARGUMENT (request.invalid: unreadable cursor),
   // UNAUTHENTICATED.
   rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
+
+  // GetConnection returns one connection of the user. It never returns a token.
+  //
+  // Errors: NOT_FOUND (connection.not_found: unknown, or another user's),
+  // UNAUTHENTICATED.
+  rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse);
 
   // StartConnection begins an OAuth 2.0 authorization code flow and returns
   // where to send the browser. The state is bound to the user, is used once and
@@ -364,6 +370,15 @@ enum ConnectionStatus {
   CONNECTION_STATUS_NEEDS_REAUTH = 2;
 }
 
+// ConnectionStatusReason tells why a connection has to be authorized again.
+enum ConnectionStatusReason {
+  CONNECTION_STATUS_REASON_UNSPECIFIED = 0;
+  // The provider refuses the access it gave: the user or the provider withdrew it.
+  CONNECTION_STATUS_REASON_REVOKED = 1;
+  // The access has run out and the provider gave no way to renew it.
+  CONNECTION_STATUS_REASON_EXPIRED = 2;
+}
+
 // Connection is a third-party account that a user has connected.
 message Connection {
   string id = 1;
@@ -372,6 +387,12 @@ message Connection {
   // Name of the third-party account; empty when the provider gives none.
   string account_label = 4;
   google.protobuf.Timestamp created_at = 5;
+  // The permissions of the catalogue whose scope the provider granted.
+  repeated Permission permissions = 6;
+  // Unspecified unless the status is CONNECTION_STATUS_NEEDS_REAUTH.
+  ConnectionStatusReason status_reason = 7;
+  // Since when the status holds.
+  google.protobuf.Timestamp status_changed_at = 8;
 }
 
 // ListConnectionsRequest asks for one page.
@@ -380,6 +401,8 @@ message ListConnectionsRequest {
   int32 limit = 1;
   // next_cursor of the previous page; empty for the first one. Opaque.
   string cursor = 2;
+  // Keeps only the connection to this provider. Empty: every connection.
+  string provider_id = 3;
 }
 
 // ListConnectionsResponse is one page of connections.
@@ -387,6 +410,16 @@ message ListConnectionsResponse {
   repeated Connection connections = 1;
   // Empty on the last page.
   string next_cursor = 2;
+}
+
+// GetConnectionRequest names one connection.
+message GetConnectionRequest {
+  string connection_id = 1;
+}
+
+// GetConnectionResponse carries the connection.
+message GetConnectionResponse {
+  Connection connection = 1;
 }
 
 // StartConnectionRequest names the provider to authorize.
