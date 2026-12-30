@@ -9,6 +9,26 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 ### Added
 
 - A workflow can hold `review` nodes (#345, first part): the value to review, a delay from 1 minute to 30 days, and what happens without an answer (`expired` by default, `rejected` or `approved`). They are checked on save, exported, imported and named in the history. The engine does not wait on them yet: a run that reaches one fails with `step.unsupported_node`.
+- Google action `event_starting`: an event of the primary calendar starts in a few minutes, with no new permission. The refusals of Google now say what to do (#607).
+- Google action `new_file`: a file appears in a Drive folder. It needs a new permission: a Google account that is already connected must be connected again (#608).
+- Google reaction `send_email`: send a text email with Gmail. It needs a new permission (connect the account again). Gmail has no idempotency key, so a retry after a lost answer can send it twice (#609).
+- Google reaction `append_row`: add a row to a Google Sheet, its values stored as text so that none becomes a formula, unless the user opts in. It needs a new permission (connect the account again). A retry after a lost answer can add the row twice (#610).
+- GitHub action `new_pull_request`: a pull request is opened in a repository, with its title, author, branches and link (#611).
+- GitHub action `new_commit`: a commit reaches a branch, in order and once, merges and forced pushes included (#612).
+- GitHub action `new_release`: a release is published, drafts ignored until then (#613).
+- GitHub reaction `create_issue`: open an issue. GitHub has no idempotency key, so a retry after a lost answer can open a second one (#614).
+- GitHub reaction `add_label`: add an existing label to an issue or a pull request; an unknown label is refused, never created (#615).
+- Microsoft service (#23): connect a personal, work or school Microsoft account through Microsoft Graph. Needs `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`; see [Microsoft](docs/en/providers/microsoft.md).
+- Microsoft action `new_email` (#602): a new email arrives in the Outlook inbox, with its sender, subject and preview; the emails already there are not replayed.
+- Microsoft action `event_starting` (#603): an event of the Outlook calendar is about to start, 5 minutes to a day before.
+- Microsoft reaction `send_email` (#604): send a text email from the Outlook account of the user to ten recipients at most. Microsoft cannot deduplicate it, so a retry can send twice.
+- Microsoft reaction `create_event` (#605): create an event in the Outlook calendar with a title, a start, a duration and a time zone. A retry carries the same transaction id, which Microsoft uses to avoid a duplicate.
+- Microsoft reaction `save_file` (#606): save a text file in a folder of OneDrive. A path that leaves the folder is refused, and a file that exists is not overwritten.
+- Twitch service (#22): connect a Twitch account. Its tokens are validated before each use, as Twitch requires, and a refresh token that Twitch refuses asks the user to connect again. Needs `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`; see [Twitch](docs/en/providers/twitch.md).
+- Twitch action `stream_online` (#598): a followed channel goes live, once per stream.
+- Twitch action `new_follower` (#599): someone follows the channel of the user; the existing followers are not replayed.
+- Twitch reaction `send_chat_message` (#600): post in the chat of a channel in the name of the user. Twitch cannot deduplicate it, so a retry can post twice.
+- Twitch reaction `update_channel` (#601): change the title of the channel and, if given, its category; an unknown category is refused before anything changes.
 - `GET /v1/store/templates` lists and searches nine official templates, and `GET /v1/store/templates/{slug}` tells what one does, what the user has of each service it needs and what they have to fill in, in English and French (#492). The templates are files of `server/templates`, checked against the real catalogue by the CI, and a search ignores the case and the accents: see [the official templates](docs/en/server/official-templates.md).
 - `POST /v1/workflows/import` creates a paused workflow from an exported file, after the checks of a save, and binds it to the accounts of the user (#375). A damaged, unknown or invalid file and a service that is not connected are refused with nothing created; `dryRun` lists the services, the settings to fill in and the personal parameters that the file fills with a reference. A file cannot name an account. An error can now carry the `serviceId` to connect.
 - `POST /v1/store/templates/{slug}/install` creates a paused workflow from an official template with the accounts and the settings of the user, in English or French (#493). A service that is not connected and an empty required setting are named, and nothing is created.
