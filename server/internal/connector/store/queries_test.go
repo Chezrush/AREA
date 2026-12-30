@@ -219,3 +219,61 @@ func TestARefreshIsStoredAfterItsDeadline(t *testing.T) {
 		t.Fatalf("GetTokens() = %q, %v", tokens.AccessToken, err)
 	}
 }
+
+// Connections lost before the reason was kept get one, as of their last change.
+func TestStatusMigrationKeepsTheConnections(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.NewPool(t)
+	sqlDB := stdlib.OpenDBFromPool(pool)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	p, err := goose.NewProvider(goose.DialectPostgres, sqlDB, migrations.FS)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const version = 20261227120000
+	if _, err := p.UpTo(ctx, version-1); err != nil {
+		t.Fatal(err)
+	}
+	insert := func(provider, status string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `INSERT INTO connections (id, user_id, provider_id, status, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)`,
+			newID(), newID(), provider, status, at(now), at(now.Add(time.Hour))); err != nil {
+			t.Fatalf("insert: %v", err)
+		}
+	}
+	insert("github", "connected")
+	insert("google", "needs_reauth")
+	if _, err := p.UpTo(ctx, version); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	// A replica of the previous version still writes during the deployment.
+	insert("spotify", "needs_reauth")
+	for provider, want := range map[string]struct{ reason, since string }{
+		"github": {"none", "13:00"}, "google": {"revoked", "13:00"}, "spotify": {"none", ""},
+	} {
+		var reason, since string
+		if err := pool.QueryRow(ctx, `SELECT coalesce(status_reason, 'none'), to_char(status_changed_at AT TIME ZONE 'UTC', 'HH24:MI') FROM connections WHERE provider_id = $1`, provider).
+			Scan(&reason, &since); err != nil || reason != want.reason || want.since != "" && since != want.since {
+			t.Errorf("%s: %q since %q, %v", provider, reason, since, err)
+		}
+	}
+	if _, err := p.DownTo(ctx, version-1); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+}
+
+func TestTheFirstLossOfAConnectionIsKept(t *testing.T) {
+	ctx := context.Background()
+	_, q := newQueries(t)
+	userID := newID()
+	connection := connect(t, q, userID, "octocat")
+	for i, reason := range []string{"expired", "revoked"} {
+		if err := q.MarkNeedsReauth(ctx, db.MarkNeedsReauthParams{ID: connection.ID, Reason: reason, Now: at(now.Add(time.Duration(i+1) * time.Hour))}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lost, err := q.GetConnection(ctx, db.GetConnectionParams{ID: connection.ID, UserID: userID})
+	if err != nil || lost.StatusReason.String != "expired" || !lost.StatusChangedAt.Time.Equal(now.Add(time.Hour)) {
+		t.Errorf("connection: %+v, %v", lost, err)
+	}
+}

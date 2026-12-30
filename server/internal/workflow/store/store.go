@@ -57,7 +57,7 @@ func (s *Store) Create(ctx context.Context, w app.Workflow, key *app.Key, maxPer
 			return app.ErrLimitReached
 		}
 		if _, err := q.CreateWorkflow(ctx, db.CreateWorkflowParams{
-			ID: id(w.ID), UserID: id(w.UserID), Name: w.Name, Enabled: w.Enabled, Now: timestamp(w.CreatedAt),
+			ID: id(w.ID), UserID: id(w.UserID), Name: w.Name, Description: w.Description, Enabled: w.Enabled, Now: timestamp(w.CreatedAt),
 		}); err != nil {
 			return err
 		}
@@ -82,7 +82,7 @@ func useKey(ctx context.Context, q *db.Queries, w app.Workflow, key app.Key) err
 	}
 	rows, err := q.CreateIdempotencyKey(ctx, db.CreateIdempotencyKeyParams{
 		ID: id(uuid.NewV7()), UserID: id(w.UserID), Key: key.Value, RequestDigest: key.Digest,
-		WorkflowID: id(w.ID), VersionID: id(w.VersionID), Now: timestamp(w.CreatedAt),
+		WorkflowID: id(w.ID), VersionID: id(w.VersionID), Enabled: w.Enabled, Now: timestamp(w.CreatedAt),
 	})
 	if err != nil {
 		return err
@@ -100,13 +100,14 @@ func (s *Store) Creation(ctx context.Context, userID uuid.UUID, key string) (app
 		return app.Creation{}, readError("read idempotency key", err)
 	}
 	return app.Creation{
-		WorkflowID: row.WorkflowID.Bytes, VersionID: row.VersionID.Bytes,
+		WorkflowID: row.WorkflowID.Bytes, VersionID: row.VersionID.Bytes, Enabled: row.Enabled,
 		Digest: row.RequestDigest, CreatedAt: row.CreatedAt.Time.UTC(),
 	}, nil
 }
 
-// Update saves the next version of a workflow of the user.
-func (s *Store) Update(ctx context.Context, userID, workflowID uuid.UUID, name string, graph *workflowv1.Graph, versionID uuid.UUID, now time.Time) (app.Workflow, error) {
+// Update saves the next version of a workflow of the user that is still at
+// revision.
+func (s *Store) Update(ctx context.Context, userID, workflowID uuid.UUID, revision int64, change app.Change, graph *workflowv1.Graph, versionID uuid.UUID, now time.Time) (app.Workflow, error) {
 	encoded, err := encode(graph)
 	if err != nil {
 		return app.Workflow{}, err
@@ -116,7 +117,7 @@ func (s *Store) Update(ctx context.Context, userID, workflowID uuid.UUID, name s
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
 		var err error
-		row, err = q.UpdateWorkflow(ctx, db.UpdateWorkflowParams{ID: id(workflowID), UserID: id(userID), Name: name, Now: timestamp(now)})
+		row, err = q.UpdateWorkflow(ctx, db.UpdateWorkflowParams(changeParams(userID, workflowID, &revision, change, now)))
 		if err != nil {
 			return err
 		}
@@ -131,15 +132,14 @@ func (s *Store) Update(ctx context.Context, userID, workflowID uuid.UUID, name s
 	return workflow(row, version)
 }
 
-// SetEnabled changes the state of a workflow of the user, without a version.
-func (s *Store) SetEnabled(ctx context.Context, userID, workflowID uuid.UUID, enabled bool, now time.Time) (app.Workflow, error) {
+// Patch changes a workflow of the user, without a version. With a revision, it
+// must still be at it.
+func (s *Store) Patch(ctx context.Context, userID, workflowID uuid.UUID, revision *int64, change app.Change, now time.Time) (app.Workflow, error) {
 	var row db.GetWorkflowRow
 	// The update locks the row, so the version read after it is the current one.
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
-		if _, err := q.SetWorkflowEnabled(ctx, db.SetWorkflowEnabledParams{
-			ID: id(workflowID), UserID: id(userID), Enabled: enabled, Now: timestamp(now),
-		}); err != nil {
+		if _, err := q.PatchWorkflow(ctx, changeParams(userID, workflowID, revision, change, now)); err != nil {
 			return err
 		}
 		var err error
@@ -147,9 +147,27 @@ func (s *Store) SetEnabled(ctx context.Context, userID, workflowID uuid.UUID, en
 		return err
 	})
 	if err != nil {
-		return app.Workflow{}, readError("set workflow state", err)
+		return app.Workflow{}, readError("patch workflow", err)
 	}
 	return workflow(row.Workflow, row.WorkflowVersion)
+}
+
+// changeParams leaves null what change keeps, and the revision when any will do.
+func changeParams(userID, workflowID uuid.UUID, revision *int64, change app.Change, now time.Time) db.PatchWorkflowParams {
+	params := db.PatchWorkflowParams{ID: id(workflowID), UserID: id(userID), Now: timestamp(now)}
+	if revision != nil {
+		params.Revision = pgtype.Int8{Int64: *revision, Valid: true}
+	}
+	if change.Name != nil {
+		params.Name = pgtype.Text{String: *change.Name, Valid: true}
+	}
+	if change.Description != nil {
+		params.Description = pgtype.Text{String: *change.Description, Valid: true}
+	}
+	if change.Enabled != nil {
+		params.Enabled = pgtype.Bool{Bool: *change.Enabled, Valid: true}
+	}
+	return params
 }
 
 // Delete removes a workflow of the user that is still at revision.
@@ -176,31 +194,33 @@ func (s *Store) Version(ctx context.Context, userID, versionID uuid.UUID) (app.V
 	if err != nil {
 		return app.Version{}, readError("read workflow version", err)
 	}
-	graph, err := decode(row.Graph)
-	if err != nil {
-		return app.Version{}, err
-	}
-	return app.Version{
-		ID: row.ID.Bytes, WorkflowID: row.WorkflowID.Bytes, Number: row.Version,
-		Graph: graph, CreatedAt: row.CreatedAt.Time.UTC(),
-	}, nil
+	return version(row)
 }
 
-// List returns the workflows of the user, newest first.
-func (s *Store) List(ctx context.Context, userID uuid.UUID, before *app.Cursor, limit int) ([]app.Workflow, error) {
-	params := db.ListWorkflowsParams{UserID: id(userID), PageSize: int32(limit)} //nolint:gosec // G115: app bounds it
-	if before != nil {
-		params.BeforeCreatedAt, params.BeforeID = timestamp(before.CreatedAt), id(before.ID)
-	}
-	rows, err := s.queries.ListWorkflows(ctx, params)
+// VersionByNumber returns a version of a workflow of the user by its number.
+func (s *Store) VersionByNumber(ctx context.Context, userID, workflowID uuid.UUID, number int32) (app.Version, error) {
+	row, err := s.queries.GetWorkflowVersionByNumber(ctx, db.GetWorkflowVersionByNumberParams{
+		WorkflowID: id(workflowID), UserID: id(userID), Version: number,
+	})
 	if err != nil {
-		return nil, fmt.Errorf("list workflows: %w", err)
+		return app.Version{}, readError("read workflow version", err)
 	}
-	list := make([]app.Workflow, len(rows))
+	return version(row)
+}
+
+// ListVersions returns the versions of a workflow of the user, newest first.
+func (s *Store) ListVersions(ctx context.Context, userID, workflowID uuid.UUID, before *int32, limit int) ([]app.VersionSummary, error) {
+	params := db.ListWorkflowVersionsParams{WorkflowID: id(workflowID), UserID: id(userID), PageSize: int32(limit)} //nolint:gosec // G115: app bounds it
+	if before != nil {
+		params.Before = pgtype.Int4{Int32: *before, Valid: true}
+	}
+	rows, err := s.queries.ListWorkflowVersions(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("list workflow versions: %w", err)
+	}
+	list := make([]app.VersionSummary, len(rows))
 	for i, row := range rows {
-		if list[i], err = workflow(row.Workflow, row.WorkflowVersion); err != nil {
-			return nil, err
-		}
+		list[i] = app.VersionSummary{ID: row.ID.Bytes, Number: row.Version, Nodes: row.NodeCount, CreatedAt: row.CreatedAt.Time.UTC()}
 	}
 	return list, nil
 }
@@ -213,13 +233,24 @@ func readError(doing string, err error) error {
 	return fmt.Errorf("%s: %w", doing, err)
 }
 
+func version(row db.WorkflowVersion) (app.Version, error) {
+	graph, err := decode(row.Graph)
+	if err != nil {
+		return app.Version{}, err
+	}
+	return app.Version{
+		ID: row.ID.Bytes, WorkflowID: row.WorkflowID.Bytes, Number: row.Version,
+		Graph: graph, CreatedAt: row.CreatedAt.Time.UTC(),
+	}, nil
+}
+
 func workflow(row db.Workflow, version db.WorkflowVersion) (app.Workflow, error) {
 	graph, err := decode(version.Graph)
 	if err != nil {
 		return app.Workflow{}, err
 	}
 	return app.Workflow{
-		ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name, Enabled: row.Enabled,
+		ID: row.ID.Bytes, UserID: row.UserID.Bytes, Name: row.Name, Description: row.Description, Enabled: row.Enabled,
 		Version: row.Version, VersionID: version.ID.Bytes, Revision: row.Revision, Graph: graph,
 		CreatedAt: row.CreatedAt.Time.UTC(), UpdatedAt: row.UpdatedAt.Time.UTC(),
 	}, nil

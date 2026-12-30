@@ -75,6 +75,8 @@ const (
 	GreaterThan
 	LessThan
 	Exists
+	NotEquals
+	IsEmpty
 )
 
 // Branch is which way an edge leaves its node.
@@ -91,7 +93,7 @@ const (
 type Test struct {
 	Value     string // one reference, such as {{ trigger.title }}
 	Operator  Operator
-	CompareTo *string // nil with Exists
+	CompareTo *string // nil with Exists and IsEmpty
 }
 
 // Node is the trigger, a reaction or the condition of a graph.

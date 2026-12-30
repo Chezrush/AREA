@@ -11,9 +11,46 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const consumeAppTicket = `-- name: ConsumeAppTicket :one
+DELETE FROM oauth_states
+WHERE state_hash = $1 AND user_id = $2 AND expires_at > $3
+    AND code IS NOT NULL
+RETURNING id, user_id, provider_id, key_id, code_verifier, code
+`
+
+type ConsumeAppTicketParams struct {
+	StateHash []byte
+	UserID    pgtype.UUID
+	Now       pgtype.Timestamptz
+}
+
+type ConsumeAppTicketRow struct {
+	ID           pgtype.UUID
+	UserID       pgtype.UUID
+	ProviderID   string
+	KeyID        pgtype.Text
+	CodeVerifier []byte
+	Code         []byte
+}
+
+func (q *Queries) ConsumeAppTicket(ctx context.Context, arg ConsumeAppTicketParams) (ConsumeAppTicketRow, error) {
+	row := q.db.QueryRow(ctx, consumeAppTicket, arg.StateHash, arg.UserID, arg.Now)
+	var i ConsumeAppTicketRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.ProviderID,
+		&i.KeyID,
+		&i.CodeVerifier,
+		&i.Code,
+	)
+	return i, err
+}
+
 const consumeOAuthState = `-- name: ConsumeOAuthState :one
 DELETE FROM oauth_states
 WHERE state_hash = $1 AND user_id = $2 AND expires_at > $3
+    AND return_url IS NULL
 RETURNING id, user_id, provider_id, key_id, code_verifier
 `
 
@@ -32,7 +69,8 @@ type ConsumeOAuthStateRow struct {
 }
 
 // Deleting is what makes a state single use, even for two callbacks at the same moment.
-// Scoped by user: the callback of someone else neither completes nor cancels a flow.
+// Scoped by user: the callback of someone else neither completes nor cancels a flow. A flow of the
+// app never ends here.
 func (q *Queries) ConsumeOAuthState(ctx context.Context, arg ConsumeOAuthStateParams) (ConsumeOAuthStateRow, error) {
 	row := q.db.QueryRow(ctx, consumeOAuthState, arg.StateHash, arg.UserID, arg.Now)
 	var i ConsumeOAuthStateRow
@@ -47,10 +85,10 @@ func (q *Queries) ConsumeOAuthState(ctx context.Context, arg ConsumeOAuthStatePa
 }
 
 const createOAuthState = `-- name: CreateOAuthState :exec
-INSERT INTO oauth_states (id, state_hash, user_id, provider_id, key_id, code_verifier, expires_at)
+INSERT INTO oauth_states (id, state_hash, user_id, provider_id, key_id, code_verifier, expires_at, return_url, code)
 VALUES (
     $1, $2, $3, $4, $5,
-    $6, $7
+    $6, $7, $8, $9
 )
 `
 
@@ -62,6 +100,8 @@ type CreateOAuthStateParams struct {
 	KeyID        pgtype.Text
 	CodeVerifier []byte
 	ExpiresAt    pgtype.Timestamptz
+	ReturnUrl    pgtype.Text
+	Code         []byte
 }
 
 func (q *Queries) CreateOAuthState(ctx context.Context, arg CreateOAuthStateParams) error {
@@ -73,6 +113,8 @@ func (q *Queries) CreateOAuthState(ctx context.Context, arg CreateOAuthStatePara
 		arg.KeyID,
 		arg.CodeVerifier,
 		arg.ExpiresAt,
+		arg.ReturnUrl,
+		arg.Code,
 	)
 	return err
 }
@@ -85,4 +127,39 @@ WHERE expires_at <= $1
 func (q *Queries) DeleteExpiredOAuthStates(ctx context.Context, now pgtype.Timestamptz) error {
 	_, err := q.db.Exec(ctx, deleteExpiredOAuthStates, now)
 	return err
+}
+
+const takeAppState = `-- name: TakeAppState :one
+DELETE FROM oauth_states
+WHERE state_hash = $1 AND expires_at > $2 AND return_url IS NOT NULL AND code IS NULL
+RETURNING id, user_id, provider_id, key_id, code_verifier, return_url
+`
+
+type TakeAppStateParams struct {
+	StateHash []byte
+	Now       pgtype.Timestamptz
+}
+
+type TakeAppStateRow struct {
+	ID           pgtype.UUID
+	UserID       pgtype.UUID
+	ProviderID   string
+	KeyID        pgtype.Text
+	CodeVerifier []byte
+	ReturnUrl    pgtype.Text
+}
+
+// Not scoped by user: the browser of the app has no session.
+func (q *Queries) TakeAppState(ctx context.Context, arg TakeAppStateParams) (TakeAppStateRow, error) {
+	row := q.db.QueryRow(ctx, takeAppState, arg.StateHash, arg.Now)
+	var i TakeAppStateRow
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.ProviderID,
+		&i.KeyID,
+		&i.CodeVerifier,
+		&i.ReturnUrl,
+	)
+	return i, err
 }

@@ -22,6 +22,8 @@ type fakeProviders struct {
 	requests []string
 	// discordDown answers 503 to every message, recorded as "REFUSED POST ...".
 	discordDown bool
+	// commentsDown does the same to the comments on GitHub.
+	commentsDown bool
 }
 
 func newFakeProviders(t *testing.T) *fakeProviders {
@@ -58,10 +60,17 @@ func (f *fakeProviders) serve(w http.ResponseWriter, r *http.Request) {
 	switch path := r.URL.Path; {
 	case path == "/login/oauth/access_token":
 		answer(http.StatusOK, map[string]any{"access_token": "github-token", "token_type": "bearer", "scope": "public_repo"})
+	case path == "/user/repos":
+		answer(http.StatusOK, []map[string]any{{"full_name": "octo/repo"}})
+	case path == "/applications/fake-github_client_id/token" && r.Method == http.MethodDelete:
+		w.WriteHeader(http.StatusNoContent)
 	case path == "/user":
 		answer(http.StatusOK, map[string]any{"id": 42, "login": "ada"})
 	case path == "/repos/octo/repo/issues" && r.Method == http.MethodGet:
 		answer(http.StatusOK, f.issues)
+	case strings.HasPrefix(path, "/repos/octo/repo/issues/") && r.Method == http.MethodPost && f.commentsDown:
+		f.requests[len(f.requests)-1] = "REFUSED " + f.requests[len(f.requests)-1]
+		answer(http.StatusServiceUnavailable, map[string]any{"message": "Service Unavailable"})
 	case strings.HasPrefix(path, "/repos/octo/repo/issues/") && strings.HasSuffix(path, "/comments") && r.Method == http.MethodPost:
 		answer(http.StatusCreated, map[string]any{"id": 7, "html_url": "https://github.com" + path + "#issuecomment-7"})
 	case path == "/api/oauth2/token":
@@ -104,6 +113,13 @@ func (f *fakeProviders) setDiscordDown(down bool) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.discordDown = down
+}
+
+// setCommentsDown makes GitHub refuse the comments, or accept them again.
+func (f *fakeProviders) setCommentsDown(down bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.commentsDown = down
 }
 
 // received returns the requests that start with prefix.
