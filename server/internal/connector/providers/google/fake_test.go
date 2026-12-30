@@ -23,8 +23,8 @@ type email struct {
 	id, from, subject string
 }
 
-// fake is Gmail and Google Calendar. With a status it gives that answer to every
-// request.
+// fake is the APIs of Google that the provider calls. With a status it gives that
+// answer to every request.
 type fake struct {
 	status int
 	header map[string]string
@@ -35,6 +35,14 @@ type fake struct {
 	events map[string]string // by id, the body that created it
 	// deleted holds the emails that the history names but that are gone.
 	deleted []string
+	// calendar holds the planned events, and pageSize how many a page lists.
+	calendar []map[string]any
+	pageSize int
+	drive    []stored
+	sent     []sent
+	sheets   map[string][][]string // the rows of each sheet
+	// scopes are those that the user granted; nil for all.
+	scopes []string
 	// expired says that Gmail no longer keeps the history asked for.
 	expired bool
 	// cancelled says that the events already created were deleted since.
@@ -70,6 +78,17 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 	case f.status != 0:
 		w.WriteHeader(f.status)
 		_, _ = io.WriteString(w, f.answer)
+	case !f.allows(r):
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, insufficientScope)
+	case strings.HasPrefix(r.URL.Path, "/drive/v3/files") && r.Method == http.MethodGet:
+		f.files(w, r)
+	case r.URL.Path == calendar && r.Method == http.MethodGet:
+		f.listEvents(w, r)
+	case r.URL.Path == gmail+"messages/send" && r.Method == http.MethodPost:
+		f.sendMail(w, body)
+	case strings.HasPrefix(r.URL.Path, "/v4/spreadsheets/") && r.Method == http.MethodPost:
+		f.appendRow(w, r, body)
 	case r.URL.Path == gmail+"profile":
 		_ = json.NewEncoder(w).Encode(map[string]string{"emailAddress": "ada@example.com", "historyId": strconv.Itoa(historyStart + len(f.inbox))})
 	case r.URL.Path == gmail+"history":
@@ -129,6 +148,25 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 	default:
 		w.WriteHeader(http.StatusNotFound)
 	}
+}
+
+// insufficientScope is the answer of Google when the token lacks the scope.
+const insufficientScope = `{"error":{"code":403,"message":"Request had insufficient authentication scopes.","errors":[{"message":"Insufficient Permission","domain":"global","reason":"insufficientPermissions"}],"status":"PERMISSION_DENIED","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"ACCESS_TOKEN_SCOPE_INSUFFICIENT","domain":"googleapis.com"}]}}`
+
+// allows checks the scope that the request needs.
+func (f *fake) allows(r *http.Request) bool {
+	needed := "gmail.metadata"
+	switch {
+	case strings.HasSuffix(r.URL.Path, "/messages/send"):
+		needed = "gmail.send"
+	case strings.HasPrefix(r.URL.Path, "/v4/spreadsheets/"):
+		needed = "spreadsheets"
+	case strings.HasPrefix(r.URL.Path, "/calendar/"):
+		needed = "calendar.events.owned"
+	case strings.HasPrefix(r.URL.Path, "/drive/"):
+		needed = "drive.metadata.readonly"
+	}
+	return f.scopes == nil || slices.Contains(f.scopes, needed)
 }
 
 // client returns a client that reaches the fake server, whatever host is asked.

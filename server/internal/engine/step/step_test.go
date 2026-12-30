@@ -38,6 +38,7 @@ var now = time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)
 
 type env struct {
 	pool      *pgxpool.Pool
+	queue     queue.Enqueuer
 	ingest    *ingest.Ingest
 	connector *remotetest.Connector
 	workflows *remotetest.Workflows
@@ -63,7 +64,7 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := &env{pool: pool, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, user: uuid.NewV7(), logs: &bytes.Buffer{}}
+	e := &env{pool: pool, queue: q, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, user: uuid.NewV7(), logs: &bytes.Buffer{}}
 	e.worker = step.New(pool, q, e.connector, e.workflows, retry, clock.NewFake(now), slog.New(slog.NewTextHandler(e.logs, nil)))
 	return e
 }
@@ -142,6 +143,15 @@ func (e *env) work(ctx context.Context, runID, nodeID string, attempt int) error
 	return e.worker.Work(ctx, &queue.Job[jobs.StepArgs]{Attempt: 1, MaxAttempts: 5, Args: jobs.StepArgs{RunID: runID, NodeID: nodeID, Attempt: attempt}})
 }
 
+func (e *env) nextRetry(ctx context.Context, t *testing.T, runID uuid.UUID) *time.Time {
+	t.Helper()
+	var at *time.Time
+	if err := e.pool.QueryRow(ctx, `SELECT next_retry_at FROM runs WHERE id = $1`, runID.String()).Scan(&at); err != nil {
+		t.Fatal(err)
+	}
+	return at
+}
+
 type runState struct {
 	status   string
 	code     string
@@ -151,6 +161,7 @@ type runState struct {
 
 type stepState struct {
 	status  string
+	skipped string
 	code    string
 	inputs  map[string]any
 	outputs map[string]any
@@ -169,7 +180,7 @@ func (e *env) state(ctx context.Context, t *testing.T, runID uuid.UUID) runState
 		s.code = *code
 	}
 	s.finished = finishedAt != nil
-	rows, err := e.pool.Query(ctx, `SELECT node_id, status, error_code, inputs, outputs FROM run_steps WHERE run_id = $1`, runID.String())
+	rows, err := e.pool.Query(ctx, `SELECT node_id, status, error_code, COALESCE(skipped_reason, ''), inputs, outputs FROM run_steps WHERE run_id = $1`, runID.String())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +191,7 @@ func (e *env) state(ctx context.Context, t *testing.T, runID uuid.UUID) runState
 		var st stepState
 		var stepCode *string
 		var in, out []byte
-		if err := rows.Scan(&node, &st.status, &stepCode, &in, &out); err != nil {
+		if err := rows.Scan(&node, &st.status, &stepCode, &st.skipped, &in, &out); err != nil {
 			t.Fatal(err)
 		}
 		if stepCode != nil {
@@ -360,8 +371,11 @@ func TestFinalFailures(t *testing.T) {
 			if a := s.steps["a"]; a.status != "failed" || a.code != tt.code {
 				t.Fatalf("step a = %+v", a)
 			}
-			if _, ran := s.steps["b"]; ran {
-				t.Fatal("b ran after a failed")
+			if b := s.steps["b"]; b.status != "skipped" || b.skipped != "previous_failed" {
+				t.Fatalf("step b = %+v, want it skipped after a failed", b)
+			}
+			if sent := e.connector.Effects(); len(sent) > 1 || (len(sent) == 1 && sent[0].ReactionID != "send_message") {
+				t.Fatalf("b ran after a failed: %+v", sent)
 			}
 		})
 	}
@@ -423,6 +437,9 @@ func TestTransientErrorIsRetriedWithGrowingDelaysThenFails(t *testing.T) {
 		if args.Attempt != attempt+1 || !at.Equal(now.Add(waits[attempt-1])) {
 			t.Fatalf("after attempt %d: next job %+v at %v, want attempt %d in %v", attempt, args, at, attempt+1, waits[attempt-1])
 		}
+		if told := e.nextRetry(ctx, t, runID); told == nil || !told.Equal(at) {
+			t.Fatalf("after attempt %d: the run announces %v, the job is due at %v", attempt, told, at)
+		}
 		// The same attempt delivered again calls nothing.
 		if err := e.work(ctx, runID.String(), "a", attempt); err != nil {
 			t.Fatal(err)
@@ -439,6 +456,9 @@ func TestTransientErrorIsRetriedWithGrowingDelaysThenFails(t *testing.T) {
 	}
 	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != "provider.unavailable" || !s.finished {
 		t.Fatalf("run = %+v", s)
+	}
+	if told := e.nextRetry(ctx, t, runID); told != nil {
+		t.Fatalf("a failed run announces an attempt at %v", told)
 	}
 	if runs, _ := e.counted(ctx, t, "failed"); runs != 1 {
 		t.Fatalf("%d failed runs counted, want one", runs)
@@ -600,6 +620,9 @@ func TestConditionTakesOneBranch(t *testing.T) {
 	}{
 		{"holds", "bug,ui", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Contains, CompareTo: new("bug")}, "yes"},
 		{"does not hold", "feature", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Contains, CompareTo: new("bug")}, "no"},
+		{"a pre-release is not equal to false", true, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.NotEquals, CompareTo: new("false")}, "yes"},
+		{"a release is equal to false", false, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.NotEquals, CompareTo: new("false")}, "no"},
+		{"is empty on a missing value", nil, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.IsEmpty}, "yes"},
 		{"exists on a missing value", nil, remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Exists}, "no"},
 	}
 	for _, tt := range tests {
@@ -610,7 +633,11 @@ func TestConditionTakesOneBranch(t *testing.T) {
 			e.drain(ctx, t)
 
 			s := e.state(ctx, t, runID)
-			if s.status != "succeeded" || len(s.steps) != 3 || s.steps[tt.ran].status != "succeeded" {
+			other := map[string]string{"yes": "no", "no": "yes"}[tt.ran]
+			if unused := s.steps[other]; unused.status != "skipped" || unused.skipped != "branch_not_taken" {
+				t.Errorf("unused branch = %+v", unused)
+			}
+			if s.status != "succeeded" || len(s.steps) != 4 || s.steps[tt.ran].status != "succeeded" {
 				t.Fatalf("run = %+v, want %s run", s, tt.ran)
 			}
 			effects := e.connector.Effects()
@@ -637,7 +664,7 @@ func TestEmptyBranchSucceeds(t *testing.T) {
 	e := newEnv(t)
 	runID := e.conditional(ctx, t, "feature", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Equals, CompareTo: new("bug")}, false)
 	e.drain(ctx, t)
-	if s := e.state(ctx, t, runID); s.status != "succeeded" || !s.finished || len(s.steps) != 2 {
+	if s := e.state(ctx, t, runID); s.status != "succeeded" || !s.finished || len(s.steps) != 3 || s.steps["yes"].skipped != "branch_not_taken" {
 		t.Fatalf("run = %+v", s)
 	}
 	if n := len(e.connector.Effects()); n != 0 {
@@ -671,6 +698,58 @@ func TestUndecidableConditionFailsTheRun(t *testing.T) {
 
 // A step delivered twice at once: the run is finished by the other execution
 // while this one calls the provider.
+// Two workers got the same attempt: the slower one drops what it did, whatever
+// that is, and queues nothing more.
+func TestAnAttemptRecordedMeanwhileIsNotRecordedAgain(t *testing.T) {
+	for name, outcome := range map[string]error{"success": nil, "transient failure": remotetest.Error(apperr.ProviderUnavailable)} {
+		for _, status := range []string{"retrying", "succeeded"} {
+			t.Run(name+" after "+status, func(t *testing.T) {
+				ctx := context.Background()
+				e := newEnv(t)
+				run := e.start(ctx, t, map[string]any{}, reaction("a", "send_message", map[string]any{}), reaction("b", "send_message", map[string]any{}))
+				if err := e.work(ctx, run.String(), "t", 1); err != nil {
+					t.Fatal(err)
+				}
+				var before string
+				e.connector.ExecuteFunc = func(remote.ExecuteRequest) (map[string]any, error) {
+					if _, err := e.pool.Exec(ctx, `INSERT INTO run_steps (id, run_id, node_id, status, outputs) VALUES (gen_random_uuid(), $1, 'a', $2, '{"by": "the other"}')`, run.String(), status); err != nil {
+						return nil, err
+					}
+					before = e.rows(ctx, t, run)
+					return map[string]any{}, outcome
+				}
+				if err := e.work(ctx, run.String(), "a", 1); err != nil {
+					t.Fatalf("work = %v, want no error", err)
+				}
+				if after := e.rows(ctx, t, run); after != before {
+					t.Errorf("the run changed:\n%s\n%s", before, after)
+				}
+				var queued int
+				err := e.pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE args->>'node_id' = 'b' OR (args->>'attempt')::int > 1`).Scan(&queued)
+				if err != nil || queued != 0 {
+					t.Errorf("%d jobs queued, %v, want none", queued, err)
+				}
+			})
+		}
+	}
+}
+
+// Without the graph, engine cannot name the nodes that follow: gateway does.
+func TestARunWhoseWorkflowStaysDownFailsWithItsStepOnly(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	run := e.start(ctx, t, map[string]any{}, reaction("a", "send_message", map[string]any{}))
+	e.workflows.Err = remotetest.Error(apperr.ServerUnavailable)
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		if err := e.work(ctx, run.String(), "t", attempt); err != nil {
+			t.Fatalf("attempt %d: %v", attempt, err)
+		}
+	}
+	if s := e.state(ctx, t, run); s.status != "failed" || s.code != string(apperr.ServerUnavailable) || len(s.steps) != 1 || s.steps["t"].status != "failed" {
+		t.Errorf("run = %+v", s)
+	}
+}
+
 func TestAStepWhoseRunFinishedMeanwhileRecordsNothing(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)

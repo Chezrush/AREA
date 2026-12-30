@@ -2,15 +2,17 @@ syntax = "proto3";
 
 package area.engine.v1;
 
+import "google/protobuf/duration.proto";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
 // EngineService drives the runs of every workflow: hooks, received events,
 // runs and their steps.
 //
-// Callers: workflow (SetHook), connector (RecordEvents, webhooks after the
-// MVP), gateway (ListRuns, GetRun, GetRunStats). Those three read the user from
-// the signed internal token issued by gateway, never from the request.
+// Callers: workflow (SetHook, LatestRuns), connector (RecordEvents, webhooks
+// after the MVP), gateway (all the others). For gateway, the user comes from the
+// signed internal token that it issued, never from the request. SetHook,
+// LatestRuns and RecordEvents take what the calling service asserts.
 //
 // Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
 // the stable code of the HTTP API and whose domain is "area.engine".
@@ -37,14 +39,82 @@ service EngineService {
   // UNAVAILABLE (database down).
   rpc RecordEvents(RecordEventsRequest) returns (RecordEventsResponse);
 
-  // ListRuns lists the caller's runs, newest first, cursor-paginated.
+  // StartRun starts a run of the caller's workflow without an event. The run and
+  // its first step job are created in one transaction, and the call returns
+  // before any step has run. The caller checked the version and the outputs with
+  // WorkflowService.PrepareRun, which also names the trigger node of that
+  // version; a version of another user could not be read by the worker.
   //
-  // Errors: INVALID_ARGUMENT (bad cursor or limit).
+  // Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID, no
+  // trigger node, unreadable key), NOT_FOUND (workflow.not_found: engine has no
+  // hook for this workflow of the caller), FAILED_PRECONDITION
+  // (idempotency.key_reused: the key started a run of another workflow or with
+  // other outputs), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+  rpc StartRun(StartRunRequest) returns (StartRunResponse);
+
+  // FindStartedRun returns the run that a request of the caller already started
+  // with its idempotency key. It is asked before PrepareRun, so that a repeated
+  // request gets its run even when the workflow changed since.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID, key
+  // empty or unreadable), FAILED_PRECONDITION (idempotency.key_reused),
+  // UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+  rpc FindStartedRun(FindStartedRunRequest) returns (FindStartedRunResponse);
+
+  // ReplayRun starts a failed run of the caller again, as a new run of the same
+  // version that begins at the failed node. The steps that had succeeded are
+  // copied, marked as reused, and not executed. The new run, its first step job
+  // and the end of the dead letter are one transaction; the failed run does not
+  // change.
+  //
+  // Reactions keep the idempotency keys of the original run. A call whose
+  // answer was lost is therefore not repeated while connector keeps its outputs;
+  // see ConnectorService.Execute for what no key can prevent.
+  //
+  // Errors: NOT_FOUND (run.not_found), FAILED_PRECONDITION (run.not_replayable:
+  // the run did not fail; run.already_replayed: it has a replay, and the request
+  // does not carry its idempotency key), INVALID_ARGUMENT (request.invalid:
+  // unreadable key), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+  rpc ReplayRun(ReplayRunRequest) returns (ReplayRunResponse);
+
+  // ListRuns lists the caller's runs, newest first, cursor-paginated. Filters
+  // combine: a run is listed when it passes all of them. A workflow of another
+  // user lists nothing, it is not NOT_FOUND.
+  //
+  // Errors: INVALID_ARGUMENT (request.validation_failed with a BadRequest
+  // detail: "from" after "to"; request.invalid: any other bad value).
   rpc ListRuns(ListRunsRequest) returns (ListRunsResponse);
+
+  // CountRuns counts the caller's runs by status and by group. With the same
+  // filters, each count is the number of runs that ListRuns lists for that
+  // status or group over all its pages.
+  //
+  // Errors: those of ListRuns.
+  rpc CountRuns(CountRunsRequest) returns (CountRunsResponse);
+
+  // LatestRuns returns the newest run of each workflow of one user, in one call.
+  // A workflow that never ran, or of another user, is left out.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: an identifier is not a UUID, or
+  // more than 1000 workflows), UNAVAILABLE (database down).
+  rpc LatestRuns(LatestRunsRequest) returns (LatestRunsResponse);
 
   // GetRun returns one run of the caller with its steps. Another user's run
   // is NOT_FOUND, never PERMISSION_DENIED.
   rpc GetRun(GetRunRequest) returns (GetRunResponse);
+
+  // ListDeadLetters lists the failed runs of the caller that the store keeps,
+  // newest first, cursor-paginated. A run enters it in the transaction that
+  // fails it: a transient failure once its attempts have run out, any other at
+  // once.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: limit or cursor),
+  // UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+  rpc ListDeadLetters(ListDeadLettersRequest) returns (ListDeadLettersResponse);
+
+  // GetDeadLetter returns one dead letter of the caller with the inputs of the
+  // failed step. Another user's is NOT_FOUND (dead_letter.not_found).
+  rpc GetDeadLetter(GetDeadLetterRequest) returns (GetDeadLetterResponse);
 
   // GetRunStats counts the caller's runs over a period of UTC days, from the
   // same rows as the history. A run counts on the day it was created.
@@ -142,6 +212,17 @@ enum RunStatus {
   RUN_STATUS_EXPIRED = 8;
 }
 
+// RunGroup is a set of runs that the clients filter on.
+enum RunGroup {
+  RUN_GROUP_UNSPECIFIED = 0;
+  // The user has something to do: the run waits for a review, or it failed
+  // because a connection is missing or no longer authorized. A failed run stays
+  // in the group once the service is connected again: it is never rewritten.
+  RUN_GROUP_ATTENTION = 1;
+  // Suspended, rejected or expired.
+  RUN_GROUP_REVIEW = 2;
+}
+
 // StepStatus is the state of one step.
 enum StepStatus {
   STEP_STATUS_UNSPECIFIED = 0;
@@ -149,8 +230,37 @@ enum StepStatus {
   STEP_STATUS_RETRYING = 2;
   STEP_STATUS_SUCCEEDED = 3;
   STEP_STATUS_FAILED = 4;
-  // Not executed: on the branch the condition did not take.
+  // Not executed, for the reason in Step.skipped_reason.
   STEP_STATUS_SKIPPED = 5;
+}
+
+// SkippedReason is why a node of a run was not executed.
+enum SkippedReason {
+  SKIPPED_REASON_UNSPECIFIED = 0;
+  // A step before it failed.
+  SKIPPED_REASON_PREVIOUS_FAILED = 1;
+  // It is on the branch that the condition did not take.
+  SKIPPED_REASON_BRANCH_NOT_TAKEN = 2;
+}
+
+// StepAttempt is one try of a step.
+message StepAttempt {
+  // Starting at 1.
+  int32 attempt = 1;
+  google.protobuf.Timestamp started_at = 2;
+  // Empty for an attempt that succeeded.
+  string error_code = 3;
+}
+
+// StepFailure is what a provider answered to a failed step, without any text of
+// its own.
+message StepFailure {
+  // HTTP status; 0 when the provider did not answer.
+  int32 provider_status = 1;
+  // Code from the closed list of connector; empty when unknown.
+  string reason = 2;
+  // Wait that the provider asked for; absent when it asked for none.
+  google.protobuf.Duration retry_after = 3;
 }
 
 // Step is one node executed in a run.
@@ -167,6 +277,14 @@ message Step {
   google.protobuf.Struct outputs = 7;
   // Stable error code, translated by clients; never a raw provider message.
   string error_code = 8;
+  // Only on a skipped step.
+  SkippedReason skipped_reason = 9;
+  // Every attempt, oldest first. Empty for a step that was never retried.
+  repeated StepAttempt attempts = 10;
+  // Last failure at the provider; absent without one.
+  StepFailure failure = 11;
+  // Executed by the run that this one replays, not by this one.
+  bool reused = 12;
 }
 
 // Run is one execution of a workflow version.
@@ -187,6 +305,16 @@ message Run {
   // Node whose step failed; empty when none did. Filled by ListRuns, which
   // carries no steps, and by GetRun.
   string failed_node_id = 11;
+  // Set while the run is retrying: when its next attempt is due. It is in the
+  // past while that attempt runs.
+  google.protobuf.Timestamp next_retry_at = 12;
+  // Last node that recorded a result, retries included; empty before the first.
+  string last_node_id = 13;
+  // The failed run that this one replays; empty for another run.
+  string replay_of = 14;
+  // The run that replays this one; empty when none does. Empty in ListRuns,
+  // filled by GetRun.
+  string replay_run_id = 15;
 }
 
 // ListRunsRequest filters and paginates the caller's runs.
@@ -197,6 +325,16 @@ message ListRunsRequest {
   int32 limit = 2;
   // Opaque cursor from a previous response; empty for the first page.
   string cursor = 3;
+  // Optional: only the runs of these workflows, 1000 at most.
+  repeated string workflow_ids = 4;
+  // Optional: only the runs in one of these states.
+  repeated RunStatus statuses = 5;
+  // Optional: only the runs of this group.
+  RunGroup group = 6;
+  // Optional: only the runs created at this time or later.
+  google.protobuf.Timestamp from = 7;
+  // Optional: only the runs created before this time.
+  google.protobuf.Timestamp to = 8;
 }
 
 // ListRunsResponse is one page of runs.
@@ -204,6 +342,55 @@ message ListRunsResponse {
   repeated Run runs = 1;
   // Empty on the last page.
   string next_cursor = 2;
+}
+
+// CountRunsRequest selects the runs to count, with the filters of
+// ListRunsRequest that do not name a status.
+message CountRunsRequest {
+  string workflow_id = 1;
+  repeated string workflow_ids = 2;
+  google.protobuf.Timestamp from = 3;
+  google.protobuf.Timestamp to = 4;
+}
+
+// CountRunsResponse has one count per status and per group, and their total.
+message CountRunsResponse {
+  int64 total = 1;
+  int64 queued = 2;
+  int64 running = 3;
+  int64 retrying = 4;
+  int64 suspended = 5;
+  int64 succeeded = 6;
+  int64 failed = 7;
+  int64 rejected = 8;
+  int64 expired = 9;
+  // RUN_GROUP_ATTENTION.
+  int64 attention = 10;
+  // RUN_GROUP_REVIEW.
+  int64 review = 11;
+}
+
+// LatestRunsRequest names workflows of one user.
+message LatestRunsRequest {
+  string user_id = 1;
+  // At most 1000.
+  repeated string workflow_ids = 2;
+}
+
+// LatestRun is the newest run of a workflow, finished or not.
+message LatestRun {
+  string workflow_id = 1;
+  string run_id = 2;
+  string workflow_version_id = 3;
+  RunStatus status = 4;
+  google.protobuf.Timestamp created_at = 5;
+  // Last node that the run started; empty before the first one.
+  string node_id = 6;
+}
+
+// LatestRunsResponse has at most one run per workflow asked, in no order.
+message LatestRunsResponse {
+  repeated LatestRun runs = 1;
 }
 
 // GetRunRequest names one run.
@@ -267,4 +454,99 @@ message GetRunStatsResponse {
   // Longest time from creation to final status among the runs of the period;
   // absent when none finished.
   optional double longest_seconds = 7;
+}
+
+// StartRunRequest is a run asked for by the caller.
+message StartRunRequest {
+  string workflow_id = 1;
+  string workflow_version_id = 2;
+  // What the trigger publishes in this run.
+  google.protobuf.Struct trigger_outputs = 3;
+  // The trigger of that version, where the run starts.
+  string trigger_node_id = 4;
+  // Optional, 255 characters at most, one use per user: the same request with
+  // the same key returns the first run.
+  string idempotency_key = 5;
+}
+
+// StartRunResponse identifies the new run.
+message StartRunResponse {
+  string run_id = 1;
+}
+
+// FindStartedRunRequest is a request that may have been sent before.
+message FindStartedRunRequest {
+  string workflow_id = 1;
+  google.protobuf.Struct trigger_outputs = 2;
+  string idempotency_key = 3;
+}
+
+// FindStartedRunResponse identifies the run already started.
+message FindStartedRunResponse {
+  // Empty when the key was never used.
+  string run_id = 1;
+}
+
+// DeadLetter is a run that failed, and the step that failed it.
+message DeadLetter {
+  string id = 1;
+  string run_id = 2;
+  string workflow_id = 3;
+  string workflow_version_id = 4;
+  // The node that failed.
+  string node_id = 5;
+  // Attempts made at that node.
+  int32 attempts = 6;
+  // Error code of the last attempt.
+  string error_code = 7;
+  // Last failure at the provider; absent without one.
+  StepFailure failure = 8;
+  // When the run failed.
+  google.protobuf.Timestamp created_at = 9;
+  // Parameters of the last attempt, after substitution. Empty in
+  // ListDeadLetters, filled by GetDeadLetter.
+  google.protobuf.Struct inputs = 10;
+  // The run that replayed it; empty until then.
+  string replay_run_id = 11;
+  google.protobuf.Timestamp replayed_at = 12;
+}
+
+// ListDeadLettersRequest paginates the caller's dead letters.
+message ListDeadLettersRequest {
+  // Default 20, maximum 100.
+  int32 limit = 1;
+  // Opaque cursor from a previous response; empty for the first page.
+  string cursor = 2;
+  // Optional: only those already replayed, or only the others.
+  optional bool replayed = 3;
+}
+
+// ListDeadLettersResponse is one page of dead letters.
+message ListDeadLettersResponse {
+  repeated DeadLetter dead_letters = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+}
+
+// GetDeadLetterRequest names one dead letter.
+message GetDeadLetterRequest {
+  string dead_letter_id = 1;
+}
+
+// GetDeadLetterResponse is the dead letter.
+message GetDeadLetterResponse {
+  DeadLetter dead_letter = 1;
+}
+
+// ReplayRunRequest names the failed run.
+message ReplayRunRequest {
+  string run_id = 1;
+  // Optional, 255 characters at most. Repeating the request with the same key
+  // returns the first replay.
+  string idempotency_key = 2;
+}
+
+// ReplayRunResponse identifies the new run.
+message ReplayRunResponse {
+  string run_id = 1;
 }

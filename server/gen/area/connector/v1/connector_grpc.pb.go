@@ -21,8 +21,14 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	ConnectorService_GetCatalog_FullMethodName         = "/area.connector.v1.ConnectorService/GetCatalog"
 	ConnectorService_ListConnections_FullMethodName    = "/area.connector.v1.ConnectorService/ListConnections"
+	ConnectorService_GetConnection_FullMethodName      = "/area.connector.v1.ConnectorService/GetConnection"
+	ConnectorService_CheckConnections_FullMethodName   = "/area.connector.v1.ConnectorService/CheckConnections"
+	ConnectorService_DeleteConnection_FullMethodName   = "/area.connector.v1.ConnectorService/DeleteConnection"
 	ConnectorService_StartConnection_FullMethodName    = "/area.connector.v1.ConnectorService/StartConnection"
 	ConnectorService_CompleteConnection_FullMethodName = "/area.connector.v1.ConnectorService/CompleteConnection"
+	ConnectorService_ReturnToApp_FullMethodName        = "/area.connector.v1.ConnectorService/ReturnToApp"
+	ConnectorService_FinishConnection_FullMethodName   = "/area.connector.v1.ConnectorService/FinishConnection"
+	ConnectorService_ListOptions_FullMethodName        = "/area.connector.v1.ConnectorService/ListOptions"
 	ConnectorService_Poll_FullMethodName               = "/area.connector.v1.ConnectorService/Poll"
 	ConnectorService_Execute_FullMethodName            = "/area.connector.v1.ConnectorService/Execute"
 	ConnectorService_IngestWebhook_FullMethodName      = "/area.connector.v1.ConnectorService/IngestWebhook"
@@ -37,14 +43,20 @@ const (
 // ConnectorService is the only way to reach third parties: it owns the
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
-// Callers: gateway (GetCatalog, ListConnections, StartConnection,
-// CompleteConnection, IngestWebhook), workflow (GetCatalog), engine
+// Callers: gateway (GetCatalog, ListConnections, GetConnection, DeleteConnection,
+// StartConnection, CompleteConnection, ReturnToApp, FinishConnection, ListOptions,
+// IngestWebhook), workflow (GetCatalog, CheckConnections, ListConnections), engine
 // (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
 //
-// ListConnections, StartConnection and CompleteConnection act for the user that
-// the gateway token names: no request carries a user_id.
+// ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection,
+// FinishConnection and ListOptions act for the user that the gateway token names:
+// no request carries a user_id.
 //
-// Poll, Execute, Subscribe and Unsubscribe run in the background, without a
+// ReturnToApp is called without a gateway token as well: the browser of the
+// mobile app has no session. It names no user, and the state it brings is used
+// once.
+//
+// Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
 // only uses a connection that belongs to that user. This is an exception to
 // code contract section 17: until background calls carry a signed identity,
@@ -58,7 +70,7 @@ const (
 //	gRPC code            reason
 //	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid,
 //	                     request.validation_failed, connection.invalid_state,
-//	                     connection.consent_refused
+//	                     connection.consent_refused, options.unknown_source
 //	UNAUTHENTICATED      auth.unauthenticated, webhook.invalid_signature
 //	NOT_FOUND            connection.not_found (also another user's connection)
 //	FAILED_PRECONDITION  connection.needs_reauth, connection.exchange_failed, provider.rejected,
@@ -84,12 +96,35 @@ type ConnectorServiceClient interface {
 	// Errors: INVALID_ARGUMENT (request.invalid: unreadable cursor),
 	// UNAUTHENTICATED.
 	ListConnections(ctx context.Context, in *ListConnectionsRequest, opts ...grpc.CallOption) (*ListConnectionsResponse, error)
+	// GetConnection returns one connection of the user. It never returns a token.
+	//
+	// Errors: NOT_FOUND (connection.not_found: unknown, or another user's),
+	// UNAUTHENTICATED.
+	GetConnection(ctx context.Context, in *GetConnectionRequest, opts ...grpc.CallOption) (*GetConnectionResponse, error)
+	// CheckConnections tells which providers a user can use now, in one call. A
+	// connection that its provider revoked counts as connected until a use of its
+	// token finds out.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: user_id is not a UUID, or more
+	// than 100 providers), UNAVAILABLE.
+	CheckConnections(ctx context.Context, in *CheckConnectionsRequest, opts ...grpc.CallOption) (*CheckConnectionsResponse, error)
+	// DeleteConnection removes a connection of the user with its tokens and
+	// answers. The provider is asked to withdraw the access afterwards, when it can:
+	// a failure is only logged, since the tokens are gone. It does not look at the
+	// workflows, which the caller pauses first (workflow
+	// PauseDependents).
+	//
+	// Errors: NOT_FOUND (connection.not_found: unknown, already deleted, or another
+	// user's), UNAUTHENTICATED, UNAVAILABLE (server.unavailable: connector is
+	// stopping, nothing was deleted).
+	DeleteConnection(ctx context.Context, in *DeleteConnectionRequest, opts ...grpc.CallOption) (*DeleteConnectionResponse, error)
 	// StartConnection begins an OAuth 2.0 authorization code flow and returns
 	// where to send the browser. The state is bound to the user, is used once and
 	// expires.
 	//
 	// Errors: INVALID_ARGUMENT (request.validation_failed with the field code
-	// connection.unknown_service: unknown provider or one without OAuth),
+	// connection.unknown_service: unknown provider or one without OAuth, or
+	// connection.unknown_return: return_to is not one of the links of the app),
 	// UNAUTHENTICATED, UNAVAILABLE (provider.unavailable: the server has no client
 	// registration at this provider).
 	StartConnection(ctx context.Context, in *StartConnectionRequest, opts ...grpc.CallOption) (*StartConnectionResponse, error)
@@ -101,6 +136,39 @@ type ConnectorServiceClient interface {
 	// or another user's state; connection.consent_refused), UNAUTHENTICATED,
 	// FAILED_PRECONDITION (connection.exchange_failed).
 	CompleteConnection(ctx context.Context, in *CompleteConnectionRequest, opts ...grpc.CallOption) (*CompleteConnectionResponse, error)
+	// ReturnToApp is the first half of the end of a flow started by the mobile
+	// app, whose browser has no session. It takes what the provider sent to the
+	// redirect URI and returns the link that opens the app, with a ticket or an
+	// error code. It connects nothing: it cannot tell who holds the browser.
+	//
+	// The ticket is only as safe as the link: with a custom scheme, a hostile app
+	// on the phone can receive it and hand it to whoever started the flow, who then
+	// gets the account granted there. Production uses a verified https link.
+	//
+	// Errors: UNAVAILABLE. A state that is unknown, used or expired is an error
+	// code in the link.
+	ReturnToApp(ctx context.Context, in *ReturnToAppRequest, opts ...grpc.CallOption) (*ReturnToAppResponse, error)
+	// FinishConnection is the second half: the app gives the ticket back with the
+	// session of its user, who must be the one who started the flow. Then it does
+	// what CompleteConnection does.
+	//
+	// Errors: INVALID_ARGUMENT (connection.invalid_state: unknown, used, expired
+	// or another user's ticket), UNAUTHENTICATED, FAILED_PRECONDITION
+	// (connection.exchange_failed).
+	FinishConnection(ctx context.Context, in *FinishConnectionRequest, opts ...grpc.CallOption) (*FinishConnectionResponse, error)
+	// ListOptions returns the choices of a parameter whose schema names a source
+	// (the keyword options), read at the provider with the connection of the user.
+	// They are kept for a short time.
+	//
+	// A page can hold fewer options than asked, even none, and still have a
+	// next_cursor: it searches a bounded part of what the provider holds.
+	//
+	// Errors: INVALID_ARGUMENT (options.unknown_source: unknown provider, or one
+	// without this source; request.invalid: unreadable cursor, or no parent for a
+	// source that needs one), UNAUTHENTICATED, NOT_FOUND (connection.not_found),
+	// FAILED_PRECONDITION (connection.needs_reauth, provider.rejected),
+	// RESOURCE_EXHAUSTED, UNAVAILABLE.
+	ListOptions(ctx context.Context, in *ListOptionsRequest, opts ...grpc.CallOption) (*ListOptionsResponse, error)
 	// Poll asks a provider for the occurrences of a trigger since a cursor. It
 	// changes nothing: the same cursor can be polled again, and the caller drops
 	// the events it has already stored, by external_id.
@@ -130,7 +198,7 @@ type ConnectorServiceClient interface {
 	//
 	// Errors: INVALID_ARGUMENT, NOT_FOUND, FAILED_PRECONDITION,
 	// RESOURCE_EXHAUSTED, UNAVAILABLE, ABORTED (first call with this key still
-	// running).
+	// running). Those of the provider carry a ProviderFailure detail.
 	Execute(ctx context.Context, in *ExecuteRequest, opts ...grpc.CallOption) (*ExecuteResponse, error)
 	// IngestWebhook takes one raw delivery relayed by gateway. The provider
 	// module checks its signature before reading it, then connector records the
@@ -188,6 +256,36 @@ func (c *connectorServiceClient) ListConnections(ctx context.Context, in *ListCo
 	return out, nil
 }
 
+func (c *connectorServiceClient) GetConnection(ctx context.Context, in *GetConnectionRequest, opts ...grpc.CallOption) (*GetConnectionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetConnectionResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_GetConnection_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) CheckConnections(ctx context.Context, in *CheckConnectionsRequest, opts ...grpc.CallOption) (*CheckConnectionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CheckConnectionsResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_CheckConnections_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) DeleteConnection(ctx context.Context, in *DeleteConnectionRequest, opts ...grpc.CallOption) (*DeleteConnectionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteConnectionResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_DeleteConnection_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *connectorServiceClient) StartConnection(ctx context.Context, in *StartConnectionRequest, opts ...grpc.CallOption) (*StartConnectionResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(StartConnectionResponse)
@@ -202,6 +300,36 @@ func (c *connectorServiceClient) CompleteConnection(ctx context.Context, in *Com
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CompleteConnectionResponse)
 	err := c.cc.Invoke(ctx, ConnectorService_CompleteConnection_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) ReturnToApp(ctx context.Context, in *ReturnToAppRequest, opts ...grpc.CallOption) (*ReturnToAppResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReturnToAppResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_ReturnToApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) FinishConnection(ctx context.Context, in *FinishConnectionRequest, opts ...grpc.CallOption) (*FinishConnectionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FinishConnectionResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_FinishConnection_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *connectorServiceClient) ListOptions(ctx context.Context, in *ListOptionsRequest, opts ...grpc.CallOption) (*ListOptionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListOptionsResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_ListOptions_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -265,14 +393,20 @@ func (c *connectorServiceClient) Unsubscribe(ctx context.Context, in *Unsubscrib
 // ConnectorService is the only way to reach third parties: it owns the
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
-// Callers: gateway (GetCatalog, ListConnections, StartConnection,
-// CompleteConnection, IngestWebhook), workflow (GetCatalog), engine
+// Callers: gateway (GetCatalog, ListConnections, GetConnection, DeleteConnection,
+// StartConnection, CompleteConnection, ReturnToApp, FinishConnection, ListOptions,
+// IngestWebhook), workflow (GetCatalog, CheckConnections, ListConnections), engine
 // (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
 //
-// ListConnections, StartConnection and CompleteConnection act for the user that
-// the gateway token names: no request carries a user_id.
+// ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection,
+// FinishConnection and ListOptions act for the user that the gateway token names:
+// no request carries a user_id.
 //
-// Poll, Execute, Subscribe and Unsubscribe run in the background, without a
+// ReturnToApp is called without a gateway token as well: the browser of the
+// mobile app has no session. It names no user, and the state it brings is used
+// once.
+//
+// Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
 // only uses a connection that belongs to that user. This is an exception to
 // code contract section 17: until background calls carry a signed identity,
@@ -286,7 +420,7 @@ func (c *connectorServiceClient) Unsubscribe(ctx context.Context, in *Unsubscrib
 //	gRPC code            reason
 //	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid,
 //	                     request.validation_failed, connection.invalid_state,
-//	                     connection.consent_refused
+//	                     connection.consent_refused, options.unknown_source
 //	UNAUTHENTICATED      auth.unauthenticated, webhook.invalid_signature
 //	NOT_FOUND            connection.not_found (also another user's connection)
 //	FAILED_PRECONDITION  connection.needs_reauth, connection.exchange_failed, provider.rejected,
@@ -312,12 +446,35 @@ type ConnectorServiceServer interface {
 	// Errors: INVALID_ARGUMENT (request.invalid: unreadable cursor),
 	// UNAUTHENTICATED.
 	ListConnections(context.Context, *ListConnectionsRequest) (*ListConnectionsResponse, error)
+	// GetConnection returns one connection of the user. It never returns a token.
+	//
+	// Errors: NOT_FOUND (connection.not_found: unknown, or another user's),
+	// UNAUTHENTICATED.
+	GetConnection(context.Context, *GetConnectionRequest) (*GetConnectionResponse, error)
+	// CheckConnections tells which providers a user can use now, in one call. A
+	// connection that its provider revoked counts as connected until a use of its
+	// token finds out.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: user_id is not a UUID, or more
+	// than 100 providers), UNAVAILABLE.
+	CheckConnections(context.Context, *CheckConnectionsRequest) (*CheckConnectionsResponse, error)
+	// DeleteConnection removes a connection of the user with its tokens and
+	// answers. The provider is asked to withdraw the access afterwards, when it can:
+	// a failure is only logged, since the tokens are gone. It does not look at the
+	// workflows, which the caller pauses first (workflow
+	// PauseDependents).
+	//
+	// Errors: NOT_FOUND (connection.not_found: unknown, already deleted, or another
+	// user's), UNAUTHENTICATED, UNAVAILABLE (server.unavailable: connector is
+	// stopping, nothing was deleted).
+	DeleteConnection(context.Context, *DeleteConnectionRequest) (*DeleteConnectionResponse, error)
 	// StartConnection begins an OAuth 2.0 authorization code flow and returns
 	// where to send the browser. The state is bound to the user, is used once and
 	// expires.
 	//
 	// Errors: INVALID_ARGUMENT (request.validation_failed with the field code
-	// connection.unknown_service: unknown provider or one without OAuth),
+	// connection.unknown_service: unknown provider or one without OAuth, or
+	// connection.unknown_return: return_to is not one of the links of the app),
 	// UNAUTHENTICATED, UNAVAILABLE (provider.unavailable: the server has no client
 	// registration at this provider).
 	StartConnection(context.Context, *StartConnectionRequest) (*StartConnectionResponse, error)
@@ -329,6 +486,39 @@ type ConnectorServiceServer interface {
 	// or another user's state; connection.consent_refused), UNAUTHENTICATED,
 	// FAILED_PRECONDITION (connection.exchange_failed).
 	CompleteConnection(context.Context, *CompleteConnectionRequest) (*CompleteConnectionResponse, error)
+	// ReturnToApp is the first half of the end of a flow started by the mobile
+	// app, whose browser has no session. It takes what the provider sent to the
+	// redirect URI and returns the link that opens the app, with a ticket or an
+	// error code. It connects nothing: it cannot tell who holds the browser.
+	//
+	// The ticket is only as safe as the link: with a custom scheme, a hostile app
+	// on the phone can receive it and hand it to whoever started the flow, who then
+	// gets the account granted there. Production uses a verified https link.
+	//
+	// Errors: UNAVAILABLE. A state that is unknown, used or expired is an error
+	// code in the link.
+	ReturnToApp(context.Context, *ReturnToAppRequest) (*ReturnToAppResponse, error)
+	// FinishConnection is the second half: the app gives the ticket back with the
+	// session of its user, who must be the one who started the flow. Then it does
+	// what CompleteConnection does.
+	//
+	// Errors: INVALID_ARGUMENT (connection.invalid_state: unknown, used, expired
+	// or another user's ticket), UNAUTHENTICATED, FAILED_PRECONDITION
+	// (connection.exchange_failed).
+	FinishConnection(context.Context, *FinishConnectionRequest) (*FinishConnectionResponse, error)
+	// ListOptions returns the choices of a parameter whose schema names a source
+	// (the keyword options), read at the provider with the connection of the user.
+	// They are kept for a short time.
+	//
+	// A page can hold fewer options than asked, even none, and still have a
+	// next_cursor: it searches a bounded part of what the provider holds.
+	//
+	// Errors: INVALID_ARGUMENT (options.unknown_source: unknown provider, or one
+	// without this source; request.invalid: unreadable cursor, or no parent for a
+	// source that needs one), UNAUTHENTICATED, NOT_FOUND (connection.not_found),
+	// FAILED_PRECONDITION (connection.needs_reauth, provider.rejected),
+	// RESOURCE_EXHAUSTED, UNAVAILABLE.
+	ListOptions(context.Context, *ListOptionsRequest) (*ListOptionsResponse, error)
 	// Poll asks a provider for the occurrences of a trigger since a cursor. It
 	// changes nothing: the same cursor can be polled again, and the caller drops
 	// the events it has already stored, by external_id.
@@ -358,7 +548,7 @@ type ConnectorServiceServer interface {
 	//
 	// Errors: INVALID_ARGUMENT, NOT_FOUND, FAILED_PRECONDITION,
 	// RESOURCE_EXHAUSTED, UNAVAILABLE, ABORTED (first call with this key still
-	// running).
+	// running). Those of the provider carry a ProviderFailure detail.
 	Execute(context.Context, *ExecuteRequest) (*ExecuteResponse, error)
 	// IngestWebhook takes one raw delivery relayed by gateway. The provider
 	// module checks its signature before reading it, then connector records the
@@ -402,11 +592,29 @@ func (UnimplementedConnectorServiceServer) GetCatalog(context.Context, *GetCatal
 func (UnimplementedConnectorServiceServer) ListConnections(context.Context, *ListConnectionsRequest) (*ListConnectionsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListConnections not implemented")
 }
+func (UnimplementedConnectorServiceServer) GetConnection(context.Context, *GetConnectionRequest) (*GetConnectionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetConnection not implemented")
+}
+func (UnimplementedConnectorServiceServer) CheckConnections(context.Context, *CheckConnectionsRequest) (*CheckConnectionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CheckConnections not implemented")
+}
+func (UnimplementedConnectorServiceServer) DeleteConnection(context.Context, *DeleteConnectionRequest) (*DeleteConnectionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DeleteConnection not implemented")
+}
 func (UnimplementedConnectorServiceServer) StartConnection(context.Context, *StartConnectionRequest) (*StartConnectionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method StartConnection not implemented")
 }
 func (UnimplementedConnectorServiceServer) CompleteConnection(context.Context, *CompleteConnectionRequest) (*CompleteConnectionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CompleteConnection not implemented")
+}
+func (UnimplementedConnectorServiceServer) ReturnToApp(context.Context, *ReturnToAppRequest) (*ReturnToAppResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ReturnToApp not implemented")
+}
+func (UnimplementedConnectorServiceServer) FinishConnection(context.Context, *FinishConnectionRequest) (*FinishConnectionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method FinishConnection not implemented")
+}
+func (UnimplementedConnectorServiceServer) ListOptions(context.Context, *ListOptionsRequest) (*ListOptionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListOptions not implemented")
 }
 func (UnimplementedConnectorServiceServer) Poll(context.Context, *PollRequest) (*PollResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Poll not implemented")
@@ -480,6 +688,60 @@ func _ConnectorService_ListConnections_Handler(srv interface{}, ctx context.Cont
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ConnectorService_GetConnection_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetConnectionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).GetConnection(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_GetConnection_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).GetConnection(ctx, req.(*GetConnectionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_CheckConnections_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CheckConnectionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).CheckConnections(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_CheckConnections_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).CheckConnections(ctx, req.(*CheckConnectionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_DeleteConnection_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteConnectionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).DeleteConnection(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_DeleteConnection_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).DeleteConnection(ctx, req.(*DeleteConnectionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ConnectorService_StartConnection_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(StartConnectionRequest)
 	if err := dec(in); err != nil {
@@ -512,6 +774,60 @@ func _ConnectorService_CompleteConnection_Handler(srv interface{}, ctx context.C
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(ConnectorServiceServer).CompleteConnection(ctx, req.(*CompleteConnectionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_ReturnToApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReturnToAppRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).ReturnToApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_ReturnToApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).ReturnToApp(ctx, req.(*ReturnToAppRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_FinishConnection_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FinishConnectionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).FinishConnection(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_FinishConnection_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).FinishConnection(ctx, req.(*FinishConnectionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ConnectorService_ListOptions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListOptionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).ListOptions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_ListOptions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).ListOptions(ctx, req.(*ListOptionsRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -622,12 +938,36 @@ var ConnectorService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _ConnectorService_ListConnections_Handler,
 		},
 		{
+			MethodName: "GetConnection",
+			Handler:    _ConnectorService_GetConnection_Handler,
+		},
+		{
+			MethodName: "CheckConnections",
+			Handler:    _ConnectorService_CheckConnections_Handler,
+		},
+		{
+			MethodName: "DeleteConnection",
+			Handler:    _ConnectorService_DeleteConnection_Handler,
+		},
+		{
 			MethodName: "StartConnection",
 			Handler:    _ConnectorService_StartConnection_Handler,
 		},
 		{
 			MethodName: "CompleteConnection",
 			Handler:    _ConnectorService_CompleteConnection_Handler,
+		},
+		{
+			MethodName: "ReturnToApp",
+			Handler:    _ConnectorService_ReturnToApp_Handler,
+		},
+		{
+			MethodName: "FinishConnection",
+			Handler:    _ConnectorService_FinishConnection_Handler,
+		},
+		{
+			MethodName: "ListOptions",
+			Handler:    _ConnectorService_ListOptions_Handler,
 		},
 		{
 			MethodName: "Poll",

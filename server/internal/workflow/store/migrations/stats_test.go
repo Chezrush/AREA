@@ -85,7 +85,7 @@ SELECT gen_random_uuid(), id, 1, '{}' FROM w`); err != nil {
 			t.Errorf("%s (-want +got):\n%s", query, diff)
 		}
 	}
-	for _, table := range []string{"workflows", "workflow_versions", "idempotency_keys"} {
+	for _, table := range []string{"workflows", "workflow_versions", "idempotency_keys", "template_listings"} {
 		_, err := admin.Exec(ctx, "SELECT * FROM workflow."+table)
 		var pgErr *pgconn.PgError
 		if !errors.As(err, &pgErr) || pgErr.Code != "42501" {

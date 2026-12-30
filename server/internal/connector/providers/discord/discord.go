@@ -39,6 +39,13 @@ const (
 	maxContent = 2000
 )
 
+// reasons names the codes of Discord that help to understand a refused message.
+var reasons = map[int]string{
+	50006:  "empty_message",
+	50035:  "invalid_form_body",
+	200000: "blocked_by_automod",
+}
+
 var webhookPath = regexp.MustCompile(`^/api(/v[0-9]+)?/webhooks/[0-9]{1,20}/[A-Za-z0-9_-]+$`)
 
 // Account names the Discord account that an access token belongs to.
@@ -166,10 +173,16 @@ func refusal(resp *http.Response) error {
 	case resp.StatusCode == http.StatusUnauthorized, resp.StatusCode == http.StatusNotFound:
 		return catalog.ErrTokenRejected
 	case resp.StatusCode == http.StatusTooManyRequests:
-		return catalog.RateLimitedError{RetryAfter: retryAfter(resp)}
+		return catalog.RateLimitedError{RetryAfter: retryAfter(resp), Status: resp.StatusCode}
 	case resp.StatusCode >= http.StatusInternalServerError:
 		return apperr.Wrap(apperr.ProviderUnavailable, cause, "Discord cannot post the message for now.")
 	default:
+		var body struct {
+			Code int `json:"code"`
+		}
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 16<<10)).Decode(&body)
+		reason := reasons[body.Code]
+		cause = fmt.Errorf("discord: %w", catalog.Refused(resp.StatusCode, reason, reason))
 		return apperr.Wrap(apperr.ProviderRejected, cause, "Discord refuses the message.")
 	}
 }

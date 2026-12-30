@@ -44,13 +44,19 @@ func TestMessagesHaveTheFieldsOfTheAPI(t *testing.T) {
 		renamed map[string]string
 		// internal lists the fields the HTTP API does not show.
 		internal []string
+		// added lists the fields that no message has: gateway writes them itself.
+		added []string
 	}{
 		{schema: "Workflow", message: &workflowv1.Workflow{}, internal: []string{"versionId"}},
+		{schema: "WorkflowBlocker", message: &workflowv1.Blocker{}, renamed: map[string]string{"providerId": "serviceId"}},
+		{schema: "WorkflowSummary", message: &workflowv1.WorkflowSummary{}, renamed: map[string]string{"providerIds": "serviceIds"}},
+		{schema: "WorkflowCounts", message: &workflowv1.ListCounts{}},
+		{schema: "WorkflowRunningStep", message: &workflowv1.RunningStep{}},
 		{schema: "Graph", message: &workflowv1.Graph{}},
 		{schema: "Node", message: &workflowv1.Node{}, renamed: map[string]string{"providerId": "serviceId"}},
 		{schema: "Edge", message: &workflowv1.Edge{}},
 		{schema: "Condition", message: &workflowv1.Condition{}},
-		{schema: "FieldError", message: &workflowv1.Violation{}},
+		{schema: "FieldError", message: &workflowv1.Violation{}, added: []string{"serviceId"}},
 	} {
 		t.Run(tc.schema, func(t *testing.T) {
 			fields := tc.message.ProtoReflect().Descriptor().Fields()
@@ -65,6 +71,7 @@ func TestMessagesHaveTheFieldsOfTheAPI(t *testing.T) {
 				}
 				got = append(got, name)
 			}
+			got = append(got, tc.added...)
 			slices.Sort(got)
 			want := slices.Sorted(maps.Keys(properties(t, all, tc.schema)))
 			if diff := cmp.Diff(want, got); diff != "" {
@@ -83,6 +90,8 @@ func TestEnumsHaveTheValuesOfTheAPI(t *testing.T) {
 	}{
 		{"Node", "kind", workflowv1.NodeKind(0).Descriptor(), "NODE_KIND_"},
 		{"Edge", "branch", workflowv1.Branch(0).Descriptor(), "BRANCH_"},
+		{"WorkflowBlocker", "reason", workflowv1.BlockerReason(0).Descriptor(), "BLOCKER_REASON_"},
+		{"WorkflowSummary", "attention", workflowv1.Attention(0).Descriptor(), "ATTENTION_"},
 		{"Condition", "operator", workflowv1.Operator(0).Descriptor(), "OPERATOR_"},
 	} {
 		t.Run(tc.schema+"."+tc.property, func(t *testing.T) {
