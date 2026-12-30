@@ -103,8 +103,8 @@ type Config struct {
 	TOTPConfirmAccountLimit int           `env:"TOTP_CONFIRM_ACCOUNT_LIMIT"  envDefault:"5"`
 	TOTPConfirmIPLimit      int           `env:"TOTP_CONFIRM_IP_LIMIT"       envDefault:"20"`
 	TOTPConfirmWindow       time.Duration `env:"TOTP_CONFIRM_WINDOW"         envDefault:"15m"`
-	RunUserLimit            int           `env:"RUN_USER_LIMIT"                  envDefault:"20"`
-	RunWindow               time.Duration `env:"RUN_WINDOW"                      envDefault:"1m"`
+	RunUserLimit            int           `env:"RUN_USER_LIMIT"              envDefault:"20"`
+	RunWindow               time.Duration `env:"RUN_WINDOW"                  envDefault:"1m"`
 }
 
 // checkLimits refuses limits that would block every attempt or none.
