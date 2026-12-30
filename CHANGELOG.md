@@ -16,6 +16,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
+- JavaScript dependencies of the web and mobile clients updated: `@hookform/resolvers` 7.0.36 and the latest patch of `@tanstack/react-query`.
 - Go dependencies updated in `server/` and `authkit/`: pgx 5.14.1, which fixes a SQL injection in its simple query protocol (GHSA-m6r9-8553-h4xj, a mode this project does not turn on), and oapi-codegen/runtime 1.10.1.
 - Mobile client (#294): the settings become the profile, with the account, the language (system, English or French), the theme (system, light or dark), the server address and a confirmation before logging out. The two choices are kept on the phone. On iOS, the writing of the system bar follows the chosen theme.
 - The `Menu` of `@area/ui-native` stands out from the rows it covers: lighter in the dark theme, over a dimmed screen, and it grows from its control. It keeps its place while it closes, where it flashed in the top left corner on iOS.
