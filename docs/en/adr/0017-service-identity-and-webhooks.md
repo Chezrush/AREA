@@ -21,8 +21,8 @@ from the request:
 
 | Callee | Anonymous background methods | Declared in |
 |---|---|---|
-| `connector` | `Poll`, `Execute`, `IngestWebhook`, `Subscribe`, `Unsubscribe` | `server/cmd/connector/main.go` |
-| `engine` | `SetHook`, `RecordEvents` | `server/cmd/engine/main.go` |
+| `connector` | `Poll`, `Execute`, `IngestWebhook`, `Subscribe`, `Unsubscribe`, `CheckConnections` | `server/cmd/connector/main.go` |
+| `engine` | `SetHook`, `RecordEvents`, `LatestRuns` | `server/cmd/engine/main.go` |
 | `workflow` | `GetVersion` | `server/cmd/workflow/main.go` |
 
 gRPC is not encrypted (`server/internal/platform/grpcx`). Only the private network protects these

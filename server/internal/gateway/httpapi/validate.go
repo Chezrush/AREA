@@ -35,7 +35,7 @@ const (
 
 func bodyLimit(operation *openapi3.Operation) int64 {
 	switch operation.OperationID {
-	case "createWorkflow", "updateWorkflow":
+	case "createWorkflow", "updateWorkflow", "importWorkflow", "installTemplate":
 		return maxGraphBodyBytes
 	}
 	return maxBodyBytes
@@ -216,7 +216,7 @@ func fieldError(e *openapi3.SchemaError) apperr.Field {
 		field.Pointer += "/" + pointerEscaper.Replace(segment)
 	}
 	switch {
-	case e.SchemaField == "required", e.Value == "" && e.SchemaField != "type":
+	case e.SchemaField == "required", e.SchemaField == "minProperties", e.Value == "" && e.SchemaField != "type":
 		field.Code, field.Message = apperr.ValidationRequired, "The value is required."
 	case e.SchemaField == "minLength", e.SchemaField == "minItems":
 		field.Code, field.Message = apperr.ValidationTooShort, "The value is too short."

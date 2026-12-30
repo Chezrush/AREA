@@ -115,11 +115,13 @@ var (
 		workflowv1.NodeKind_NODE_KIND_CONDITION: Condition,
 	}
 	operators = map[workflowv1.Operator]Operator{
-		workflowv1.Operator_OPERATOR_EQUALS:   Equals,
-		workflowv1.Operator_OPERATOR_CONTAINS: Contains,
-		workflowv1.Operator_OPERATOR_GT:       GreaterThan,
-		workflowv1.Operator_OPERATOR_LT:       LessThan,
-		workflowv1.Operator_OPERATOR_EXISTS:   Exists,
+		workflowv1.Operator_OPERATOR_EQUALS:     Equals,
+		workflowv1.Operator_OPERATOR_CONTAINS:   Contains,
+		workflowv1.Operator_OPERATOR_GT:         GreaterThan,
+		workflowv1.Operator_OPERATOR_LT:         LessThan,
+		workflowv1.Operator_OPERATOR_EXISTS:     Exists,
+		workflowv1.Operator_OPERATOR_NOT_EQUALS: NotEquals,
+		workflowv1.Operator_OPERATOR_IS_EMPTY:   IsEmpty,
 	}
 	branches = map[workflowv1.Branch]Branch{
 		workflowv1.Branch_BRANCH_NEXT:  Next,

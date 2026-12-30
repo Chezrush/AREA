@@ -24,8 +24,8 @@ déclarées anonymes et prennent `user_id` dans la requête :
 
 | Appelé | Méthodes anonymes en arrière-plan | Déclarées dans |
 |---|---|---|
-| `connector` | `Poll`, `Execute`, `IngestWebhook`, `Subscribe`, `Unsubscribe` | `server/cmd/connector/main.go` |
-| `engine` | `SetHook`, `RecordEvents` | `server/cmd/engine/main.go` |
+| `connector` | `Poll`, `Execute`, `IngestWebhook`, `Subscribe`, `Unsubscribe`, `CheckConnections` | `server/cmd/connector/main.go` |
+| `engine` | `SetHook`, `RecordEvents`, `LatestRuns` | `server/cmd/engine/main.go` |
 | `workflow` | `GetVersion` | `server/cmd/workflow/main.go` |
 
 gRPC n'est pas chiffré (`server/internal/platform/grpcx`). Seul le réseau privé protège ces appels :
