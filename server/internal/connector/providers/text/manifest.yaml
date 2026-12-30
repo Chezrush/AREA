@@ -1,0 +1,18 @@
+# No third party and no account: the reaction only publishes its own parameter
+# (docs/en/providers/text.md).
+id: text
+manifest_version: 1
+name: { en: Text, fr: Texte }
+description: { en: "Compose a text for the next steps", fr: "Composer un texte pour les étapes suivantes" }
+auth: { type: none }
+reactions:
+  - id: compose
+    description: { en: "Compose a text", fr: "Composer un texte" }
+    side_effect: false
+    params:
+      type: object
+      required: [text]
+      properties:
+        # No minLength: a reference can give an empty text, as the body of an issue without one.
+        text: { type: string, label: { en: Text, fr: Texte }, maxLength: 10000 }
+    outputs: { value: string }
