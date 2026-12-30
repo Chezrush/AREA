@@ -36,7 +36,7 @@ func TestOnlyAFailedRunLeavesADeadLetter(t *testing.T) {
 			}
 			store := runs.New(e.pool, clock.System{})
 			for attempt := 1; attempt <= tt.attempts; attempt++ {
-				if kept, _, err := store.DeadLetters(ctx, e.user, 10, ""); err != nil || len(kept) != 0 {
+				if kept, _, err := store.DeadLetters(ctx, e.user, 10, "", nil); err != nil || len(kept) != 0 {
 					t.Fatalf("before attempt %d: %+v, %v", attempt, kept, err)
 				}
 				if err := e.work(ctx, runID.String(), "a", attempt); err != nil {
@@ -48,7 +48,7 @@ func TestOnlyAFailedRunLeavesADeadLetter(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			kept, _, err := store.DeadLetters(ctx, e.user, 10, "")
+			kept, _, err := store.DeadLetters(ctx, e.user, 10, "", nil)
 			if err != nil {
 				t.Fatal(err)
 			}

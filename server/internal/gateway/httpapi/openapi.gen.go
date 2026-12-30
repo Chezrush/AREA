@@ -618,7 +618,13 @@ type DeadLetter struct {
 	//
 	//
 	// Example: 2
-	NodeId     NodeId             `json:"nodeId"`
+	NodeId NodeId `json:"nodeId"`
+
+	// ReplayRunId Run that replayed it. Absent until then.
+	ReplayRunId *openapi_types.UUID `json:"replayRunId,omitempty"`
+
+	// ReplayedAt RFC 3339, in UTC.
+	ReplayedAt *Timestamp         `json:"replayedAt,omitempty"`
 	RunId      openapi_types.UUID `json:"runId"`
 	WorkflowId openapi_types.UUID `json:"workflowId"`
 
@@ -836,6 +842,9 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
+// ReplayOf The failed run that this one replays. Absent on another run.
+type ReplayOf = openapi_types.UUID
+
 // Run defines model for Run.
 type Run struct {
 	// CreatedAt RFC 3339, in UTC.
@@ -875,6 +884,9 @@ type Run struct {
 
 	// NothingToDo True when the run succeeded without a reaction after its condition: the branch it took is empty.
 	NothingToDo *NothingToDo `json:"nothingToDo,omitempty"`
+
+	// ReplayOf The failed run that this one replays. Absent on another run.
+	ReplayOf *ReplayOf `json:"replayOf,omitempty"`
 
 	// SkippedSteps Nodes that the run did not and will not reach, with the reason. Only in `GET /v1/runs/{runId}`.
 	// It is empty for a run that finished before this field existed.
@@ -1043,6 +1055,10 @@ type RunStep struct {
 	NodeId  NodeId          `json:"nodeId"`
 	Outputs *map[string]any `json:"outputs,omitempty"`
 
+	// Reused True on a step that the run replayed by this one had already done: its results are used, and
+	// it is not executed again. Absent on another step.
+	Reused *bool `json:"reused,omitempty"`
+
 	// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
 	//
 	// Example: github
@@ -1101,6 +1117,9 @@ type RunSummary struct {
 
 	// NothingToDo True when the run succeeded without a reaction after its condition: the branch it took is empty.
 	NothingToDo *NothingToDo `json:"nothingToDo,omitempty"`
+
+	// ReplayOf The failed run that this one replays. Absent on another run.
+	ReplayOf *ReplayOf `json:"replayOf,omitempty"`
 
 	// StartedAt RFC 3339, in UTC.
 	StartedAt  *Timestamp         `json:"startedAt,omitempty"`
@@ -1468,6 +1487,19 @@ type ListDeadLettersParams struct {
 
 	// Cursor `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Replayed Only those already replayed (`true`), or only the others (`false`).
+	Replayed *bool `form:"replayed,omitempty" json:"replayed,omitempty"`
+}
+
+// ReplayDeadLetterParams defines parameters for ReplayDeadLetter.
+type ReplayDeadLetterParams struct {
+	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
+	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
+	// `409 idempotency.in_progress`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // OauthCallbackParams defines parameters for OauthCallback.
@@ -1530,6 +1562,16 @@ type CountRunsParams struct {
 // GetRunParams defines parameters for GetRun.
 type GetRunParams struct {
 	IfNoneMatch *string `json:"If-None-Match,omitempty"`
+}
+
+// ReplayRunParams defines parameters for ReplayRun.
+type ReplayRunParams struct {
+	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
+	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
+	// `409 idempotency.in_progress`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // GetRunStatsParams defines parameters for GetRunStats.
@@ -1695,12 +1737,15 @@ type ServerInterface interface {
 	// GetConnection A connected service, with what it allows and the workflows that depend on it
 	// (GET /v1/connections/{connectionId})
 	GetConnection(w http.ResponseWriter, r *http.Request, connectionId openapi_types.UUID)
-	// ListDeadLetters The failed runs of the user, kept to be inspected
+	// ListDeadLetters The failed runs of the user, kept to be inspected and replayed
 	// (GET /v1/dead-letters)
 	ListDeadLetters(w http.ResponseWriter, r *http.Request, params ListDeadLettersParams)
 	// GetDeadLetter A dead letter with the inputs of its failed step
 	// (GET /v1/dead-letters/{deadLetterId})
 	GetDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterId openapi_types.UUID)
+	// ReplayDeadLetter Replay the run of a dead letter
+	// (POST /v1/dead-letters/{deadLetterId}/replay)
+	ReplayDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterId openapi_types.UUID, params ReplayDeadLetterParams)
 	// OauthCallback Redirect URI registered at the providers
 	// (GET /v1/oauth/callback)
 	OauthCallback(w http.ResponseWriter, r *http.Request, params OauthCallbackParams)
@@ -1713,6 +1758,9 @@ type ServerInterface interface {
 	// GetRun A run with its steps
 	// (GET /v1/runs/{runId})
 	GetRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params GetRunParams)
+	// ReplayRun Replay a failed run from the step that failed
+	// (POST /v1/runs/{runId}/replay)
+	ReplayRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params ReplayRunParams)
 	// GetRunStats Activity of the user over a period
 	// (GET /v1/stats)
 	GetRunStats(w http.ResponseWriter, r *http.Request, params GetRunStatsParams)
@@ -2097,6 +2145,19 @@ func (siw *ServerInterfaceWrapper) ListDeadLetters(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// ------------- Optional query parameter "replayed" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "replayed", r.URL.Query(), &params.Replayed, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "replayed"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "replayed", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListDeadLetters(w, r, params)
 	}))
@@ -2125,6 +2186,56 @@ func (siw *ServerInterfaceWrapper) GetDeadLetter(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDeadLetter(w, r, deadLetterId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplayDeadLetter operation middleware
+func (siw *ServerInterfaceWrapper) ReplayDeadLetter(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "deadLetterId" -------------
+	var deadLetterId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deadLetterId", r.PathValue("deadLetterId"), &deadLetterId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deadLetterId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplayDeadLetterParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplayDeadLetter(w, r, deadLetterId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2430,6 +2541,56 @@ func (siw *ServerInterfaceWrapper) GetRun(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRun(w, r, runId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplayRun operation middleware
+func (siw *ServerInterfaceWrapper) ReplayRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "runId" -------------
+	var runId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReplayRunParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplayRun(w, r, runId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3120,8 +3281,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/runs/counts", wrapper.CountRuns)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/stats", wrapper.GetRunStats)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/runs/{runId}", wrapper.GetRun)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/runs/{runId}/replay", wrapper.ReplayRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/dead-letters", wrapper.ListDeadLetters)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/dead-letters/{deadLetterId}", wrapper.GetDeadLetter)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/dead-letters/{deadLetterId}/replay", wrapper.ReplayDeadLetter)
 
 	return m
 }
@@ -4919,6 +5082,214 @@ func (response GetDeadLetterdefaultApplicationProblemPlusJSONResponse) VisitGetD
 	return err
 }
 
+type ReplayDeadLetterRequestObject struct {
+	DeadLetterId openapi_types.UUID `json:"deadLetterId"`
+	Params       ReplayDeadLetterParams
+}
+
+type ReplayDeadLetterResponseObject interface {
+	VisitReplayDeadLetterResponse(w http.ResponseWriter) error
+}
+
+type ReplayDeadLetter202ResponseHeaders struct {
+	Location   string
+	XRequestID *string
+}
+
+type ReplayDeadLetter202JSONResponse struct {
+	Body    RunStarted
+	Headers ReplayDeadLetter202ResponseHeaders
+}
+
+func (response ReplayDeadLetter202JSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Location", response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+		if err != nil {
+			return fmt.Errorf("error styling response header Location: %w", err)
+		}
+		w.Header().Set("Location", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetter400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayDeadLetter400ApplicationProblemPlusJSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetter401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayDeadLetter401ApplicationProblemPlusJSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetter404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayDeadLetter404ApplicationProblemPlusJSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetter409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayDeadLetter409ApplicationProblemPlusJSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetter429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayDeadLetter429ApplicationProblemPlusJSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayDeadLetterdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ReplayDeadLetterdefaultApplicationProblemPlusJSONResponse) VisitReplayDeadLetterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type OauthCallbackRequestObject struct {
 	Params OauthCallbackParams
 }
@@ -5423,6 +5794,214 @@ type GetRundefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetRundefaultApplicationProblemPlusJSONResponse) VisitGetRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRunRequestObject struct {
+	RunId  openapi_types.UUID `json:"runId"`
+	Params ReplayRunParams
+}
+
+type ReplayRunResponseObject interface {
+	VisitReplayRunResponse(w http.ResponseWriter) error
+}
+
+type ReplayRun202ResponseHeaders struct {
+	Location   string
+	XRequestID *string
+}
+
+type ReplayRun202JSONResponse struct {
+	Body    RunStarted
+	Headers ReplayRun202ResponseHeaders
+}
+
+func (response ReplayRun202JSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Location", response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+		if err != nil {
+			return fmt.Errorf("error styling response header Location: %w", err)
+		}
+		w.Header().Set("Location", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRun400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayRun400ApplicationProblemPlusJSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRun401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayRun401ApplicationProblemPlusJSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRun404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayRun404ApplicationProblemPlusJSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRun409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayRun409ApplicationProblemPlusJSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRun429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ReplayRun429ApplicationProblemPlusJSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplayRundefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ReplayRundefaultApplicationProblemPlusJSONResponse) VisitReplayRunResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -7705,12 +8284,15 @@ type StrictServerInterface interface {
 	// GetConnection A connected service, with what it allows and the workflows that depend on it
 	// (GET /v1/connections/{connectionId})
 	GetConnection(ctx context.Context, request GetConnectionRequestObject) (GetConnectionResponseObject, error)
-	// ListDeadLetters The failed runs of the user, kept to be inspected
+	// ListDeadLetters The failed runs of the user, kept to be inspected and replayed
 	// (GET /v1/dead-letters)
 	ListDeadLetters(ctx context.Context, request ListDeadLettersRequestObject) (ListDeadLettersResponseObject, error)
 	// GetDeadLetter A dead letter with the inputs of its failed step
 	// (GET /v1/dead-letters/{deadLetterId})
 	GetDeadLetter(ctx context.Context, request GetDeadLetterRequestObject) (GetDeadLetterResponseObject, error)
+	// ReplayDeadLetter Replay the run of a dead letter
+	// (POST /v1/dead-letters/{deadLetterId}/replay)
+	ReplayDeadLetter(ctx context.Context, request ReplayDeadLetterRequestObject) (ReplayDeadLetterResponseObject, error)
 	// OauthCallback Redirect URI registered at the providers
 	// (GET /v1/oauth/callback)
 	OauthCallback(ctx context.Context, request OauthCallbackRequestObject) (OauthCallbackResponseObject, error)
@@ -7723,6 +8305,9 @@ type StrictServerInterface interface {
 	// GetRun A run with its steps
 	// (GET /v1/runs/{runId})
 	GetRun(ctx context.Context, request GetRunRequestObject) (GetRunResponseObject, error)
+	// ReplayRun Replay a failed run from the step that failed
+	// (POST /v1/runs/{runId}/replay)
+	ReplayRun(ctx context.Context, request ReplayRunRequestObject) (ReplayRunResponseObject, error)
 	// GetRunStats Activity of the user over a period
 	// (GET /v1/stats)
 	GetRunStats(ctx context.Context, request GetRunStatsRequestObject) (GetRunStatsResponseObject, error)
@@ -8163,6 +8748,33 @@ func (sh *strictHandler) GetDeadLetter(w http.ResponseWriter, r *http.Request, d
 	}
 }
 
+// ReplayDeadLetter operation middleware
+func (sh *strictHandler) ReplayDeadLetter(w http.ResponseWriter, r *http.Request, deadLetterId openapi_types.UUID, params ReplayDeadLetterParams) {
+	var request ReplayDeadLetterRequestObject
+
+	request.DeadLetterId = deadLetterId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplayDeadLetter(ctx, request.(ReplayDeadLetterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplayDeadLetter")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplayDeadLetterResponseObject); ok {
+		if err := validResponse.VisitReplayDeadLetterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // OauthCallback operation middleware
 func (sh *strictHandler) OauthCallback(w http.ResponseWriter, r *http.Request, params OauthCallbackParams) {
 	var request OauthCallbackRequestObject
@@ -8261,6 +8873,33 @@ func (sh *strictHandler) GetRun(w http.ResponseWriter, r *http.Request, runId op
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRunResponseObject); ok {
 		if err := validResponse.VisitGetRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplayRun operation middleware
+func (sh *strictHandler) ReplayRun(w http.ResponseWriter, r *http.Request, runId openapi_types.UUID, params ReplayRunParams) {
+	var request ReplayRunRequestObject
+
+	request.RunId = runId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplayRun(ctx, request.(ReplayRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplayRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplayRunResponseObject); ok {
+		if err := validResponse.VisitReplayRunResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,5 +1,7 @@
 -- name: GetRunForStep :one
-SELECT status, user_id, workflow_version_id, trigger_outputs
+-- The idempotency keys of a replay are those of its original: a reaction whose answer was lost there
+-- is not sent twice.
+SELECT status, user_id, workflow_version_id, trigger_outputs, COALESCE(first_run_id, id)::uuid AS key_run_id
 FROM runs
 WHERE id = $1;
 

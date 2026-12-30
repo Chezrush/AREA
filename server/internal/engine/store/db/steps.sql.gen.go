@@ -49,7 +49,7 @@ func (q *Queries) FinishRun(ctx context.Context, arg FinishRunParams) (FinishRun
 }
 
 const getRunForStep = `-- name: GetRunForStep :one
-SELECT status, user_id, workflow_version_id, trigger_outputs
+SELECT status, user_id, workflow_version_id, trigger_outputs, COALESCE(first_run_id, id)::uuid AS key_run_id
 FROM runs
 WHERE id = $1
 `
@@ -59,8 +59,11 @@ type GetRunForStepRow struct {
 	UserID            pgtype.UUID
 	WorkflowVersionID pgtype.UUID
 	TriggerOutputs    []byte
+	KeyRunID          pgtype.UUID
 }
 
+// The idempotency keys of a replay are those of its original: a reaction whose answer was lost there
+// is not sent twice.
 func (q *Queries) GetRunForStep(ctx context.Context, id pgtype.UUID) (GetRunForStepRow, error) {
 	row := q.db.QueryRow(ctx, getRunForStep, id)
 	var i GetRunForStepRow
@@ -69,6 +72,7 @@ func (q *Queries) GetRunForStep(ctx context.Context, id pgtype.UUID) (GetRunForS
 		&i.UserID,
 		&i.WorkflowVersionID,
 		&i.TriggerOutputs,
+		&i.KeyRunID,
 	)
 	return i, err
 }

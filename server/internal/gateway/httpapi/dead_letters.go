@@ -16,7 +16,7 @@ import (
 func (s *Server) ListDeadLetters(ctx context.Context, request ListDeadLettersRequestObject) (ListDeadLettersResponseObject, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.runsTimeout)
 	defer cancel()
-	ask := &enginev1.ListDeadLettersRequest{}
+	ask := &enginev1.ListDeadLettersRequest{Replayed: request.Params.Replayed}
 	if limit := request.Params.Limit; limit != nil {
 		ask.Limit = int32(*limit) //nolint:gosec // G115: the contract bounds it to 100
 	}
@@ -82,6 +82,11 @@ func deadLetterBody(letter *enginev1.DeadLetter, version *workflowv1.VersionDesc
 		Id: [16]byte(ids[0]), RunId: [16]byte(ids[1]), WorkflowId: [16]byte(ids[2]),
 		NodeId: letter.GetNodeId(), Attempts: int(letter.GetAttempts()), ErrorCode: letter.GetErrorCode(),
 		ErrorDetail: errorDetail(letter.GetFailure()), CreatedAt: letter.GetCreatedAt().AsTime(),
+		ReplayedAt: optionalTime(letter.GetReplayedAt()),
+	}
+	var err error
+	if body.ReplayRunId, err = optionalUUID(letter.GetReplayRunId()); err != nil {
+		return DeadLetter{}, fmt.Errorf("dead letter %s replayed by %q: %w", letter.GetId(), letter.GetReplayRunId(), err)
 	}
 	if version == nil {
 		return body, nil

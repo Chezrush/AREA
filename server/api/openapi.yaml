@@ -905,11 +905,45 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/runs/{runId}/replay:
+    post:
+      operationId: replayRun
+      tags: [Runs]
+      summary: Replay a failed run from the step that failed
+      description: |
+        Creates a new run of the same version, whose `replayOf` is this one, and answers before any step
+        has run. The steps that had succeeded are not executed again: the new run shows them with
+        `reused`. This run does not change. A run is replayed once: a replay that fails is itself
+        replayed.
+
+        A disabled workflow can be replayed. Repeating the request with the same `Idempotency-Key`
+        returns the first replay. Replays count in the limit of the runs started by hand. Codes:
+        `auth.unauthenticated`, `run.not_found`, `run.not_replayable` (the run did not fail, or its
+        workflow was deleted), `run.already_replayed`, `run.rate_limited`.
+      parameters:
+        - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: The replay is queued.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunStarted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/dead-letters:
     get:
       operationId: listDeadLetters
       tags: [Runs]
-      summary: The failed runs of the user, kept to be inspected
+      summary: The failed runs of the user, kept to be inspected and replayed
       description: |
         Newest first. Every run that fails leaves one dead letter: after its last attempt when the error
         was transient, at once otherwise. The run itself stays in the history as `failed`. Codes:
@@ -917,6 +951,11 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Cursor"
+        - name: replayed
+          in: query
+          required: false
+          description: Only those already replayed (`true`), or only the others (`false`).
+          schema: { type: boolean }
       responses:
         "200":
           description: One page of dead letters.
@@ -948,6 +987,34 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/dead-letters/{deadLetterId}/replay:
+    post:
+      operationId: replayDeadLetter
+      tags: [Runs]
+      summary: Replay the run of a dead letter
+      description: |
+        Same as `POST /v1/runs/{runId}/replay` for the run of this dead letter, which then has a
+        `replayRunId`. Codes: `auth.unauthenticated`, `dead_letter.not_found`, `run.not_replayable`,
+        `run.already_replayed`, `run.rate_limited`.
+      parameters:
+        - { name: deadLetterId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "202":
+          description: The replay is queued.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            Location: { required: true, schema: { type: string, format: uri-reference } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RunStarted" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
         default: { $ref: "#/components/responses/Error" }
 
 components:
@@ -1066,8 +1133,8 @@ components:
           schema: { $ref: "#/components/schemas/Problem" }
     Conflict:
       description: |
-        The request conflicts with an earlier one with the same `Idempotency-Key`, or a limit of the
-        account is reached.
+        The request conflicts with an earlier one with the same `Idempotency-Key`, with the state of the
+        resource, or a limit of the account is reached.
       headers:
         X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
@@ -1520,6 +1587,7 @@ components:
         lastNodeId: { $ref: "#/components/schemas/NodeId" }
         errorCode: { $ref: "#/components/schemas/ErrorCode" }
         nothingToDo: { $ref: "#/components/schemas/NothingToDo" }
+        replayOf: { $ref: "#/components/schemas/ReplayOf" }
         nodes: { $ref: "#/components/schemas/RunNodes" }
         steps:
           type: array
@@ -1544,6 +1612,10 @@ components:
           maxProperties: 50
           additionalProperties: true
           description: Values by key of the trigger, as declared in the catalogue. A date is an RFC 3339 text.
+    ReplayOf:
+      type: string
+      format: uuid
+      description: The failed run that this one replays. Absent on another run.
     RunStarted:
       type: object
       required: [runId]
@@ -1565,6 +1637,11 @@ components:
           description: Branch taken, only on the condition step.
         status: { type: string, enum: [running, retrying, succeeded, failed] }
         attempts: { type: integer, minimum: 1 }
+        reused:
+          type: boolean
+          description: |
+            True on a step that the run replayed by this one had already done: its results are used, and
+            it is not executed again. Absent on another step.
         inputs: { type: object, additionalProperties: true }
         outputs: { type: object, additionalProperties: true }
         errorCode: { $ref: "#/components/schemas/ErrorCode" }
@@ -1748,6 +1825,7 @@ components:
         lastNodeId: { $ref: "#/components/schemas/NodeId" }
         errorCode: { $ref: "#/components/schemas/ErrorCode" }
         nothingToDo: { $ref: "#/components/schemas/NothingToDo" }
+        replayOf: { $ref: "#/components/schemas/ReplayOf" }
         nodes: { $ref: "#/components/schemas/RunNodes" }
     DeadLetter:
       type: object
@@ -1773,6 +1851,11 @@ components:
         errorCode: { $ref: "#/components/schemas/ErrorCode" }
         errorDetail: { $ref: "#/components/schemas/StepErrorDetail" }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
+        replayRunId:
+          type: string
+          format: uuid
+          description: Run that replayed it. Absent until then.
+        replayedAt: { $ref: "#/components/schemas/Timestamp" }
         inputs:
           type: object
           additionalProperties: true

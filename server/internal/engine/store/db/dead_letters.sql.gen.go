@@ -13,6 +13,7 @@ import (
 
 const getDeadLetter = `-- name: GetDeadLetter :one
 SELECT d.id, d.run_id, r.workflow_id, r.workflow_version_id, d.node_id, d.created_at,
+       d.replay_run_id, d.replayed_at,
        s.attempt, s.error_code, s.provider_status, s.provider_reason, s.retry_after_seconds,
        s.inputs
 FROM dead_letters d
@@ -33,6 +34,8 @@ type GetDeadLetterRow struct {
 	WorkflowVersionID pgtype.UUID
 	NodeID            string
 	CreatedAt         pgtype.Timestamptz
+	ReplayRunID       pgtype.UUID
+	ReplayedAt        pgtype.Timestamptz
 	Attempt           int32
 	ErrorCode         pgtype.Text
 	ProviderStatus    pgtype.Int4
@@ -51,6 +54,8 @@ func (q *Queries) GetDeadLetter(ctx context.Context, arg GetDeadLetterParams) (G
 		&i.WorkflowVersionID,
 		&i.NodeID,
 		&i.CreatedAt,
+		&i.ReplayRunID,
+		&i.ReplayedAt,
 		&i.Attempt,
 		&i.ErrorCode,
 		&i.ProviderStatus,
@@ -87,19 +92,22 @@ func (q *Queries) KeepDeadLetter(ctx context.Context, arg KeepDeadLetterParams) 
 
 const listDeadLetters = `-- name: ListDeadLetters :many
 SELECT d.id, d.run_id, r.workflow_id, r.workflow_version_id, d.node_id, d.created_at,
+       d.replay_run_id, d.replayed_at,
        s.attempt, s.error_code, s.provider_status, s.provider_reason, s.retry_after_seconds
 FROM dead_letters d
 JOIN runs r ON r.id = d.run_id
 JOIN run_steps s ON s.run_id = d.run_id AND s.node_id = d.node_id
 WHERE d.user_id = $1
-  AND ($2::timestamptz IS NULL
-       OR (d.created_at, d.id) < ($2::timestamptz, $3::uuid))
+  AND ($2::boolean IS NULL OR (d.replay_run_id IS NOT NULL) = $2::boolean)
+  AND ($3::timestamptz IS NULL
+       OR (d.created_at, d.id) < ($3::timestamptz, $4::uuid))
 ORDER BY d.created_at DESC, d.id DESC
-LIMIT $4
+LIMIT $5
 `
 
 type ListDeadLettersParams struct {
 	UserID         pgtype.UUID
+	Replayed       pgtype.Bool
 	AfterCreatedAt pgtype.Timestamptz
 	AfterID        pgtype.UUID
 	RowLimit       int32
@@ -112,6 +120,8 @@ type ListDeadLettersRow struct {
 	WorkflowVersionID pgtype.UUID
 	NodeID            string
 	CreatedAt         pgtype.Timestamptz
+	ReplayRunID       pgtype.UUID
+	ReplayedAt        pgtype.Timestamptz
 	Attempt           int32
 	ErrorCode         pgtype.Text
 	ProviderStatus    pgtype.Int4
@@ -124,6 +134,7 @@ type ListDeadLettersRow struct {
 func (q *Queries) ListDeadLetters(ctx context.Context, arg ListDeadLettersParams) ([]ListDeadLettersRow, error) {
 	rows, err := q.db.Query(ctx, listDeadLetters,
 		arg.UserID,
+		arg.Replayed,
 		arg.AfterCreatedAt,
 		arg.AfterID,
 		arg.RowLimit,
@@ -142,6 +153,8 @@ func (q *Queries) ListDeadLetters(ctx context.Context, arg ListDeadLettersParams
 			&i.WorkflowVersionID,
 			&i.NodeID,
 			&i.CreatedAt,
+			&i.ReplayRunID,
+			&i.ReplayedAt,
 			&i.Attempt,
 			&i.ErrorCode,
 			&i.ProviderStatus,

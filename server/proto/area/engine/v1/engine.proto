@@ -49,6 +49,22 @@ service EngineService {
   // caller), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
   rpc StartRun(StartRunRequest) returns (StartRunResponse);
 
+  // ReplayRun starts a failed run of the caller again, as a new run of the same
+  // version that begins at the failed node. The steps that had succeeded are
+  // copied, marked as reused, and not executed. The new run, its first step job
+  // and the end of the dead letter are one transaction; the failed run does not
+  // change.
+  //
+  // Reactions keep the idempotency keys of the original run. A call whose
+  // answer was lost is therefore not repeated while connector keeps its outputs;
+  // see ConnectorService.Execute for what no key can prevent.
+  //
+  // Errors: NOT_FOUND (run.not_found), FAILED_PRECONDITION (run.not_replayable:
+  // the run did not fail; run.already_replayed: it has a replay, and the request
+  // does not carry its idempotency key), INVALID_ARGUMENT (request.invalid:
+  // unreadable key), UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+  rpc ReplayRun(ReplayRunRequest) returns (ReplayRunResponse);
+
   // ListRuns lists the caller's runs, newest first, cursor-paginated. Filters
   // combine: a run is listed when it passes all of them. A workflow of another
   // user lists nothing, it is not NOT_FOUND.
@@ -248,6 +264,8 @@ message Step {
   repeated StepAttempt attempts = 10;
   // Last failure at the provider; absent without one.
   StepFailure failure = 11;
+  // Executed by the run that this one replays, not by this one.
+  bool reused = 12;
 }
 
 // Run is one execution of a workflow version.
@@ -273,6 +291,8 @@ message Run {
   google.protobuf.Timestamp next_retry_at = 12;
   // Last node that recorded a result, retries included; empty before the first.
   string last_node_id = 13;
+  // The failed run that this one replays; empty for another run.
+  string replay_of = 14;
 }
 
 // ListRunsRequest filters and paginates the caller's runs.
@@ -423,6 +443,9 @@ message DeadLetter {
   // Parameters of the last attempt, after substitution. Empty in
   // ListDeadLetters, filled by GetDeadLetter.
   google.protobuf.Struct inputs = 10;
+  // The run that replayed it; empty until then.
+  string replay_run_id = 11;
+  google.protobuf.Timestamp replayed_at = 12;
 }
 
 // ListDeadLettersRequest paginates the caller's dead letters.
@@ -431,6 +454,8 @@ message ListDeadLettersRequest {
   int32 limit = 1;
   // Opaque cursor from a previous response; empty for the first page.
   string cursor = 2;
+  // Optional: only those already replayed, or only the others.
+  optional bool replayed = 3;
 }
 
 // ListDeadLettersResponse is one page of dead letters.
@@ -448,4 +473,17 @@ message GetDeadLetterRequest {
 // GetDeadLetterResponse is the dead letter.
 message GetDeadLetterResponse {
   DeadLetter dead_letter = 1;
+}
+
+// ReplayRunRequest names the failed run.
+message ReplayRunRequest {
+  string run_id = 1;
+  // Optional, 255 characters at most. Repeating the request with the same key
+  // returns the first replay.
+  string idempotency_key = 2;
+}
+
+// ReplayRunResponse identifies the new run.
+message ReplayRunResponse {
+  string run_id = 1;
 }

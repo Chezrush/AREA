@@ -128,6 +128,18 @@ var operationCodes = map[string]map[int][]string{
 	"countRuns":       {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
 	"listDeadLetters": {401: {"auth.unauthenticated"}},
 	"getDeadLetter":   {401: {"auth.unauthenticated"}, 404: {"dead_letter.not_found"}},
+	"replayRun": {
+		401: {"auth.unauthenticated"},
+		404: {"run.not_found"},
+		409: {"run.not_replayable", "run.already_replayed"},
+		429: {"run.rate_limited"},
+	},
+	"replayDeadLetter": {
+		401: {"auth.unauthenticated"},
+		404: {"dead_letter.not_found"},
+		409: {"run.not_replayable", "run.already_replayed"},
+		429: {"run.rate_limited"},
+	},
 	"getRunStats": {
 		401: {"auth.unauthenticated"},
 		404: {"workflow.not_found"},
@@ -269,9 +281,9 @@ func runWithEveryField(t *testing.T) *enginev1.Run {
 	run := aRun("current")
 	at := timestamppb.New(run.GetCreatedAt().AsTime())
 	run.Status, run.FailedNodeId, run.ErrorCode = enginev1.RunStatus_RUN_STATUS_FAILED, "2", "provider.rejected"
-	run.LastNodeId, run.NextRetryAt = "2", at
+	run.LastNodeId, run.NextRetryAt, run.ReplayOf = "2", at, replayID
 	run.Steps = []*enginev1.Step{
-		{NodeId: "trigger", Status: enginev1.StepStatus_STEP_STATUS_SUCCEEDED, Attempt: 1, StartedAt: at, FinishedAt: at},
+		{NodeId: "trigger", Status: enginev1.StepStatus_STEP_STATUS_SUCCEEDED, Attempt: 1, StartedAt: at, FinishedAt: at, Reused: true},
 		{NodeId: "c", Status: enginev1.StepStatus_STEP_STATUS_SUCCEEDED, Attempt: 1, Outputs: result},
 		{
 			NodeId: "2", Status: enginev1.StepStatus_STEP_STATUS_FAILED, Attempt: 3, ErrorCode: "provider.rejected", Inputs: result,
@@ -339,6 +351,11 @@ func workflowAnswers(err error) func(*fakes) {
 
 func engineAnswers(err error) func(*fakes) {
 	return func(f *fakes) { f.runs = &fakeRuns{err: err} }
+}
+
+// replayAnswers refuses the replay of a run that can be read.
+func replayAnswers(code apperr.Code) func(*fakes) {
+	return func(f *fakes) { f.runs.replayErr = apperr.ToGRPC("area.engine", apperr.New(code, "refused")) }
 }
 
 // contractCase is one request and the response that the gateway must give to it.
@@ -592,6 +609,30 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "getDeadLetter", status: 404, code: apperr.DeadLetterNotFound, arrange: engineAnswers(
 			apperr.ToGRPC("area.engine", apperr.New(apperr.DeadLetterNotFound, "no such dead letter")))},
 		{operation: "getDeadLetter", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
+		{operation: "replayRun", status: 202, header: map[string]string{"Idempotency-Key": "k"}, sends: "Location"},
+		{operation: "replayRun", status: 400, code: apperr.RequestInvalid, badID: true},
+		{operation: "replayRun", status: 400, code: apperr.RequestInvalid, header: map[string]string{"Idempotency-Key": "\xff"}},
+		unauthenticated("replayRun"),
+		{operation: "replayRun", status: 404, code: apperr.RunNotFound, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.RunNotFound, "not found")))},
+		{operation: "replayRun", status: 409, code: apperr.RunNotReplayable, arrange: replayAnswers(apperr.RunNotReplayable)},
+		{operation: "replayRun", status: 409, code: apperr.RunAlreadyReplayed, arrange: replayAnswers(apperr.RunAlreadyReplayed)},
+		{operation: "replayRun", status: 409, code: apperr.RunNotReplayable, arrange: func(f *fakes) { f.workflows = &fakeWorkflows{} }},
+		{operation: "replayRun", status: 429, code: apperr.RunRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "replayRun", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
+		{operation: "replayDeadLetter", status: 202, header: map[string]string{"Idempotency-Key": "k"}, sends: "Location"},
+		{operation: "replayDeadLetter", status: 400, code: apperr.RequestInvalid, badID: true},
+		{operation: "replayDeadLetter", status: 400, code: apperr.RequestInvalid, header: map[string]string{"Idempotency-Key": "\xff"}},
+		unauthenticated("replayDeadLetter"),
+		{operation: "replayDeadLetter", status: 404, code: apperr.DeadLetterNotFound, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.DeadLetterNotFound, "not found")))},
+		{operation: "replayDeadLetter", status: 409, code: apperr.RunNotReplayable, arrange: replayAnswers(apperr.RunNotReplayable)},
+		{operation: "replayDeadLetter", status: 409, code: apperr.RunAlreadyReplayed, arrange: replayAnswers(apperr.RunAlreadyReplayed)},
+		{operation: "replayDeadLetter", status: 409, code: apperr.RunNotReplayable, arrange: func(f *fakes) { f.workflows = &fakeWorkflows{} }},
+		{operation: "replayDeadLetter", status: 429, code: apperr.RunRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "replayDeadLetter", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
 
 		{operation: "getRun", status: 200},
 		{operation: "getRun", status: 304, header: map[string]string{"If-None-Match": "*"}},

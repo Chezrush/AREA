@@ -80,7 +80,7 @@ func (q *Queries) CountRuns(ctx context.Context, arg CountRunsParams) (CountRuns
 
 const getRun = `-- name: GetRun :one
 SELECT id, workflow_id, workflow_version_id, status, trigger_outputs, error_code,
-       created_at, started_at, finished_at, next_retry_at,
+       created_at, started_at, finished_at, next_retry_at, replay_of,
        COALESCE((SELECT s.node_id FROM run_steps s
                  WHERE s.run_id = runs.id AND s.status = 'failed' LIMIT 1), '')::text AS failed_node_id,
        COALESCE((SELECT s.node_id FROM run_steps s
@@ -106,6 +106,7 @@ type GetRunRow struct {
 	StartedAt         pgtype.Timestamptz
 	FinishedAt        pgtype.Timestamptz
 	NextRetryAt       pgtype.Timestamptz
+	ReplayOf          pgtype.UUID
 	FailedNodeID      string
 	LastNodeID        string
 }
@@ -124,6 +125,7 @@ func (q *Queries) GetRun(ctx context.Context, arg GetRunParams) (GetRunRow, erro
 		&i.StartedAt,
 		&i.FinishedAt,
 		&i.NextRetryAt,
+		&i.ReplayOf,
 		&i.FailedNodeID,
 		&i.LastNodeID,
 	)
@@ -171,7 +173,7 @@ func (q *Queries) ListRunStepAttempts(ctx context.Context, runID pgtype.UUID) ([
 
 const listRunSteps = `-- name: ListRunSteps :many
 SELECT node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at,
-       skipped_reason, provider_status, provider_reason, retry_after_seconds
+       skipped_reason, provider_status, provider_reason, retry_after_seconds, reused
 FROM run_steps
 WHERE run_id = $1
 ORDER BY created_at, id
@@ -190,6 +192,7 @@ type ListRunStepsRow struct {
 	ProviderStatus    pgtype.Int4
 	ProviderReason    pgtype.Text
 	RetryAfterSeconds pgtype.Int4
+	Reused            bool
 }
 
 func (q *Queries) ListRunSteps(ctx context.Context, runID pgtype.UUID) ([]ListRunStepsRow, error) {
@@ -214,6 +217,7 @@ func (q *Queries) ListRunSteps(ctx context.Context, runID pgtype.UUID) ([]ListRu
 			&i.ProviderStatus,
 			&i.ProviderReason,
 			&i.RetryAfterSeconds,
+			&i.Reused,
 		); err != nil {
 			return nil, err
 		}
@@ -227,7 +231,7 @@ func (q *Queries) ListRunSteps(ctx context.Context, runID pgtype.UUID) ([]ListRu
 
 const listRuns = `-- name: ListRuns :many
 SELECT id, workflow_id, workflow_version_id, status, trigger_outputs, error_code,
-       created_at, started_at, finished_at, next_retry_at,
+       created_at, started_at, finished_at, next_retry_at, replay_of,
        COALESCE((SELECT s.node_id FROM run_steps s
                  WHERE s.run_id = runs.id AND s.status = 'failed' LIMIT 1), '')::text AS failed_node_id,
        COALESCE((SELECT s.node_id FROM run_steps s
@@ -273,6 +277,7 @@ type ListRunsRow struct {
 	StartedAt         pgtype.Timestamptz
 	FinishedAt        pgtype.Timestamptz
 	NextRetryAt       pgtype.Timestamptz
+	ReplayOf          pgtype.UUID
 	FailedNodeID      string
 	LastNodeID        string
 }
@@ -311,6 +316,7 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]ListRunsR
 			&i.StartedAt,
 			&i.FinishedAt,
 			&i.NextRetryAt,
+			&i.ReplayOf,
 			&i.FailedNodeID,
 			&i.LastNodeID,
 		); err != nil {

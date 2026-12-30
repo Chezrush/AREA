@@ -199,7 +199,7 @@ func (w *Worker) run(ctx context.Context, q *db.Queries, runID uuid.UUID, run db
 			ProviderID:     node.ProviderID,
 			ReactionID:     node.ComponentID,
 			Params:         params,
-			IdempotencyKey: runID.String() + ":" + node.ID,
+			IdempotencyKey: uuid.UUID(run.KeyRunID.Bytes).String() + ":" + node.ID,
 		})
 		if err != nil {
 			return result{inputs: params, providerID: node.ProviderID}, &remoteError{err: err}

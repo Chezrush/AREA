@@ -51,7 +51,7 @@ table below says what each service does today.
 | `gateway` | Only public entry point: REST API, API reference, health, session check, signed internal token. No business logic | none | **Built**: health, API contract and reference, validation of every request against the contract, registration, email confirmation, login, logout and `me` (session in a `__Host-` cookie or a bearer token), session check on every route that needs one, signed internal token; the catalogue (`/about.json`), the connection routes and the OAuth callback; the workflow routes; the run history routes. **Planned**: the `/hooks` endpoints |
 | `identity` | Accounts, email confirmation, OIDC, sessions | `identity` schema | **Built**: registration, email confirmation, login and opaque sessions; OIDC is **Planned** |
 | `workflow` | Workflows, immutable versions, structural validation on save | `workflow` schema | **Built**: create, update, read, list, enable, disable and delete workflows, one immutable version per save, checks on save (§ 4.1), and the hook of each change sent to `engine` (§ 4.2) |
-| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs (no service calls it yet), `ListRuns`, `CountRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. **Planned**: replaying a failed run |
+| `engine` | One binary, three modes: `api` (runs and history), `scheduler` (due hooks), `worker` (steps) | `engine` schema, including the job queue | **Built**: `SetHook` stores hooks, `RecordEvents` stores events and creates runs (no service calls it yet), `ListRuns`, `CountRuns` and `GetRun` read the run history, the scheduler queues the polls of due hooks, the worker polls them and runs the steps. `ReplayRun` starts a failed run again from its failed node |
 | `connector` | Providers, delegated OAuth 2.0, encrypted tokens, catalogue, `Poll` and `Execute`, outbound filtering | `connector` schema | **Built**: gRPC health, catalogue, schema and token encryption, OAuth 2.0 connection flow (authorization code, PKCE), lazy token refresh, `Poll` and `Execute` with idempotency keys; four providers: Discord, GitHub, Google and Spotify, plus AI and Text, which need no account. **Planned**: `IngestWebhook`, `Subscribe` and `Unsubscribe`, declared in the gRPC contract and not implemented |
 | web client | Builder and management screens | none | **Built**, in English and French, served on `/`: registration, email confirmation, login, logout, the services page (catalogue and OAuth connection), a builder that creates a workflow, the workflow list with enable and disable, and the run history of a workflow. Editing and deleting a workflow from the web are not built |
 | mobile client | Lists, enables, disables and shows history. Never builds workflows | none | **Built**, in English and French: server address, registration, login, logout, the workflow list with enable and disable, and the run history of a workflow |
@@ -166,7 +166,16 @@ sends the confirmation emails through an SMTP relay (Mailpit in development, Res
     and its first step job in one transaction (`StartRun`). The answer is `202` with the id of the run: no step has
     run yet, and with no worker the run waits in the queue. The external id of such an event starts with
     `demand:`, so that no poll takes it for one of its own.
-21. `identity`, `connector`, `workflow` and `engine` publish aggregate views (`stats_*`) in their own schema,
+21. `POST /v1/runs/{runId}/replay` and `POST /v1/dead-letters/{deadLetterId}/replay` replay a failed run
+    (`ReplayRun`). One transaction creates a new run of the same version (`replay_of`), copies the steps that
+    had succeeded (`reused`), queues the failed node and closes the dead letter; the failed run does not
+    change. A run is replayed once, and a replay that fails leaves a dead letter of its own. Reactions keep the
+    key of the first run, `<first run id>:<node_id>`, along the whole chain: if an answer was lost on the way
+    back, `connector` returns the outputs it stored instead of acting again. **Limits**: `connector` keeps those
+    outputs for `CONNECTOR_EXECUTION_RETENTION` (72 h); and when the provider itself did not answer, nobody
+    knows whether a reaction without native idempotency took effect, so replaying it can repeat it, as an
+    automatic attempt can.
+22. `identity`, `connector`, `workflow` and `engine` publish aggregate views (`stats_*`) in their own schema,
     granted to the read-only role `grafana`, which reads no table: accounts (`users.last_login_at` is set at
     each login and feeds the count of the last 7 days), connections per provider and status, workflows,
     and runs. See [SYS-OBS](../features/sys-obs.md).
@@ -279,7 +288,7 @@ belong to the human review, which is **Planned**.
 | The database is down or unreachable | `/health` answers `503` with `database` failing; the services stay up and reconnect when it returns | **Built** |
 | A third party is slow or failing | Every call has a deadline; polls and steps run outside the HTTP request, so the API stays available. Polls and steps have separate queues and workers, so slow polls do not hold the steps | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
 | A transient step error | Bounded retries with growing delays; a side effect is retried only if it is idempotent or carries the key `run_id:node_id` | **Built** (`engine` step job; the key is sent on every attempt) |
-| Retries exhausted | The step and the run are `failed` with the cause and every attempt in their history, and the run is kept in the dead letter store; replaying them is **Planned** | **Built** in part |
+| Retries exhausted | The step and the run are `failed` with the cause and every attempt in their history, and the run is kept in the dead letter store, from which its user replays it from the failed step | **Built**; an end-to-end test replays a run once the provider answers again |
 | A worker stops mid-job | The job is delivered again: delivery is at least once, so every handler is idempotent. After a hard stop this takes about three minutes by default ([ADR 0010](../adr/0010-work-queue-river.md)) | **Built** (`engine` poll and step jobs); an end-to-end test stops the worker while a step waits for its next attempt and new issues are opened, then starts it again: every run completes, each reaction once (`server/internal/e2e`) |
 | The same event received twice | Rejected by a unique constraint | **Built** (`engine` event ingestion) |
 | A referenced value is missing | The step and the run fail with `template.missing_value` and no later reaction runs | **Built** as ADR 0003 proposes; the choice is still open, see § 10 |

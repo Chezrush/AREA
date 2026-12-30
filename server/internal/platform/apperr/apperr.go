@@ -47,6 +47,8 @@ const (
 	WorkflowInvalidParam         Code = "workflow.invalid_param"
 	WorkflowDisabled             Code = "workflow.disabled"
 	RunNotFound                  Code = "run.not_found"
+	RunNotReplayable             Code = "run.not_replayable"
+	RunAlreadyReplayed           Code = "run.already_replayed"
 	DeadLetterNotFound           Code = "dead_letter.not_found"
 	RunRateLimited               Code = "run.rate_limited"
 	HookNotFound                 Code = "hook.not_found"
@@ -115,6 +117,8 @@ var table = map[Code]mapping{
 	WorkflowInvalidParam:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	WorkflowDisabled:             {codes.FailedPrecondition, http.StatusConflict},
 	RunNotFound:                  {codes.NotFound, http.StatusNotFound},
+	RunNotReplayable:             {codes.FailedPrecondition, http.StatusConflict},
+	RunAlreadyReplayed:           {codes.FailedPrecondition, http.StatusConflict},
 	DeadLetterNotFound:           {codes.NotFound, http.StatusNotFound},
 	RunRateLimited:               {codes.ResourceExhausted, http.StatusTooManyRequests},
 	HookNotFound:                 {codes.NotFound, http.StatusNotFound},

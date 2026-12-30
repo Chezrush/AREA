@@ -22,6 +22,7 @@ import (
 
 const (
 	runID      = "0198c0de-0000-7000-8000-0000000000b1"
+	replayID   = "0198c0de-0000-7000-8000-0000000000b2"
 	oldVersion = "0198c0de-0000-7000-8000-0000000000c1"
 )
 
@@ -33,8 +34,10 @@ type fakeRuns struct {
 	stats   *enginev1.GetRunStatsResponse
 	counts  *enginev1.CountRunsResponse
 	letters []*enginev1.DeadLetter
-	next    string
-	err     error
+	// replayErr refuses the replay of a run that can be read.
+	replayErr error
+	next      string
+	err       error
 }
 
 func (f *fakeRuns) ListRuns(ctx context.Context, in *enginev1.ListRunsRequest, _ ...grpc.CallOption) (*enginev1.ListRunsResponse, error) {
@@ -67,6 +70,17 @@ func (f *fakeRuns) GetRun(ctx context.Context, in *enginev1.GetRunRequest, _ ...
 		return nil, f.err
 	}
 	return &enginev1.GetRunResponse{Run: f.runs[0]}, nil
+}
+
+func (f *fakeRuns) ReplayRun(ctx context.Context, in *enginev1.ReplayRunRequest, _ ...grpc.CallOption) (*enginev1.ReplayRunResponse, error) {
+	f.request, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	if f.replayErr != nil {
+		return nil, f.replayErr
+	}
+	return &enginev1.ReplayRunResponse{RunId: replayID}, nil
 }
 
 func (f *fakeRuns) ListDeadLetters(ctx context.Context, in *enginev1.ListDeadLettersRequest, _ ...grpc.CallOption) (*enginev1.ListDeadLettersResponse, error) {

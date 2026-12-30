@@ -226,6 +226,7 @@ func runProto(r runs.Run) (*enginev1.Run, error) {
 		FailedNodeId:      r.FailedNodeID,
 		LastNodeId:        r.LastNodeID,
 		NextRetryAt:       timestamp(r.NextRetryAt),
+		ReplayOf:          optionalID(r.ReplayOf),
 	}
 	for _, st := range r.Steps {
 		inputs, err := structpb.NewStruct(st.Inputs)
@@ -248,6 +249,7 @@ func runProto(r runs.Run) (*enginev1.Run, error) {
 
 			SkippedReason: skippedReasons[st.SkippedReason],
 			Failure:       failureProto(st.Failure),
+			Reused:        st.Reused,
 		}
 		for _, a := range st.Attempts {
 			step.Attempts = append(step.Attempts, &enginev1.StepAttempt{
@@ -269,6 +271,14 @@ func failureProto(f *runs.Failure) *enginev1.StepFailure {
 		pb.RetryAfter = durationpb.New(f.RetryAfter)
 	}
 	return pb
+}
+
+// optionalID is empty for an absent identifier.
+func optionalID(id *uuid.UUID) string {
+	if id == nil {
+		return ""
+	}
+	return id.String()
 }
 
 func timestamp(t *time.Time) *timestamppb.Timestamp {
