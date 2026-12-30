@@ -8,6 +8,12 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- Microsoft service (#23): connect a personal, work or school Microsoft account through Microsoft Graph. Needs `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`; see [Microsoft](docs/en/providers/microsoft.md).
+- Microsoft action `new_email` (#602): a new email arrives in the Outlook inbox, with its sender, subject and preview; the emails already there are not replayed.
+- Microsoft action `event_starting` (#603): an event of the Outlook calendar is about to start, 5 minutes to a day before.
+- Microsoft reaction `send_email` (#604): send a text email from the Outlook account of the user to ten recipients at most. Microsoft cannot deduplicate it, so a retry can send twice.
+- Microsoft reaction `create_event` (#605): create an event in the Outlook calendar with a title, a start, a duration and a time zone. A retry carries the same transaction id, which Microsoft uses to avoid a duplicate.
+- Microsoft reaction `save_file` (#606): save a text file in a folder of OneDrive. A path that leaves the folder is refused, and a file that exists is not overwritten.
 - Twitch service (#22): connect a Twitch account. Its tokens are validated before each use, as Twitch requires, and a refresh token that Twitch refuses asks the user to connect again. Needs `TWITCH_CLIENT_ID` and `TWITCH_CLIENT_SECRET`; see [Twitch](docs/en/providers/twitch.md).
 - Twitch action `stream_online` (#598): a followed channel goes live, once per stream.
 - Twitch action `new_follower` (#599): someone follows the channel of the user; the existing followers are not replayed.
