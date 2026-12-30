@@ -145,6 +145,10 @@ type Store interface {
 	Delete(ctx context.Context, userID, id uuid.UUID, revision int64) (bool, error)
 	Get(ctx context.Context, userID, id uuid.UUID) (Workflow, error)
 	Version(ctx context.Context, userID, versionID uuid.UUID) (Version, error)
+	VersionByNumber(ctx context.Context, userID, id uuid.UUID, number int32) (Version, error)
+	// ListVersions returns at most limit versions of a workflow, newest first,
+	// after the one numbered before. It is empty for someone else's workflow.
+	ListVersions(ctx context.Context, userID, id uuid.UUID, before *int32, limit int) ([]VersionSummary, error)
 	// List returns at most limit workflows, newest first, after before.
 	List(ctx context.Context, userID uuid.UUID, before *Cursor, limit int) ([]Workflow, error)
 	DependentStore
@@ -370,11 +374,9 @@ func (s *Service) Version(ctx context.Context, userID, versionID uuid.UUID) (Ver
 // List returns a page of the workflows of the user and the cursor of the next
 // one, empty on the last page. A page may hold fewer than limit workflows.
 func (s *Service) List(ctx context.Context, userID uuid.UUID, limit int, cursor string) ([]Workflow, string, error) {
-	if limit == 0 {
-		limit = DefaultLimit
-	}
-	if limit < 1 || limit > MaxLimit {
-		return nil, "", apperr.New(apperr.RequestInvalid, "The limit is between 1 and 100.")
+	limit, err := pageSize(limit)
+	if err != nil {
+		return nil, "", err
 	}
 	before, err := parseCursor(cursor)
 	if err != nil {
@@ -431,6 +433,17 @@ func (c Change) violations() []*workflowv1.Violation {
 
 func violation(field string, code apperr.Code, message string) *workflowv1.Violation {
 	return &workflowv1.Violation{Field: field, Code: string(code), Message: message}
+}
+
+// pageSize is the number of items of a page, DefaultLimit when limit is 0.
+func pageSize(limit int) (int, error) {
+	if limit == 0 {
+		return DefaultLimit, nil
+	}
+	if limit < 1 || limit > MaxLimit {
+		return 0, apperr.New(apperr.RequestInvalid, "The limit is between 1 and 100.")
+	}
+	return limit, nil
 }
 
 // check refuses a change or a graph that cannot be saved.

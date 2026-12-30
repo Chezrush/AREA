@@ -19,17 +19,20 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WorkflowService_Create_FullMethodName         = "/area.workflow.v1.WorkflowService/Create"
-	WorkflowService_Duplicate_FullMethodName      = "/area.workflow.v1.WorkflowService/Duplicate"
-	WorkflowService_Update_FullMethodName         = "/area.workflow.v1.WorkflowService/Update"
-	WorkflowService_Get_FullMethodName            = "/area.workflow.v1.WorkflowService/Get"
-	WorkflowService_GetVersion_FullMethodName     = "/area.workflow.v1.WorkflowService/GetVersion"
-	WorkflowService_List_FullMethodName           = "/area.workflow.v1.WorkflowService/List"
-	WorkflowService_Patch_FullMethodName          = "/area.workflow.v1.WorkflowService/Patch"
-	WorkflowService_SetEnabled_FullMethodName     = "/area.workflow.v1.WorkflowService/SetEnabled"
-	WorkflowService_Delete_FullMethodName         = "/area.workflow.v1.WorkflowService/Delete"
-	WorkflowService_ListDependents_FullMethodName = "/area.workflow.v1.WorkflowService/ListDependents"
-	WorkflowService_Validate_FullMethodName       = "/area.workflow.v1.WorkflowService/Validate"
+	WorkflowService_Create_FullMethodName             = "/area.workflow.v1.WorkflowService/Create"
+	WorkflowService_Duplicate_FullMethodName          = "/area.workflow.v1.WorkflowService/Duplicate"
+	WorkflowService_Update_FullMethodName             = "/area.workflow.v1.WorkflowService/Update"
+	WorkflowService_Get_FullMethodName                = "/area.workflow.v1.WorkflowService/Get"
+	WorkflowService_GetVersion_FullMethodName         = "/area.workflow.v1.WorkflowService/GetVersion"
+	WorkflowService_ListVersions_FullMethodName       = "/area.workflow.v1.WorkflowService/ListVersions"
+	WorkflowService_GetVersionByNumber_FullMethodName = "/area.workflow.v1.WorkflowService/GetVersionByNumber"
+	WorkflowService_RestoreVersion_FullMethodName     = "/area.workflow.v1.WorkflowService/RestoreVersion"
+	WorkflowService_List_FullMethodName               = "/area.workflow.v1.WorkflowService/List"
+	WorkflowService_Patch_FullMethodName              = "/area.workflow.v1.WorkflowService/Patch"
+	WorkflowService_SetEnabled_FullMethodName         = "/area.workflow.v1.WorkflowService/SetEnabled"
+	WorkflowService_Delete_FullMethodName             = "/area.workflow.v1.WorkflowService/Delete"
+	WorkflowService_ListDependents_FullMethodName     = "/area.workflow.v1.WorkflowService/ListDependents"
+	WorkflowService_Validate_FullMethodName           = "/area.workflow.v1.WorkflowService/Validate"
 )
 
 // WorkflowServiceClient is the client API for WorkflowService service.
@@ -56,7 +59,8 @@ const (
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, request.invalid
 //	UNAUTHENTICATED      auth.unauthenticated
-//	NOT_FOUND            workflow.not_found (also another user's workflow or version)
+//	NOT_FOUND            workflow.not_found (also another user's workflow or version),
+//	                     workflow.version_not_found
 //	FAILED_PRECONDITION  idempotency.key_reused
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
@@ -104,6 +108,23 @@ type WorkflowServiceClient interface {
 	// Errors: NOT_FOUND (unknown, deleted or another user's: retrying cannot
 	// succeed), INVALID_ARGUMENT, UNAVAILABLE.
 	GetVersion(ctx context.Context, in *GetVersionRequest, opts ...grpc.CallOption) (*GetVersionResponse, error)
+	// ListVersions returns the versions of a workflow of the caller, newest first,
+	// cursor-paginated and without their graphs.
+	//
+	// Errors: NOT_FOUND, INVALID_ARGUMENT (request.invalid: bad cursor or limit),
+	// UNAVAILABLE.
+	ListVersions(ctx context.Context, in *ListVersionsRequest, opts ...grpc.CallOption) (*ListVersionsResponse, error)
+	// GetVersionByNumber returns one version of a workflow of the caller, for a
+	// user who reads it. engine uses GetVersion.
+	//
+	// Errors: NOT_FOUND (workflow.version_not_found when the workflow exists),
+	// INVALID_ARGUMENT, UNAVAILABLE.
+	GetVersionByNumber(ctx context.Context, in *GetVersionByNumberRequest, opts ...grpc.CallOption) (*GetVersionByNumberResponse, error)
+	// RestoreVersion is Update with the graph of an earlier version, and nothing
+	// else changed: the graph is checked again and saved as the next version.
+	//
+	// Errors: those of GetVersionByNumber and of Update.
+	RestoreVersion(ctx context.Context, in *RestoreVersionRequest, opts ...grpc.CallOption) (*RestoreVersionResponse, error)
 	// List returns the caller's workflows, newest first, cursor-paginated.
 	//
 	// Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
@@ -200,6 +221,36 @@ func (c *workflowServiceClient) GetVersion(ctx context.Context, in *GetVersionRe
 	return out, nil
 }
 
+func (c *workflowServiceClient) ListVersions(ctx context.Context, in *ListVersionsRequest, opts ...grpc.CallOption) (*ListVersionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListVersionsResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_ListVersions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) GetVersionByNumber(ctx context.Context, in *GetVersionByNumberRequest, opts ...grpc.CallOption) (*GetVersionByNumberResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetVersionByNumberResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_GetVersionByNumber_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) RestoreVersion(ctx context.Context, in *RestoreVersionRequest, opts ...grpc.CallOption) (*RestoreVersionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreVersionResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_RestoreVersion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *workflowServiceClient) List(ctx context.Context, in *ListRequest, opts ...grpc.CallOption) (*ListResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListResponse)
@@ -284,7 +335,8 @@ func (c *workflowServiceClient) Validate(ctx context.Context, in *ValidateReques
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, request.invalid
 //	UNAUTHENTICATED      auth.unauthenticated
-//	NOT_FOUND            workflow.not_found (also another user's workflow or version)
+//	NOT_FOUND            workflow.not_found (also another user's workflow or version),
+//	                     workflow.version_not_found
 //	FAILED_PRECONDITION  idempotency.key_reused
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
@@ -332,6 +384,23 @@ type WorkflowServiceServer interface {
 	// Errors: NOT_FOUND (unknown, deleted or another user's: retrying cannot
 	// succeed), INVALID_ARGUMENT, UNAVAILABLE.
 	GetVersion(context.Context, *GetVersionRequest) (*GetVersionResponse, error)
+	// ListVersions returns the versions of a workflow of the caller, newest first,
+	// cursor-paginated and without their graphs.
+	//
+	// Errors: NOT_FOUND, INVALID_ARGUMENT (request.invalid: bad cursor or limit),
+	// UNAVAILABLE.
+	ListVersions(context.Context, *ListVersionsRequest) (*ListVersionsResponse, error)
+	// GetVersionByNumber returns one version of a workflow of the caller, for a
+	// user who reads it. engine uses GetVersion.
+	//
+	// Errors: NOT_FOUND (workflow.version_not_found when the workflow exists),
+	// INVALID_ARGUMENT, UNAVAILABLE.
+	GetVersionByNumber(context.Context, *GetVersionByNumberRequest) (*GetVersionByNumberResponse, error)
+	// RestoreVersion is Update with the graph of an earlier version, and nothing
+	// else changed: the graph is checked again and saved as the next version.
+	//
+	// Errors: those of GetVersionByNumber and of Update.
+	RestoreVersion(context.Context, *RestoreVersionRequest) (*RestoreVersionResponse, error)
 	// List returns the caller's workflows, newest first, cursor-paginated.
 	//
 	// Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
@@ -392,6 +461,15 @@ func (UnimplementedWorkflowServiceServer) Get(context.Context, *GetRequest) (*Ge
 }
 func (UnimplementedWorkflowServiceServer) GetVersion(context.Context, *GetVersionRequest) (*GetVersionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetVersion not implemented")
+}
+func (UnimplementedWorkflowServiceServer) ListVersions(context.Context, *ListVersionsRequest) (*ListVersionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListVersions not implemented")
+}
+func (UnimplementedWorkflowServiceServer) GetVersionByNumber(context.Context, *GetVersionByNumberRequest) (*GetVersionByNumberResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetVersionByNumber not implemented")
+}
+func (UnimplementedWorkflowServiceServer) RestoreVersion(context.Context, *RestoreVersionRequest) (*RestoreVersionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RestoreVersion not implemented")
 }
 func (UnimplementedWorkflowServiceServer) List(context.Context, *ListRequest) (*ListResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method List not implemented")
@@ -518,6 +596,60 @@ func _WorkflowService_GetVersion_Handler(srv interface{}, ctx context.Context, d
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(WorkflowServiceServer).GetVersion(ctx, req.(*GetVersionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_ListVersions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListVersionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).ListVersions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_ListVersions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).ListVersions(ctx, req.(*ListVersionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_GetVersionByNumber_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetVersionByNumberRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).GetVersionByNumber(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_GetVersionByNumber_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).GetVersionByNumber(ctx, req.(*GetVersionByNumberRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_RestoreVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreVersionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).RestoreVersion(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_RestoreVersion_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).RestoreVersion(ctx, req.(*RestoreVersionRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -656,6 +788,18 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetVersion",
 			Handler:    _WorkflowService_GetVersion_Handler,
+		},
+		{
+			MethodName: "ListVersions",
+			Handler:    _WorkflowService_ListVersions_Handler,
+		},
+		{
+			MethodName: "GetVersionByNumber",
+			Handler:    _WorkflowService_GetVersionByNumber_Handler,
+		},
+		{
+			MethodName: "RestoreVersion",
+			Handler:    _WorkflowService_RestoreVersion_Handler,
 		},
 		{
 			MethodName: "List",

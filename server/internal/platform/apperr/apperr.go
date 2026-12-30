@@ -41,6 +41,7 @@ const (
 	ConnectionConsentRefused     Code = "connection.consent_refused"
 	ConnectionExchangeFailed     Code = "connection.exchange_failed"
 	WorkflowNotFound             Code = "workflow.not_found"
+	WorkflowVersionNotFound      Code = "workflow.version_not_found"
 	WorkflowLimitReached         Code = "workflow.limit_reached"
 	WorkflowUnknownComponent     Code = "workflow.unknown_component"
 	WorkflowInvalidParam         Code = "workflow.invalid_param"
@@ -105,6 +106,7 @@ var table = map[Code]mapping{
 	ConnectionConsentRefused:     {codes.InvalidArgument, http.StatusBadRequest},
 	ConnectionExchangeFailed:     {codes.FailedPrecondition, http.StatusBadGateway},
 	WorkflowNotFound:             {codes.NotFound, http.StatusNotFound},
+	WorkflowVersionNotFound:      {codes.NotFound, http.StatusNotFound},
 	WorkflowLimitReached:         {codes.FailedPrecondition, http.StatusConflict},
 	WorkflowUnknownComponent:     {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	WorkflowInvalidParam:         {codes.InvalidArgument, http.StatusUnprocessableEntity},

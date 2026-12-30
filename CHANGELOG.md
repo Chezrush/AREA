@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- The versions of a workflow can be listed, read and restored (#478): `GET /v1/workflows/{workflowId}/versions`, `GET .../versions/{version}` and `POST .../versions/{version}/restore`, which saves the old graph as a new version.
 - `GET /v1/workflows/{workflowId}/export` gives a workflow as a versioned `.area.json` file without any account, connection or token (#374). A parameter marked `personal: true` in a manifest (GitHub repository, Spotify playlist) is left out, and `/about.json` shows the mark. The SHA-256 digest of the file shows an accidental change, not a forgery: see [the workflow file](docs/en/server/area-file-format.md).
 - `POST /v1/workflows/{workflowId}/duplicate` copies a workflow into a new one, paused (#477).
 - `GET /v1/connections/{connectionId}` returns one connection (#484), and it as well as the list now say what the user allowed, why and since when a connection is lost (`revoked` or `expired`), and which workflows depend on it. The list takes an optional `serviceId`.

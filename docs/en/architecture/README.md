@@ -201,6 +201,11 @@ version, and calls `engine` only when `enabled` is sent.
 with the checks and the limits of a creation. Its idempotency key covers the identifier alone, so a
 repetition returns the first copy even when the original changed.
 
+`GET /v1/workflows/{workflowId}/versions` lists the versions without their graphs, and
+`GET .../versions/{version}` reads one. `POST .../versions/{version}/restore` is a `PUT` of that old graph:
+it is checked against the present catalogue and becomes a new version. The name, the description and the
+enabled state do not belong to a version, so they do not change.
+
 When `engine` cannot be told, the request fails with `503 server.unavailable` and what was saved
 stays saved. Repeating the request sends the state again:
 

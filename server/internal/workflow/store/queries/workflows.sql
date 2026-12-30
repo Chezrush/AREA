@@ -88,3 +88,22 @@ ON CONFLICT ON CONSTRAINT uq_idempotency_keys_user_id_key DO NOTHING;
 
 -- name: GetIdempotencyKey :one
 SELECT * FROM idempotency_keys WHERE user_id = sqlc.arg(user_id) AND key = sqlc.arg(key);
+
+-- name: ListWorkflowVersions :many
+-- Newest first, without the graphs. before is the number of the last version of the previous page,
+-- null for the first page.
+SELECT workflow_versions.id, workflow_versions.version, workflow_versions.created_at,
+    COALESCE(jsonb_array_length(workflow_versions.graph -> 'nodes'), 0)::integer AS node_count
+FROM workflow_versions
+JOIN workflows ON workflows.id = workflow_versions.workflow_id
+WHERE workflows.id = sqlc.arg(workflow_id) AND workflows.user_id = sqlc.arg(user_id)
+    AND (sqlc.narg(before)::integer IS NULL OR workflow_versions.version < sqlc.narg(before)::integer)
+ORDER BY workflow_versions.version DESC
+LIMIT sqlc.arg(page_size);
+
+-- name: GetWorkflowVersionByNumber :one
+SELECT workflow_versions.*
+FROM workflow_versions
+JOIN workflows ON workflows.id = workflow_versions.workflow_id
+WHERE workflows.id = sqlc.arg(workflow_id) AND workflows.user_id = sqlc.arg(user_id)
+    AND workflow_versions.version = sqlc.arg(version);

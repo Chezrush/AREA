@@ -211,6 +211,11 @@ version, et n'appelle `engine` que si `enabled` est envoyé.
 courant, avec les contrôles et les limites d'une création. Sa clé d'idempotence ne couvre que
 l'identifiant : une répétition renvoie donc la première copie, même si l'original a changé.
 
+`GET /v1/workflows/{workflowId}/versions` liste les versions sans leur graphe, et
+`GET .../versions/{version}` en lit une. `POST .../versions/{version}/restore` est un `PUT` de cet ancien
+graphe : il est contrôlé avec le catalogue actuel et devient une nouvelle version. Le nom, la description
+et l'état activé n'appartiennent pas à une version, donc ils ne changent pas.
+
 Quand `engine` ne peut pas être prévenu, la requête échoue en `503 server.unavailable` et ce qui a été
 enregistré le reste. Répéter la requête renvoie l'état :
 

@@ -160,6 +160,7 @@ var implemented = map[string]bool{
 	"listConnections": true, "getConnection": true, "startConnection": true, "oauthCallback": true,
 	"listWorkflows": true, "createWorkflow": true, "getWorkflow": true, "updateWorkflow": true,
 	"setWorkflowEnabled": true, "deleteWorkflow": true, "duplicateWorkflow": true, "exportWorkflow": true,
+	"listWorkflowVersions": true, "getWorkflowVersion": true, "restoreWorkflowVersion": true,
 	"listRuns": true, "getRun": true, "getRunStats": true,
 }
 
@@ -187,7 +188,7 @@ func eachOperation(t *testing.T, test func(t *testing.T, id, method, url string)
 	params := regexp.MustCompile(`\{[^}]+\}`)
 	for path, item := range loadDocument(t).Paths.Map() {
 		for method, op := range item.Operations() {
-			url := params.ReplaceAllString(path, "0198c0de-0000-7000-8000-000000000000")
+			url := params.ReplaceAllString(strings.ReplaceAll(path, "{version}", "1"), "0198c0de-0000-7000-8000-000000000000")
 			if op.OperationID == "oauthCallback" {
 				url += "?state=a&code=b"
 			}

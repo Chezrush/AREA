@@ -103,6 +103,16 @@ var operationCodes = map[string]map[int][]string{
 		409: {"idempotency.key_reused", "idempotency.in_progress", "workflow.limit_reached"},
 		422: {"request.validation_failed"},
 	},
+	"listWorkflowVersions": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
+	"getWorkflowVersion": {
+		401: {"auth.unauthenticated"},
+		404: {"workflow.not_found", "workflow.version_not_found"},
+	},
+	"restoreWorkflowVersion": {
+		401: {"auth.unauthenticated"},
+		404: {"workflow.not_found", "workflow.version_not_found"},
+		422: {"request.validation_failed"},
+	},
 	"deleteWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"exportWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"listRuns":       {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
@@ -349,6 +359,7 @@ func contractCases(t *testing.T) []contractCase {
 	t.Helper()
 	down := status.Error(codes.Unavailable, "down")
 	noWorkflow := apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowNotFound, "No such workflow."))
+	noVersion := apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowVersionNotFound, "The workflow has no such version."))
 	keyReused := apperr.ToGRPC("area.workflow", apperr.New(apperr.IdempotencyKeyReused, "reused"))
 	unauthenticated := func(operation string) contractCase {
 		return contractCase{operation: operation, status: 401, code: apperr.AuthUnauthenticated, anonymous: true}
@@ -471,6 +482,25 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "duplicateWorkflow", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
 		{operation: "duplicateWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
+		{operation: "listWorkflowVersions", status: 200},
+		{operation: "listWorkflowVersions", status: 400, code: apperr.RequestInvalid, query: "limit=many"},
+		unauthenticated("listWorkflowVersions"),
+		{operation: "listWorkflowVersions", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "listWorkflowVersions", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "getWorkflowVersion", status: 200},
+		{operation: "getWorkflowVersion", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("getWorkflowVersion"),
+		{operation: "getWorkflowVersion", status: 404, code: apperr.WorkflowVersionNotFound, arrange: workflowAnswers(noVersion)},
+		{operation: "getWorkflowVersion", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "restoreWorkflowVersion", status: 200},
+		{operation: "restoreWorkflowVersion", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("restoreWorkflowVersion"),
+		{operation: "restoreWorkflowVersion", status: 404, code: apperr.WorkflowVersionNotFound, arrange: workflowAnswers(noVersion)},
+		{operation: "restoreWorkflowVersion", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
+		{operation: "restoreWorkflowVersion", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
 		{operation: "deleteWorkflow", status: 204},
 		{operation: "deleteWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
 		unauthenticated("deleteWorkflow"),
@@ -534,7 +564,7 @@ func (c contractCase) request(t *testing.T, to route) *http.Request {
 	if c.badID {
 		id = "not-a-uuid"
 	}
-	url := pathParameter.ReplaceAllString(to.path, id)
+	url := pathParameter.ReplaceAllString(strings.ReplaceAll(to.path, "{version}", "1"), id)
 	query := c.query
 	if query == "" && c.operation == "oauthCallback" {
 		query = "state=a&code=b"
