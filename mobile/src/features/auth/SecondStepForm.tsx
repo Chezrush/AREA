@@ -1,12 +1,11 @@
 import type { Schema } from '@area/api-client';
+import { Button, TextField } from '@area/ui-native';
+import { space } from '@area/ui-tokens';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AccessibilityInfo, BackHandler, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, BackHandler, View } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { TextField } from '@/components/TextField';
 import { errorMessage } from '@/i18n/errorMessage';
-import { tokens } from '@/theme/tokens';
 
 import type { Challenge } from './auth';
 
@@ -63,31 +62,32 @@ export function SecondStepForm({ challenge, onSubmit, onBack }: SecondStepFormPr
   };
 
   return (
-    <View style={styles.form}>
+    <View style={{ gap: space['4'] }}>
       <TextField
         autoFocus
         label={t(`login.secondStep.${method}.label`)}
-        description={t(`login.secondStep.${method}.hint`)}
-        value={code}
-        onChangeText={setCode}
-        onSubmitEditing={() => void submit()}
-        keyboardType={method === 'totp' ? 'number-pad' : 'default'}
+        hint={t(`login.secondStep.${method}.hint`)}
+        type={method === 'totp' ? 'number' : 'text'}
         autoCapitalize={method === 'totp' ? 'none' : 'characters'}
-        autoCorrect={false}
         autoComplete={method === 'totp' ? 'one-time-code' : 'off'}
-        returnKeyType="go"
-        error={error && errorMessage(t, error)}
+        value={code}
+        onChange={setCode}
+        onSubmit={() => void submit()}
+        returnKey="go"
+        {...(error !== undefined && { error: errorMessage(t, error) })}
       />
       <Button
-        onPress={() => void submit()}
+        label={t('login.secondStep.submit.default')}
+        isFullWidth
         isPending={isPending}
         pendingLabel={t('login.secondStep.submit.pending')}
-      >
-        {t('login.secondStep.submit.default')}
-      </Button>
+        onPress={() => void submit()}
+      />
       {challenge.methods.includes(other) ? (
-        <SecondaryAction
+        <Button
           label={t(`login.secondStep.${other}.use`)}
+          variant="line"
+          isFullWidth
           onPress={() => {
             setMethod(other);
             setCode('');
@@ -95,25 +95,6 @@ export function SecondStepForm({ challenge, onSubmit, onBack }: SecondStepFormPr
           }}
         />
       ) : null}
-      <SecondaryAction label={t('login.secondStep.back.default')} onPress={onBack} />
     </View>
   );
 }
-
-function SecondaryAction({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.action}>
-      <Text style={styles.actionText}>{label}</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  form: { gap: tokens.space4 },
-  action: { minHeight: tokens.targetMin, justifyContent: 'center', alignItems: 'center' },
-  actionText: {
-    color: tokens.colorPrimary,
-    fontSize: tokens.fontSizeMd,
-    textDecorationLine: 'underline',
-  },
-});

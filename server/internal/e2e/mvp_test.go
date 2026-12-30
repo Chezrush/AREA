@@ -9,7 +9,7 @@ import (
 // on GitHub; another one ends the run on the empty branch. Nothing reaches a
 // real third party: every provider call goes to the fake server.
 func TestMVPWorkflow(t *testing.T) {
-	s := newStack(t, nil)
+	s := newStack(t, bugTriage(t), nil)
 	// Issue 1 was there before the workflow: it starts no run.
 	s.fake.open("bug: the app crashes on start")
 	s.fake.open("Add a dark mode")
