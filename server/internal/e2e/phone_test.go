@@ -81,7 +81,7 @@ func (p phone) call(fromBrowser bool, method, path, body string, want int, v any
 
 // A phone connects a service, reads what it gives, and disconnects it.
 func TestAPhoneConnectsAndDisconnectsAService(t *testing.T) {
-	s := newStack(t, nil)
+	s := newStack(t, bugTriage(t), nil)
 	p := s.phone(t)
 
 	var started struct{ AuthorizationURL string }
