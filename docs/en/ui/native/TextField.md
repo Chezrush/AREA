@@ -12,6 +12,7 @@ A labelled text input, of one line or several.
 
 - `label`, `hint`, `error`.
 - `value`, `defaultValue`, `onChange`, `onBlur`.
+- `onSubmit`: the return key of the keyboard, whose word is `returnKey` (`done`, `go`, `next`, `search`, `send`).
 - `type`: `text`, `email`, `password`, `url`, `tel`, `number`.
 - `autoComplete`, `placeholder`, `isRequired` with `requiredLabel` (such as "required", written and read after the label), `isDisabled`, `isReadOnly`, `isMultiline`.
 - `icon`, `action`, `labelAction`.

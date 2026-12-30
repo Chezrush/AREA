@@ -1,10 +1,13 @@
-import { Stack, useRouter } from 'expo-router';
+import { Button, FormMessage, Link, Logo, ScreenTitle, Text } from '@area/ui-native';
+import { space } from '@area/ui-tokens';
+import { useRouter } from 'expo-router';
+import { Server } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { View } from 'react-native';
 
-import { Alert } from '@/components/Alert';
+import { Screen } from '@/components/Screen';
+import { useServerAddress } from '@/features/server/ServerAddressProvider';
 import { errorMessage } from '@/i18n/errorMessage';
-import { tokens } from '@/theme/tokens';
 
 import { login } from './auth';
 import { CredentialsForm } from './CredentialsForm';
@@ -15,11 +18,36 @@ export function LoginScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const session = useSession();
+  const { address } = useServerAddress();
 
   return (
-    <ScrollView contentContainerStyle={styles.screen} keyboardShouldPersistTaps="handled">
-      <Stack.Screen options={{ title: t('login.title.default') }} />
-      {session.endedBecause ? <Alert>{errorMessage(t, session.endedBecause)}</Alert> : null}
+    <Screen>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: space['3'],
+          minHeight: 48,
+        }}
+      >
+        <Logo />
+        <Button
+          label={address?.replace(/^https?:\/\//, '') ?? t('server.address.label')}
+          icon={Server}
+          variant="soft"
+          size="sm"
+          accessibilityHint={t('settings.changeServer.default')}
+          onPress={() => router.push('/server')}
+        />
+      </View>
+      <View style={{ marginTop: space['5'], marginBottom: space['2'] }}>
+        <ScreenTitle>{t('login.title.default')}</ScreenTitle>
+      </View>
+      {session.endedBecause ? (
+        <FormMessage>{errorMessage(t, session.endedBecause)}</FormMessage>
+      ) : null}
       <CredentialsForm
         submitLabel={t('login.submit.default')}
         pendingLabel={t('login.submit.pending')}
@@ -36,31 +64,15 @@ export function LoginScreen() {
           return undefined;
         }}
       />
-      <TextLink onPress={() => router.push('/register')}>{t('login.toRegister.default')}</TextLink>
-    </ScrollView>
+      {/* On its own line, the link is a target of full height. */}
+      <View style={{ alignItems: 'center', marginTop: space['4'] }}>
+        <Text variant="strong">{t('login.noAccount.default')}</Text>
+        <View>
+          <Link href="/register" onPress={() => router.push('/register')}>
+            {t('login.toRegister.default')}
+          </Link>
+        </View>
+      </View>
+    </Screen>
   );
 }
-
-/** Secondary action shown as a link, still at least 48 dp high. */
-export function TextLink({ children, onPress }: { children: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="link" onPress={onPress} style={styles.link}>
-      <Text style={styles.linkText}>{children}</Text>
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  screen: {
-    flexGrow: 1,
-    gap: tokens.space4,
-    padding: tokens.space4,
-    backgroundColor: tokens.colorBackground,
-  },
-  link: { minHeight: tokens.targetMin, justifyContent: 'center', alignItems: 'center' },
-  linkText: {
-    color: tokens.colorPrimary,
-    fontSize: tokens.fontSizeMd,
-    textDecorationLine: 'underline',
-  },
-});
