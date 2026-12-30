@@ -1,6 +1,6 @@
 # AREA — Code Contract
 
-- **Version**: 1.5.0 — 2026-12-27 (identity library `authkit/` and platform roles, ADR 0027)
+- **Version**: 1.5.1 — 2026-12-28 (versioned prompts in `prompts/`)
 - **Status**: accepted by the team (decisions logged on 2026-12-09)
 - **Source of truth**: this English file. `docs/fr/CODE_CONTRACT.md` is its translation; if they differ, English wins.
 - **Scope**: every line of code, configuration and documentation in this repository, whoever writes it (team member or automated coding agent).
@@ -39,6 +39,7 @@ server/                       Go module of the services (Makefile, .golangci.yml
 authkit/                      identity library, a separate Go module (ADR 0027)
   principal/  access/         caller, platform roles, permissions: any service, no database
   providers/<name>/           one folder per sign-in provider
+prompts/<name>/<version>.yaml instructions sent to a model; a merged version never changes
 web/                          React SPA
 back-office/                  React SPA of the support and operations team (ADR 0018)
 mobile/                       Expo app

@@ -37,14 +37,21 @@ RUN npm install -g --no-fund "$(node -p "require('./package.json').packageManage
 
 COPY mobile/package.json mobile/
 COPY packages/api-client/package.json packages/api-client/
-# "mobile..." also installs the workspace packages the app depends on (the shared API client).
+COPY packages/ui-native/package.json packages/ui-native/
+COPY packages/ui-tokens/package.json packages/ui-tokens/
+# "mobile..." also installs the workspace packages the app depends on (the API client and AREA UI).
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm-store \
     pnpm install --frozen-lockfile --filter "mobile..." --store-dir /pnpm-store
 
 COPY packages/api-client/ packages/api-client/
+COPY packages/ui-native/ packages/ui-native/
+COPY packages/ui-tokens/ packages/ui-tokens/
 COPY mobile/ mobile/
 
 WORKDIR /repo/mobile
+# The server address proposed at first launch. None by default: the app asks for it.
+ARG EXPO_PUBLIC_SERVER_ADDRESS=
+ENV EXPO_PUBLIC_SERVER_ADDRESS=$EXPO_PUBLIC_SERVER_ADDRESS
 # The native project is generated from app.json, never committed (Continuous Native Generation).
 RUN npx expo prebuild --platform android --clean --no-install
 # arm64-v8a for phones and Apple silicon emulators, x86_64 for the other emulators.
