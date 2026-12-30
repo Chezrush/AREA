@@ -14,7 +14,7 @@ import (
 // its next attempt: that run ends on the version it started with, and the next
 // one uses the new version.
 func TestAnEditedWorkflowAppliesToTheNextRuns(t *testing.T) {
-	s := newStack(t, map[string]string{
+	s := newStack(t, bugTriage(t), map[string]string{
 		"ENGINE_STEP_MAX_ATTEMPTS":    "20",
 		"ENGINE_STEP_RETRY_DELAY":     "1s",
 		"ENGINE_STEP_RETRY_FACTOR":    "1",

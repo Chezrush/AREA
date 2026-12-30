@@ -5,7 +5,8 @@ import { checkServer, normalizeAddress } from './checkServer';
 type Reply = Response | Error | 'hang';
 
 const health = { status: 'ok', checks: {} };
-const about = { schema_version: 1, catalog_version: 'abc', services: [] };
+const services = [{ id: 'github', name: { en: 'GitHub', fr: 'GitHub' } }];
+const about = { schema_version: 1, catalog_version: 'abc', services };
 const realFetch = globalThis.fetch;
 
 /** Answers each path with its reply; 'hang' never answers until the request is aborted. */
@@ -64,6 +65,7 @@ describe('checkServer', () => {
       ok: true,
       address: 'http://10.0.2.2:8080',
       degraded: false,
+      services,
     });
     expect(fetch).toHaveBeenCalledTimes(2);
   });
@@ -77,6 +79,7 @@ describe('checkServer', () => {
     await expect(checkServer('http://10.0.2.2:8080')).resolves.toMatchObject({
       ok: true,
       degraded: true,
+      services,
     });
   });
 
