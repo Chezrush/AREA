@@ -8,6 +8,11 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- GitHub action `new_pull_request`: a pull request is opened in a repository, with its title, author, branches and link (#611).
+- GitHub action `new_commit`: a commit reaches a branch, in order and once, merges and forced pushes included (#612).
+- GitHub action `new_release`: a release is published, drafts ignored until then (#613).
+- GitHub reaction `create_issue`: open an issue. GitHub has no idempotency key, so a retry after a lost answer can open a second one (#614).
+- GitHub reaction `add_label`: add an existing label to an issue or a pull request; an unknown label is refused, never created (#615).
 - Microsoft service (#23): connect a personal, work or school Microsoft account through Microsoft Graph. Needs `MICROSOFT_CLIENT_ID` and `MICROSOFT_CLIENT_SECRET`; see [Microsoft](docs/en/providers/microsoft.md).
 - Microsoft action `new_email` (#602): a new email arrives in the Outlook inbox, with its sender, subject and preview; the emails already there are not replayed.
 - Microsoft action `event_starting` (#603): an event of the Outlook calendar is about to start, 5 minutes to a day before.

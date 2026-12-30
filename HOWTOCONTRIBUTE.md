@@ -116,11 +116,11 @@ The `ai` provider is the one exception to step 3: the versions it offers are rea
 
 ## Add an Action
 
-An Action is a component of a Service: add an entry under `actions:` in the manifest of its provider (step 1 of [Add a Service](#add-a-service)), with its `outputs`, the keys that later nodes can reference, and register its `catalog.Poll` handler in `all.go` (step 3). The handler returns the new occurrences, oldest first, each with an `ExternalID`, and the cursor of the next poll (`catalog.Batch`); `engine` stores the cursor and records each occurrence once, by its `ExternalID`. Every action needs a `catalog.Poll` handler, even with `detection: push`: Traefik routes `/hooks` to the gateway, but no gateway handler serves it yet.
+An Action is a component of a Service: add an entry under `actions:` in the manifest of its provider (step 1 of [Add a Service](#add-a-service)), with its `outputs`, the keys that later nodes can reference, and register its `catalog.Poll` handler in `all.go` (step 3). The handler returns the new occurrences, oldest first, each with an `ExternalID`, and the cursor of the next poll (`catalog.Batch`); `engine` stores the cursor and records each occurrence once, by its `ExternalID`. Every action needs a `catalog.Poll` handler, even with `detection: push`: Traefik routes `/hooks` to the gateway, but no gateway handler serves it yet. Add the action to the table of `server/internal/e2e/components_test.go`, which checks that a workflow can use it.
 
 ## Add a REAction
 
-A REAction is a component of a Service: add an entry under `reactions:` in the manifest (step 1 of [Add a Service](#add-a-service)), with `side_effect`, `idempotency` and its `outputs`, and register its `catalog.Execute` handler in `all.go` (step 3). Errors follow the rules of step 3.
+A REAction is a component of a Service: add an entry under `reactions:` in the manifest (step 1 of [Add a Service](#add-a-service)), with `side_effect`, `idempotency` and its `outputs`, and register its `catalog.Execute` handler in `all.go` (step 3). Errors follow the rules of step 3. Add it to the table of `server/internal/e2e/components_test.go` too.
 
 ## Add an option source
 

@@ -3,7 +3,7 @@
 id: github
 manifest_version: 1
 name: { en: GitHub, fr: GitHub }
-description: { en: "Follow the issues of a repository and answer them", fr: "Suivre les issues d'un dépôt et y répondre" }
+description: { en: "Follow the issues, pull requests, commits and releases of a repository, open issues, answer and label them", fr: "Suivre les issues, pull requests, commits et releases d'un dépôt, ouvrir des issues, y répondre et les étiqueter" }
 category: dev
 display: { mark: Gh, color: cassis }
 auth:
@@ -18,9 +18,9 @@ auth:
   client_secret_env: GITHUB_CLIENT_SECRET
 permissions:
   - scope: public_repo
-    description: { en: "Read the public repositories and their issues", fr: "Lire les dépôts publics et leurs issues" }
+    description: { en: "Read the public repositories, with their code, issues and pull requests", fr: "Lire les dépôts publics, avec leur code, leurs issues et leurs pull requests" }
   - scope: public_repo
-    description: { en: "Write to the public repositories: AREA only comments on issues", fr: "Écrire dans les dépôts publics : AREA ne fait qu'y commenter des issues" }
+    description: { en: "Write to the public repositories: AREA only opens issues, comments on them and labels them, pull requests included", fr: "Écrire dans les dépôts publics : AREA ne fait qu'y ouvrir des issues, les commenter et leur ajouter un label, pull requests comprises" }
 option_sources:
   - { source: github.repositories }
   # The parent is a repository.
@@ -37,6 +37,38 @@ actions:
         repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$', options: { source: github.repositories } }
     # issue_number is text so that a reaction can take it from a reference.
     outputs: { repository: string, issue_number: string, title: string, body: string, author: string, url: string, created_at: datetime }
+  - id: new_pull_request
+    description: { en: "A pull request is opened in a repository", fr: "Une pull request est ouverte dans un dépôt" }
+    detection: poll
+    interval: { default: 60s, min: 30s }
+    params:
+      type: object
+      required: [repository]
+      properties:
+        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$', options: { source: github.repositories } }
+    outputs: { repository: string, pull_request_number: string, title: string, body: string, author: string, base: string, head: string, url: string, created_at: datetime }
+  - id: new_commit
+    description: { en: "A commit is pushed to a branch", fr: "Un commit est poussé sur une branche" }
+    detection: poll
+    interval: { default: 60s, min: 30s }
+    params:
+      type: object
+      required: [repository]
+      properties:
+        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$', options: { source: github.repositories } }
+        branch: { type: string, label: { en: "Branch (the default one if empty)", fr: "Branche (celle par défaut si vide)" }, pattern: '^[^\x00-\x20\x7f~^:?*\[\\]{1,255}$' }
+    outputs: { repository: string, sha: string, author: string, message: string, url: string, committed_at: datetime }
+  - id: new_release
+    description: { en: "A release is published", fr: "Une release est publiée" }
+    detection: poll
+    interval: { default: 60s, min: 30s }
+    params:
+      type: object
+      required: [repository]
+      properties:
+        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$', options: { source: github.repositories } }
+    # body is the start of the notes.
+    outputs: { repository: string, tag: string, name: string, body: string, prerelease: boolean, author: string, url: string, published_at: datetime }
 reactions:
   - id: comment_issue
     description: { en: "Comment on an issue", fr: "Commenter une issue" }
@@ -52,3 +84,30 @@ reactions:
         issue_number: { type: string, label: { en: "Issue number", fr: "Numéro de l'issue" }, pattern: '^[1-9][0-9]{0,9}$' }
         body: { type: string, label: { en: "Comment", fr: "Commentaire" }, minLength: 1, maxLength: 65536 }
     outputs: { comment_id: string, url: string }
+  - id: create_issue
+    description: { en: "Open an issue", fr: "Ouvrir une issue" }
+    side_effect: true
+    # GitHub has no idempotency key for issues: retrying after an answer that was
+    # lost opens a second one.
+    idempotency: none
+    params:
+      type: object
+      required: [repository, title]
+      properties:
+        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$', options: { source: github.repositories } }
+        title: { type: string, label: { en: Title, fr: Titre }, minLength: 1, maxLength: 256, pattern: '\S' }
+        body: { type: string, label: { en: Description, fr: Description }, maxLength: 65536 }
+    outputs: { issue_number: string, url: string }
+  - id: add_label
+    description: { en: "Add a label to an issue or a pull request", fr: "Ajouter un label à une issue ou une pull request" }
+    side_effect: true
+    # Adding a label that is already there changes nothing.
+    idempotency: native
+    params:
+      type: object
+      required: [repository, issue_number, label]
+      properties:
+        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$', options: { source: github.repositories } }
+        issue_number: { type: string, label: { en: "Issue or pull request number", fr: "Numéro de l'issue ou de la pull request" }, pattern: '^[1-9][0-9]{0,9}$' }
+        label: { type: string, label: { en: "Label (it must exist)", fr: "Label (il doit exister)" }, minLength: 1, maxLength: 100, pattern: '\S', options: { source: github.labels, dependsOn: repository } }
+    outputs: { label: string }
