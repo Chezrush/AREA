@@ -3,7 +3,9 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -53,8 +55,10 @@ type Poll func(ctx context.Context, call Call, cursor []byte) (Batch, error)
 type Execute func(ctx context.Context, call Call, idempotencyKey string) (map[string]any, error)
 
 // ErrTokenRejected is returned by a handler when the provider no longer accepts
-// the access token: the user has to authorize again. Other failures are apperr
-// errors.
+// the access token. connector then refreshes the token and calls the handler once
+// more: a reaction returns it only when the provider has done nothing yet. The
+// user has to authorize again when the refresh or the new token is refused too.
+// Other failures are apperr errors.
 var ErrTokenRejected = errors.New("the provider refuses the access token")
 
 // ErrUnreadable is the cause of a failure when the provider accepts a request
@@ -67,7 +71,27 @@ type StatusError int
 
 func (e StatusError) Error() string { return "status " + strconv.Itoa(int(e)) }
 
-// RateLimitedError is returned by a handler when the provider asks to wait.
-type RateLimitedError struct{ RetryAfter time.Duration }
+// ReasonError completes a StatusError with the code that the provider gives for its
+// refusal. The user reads it: only Refused makes one.
+type ReasonError string
+
+func (e ReasonError) Error() string { return "reason " + string(e) }
+
+// Refused is the cause of a failure when the provider refuses a request. reason
+// is kept only when known lists it: what a provider answers may quote what it was
+// sent, credentials included.
+func Refused(status int, reason string, known ...string) error {
+	if reason != "" && slices.Contains(known, reason) {
+		return fmt.Errorf("%w: %w", StatusError(status), ReasonError(reason))
+	}
+	return StatusError(status)
+}
+
+// RateLimitedError is returned by a handler when the provider asks to wait. Status
+// is that of its answer.
+type RateLimitedError struct {
+	RetryAfter time.Duration
+	Status     int
+}
 
 func (e RateLimitedError) Error() string { return "the provider limits the requests" }

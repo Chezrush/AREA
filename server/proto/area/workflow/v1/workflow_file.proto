@@ -1,0 +1,140 @@
+syntax = "proto3";
+
+package area.workflow.v1;
+
+import "area/workflow/v1/workflow.proto";
+import "google/protobuf/struct.proto";
+
+// WorkflowFileService turns a workflow into a file that another user can take.
+// The format of the file is described in docs/en/server/area-file-format.md.
+//
+// Caller: gateway. Every method reads the user from the signed internal token,
+// never from the request. Errors follow the rules of WorkflowService.
+service WorkflowFileService {
+  // Export returns the current version of a workflow as a file, without any
+  // connection, token or user identifier. A parameter that the catalogue marks as
+  // personal is left out. The same version gives the same bytes as long as the
+  // catalogue marks the same parameters.
+  //
+  // Errors: NOT_FOUND (workflow.not_found), INVALID_ARGUMENT, UNAVAILABLE (the
+  // catalogue cannot be read: nothing tells which parameters to leave out).
+  rpc Export(ExportRequest) returns (ExportResponse);
+
+  // Import creates a workflow of the user from a file, through the checks of
+  // Create. A refusal creates nothing, and nothing of the file is executed. Like
+  // Create, UNAVAILABLE can leave the workflow saved: repeat with the same key.
+  // With dry_run, nothing is created at all: the answer tells what is missing.
+  //
+  // Errors: INVALID_ARGUMENT with import.invalid_format, import.unsupported_version
+  // or import.integrity_failed; request.validation_failed with a GraphViolations
+  // detail, whose fields point into "/file" or "/params"; import.service_missing
+  // with a MissingServices detail; and the errors of Create.
+  rpc Import(ImportRequest) returns (ImportResponse);
+}
+
+// ExportRequest names the workflow to export.
+message ExportRequest {
+  string workflow_id = 1;
+}
+
+// ExportResponse is the file.
+message ExportResponse {
+  // JSON, in UTF-8.
+  bytes content = 1;
+  // Name of the workflow made safe for a file, with the extension ".area.json".
+  string file_name = 2;
+}
+
+// ImportRequest gives the file and what it leaves to the user.
+message ImportRequest {
+  // The file as received: the digest covers its content.
+  bytes content = 1;
+  // Values of the settings of the file: node id, then the parameters. A value for
+  // anything else is refused.
+  map<string, google.protobuf.Struct> params = 2;
+  // Replaces the name of the file; empty keeps it.
+  string name = 3;
+  // The new workflow is disabled by default.
+  bool enabled = 4;
+  bool dry_run = 5;
+  // Optional: the Idempotency-Key of the HTTP request. Unused by a dry run.
+  string idempotency_key = 6;
+}
+
+// ImportResponse is the new workflow, or the preview of a dry run.
+message ImportResponse {
+  oneof result {
+    Workflow workflow = 1;
+    ImportPreview preview = 2;
+  }
+}
+
+// ImportPreview tells what an import would create and what it still needs.
+message ImportPreview {
+  string name = 1;
+  string description = 2;
+  // One entry per service of the graph, in the order of the nodes.
+  repeated ServiceRequirement services = 3;
+  // The settings of the file, in its order.
+  // One that left the catalogue is not listed.
+  repeated WorkflowSetting settings = 4;
+  // The personal parameters that the file fills itself, with a reference. A file
+  // that gives one any other value is refused.
+  repeated FilledParam personal_params = 5;
+}
+
+// FilledParam is a parameter with the value that a file gives it.
+message FilledParam {
+  string node_id = 1;
+  string param = 2;
+  // Label of the parameter in the catalogue.
+  WorkflowText label = 3;
+  // One reference, such as "{{ trigger.repository }}".
+  string value = 4;
+}
+
+// ServiceState is what the user has of a service.
+enum ServiceState {
+  SERVICE_STATE_UNSPECIFIED = 0;
+  SERVICE_STATE_CONNECTED = 1;
+  // The provider refuses the stored tokens: the user has to authorize again.
+  SERVICE_STATE_NEEDS_REAUTH = 2;
+  SERVICE_STATE_MISSING = 3;
+  // The service has no accounts.
+  SERVICE_STATE_NOT_NEEDED = 4;
+}
+
+// ServiceRequirement is a service that a workflow uses.
+message ServiceRequirement {
+  string provider_id = 1;
+  ServiceState state = 2;
+  // Name of the connected account; empty when there is none.
+  string account_label = 3;
+}
+
+// WorkflowText is a text in the languages of the product.
+message WorkflowText {
+  string en = 1;
+  string fr = 2;
+}
+
+// WorkflowSetting is a parameter that the user fills in.
+message WorkflowSetting {
+  string node_id = 1;
+  string param = 2;
+  // Label of the parameter in the catalogue.
+  WorkflowText label = 3;
+  bool required = 4;
+}
+
+// MissingServices is the status detail of an Import refused because of services
+// that the user has to connect first.
+message MissingServices {
+  repeated MissingService services = 1;
+}
+
+// MissingService is one of them, at the first node that uses it.
+message MissingService {
+  Violation violation = 1;
+  string provider_id = 2;
+}

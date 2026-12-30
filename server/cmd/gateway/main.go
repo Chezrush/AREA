@@ -52,7 +52,7 @@ type Config struct {
 	ConnectorTimeout time.Duration `env:"CONNECTOR_TIMEOUT" envDefault:"5s"`
 	WorkflowAddr     string        `env:"WORKFLOW_ADDR"     envDefault:"workflow:50051"`
 	// WorkflowTimeout covers the checks of a graph and the call to engine that workflow makes.
-	WorkflowTimeout time.Duration `env:"WORKFLOW_TIMEOUT" envDefault:"15s"`
+	WorkflowTimeout time.Duration `env:"WORKFLOW_TIMEOUT" envDefault:"20s"`
 	EngineAddr      string        `env:"ENGINE_ADDR"       envDefault:"engine-api:50051"`
 	// EngineTimeout bounds a request about runs, which also asks workflow.
 	EngineTimeout time.Duration `env:"ENGINE_TIMEOUT" envDefault:"5s"`
@@ -97,6 +97,8 @@ type Config struct {
 	TOTPConfirmAccountLimit int           `env:"TOTP_CONFIRM_ACCOUNT_LIMIT"  envDefault:"5"`
 	TOTPConfirmIPLimit      int           `env:"TOTP_CONFIRM_IP_LIMIT"       envDefault:"20"`
 	TOTPConfirmWindow       time.Duration `env:"TOTP_CONFIRM_WINDOW"         envDefault:"15m"`
+	RunUserLimit            int           `env:"RUN_USER_LIMIT"              envDefault:"20"`
+	RunWindow               time.Duration `env:"RUN_WINDOW"                  envDefault:"1m"`
 }
 
 // checkLimits refuses limits that would block every attempt or none.
@@ -110,6 +112,7 @@ func (c Config) checkLimits() error {
 		"GATEWAY_SECOND_STEP_ACCOUNT_LIMIT": c.SecondStepAccountLimit, "GATEWAY_SECOND_STEP_IP_LIMIT": c.SecondStepIPLimit,
 		"GATEWAY_SECOND_STEP_EMAIL_LIMIT":    c.SecondStepEmailLimit,
 		"GATEWAY_TOTP_CONFIRM_ACCOUNT_LIMIT": c.TOTPConfirmAccountLimit, "GATEWAY_TOTP_CONFIRM_IP_LIMIT": c.TOTPConfirmIPLimit,
+		"GATEWAY_RUN_USER_LIMIT": c.RunUserLimit,
 	} {
 		if n < 1 {
 			errs = append(errs, fmt.Errorf("%s must be at least 1", name))
@@ -121,6 +124,7 @@ func (c Config) checkLimits() error {
 		"GATEWAY_CONFIRM_WINDOW":     c.ConfirmWindow,
 		"GATEWAY_SECOND_STEP_WINDOW": c.SecondStepWindow, "GATEWAY_SECOND_STEP_EMAIL_WINDOW": c.SecondStepEmailWindow,
 		"GATEWAY_TOTP_CONFIRM_WINDOW": c.TOTPConfirmWindow,
+		"GATEWAY_RUN_WINDOW":          c.RunWindow,
 	} {
 		if d < time.Second {
 			errs = append(errs, fmt.Errorf("%s must be at least 1s", name))
@@ -268,9 +272,12 @@ func run(cfg Config) error {
 				PerEmail: cfg.SecondStepEmailLimit, EmailWindow: cfg.SecondStepEmailWindow,
 			},
 			TOTPConfirm:      httpapi.AttemptLimit{PerAccount: cfg.TOTPConfirmAccountLimit, PerIP: cfg.TOTPConfirmIPLimit, Window: cfg.TOTPConfirmWindow},
+			Runs:             httpapi.UserLimit{PerUser: cfg.RunUserLimit, Window: cfg.RunWindow},
 			TrustedProxyHops: cfg.TrustedProxyHops,
 			Logger:           logger,
-		})
+		}).
+		WithFiles(workflowv1.NewWorkflowFileServiceClient(workflowConn)).
+		WithTemplates(workflowv1.NewTemplateServiceClient(workflowConn))
 	api.HideDocs = cfg.hidesDocs()
 	handler, err := httpapi.NewHandler(api, logger)
 	if err != nil {

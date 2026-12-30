@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package area.workflow.v1;
 
+import "area/engine/v1/engine.proto";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -25,34 +26,52 @@ import "google/protobuf/timestamp.proto";
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, request.invalid
 //	UNAUTHENTICATED      auth.unauthenticated
-//	NOT_FOUND            workflow.not_found (also another user's workflow or version)
-//	FAILED_PRECONDITION  idempotency.key_reused
+//	NOT_FOUND            workflow.not_found (also another user's workflow or version),
+//	                     workflow.version_not_found
+//	FAILED_PRECONDITION  idempotency.key_reused, workflow.limit_reached,
+//	                     workflow.service_not_connected
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
 //	INTERNAL             server.internal
 //
 // request.validation_failed carries a google.rpc.BadRequest, as in
 // IdentityService, and a GraphViolations detail with the same entries in the
-// same order, which also names the node of each.
+// same order, which also names the node of each. So does
+// workflow.service_not_connected, with one entry per service to connect.
+//
+// A call that enables a workflow, or adds a service to an enabled one, checks the
+// connections of its owner first (ConnectorService.CheckConnections). It saves
+// nothing when one of these services is not connected or when connector cannot be
+// reached. Only Create without enabled saves the workflow all the same, paused.
 service WorkflowService {
   // Create checks the graph and saves a new workflow as version 1. A refused
   // graph is not stored.
   //
   // With an idempotency key, repeating the call creates nothing and returns the
-  // first result. A key belongs to the user and is kept at least 24 hours. When
+  // first result, with the blockers of now. A key belongs to the user and is kept at least 24 hours. When
   // SetHook fails, the call fails but the workflow stays saved: repeating it
   // with the same key creates nothing and sends the hook again.
   //
   // Errors: INVALID_ARGUMENT (request.validation_failed),
-  // FAILED_PRECONDITION (same key, other request), ABORTED (first call with
+  // FAILED_PRECONDITION (same key, other request; a service to connect), ABORTED (first call with
   // this key still running), UNAVAILABLE.
   rpc Create(CreateRequest) returns (CreateResponse);
 
-  // Update checks the graph, then saves the name and the graph as the next
-  // version. Earlier versions are unchanged, so a run already created keeps its
-  // own.
+  // Duplicate creates a disabled copy of a workflow at version 1, from its
+  // current graph and with the checks of Create.
   //
-  // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+  // The idempotency key works as in Create, but repeating the call returns the
+  // copy as it is now: NOT_FOUND when it was deleted.
+  //
+  // Errors: those of Create, and NOT_FOUND.
+  rpc Duplicate(DuplicateRequest) returns (DuplicateResponse);
+
+  // Update checks the graph, then saves it as the next version, with the name
+  // and the other fields given. Earlier versions are unchanged, so a run already
+  // created keeps its own. A service that an enabled workflow already uses is not
+  // checked: a lost connection does not prevent from editing.
+  //
+  // Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
   rpc Update(UpdateRequest) returns (UpdateResponse);
 
   // Get returns a workflow with the graph of its current version.
@@ -62,24 +81,78 @@ service WorkflowService {
 
   // GetVersion returns one immutable version by its identifier: the same
   // identifier gives the same graph, whatever happened to the workflow since,
-  // until the workflow is deleted. gateway calls it too, for the version number
-  // and the node kinds that the HTTP API shows on a run.
+  // until the workflow is deleted.
   //
   // Errors: NOT_FOUND (unknown, deleted or another user's: retrying cannot
   // succeed), INVALID_ARGUMENT, UNAVAILABLE.
   rpc GetVersion(GetVersionRequest) returns (GetVersionResponse);
 
-  // List returns the caller's workflows, newest first, cursor-paginated.
+  // ListVersions returns the versions of a workflow of the caller, newest first,
+  // cursor-paginated and without their graphs.
   //
-  // Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
+  // Errors: NOT_FOUND, INVALID_ARGUMENT (request.invalid: bad cursor or limit),
   // UNAVAILABLE.
+  rpc ListVersions(ListVersionsRequest) returns (ListVersionsResponse);
+
+  // GetVersionByNumber returns one version of a workflow of the caller, for a
+  // user who reads it. engine uses GetVersion.
+  //
+  // Errors: NOT_FOUND (workflow.version_not_found when the workflow exists),
+  // INVALID_ARGUMENT, UNAVAILABLE.
+  rpc GetVersionByNumber(GetVersionByNumberRequest) returns (GetVersionByNumberResponse);
+
+  // RestoreVersion is Update with the graph of an earlier version, and nothing
+  // else changed: the graph is checked again and saved as the next version.
+  //
+  // Errors: those of GetVersionByNumber and of Update.
+  rpc RestoreVersion(RestoreVersionRequest) returns (RestoreVersionResponse);
+
+  // DescribeVersions gives what a list of runs shows of several versions at
+  // once: the workflow's current name and the nodes without their parameters. A
+  // version that is unknown, deleted or another user's is left out.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: more than 100 identifiers, or one
+  // that is not a UUID), UNAVAILABLE.
+  rpc DescribeVersions(DescribeVersionsRequest) returns (DescribeVersionsResponse);
+
+  // FindByName returns the caller's workflows whose name contains a text,
+  // whatever the case and the accents, newest first, 1000 at most.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: text empty, over 100 characters
+  // or with a null one), UNAVAILABLE.
+  rpc FindByName(FindByNameRequest) returns (FindByNameResponse);
+
+  // PrepareRun checks that a workflow of the caller can run on demand with
+  // trigger_values, and names the version to run. It stores nothing: engine
+  // starts the run.
+  //
+  // Errors: NOT_FOUND, FAILED_PRECONDITION (workflow.disabled), INVALID_ARGUMENT
+  // (request.validation_failed with a BadRequest detail: a key that the trigger
+  // does not publish, a value of another type or with a null character, at
+  // "/triggerValues/<key>"), UNAVAILABLE (the catalogue cannot be read, among others).
+  rpc PrepareRun(PrepareRunRequest) returns (PrepareRunResponse);
+
+  // List returns the caller's workflows that match every filter, newest first,
+  // cursor-paginated, each with its summary. It asks engine and connector once
+  // for the whole list, whatever the number of workflows. When one of them does
+  // not answer within a second, what it knows is left out of the summaries and the counts.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: bad limit, or a cursor of other
+  // filters), UNAVAILABLE (also LIST_STATE_ATTENTION when engine or connector
+  // cannot answer).
   rpc List(ListRequest) returns (ListResponse);
 
-  // SetEnabled enables or disables a workflow without creating a version.
-  // Repeating the call is safe and sends the hook to engine again, which
-  // repairs a call that failed.
+  // Patch changes the fields given, at least one, without creating a version.
+  // With enabled, repeating the call is safe and sends the hook to engine again,
+  // which repairs a call that failed: the connections of a workflow that is
+  // enabled already are not checked. Without it, engine is not called.
   //
-  // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+  // Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
+  rpc Patch(PatchRequest) returns (PatchResponse);
+
+  // SetEnabled is Patch with enabled only, for the callers older than Patch.
+  //
+  // Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
   rpc SetEnabled(SetEnabledRequest) returns (SetEnabledResponse);
 
   // Delete disables a workflow and its hook, then removes it with all its
@@ -90,6 +163,21 @@ service WorkflowService {
   //
   // Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
   rpc Delete(DeleteRequest) returns (DeleteResponse);
+
+  // ListDependents returns, for each given provider, the caller's workflows whose
+  // current version has a trigger or a reaction of it, paused ones included.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: more than 100 providers),
+  // UNAVAILABLE.
+  rpc ListDependents(ListDependentsRequest) returns (ListDependentsResponse);
+
+  // PauseDependents disables every workflow of the caller whose current version
+  // has a trigger or a reaction of the provider, with its hook. Graphs and
+  // history are kept. A failed call may have paused some of them: repeating it
+  // pauses the others, and sends again the hooks of those already paused.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: no provider), UNAVAILABLE.
+  rpc PauseDependents(PauseDependentsRequest) returns (PauseDependentsResponse);
 
   // Validate runs the checks of Create on a graph and stores nothing. An
   // invalid graph is a successful call that returns violations. The HTTP API
@@ -117,6 +205,9 @@ enum Operator {
   OPERATOR_GT = 3;
   OPERATOR_LT = 4;
   OPERATOR_EXISTS = 5;
+  OPERATOR_NOT_EQUALS = 6;
+  // True for a missing value and for an empty text.
+  OPERATOR_IS_EMPTY = 7;
 }
 
 // Branch is which way an edge leaves its node.
@@ -133,11 +224,11 @@ enum Branch {
 // Condition is the test of a condition node.
 message Condition {
   // Exactly one reference, looked up and not rendered: when it has no value,
-  // OPERATOR_EXISTS is false and the other operators fail the step with
-  // template.missing_value.
+  // OPERATOR_EXISTS is false, OPERATOR_IS_EMPTY is true and the other operators
+  // fail the step with template.missing_value.
   string value = 1;
   Operator operator = 2;
-  // Literal, unset with OPERATOR_EXISTS. An empty string is a value.
+  // Literal, unset with OPERATOR_EXISTS and OPERATOR_IS_EMPTY. An empty string is a value.
   optional string compare_to = 3;
 }
 
@@ -188,6 +279,66 @@ message Workflow {
   Graph graph = 6;
   google.protobuf.Timestamp created_at = 7;
   google.protobuf.Timestamp updated_at = 8;
+  // Empty when the workflow has none.
+  string description = 9;
+  // Unset when connector could not tell, and in List.
+  Blockers blockers = 10;
+  // Set in List only.
+  WorkflowSummary summary = 11;
+}
+
+// Attention is why a workflow needs its owner. When several reasons hold, the
+// first of missing, needs_reauth and failed is given.
+enum Attention {
+  ATTENTION_UNSPECIFIED = 0;
+  ATTENTION_NONE = 1;
+  // The last run failed, on the current version.
+  ATTENTION_FAILED = 2;
+  // A service no longer accepts the access.
+  ATTENTION_NEEDS_REAUTH = 3;
+  // A service was never connected.
+  ATTENTION_SERVICE_MISSING = 4;
+}
+
+// RunningStep is how far a run is.
+message RunningStep {
+  // From 1, the trigger.
+  int32 index = 1;
+  // Steps of the longest way through this one.
+  int32 total = 2;
+  // The step itself, a node of the graph.
+  string node_id = 3;
+}
+
+// WorkflowSummary is what a list shows of a workflow.
+message WorkflowSummary {
+  // In the order of the nodes, without repetition.
+  repeated string provider_ids = 1;
+  // Unset when engine or connector could not answer.
+  Attention attention = 2;
+  // Unset when the workflow never ran, or when engine could not answer.
+  area.engine.v1.LatestRun last_run = 3;
+  // Set while last_run is running the current version.
+  RunningStep running_step = 4;
+}
+
+// BlockerReason is what is wrong with a connection.
+enum BlockerReason {
+  BLOCKER_REASON_UNSPECIFIED = 0;
+  // The owner never connected the service.
+  BLOCKER_REASON_MISSING = 1;
+  BLOCKER_REASON_NEEDS_REAUTH = 2;
+}
+
+// Blocker is a service to connect before the workflow can run.
+message Blocker {
+  string provider_id = 1;
+  BlockerReason reason = 2;
+}
+
+// Blockers has one item per service, in the order of the nodes.
+message Blockers {
+  repeated Blocker items = 1;
 }
 
 // WorkflowVersion is one saved graph, never modified.
@@ -207,7 +358,9 @@ message Violation {
   // "/graph/nodes/2/params/title".
   string field = 1;
   // Stable code: a field code of createWorkflow in the HTTP API
-  // ("workflow.second_condition", "template.syntax") or a validation.* code.
+  // ("workflow.second_condition", "template.syntax"), a validation.* code, or
+  // with workflow.service_not_connected, connection.not_found or
+  // connection.needs_reauth.
   string code = 2;
   // English text for developers.
   string message = 3;
@@ -215,7 +368,8 @@ message Violation {
   string node_id = 4;
 }
 
-// GraphViolations is the status detail of a refused Create or Update.
+// GraphViolations is the status detail of a refused Create, Duplicate, Update,
+// Patch or RestoreVersion.
 message GraphViolations {
   repeated Violation violations = 1;
 }
@@ -227,6 +381,11 @@ message CreateRequest {
   Graph graph = 2;
   // Optional: the Idempotency-Key of the HTTP request.
   string idempotency_key = 3;
+  // At most 280 characters, without a control one.
+  string description = 4;
+  // Unset: enabled when every service of the graph is connected, disabled
+  // otherwise. True is refused in that last case.
+  optional bool enabled = 5;
 }
 
 // CreateResponse is the workflow saved.
@@ -234,12 +393,28 @@ message CreateResponse {
   Workflow workflow = 1;
 }
 
-// UpdateRequest replaces the name and the graph of a workflow.
+// DuplicateRequest names the workflow to copy.
+message DuplicateRequest {
+  string workflow_id = 1;
+  // Optional: the Idempotency-Key of the HTTP request.
+  string idempotency_key = 2;
+}
+
+// DuplicateResponse is the copy.
+message DuplicateResponse {
+  Workflow workflow = 1;
+}
+
+// UpdateRequest replaces the name and the graph of a workflow. An unset field
+// keeps its value.
 message UpdateRequest {
   string workflow_id = 1;
   // 1 to 100 characters.
   string name = 2;
   Graph graph = 3;
+  // As in CreateRequest. Empty removes it.
+  optional string description = 4;
+  optional bool enabled = 5;
 }
 
 // UpdateResponse is the workflow at its new version.
@@ -269,12 +444,87 @@ message GetVersionResponse {
   WorkflowVersion version = 1;
 }
 
-// ListRequest paginates the caller's workflows.
+// ListVersionsRequest paginates the versions of a workflow.
+message ListVersionsRequest {
+  string workflow_id = 1;
+  // Default 20, maximum 100.
+  int32 limit = 2;
+  // Opaque cursor from a previous response; empty for the first page.
+  string cursor = 3;
+}
+
+// VersionSummary is a version without its graph.
+message VersionSummary {
+  string id = 1;
+  // Number within the workflow, from 1.
+  int32 version = 2;
+  google.protobuf.Timestamp created_at = 3;
+  int32 node_count = 4;
+}
+
+// ListVersionsResponse is one page of versions.
+message ListVersionsResponse {
+  repeated VersionSummary versions = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+}
+
+// GetVersionByNumberRequest names a version by its number in its workflow.
+message GetVersionByNumberRequest {
+  string workflow_id = 1;
+  int32 version = 2;
+}
+
+// GetVersionByNumberResponse is the version.
+message GetVersionByNumberResponse {
+  WorkflowVersion version = 1;
+}
+
+// RestoreVersionRequest names the version to save again.
+message RestoreVersionRequest {
+  string workflow_id = 1;
+  int32 version = 2;
+}
+
+// RestoreVersionResponse is the workflow at its new version.
+message RestoreVersionResponse {
+  Workflow workflow = 1;
+}
+
+// ListState selects workflows by what a user has to know about them.
+enum ListState {
+  LIST_STATE_UNSPECIFIED = 0;
+  LIST_STATE_ON = 1;
+  LIST_STATE_PAUSED = 2;
+  // Any attention but ATTENTION_NONE, enabled or not.
+  LIST_STATE_ATTENTION = 3;
+}
+
+// ListRequest filters and paginates the caller's workflows.
 message ListRequest {
   // Default 20, maximum 100.
   int32 limit = 1;
-  // Opaque cursor from a previous response; empty for the first page.
+  // Opaque cursor from a previous response with the same filters; empty for the
+  // first page.
   string cursor = 2;
+  // At most 100 characters that the name or the description contains, whatever
+  // the case and the accents. Empty: every workflow.
+  string query = 3;
+  // Providers whose name, in a language of the clients, contains query: their
+  // workflows match too.
+  repeated string query_provider_ids = 4;
+  ListState state = 5;
+  // Optional: only the workflows that use this provider.
+  string provider_id = 6;
+}
+
+// ListCounts counts the workflows that match every filter but state.
+message ListCounts {
+  int32 all = 1;
+  int32 on = 2;
+  int32 paused = 3;
+  // Unset when engine or connector could not answer.
+  optional int32 attention = 4;
 }
 
 // ListResponse is one page of workflows.
@@ -284,6 +534,23 @@ message ListResponse {
   repeated Workflow workflows = 1;
   // Empty on the last page.
   string next_cursor = 2;
+  // Set on the first page only.
+  ListCounts counts = 3;
+}
+
+// PatchRequest holds what to change in a workflow. An unset field keeps its value.
+message PatchRequest {
+  string workflow_id = 1;
+  // 1 to 100 characters.
+  optional string name = 2;
+  // As in CreateRequest. Empty removes it.
+  optional string description = 3;
+  optional bool enabled = 4;
+}
+
+// PatchResponse is the workflow with its changes.
+message PatchResponse {
+  Workflow workflow = 1;
 }
 
 // SetEnabledRequest is the wanted state of a workflow.
@@ -314,4 +581,101 @@ message ValidateRequest {
 message ValidateResponse {
   // Empty when the graph is valid.
   repeated Violation violations = 1;
+}
+
+// ListDependentsRequest names the providers to look for.
+message ListDependentsRequest {
+  repeated string provider_ids = 1;
+}
+
+// ListDependentsResponse has one entry per provider that a workflow uses.
+message ListDependentsResponse {
+  repeated ProviderDependents providers = 1;
+}
+
+// ProviderDependents is the workflows that use one provider.
+message ProviderDependents {
+  string provider_id = 1;
+  // How many use it.
+  int32 total = 2;
+  // Newest first, 50 at most.
+  repeated Dependent workflows = 3;
+}
+
+// Dependent is a workflow without its graph.
+message Dependent {
+  string workflow_id = 1;
+  string name = 2;
+  bool enabled = 3;
+}
+
+// DescribeVersionsRequest names the versions to describe.
+message DescribeVersionsRequest {
+  repeated string version_ids = 1;
+}
+
+// DescribeVersionsResponse has one entry per version found, in any order.
+message DescribeVersionsResponse {
+  repeated VersionDescription versions = 1;
+}
+
+// VersionDescription is a version without the parameters of its nodes.
+message VersionDescription {
+  string version_id = 1;
+  string workflow_id = 2;
+  // Current name of the workflow, not the one it had at this version.
+  string workflow_name = 3;
+  // Number within the workflow, from 1.
+  int32 version = 4;
+  // In the order they run, the branch where the condition holds first.
+  repeated NodeDescription nodes = 5;
+}
+
+// NodeDescription is a node without its parameters.
+message NodeDescription {
+  string id = 1;
+  NodeKind kind = 2;
+  // Empty on a condition node.
+  string provider_id = 3;
+  // Empty on a condition node.
+  string component_id = 4;
+  // BRANCH_TRUE or BRANCH_FALSE on a node that follows the condition, unset on
+  // the others.
+  Branch branch = 5;
+}
+
+// FindByNameRequest carries the text to look for.
+message FindByNameRequest {
+  string text = 1;
+}
+
+// FindByNameResponse identifies the workflows found.
+message FindByNameResponse {
+  repeated string workflow_ids = 1;
+}
+
+// PrepareRunRequest is a run that a user asks for.
+message PrepareRunRequest {
+  string workflow_id = 1;
+  // Values that stand for those of an event, by key of the trigger. A key left
+  // out has no value in the run.
+  google.protobuf.Struct trigger_values = 2;
+}
+
+// PrepareRunResponse names what to run.
+message PrepareRunResponse {
+  // Current version of the workflow.
+  string workflow_version_id = 1;
+  // Trigger node of that version.
+  string trigger_node_id = 2;
+}
+
+// PauseDependentsRequest names the provider that is disconnected.
+message PauseDependentsRequest {
+  string provider_id = 1;
+}
+
+// PauseDependentsResponse names the workflows that were enabled until this call.
+message PauseDependentsResponse {
+  repeated string workflow_ids = 1;
 }

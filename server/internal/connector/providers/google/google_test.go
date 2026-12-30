@@ -26,7 +26,7 @@ func TestManifest(t *testing.T) {
 	}
 	p := built.GetProviders()[0]
 	if p.GetId() != "google" || p.GetAuthType() != connectorv1.AuthType_AUTH_TYPE_OAUTH2 ||
-		len(p.GetActions()) != 1 || len(p.GetReactions()) != 1 {
+		len(p.GetActions()) == 0 || len(p.GetReactions()) == 0 {
 		t.Fatalf("provider = %v", p)
 	}
 }
@@ -260,8 +260,12 @@ func TestFailures(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			client := test.fake.client(t)
 			_, pollErr := google.NewEmail(context.Background(), catalog.Call{Client: client, AccessToken: "secret-token"}, nil)
+			_, startingErr := google.EventStarting(context.Background(), catalog.Call{Client: client, AccessToken: "secret-token", Now: at(0)}, nil)
+			_, fileErr := google.NewFile(context.Background(), catalog.Call{Client: client, AccessToken: "secret-token", Params: map[string]any{"folder": watchedFolder}}, nil)
+			_, sendErr := sendEmail(client, "ada@example.com", "Subject", "text")
+			_, rowErr := addRow(client, nil)
 			_, createErr := create(client, "key", meeting())
-			for kind, err := range map[string]error{"poll": pollErr, "create": createErr} {
+			for kind, err := range map[string]error{"row": rowErr, "send": sendErr, "file": fileErr, "starting": startingErr, "poll": pollErr, "create": createErr} {
 				if err == nil || !test.want(err) || strings.Contains(err.Error(), "secret-token") {
 					t.Errorf("%s error = %v", kind, err)
 				}

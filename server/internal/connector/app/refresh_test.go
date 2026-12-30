@@ -74,7 +74,7 @@ func TestAHangingProviderDoesNotExhaustThePool(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if _, _, err := connections.List(ctx, f.user, 0, ""); err != nil {
+	if _, _, err := connections.List(ctx, f.user, "", 0, ""); err != nil {
 		t.Errorf("List() while a provider hangs: %v", err)
 	}
 	started := time.Now()
