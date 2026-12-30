@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
 
-import { ApiError } from './workflowsApi';
+import { ApiError, workflowKey } from './workflowsApi';
 
 /** The workflow, for its name and the graph that names its nodes. */
 export function useWorkflow(id: string) {
@@ -12,7 +12,7 @@ export function useWorkflow(id: string) {
   const { address } = useServerAddress();
 
   return useQuery({
-    queryKey: ['workflow', address, id],
+    queryKey: workflowKey(address, id),
     enabled: api !== null,
     queryFn: async () => {
       if (!api) throw new ApiError('unknown.default');
