@@ -65,6 +65,7 @@ func TestEveryLimitOfTheSecondFactorMustBeSet(t *testing.T) {
 		TOTPConfirmAccountLimit: 1, TOTPConfirmIPLimit: 1, TOTPConfirmWindow: time.Minute,
 		PasswordResetAccountLimit: 1, PasswordResetIPLimit: 1, PasswordResetWindow: time.Minute,
 		PasswordResetConfirmIPLimit: 1, PasswordResetConfirmWindow: time.Minute,
+		RunUserLimit: 1, RunWindow: time.Minute,
 		RedisTimeout: time.Second,
 	}
 	if err := valid.checkLimits(); err != nil {
