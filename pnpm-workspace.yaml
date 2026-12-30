@@ -23,7 +23,10 @@ allowBuilds:
 #   domutils: react-email (through html-to-text) and react-native-svg (through css-select) ask for domutils 3
 #          (GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr, fixed in 4.1.0). css-select 5 does not work with 4.x, so do not
 #          import `react-native-svg/css`. Remove it once htmlparser2 and css-select depend on 4.1.0 or later.
+#   debug>supports-color: an optional peer that pnpm resolved to two versions, which installed React Native twice: once
+#          for mobile, once for @area/ui-native. The app needs a single copy. debug only uses it to colour its logs.
 overrides:
+  'debug>supports-color': '-'
   domutils: 4.1.0
   plist: 5.2.2
   parse5: 8.1.1

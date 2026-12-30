@@ -36,6 +36,10 @@ export type TextFieldProps = FieldTextProps &
     defaultValue?: string;
     onChange?: (value: string) => void;
     onBlur?: () => void;
+    /** The return key of the keyboard, such as to send the form from its last field. */
+    onSubmit?: () => void;
+    /** What the return key says. */
+    returnKey?: 'done' | 'go' | 'next' | 'search' | 'send';
     /** Chooses the keyboard; `password` hides the text. */
     type?: keyof typeof keyboards;
     autoComplete?: TextInputProps['autoComplete'];
@@ -61,6 +65,8 @@ export function TextField({
   defaultValue,
   onChange,
   onBlur,
+  onSubmit,
+  returnKey,
   type = 'text',
   autoComplete,
   isRequired = false,
@@ -116,13 +122,19 @@ export function TextField({
           {...(value !== undefined && { value })}
           {...(defaultValue !== undefined && { defaultValue })}
           {...(onChange && { onChangeText: onChange })}
+          {...(onSubmit && { onSubmitEditing: () => onSubmit() })}
+          {...(returnKey !== undefined && { returnKeyType: returnKey })}
           {...(autoComplete !== undefined && { autoComplete })}
           {...(placeholder !== undefined && { placeholder })}
           placeholderTextColor={colors.ink2}
           editable={!isDisabled && !isReadOnly}
           secureTextEntry={type === 'password'}
           keyboardType={keyboards[type]}
-          {...((type === 'email' || type === 'password' || type === 'url') && {
+          {...((type === 'email' ||
+            type === 'password' ||
+            type === 'url' ||
+            // A password shown as text is still written as it is.
+            autoComplete?.endsWith('password')) && {
             autoCapitalize: 'none' as const,
             autoCorrect: false,
           })}
