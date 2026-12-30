@@ -351,6 +351,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/workflows/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a workflow from an exported file
+         * @description The file is checked in this order: version of the format, integrity, content, then the rules of
+         *     the creation of a workflow, then the services that the user has connected. A refusal creates
+         *     nothing, and nothing of the file is executed. The new workflow belongs to the user, acts with
+         *     their own accounts, and is paused unless `enabled` is true. As for a creation,
+         *     `503 server.unavailable` can leave it saved: repeat the request with the same `Idempotency-Key`.
+         *
+         *     With `dryRun`, nothing is created: the answer is a `200` that lists the services and the settings
+         *     to fill in. A service to connect and an empty setting are then no error; the other refusals stay.
+         *
+         *     Codes of a `422`, besides those of the creation:
+         *
+         *     - `import.invalid_format`: not a workflow file, or not one that follows its version;
+         *     - `import.unsupported_version`: the server does not read this version of the format;
+         *     - `import.integrity_failed`: the file was damaged or edited since the export;
+         *     - `import.service_missing`: `errors` has one entry per service to connect, with its `serviceId`
+         *       and the code `import.service_missing`, or `connection.needs_reauth` for an expired access;
+         *     - `request.validation_failed`: a `field` starts with `/file` for what the file holds and with
+         *       `/params/{nodeId}/{param}` for a setting. An empty required setting is `validation.required`, a
+         *       value for anything but a setting `validation.invalid`.
+         */
+        post: operations["importWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/workflows/{workflowId}": {
         parameters: {
             query?: never;
@@ -814,6 +852,8 @@ export interface components {
             /** @description English text for developers. */
             message: string;
             nodeId?: components["schemas"]["NodeId"];
+            /** @description Service to connect first. */
+            serviceId?: components["schemas"]["CatalogId"];
         };
         /** @enum {string} */
         HealthStatus: "ok" | "fail";
@@ -1194,6 +1234,43 @@ export interface components {
                 algorithm: "sha256";
                 digest: string;
             };
+        };
+        /**
+         * @description Values of the settings, by node id and then by parameter. An empty text leaves the parameter out.
+         * @example {
+         *       "trigger": {
+         *         "repository": "octo/repo"
+         *       }
+         *     }
+         */
+        SettingValues: {
+            [key: string]: {
+                [key: string]: unknown;
+            };
+        };
+        ImportPreview: {
+            name: string;
+            description?: components["schemas"]["WorkflowDescription"];
+            /** @description The services of the workflow, in the order of its nodes. */
+            requiredServices: components["schemas"]["RequiredService"][];
+            /** @description The parameters to send in `params`. */
+            settings: components["schemas"]["WorkflowSetting"][];
+        };
+        RequiredService: {
+            serviceId: components["schemas"]["CatalogId"];
+            /**
+             * @description `missing` and `needs_reauth` prevent the creation; `not_needed` is for a service without accounts.
+             * @enum {string}
+             */
+            state: "connected" | "needs_reauth" | "missing" | "not_needed";
+            /** @description Name of the connected account. */
+            accountLabel?: string;
+        };
+        WorkflowSetting: {
+            nodeId: components["schemas"]["NodeId"];
+            param: string;
+            label: components["schemas"]["LocalizedText"];
+            required: boolean;
         };
         Run: {
             /** Format: uuid */
@@ -2214,6 +2291,66 @@ export interface operations {
         requestBody: components["requestBodies"]["WorkflowInput"];
         responses: {
             /** @description Workflow saved as version 1. */
+            201: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    Location: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    importWorkflow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Repeating a request with the same key creates nothing new and returns the first result. Keys
+                 *     belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+                 *     `register` goes earlier when another registration replaces its unconfirmed account. The same key
+                 *     with another body answers `409 idempotency.key_reused`; while the first request still runs,
+                 *     `409 idempotency.in_progress`.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The content of the file, a `WorkflowFile`, sent as it was exported. */
+                    file: Record<string, never>;
+                    params?: components["schemas"]["SettingValues"];
+                    /** @description Replaces the name that the file gives. */
+                    name?: string;
+                    /** @description Omitted, the new workflow is paused. */
+                    enabled?: boolean;
+                    /** @description Check the file and create nothing. */
+                    dryRun?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Dry run: what the import would create and what it still needs. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportPreview"];
+                };
+            };
+            /** @description Workflow created as version 1. */
             201: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];

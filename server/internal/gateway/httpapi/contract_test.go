@@ -160,9 +160,10 @@ var implemented = map[string]bool{
 	"listConnections": true, "getConnection": true, "deleteConnection": true, "listServiceOptions": true, "startConnection": true, "oauthCallback": true, "finishConnection": true,
 	"listWorkflows": true, "createWorkflow": true, "getWorkflow": true, "updateWorkflow": true,
 	"setWorkflowEnabled": true, "deleteWorkflow": true, "duplicateWorkflow": true, "exportWorkflow": true,
-	"listWorkflowVersions": true, "getWorkflowVersion": true, "restoreWorkflowVersion": true,
-	"listRuns": true, "startRun": true, "listAllRuns": true, "countRuns": true, "getRun": true, "getRunStats": true,
-	"listDeadLetters": true, "getDeadLetter": true, "replayRun": true, "replayDeadLetter": true,
+	"listWorkflowVersions": true, "getWorkflowVersion": true, "restoreWorkflowVersion": true, "listRuns": true,
+	"startRun": true, "listAllRuns": true, "countRuns": true, "getRun": true,
+	"getRunStats": true, "listDeadLetters": true, "getDeadLetter": true, "replayRun": true,
+	"replayDeadLetter": true, "importWorkflow": true,
 }
 
 // validBodies holds a request body that the contract accepts, per operation.
@@ -171,6 +172,7 @@ var validBodies = map[string]string{
 	"finishConnection":   `{"ticket":"t"}`,
 	"createWorkflow":     workflowBody,
 	"updateWorkflow":     workflowBody,
+	"importWorkflow":     `{"file":{}}`,
 	"setWorkflowEnabled": `{"enabled":true}`,
 }
 

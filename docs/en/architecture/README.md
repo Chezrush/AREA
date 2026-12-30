@@ -311,6 +311,11 @@ and without the values that the catalogue marks as personal. `workflow` reads th
 it cannot, nothing is exported. The format, what its digest proves and its limits are in
 [the workflow file](../server/area-file-format.md).
 
+`POST /v1/workflows/import` creates a workflow from such a file, paused by default. The file goes through the
+checks of 4.1, and every service it uses that needs an account must be connected by the user who imports it. `workflow` asks
+`connector` for these connections with the gateway token of the request, which it forwards as it is: it
+cannot sign one for another user.
+
 ## 5. Life of a run (Built)
 
 From [ADR 0006](../adr/0006-hooks-detection-deduplication.md),

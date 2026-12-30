@@ -8,6 +8,7 @@ package httpapi
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -210,6 +211,30 @@ const (
 func (e ParamsSchemaType) Valid() bool {
 	switch e {
 	case ParamsSchemaTypeObject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RequiredServiceState.
+const (
+	RequiredServiceStateConnected   RequiredServiceState = "connected"
+	RequiredServiceStateMissing     RequiredServiceState = "missing"
+	RequiredServiceStateNeedsReauth RequiredServiceState = "needs_reauth"
+	RequiredServiceStateNotNeeded   RequiredServiceState = "not_needed"
+)
+
+// Valid indicates whether the value is a known member of the RequiredServiceState enum.
+func (e RequiredServiceState) Valid() bool {
+	switch e {
+	case RequiredServiceStateConnected:
+		return true
+	case RequiredServiceStateMissing:
+		return true
+	case RequiredServiceStateNeedsReauth:
+		return true
+	case RequiredServiceStateNotNeeded:
 		return true
 	default:
 		return false
@@ -821,6 +846,9 @@ type FieldError struct {
 	//
 	// Example: 2
 	NodeId *NodeId `json:"nodeId,omitempty"`
+
+	// ServiceId Service to connect first.
+	ServiceId *CatalogId `json:"serviceId,omitempty"`
 }
 
 // Graph One trigger followed by a linear chain, with at most one condition. Its two branches end the
@@ -847,6 +875,23 @@ type HealthReport struct {
 
 // HealthStatus defines model for HealthStatus.
 type HealthStatus string
+
+// ImportPreview defines model for ImportPreview.
+type ImportPreview struct {
+	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
+	// workflow without one omits the field.
+	//
+	//
+	// Example: Tell the team on Discord when a bug is reported
+	Description *WorkflowDescription `json:"description,omitempty"`
+	Name        string               `json:"name"`
+
+	// RequiredServices The services of the workflow, in the order of its nodes.
+	RequiredServices []RequiredService `json:"requiredServices"`
+
+	// Settings The parameters to send in `params`.
+	Settings []WorkflowSetting `json:"settings"`
+}
 
 // LocalizedText defines model for LocalizedText.
 type LocalizedText struct {
@@ -990,6 +1035,23 @@ type Problem struct {
 
 // ReplayOf The failed run that this one replays. Absent on another run.
 type ReplayOf = openapi_types.UUID
+
+// RequiredService defines model for RequiredService.
+type RequiredService struct {
+	// AccountLabel Name of the connected account.
+	AccountLabel *string `json:"accountLabel,omitempty"`
+
+	// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
+	//
+	// Example: github
+	ServiceId CatalogId `json:"serviceId"`
+
+	// State `missing` and `needs_reauth` prevent the creation; `not_needed` is for a service without accounts.
+	State RequiredServiceState `json:"state"`
+}
+
+// RequiredServiceState `missing` and `needs_reauth` prevent the creation; `not_needed` is for a service without accounts.
+type RequiredServiceState string
 
 // Run defines model for Run.
 type Run struct {
@@ -1343,6 +1405,11 @@ type Session struct {
 	User  User    `json:"user"`
 }
 
+// SettingValues Values of the settings, by node id and then by parameter. An empty text leaves the parameter out.
+//
+// Example: {"trigger":{"repository":"octo/repo"}}
+type SettingValues map[string]map[string]any
+
 // SkippedStep defines model for SkippedStep.
 type SkippedStep struct {
 	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
@@ -1537,6 +1604,20 @@ type WorkflowRunningStep struct {
 
 	// Total Steps of the longest way through this one.
 	Total int `json:"total"`
+}
+
+// WorkflowSetting defines model for WorkflowSetting.
+type WorkflowSetting struct {
+	Label LocalizedText `json:"label"`
+
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId   NodeId `json:"nodeId"`
+	Param    string `json:"param"`
+	Required bool   `json:"required"`
 }
 
 // WorkflowSummary What a list shows of a workflow. Only in `GET /v1/workflows`.
@@ -1924,6 +2005,37 @@ type CreateWorkflowParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ImportWorkflowJSONBody defines body for ImportWorkflow for application/json ContentType.
+type ImportWorkflowJSONBody struct {
+	// DryRun Check the file and create nothing.
+	DryRun *bool `json:"dryRun,omitempty"`
+
+	// Enabled Omitted, the new workflow is paused.
+	Enabled *bool `json:"enabled,omitempty"`
+
+	// File The content of the file, a `WorkflowFile`, sent as it was exported.
+	File json.RawMessage `json:"file"`
+
+	// Name Replaces the name that the file gives.
+	Name *string `json:"name,omitempty"`
+
+	// Params Values of the settings, by node id and then by parameter. An empty text leaves the parameter out.
+	//
+	//
+	// Example: {"trigger":{"repository":"octo/repo"}}
+	Params *SettingValues `json:"params,omitempty"`
+}
+
+// ImportWorkflowParams defines parameters for ImportWorkflow.
+type ImportWorkflowParams struct {
+	// IdempotencyKey Repeating a request with the same key creates nothing new and returns the first result. Keys
+	// belong to the user (to the email for `register`) and are kept at least 24 hours; a key of
+	// `register` goes earlier when another registration replaces its unconfirmed account. The same key
+	// with another body answers `409 idempotency.key_reused`; while the first request still runs,
+	// `409 idempotency.in_progress`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // SetWorkflowEnabledJSONBody defines body for SetWorkflowEnabled for application/json ContentType.
 type SetWorkflowEnabledJSONBody struct {
 	// Description What the workflow is for, on one line: no control character. An empty text removes it, and a
@@ -2009,6 +2121,9 @@ type FinishConnectionJSONRequestBody FinishConnectionJSONBody
 // CreateWorkflowJSONRequestBody defines body for CreateWorkflow for application/json ContentType.
 type CreateWorkflowJSONRequestBody CreateWorkflowJSONBody
 
+// ImportWorkflowJSONRequestBody defines body for ImportWorkflow for application/json ContentType.
+type ImportWorkflowJSONRequestBody ImportWorkflowJSONBody
+
 // SetWorkflowEnabledJSONRequestBody defines body for SetWorkflowEnabled for application/json ContentType.
 type SetWorkflowEnabledJSONRequestBody SetWorkflowEnabledJSONBody
 
@@ -2092,6 +2207,9 @@ type ServerInterface interface {
 	// CreateWorkflow Validate and save a new workflow
 	// (POST /v1/workflows)
 	CreateWorkflow(w http.ResponseWriter, r *http.Request, params CreateWorkflowParams)
+	// ImportWorkflow Create a workflow from an exported file
+	// (POST /v1/workflows/import)
+	ImportWorkflow(w http.ResponseWriter, r *http.Request, params ImportWorkflowParams)
 	// DeleteWorkflow Delete a workflow
 	// (DELETE /v1/workflows/{workflowId})
 	DeleteWorkflow(w http.ResponseWriter, r *http.Request, workflowId WorkflowId)
@@ -3215,6 +3333,47 @@ func (siw *ServerInterfaceWrapper) CreateWorkflow(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ImportWorkflow operation middleware
+func (siw *ServerInterfaceWrapper) ImportWorkflow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ImportWorkflowParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportWorkflow(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteWorkflow operation middleware
 func (siw *ServerInterfaceWrapper) DeleteWorkflow(w http.ResponseWriter, r *http.Request) {
 
@@ -3761,6 +3920,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/oauth/finish", wrapper.FinishConnection)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workflows", wrapper.ListWorkflows)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workflows", wrapper.CreateWorkflow)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/workflows/import", wrapper.ImportWorkflow)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.DeleteWorkflow)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.GetWorkflow)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/v1/workflows/{workflowId}", wrapper.SetWorkflowEnabled)
@@ -7453,6 +7613,210 @@ func (response CreateWorkflowdefaultApplicationProblemPlusJSONResponse) VisitCre
 	return err
 }
 
+type ImportWorkflowRequestObject struct {
+	Params ImportWorkflowParams
+	Body   *ImportWorkflowJSONRequestBody
+}
+
+type ImportWorkflowResponseObject interface {
+	VisitImportWorkflowResponse(w http.ResponseWriter) error
+}
+
+type ImportWorkflow200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type ImportWorkflow200JSONResponse struct {
+	Body    ImportPreview
+	Headers ImportWorkflow200ResponseHeaders
+}
+
+func (response ImportWorkflow200JSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflow201ResponseHeaders struct {
+	Location   string
+	XRequestID *string
+}
+
+type ImportWorkflow201JSONResponse struct {
+	Body    Workflow
+	Headers ImportWorkflow201ResponseHeaders
+}
+
+func (response ImportWorkflow201JSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Location", response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: "uri-reference"})
+		if err != nil {
+			return fmt.Errorf("error styling response header Location: %w", err)
+		}
+		w.Header().Set("Location", v)
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflow400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ImportWorkflow400ApplicationProblemPlusJSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflow401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportWorkflow401ApplicationProblemPlusJSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflow409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ImportWorkflow409ApplicationProblemPlusJSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflow422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ImportWorkflow422ApplicationProblemPlusJSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ImportWorkflowdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ImportWorkflowdefaultApplicationProblemPlusJSONResponse) VisitImportWorkflowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteWorkflowRequestObject struct {
 	WorkflowId WorkflowId `json:"workflowId"`
 }
@@ -9351,6 +9715,9 @@ type StrictServerInterface interface {
 	// CreateWorkflow Validate and save a new workflow
 	// (POST /v1/workflows)
 	CreateWorkflow(ctx context.Context, request CreateWorkflowRequestObject) (CreateWorkflowResponseObject, error)
+	// ImportWorkflow Create a workflow from an exported file
+	// (POST /v1/workflows/import)
+	ImportWorkflow(ctx context.Context, request ImportWorkflowRequestObject) (ImportWorkflowResponseObject, error)
 	// DeleteWorkflow Delete a workflow
 	// (DELETE /v1/workflows/{workflowId})
 	DeleteWorkflow(ctx context.Context, request DeleteWorkflowRequestObject) (DeleteWorkflowResponseObject, error)
@@ -10077,6 +10444,39 @@ func (sh *strictHandler) CreateWorkflow(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateWorkflowResponseObject); ok {
 		if err := validResponse.VisitCreateWorkflowResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ImportWorkflow operation middleware
+func (sh *strictHandler) ImportWorkflow(w http.ResponseWriter, r *http.Request, params ImportWorkflowParams) {
+	var request ImportWorkflowRequestObject
+
+	request.Params = params
+
+	var body ImportWorkflowJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ImportWorkflow(ctx, request.(ImportWorkflowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ImportWorkflow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ImportWorkflowResponseObject); ok {
+		if err := validResponse.VisitImportWorkflowResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

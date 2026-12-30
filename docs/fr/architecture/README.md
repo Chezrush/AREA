@@ -328,6 +328,11 @@ sans aucun compte et sans les valeurs que le catalogue marque comme personnelles
 catalogue pour cela : quand il ne peut pas, rien n'est exporté. Le format, ce que prouve son empreinte et
 ses limites sont dans [le fichier d'un workflow](../server/area-file-format.md).
 
+`POST /v1/workflows/import` crée un workflow à partir d'un tel fichier, en pause par défaut. Le fichier passe
+par les contrôles de 4.1, et l'utilisateur qui l'importe doit avoir connecté chaque service utilisé qui demande un compte.
+`workflow` demande ces connexions à `connector` avec le jeton gateway de la requête, qu'il transmet tel quel :
+il ne peut pas en signer un pour un autre utilisateur.
+
 ## 5. La vie d'un run (Construit)
 
 D'après l'[ADR 0006](../adr/0006-hooks-detection-deduplication.md),

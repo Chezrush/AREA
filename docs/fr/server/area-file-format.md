@@ -8,7 +8,7 @@ Cette page est la référence du format, version 1. Le JSON Schema du fichier es
 [`triage.area.json`](../../../server/internal/workflow/app/portable/testdata/triage.area.json).
 
 - Type de média : `application/vnd.area.workflow+json`. Extension : `.area.json`. Encodage : UTF-8.
-- Export : `GET /v1/workflows/{workflowId}/export`.
+- Export : `GET /v1/workflows/{workflowId}/export`. Import : `POST /v1/workflows/import`.
 
 ## Champs
 
@@ -70,3 +70,37 @@ fichier.
 - Un champ que la version 1 ne décrit pas est refusé aussi : rien dans un fichier n'est ignoré en silence.
 - Une nouvelle version arrive avec un nouveau fichier de référence. Celui de la version précédente reste, et
   prouve qu'elle est toujours lue.
+
+## Importer
+
+Le corps est `{ "file", "params", "name", "enabled", "dryRun" }`, où `file` est le contenu du fichier tel quel.
+Les contrôles se suivent dans cet ordre, et le premier qui échoue donne le code du `422` :
+
+| Contrôle | Code |
+|---|---|
+| C'est un fichier de workflow | `import.invalid_format` |
+| Sa version est connue | `import.unsupported_version` |
+| L'empreinte correspond | `import.integrity_failed` |
+| Il suit sa version : aucun champ inconnu, et chaque réglage nomme un nœud et un paramètre sans valeur | `import.invalid_format` |
+| Des valeurs ne sont données que pour les réglages du fichier | `request.validation_failed` |
+| Les règles d'un enregistrement : structure, composants du catalogue, paramètres, références | `request.validation_failed`, avec le nœud de chaque erreur |
+| L'utilisateur a connecté chaque service qui demande un compte | `import.service_missing`, avec une erreur et un `serviceId` par service |
+
+Le workflow est ensuite créé par le même code que `POST /v1/workflows`, en une transaction, en pause sauf si
+`enabled` vaut true. Rien n'est stocké avant, donc un refus ne laisse rien derrière lui. L'en-tête
+`Idempotency-Key` fonctionne comme pour une création, et sert dans le même cas : quand `engine` ne peut pas être
+prévenu, la réponse est `503`, le workflow est enregistré, et répéter la requête avec la même clé termine le
+travail sans second workflow.
+
+Avec `dryRun: true`, rien n'est créé. La réponse liste les services avec ce que l'utilisateur a de chacun
+(`connected`, `needs_reauth`, `missing`, `not_needed`) et les réglages avec leur libellé. Un client affiche ce
+formulaire, puis envoie le même fichier avec `params`. Un essai ne compte pas les workflows de
+l'utilisateur : le vrai import peut encore répondre `409 workflow.limit_reached`.
+
+Limites : la requête fait au plus 1 Mio, et le graphe suit les limites d'un enregistrement (100 nœuds,
+256 Kio). Un fichier n'est pas limité à 256 Kio, parce qu'un fichier indenté peut être plus gros que son
+graphe.
+
+Un réglage dont le paramètre n'est pas dans le catalogue du serveur est refusé avec `workflow.invalid_param`,
+même laissé vide : le fichier vient d'une autre version du service, et un enregistrement refuserait aussi ce
+paramètre.
