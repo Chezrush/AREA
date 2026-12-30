@@ -9,8 +9,8 @@ La documentation vit dans deux arbres, avec les mêmes chemins et les mêmes nom
 
 - `docs/en/` est écrit en premier et fait référence.
 - `docs/fr/` en est la traduction française. Chaque page commence par une ligne qui la marque comme traduction.
-- Un fichier qui n'est pas du texte (code de spike, résultats de benchmark, `plan/taches.csv`, images) n'existe
-  qu'une fois, sous `docs/en/`. Les pages françaises y renvoient.
+- Un fichier qui n'est pas du texte (code de spike, résultats de benchmark, `plan/taches.csv`, images),
+  ou qui garde la sortie d'une commande (`features/ai-prompt/comparisons/`), n'existe qu'une fois, sous `docs/en/`. Les pages françaises y renvoient.
 
 Une pull request qui change une page anglaise met à jour sa page française dans la même pull request.
 
@@ -22,6 +22,7 @@ Une pull request qui change une page anglaise met à jour sa page française dan
 | [Décisions d'architecture](adr/README.md) | Pourquoi chaque technologie et chaque structure ont été choisies |
 | [Contrat de code](CODE_CONTRACT.md) | Les règles de chaque changement, et l'outil qui vérifie chacune |
 | [SYS-OBS](features/sys-obs.md), [sa démo](demo/sys-obs-demo.md) | Où observer chaque critère d'observabilité, et comment le montrer |
+| [AI-PROMPT](features/ai-prompt.md) | Où observer chaque critère des prompts versionnés, et comment revenir à une version plus ancienne |
 | [Déploiement](deployment.md) | Staging et production sur un serveur |
 | [Rôles de la plateforme](platform-roles.md) | Ce que chaque rôle de l'équipe peut faire, et comment fixer le titulaire |
 | [Second facteur](second-factor.md) | Application d'authentification, passkeys et codes de secours : routes, bibliothèque et configuration |
