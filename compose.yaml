@@ -197,6 +197,9 @@ services:
     env_file:
       - path: ./server/cmd/connector/.env
         required: false
+    volumes:
+      # The versioned prompts, read at start-up (CONNECTOR_AI_PROMPTS_DIR).
+      - ./prompts:/etc/area/prompts:ro
     healthcheck: *grpc-healthcheck
     depends_on:
       connector-migrate:
@@ -302,6 +305,8 @@ services:
     build:
       context: .
       dockerfile: mobile/Dockerfile
+      args:
+        EXPO_PUBLIC_SERVER_ADDRESS: ${EXPO_PUBLIC_SERVER_ADDRESS:-}
     volumes:
       - apk:/out
 
