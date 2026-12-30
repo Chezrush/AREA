@@ -35,6 +35,13 @@ points d'accès OAuth.
 Chaque fournisseur est un dossier `server/internal/connector/providers/<name>/` avec un `manifest.yaml`,
 embarqué dans le binaire, et une ligne dans `providers/all.go`.
 
+**Exception (2026-12-28) : `ai`.** Son manifeste est embarqué comme les autres, mais l'`enum` de
+`prompt_version` est la liste des fichiers de prompts trouvés au démarrage de `connector`, pour qu'une
+nouvelle version de prompt ne demande aucun changement de code. Son module dépend donc de la
+configuration, et son chargement peut échouer : `cmd/connector/main.go` l'ajoute à `providers.All()`, au
+lieu d'une ligne dans `all.go`. Les tests de `providers` le vérifient avec les autres. Un fournisseur dont
+le catalogue est fixe n'utilise pas cette exception.
+
 `internal/connector/catalog` lit au démarrage tous les manifestes enregistrés, au format
 `manifest_version: 1` :
 
