@@ -80,7 +80,7 @@ An account with a platform role and no confirmed TOTP gets **no session**, whate
   registration still under way when the role is given stores nothing. No `/v1/admin` route exists yet (#423): whatever
   route asks for a session, present or future, is closed to such an account.
 - A passkey is an addition, offered after the TOTP, never in its place. Once signed in, a staff member
-  registers one like anyone else (`/settings/security` on the web, **Settings > Security** in the app). Without
+  registers one like anyone else (`/settings/security` on the web, **Profile > Security** in the app). Without
   the passkey at hand, the TOTP signs in.
 - **No client sets the enrollment up yet** (back-office screens: #313): web and mobile say that the account
   has no authenticator application. A staff member enrolls with the three calls above.
