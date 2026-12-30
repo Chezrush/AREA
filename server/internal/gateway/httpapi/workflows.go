@@ -19,6 +19,7 @@ import (
 // Workflows is what the gateway asks the workflow service.
 type Workflows interface {
 	Create(ctx context.Context, in *workflowv1.CreateRequest, opts ...grpc.CallOption) (*workflowv1.CreateResponse, error)
+	Duplicate(ctx context.Context, in *workflowv1.DuplicateRequest, opts ...grpc.CallOption) (*workflowv1.DuplicateResponse, error)
 	Update(ctx context.Context, in *workflowv1.UpdateRequest, opts ...grpc.CallOption) (*workflowv1.UpdateResponse, error)
 	Get(ctx context.Context, in *workflowv1.GetRequest, opts ...grpc.CallOption) (*workflowv1.GetResponse, error)
 	List(ctx context.Context, in *workflowv1.ListRequest, opts ...grpc.CallOption) (*workflowv1.ListResponse, error)
@@ -97,12 +98,8 @@ func (s *Server) CreateWorkflow(ctx context.Context, request CreateWorkflowReque
 	if description := request.Body.Description; description != nil {
 		ask.Description = *description
 	}
-	if key := request.Params.IdempotencyKey; key != nil {
-		// A header may hold any byte, a protobuf string only UTF-8.
-		if !utf8.ValidString(*key) {
-			return nil, apperr.New(apperr.RequestInvalid, "The Idempotency-Key header is not UTF-8.")
-		}
-		ask.IdempotencyKey = *key
+	if ask.IdempotencyKey, err = idempotencyKey(request.Params.IdempotencyKey); err != nil {
+		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
 	defer cancel()
@@ -118,6 +115,40 @@ func (s *Server) CreateWorkflow(ctx context.Context, request CreateWorkflowReque
 	// Relative to /v1/workflows, so it holds behind any prefix.
 	headers := CreateWorkflow201ResponseHeaders{XRequestID: &id, Location: "workflows/" + res.GetWorkflow().GetId()}
 	return CreateWorkflow201JSONResponse{Body: body, Headers: headers}, nil
+}
+
+// idempotencyKey reads the header, empty when absent: it may hold any byte, a
+// protobuf string only UTF-8.
+func idempotencyKey(header *string) (string, error) {
+	if header == nil {
+		return "", nil
+	}
+	if !utf8.ValidString(*header) {
+		return "", apperr.New(apperr.RequestInvalid, "The Idempotency-Key header is not UTF-8.")
+	}
+	return *header, nil
+}
+
+// DuplicateWorkflow implements POST /v1/workflows/{workflowId}/duplicate.
+func (s *Server) DuplicateWorkflow(ctx context.Context, request DuplicateWorkflowRequestObject) (DuplicateWorkflowResponseObject, error) {
+	key, err := idempotencyKey(request.Params.IdempotencyKey)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.workflowTimeout)
+	defer cancel()
+	res, err := s.workflows.Duplicate(ctx, &workflowv1.DuplicateRequest{WorkflowId: uuid.UUID(request.WorkflowId).String(), IdempotencyKey: key})
+	if err != nil {
+		return nil, graphRefusal(err)
+	}
+	body, err := workflowBodyOf(res.GetWorkflow())
+	if err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	// Relative to this route, so it holds behind any prefix.
+	headers := DuplicateWorkflow201ResponseHeaders{XRequestID: &id, Location: "../" + res.GetWorkflow().GetId()}
+	return DuplicateWorkflow201JSONResponse{Body: body, Headers: headers}, nil
 }
 
 // GetWorkflow implements GET /v1/workflows/{workflowId}.

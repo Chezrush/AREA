@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	WorkflowService_Create_FullMethodName         = "/area.workflow.v1.WorkflowService/Create"
+	WorkflowService_Duplicate_FullMethodName      = "/area.workflow.v1.WorkflowService/Duplicate"
 	WorkflowService_Update_FullMethodName         = "/area.workflow.v1.WorkflowService/Update"
 	WorkflowService_Get_FullMethodName            = "/area.workflow.v1.WorkflowService/Get"
 	WorkflowService_GetVersion_FullMethodName     = "/area.workflow.v1.WorkflowService/GetVersion"
@@ -77,6 +78,14 @@ type WorkflowServiceClient interface {
 	// FAILED_PRECONDITION (same key, other request), ABORTED (first call with
 	// this key still running), UNAVAILABLE.
 	Create(ctx context.Context, in *CreateRequest, opts ...grpc.CallOption) (*CreateResponse, error)
+	// Duplicate creates a disabled copy of a workflow at version 1, from its
+	// current graph and with the checks of Create.
+	//
+	// The idempotency key works as in Create, but repeating the call returns the
+	// copy as it is now: NOT_FOUND when it was deleted.
+	//
+	// Errors: those of Create, and NOT_FOUND.
+	Duplicate(ctx context.Context, in *DuplicateRequest, opts ...grpc.CallOption) (*DuplicateResponse, error)
 	// Update checks the graph, then saves it as the next version, with the name
 	// and the other fields given. Earlier versions are unchanged, so a run already
 	// created keeps its own.
@@ -145,6 +154,16 @@ func (c *workflowServiceClient) Create(ctx context.Context, in *CreateRequest, o
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateResponse)
 	err := c.cc.Invoke(ctx, WorkflowService_Create_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) Duplicate(ctx context.Context, in *DuplicateRequest, opts ...grpc.CallOption) (*DuplicateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DuplicateResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_Duplicate_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -287,6 +306,14 @@ type WorkflowServiceServer interface {
 	// FAILED_PRECONDITION (same key, other request), ABORTED (first call with
 	// this key still running), UNAVAILABLE.
 	Create(context.Context, *CreateRequest) (*CreateResponse, error)
+	// Duplicate creates a disabled copy of a workflow at version 1, from its
+	// current graph and with the checks of Create.
+	//
+	// The idempotency key works as in Create, but repeating the call returns the
+	// copy as it is now: NOT_FOUND when it was deleted.
+	//
+	// Errors: those of Create, and NOT_FOUND.
+	Duplicate(context.Context, *DuplicateRequest) (*DuplicateResponse, error)
 	// Update checks the graph, then saves it as the next version, with the name
 	// and the other fields given. Earlier versions are unchanged, so a run already
 	// created keeps its own.
@@ -354,6 +381,9 @@ type UnimplementedWorkflowServiceServer struct{}
 func (UnimplementedWorkflowServiceServer) Create(context.Context, *CreateRequest) (*CreateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Create not implemented")
 }
+func (UnimplementedWorkflowServiceServer) Duplicate(context.Context, *DuplicateRequest) (*DuplicateResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Duplicate not implemented")
+}
 func (UnimplementedWorkflowServiceServer) Update(context.Context, *UpdateRequest) (*UpdateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Update not implemented")
 }
@@ -416,6 +446,24 @@ func _WorkflowService_Create_Handler(srv interface{}, ctx context.Context, dec f
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(WorkflowServiceServer).Create(ctx, req.(*CreateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_Duplicate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DuplicateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).Duplicate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_Duplicate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).Duplicate(ctx, req.(*DuplicateRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -592,6 +640,10 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Create",
 			Handler:    _WorkflowService_Create_Handler,
+		},
+		{
+			MethodName: "Duplicate",
+			Handler:    _WorkflowService_Duplicate_Handler,
 		},
 		{
 			MethodName: "Update",

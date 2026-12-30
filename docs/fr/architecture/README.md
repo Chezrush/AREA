@@ -207,6 +207,10 @@ désactivé. `PUT` remplace le nom et le graphe et crée une version ; une `desc
 garde sa valeur, donc un workflow en pause le reste. `PATCH` change `enabled`, `name` ou `description` sans
 version, et n'appelle `engine` que si `enabled` est envoyé.
 
+`POST /v1/workflows/{workflowId}/duplicate` crée un workflow en pause, à la version 1, à partir du graphe
+courant, avec les contrôles et les limites d'une création. Sa clé d'idempotence ne couvre que
+l'identifiant : une répétition renvoie donc la première copie, même si l'original a changé.
+
 Quand `engine` ne peut pas être prévenu, la requête échoue en `503 server.unavailable` et ce qui a été
 enregistré le reste. Répéter la requête renvoie l'état :
 

@@ -97,6 +97,12 @@ var operationCodes = map[string]map[int][]string{
 		404: {"workflow.not_found"},
 		422: {"request.validation_failed"},
 	},
+	"duplicateWorkflow": {
+		401: {"auth.unauthenticated"},
+		404: {"workflow.not_found"},
+		409: {"idempotency.key_reused", "idempotency.in_progress", "workflow.limit_reached"},
+		422: {"request.validation_failed"},
+	},
 	"deleteWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"listRuns":       {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"getRun":         {401: {"auth.unauthenticated"}, 404: {"run.not_found"}},
@@ -455,6 +461,14 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "setWorkflowEnabled", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
 		{operation: "setWorkflowEnabled", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
 		{operation: "setWorkflowEnabled", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "duplicateWorkflow", status: 201, sends: "Location"},
+		{operation: "duplicateWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("duplicateWorkflow"),
+		{operation: "duplicateWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "duplicateWorkflow", status: 409, code: apperr.IdempotencyKeyReused, arrange: workflowAnswers(keyReused)},
+		{operation: "duplicateWorkflow", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
+		{operation: "duplicateWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
 		{operation: "deleteWorkflow", status: 204},
 		{operation: "deleteWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
