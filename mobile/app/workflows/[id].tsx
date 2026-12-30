@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { RunHistoryScreen } from '@/features/workflows/RunHistoryScreen';
+import { WorkflowScreen } from '@/features/workflows/WorkflowScreen';
 
-/** Route `/workflows/[id]`: the run history of one workflow. */
-export default function WorkflowHistoryRoute() {
+/** Route `/workflows/[id]`: one workflow, its steps and its runs. */
+export default function WorkflowRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <RunHistoryScreen workflowId={id} />;
+  return <WorkflowScreen workflowId={id} />;
 }

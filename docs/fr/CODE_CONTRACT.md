@@ -1,8 +1,8 @@
-> **Traduction** de `CODE_CONTRACT.md` (version 1.5.0). En cas d'écart, la version anglaise fait foi.
+> **Traduction** de `CODE_CONTRACT.md` (version 1.5.1). En cas d'écart, la version anglaise fait foi.
 
 # AREA — Contrat de code
 
-- **Version** : 1.5.0 — 2026-12-27 (bibliothèque d'identité `authkit/` et rôles de plateforme, ADR 0027)
+- **Version** : 1.5.1 — 2026-12-28 (prompts versionnés dans `prompts/`)
 - **Statut** : accepté par l'équipe (décisions consignées le 2026-12-09)
 - **Référence** : `docs/en/CODE_CONTRACT.md` (anglais). Ce fichier en est la traduction.
 - **Portée** : chaque ligne de code, de configuration et de documentation du dépôt, quel qu'en soit l'auteur (membre de l'équipe ou agent de code automatisé).
@@ -41,6 +41,7 @@ server/                       module Go des services (Makefile, .golangci.yml, D
 authkit/                      bibliothèque d'identité, un module Go séparé (ADR 0027)
   principal/  access/         appelant, rôles de plateforme, permissions : tout service, sans base
   providers/<nom>/            un dossier par fournisseur de connexion
+prompts/<nom>/<version>.yaml  instructions envoyées à un modèle ; une version fusionnée ne change jamais
 web/                          SPA React
 back-office/                  SPA React de l'équipe support et exploitation (ADR 0018)
 mobile/                       application Expo
