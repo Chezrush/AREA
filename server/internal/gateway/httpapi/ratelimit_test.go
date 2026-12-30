@@ -83,6 +83,8 @@ func noLimits() httpapi.AuthLimits {
 	return httpapi.AuthLimits{
 		Limiter: newFakeLimiter(), Login: generous, Register: generous, Confirm: generous,
 		SecondStep: generous, TOTPConfirm: generous, PasswordReset: generous, PasswordResetConfirm: generous,
+		SecondStep: generous, TOTPConfirm: generous,
+		Runs:             httpapi.UserLimit{PerUser: 1000, Window: time.Minute},
 		TrustedProxyHops: 1, Logger: slog.New(slog.DiscardHandler),
 	}
 }

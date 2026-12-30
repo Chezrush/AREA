@@ -5,6 +5,8 @@ id: discord
 manifest_version: 1
 name: { en: Discord, fr: Discord }
 description: { en: "Post messages in a Discord channel", fr: "Publier des messages dans un salon Discord" }
+category: communication
+display: { mark: Di, color: curacao }
 auth:
   type: oauth2
   authorize_url: https://discord.com/oauth2/authorize
@@ -14,6 +16,11 @@ auth:
   scopes: [identify, webhook.incoming]
   client_id_env: DISCORD_CLIENT_ID
   client_secret_env: DISCORD_CLIENT_SECRET
+permissions:
+  - scope: identify
+    description: { en: "See the name of the account", fr: "Voir le nom du compte" }
+  - scope: webhook.incoming
+    description: { en: "Post messages in the channel picked when connecting", fr: "Publier des messages dans le salon choisi à la connexion" }
 reactions:
   - id: send_message
     description: { en: "Send a message to the connected channel", fr: "Envoyer un message dans le salon connecté" }

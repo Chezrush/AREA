@@ -31,23 +31,13 @@ var (
 
 func main() {
 	service.Main(service.Spec{
-		Name:       "connector",
-		EnvPrefix:  "CONNECTOR_",
-		Version:    version,
-		Commit:     commit,
-		Migrations: migrations.FS,
-		Setup:      setup,
-		// The catalogue is the same for everyone. The others run in the
-		// background, where no request of a user gave a token (see the contract
-		// of ConnectorService).
-		AnonymousMethods: []string{
-			connectorv1.ConnectorService_GetCatalog_FullMethodName,
-			connectorv1.ConnectorService_Poll_FullMethodName,
-			connectorv1.ConnectorService_Execute_FullMethodName,
-			connectorv1.ConnectorService_IngestWebhook_FullMethodName,
-			connectorv1.ConnectorService_Subscribe_FullMethodName,
-			connectorv1.ConnectorService_Unsubscribe_FullMethodName,
-		},
+		Name:             "connector",
+		EnvPrefix:        "CONNECTOR_",
+		Version:          version,
+		Commit:           commit,
+		Migrations:       migrations.FS,
+		Setup:            setup,
+		AnonymousMethods: grpcapi.AnonymousMethods(),
 	})
 }
 
@@ -101,14 +91,25 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		RedirectURL:     cfg.OAuthRedirectURL,
 		StateTTL:        cfg.OAuthStateTTL,
 		RefreshMargin:   cfg.TokenRefreshMargin,
+		ReturnURLs:      cfg.MobileReturnURLs,
 		ProviderTimeout: cfg.ProviderTimeout,
+		RevokeTimeout:   cfg.RevokeTimeout,
 	}, rt.Logger)
 	runner := app.NewRunner(connections, data, handlers, app.RunSettings{
 		BatchEvents: cfg.PollBatchEvents,
 		BatchBytes:  cfg.PollBatchBytes,
 		Lease:       cfg.ExecutionLease,
 		Retention:   cfg.ExecutionRetention,
+
+		OptionsTimeout:  cfg.OptionsTimeout,
+		OptionsTTL:      cfg.OptionsCacheTTL,
+		OptionsCapacity: cfg.OptionsCacheSize,
 	})
 	connectorv1.RegisterConnectorServiceServer(rt.GRPC, grpcapi.New(built, connections, runner, rt.Logger))
-	return service.Process{Close: pool.Close}, nil
+	return service.Process{Close: func() {
+		closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), cfg.CloseTimeout())
+		defer cancel()
+		connections.Close(closing)
+		pool.Close()
+	}}, nil
 }

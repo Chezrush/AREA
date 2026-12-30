@@ -19,14 +19,24 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	WorkflowService_Create_FullMethodName     = "/area.workflow.v1.WorkflowService/Create"
-	WorkflowService_Update_FullMethodName     = "/area.workflow.v1.WorkflowService/Update"
-	WorkflowService_Get_FullMethodName        = "/area.workflow.v1.WorkflowService/Get"
-	WorkflowService_GetVersion_FullMethodName = "/area.workflow.v1.WorkflowService/GetVersion"
-	WorkflowService_List_FullMethodName       = "/area.workflow.v1.WorkflowService/List"
-	WorkflowService_SetEnabled_FullMethodName = "/area.workflow.v1.WorkflowService/SetEnabled"
-	WorkflowService_Delete_FullMethodName     = "/area.workflow.v1.WorkflowService/Delete"
-	WorkflowService_Validate_FullMethodName   = "/area.workflow.v1.WorkflowService/Validate"
+	WorkflowService_Create_FullMethodName             = "/area.workflow.v1.WorkflowService/Create"
+	WorkflowService_Duplicate_FullMethodName          = "/area.workflow.v1.WorkflowService/Duplicate"
+	WorkflowService_Update_FullMethodName             = "/area.workflow.v1.WorkflowService/Update"
+	WorkflowService_Get_FullMethodName                = "/area.workflow.v1.WorkflowService/Get"
+	WorkflowService_GetVersion_FullMethodName         = "/area.workflow.v1.WorkflowService/GetVersion"
+	WorkflowService_ListVersions_FullMethodName       = "/area.workflow.v1.WorkflowService/ListVersions"
+	WorkflowService_GetVersionByNumber_FullMethodName = "/area.workflow.v1.WorkflowService/GetVersionByNumber"
+	WorkflowService_RestoreVersion_FullMethodName     = "/area.workflow.v1.WorkflowService/RestoreVersion"
+	WorkflowService_DescribeVersions_FullMethodName   = "/area.workflow.v1.WorkflowService/DescribeVersions"
+	WorkflowService_FindByName_FullMethodName         = "/area.workflow.v1.WorkflowService/FindByName"
+	WorkflowService_PrepareRun_FullMethodName         = "/area.workflow.v1.WorkflowService/PrepareRun"
+	WorkflowService_List_FullMethodName               = "/area.workflow.v1.WorkflowService/List"
+	WorkflowService_Patch_FullMethodName              = "/area.workflow.v1.WorkflowService/Patch"
+	WorkflowService_SetEnabled_FullMethodName         = "/area.workflow.v1.WorkflowService/SetEnabled"
+	WorkflowService_Delete_FullMethodName             = "/area.workflow.v1.WorkflowService/Delete"
+	WorkflowService_ListDependents_FullMethodName     = "/area.workflow.v1.WorkflowService/ListDependents"
+	WorkflowService_PauseDependents_FullMethodName    = "/area.workflow.v1.WorkflowService/PauseDependents"
+	WorkflowService_Validate_FullMethodName           = "/area.workflow.v1.WorkflowService/Validate"
 )
 
 // WorkflowServiceClient is the client API for WorkflowService service.
@@ -53,33 +63,50 @@ const (
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, request.invalid
 //	UNAUTHENTICATED      auth.unauthenticated
-//	NOT_FOUND            workflow.not_found (also another user's workflow or version)
-//	FAILED_PRECONDITION  idempotency.key_reused
+//	NOT_FOUND            workflow.not_found (also another user's workflow or version),
+//	                     workflow.version_not_found
+//	FAILED_PRECONDITION  idempotency.key_reused, workflow.limit_reached,
+//	                     workflow.service_not_connected
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
 //	INTERNAL             server.internal
 //
 // request.validation_failed carries a google.rpc.BadRequest, as in
 // IdentityService, and a GraphViolations detail with the same entries in the
-// same order, which also names the node of each.
+// same order, which also names the node of each. So does
+// workflow.service_not_connected, with one entry per service to connect.
+//
+// A call that enables a workflow, or adds a service to an enabled one, checks the
+// connections of its owner first (ConnectorService.CheckConnections). It saves
+// nothing when one of these services is not connected or when connector cannot be
+// reached. Only Create without enabled saves the workflow all the same, paused.
 type WorkflowServiceClient interface {
 	// Create checks the graph and saves a new workflow as version 1. A refused
 	// graph is not stored.
 	//
 	// With an idempotency key, repeating the call creates nothing and returns the
-	// first result. A key belongs to the user and is kept at least 24 hours. When
+	// first result, with the blockers of now. A key belongs to the user and is kept at least 24 hours. When
 	// SetHook fails, the call fails but the workflow stays saved: repeating it
 	// with the same key creates nothing and sends the hook again.
 	//
 	// Errors: INVALID_ARGUMENT (request.validation_failed),
-	// FAILED_PRECONDITION (same key, other request), ABORTED (first call with
+	// FAILED_PRECONDITION (same key, other request; a service to connect), ABORTED (first call with
 	// this key still running), UNAVAILABLE.
 	Create(ctx context.Context, in *CreateRequest, opts ...grpc.CallOption) (*CreateResponse, error)
-	// Update checks the graph, then saves the name and the graph as the next
-	// version. Earlier versions are unchanged, so a run already created keeps its
-	// own.
+	// Duplicate creates a disabled copy of a workflow at version 1, from its
+	// current graph and with the checks of Create.
 	//
-	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+	// The idempotency key works as in Create, but repeating the call returns the
+	// copy as it is now: NOT_FOUND when it was deleted.
+	//
+	// Errors: those of Create, and NOT_FOUND.
+	Duplicate(ctx context.Context, in *DuplicateRequest, opts ...grpc.CallOption) (*DuplicateResponse, error)
+	// Update checks the graph, then saves it as the next version, with the name
+	// and the other fields given. Earlier versions are unchanged, so a run already
+	// created keeps its own. A service that an enabled workflow already uses is not
+	// checked: a lost connection does not prevent from editing.
+	//
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	Update(ctx context.Context, in *UpdateRequest, opts ...grpc.CallOption) (*UpdateResponse, error)
 	// Get returns a workflow with the graph of its current version.
 	//
@@ -87,22 +114,69 @@ type WorkflowServiceClient interface {
 	Get(ctx context.Context, in *GetRequest, opts ...grpc.CallOption) (*GetResponse, error)
 	// GetVersion returns one immutable version by its identifier: the same
 	// identifier gives the same graph, whatever happened to the workflow since,
-	// until the workflow is deleted. gateway calls it too, for the version number
-	// and the node kinds that the HTTP API shows on a run.
+	// until the workflow is deleted.
 	//
 	// Errors: NOT_FOUND (unknown, deleted or another user's: retrying cannot
 	// succeed), INVALID_ARGUMENT, UNAVAILABLE.
 	GetVersion(ctx context.Context, in *GetVersionRequest, opts ...grpc.CallOption) (*GetVersionResponse, error)
-	// List returns the caller's workflows, newest first, cursor-paginated.
+	// ListVersions returns the versions of a workflow of the caller, newest first,
+	// cursor-paginated and without their graphs.
 	//
-	// Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
+	// Errors: NOT_FOUND, INVALID_ARGUMENT (request.invalid: bad cursor or limit),
 	// UNAVAILABLE.
-	List(ctx context.Context, in *ListRequest, opts ...grpc.CallOption) (*ListResponse, error)
-	// SetEnabled enables or disables a workflow without creating a version.
-	// Repeating the call is safe and sends the hook to engine again, which
-	// repairs a call that failed.
+	ListVersions(ctx context.Context, in *ListVersionsRequest, opts ...grpc.CallOption) (*ListVersionsResponse, error)
+	// GetVersionByNumber returns one version of a workflow of the caller, for a
+	// user who reads it. engine uses GetVersion.
 	//
-	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+	// Errors: NOT_FOUND (workflow.version_not_found when the workflow exists),
+	// INVALID_ARGUMENT, UNAVAILABLE.
+	GetVersionByNumber(ctx context.Context, in *GetVersionByNumberRequest, opts ...grpc.CallOption) (*GetVersionByNumberResponse, error)
+	// RestoreVersion is Update with the graph of an earlier version, and nothing
+	// else changed: the graph is checked again and saved as the next version.
+	//
+	// Errors: those of GetVersionByNumber and of Update.
+	RestoreVersion(ctx context.Context, in *RestoreVersionRequest, opts ...grpc.CallOption) (*RestoreVersionResponse, error)
+	// DescribeVersions gives what a list of runs shows of several versions at
+	// once: the workflow's current name and the nodes without their parameters. A
+	// version that is unknown, deleted or another user's is left out.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: more than 100 identifiers, or one
+	// that is not a UUID), UNAVAILABLE.
+	DescribeVersions(ctx context.Context, in *DescribeVersionsRequest, opts ...grpc.CallOption) (*DescribeVersionsResponse, error)
+	// FindByName returns the caller's workflows whose name contains a text,
+	// whatever the case and the accents, newest first, 1000 at most.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: text empty, over 100 characters
+	// or with a null one), UNAVAILABLE.
+	FindByName(ctx context.Context, in *FindByNameRequest, opts ...grpc.CallOption) (*FindByNameResponse, error)
+	// PrepareRun checks that a workflow of the caller can run on demand with
+	// trigger_values, and names the version to run. It stores nothing: engine
+	// starts the run.
+	//
+	// Errors: NOT_FOUND, FAILED_PRECONDITION (workflow.disabled), INVALID_ARGUMENT
+	// (request.validation_failed with a BadRequest detail: a key that the trigger
+	// does not publish, a value of another type or with a null character, at
+	// "/triggerValues/<key>"), UNAVAILABLE (the catalogue cannot be read, among others).
+	PrepareRun(ctx context.Context, in *PrepareRunRequest, opts ...grpc.CallOption) (*PrepareRunResponse, error)
+	// List returns the caller's workflows that match every filter, newest first,
+	// cursor-paginated, each with its summary. It asks engine and connector once
+	// for the whole list, whatever the number of workflows. When one of them does
+	// not answer within a second, what it knows is left out of the summaries and the counts.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: bad limit, or a cursor of other
+	// filters), UNAVAILABLE (also LIST_STATE_ATTENTION when engine or connector
+	// cannot answer).
+	List(ctx context.Context, in *ListRequest, opts ...grpc.CallOption) (*ListResponse, error)
+	// Patch changes the fields given, at least one, without creating a version.
+	// With enabled, repeating the call is safe and sends the hook to engine again,
+	// which repairs a call that failed: the connections of a workflow that is
+	// enabled already are not checked. Without it, engine is not called.
+	//
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
+	Patch(ctx context.Context, in *PatchRequest, opts ...grpc.CallOption) (*PatchResponse, error)
+	// SetEnabled is Patch with enabled only, for the callers older than Patch.
+	//
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	SetEnabled(ctx context.Context, in *SetEnabledRequest, opts ...grpc.CallOption) (*SetEnabledResponse, error)
 	// Delete disables a workflow and its hook, then removes it with all its
 	// versions. A failed call deletes nothing but may leave the workflow disabled:
@@ -112,6 +186,19 @@ type WorkflowServiceClient interface {
 	//
 	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
 	Delete(ctx context.Context, in *DeleteRequest, opts ...grpc.CallOption) (*DeleteResponse, error)
+	// ListDependents returns, for each given provider, the caller's workflows whose
+	// current version has a trigger or a reaction of it, paused ones included.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: more than 100 providers),
+	// UNAVAILABLE.
+	ListDependents(ctx context.Context, in *ListDependentsRequest, opts ...grpc.CallOption) (*ListDependentsResponse, error)
+	// PauseDependents disables every workflow of the caller whose current version
+	// has a trigger or a reaction of the provider, with its hook. Graphs and
+	// history are kept. A failed call may have paused some of them: repeating it
+	// pauses the others, and sends again the hooks of those already paused.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: no provider), UNAVAILABLE.
+	PauseDependents(ctx context.Context, in *PauseDependentsRequest, opts ...grpc.CallOption) (*PauseDependentsResponse, error)
 	// Validate runs the checks of Create on a graph and stores nothing. An
 	// invalid graph is a successful call that returns violations. The HTTP API
 	// has no route for it.
@@ -133,6 +220,16 @@ func (c *workflowServiceClient) Create(ctx context.Context, in *CreateRequest, o
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(CreateResponse)
 	err := c.cc.Invoke(ctx, WorkflowService_Create_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) Duplicate(ctx context.Context, in *DuplicateRequest, opts ...grpc.CallOption) (*DuplicateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DuplicateResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_Duplicate_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -169,10 +266,80 @@ func (c *workflowServiceClient) GetVersion(ctx context.Context, in *GetVersionRe
 	return out, nil
 }
 
+func (c *workflowServiceClient) ListVersions(ctx context.Context, in *ListVersionsRequest, opts ...grpc.CallOption) (*ListVersionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListVersionsResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_ListVersions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) GetVersionByNumber(ctx context.Context, in *GetVersionByNumberRequest, opts ...grpc.CallOption) (*GetVersionByNumberResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetVersionByNumberResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_GetVersionByNumber_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) RestoreVersion(ctx context.Context, in *RestoreVersionRequest, opts ...grpc.CallOption) (*RestoreVersionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RestoreVersionResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_RestoreVersion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) DescribeVersions(ctx context.Context, in *DescribeVersionsRequest, opts ...grpc.CallOption) (*DescribeVersionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DescribeVersionsResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_DescribeVersions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) FindByName(ctx context.Context, in *FindByNameRequest, opts ...grpc.CallOption) (*FindByNameResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FindByNameResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_FindByName_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) PrepareRun(ctx context.Context, in *PrepareRunRequest, opts ...grpc.CallOption) (*PrepareRunResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PrepareRunResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_PrepareRun_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *workflowServiceClient) List(ctx context.Context, in *ListRequest, opts ...grpc.CallOption) (*ListResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListResponse)
 	err := c.cc.Invoke(ctx, WorkflowService_List_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) Patch(ctx context.Context, in *PatchRequest, opts ...grpc.CallOption) (*PatchResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PatchResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_Patch_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -193,6 +360,26 @@ func (c *workflowServiceClient) Delete(ctx context.Context, in *DeleteRequest, o
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(DeleteResponse)
 	err := c.cc.Invoke(ctx, WorkflowService_Delete_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) ListDependents(ctx context.Context, in *ListDependentsRequest, opts ...grpc.CallOption) (*ListDependentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListDependentsResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_ListDependents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) PauseDependents(ctx context.Context, in *PauseDependentsRequest, opts ...grpc.CallOption) (*PauseDependentsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(PauseDependentsResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_PauseDependents_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -233,33 +420,50 @@ func (c *workflowServiceClient) Validate(ctx context.Context, in *ValidateReques
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, request.invalid
 //	UNAUTHENTICATED      auth.unauthenticated
-//	NOT_FOUND            workflow.not_found (also another user's workflow or version)
-//	FAILED_PRECONDITION  idempotency.key_reused
+//	NOT_FOUND            workflow.not_found (also another user's workflow or version),
+//	                     workflow.version_not_found
+//	FAILED_PRECONDITION  idempotency.key_reused, workflow.limit_reached,
+//	                     workflow.service_not_connected
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
 //	INTERNAL             server.internal
 //
 // request.validation_failed carries a google.rpc.BadRequest, as in
 // IdentityService, and a GraphViolations detail with the same entries in the
-// same order, which also names the node of each.
+// same order, which also names the node of each. So does
+// workflow.service_not_connected, with one entry per service to connect.
+//
+// A call that enables a workflow, or adds a service to an enabled one, checks the
+// connections of its owner first (ConnectorService.CheckConnections). It saves
+// nothing when one of these services is not connected or when connector cannot be
+// reached. Only Create without enabled saves the workflow all the same, paused.
 type WorkflowServiceServer interface {
 	// Create checks the graph and saves a new workflow as version 1. A refused
 	// graph is not stored.
 	//
 	// With an idempotency key, repeating the call creates nothing and returns the
-	// first result. A key belongs to the user and is kept at least 24 hours. When
+	// first result, with the blockers of now. A key belongs to the user and is kept at least 24 hours. When
 	// SetHook fails, the call fails but the workflow stays saved: repeating it
 	// with the same key creates nothing and sends the hook again.
 	//
 	// Errors: INVALID_ARGUMENT (request.validation_failed),
-	// FAILED_PRECONDITION (same key, other request), ABORTED (first call with
+	// FAILED_PRECONDITION (same key, other request; a service to connect), ABORTED (first call with
 	// this key still running), UNAVAILABLE.
 	Create(context.Context, *CreateRequest) (*CreateResponse, error)
-	// Update checks the graph, then saves the name and the graph as the next
-	// version. Earlier versions are unchanged, so a run already created keeps its
-	// own.
+	// Duplicate creates a disabled copy of a workflow at version 1, from its
+	// current graph and with the checks of Create.
 	//
-	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+	// The idempotency key works as in Create, but repeating the call returns the
+	// copy as it is now: NOT_FOUND when it was deleted.
+	//
+	// Errors: those of Create, and NOT_FOUND.
+	Duplicate(context.Context, *DuplicateRequest) (*DuplicateResponse, error)
+	// Update checks the graph, then saves it as the next version, with the name
+	// and the other fields given. Earlier versions are unchanged, so a run already
+	// created keeps its own. A service that an enabled workflow already uses is not
+	// checked: a lost connection does not prevent from editing.
+	//
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	Update(context.Context, *UpdateRequest) (*UpdateResponse, error)
 	// Get returns a workflow with the graph of its current version.
 	//
@@ -267,22 +471,69 @@ type WorkflowServiceServer interface {
 	Get(context.Context, *GetRequest) (*GetResponse, error)
 	// GetVersion returns one immutable version by its identifier: the same
 	// identifier gives the same graph, whatever happened to the workflow since,
-	// until the workflow is deleted. gateway calls it too, for the version number
-	// and the node kinds that the HTTP API shows on a run.
+	// until the workflow is deleted.
 	//
 	// Errors: NOT_FOUND (unknown, deleted or another user's: retrying cannot
 	// succeed), INVALID_ARGUMENT, UNAVAILABLE.
 	GetVersion(context.Context, *GetVersionRequest) (*GetVersionResponse, error)
-	// List returns the caller's workflows, newest first, cursor-paginated.
+	// ListVersions returns the versions of a workflow of the caller, newest first,
+	// cursor-paginated and without their graphs.
 	//
-	// Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
+	// Errors: NOT_FOUND, INVALID_ARGUMENT (request.invalid: bad cursor or limit),
 	// UNAVAILABLE.
-	List(context.Context, *ListRequest) (*ListResponse, error)
-	// SetEnabled enables or disables a workflow without creating a version.
-	// Repeating the call is safe and sends the hook to engine again, which
-	// repairs a call that failed.
+	ListVersions(context.Context, *ListVersionsRequest) (*ListVersionsResponse, error)
+	// GetVersionByNumber returns one version of a workflow of the caller, for a
+	// user who reads it. engine uses GetVersion.
 	//
-	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
+	// Errors: NOT_FOUND (workflow.version_not_found when the workflow exists),
+	// INVALID_ARGUMENT, UNAVAILABLE.
+	GetVersionByNumber(context.Context, *GetVersionByNumberRequest) (*GetVersionByNumberResponse, error)
+	// RestoreVersion is Update with the graph of an earlier version, and nothing
+	// else changed: the graph is checked again and saved as the next version.
+	//
+	// Errors: those of GetVersionByNumber and of Update.
+	RestoreVersion(context.Context, *RestoreVersionRequest) (*RestoreVersionResponse, error)
+	// DescribeVersions gives what a list of runs shows of several versions at
+	// once: the workflow's current name and the nodes without their parameters. A
+	// version that is unknown, deleted or another user's is left out.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: more than 100 identifiers, or one
+	// that is not a UUID), UNAVAILABLE.
+	DescribeVersions(context.Context, *DescribeVersionsRequest) (*DescribeVersionsResponse, error)
+	// FindByName returns the caller's workflows whose name contains a text,
+	// whatever the case and the accents, newest first, 1000 at most.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: text empty, over 100 characters
+	// or with a null one), UNAVAILABLE.
+	FindByName(context.Context, *FindByNameRequest) (*FindByNameResponse, error)
+	// PrepareRun checks that a workflow of the caller can run on demand with
+	// trigger_values, and names the version to run. It stores nothing: engine
+	// starts the run.
+	//
+	// Errors: NOT_FOUND, FAILED_PRECONDITION (workflow.disabled), INVALID_ARGUMENT
+	// (request.validation_failed with a BadRequest detail: a key that the trigger
+	// does not publish, a value of another type or with a null character, at
+	// "/triggerValues/<key>"), UNAVAILABLE (the catalogue cannot be read, among others).
+	PrepareRun(context.Context, *PrepareRunRequest) (*PrepareRunResponse, error)
+	// List returns the caller's workflows that match every filter, newest first,
+	// cursor-paginated, each with its summary. It asks engine and connector once
+	// for the whole list, whatever the number of workflows. When one of them does
+	// not answer within a second, what it knows is left out of the summaries and the counts.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: bad limit, or a cursor of other
+	// filters), UNAVAILABLE (also LIST_STATE_ATTENTION when engine or connector
+	// cannot answer).
+	List(context.Context, *ListRequest) (*ListResponse, error)
+	// Patch changes the fields given, at least one, without creating a version.
+	// With enabled, repeating the call is safe and sends the hook to engine again,
+	// which repairs a call that failed: the connections of a workflow that is
+	// enabled already are not checked. Without it, engine is not called.
+	//
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
+	Patch(context.Context, *PatchRequest) (*PatchResponse, error)
+	// SetEnabled is Patch with enabled only, for the callers older than Patch.
+	//
+	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	SetEnabled(context.Context, *SetEnabledRequest) (*SetEnabledResponse, error)
 	// Delete disables a workflow and its hook, then removes it with all its
 	// versions. A failed call deletes nothing but may leave the workflow disabled:
@@ -292,6 +543,19 @@ type WorkflowServiceServer interface {
 	//
 	// Errors: NOT_FOUND, INVALID_ARGUMENT, UNAVAILABLE.
 	Delete(context.Context, *DeleteRequest) (*DeleteResponse, error)
+	// ListDependents returns, for each given provider, the caller's workflows whose
+	// current version has a trigger or a reaction of it, paused ones included.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: more than 100 providers),
+	// UNAVAILABLE.
+	ListDependents(context.Context, *ListDependentsRequest) (*ListDependentsResponse, error)
+	// PauseDependents disables every workflow of the caller whose current version
+	// has a trigger or a reaction of the provider, with its hook. Graphs and
+	// history are kept. A failed call may have paused some of them: repeating it
+	// pauses the others, and sends again the hooks of those already paused.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: no provider), UNAVAILABLE.
+	PauseDependents(context.Context, *PauseDependentsRequest) (*PauseDependentsResponse, error)
 	// Validate runs the checks of Create on a graph and stores nothing. An
 	// invalid graph is a successful call that returns violations. The HTTP API
 	// has no route for it.
@@ -312,6 +576,9 @@ type UnimplementedWorkflowServiceServer struct{}
 func (UnimplementedWorkflowServiceServer) Create(context.Context, *CreateRequest) (*CreateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Create not implemented")
 }
+func (UnimplementedWorkflowServiceServer) Duplicate(context.Context, *DuplicateRequest) (*DuplicateResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Duplicate not implemented")
+}
 func (UnimplementedWorkflowServiceServer) Update(context.Context, *UpdateRequest) (*UpdateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Update not implemented")
 }
@@ -321,14 +588,41 @@ func (UnimplementedWorkflowServiceServer) Get(context.Context, *GetRequest) (*Ge
 func (UnimplementedWorkflowServiceServer) GetVersion(context.Context, *GetVersionRequest) (*GetVersionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetVersion not implemented")
 }
+func (UnimplementedWorkflowServiceServer) ListVersions(context.Context, *ListVersionsRequest) (*ListVersionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListVersions not implemented")
+}
+func (UnimplementedWorkflowServiceServer) GetVersionByNumber(context.Context, *GetVersionByNumberRequest) (*GetVersionByNumberResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetVersionByNumber not implemented")
+}
+func (UnimplementedWorkflowServiceServer) RestoreVersion(context.Context, *RestoreVersionRequest) (*RestoreVersionResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RestoreVersion not implemented")
+}
+func (UnimplementedWorkflowServiceServer) DescribeVersions(context.Context, *DescribeVersionsRequest) (*DescribeVersionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DescribeVersions not implemented")
+}
+func (UnimplementedWorkflowServiceServer) FindByName(context.Context, *FindByNameRequest) (*FindByNameResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method FindByName not implemented")
+}
+func (UnimplementedWorkflowServiceServer) PrepareRun(context.Context, *PrepareRunRequest) (*PrepareRunResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PrepareRun not implemented")
+}
 func (UnimplementedWorkflowServiceServer) List(context.Context, *ListRequest) (*ListResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method List not implemented")
+}
+func (UnimplementedWorkflowServiceServer) Patch(context.Context, *PatchRequest) (*PatchResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Patch not implemented")
 }
 func (UnimplementedWorkflowServiceServer) SetEnabled(context.Context, *SetEnabledRequest) (*SetEnabledResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SetEnabled not implemented")
 }
 func (UnimplementedWorkflowServiceServer) Delete(context.Context, *DeleteRequest) (*DeleteResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Delete not implemented")
+}
+func (UnimplementedWorkflowServiceServer) ListDependents(context.Context, *ListDependentsRequest) (*ListDependentsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListDependents not implemented")
+}
+func (UnimplementedWorkflowServiceServer) PauseDependents(context.Context, *PauseDependentsRequest) (*PauseDependentsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method PauseDependents not implemented")
 }
 func (UnimplementedWorkflowServiceServer) Validate(context.Context, *ValidateRequest) (*ValidateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Validate not implemented")
@@ -368,6 +662,24 @@ func _WorkflowService_Create_Handler(srv interface{}, ctx context.Context, dec f
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(WorkflowServiceServer).Create(ctx, req.(*CreateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_Duplicate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DuplicateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).Duplicate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_Duplicate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).Duplicate(ctx, req.(*DuplicateRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -426,6 +738,114 @@ func _WorkflowService_GetVersion_Handler(srv interface{}, ctx context.Context, d
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkflowService_ListVersions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListVersionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).ListVersions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_ListVersions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).ListVersions(ctx, req.(*ListVersionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_GetVersionByNumber_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetVersionByNumberRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).GetVersionByNumber(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_GetVersionByNumber_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).GetVersionByNumber(ctx, req.(*GetVersionByNumberRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_RestoreVersion_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RestoreVersionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).RestoreVersion(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_RestoreVersion_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).RestoreVersion(ctx, req.(*RestoreVersionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_DescribeVersions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DescribeVersionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).DescribeVersions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_DescribeVersions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).DescribeVersions(ctx, req.(*DescribeVersionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_FindByName_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FindByNameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).FindByName(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_FindByName_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).FindByName(ctx, req.(*FindByNameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_PrepareRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PrepareRunRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).PrepareRun(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_PrepareRun_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).PrepareRun(ctx, req.(*PrepareRunRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkflowService_List_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListRequest)
 	if err := dec(in); err != nil {
@@ -440,6 +860,24 @@ func _WorkflowService_List_Handler(srv interface{}, ctx context.Context, dec fun
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(WorkflowServiceServer).List(ctx, req.(*ListRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_Patch_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PatchRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).Patch(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_Patch_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).Patch(ctx, req.(*PatchRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -480,6 +918,42 @@ func _WorkflowService_Delete_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkflowService_ListDependents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListDependentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).ListDependents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_ListDependents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).ListDependents(ctx, req.(*ListDependentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_PauseDependents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(PauseDependentsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).PauseDependents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_PauseDependents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).PauseDependents(ctx, req.(*PauseDependentsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkflowService_Validate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ValidateRequest)
 	if err := dec(in); err != nil {
@@ -510,6 +984,10 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _WorkflowService_Create_Handler,
 		},
 		{
+			MethodName: "Duplicate",
+			Handler:    _WorkflowService_Duplicate_Handler,
+		},
+		{
 			MethodName: "Update",
 			Handler:    _WorkflowService_Update_Handler,
 		},
@@ -522,8 +1000,36 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _WorkflowService_GetVersion_Handler,
 		},
 		{
+			MethodName: "ListVersions",
+			Handler:    _WorkflowService_ListVersions_Handler,
+		},
+		{
+			MethodName: "GetVersionByNumber",
+			Handler:    _WorkflowService_GetVersionByNumber_Handler,
+		},
+		{
+			MethodName: "RestoreVersion",
+			Handler:    _WorkflowService_RestoreVersion_Handler,
+		},
+		{
+			MethodName: "DescribeVersions",
+			Handler:    _WorkflowService_DescribeVersions_Handler,
+		},
+		{
+			MethodName: "FindByName",
+			Handler:    _WorkflowService_FindByName_Handler,
+		},
+		{
+			MethodName: "PrepareRun",
+			Handler:    _WorkflowService_PrepareRun_Handler,
+		},
+		{
 			MethodName: "List",
 			Handler:    _WorkflowService_List_Handler,
+		},
+		{
+			MethodName: "Patch",
+			Handler:    _WorkflowService_Patch_Handler,
 		},
 		{
 			MethodName: "SetEnabled",
@@ -532,6 +1038,14 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Delete",
 			Handler:    _WorkflowService_Delete_Handler,
+		},
+		{
+			MethodName: "ListDependents",
+			Handler:    _WorkflowService_ListDependents_Handler,
+		},
+		{
+			MethodName: "PauseDependents",
+			Handler:    _WorkflowService_PauseDependents_Handler,
 		},
 		{
 			MethodName: "Validate",

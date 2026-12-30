@@ -47,7 +47,10 @@ labels Docker, dispose d'un réseau externe `proxy`, d'un point d'entrée `webse
 6. **Fournisseurs** : mettre les identifiants et secrets clients dans `env/connector.env`, avec les noms de
    [`server/cmd/connector/.env.example`](../../server/cmd/connector/.env.example), et déclarer
    `https://<host name>/api/v1/oauth/callback` comme URI de redirection chez chaque fournisseur. Les autres
-   variables facultatives d'un service vont dans `env/<service>.env`.
+   variables facultatives d'un service vont dans `env/<service>.env`. Dès que l'app mobile connecte des
+   services, y mettre dans `CONNECTOR_MOBILE_RETURN_URLS` son seul lien `https` vérifié : n'importe quelle
+   app d'un téléphone peut revendiquer la valeur par défaut, `area://services`
+   ([pourquoi](architecture/README.md)).
 
 ## Adresses des clients
 

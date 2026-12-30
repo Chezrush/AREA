@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -139,44 +140,6 @@ func (s *Server) RecordEvents(ctx context.Context, req *enginev1.RecordEventsReq
 	return resp, nil
 }
 
-// ListRuns lists the caller's runs, newest first.
-func (s *Server) ListRuns(ctx context.Context, req *enginev1.ListRunsRequest) (*enginev1.ListRunsResponse, error) {
-	user, err := caller(ctx)
-	if err != nil {
-		return nil, err
-	}
-	f := runs.Filter{Limit: int(req.GetLimit()), Cursor: req.GetCursor()}
-	if f.Limit == 0 {
-		f.Limit = runs.DefaultLimit
-	}
-	if f.Limit < 1 || f.Limit > runs.MaxLimit {
-		return nil, apiError(apperr.RequestInvalid, "limit must be between 1 and 100")
-	}
-	if id := req.GetWorkflowId(); id != "" {
-		if f.WorkflowID, err = uuid.Parse(id); err != nil {
-			return nil, apiError(apperr.RequestInvalid, "workflow_id is not a UUID")
-		}
-	}
-
-	list, next, err := s.runs.List(ctx, user, f)
-	switch {
-	case errors.Is(err, runs.ErrInvalidCursor):
-		return nil, apiError(apperr.RequestInvalid, "cursor is invalid")
-	case err != nil:
-		s.logger.ErrorContext(ctx, "list runs failed", slog.Any("error", err))
-		return nil, apiError(apperr.EngineUnavailable, "runs not read, retry later")
-	}
-	resp := &enginev1.ListRunsResponse{Runs: make([]*enginev1.Run, len(list)), NextCursor: next}
-	for i, r := range list {
-		if resp.Runs[i], err = runProto(r); err != nil {
-			return nil, s.unreadable(ctx, r.ID, err)
-		}
-		// GetRun gives them: see the proto.
-		resp.Runs[i].TriggerOutputs = nil
-	}
-	return resp, nil
-}
-
 // GetRun returns one of the caller's runs with its steps.
 func (s *Server) GetRun(ctx context.Context, req *enginev1.GetRunRequest) (*enginev1.GetRunResponse, error) {
 	user, err := caller(ctx)
@@ -239,6 +202,10 @@ var (
 		"failed":    enginev1.StepStatus_STEP_STATUS_FAILED,
 		"skipped":   enginev1.StepStatus_STEP_STATUS_SKIPPED,
 	}
+	skippedReasons = map[string]enginev1.SkippedReason{
+		"previous_failed":  enginev1.SkippedReason_SKIPPED_REASON_PREVIOUS_FAILED,
+		"branch_not_taken": enginev1.SkippedReason_SKIPPED_REASON_BRANCH_NOT_TAKEN,
+	}
 )
 
 func runProto(r runs.Run) (*enginev1.Run, error) {
@@ -257,6 +224,10 @@ func runProto(r runs.Run) (*enginev1.Run, error) {
 		TriggerOutputs:    outputs,
 		ErrorCode:         r.ErrorCode,
 		FailedNodeId:      r.FailedNodeID,
+		LastNodeId:        r.LastNodeID,
+		NextRetryAt:       timestamp(r.NextRetryAt),
+		ReplayOf:          optionalID(r.ReplayOf),
+		ReplayRunId:       optionalID(r.ReplayRunID),
 	}
 	for _, st := range r.Steps {
 		inputs, err := structpb.NewStruct(st.Inputs)
@@ -267,7 +238,7 @@ func runProto(r runs.Run) (*enginev1.Run, error) {
 		if err != nil {
 			return nil, fmt.Errorf("outputs of %s: %w", st.NodeID, err)
 		}
-		pb.Steps = append(pb.Steps, &enginev1.Step{
+		step := &enginev1.Step{
 			NodeId:     st.NodeID,
 			Status:     stepStatuses[st.Status],
 			Attempt:    int32(st.Attempt), //nolint:gosec // G115: attempts are bounded by the queue
@@ -276,9 +247,39 @@ func runProto(r runs.Run) (*enginev1.Run, error) {
 			Inputs:     inputs,
 			Outputs:    out,
 			ErrorCode:  st.ErrorCode,
-		})
+
+			SkippedReason: skippedReasons[st.SkippedReason],
+			Failure:       failureProto(st.Failure),
+			Reused:        st.Reused,
+		}
+		for _, a := range st.Attempts {
+			step.Attempts = append(step.Attempts, &enginev1.StepAttempt{
+				Attempt:   int32(a.Number), //nolint:gosec // G115: attempts are bounded by the queue
+				StartedAt: timestamppb.New(a.StartedAt), ErrorCode: a.ErrorCode,
+			})
+		}
+		pb.Steps = append(pb.Steps, step)
 	}
 	return pb, nil
+}
+
+func failureProto(f *runs.Failure) *enginev1.StepFailure {
+	if f == nil {
+		return nil
+	}
+	pb := &enginev1.StepFailure{ProviderStatus: int32(f.Status), Reason: f.Reason} //nolint:gosec // G115: an HTTP status
+	if f.RetryAfter > 0 {
+		pb.RetryAfter = durationpb.New(f.RetryAfter)
+	}
+	return pb
+}
+
+// optionalID is empty for an absent identifier.
+func optionalID(id *uuid.UUID) string {
+	if id == nil {
+		return ""
+	}
+	return id.String()
 }
 
 func timestamp(t *time.Time) *timestamppb.Timestamp {

@@ -17,12 +17,19 @@ import (
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/connector/grpcapi"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 )
 
 type fakeRunner struct {
 	component   app.Component
 	cursor, key string
+	query       app.OptionQuery
 	err         error
+}
+
+func (f *fakeRunner) Options(_ context.Context, ask app.OptionQuery) ([]catalog.Option, string, error) {
+	f.query = ask
+	return []catalog.Option{{Value: "octo/repo", Label: "repo"}}, "next", f.err
 }
 
 func (f *fakeRunner) Poll(_ context.Context, trigger app.Component, cursor []byte) (app.Batch, error) {
@@ -70,6 +77,34 @@ func TestPollAndExecuteTravelBothWays(t *testing.T) {
 	})
 	if err != nil || executed.GetOutputs().AsMap()["id"] != "m1" || runner.key != "run:node" || runner.component.ID != "r" {
 		t.Errorf("Execute() = %v, %v for %+v", executed, err, runner.component)
+	}
+}
+
+func TestListOptions(t *testing.T) {
+	runner := &fakeRunner{}
+	user := uuid.NewV7()
+	ask := &connectorv1.ListOptionsRequest{ProviderId: "p", Source: "p.items", Parent: "a", Query: "q", Limit: 5, Cursor: "c"}
+	res, err := runServer(runner).ListOptions(authtoken.WithUser(context.Background(), user.String()), ask)
+	if err != nil || res.GetNextCursor() != "next" || len(res.GetOptions()) != 1 ||
+		res.GetOptions()[0].GetValue() != "octo/repo" || res.GetOptions()[0].GetLabel() != "repo" {
+		t.Fatalf("ListOptions() = %v, %v", res, err)
+	}
+	want := app.OptionQuery{UserID: user, ProviderID: "p", Source: "p.items", Parent: "a", Search: "q", Limit: 5, Cursor: "c"}
+	if runner.query != want {
+		t.Errorf("asked %+v", runner.query)
+	}
+
+	// The user is the one of the token, and nobody else.
+	runner.query = app.OptionQuery{}
+	_, err = runServer(runner).ListOptions(context.Background(), ask)
+	if status.Code(err) != codes.Unauthenticated || runner.query != (app.OptionQuery{}) {
+		t.Errorf("without user: %v, asked %+v", err, runner.query)
+	}
+
+	runner.err = apperr.Wrap(apperr.ProviderRateLimited, catalog.RateLimitedError{RetryAfter: 7 * time.Second}, "wait")
+	_, err = runServer(runner).ListOptions(authtoken.WithUser(context.Background(), user.String()), ask)
+	if e := apperr.From(err); e.Code != apperr.ProviderRateLimited || e.RetryAfter != 7*time.Second {
+		t.Errorf("rate limit: %+v", e)
 	}
 }
 

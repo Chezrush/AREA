@@ -9,15 +9,17 @@ import (
 )
 
 type Connection struct {
-	ID           pgtype.UUID
-	UserID       pgtype.UUID
-	ProviderID   string
-	Status       string
-	AccountID    pgtype.Text
-	AccountLabel pgtype.Text
-	Scopes       []string
-	CreatedAt    pgtype.Timestamptz
-	UpdatedAt    pgtype.Timestamptz
+	ID              pgtype.UUID
+	UserID          pgtype.UUID
+	ProviderID      string
+	Status          string
+	AccountID       pgtype.Text
+	AccountLabel    pgtype.Text
+	Scopes          []string
+	CreatedAt       pgtype.Timestamptz
+	UpdatedAt       pgtype.Timestamptz
+	StatusReason    pgtype.Text
+	StatusChangedAt pgtype.Timestamptz
 }
 
 type ConnectionToken struct {
@@ -51,6 +53,8 @@ type OauthState struct {
 	CodeVerifier []byte
 	ExpiresAt    pgtype.Timestamptz
 	CreatedAt    pgtype.Timestamptz
+	ReturnUrl    pgtype.Text
+	Code         []byte
 }
 
 type StatsConnection struct {
