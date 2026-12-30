@@ -34,6 +34,7 @@ check "documentation only" false false '[]' false docs/en/ci.md README.md
 check "server code" true true '[]' false server/internal/gateway/app/app.go
 check "identity library alone" true true '[]' false authkit/doc.go
 check "shared Go targets" true true '[]' false go.mk
+check "prompt alone" true true '[]' false prompts/sort_messages/v2.yaml
 check "gRPC contract" true true '[]' false server/proto/area/engine/v1/engine.proto
 check "API contract reaches both clients" true true '["web","mobile"]' true server/api/openapi.yaml
 check "Compose file" false true '[]' false compose.yaml
