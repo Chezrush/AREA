@@ -9,7 +9,8 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 bin=$work/bin
 export FAKE_ROOT=$work/area FAKE_LOG=$work/log FAKE_FILES=$work/files
-mkdir -p "$bin" "$FAKE_FILES/deploy/traefik"
+mkdir -p "$bin" "$FAKE_FILES/deploy/traefik" "$FAKE_FILES/deploy/compose" "$FAKE_FILES/prompts"
+echo new >"$FAKE_FILES/prompts/v2.yaml"
 echo new >"$FAKE_FILES/compose.yaml"
 echo new >"$FAKE_FILES/compose.prod.yaml"
 echo new >"$FAKE_FILES/deploy/traefik/dynamic.yml"
@@ -17,7 +18,9 @@ echo new >"$FAKE_FILES/deploy/traefik/dynamic.yml"
 cat >"$bin/git" <<'FAKE'
 #!/usr/bin/env bash
 [[ $1 == rev-parse ]] && echo tree-of-the-proxy-config
-[[ $1 == archive ]] && tar -c -C "$FAKE_FILES" .
+# Like the real one, refuses a path that the commit does not have.
+[[ $1 == cat-file ]] && { [[ -e $FAKE_FILES/${3#*:} ]]; exit; }
+[[ $1 == archive ]] && { tar -c -C "$FAKE_FILES" "${@:3}"; exit; }
 exit 0
 FAKE
 # Runs the remote command here, with FAKE_ROOT in place of /opt/area.
@@ -102,6 +105,21 @@ grep -q -- "--project-name area-staging .* up " "$FAKE_LOG" || fail "deployment:
 for path in / /api/about.json /api/health; do
   grep -q "http://edge$path\$" "$FAKE_LOG" || fail "deployment: $path not requested"
 done
+
+# The host runs a release from before the prompts.
+[[ -f $FAKE_ROOT/staging/prompts/v2.yaml ]] || fail "deployment: the prompts are not in place"
+[[ $(sed -n 's/^AREA_SHA=//p' "$FAKE_ROOT/staging/previous/release.env") == "$old" ]] ||
+  fail "deployment: the previous release is not kept"
+[[ ! -e $FAKE_ROOT/staging/previous/prompts ]] || fail "deployment: the previous release has prompts"
+check "next deployment" 0 staging "$sha"
+[[ -f $FAKE_ROOT/staging/previous/prompts/v2.yaml ]] || fail "next deployment: the previous prompts are not kept"
+
+# Back to a commit from before the prompts.
+reset
+mv "$FAKE_FILES/prompts" "$work/prompts"
+check "commit without prompts" 0 staging "$sha"
+[[ $(live) == new && $(running) == "$sha" ]] || fail "commit without prompts: not deployed"
+mv "$work/prompts" "$FAKE_FILES/prompts"
 
 reset
 FAKE_LOCKED=1 check "during a restore" 1 staging "$sha"

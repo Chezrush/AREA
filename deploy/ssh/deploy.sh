@@ -23,8 +23,13 @@ source "$(dirname "${BASH_SOURCE[0]}")/connection.sh"
 directory=/opt/area/$environment
 
 proxy_config=$(git rev-parse "$sha:deploy/traefik")
+paths=(compose.yaml compose.prod.yaml deploy/compose deploy/traefik)
+# A commit from before the prompts has none, and git archive refuses a missing path.
+if git cat-file -e "$sha:prompts" 2>/dev/null; then
+  paths+=(prompts)
+fi
 # The files land in next/: the running release keeps its own until its images are pulled.
-git archive "$sha" compose.yaml compose.prod.yaml deploy/compose deploy/traefik |
+git archive "$sha" "${paths[@]}" |
   ssh "${options[@]}" "$target" "rm -rf $directory/next && mkdir $directory/next && tar -x -C $directory/next"
 
 ssh "${options[@]}" "$target" bash -s -- "$environment" "$sha" "$proxy_config" <<'REMOTE'
@@ -77,6 +82,8 @@ main() {
     if [[ -f release.env ]]; then
       mkdir previous
       cp -R release.env compose.yaml compose.prod.yaml deploy previous/
+      # The running release may be older than the prompts.
+      [[ ! -d prompts ]] || cp -R prompts previous/
     fi
   fi
   touch deploying
