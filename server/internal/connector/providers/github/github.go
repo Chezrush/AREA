@@ -1,5 +1,6 @@
-// Package github is the GitHub provider: it watches the new issues of a
-// repository and comments on issues (docs/en/providers/github.md).
+// Package github is the GitHub provider: it watches the issues, the pull
+// requests, the commits and the releases of a repository, opens, comments
+// and labels issues (docs/en/providers/github.md).
 package github
 
 import (
@@ -7,6 +8,7 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,6 +20,7 @@ import (
 
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/egress"
 )
 
 // Manifest declares the provider.
@@ -98,13 +101,43 @@ func send(ctx context.Context, call catalog.Call, method, path string, body io.R
 	case resp.StatusCode == http.StatusUnauthorized:
 		return nil, catalog.ErrTokenRejected
 	case limited(resp):
-		return nil, catalog.RateLimitedError{RetryAfter: retryAfter(resp.Header)}
+		return nil, catalog.RateLimitedError{RetryAfter: retryAfter(resp.Header), Status: resp.StatusCode}
 	case resp.StatusCode >= http.StatusInternalServerError:
 		return nil, apperr.Wrap(apperr.ProviderUnavailable, cause, "GitHub fails for now.")
 	default:
 		return nil, apperr.Wrap(apperr.ProviderRejected, cause,
-			"GitHub refuses the request: the repository or the issue is missing, moved or not accessible.")
+			"GitHub refuses the request: the repository, or what is named in it, is missing, moved or not accessible.")
 	}
+}
+
+// readList reads a page of a list into items. changed is false when the list is
+// the one that etag names; tag names the list that was read.
+func readList[T any](ctx context.Context, call catalog.Call, path, etag string, items *[]T) (changed bool, tag string, err error) {
+	resp, err := send(ctx, call, http.MethodGet, path, nil, etag)
+	if err != nil {
+		return false, "", err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotModified {
+		return false, etag, nil
+	}
+	if err := json.NewDecoder(resp.Body).Decode(items); err != nil {
+		return false, "", unreadable(err)
+	}
+	// An empty list is written []: anything else says nothing of the repository.
+	if *items == nil {
+		return false, "", unreadable(catalog.ErrUnreadable)
+	}
+	return true, resp.Header.Get("ETag"), nil
+}
+
+// unreadable is the error of an accepted request whose answer cannot be used.
+func unreadable(err error) error {
+	if errors.Is(err, egress.ErrResponseTooLarge) {
+		// The same answer would be too large again: retrying cannot succeed.
+		return apperr.Wrap(apperr.ProviderRejected, err, "The answer of GitHub is too large to be read.")
+	}
+	return apperr.Wrap(apperr.ProviderUnavailable, err, "The answer of GitHub is unreadable.")
 }
 
 // limited tells a rate limit from a refusal: GitHub answers 403 for both.

@@ -1,0 +1,127 @@
+# Microsoft Graph: Outlook mail and calendar, OneDrive, for personal, work and school accounts
+# (docs/en/providers/microsoft.md).
+id: microsoft
+manifest_version: 1
+name: { en: Microsoft, fr: Microsoft }
+description: { en: "Follow your Outlook inbox and calendar, send emails, create events, save files in OneDrive", fr: "Suivre votre boîte et votre agenda Outlook, envoyer des emails, créer des événements, enregistrer des fichiers dans OneDrive" }
+category: organization
+display: { mark: Mi, color: curacao }
+auth:
+  type: oauth2
+  # "common" takes personal accounts as well as those of any organization.
+  authorize_url: https://login.microsoftonline.com/common/oauth2/v2.0/authorize
+  token_url: https://login.microsoftonline.com/common/oauth2/v2.0/token
+  pkce: true
+  # offline_access gives a refresh token; User.Read names the connected account.
+  scopes: [offline_access, User.Read, Mail.Read, Mail.Send, Calendars.ReadWrite, Files.ReadWrite]
+  # Without it, a browser with one open Microsoft session gives no choice.
+  authorize_params: { prompt: select_account }
+  client_auth: body
+  client_id_env: MICROSOFT_CLIENT_ID
+  client_secret_env: MICROSOFT_CLIENT_SECRET
+permissions:
+  - scope: offline_access
+    description: { en: "Keep the access when you are away, until you remove it", fr: "Garder l'accès en votre absence, jusqu'à ce que vous le retiriez" }
+  - scope: User.Read
+    description: { en: "Read the profile of the account and basic information about its company", fr: "Lire le profil du compte et des informations de base sur son entreprise" }
+  - scope: Mail.Read
+    description: { en: "Outlook: read all the emails of the mailbox, content included. AREA only reads the sender, the subject, the date and the preview of the new ones", fr: "Outlook : lire tous les e-mails de la boîte, contenu compris. AREA ne lit que l'expéditeur, l'objet, la date et l'aperçu des nouveaux" }
+  - scope: Mail.Send
+    description: { en: "Outlook: send emails in the name of the account", fr: "Outlook : envoyer des e-mails au nom du compte" }
+  - scope: Calendars.ReadWrite
+    description: { en: "Outlook: see, create, change and delete the events of the calendars. AREA only reads and creates them", fr: "Outlook : voir, créer, modifier et supprimer les événements des agendas. AREA ne fait que les lire et en créer" }
+  - scope: Files.ReadWrite
+    description: { en: "OneDrive: see, create, change and delete all the files of the account. AREA only creates files", fr: "OneDrive : voir, créer, modifier et supprimer tous les fichiers du compte. AREA ne fait qu'en créer" }
+actions:
+  - id: new_email
+    description: { en: "A new email arrives in my Outlook inbox", fr: "Un nouvel email arrive dans ma boîte Outlook" }
+    detection: poll
+    interval: { default: 60s, min: 30s }
+    params: { type: object, properties: {} }
+    outputs: { message_id: string, from: string, from_name: string, subject: string, preview: string, received_at: datetime, url: string }
+  - id: event_starting
+    description: { en: "An event of my Outlook calendar is about to start", fr: "Un événement de mon agenda Outlook va commencer" }
+    detection: poll
+    interval: { default: 60s, min: 30s }
+    params:
+      type: object
+      properties:
+        lead_minutes: { type: integer, label: { en: "How many minutes before (15 if empty)", fr: "Combien de minutes avant (15 si vide)" }, minimum: 5, maximum: 1440 }
+    outputs: { event_id: string, title: string, start: datetime, end: datetime, location: string, url: string }
+reactions:
+  - id: send_email
+    description: { en: "Send an email from my Outlook account", fr: "Envoyer un email depuis mon compte Outlook" }
+    side_effect: true
+    # Microsoft Graph has no idempotency key for an email.
+    idempotency: none
+    params:
+      type: object
+      required: [to, subject, body]
+      properties:
+        to:
+          type: string
+          label: { en: "Recipients (10 at most, separated by commas)", fr: "Destinataires (10 au plus, séparés par des virgules)" }
+          personal: true
+          minLength: 3
+          maxLength: 1000
+          pattern: '^\s*[^\s@,;:<>()"\\]+@[^\s@,;:<>()"\\]+\.[^\s@,;:<>()"\\]+\s*(,\s*[^\s@,;:<>()"\\]+@[^\s@,;:<>()"\\]+\.[^\s@,;:<>()"\\]+\s*){0,9}$'
+        subject: { type: string, label: { en: Subject, fr: Objet }, minLength: 1, maxLength: 255 }
+        body: { type: string, label: { en: "Text", fr: Texte }, minLength: 1, maxLength: 20000 }
+    outputs: {}
+  - id: create_event
+    description: { en: "Create an event in my Outlook calendar", fr: "Créer un événement dans mon agenda Outlook" }
+    side_effect: true
+    # The transaction id of the event comes from the idempotency key.
+    idempotency: native
+    params:
+      type: object
+      required: [title, start]
+      properties:
+        title: { type: string, label: { en: Title, fr: Titre }, minLength: 1, maxLength: 255 }
+        start: { type: string, format: date-time, label: { en: "Start (2026-12-31T09:00:00+01:00)", fr: "Début (2026-12-31T09:00:00+01:00)" } }
+        duration_minutes: { type: integer, label: { en: "Duration in minutes (30 if empty)", fr: "Durée en minutes (30 si vide)" }, minimum: 1, maximum: 1440 }
+        # Those that Microsoft documents for a date of the calendar.
+        time_zone:
+          type: string
+          label: { en: "Time zone of the event (UTC if empty)", fr: "Fuseau horaire de l'événement (UTC si vide)" }
+          enum: [UTC, Africa/Cairo, Africa/Casablanca, Africa/Johannesburg, Africa/Lagos, Africa/Nairobi, Africa/Windhoek,
+            America/Anchorage, America/Argentina/Buenos_Aires, America/Asuncion, America/Bahia, America/Bogota,
+            America/Caracas, America/Cayenne, America/Chicago, America/Chihuahua, America/Cuiaba, America/Denver,
+            America/Godthab, America/Guatemala, America/Halifax, America/Indiana/Indianapolis, America/La_Paz,
+            America/Los_Angeles, America/Mexico_City, America/Montevideo, America/New_York, America/Phoenix,
+            America/Regina, America/Santiago, America/Sao_Paulo, America/St_Johns, Asia/Amman, Asia/Baghdad,
+            Asia/Baku, Asia/Bangkok, Asia/Beirut, Asia/Colombo, Asia/Damascus, Asia/Dhaka, Asia/Dubai, Asia/Irkutsk,
+            Asia/Jerusalem, Asia/Kabul, Asia/Karachi, Asia/Kathmandu, Asia/Kolkata, Asia/Krasnoyarsk, Asia/Magadan,
+            Asia/Novosibirsk, Asia/Riyadh, Asia/Seoul, Asia/Shanghai, Asia/Singapore, Asia/Taipei, Asia/Tbilisi,
+            Asia/Tehran, Asia/Tokyo, Asia/Ulaanbaatar, Asia/Vladivostok, Asia/Yakutsk, Asia/Yekaterinburg,
+            Asia/Yerevan, Atlantic/Azores, Atlantic/Cape_Verde, Atlantic/Reykjavik, Australia/Adelaide,
+            Australia/Brisbane, Australia/Darwin, Australia/Hobart, Australia/Perth, Australia/Sydney, Europe/Berlin,
+            Europe/Bucharest, Europe/Budapest, Europe/Istanbul, Europe/Kaliningrad, Europe/Kyiv, Europe/London,
+            Europe/Moscow, Europe/Paris, Europe/Warsaw, Indian/Mauritius, Pacific/Apia, Pacific/Auckland,
+            Pacific/Fiji, Pacific/Guadalcanal, Pacific/Honolulu, Pacific/Kiritimati, Pacific/Port_Moresby,
+            Pacific/Tongatapu]
+    outputs: { event_id: string, url: string }
+  - id: save_file
+    description: { en: "Save a text file in my OneDrive", fr: "Enregistrer un fichier texte dans mon OneDrive" }
+    side_effect: true
+    # A name that is taken gives a second file instead of overwriting the first.
+    idempotency: none
+    params:
+      type: object
+      required: [folder, name, content]
+      properties:
+        folder:
+          type: string
+          label: { en: "Folder (AREA/Notes)", fr: "Dossier (AREA/Notes)" }
+          personal: true
+          minLength: 1
+          maxLength: 200
+          pattern: '^[^\x00-\x1f"*:<>?/\\|#%.~ ]([^\x00-\x1f"*:<>?/\\|#%]*[^\x00-\x1f"*:<>?/\\|#%. ])?(/[^\x00-\x1f"*:<>?/\\|#%.~ ]([^\x00-\x1f"*:<>?/\\|#%]*[^\x00-\x1f"*:<>?/\\|#%. ])?)*$'
+        name:
+          type: string
+          label: { en: "Name of the file (note.txt)", fr: "Nom du fichier (note.txt)" }
+          minLength: 1
+          maxLength: 100
+          pattern: '^[^\x00-\x1f"*:<>?/\\|#%.~ ]([^\x00-\x1f"*:<>?/\\|#%]*[^\x00-\x1f"*:<>?/\\|#%. ])?$'
+        content: { type: string, label: { en: "Text", fr: Texte }, minLength: 1, maxLength: 100000 }
+    outputs: { file_id: string, name: string, url: string }

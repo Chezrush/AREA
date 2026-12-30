@@ -37,13 +37,19 @@ type text struct {
 }
 
 type manifest struct {
-	ID          string     `yaml:"id"`
-	Version     int        `yaml:"manifest_version"`
-	Name        text       `yaml:"name"`
-	Description *text      `yaml:"description"`
-	Auth        auth       `yaml:"auth"`
-	Actions     []action   `yaml:"actions"`
-	Reactions   []reaction `yaml:"reactions"`
+	ID          string  `yaml:"id"`
+	Version     int     `yaml:"manifest_version"`
+	Name        text    `yaml:"name"`
+	Description *text   `yaml:"description"`
+	Category    string  `yaml:"category"`
+	Display     display `yaml:"display"`
+	Auth        auth    `yaml:"auth"`
+	// Permissions puts the scopes of Auth into words.
+	Permissions []permission `yaml:"permissions"`
+	// OptionSources are the lists of choices that parameters can take.
+	OptionSources []optionSource `yaml:"option_sources"`
+	Actions       []action       `yaml:"actions"`
+	Reactions     []reaction     `yaml:"reactions"`
 }
 
 type auth struct {
@@ -105,6 +111,11 @@ type param struct {
 	Minimum   *float64 `yaml:"minimum" json:"minimum,omitempty"`
 	Maximum   *float64 `yaml:"maximum" json:"maximum,omitempty"`
 	Pattern   string   `yaml:"pattern" json:"pattern,omitempty"`
+	// Personal marks a value that is secret or only makes sense for the account of
+	// its author: workflow leaves it out of an exported file.
+	Personal bool `yaml:"personal" json:"personal,omitempty"`
+	// Options is not a keyword of JSON Schema: a value is not checked against it.
+	Options *paramOptions `yaml:"options" json:"options,omitempty"`
 }
 
 // parse reads one manifest. A key it does not know is an error, so that a typo
@@ -138,15 +149,27 @@ func (m manifest) validate() error {
 	if err := m.Auth.validate(); err != nil {
 		return fmt.Errorf("auth: %w", err)
 	}
+	if err := m.validatePresentation(); err != nil {
+		return err
+	}
+	if err := m.validateOptionSources(); err != nil {
+		return err
+	}
 	seen := map[string]bool{}
 	for _, a := range m.Actions {
 		if err := unique(seen, a.ID, a.validate()); err != nil {
+			return fmt.Errorf("action %q: %w", a.ID, err)
+		}
+		if err := m.validateOptions(a.Params); err != nil {
 			return fmt.Errorf("action %q: %w", a.ID, err)
 		}
 	}
 	clear(seen)
 	for _, r := range m.Reactions {
 		if err := unique(seen, r.ID, r.validate()); err != nil {
+			return fmt.Errorf("reaction %q: %w", r.ID, err)
+		}
+		if err := m.validateOptions(r.Params); err != nil {
 			return fmt.Errorf("reaction %q: %w", r.ID, err)
 		}
 	}

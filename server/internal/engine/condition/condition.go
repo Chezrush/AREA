@@ -2,13 +2,14 @@
 // value compared with a literal, by an operator from a closed list. Nothing the
 // user writes is parsed beyond one reference, and nothing is evaluated.
 //
-//   - Equals: exact, case-sensitive comparison of the texts.
+//   - Equals, NotEquals: exact, case-sensitive comparison of the texts.
 //   - Contains: case-sensitive substring; an empty literal is in any text.
 //   - GreaterThan, LessThan: both texts must be finite decimal numbers,
 //     otherwise CodeNotANumber.
 //   - Exists: whether the value has one; an empty text exists.
+//   - IsEmpty: whether the value is missing or an empty text.
 //
-// With any operator but Exists, a value that is missing fails with
+// With any operator but Exists and IsEmpty, a value that is missing fails with
 // template.missing_value, the rule of reaction parameters.
 package condition
 
@@ -55,11 +56,12 @@ func Evaluate(test remote.Test, scope template.Scope) (bool, Inputs, error) {
 	var in Inputs
 	in.Value, in.Present = scope.Lookup(ref)
 
-	if test.Operator == remote.Exists {
-		return in.Present, in, nil
-	}
 	switch test.Operator {
-	case remote.Equals, remote.Contains, remote.GreaterThan, remote.LessThan:
+	case remote.Exists:
+		return in.Present, in, nil
+	case remote.IsEmpty:
+		return in.Value == "", in, nil
+	case remote.Equals, remote.NotEquals, remote.Contains, remote.GreaterThan, remote.LessThan:
 	default:
 		return false, in, &Error{Code: CodeInvalid}
 	}
@@ -74,6 +76,8 @@ func Evaluate(test remote.Test, scope template.Scope) (bool, Inputs, error) {
 	switch test.Operator {
 	case remote.Equals:
 		return in.Value == in.CompareTo, in, nil
+	case remote.NotEquals:
+		return in.Value != in.CompareTo, in, nil
 	case remote.Contains:
 		return strings.Contains(in.Value, in.CompareTo), in, nil
 	default: // the ordering operators compare numbers, below

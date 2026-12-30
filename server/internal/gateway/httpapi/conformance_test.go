@@ -21,15 +21,16 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
-	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/health"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
 	"github.com/Chezrush/AREA/server/internal/gateway/ratelimit"
@@ -78,32 +79,105 @@ var operationCodes = map[string]map[int][]string{
 	"logout":          {401: {"auth.unauthenticated"}},
 	"getMe":           {401: {"auth.unauthenticated"}},
 	"listConnections": {401: {"auth.unauthenticated"}},
+	"getConnection":   {401: {"auth.unauthenticated"}, 404: {"connection.not_found"}},
+	"listServiceOptions": {
+		401: {"auth.unauthenticated"},
+		404: {"connection.not_found"},
+		409: {"connection.needs_reauth"},
+		422: {"options.unknown_source", "provider.rejected"},
+		429: {"provider.rate_limited"},
+		503: {"provider.unavailable"},
+	},
 	"startConnection": {
 		401: {"auth.unauthenticated"},
 		422: {"request.validation_failed"},
 		503: {"provider.unavailable"},
 	},
+	"finishConnection": {
+		400: {"connection.invalid_state"},
+		401: {"auth.unauthenticated"},
+		422: {"request.validation_failed"},
+		502: {"connection.exchange_failed"},
+	},
 	"deleteConnection": {401: {"auth.unauthenticated"}, 404: {"connection.not_found"}},
 	"listWorkflows":    {401: {"auth.unauthenticated"}},
 	"createWorkflow": {
 		401: {"auth.unauthenticated"},
-		409: {"idempotency.key_reused", "idempotency.in_progress"},
+		409: {"idempotency.key_reused", "idempotency.in_progress", "workflow.service_not_connected"},
 		422: {"request.validation_failed"},
 	},
 	"getWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"updateWorkflow": {
 		401: {"auth.unauthenticated"},
 		404: {"workflow.not_found"},
+		409: {"workflow.service_not_connected"},
 		422: {"request.validation_failed"},
 	},
 	"setWorkflowEnabled": {
 		401: {"auth.unauthenticated"},
 		404: {"workflow.not_found"},
+		409: {"workflow.service_not_connected"},
+		422: {"request.validation_failed"},
+	},
+	"duplicateWorkflow": {
+		401: {"auth.unauthenticated"},
+		404: {"workflow.not_found"},
+		409: {"idempotency.key_reused", "idempotency.in_progress", "workflow.limit_reached"},
+		422: {"request.validation_failed"},
+	},
+	"listWorkflowVersions": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
+	"getWorkflowVersion": {
+		401: {"auth.unauthenticated"},
+		404: {"workflow.not_found", "workflow.version_not_found"},
+	},
+	"restoreWorkflowVersion": {
+		401: {"auth.unauthenticated"},
+		404: {"workflow.not_found", "workflow.version_not_found"},
 		422: {"request.validation_failed"},
 	},
 	"deleteWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
+	"importWorkflow": {
+		401: {"auth.unauthenticated"},
+		404: {"workflow.not_found"},
+		409: {"idempotency.key_reused", "idempotency.in_progress", "workflow.limit_reached"},
+		422: {
+			"request.validation_failed", "import.invalid_format", "import.unsupported_version", "import.integrity_failed", "import.service_missing",
+		},
+	},
+	"listTemplates": {401: {"auth.unauthenticated"}},
+	"getTemplate":   {401: {"auth.unauthenticated"}, 404: {"store.not_found"}},
+	"installTemplate": {
+		401: {"auth.unauthenticated"},
+		404: {"store.not_found", "workflow.not_found"},
+		409: {"idempotency.key_reused", "idempotency.in_progress", "workflow.limit_reached"},
+		422: {"request.validation_failed", "store.service_missing"},
+	},
+	"exportWorkflow": {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
 	"listRuns":       {401: {"auth.unauthenticated"}, 404: {"workflow.not_found"}},
-	"getRun":         {401: {"auth.unauthenticated"}, 404: {"run.not_found"}},
+	"startRun": {
+		401: {"auth.unauthenticated"},
+		404: {"workflow.not_found"},
+		409: {"workflow.disabled", "idempotency.key_reused"},
+		422: {"request.validation_failed"},
+		429: {"run.rate_limited"},
+	},
+	"getRun":          {401: {"auth.unauthenticated"}, 404: {"run.not_found"}},
+	"listAllRuns":     {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
+	"countRuns":       {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
+	"listDeadLetters": {401: {"auth.unauthenticated"}},
+	"getDeadLetter":   {401: {"auth.unauthenticated"}, 404: {"dead_letter.not_found"}},
+	"replayRun": {
+		401: {"auth.unauthenticated"},
+		404: {"run.not_found"},
+		409: {"run.not_replayable", "run.already_replayed"},
+		429: {"run.rate_limited"},
+	},
+	"replayDeadLetter": {
+		401: {"auth.unauthenticated"},
+		404: {"dead_letter.not_found"},
+		409: {"run.not_replayable", "run.already_replayed"},
+		429: {"run.rate_limited"},
+	},
 	"getRunStats": {
 		401: {"auth.unauthenticated"},
 		404: {"workflow.not_found"},
@@ -230,8 +304,8 @@ func workingFakes(t *testing.T) *fakes {
 			live: map[string]bool{"live": true},
 		},
 		connector: fakeConnector{fakeConnections: &fakeConnections{}, catalog: someCatalog(t)},
-		workflows: &fakeWorkflows{versions: map[string]*workflowv1.WorkflowVersion{"current": {Version: 2, Graph: storedGraph()}}},
-		runs:      &fakeRuns{runs: []*enginev1.Run{runWithEveryField(t)}, next: "after", stats: statsWithEveryField()},
+		workflows: &fakeWorkflows{versions: map[string]int32{"current": 2}},
+		runs:      &fakeRuns{runs: []*enginev1.Run{runWithEveryField(t)}, next: "after", stats: statsWithEveryField(), counts: &enginev1.CountRunsResponse{Total: 1, Failed: 1}, letters: []*enginev1.DeadLetter{aDeadLetter("current")}},
 		limits:    noLimits(),
 	}
 }
@@ -245,11 +319,18 @@ func runWithEveryField(t *testing.T) *enginev1.Run {
 	run := aRun("current")
 	at := timestamppb.New(run.GetCreatedAt().AsTime())
 	run.Status, run.FailedNodeId, run.ErrorCode = enginev1.RunStatus_RUN_STATUS_FAILED, "2", "provider.rejected"
+	run.LastNodeId, run.NextRetryAt, run.ReplayOf = "2", at, replayID
 	run.Steps = []*enginev1.Step{
-		{NodeId: "trigger", Status: enginev1.StepStatus_STEP_STATUS_SUCCEEDED, Attempt: 1, StartedAt: at, FinishedAt: at},
+		{NodeId: "trigger", Status: enginev1.StepStatus_STEP_STATUS_SUCCEEDED, Attempt: 1, StartedAt: at, FinishedAt: at, Reused: true},
 		{NodeId: "c", Status: enginev1.StepStatus_STEP_STATUS_SUCCEEDED, Attempt: 1, Outputs: result},
-		{NodeId: "2", Status: enginev1.StepStatus_STEP_STATUS_FAILED, Attempt: 3, ErrorCode: "provider.rejected", Inputs: result},
+		{
+			NodeId: "2", Status: enginev1.StepStatus_STEP_STATUS_FAILED, Attempt: 3, ErrorCode: "provider.rejected", Inputs: result,
+			Attempts: []*enginev1.StepAttempt{{Attempt: 3, StartedAt: at, ErrorCode: "provider.rejected"}},
+			Failure:  &enginev1.StepFailure{ProviderStatus: 403, Reason: "forbidden", RetryAfter: durationpb.New(time.Second)},
+		},
+		{NodeId: "d", Status: enginev1.StepStatus_STEP_STATUS_SKIPPED, SkippedReason: enginev1.SkippedReason_SKIPPED_REASON_BRANCH_NOT_TAKEN},
 	}
+	run.TriggerOutputs = result
 	return run
 }
 
@@ -309,12 +390,30 @@ func connectorAnswers(err error) func(*fakes) {
 	return func(f *fakes) { f.connector = fakeConnector{fakeConnections: &fakeConnections{err: err}, err: err} }
 }
 
+// optionsAnswer is the refusal of connector, which gives a delay with every rate limit.
+func optionsAnswer(code apperr.Code) func(*fakes) {
+	refusal := status.Convert(apperr.ToGRPC("area.connector", apperr.New(code, "refused")))
+	if code == apperr.ProviderRateLimited {
+		detailed, err := refusal.WithDetails(&errdetails.RetryInfo{RetryDelay: durationpb.New(time.Minute)})
+		if err != nil {
+			panic(err)
+		}
+		refusal = detailed
+	}
+	return connectorAnswers(refusal.Err())
+}
+
 func workflowAnswers(err error) func(*fakes) {
 	return func(f *fakes) { f.workflows = &fakeWorkflows{err: err} }
 }
 
 func engineAnswers(err error) func(*fakes) {
 	return func(f *fakes) { f.runs = &fakeRuns{err: err} }
+}
+
+// replayAnswers refuses the replay of a run that can be read.
+func replayAnswers(code apperr.Code) func(*fakes) {
+	return func(f *fakes) { f.runs.replayErr = apperr.ToGRPC("area.engine", apperr.New(code, "refused")) }
 }
 
 // contractCase is one request and the response that the gateway must give to it.
@@ -343,18 +442,18 @@ var requestBodies = map[string]string{
 }
 
 // unreachable lists the responses that the contract declares and that no request can obtain yet.
-var unreachable = map[string][]string{
-	// Not implemented: it answers 501 once the session and the request are accepted.
-	"deleteConnection": {"204", "404"},
-}
+var unreachable = map[string][]string{}
 
 // contractCases returns every case. An operation needs one per status that it declares, and one for
 // its `default` response, or TestEveryResponseOfTheContractHasACase fails.
 func contractCases(t *testing.T) []contractCase {
 	t.Helper()
 	down := status.Error(codes.Unavailable, "down")
+	noTemplate := apperr.ToGRPC("area.workflow", apperr.New(apperr.StoreNotFound, "The Store has no such template."))
 	noWorkflow := apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowNotFound, "No such workflow."))
+	noVersion := apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowVersionNotFound, "The workflow has no such version."))
 	keyReused := apperr.ToGRPC("area.workflow", apperr.New(apperr.IdempotencyKeyReused, "reused"))
+	invalidPeriod := apperr.ToGRPC("area.engine", apperr.Invalid(apperr.Field{Pointer: "/from", Code: apperr.ValidationInvalid}))
 	unauthenticated := func(operation string) contractCase {
 		return contractCase{operation: operation, status: 401, code: apperr.AuthUnauthenticated, anonymous: true}
 	}
@@ -417,6 +516,26 @@ func contractCases(t *testing.T) []contractCase {
 		unauthenticated("listConnections"),
 		{operation: "listConnections", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
 
+		{operation: "getConnection", status: 200},
+		{operation: "getConnection", status: 200, arrange: workflowAnswers(down)},
+		{operation: "getConnection", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("getConnection"),
+		{operation: "getConnection", status: 404, code: apperr.ConnectionNotFound, arrange: connectorAnswers(apperr.ToGRPC("area.connector",
+			apperr.New(apperr.ConnectionNotFound, "No such connection.")))},
+		{operation: "getConnection", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
+
+		{operation: "listServiceOptions", status: 200},
+		{operation: "listServiceOptions", status: 400, code: apperr.RequestInvalid, query: "source="},
+		unauthenticated("listServiceOptions"),
+		{operation: "listServiceOptions", status: 404, code: apperr.ConnectionNotFound, arrange: optionsAnswer(apperr.ConnectionNotFound)},
+		{operation: "listServiceOptions", status: 409, code: apperr.ConnectionNeedsReauth, arrange: optionsAnswer(apperr.ConnectionNeedsReauth)},
+		{operation: "listServiceOptions", status: 422, code: apperr.OptionsUnknownSource, arrange: optionsAnswer(apperr.OptionsUnknownSource)},
+		{operation: "listServiceOptions", status: 422, code: apperr.ProviderRejected, arrange: optionsAnswer(apperr.ProviderRejected)},
+		{operation: "listServiceOptions", status: 429, code: apperr.ProviderRateLimited, arrange: optionsAnswer(apperr.ProviderRateLimited), sends: "Retry-After"},
+		{operation: "listServiceOptions", status: 503, code: apperr.ProviderUnavailable, arrange: optionsAnswer(apperr.ProviderUnavailable)},
+		{operation: "listServiceOptions", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
+		{operation: "listServiceOptions", status: 500, code: apperr.ServerInternal, arrange: connectorAnswers(status.Error(codes.Internal, "bug"))},
+
 		{operation: "startConnection", status: 200},
 		{operation: "startConnection", status: 400, code: apperr.RequestInvalid, body: "{"},
 		unauthenticated("startConnection"),
@@ -427,17 +546,36 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "startConnection", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
 		{operation: "startConnection", status: 500, code: apperr.ServerInternal, arrange: connectorAnswers(status.Error(codes.Internal, "broken"))},
 
+		{operation: "deleteConnection", status: 204},
 		{operation: "deleteConnection", status: 400, code: apperr.RequestInvalid, badID: true},
 		unauthenticated("deleteConnection"),
-		{operation: "deleteConnection", status: 501, code: apperr.ServerNotImplemented},
+		{operation: "deleteConnection", status: 404, code: apperr.ConnectionNotFound, arrange: connectorAnswers(apperr.ToGRPC("area.connector",
+			apperr.New(apperr.ConnectionNotFound, "No such connection.")))},
+		{operation: "deleteConnection", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "finishConnection", status: 200},
+		{operation: "finishConnection", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "finishConnection", status: 400, code: apperr.ConnectionInvalidState, arrange: connectorAnswers(apperr.ToGRPC("area.connector",
+			apperr.New(apperr.ConnectionInvalidState, "used")))},
+		unauthenticated("finishConnection"),
+		{operation: "finishConnection", status: 422, code: apperr.RequestValidationFailed, body: `{"ticket":""}`},
+		{operation: "finishConnection", status: 502, code: apperr.ConnectionExchangeFailed, arrange: connectorAnswers(apperr.ToGRPC("area.connector",
+			apperr.New(apperr.ConnectionExchangeFailed, "refused")))},
+		{operation: "finishConnection", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
+		{operation: "finishConnection", status: 500, code: apperr.ServerInternal, arrange: connectorAnswers(status.Error(codes.Internal, "broken"))},
 
 		{operation: "oauthCallback", status: 303},
+		{operation: "oauthCallback", status: 303, anonymous: true, arrange: func(f *fakes) {
+			f.connector = fakeConnector{fakeConnections: &fakeConnections{appURL: "area://services?ticket=t"}}
+		}},
 		{operation: "oauthCallback", status: 303, anonymous: true},
 		{operation: "oauthCallback", status: 303, arrange: connectorAnswers(down)},
 		{operation: "oauthCallback", status: 400, code: apperr.RequestInvalid, query: "state=a&state=b"},
 
 		{operation: "listWorkflows", status: 200},
+		{operation: "listWorkflows", status: 200, query: "q=release&state=attention&serviceId=github"},
 		{operation: "listWorkflows", status: 400, code: apperr.RequestInvalid, query: "limit=many"},
+		{operation: "listWorkflows", status: 400, code: apperr.RequestInvalid, query: "state=broken"},
 		unauthenticated("listWorkflows"),
 		{operation: "listWorkflows", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
@@ -445,6 +583,7 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "createWorkflow", status: 400, code: apperr.RequestInvalid, body: "{"},
 		unauthenticated("createWorkflow"),
 		{operation: "createWorkflow", status: 409, code: apperr.IdempotencyKeyReused, arrange: workflowAnswers(keyReused)},
+		{operation: "createWorkflow", status: 409, code: apperr.WorkflowServiceNotConnected, arrange: workflowAnswers(notConnected(t))},
 		{operation: "createWorkflow", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
 		{operation: "createWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
@@ -458,6 +597,7 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "updateWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
 		unauthenticated("updateWorkflow"),
 		{operation: "updateWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "updateWorkflow", status: 409, code: apperr.WorkflowServiceNotConnected, arrange: workflowAnswers(notConnected(t))},
 		{operation: "updateWorkflow", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
 		{operation: "updateWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
@@ -465,14 +605,81 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "setWorkflowEnabled", status: 400, code: apperr.RequestInvalid, badID: true},
 		unauthenticated("setWorkflowEnabled"),
 		{operation: "setWorkflowEnabled", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "setWorkflowEnabled", status: 409, code: apperr.WorkflowServiceNotConnected, arrange: workflowAnswers(notConnected(t))},
 		{operation: "setWorkflowEnabled", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
 		{operation: "setWorkflowEnabled", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "duplicateWorkflow", status: 201, sends: "Location"},
+		{operation: "duplicateWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("duplicateWorkflow"),
+		{operation: "duplicateWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "duplicateWorkflow", status: 409, code: apperr.IdempotencyKeyReused, arrange: workflowAnswers(keyReused)},
+		{operation: "duplicateWorkflow", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
+		{operation: "duplicateWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "listWorkflowVersions", status: 200},
+		{operation: "listWorkflowVersions", status: 400, code: apperr.RequestInvalid, query: "limit=many"},
+		unauthenticated("listWorkflowVersions"),
+		{operation: "listWorkflowVersions", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "listWorkflowVersions", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "getWorkflowVersion", status: 200},
+		{operation: "getWorkflowVersion", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("getWorkflowVersion"),
+		{operation: "getWorkflowVersion", status: 404, code: apperr.WorkflowVersionNotFound, arrange: workflowAnswers(noVersion)},
+		{operation: "getWorkflowVersion", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "restoreWorkflowVersion", status: 200},
+		{operation: "restoreWorkflowVersion", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("restoreWorkflowVersion"),
+		{operation: "restoreWorkflowVersion", status: 404, code: apperr.WorkflowVersionNotFound, arrange: workflowAnswers(noVersion)},
+		{operation: "restoreWorkflowVersion", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
+		{operation: "restoreWorkflowVersion", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
 		{operation: "deleteWorkflow", status: 204},
 		{operation: "deleteWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
 		unauthenticated("deleteWorkflow"),
 		{operation: "deleteWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
 		{operation: "deleteWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "importWorkflow", status: 200, body: `{"file":{},"dryRun":true}`},
+		{operation: "importWorkflow", status: 201},
+		{operation: "importWorkflow", status: 400, code: apperr.RequestInvalid, body: "{"},
+		unauthenticated("importWorkflow"),
+		{operation: "importWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "importWorkflow", status: 409, code: apperr.IdempotencyKeyReused, arrange: workflowAnswers(keyReused)},
+		{operation: "importWorkflow", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
+		{operation: "importWorkflow", status: 422, code: apperr.RequestValidationFailed, body: `{"file":"{}"}`},
+		{operation: "importWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "listTemplates", status: 200},
+		{operation: "listTemplates", status: 200, query: "q=spotify&category=music&serviceId=discord&limit=5&cursor=a"},
+		{operation: "listTemplates", status: 400, code: apperr.RequestInvalid, query: "category=Dev"},
+		{operation: "listTemplates", status: 400, code: apperr.RequestInvalid, query: "q=" + strings.Repeat("a", 101)},
+		unauthenticated("listTemplates"),
+		{operation: "listTemplates", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "getTemplate", status: 200},
+		{operation: "getTemplate", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("getTemplate"),
+		{operation: "getTemplate", status: 404, code: apperr.StoreNotFound, arrange: workflowAnswers(noTemplate)},
+		{operation: "getTemplate", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "installTemplate", status: 201},
+		{operation: "installTemplate", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "installTemplate", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("installTemplate"),
+		{operation: "installTemplate", status: 404, code: apperr.StoreNotFound, arrange: workflowAnswers(noTemplate)},
+		{operation: "installTemplate", status: 409, code: apperr.IdempotencyKeyReused, arrange: workflowAnswers(keyReused)},
+		{operation: "installTemplate", status: 422, code: apperr.RequestValidationFailed, arrange: workflowAnswers(refusedGraph(t))},
+		{operation: "installTemplate", status: 422, code: apperr.RequestValidationFailed, body: `{"language":"de"}`},
+		{operation: "installTemplate", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
+
+		{operation: "exportWorkflow", status: 200},
+		{operation: "exportWorkflow", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("exportWorkflow"),
+		{operation: "exportWorkflow", status: 404, code: apperr.WorkflowNotFound, arrange: workflowAnswers(noWorkflow)},
+		{operation: "exportWorkflow", status: 503, code: apperr.ServerUnavailable, arrange: workflowAnswers(down)},
 
 		{operation: "listRuns", status: 200},
 		{operation: "listRuns", status: 400, code: apperr.RequestInvalid, badID: true},
@@ -481,16 +688,91 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "listRuns", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(
 			apperr.ToGRPC("area.engine", apperr.New(apperr.EngineUnavailable, "retry later")))},
 
+		{operation: "listAllRuns", status: 200},
+		{operation: "listAllRuns", status: 200, query: "status=failed&status=expired&group=attention&from=2026-12-01T00:00:00%2B01:00&to=2026-12-23T00:00:00Z&limit=50&workflowId=" + workflowID},
+		{operation: "listAllRuns", status: 200, arrange: func(f *fakes) { f.workflows.versions = nil }},
+		{operation: "listAllRuns", status: 200, arrange: func(f *fakes) { f.workflows.describeErr = down }},
+		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "status=lost"},
+		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "group=lost"},
+		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "from=yesterday"},
+		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "q="},
+		{operation: "listAllRuns", status: 400, code: apperr.RequestInvalid, query: "q=%ff"},
+		unauthenticated("listAllRuns"),
+		{operation: "listAllRuns", status: 422, code: apperr.RequestValidationFailed, arrange: engineAnswers(invalidPeriod)},
+		{operation: "listAllRuns", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+		{operation: "listAllRuns", status: 503, code: apperr.ServerUnavailable, query: "q=a", arrange: workflowAnswers(down)},
+
+		{operation: "countRuns", status: 200},
+		{operation: "countRuns", status: 200, query: "q=a&from=2026-12-01T00:00:00Z&to=2026-12-23T00:00:00Z&workflowId=" + workflowID},
+		{operation: "countRuns", status: 400, code: apperr.RequestInvalid, query: "workflowId=x"},
+		unauthenticated("countRuns"),
+		{operation: "countRuns", status: 422, code: apperr.RequestValidationFailed, arrange: engineAnswers(invalidPeriod)},
+		{operation: "countRuns", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
 		{operation: "getRunStats", status: 200},
 		{operation: "getRunStats", status: 200, query: "from=2026-12-01&to=2026-12-23&workflowId=" + workflowID},
 		{operation: "getRunStats", status: 400, code: apperr.RequestInvalid, query: "from=yesterday"},
 		unauthenticated("getRunStats"),
 		{operation: "getRunStats", status: 404, code: apperr.WorkflowNotFound, query: "workflowId=" + workflowID, arrange: workflowAnswers(noWorkflow)},
-		{operation: "getRunStats", status: 422, code: apperr.RequestValidationFailed, arrange: engineAnswers(
-			apperr.ToGRPC("area.engine", apperr.Invalid(apperr.Field{Pointer: "/from", Code: apperr.ValidationInvalid})))},
+		{operation: "getRunStats", status: 422, code: apperr.RequestValidationFailed, arrange: engineAnswers(invalidPeriod)},
 		{operation: "getRunStats", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
 
+		{operation: "startRun", status: 202, body: `{"triggerValues":{"title":"Bug","count":2}}`, sends: "Location"},
+		{operation: "startRun", status: 202, body: "{}", header: map[string]string{"Idempotency-Key": "k"}, sends: "Location"},
+		{operation: "startRun", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "startRun", status: 400, code: apperr.RequestInvalid, body: "{}", header: map[string]string{"Idempotency-Key": "\xff"}},
+		{operation: "startRun", status: 400, code: apperr.RequestInvalid, body: "{}", badID: true},
+		{operation: "startRun", status: 401, code: apperr.AuthUnauthenticated, body: "{}", anonymous: true},
+		{operation: "startRun", status: 404, code: apperr.WorkflowNotFound, body: "{}", arrange: workflowAnswers(noWorkflow)},
+		{operation: "startRun", status: 409, code: apperr.WorkflowDisabled, body: "{}", arrange: workflowAnswers(
+			apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowDisabled, "disabled")))},
+		{operation: "startRun", status: 409, code: apperr.IdempotencyKeyReused, body: "{}", header: map[string]string{"Idempotency-Key": "k"}, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.IdempotencyKeyReused, "another run")))},
+		{operation: "startRun", status: 422, code: apperr.RequestValidationFailed, body: `{"triggerValues":"x"}`},
+		{operation: "startRun", status: 422, code: apperr.RequestValidationFailed, body: `{"triggerValues":{"nope":1}}`, arrange: workflowAnswers(
+			apperr.ToGRPC("area.workflow", apperr.Invalid(apperr.Field{Pointer: "/triggerValues/nope", Code: apperr.ValidationInvalid})))},
+		{operation: "startRun", status: 429, code: apperr.RunRateLimited, body: "{}", arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "startRun", status: 503, code: apperr.ServerUnavailable, body: "{}", arrange: engineAnswers(down)},
+
+		{operation: "listDeadLetters", status: 200, query: "limit=5&cursor=c"},
+		{operation: "listDeadLetters", status: 400, code: apperr.RequestInvalid, query: "limit=101"},
+		{operation: "listDeadLetters", status: 400, code: apperr.RequestInvalid, query: "cursor=%ff"},
+		unauthenticated("listDeadLetters"),
+		{operation: "listDeadLetters", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
+		{operation: "getDeadLetter", status: 200},
+		{operation: "getDeadLetter", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("getDeadLetter"),
+		{operation: "getDeadLetter", status: 404, code: apperr.DeadLetterNotFound, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.DeadLetterNotFound, "no such dead letter")))},
+		{operation: "getDeadLetter", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
+		{operation: "replayRun", status: 202, header: map[string]string{"Idempotency-Key": "k"}, sends: "Location"},
+		{operation: "replayRun", status: 400, code: apperr.RequestInvalid, badID: true},
+		{operation: "replayRun", status: 400, code: apperr.RequestInvalid, header: map[string]string{"Idempotency-Key": "\xff"}},
+		unauthenticated("replayRun"),
+		{operation: "replayRun", status: 404, code: apperr.RunNotFound, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.RunNotFound, "not found")))},
+		{operation: "replayRun", status: 409, code: apperr.RunNotReplayable, arrange: replayAnswers(apperr.RunNotReplayable)},
+		{operation: "replayRun", status: 409, code: apperr.RunAlreadyReplayed, arrange: replayAnswers(apperr.RunAlreadyReplayed)},
+		{operation: "replayRun", status: 409, code: apperr.RunNotReplayable, arrange: func(f *fakes) { f.workflows = &fakeWorkflows{} }},
+		{operation: "replayRun", status: 429, code: apperr.RunRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "replayRun", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
+		{operation: "replayDeadLetter", status: 202, header: map[string]string{"Idempotency-Key": "k"}, sends: "Location"},
+		{operation: "replayDeadLetter", status: 400, code: apperr.RequestInvalid, badID: true},
+		{operation: "replayDeadLetter", status: 400, code: apperr.RequestInvalid, header: map[string]string{"Idempotency-Key": "\xff"}},
+		unauthenticated("replayDeadLetter"),
+		{operation: "replayDeadLetter", status: 404, code: apperr.DeadLetterNotFound, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.DeadLetterNotFound, "not found")))},
+		{operation: "replayDeadLetter", status: 409, code: apperr.RunNotReplayable, arrange: replayAnswers(apperr.RunNotReplayable)},
+		{operation: "replayDeadLetter", status: 409, code: apperr.RunAlreadyReplayed, arrange: replayAnswers(apperr.RunAlreadyReplayed)},
+		{operation: "replayDeadLetter", status: 409, code: apperr.RunNotReplayable, arrange: func(f *fakes) { f.workflows = &fakeWorkflows{} }},
+		{operation: "replayDeadLetter", status: 429, code: apperr.RunRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "replayDeadLetter", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
 		{operation: "getRun", status: 200},
+		{operation: "getRun", status: 304, header: map[string]string{"If-None-Match": "*"}},
 		{operation: "getRun", status: 400, code: apperr.RequestInvalid, badID: true},
 		unauthenticated("getRun"),
 		{operation: "getRun", status: 404, code: apperr.RunNotFound, arrange: engineAnswers(
@@ -524,9 +806,15 @@ func (c contractCase) request(t *testing.T, to route) *http.Request {
 	id := workflowID
 	if c.badID {
 		id = "not-a-uuid"
+		if strings.Contains(to.path, "{slug}") {
+			id = "Not_a_slug"
+		}
 	}
-	url := pathParameter.ReplaceAllString(to.path, id)
 	query := c.query
+	if c.operation == "listServiceOptions" {
+		id, query = "github", cmp.Or(query, "source=github.repositories")
+	}
+	url := pathParameter.ReplaceAllString(strings.ReplaceAll(to.path, "{version}", "1"), id)
 	if query == "" && c.operation == "oauthCallback" {
 		query = "state=a&code=b"
 	}
@@ -561,7 +849,8 @@ func TestResponsesMatchContract(t *testing.T) {
 			if c.arrange != nil {
 				c.arrange(f)
 			}
-			server := httpapi.NewServer(f.health, f.identity, time.Second, f.connector, time.Second, f.workflows, time.Second, f.runs, time.Second, oauthSettings, f.limits)
+			server := httpapi.NewServer(f.health, f.identity, time.Second, f.connector, time.Second, f.workflows, time.Second, f.runs, time.Second, oauthSettings, f.limits).
+				WithFiles(fakeFiles{f.workflows}).WithTemplates(fakeTemplates{f.workflows})
 			req := c.request(t, to)
 			// serveRequest skips a request that matches no route of the contract.
 			if found, _, err := router.FindRoute(req); err != nil || found.Operation.OperationID != c.operation {

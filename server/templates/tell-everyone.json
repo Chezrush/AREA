@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-27",
+  "category": "dev",
+  "color": "curacao",
+  "featured": true,
+  "name": {"en": "Tell everyone", "fr": "Préviens tout le monde"},
+  "summary": {
+    "en": "Every new GitHub issue is announced on Discord.",
+    "fr": "Chaque nouvelle issue GitHub est annoncée sur Discord."
+  },
+  "description": {
+    "en": "When an issue is opened in your GitHub repository, your team reads its title and its link in the Discord channel that you connected.",
+    "fr": "Quand une issue est ouverte dans ton dépôt GitHub, ton équipe lit son titre et son lien dans le salon Discord que tu as connecté."
+  },
+  "steps": {
+    "trigger": {"en": "An issue is opened", "fr": "Une issue est ouverte"},
+    "announce": {"en": "Send a message", "fr": "Envoyer un message"}
+  },
+  "settings": [
+    {
+      "nodeId": "trigger",
+      "param": "repository",
+      "label": {"en": "Watched repository (owner/name)", "fr": "Dépôt surveillé (propriétaire/nom)"},
+      "example": "octocat/hello-world"
+    },
+    {
+      "nodeId": "announce",
+      "param": "message",
+      "label": {"en": "Text of the message", "fr": "Texte du message"},
+      "suggestion": {
+        "en": "New issue: {{ trigger.title }} {{ trigger.url }}",
+        "fr": "Nouvelle issue : {{ trigger.title }} {{ trigger.url }}"
+      }
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {"id": "trigger", "kind": "trigger", "serviceId": "github", "componentId": "new_issue", "params": {}},
+      {"id": "announce", "kind": "reaction", "serviceId": "discord", "componentId": "send_message", "params": {}}
+    ],
+    "edges": [
+      {"from": "trigger", "to": "announce", "branch": "next"}
+    ]
+  }
+}
