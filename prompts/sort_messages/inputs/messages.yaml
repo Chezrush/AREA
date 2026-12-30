@@ -1,0 +1,17 @@
+# Invented messages, each with the category that a person would give it.
+- { id: login-down, expected: urgent, text: "URGENT: nobody can log in since this morning" }
+- { id: api-down, expected: urgent, text: "The API is down and our shop is closed" }
+- { id: delivery-asap, expected: urgent, text: "Please answer asap, the delivery leaves in one hour" }
+- { id: site-en-panne, expected: urgent, text: "Le site est en panne depuis une heure" }
+- { id: demande-urgente, expected: urgent, text: "Demande urgente : impossible de se connecter" }
+- { id: plus-rien-ne-marche, expected: urgent, text: "Plus rien ne marche, nos clients attendent" }
+- { id: wrong-address, expected: billing, text: "My last invoice shows the wrong address" }
+- { id: missing-invoices, expected: billing, text: "Two invoices are missing for November" }
+- { id: refund, expected: billing, text: "I would like a refund for my order" }
+- { id: charged-twice, expected: billing, text: "You charged my card twice" }
+- { id: facture-decembre, expected: billing, text: "Je n'ai pas reçu ma facture de décembre" }
+- { id: remboursement, expected: billing, text: "Où en est mon remboursement ?" }
+- { id: opening-hours, expected: other, text: "What are your opening hours?" }
+- { id: nothing-urgent, expected: other, text: "Nothing urgent: can you send me the user guide?" }
+- { id: livraison-samedi, expected: other, text: "Bonjour, livrez-vous le samedi ?" }
+- { id: merci, expected: other, text: "Merci pour votre aide, tout fonctionne" }
