@@ -53,6 +53,9 @@ type Module struct {
 	Actions map[string]Poll
 	// Reactions holds the handler of each reaction, by reaction id.
 	Reactions map[string]Execute
+	// Options holds the handler of each option source of the manifest, by its
+	// full name ("github.repositories"). Nil: the provider has none.
+	Options map[string]ListOptions
 }
 
 // Account is a user account at a provider.

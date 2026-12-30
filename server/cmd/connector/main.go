@@ -109,6 +109,10 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		BatchBytes:  cfg.PollBatchBytes,
 		Lease:       cfg.ExecutionLease,
 		Retention:   cfg.ExecutionRetention,
+
+		OptionsTimeout:  cfg.OptionsTimeout,
+		OptionsTTL:      cfg.OptionsCacheTTL,
+		OptionsCapacity: cfg.OptionsCacheSize,
 	})
 	connectorv1.RegisterConnectorServiceServer(rt.GRPC, grpcapi.New(built, connections, runner, rt.Logger))
 	return service.Process{Close: pool.Close}, nil

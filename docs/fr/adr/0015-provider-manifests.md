@@ -87,3 +87,16 @@ des services (#483) :
 
 Les trois sont obligatoires dans un manifeste et facultatifs dans `/about.json` : `schema_version` reste
 à 1.
+
+## Mise à jour du 27/12/2026 : les choix d'un paramètre
+
+Un paramètre comme un dépôt ou une playlist se choisit dans une liste que seul le fournisseur connaît
+(#485). Un manifeste déclare ses listes sous `option_sources`, et un paramètre en nomme une avec le mot-clé
+`options` (`source`, et `dependsOn` quand la liste dépend d'un autre paramètre). Comme `label`, il n'est
+pas du JSON Schema standard et ne change rien à la validation : une valeur saisie ou une `{{ référence }}`
+reste valide, donc un client qui l'ignore, ou qui reçoit une erreur, garde son champ de texte.
+
+Chaque source a un handler dans le module de son fournisseur, comme les composants. `connector` la lit
+avec la connexion de l'utilisateur, page par page, cherche dans les pages et les garde pendant
+`CONNECTOR_OPTIONS_CACHE_TTL` (60 s) dans la mémoire du processus. La connexion est lue d'abord à chaque
+requête : une connexion absente ou perdue est annoncée comme telle, jamais avec des choix gardés plus tôt.

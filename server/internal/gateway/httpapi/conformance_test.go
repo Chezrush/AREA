@@ -21,6 +21,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
+	"google.golang.org/genproto/googleapis/rpc/errdetails"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -74,6 +75,14 @@ var operationCodes = map[string]map[int][]string{
 	"getMe":           {401: {"auth.unauthenticated"}},
 	"listConnections": {401: {"auth.unauthenticated"}},
 	"getConnection":   {401: {"auth.unauthenticated"}, 404: {"connection.not_found"}},
+	"listServiceOptions": {
+		401: {"auth.unauthenticated"},
+		404: {"connection.not_found"},
+		409: {"connection.needs_reauth"},
+		422: {"options.unknown_source", "provider.rejected"},
+		429: {"provider.rate_limited"},
+		503: {"provider.unavailable"},
+	},
 	"startConnection": {
 		401: {"auth.unauthenticated"},
 		422: {"request.validation_failed"},
@@ -347,6 +356,19 @@ func connectorAnswers(err error) func(*fakes) {
 	return func(f *fakes) { f.connector = fakeConnector{fakeConnections: &fakeConnections{err: err}, err: err} }
 }
 
+// optionsAnswer is the refusal of connector, which gives a delay with every rate limit.
+func optionsAnswer(code apperr.Code) func(*fakes) {
+	refusal := status.Convert(apperr.ToGRPC("area.connector", apperr.New(code, "refused")))
+	if code == apperr.ProviderRateLimited {
+		detailed, err := refusal.WithDetails(&errdetails.RetryInfo{RetryDelay: durationpb.New(time.Minute)})
+		if err != nil {
+			panic(err)
+		}
+		refusal = detailed
+	}
+	return connectorAnswers(refusal.Err())
+}
+
 func workflowAnswers(err error) func(*fakes) {
 	return func(f *fakes) { f.workflows = &fakeWorkflows{err: err} }
 }
@@ -460,6 +482,18 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "getConnection", status: 404, code: apperr.ConnectionNotFound, arrange: connectorAnswers(apperr.ToGRPC("area.connector",
 			apperr.New(apperr.ConnectionNotFound, "No such connection.")))},
 		{operation: "getConnection", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
+
+		{operation: "listServiceOptions", status: 200},
+		{operation: "listServiceOptions", status: 400, code: apperr.RequestInvalid, query: "source="},
+		unauthenticated("listServiceOptions"),
+		{operation: "listServiceOptions", status: 404, code: apperr.ConnectionNotFound, arrange: optionsAnswer(apperr.ConnectionNotFound)},
+		{operation: "listServiceOptions", status: 409, code: apperr.ConnectionNeedsReauth, arrange: optionsAnswer(apperr.ConnectionNeedsReauth)},
+		{operation: "listServiceOptions", status: 422, code: apperr.OptionsUnknownSource, arrange: optionsAnswer(apperr.OptionsUnknownSource)},
+		{operation: "listServiceOptions", status: 422, code: apperr.ProviderRejected, arrange: optionsAnswer(apperr.ProviderRejected)},
+		{operation: "listServiceOptions", status: 429, code: apperr.ProviderRateLimited, arrange: optionsAnswer(apperr.ProviderRateLimited), sends: "Retry-After"},
+		{operation: "listServiceOptions", status: 503, code: apperr.ProviderUnavailable, arrange: optionsAnswer(apperr.ProviderUnavailable)},
+		{operation: "listServiceOptions", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
+		{operation: "listServiceOptions", status: 500, code: apperr.ServerInternal, arrange: connectorAnswers(status.Error(codes.Internal, "bug"))},
 
 		{operation: "startConnection", status: 200},
 		{operation: "startConnection", status: 400, code: apperr.RequestInvalid, body: "{"},
@@ -682,8 +716,11 @@ func (c contractCase) request(t *testing.T, to route) *http.Request {
 	if c.badID {
 		id = "not-a-uuid"
 	}
-	url := pathParameter.ReplaceAllString(strings.ReplaceAll(to.path, "{version}", "1"), id)
 	query := c.query
+	if c.operation == "listServiceOptions" {
+		id, query = "github", cmp.Or(query, "source=github.repositories")
+	}
+	url := pathParameter.ReplaceAllString(strings.ReplaceAll(to.path, "{version}", "1"), id)
 	if query == "" && c.operation == "oauthCallback" {
 		query = "state=a&code=b"
 	}

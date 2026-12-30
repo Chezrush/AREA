@@ -43,6 +43,12 @@ The webhook URL lets anyone who holds it post in the channel. `connector` stores
 tokens; it is never logged nor returned to a client, and only a webhook of `discord.com` or
 `discordapp.com` is accepted.
 
+## Lists of choices
+
+**Not offered: the servers and the channels.** Listing the servers needs the scope `guilds`, and the
+channels of a server are read by a bot, which the product does not have. The channel is chosen on the
+consent screen of Discord, not in a workflow.
+
 ## Failures
 
 | Discord answers | Outcome |

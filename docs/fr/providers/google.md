@@ -53,6 +53,16 @@ L'utilisateur doit accorder les deux sur l'écran de consentement. Sans Gmail, l
 sans Calendar, elle réussit, et `create_event` est refusé tant que le service n'est pas connecté de
 nouveau.
 
+## Listes de choix
+
+`google.mail_labels` liste les libellés de la boîte (`GET /gmail/v1/users/me/labels`, permis avec
+`gmail.metadata`), ceux de Gmail compris. La valeur est l'identifiant du libellé. Aucun composant n'a
+encore de paramètre libellé.
+
+**Pas proposés : les agendas.** `calendarList.list` n'accepte aucun des scopes ci-dessus. Il faut au
+moins `calendar.calendarlist.readonly`, et chaque utilisateur connecté devrait se reconnecter.
+`create_event` écrit dans l'agenda principal.
+
 ## Échecs
 
 | Réponse de Google | Résultat |

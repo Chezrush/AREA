@@ -49,6 +49,16 @@ refresh token, and `prompt=consent` asks for it again at each new authorization.
 The user must grant both on the consent screen. Without Gmail the connection fails; without Calendar
 it succeeds, and `create_event` is refused until the service is connected again.
 
+## Lists of choices
+
+`google.mail_labels` lists the labels of the mailbox (`GET /gmail/v1/users/me/labels`, allowed with
+`gmail.metadata`), those of Gmail included. The value is the id of the label. No component has a label
+parameter yet.
+
+**Not offered: the calendars.** `calendarList.list` accepts none of the scopes above. It needs
+`calendar.calendarlist.readonly` at least, and every connected user would have to connect again.
+`create_event` writes to the primary calendar.
+
 ## Failures
 
 | Google answers | Outcome |

@@ -25,6 +25,7 @@ const (
 	ConnectorService_CheckConnections_FullMethodName   = "/area.connector.v1.ConnectorService/CheckConnections"
 	ConnectorService_StartConnection_FullMethodName    = "/area.connector.v1.ConnectorService/StartConnection"
 	ConnectorService_CompleteConnection_FullMethodName = "/area.connector.v1.ConnectorService/CompleteConnection"
+	ConnectorService_ListOptions_FullMethodName        = "/area.connector.v1.ConnectorService/ListOptions"
 	ConnectorService_Poll_FullMethodName               = "/area.connector.v1.ConnectorService/Poll"
 	ConnectorService_Execute_FullMethodName            = "/area.connector.v1.ConnectorService/Execute"
 	ConnectorService_IngestWebhook_FullMethodName      = "/area.connector.v1.ConnectorService/IngestWebhook"
@@ -40,11 +41,11 @@ const (
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
 // Callers: gateway (GetCatalog, ListConnections, GetConnection, StartConnection,
-// CompleteConnection, IngestWebhook), workflow (GetCatalog, CheckConnections), engine
-// (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
+// CompleteConnection, ListOptions, IngestWebhook), workflow (GetCatalog,
+// CheckConnections), engine (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
 //
-// ListConnections, GetConnection, StartConnection and CompleteConnection act for the user that
-// the gateway token names: no request carries a user_id.
+// ListConnections, GetConnection, StartConnection, CompleteConnection and ListOptions act for the
+// user that the gateway token names: no request carries a user_id.
 //
 // Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
@@ -60,7 +61,7 @@ const (
 //	gRPC code            reason
 //	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid,
 //	                     request.validation_failed, connection.invalid_state,
-//	                     connection.consent_refused
+//	                     connection.consent_refused, options.unknown_source
 //	UNAUTHENTICATED      auth.unauthenticated, webhook.invalid_signature
 //	NOT_FOUND            connection.not_found (also another user's connection)
 //	FAILED_PRECONDITION  connection.needs_reauth, connection.exchange_failed, provider.rejected,
@@ -115,6 +116,19 @@ type ConnectorServiceClient interface {
 	// or another user's state; connection.consent_refused), UNAUTHENTICATED,
 	// FAILED_PRECONDITION (connection.exchange_failed).
 	CompleteConnection(ctx context.Context, in *CompleteConnectionRequest, opts ...grpc.CallOption) (*CompleteConnectionResponse, error)
+	// ListOptions returns the choices of a parameter whose schema names a source
+	// (the keyword options), read at the provider with the connection of the user.
+	// They are kept for a short time.
+	//
+	// A page can hold fewer options than asked, even none, and still have a
+	// next_cursor: it searches a bounded part of what the provider holds.
+	//
+	// Errors: INVALID_ARGUMENT (options.unknown_source: unknown provider, or one
+	// without this source; request.invalid: unreadable cursor, or no parent for a
+	// source that needs one), UNAUTHENTICATED, NOT_FOUND (connection.not_found),
+	// FAILED_PRECONDITION (connection.needs_reauth, provider.rejected),
+	// RESOURCE_EXHAUSTED, UNAVAILABLE.
+	ListOptions(ctx context.Context, in *ListOptionsRequest, opts ...grpc.CallOption) (*ListOptionsResponse, error)
 	// Poll asks a provider for the occurrences of a trigger since a cursor. It
 	// changes nothing: the same cursor can be polled again, and the caller drops
 	// the events it has already stored, by external_id.
@@ -242,6 +256,16 @@ func (c *connectorServiceClient) CompleteConnection(ctx context.Context, in *Com
 	return out, nil
 }
 
+func (c *connectorServiceClient) ListOptions(ctx context.Context, in *ListOptionsRequest, opts ...grpc.CallOption) (*ListOptionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListOptionsResponse)
+	err := c.cc.Invoke(ctx, ConnectorService_ListOptions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *connectorServiceClient) Poll(ctx context.Context, in *PollRequest, opts ...grpc.CallOption) (*PollResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PollResponse)
@@ -300,11 +324,11 @@ func (c *connectorServiceClient) Unsubscribe(ctx context.Context, in *Unsubscrib
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
 // Callers: gateway (GetCatalog, ListConnections, GetConnection, StartConnection,
-// CompleteConnection, IngestWebhook), workflow (GetCatalog, CheckConnections), engine
-// (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
+// CompleteConnection, ListOptions, IngestWebhook), workflow (GetCatalog,
+// CheckConnections), engine (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
 //
-// ListConnections, GetConnection, StartConnection and CompleteConnection act for the user that
-// the gateway token names: no request carries a user_id.
+// ListConnections, GetConnection, StartConnection, CompleteConnection and ListOptions act for the
+// user that the gateway token names: no request carries a user_id.
 //
 // Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
@@ -320,7 +344,7 @@ func (c *connectorServiceClient) Unsubscribe(ctx context.Context, in *Unsubscrib
 //	gRPC code            reason
 //	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid,
 //	                     request.validation_failed, connection.invalid_state,
-//	                     connection.consent_refused
+//	                     connection.consent_refused, options.unknown_source
 //	UNAUTHENTICATED      auth.unauthenticated, webhook.invalid_signature
 //	NOT_FOUND            connection.not_found (also another user's connection)
 //	FAILED_PRECONDITION  connection.needs_reauth, connection.exchange_failed, provider.rejected,
@@ -375,6 +399,19 @@ type ConnectorServiceServer interface {
 	// or another user's state; connection.consent_refused), UNAUTHENTICATED,
 	// FAILED_PRECONDITION (connection.exchange_failed).
 	CompleteConnection(context.Context, *CompleteConnectionRequest) (*CompleteConnectionResponse, error)
+	// ListOptions returns the choices of a parameter whose schema names a source
+	// (the keyword options), read at the provider with the connection of the user.
+	// They are kept for a short time.
+	//
+	// A page can hold fewer options than asked, even none, and still have a
+	// next_cursor: it searches a bounded part of what the provider holds.
+	//
+	// Errors: INVALID_ARGUMENT (options.unknown_source: unknown provider, or one
+	// without this source; request.invalid: unreadable cursor, or no parent for a
+	// source that needs one), UNAUTHENTICATED, NOT_FOUND (connection.not_found),
+	// FAILED_PRECONDITION (connection.needs_reauth, provider.rejected),
+	// RESOURCE_EXHAUSTED, UNAVAILABLE.
+	ListOptions(context.Context, *ListOptionsRequest) (*ListOptionsResponse, error)
 	// Poll asks a provider for the occurrences of a trigger since a cursor. It
 	// changes nothing: the same cursor can be polled again, and the caller drops
 	// the events it has already stored, by external_id.
@@ -459,6 +496,9 @@ func (UnimplementedConnectorServiceServer) StartConnection(context.Context, *Sta
 }
 func (UnimplementedConnectorServiceServer) CompleteConnection(context.Context, *CompleteConnectionRequest) (*CompleteConnectionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CompleteConnection not implemented")
+}
+func (UnimplementedConnectorServiceServer) ListOptions(context.Context, *ListOptionsRequest) (*ListOptionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListOptions not implemented")
 }
 func (UnimplementedConnectorServiceServer) Poll(context.Context, *PollRequest) (*PollResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Poll not implemented")
@@ -604,6 +644,24 @@ func _ConnectorService_CompleteConnection_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ConnectorService_ListOptions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListOptionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ConnectorServiceServer).ListOptions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ConnectorService_ListOptions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ConnectorServiceServer).ListOptions(ctx, req.(*ListOptionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ConnectorService_Poll_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(PollRequest)
 	if err := dec(in); err != nil {
@@ -724,6 +782,10 @@ var ConnectorService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CompleteConnection",
 			Handler:    _ConnectorService_CompleteConnection_Handler,
+		},
+		{
+			MethodName: "ListOptions",
+			Handler:    _ConnectorService_ListOptions_Handler,
 		},
 		{
 			MethodName: "Poll",

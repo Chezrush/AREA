@@ -10,11 +10,11 @@ import "google/protobuf/timestamp.proto";
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
 // Callers: gateway (GetCatalog, ListConnections, GetConnection, StartConnection,
-// CompleteConnection, IngestWebhook), workflow (GetCatalog, CheckConnections), engine
-// (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
+// CompleteConnection, ListOptions, IngestWebhook), workflow (GetCatalog,
+// CheckConnections), engine (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
 //
-// ListConnections, GetConnection, StartConnection and CompleteConnection act for the user that
-// the gateway token names: no request carries a user_id.
+// ListConnections, GetConnection, StartConnection, CompleteConnection and ListOptions act for the
+// user that the gateway token names: no request carries a user_id.
 //
 // Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
@@ -30,7 +30,7 @@ import "google/protobuf/timestamp.proto";
 //	gRPC code            reason
 //	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid,
 //	                     request.validation_failed, connection.invalid_state,
-//	                     connection.consent_refused
+//	                     connection.consent_refused, options.unknown_source
 //	UNAUTHENTICATED      auth.unauthenticated, webhook.invalid_signature
 //	NOT_FOUND            connection.not_found (also another user's connection)
 //	FAILED_PRECONDITION  connection.needs_reauth, connection.exchange_failed, provider.rejected,
@@ -90,6 +90,20 @@ service ConnectorService {
   // or another user's state; connection.consent_refused), UNAUTHENTICATED,
   // FAILED_PRECONDITION (connection.exchange_failed).
   rpc CompleteConnection(CompleteConnectionRequest) returns (CompleteConnectionResponse);
+
+  // ListOptions returns the choices of a parameter whose schema names a source
+  // (the keyword options), read at the provider with the connection of the user.
+  // They are kept for a short time.
+  //
+  // A page can hold fewer options than asked, even none, and still have a
+  // next_cursor: it searches a bounded part of what the provider holds.
+  //
+  // Errors: INVALID_ARGUMENT (options.unknown_source: unknown provider, or one
+  // without this source; request.invalid: unreadable cursor, or no parent for a
+  // source that needs one), UNAUTHENTICATED, NOT_FOUND (connection.not_found),
+  // FAILED_PRECONDITION (connection.needs_reauth, provider.rejected),
+  // RESOURCE_EXHAUSTED, UNAVAILABLE.
+  rpc ListOptions(ListOptionsRequest) returns (ListOptionsResponse);
 
   // Poll asks a provider for the occurrences of a trigger since a cursor. It
   // changes nothing: the same cursor can be polled again, and the caller drops
@@ -282,6 +296,36 @@ message Event {
   // Values of the keys the trigger publishes. Identifiers are strings: a
   // number loses precision above 2^53.
   google.protobuf.Struct outputs = 3;
+}
+
+// ListOptionsRequest names a source and what to keep of it.
+message ListOptionsRequest {
+  string provider_id = 1;
+  // "<provider_id>.<name>", as in the schema of the parameter.
+  string source = 2;
+  // Value of the parameter that the source depends on; ignored without one.
+  string parent = 3;
+  // Keeps the options whose label or value holds it, whatever the case.
+  string query = 4;
+  // From 1 to 100; 0 is the default, 20.
+  int32 limit = 5;
+  // next_cursor of the previous page; empty for the first one. Opaque.
+  string cursor = 6;
+}
+
+// ListOptionsResponse is one page of options, in the order of the provider.
+message ListOptionsResponse {
+  repeated Option options = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+}
+
+// Option is one choice for a parameter.
+message Option {
+  // What the parameter takes.
+  string value = 1;
+  // The name shown to the user.
+  string label = 2;
 }
 
 // PollRequest names a trigger and where to resume.

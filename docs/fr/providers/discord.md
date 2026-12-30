@@ -47,6 +47,12 @@ L'URL du webhook permet à quiconque la détient de publier dans le salon. `conn
 chiffrée, comme les jetons ; elle n'est jamais journalisée ni renvoyée à un client, et seul un webhook
 de `discord.com` ou `discordapp.com` est accepté.
 
+## Listes de choix
+
+**Pas proposés : les serveurs et les salons.** Lister les serveurs demande le scope `guilds`, et les
+salons d'un serveur se lisent avec un bot, que le produit n'a pas. Le salon se choisit sur l'écran de
+consentement de Discord, pas dans un workflow.
+
 ## Échecs
 
 | Réponse de Discord | Résultat |

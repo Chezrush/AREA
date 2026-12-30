@@ -410,6 +410,10 @@ tables des quatre schémas sont **construites**.
   gateway demande à `workflow` ceux de toute une page en un appel (`ListDependents`, 50 par fournisseur
   avec leur total, d'après la version courante de chaque workflow). Quand `workflow` ne répond pas, les
   connexions sont quand même renvoyées, sans ces deux champs. (**Construit**)
+- `GET /api/v1/services/{serviceId}/options` liste les choix d'un paramètre (#485). `connector` lit au
+  plus cinq pages du fournisseur par requête, dans la limite de `CONNECTOR_OPTIONS_TIMEOUT` (4 s), et les
+  garde 60 s par connexion, compte, source et parent. Une limite de débit du fournisseur devient un `429`
+  avec `Retry-After`. ([ADR 0015](../adr/0015-provider-manifests.md), **Construit**)
 - Un rafraîchissement garde un verrou de ligne, donc une connexion à la base, pendant son appel au
   fournisseur : c'est ce verrou qui évite de perdre un refresh token remplacé, y compris entre
   réplicas. Chaque réplica en lance donc au plus deux à la fois par fournisseur ; les autres attendent en

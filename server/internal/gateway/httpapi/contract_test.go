@@ -157,7 +157,7 @@ func TestUnknownRouteIsProblemJSON(t *testing.T) {
 var implemented = map[string]bool{
 	"getHealth": true, "register": true, "confirmEmail": true,
 	"login": true, "logout": true, "getMe": true, "getAbout": true,
-	"listConnections": true, "getConnection": true, "startConnection": true, "oauthCallback": true,
+	"listConnections": true, "getConnection": true, "listServiceOptions": true, "startConnection": true, "oauthCallback": true,
 	"listWorkflows": true, "createWorkflow": true, "getWorkflow": true, "updateWorkflow": true,
 	"setWorkflowEnabled": true, "deleteWorkflow": true, "duplicateWorkflow": true, "exportWorkflow": true,
 	"listWorkflowVersions": true, "getWorkflowVersion": true, "restoreWorkflowVersion": true,
@@ -192,6 +192,9 @@ func eachOperation(t *testing.T, test func(t *testing.T, id, method, url string)
 			url := params.ReplaceAllString(strings.ReplaceAll(path, "{version}", "1"), "0198c0de-0000-7000-8000-000000000000")
 			if op.OperationID == "oauthCallback" {
 				url += "?state=a&code=b"
+			}
+			if op.OperationID == "listServiceOptions" {
+				url = "/v1/services/github/options?source=github.repositories"
 			}
 			t.Run(op.OperationID, func(t *testing.T) { test(t, op.OperationID, method, url) })
 		}

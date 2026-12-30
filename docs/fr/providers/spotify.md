@@ -62,6 +62,13 @@ s'authentifie avec le secret. Le `state` à usage unique lié à la session prot
 `GET /me`, qui nomme le compte connecté, ne demande aucun scope. Un refresh token dure six mois à
 partir de l'autorisation : la connexion doit alors être autorisée de nouveau.
 
+## Listes de choix
+
+**Pas proposées : les playlists.** Spotify exige `playlist-read-private` pour `GET /me/playlists`
+([scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes)), que le produit ne
+demande pas : l'ajouter obligerait chaque utilisateur connecté à se reconnecter. La playlist est donnée
+par son lien, son URI ou son identifiant.
+
 ## Échecs
 
 | Réponse de Spotify | Résultat |

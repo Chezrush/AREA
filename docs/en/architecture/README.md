@@ -389,6 +389,10 @@ tables of all four schemas are **built**.
   for those of a whole page in one call (`ListDependents`, 50 per provider with their total, from the
   current version of each workflow). When `workflow` does not answer, the connections are still
   returned, without these two fields. (**Built**)
+- `GET /api/v1/services/{serviceId}/options` lists the choices of a parameter (#485). `connector` reads at
+  most five pages of the provider for one request, within `CONNECTOR_OPTIONS_TIMEOUT` (4 s), and keeps
+  them 60 s per connection, account, source and parent. A rate limit of the provider becomes a `429` with
+  `Retry-After`. ([ADR 0015](../adr/0015-provider-manifests.md), **Built**)
 - A refresh holds a row lock, and so a database connection, during its call to the provider: the
   lock is what keeps a rotated refresh token from being lost, across replicas too. Each replica
   therefore runs at most two refreshes per provider; the others wait in memory, at most

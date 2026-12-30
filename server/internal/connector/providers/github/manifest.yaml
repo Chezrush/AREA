@@ -21,6 +21,10 @@ permissions:
     description: { en: "Read the public repositories and their issues", fr: "Lire les dépôts publics et leurs issues" }
   - scope: public_repo
     description: { en: "Write to the public repositories: AREA only comments on issues", fr: "Écrire dans les dépôts publics : AREA ne fait qu'y commenter des issues" }
+option_sources:
+  - { source: github.repositories }
+  # The parent is a repository.
+  - { source: github.labels, needs_parent: true }
 actions:
   - id: new_issue
     description: { en: "An issue is opened in a repository", fr: "Une issue est ouverte dans un dépôt" }
@@ -30,7 +34,7 @@ actions:
       type: object
       required: [repository]
       properties:
-        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$' }
+        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$', options: { source: github.repositories } }
     # issue_number is text so that a reaction can take it from a reference.
     outputs: { repository: string, issue_number: string, title: string, body: string, author: string, url: string, created_at: datetime }
 reactions:
@@ -44,7 +48,7 @@ reactions:
       type: object
       required: [repository, issue_number, body]
       properties:
-        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$' }
+        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$', options: { source: github.repositories } }
         issue_number: { type: string, label: { en: "Issue number", fr: "Numéro de l'issue" }, pattern: '^[1-9][0-9]{0,9}$' }
         body: { type: string, label: { en: "Comment", fr: "Commentaire" }, minLength: 1, maxLength: 65536 }
     outputs: { comment_id: string, url: string }

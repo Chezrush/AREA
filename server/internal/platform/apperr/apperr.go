@@ -47,6 +47,7 @@ const (
 	WorkflowUnknownComponent     Code = "workflow.unknown_component"
 	WorkflowInvalidParam         Code = "workflow.invalid_param"
 	WorkflowDisabled             Code = "workflow.disabled"
+	OptionsUnknownSource         Code = "options.unknown_source"
 	RunNotFound                  Code = "run.not_found"
 	RunNotReplayable             Code = "run.not_replayable"
 	RunAlreadyReplayed           Code = "run.already_replayed"
@@ -118,6 +119,7 @@ var table = map[Code]mapping{
 	WorkflowUnknownComponent:     {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	WorkflowInvalidParam:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	WorkflowDisabled:             {codes.FailedPrecondition, http.StatusConflict},
+	OptionsUnknownSource:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	RunNotFound:                  {codes.NotFound, http.StatusNotFound},
 	RunNotReplayable:             {codes.FailedPrecondition, http.StatusConflict},
 	RunAlreadyReplayed:           {codes.FailedPrecondition, http.StatusConflict},
@@ -255,6 +257,7 @@ func From(err error) *Error {
 func fromStatus(st *status.Status, err error) *Error {
 	var fields []Field
 	var code Code
+	var wait time.Duration
 	for _, detail := range st.Details() {
 		switch d := detail.(type) {
 		case *errdetails.ErrorInfo:
@@ -265,11 +268,13 @@ func fromStatus(st *status.Status, err error) *Error {
 			for _, v := range d.GetFieldViolations() {
 				fields = append(fields, Field{Pointer: v.GetField(), Code: Code(v.GetReason()).listed(), Message: v.GetDescription()})
 			}
+		case *errdetails.RetryInfo:
+			wait = d.GetRetryDelay().AsDuration()
 		}
 	}
 	if code != "" {
 		e := Wrap(code, err, st.Message())
-		e.Fields = fields
+		e.Fields, e.RetryAfter = fields, wait
 		return e
 	}
 	switch st.Code() {
