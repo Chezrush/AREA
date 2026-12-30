@@ -10,11 +10,7 @@ export const CHECK_TIMEOUT_MS = 5000;
 
 /** Why an address was refused; each reason has its own translated message. */
 export type ServerCheckFailure =
-  | 'invalid_address'
-  | 'unreachable'
-  | 'timeout'
-  | 'not_area'
-  | 'incompatible';
+  'invalid_address' | 'unreachable' | 'timeout' | 'not_area' | 'incompatible';
 
 /** Outcome of {@link checkServer}. */
 export type ServerCheck =

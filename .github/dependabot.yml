@@ -33,6 +33,24 @@ updates:
     groups:
       npm:
         update-types: [minor, patch]
+    ignore:
+      # Each Expo SDK release is built against exact versions of these packages: they move with the SDK,
+      # by hand, with `expo install --check` in mobile/. The rules match by name, so React in web/,
+      # packages/ui and packages/ui-email is updated by hand too. Security updates still arrive.
+      - dependency-name: react
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: react-dom
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: react-native
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: react-native-safe-area-context
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: react-native-screens
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: react-native-svg
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
+      - dependency-name: react-native-web
+        update-types: ['version-update:semver-major', 'version-update:semver-minor', 'version-update:semver-patch']
 
   # Workflow files are tooling: the label of the changelog check applies (code contract, section 5).
   - package-ecosystem: github-actions

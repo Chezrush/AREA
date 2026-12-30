@@ -30,6 +30,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 - The mobile client has an iOS bundle identifier (`com.area.mobile`), so that it can be installed on an iPhone from Xcode, for development.
 - The storage of identity (tables, queries, generated code and migrations, moved and not edited) is in `authkit/storage` and `authkit/storage/postgres` (#670). `identity` uses it; `make -C authkit generate` regenerates its SQL code.
 - Go dependencies of `server/` updated. `otelhttp` stays at 0.72.0 and Dependabot ignores it from 0.73, which records the OAuth `code` and `state` of the callback in trace attributes.
+- JavaScript dependencies updated. `react`, `react-dom`, `react-native`, `react-native-svg` and `react-native-web` keep their previous versions in `mobile/` and `packages/ui-native`. Dependabot no longer proposes version updates of `react`, `react-dom`, `react-native`, `react-native-safe-area-context`, `react-native-screens` or `react-native-svg`, in any package: React in the web packages is updated by hand.
 
 ## [0.3.0] - 2026-12-28
 
