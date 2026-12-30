@@ -109,7 +109,7 @@ Shared UI rules for the web and mobile clients (tokens, contrasts, components): 
 
 CI runs on every pull request and runs the checks of the areas that changed, plus a secret scan; `CI gate` sums them up. See [docs/en/ci.md](docs/en/ci.md).
 
-From the repository root, `make dev` starts the stack, `make check` runs every check, `make test` the tests and `make gen` the code generation.
+From the repository root, `make dev` starts the stack, `make check` runs every check, `make test` the tests and `make gen` the code generation. `make prompt-compare A=v1 B=v2` measures two versions of a prompt on the same messages ([`prompts/`](prompts/README.md)).
 
 ## Public API
 
@@ -120,11 +120,11 @@ The server serves an **OpenAPI** description of its HTTP API, with a browsable i
 | OpenAPI description | http://localhost:8080/api/openapi.yaml (source: [`server/api/openapi.yaml`](server/api/openapi.yaml)) |
 | Browsable API interface (Scalar) | http://localhost:8080/api/docs |
 | State of the server and its services | http://localhost:8080/api/health |
-| Service description (`about.json`) | http://localhost:8080/api/about.json (public, with an `ETag`; lists Discord, GitHub, Google and Spotify) |
+| Service description (`about.json`) | http://localhost:8080/api/about.json (public, with an `ETag`; lists AI, Discord, GitHub, Google, Microsoft, Spotify, Text and Twitch) |
 
 Errors follow the `application/problem+json` format (RFC 9457), and every response carries an `X-Request-ID` header that makes it possible to find the request in the logs ([ADR 0012](docs/en/adr/0012-api-http-openapi-scalar.md)).
 
-The contract describes every MVP route: accounts, service connections, catalogue, workflows and runs. Implemented today: `/api/health`, the catalogue (`/api/about.json`), registration (`/api/v1/auth/register`), email confirmation (`/api/v1/auth/confirm`), login (`/api/v1/auth/login`), logout (`/api/v1/auth/logout`), the current user (`/api/v1/auth/me`), the connection of services (`GET` and `POST /api/v1/connections`, `/api/v1/oauth/callback`), the workflows (`/api/v1/workflows`: create, list, read, update, enable or disable, delete), their run history (`/api/v1/workflows/{workflowId}/runs`, `/api/v1/runs/{runId}`) and the activity over a period (`/api/v1/stats`); every route that needs a session answers `401` without one, and the one route left, `DELETE /api/v1/connections/{connectionId}`, answers `501` with the code `server.not_implemented`. The gateway checks every request against the contract before a service sees it: a request that cannot be read, or a parameter out of bounds, is a `400`, and a body that breaks its schema is a `422` with one entry per invalid field.
+The contract describes every route, and all are implemented: `/api/health`, the catalogue (`/api/about.json`), registration (`/api/v1/auth/register`), email confirmation (`/api/v1/auth/confirm`), login (`/api/v1/auth/login`), logout (`/api/v1/auth/logout`), the current user (`/api/v1/auth/me`), the connection of services (`GET` and `POST /api/v1/connections`, `GET` and `DELETE /api/v1/connections/{connectionId}`, `/api/v1/oauth/callback`, `POST /api/v1/oauth/finish` for the mobile app), the choices of a parameter (`GET /api/v1/services/{serviceId}/options`), the workflows (`/api/v1/workflows`: create, list, read, update, enable or disable, delete), their run history (`/api/v1/workflows/{workflowId}/runs`, where a `POST` runs it on demand, `/api/v1/runs`, `/api/v1/runs/counts`, `/api/v1/runs/{runId}`), the failed runs kept to be inspected (`/api/v1/dead-letters`, `/api/v1/dead-letters/{deadLetterId}`), their replay (`POST /api/v1/runs/{runId}/replay`, `POST /api/v1/dead-letters/{deadLetterId}/replay`) and the activity over a period (`/api/v1/stats`); every route that needs a session answers `401` without one. The gateway checks every request against the contract before a service sees it: a request that cannot be read, or a parameter out of bounds, is a `400`, and a body that breaks its schema is a `422` with one entry per invalid field.
 
 To create an account on a running stack, open http://localhost:8080/register, or call the API:
 
@@ -148,7 +148,9 @@ curl -i http://localhost:8080/api/v1/auth/me -H 'Authorization: Bearer <token>'
 curl -i -X POST http://localhost:8080/api/v1/auth/logout -H 'Authorization: Bearer <token>'
 ```
 
-A service is connected from a browser that holds the session cookie: `POST /api/v1/connections` with `{"serviceId":"<id>"}` answers the `authorizationUrl` to open, and the provider sends the browser back to `/api/v1/oauth/callback`. The registered providers are [Discord](docs/en/providers/discord.md), [GitHub](docs/en/providers/github.md), [Google](docs/en/providers/google.md) and [Spotify](docs/en/providers/spotify.md). Each one needs its client id and secret in `server/cmd/connector/.env`, and the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL` registered on its side.
+A service is connected from a browser that holds the session cookie: `POST /api/v1/connections` with `{"serviceId":"<id>"}` answers the `authorizationUrl` to open, and the provider sends the browser back to `/api/v1/oauth/callback`. The registered providers are [Discord](docs/en/providers/discord.md), [GitHub](docs/en/providers/github.md), [Google](docs/en/providers/google.md), [Microsoft](docs/en/providers/microsoft.md), [Spotify](docs/en/providers/spotify.md) and [Twitch](docs/en/providers/twitch.md). Each one needs its client id and secret in `server/cmd/connector/.env`, and the redirect URI `CONNECTOR_OAUTH_REDIRECT_URL` registered on its side. [Text](docs/en/providers/text.md) needs no account: it composes a text for the next steps, and does not count towards the number of services because it reaches no third party.
+
+[AI](docs/en/providers/ai.md) needs no account: it sorts a text with a versioned prompt of [`prompts/`](prompts/README.md). Its only model is deterministic, so it calls nothing outside.
 
 The [MVP demo](docs/en/demo/mvp-demo.md) walks through a whole workflow: a GitHub issue, a condition and two reactions.
 

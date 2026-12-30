@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"uuid"
 
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
@@ -14,8 +15,9 @@ const (
 )
 
 // List returns one page of the connections of userID, oldest first, and the
-// cursor of the next page, empty on the last one. A limit of 0 is the default.
-func (c *Connections) List(ctx context.Context, userID uuid.UUID, limit int, cursor string) ([]Connection, string, error) {
+// cursor of the next page, empty on the last one. A limit of 0 is the default,
+// and a providerID that is not empty keeps only the connection to it.
+func (c *Connections) List(ctx context.Context, userID uuid.UUID, providerID string, limit int, cursor string) ([]Connection, string, error) {
 	if limit == 0 {
 		limit = defaultPageSize
 	}
@@ -30,7 +32,7 @@ func (c *Connections) List(ctx context.Context, userID uuid.UUID, limit int, cur
 		}
 	}
 	// One more than asked tells whether another page follows.
-	connections, err := c.store.Connections(ctx, userID, after, limit+1)
+	connections, err := c.store.Connections(ctx, userID, providerID, after, limit+1)
 	if err != nil {
 		return nil, "", err
 	}
@@ -38,4 +40,18 @@ func (c *Connections) List(ctx context.Context, userID uuid.UUID, limit int, cur
 		return connections, "", nil
 	}
 	return connections[:limit], connections[limit-1].ID.String(), nil
+}
+
+// Get returns one connection of userID.
+func (c *Connections) Get(ctx context.Context, userID uuid.UUID, connectionID string) (Connection, error) {
+	notFound := apperr.New(apperr.ConnectionNotFound, "No such connection.")
+	id, err := uuid.Parse(connectionID)
+	if err != nil {
+		return Connection{}, notFound
+	}
+	connection, err := c.store.Connection(ctx, userID, id)
+	if errors.Is(err, ErrNotFound) {
+		return Connection{}, notFound
+	}
+	return connection, err
 }

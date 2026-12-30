@@ -31,6 +31,12 @@ intervals and whether a reaction can be repeated, and `connector` needs the OAut
 Each provider is a folder `server/internal/connector/providers/<name>/` with a `manifest.yaml`,
 embedded in the binary, and one line in `providers/all.go`.
 
+**Exception (2026-12-28): `ai`.** Its manifest is embedded like the others, but the `enum` of
+`prompt_version` is the list of the prompt files found when `connector` starts, so that a new prompt
+version needs no change of code. Its module therefore depends on the configuration and can fail to load:
+`cmd/connector/main.go` adds it to `providers.All()`, instead of a line in `all.go`. The tests of
+`providers` check it with the others. A provider whose catalogue is fixed does not use this exception.
+
 `internal/connector/catalog` reads every registered manifest at start-up, format `manifest_version: 1`:
 
 - an unknown key, a missing translation, a parameter without label or an unknown type is an error, and
@@ -43,7 +49,9 @@ embedded in the binary, and one line in `providers/all.go`.
 Parameters are a small subset of JSON Schema (`type`, `required`, `properties`, and per property
 `label`, `enum`, `format`, `minLength`, `maxLength`, `minimum`, `maximum`, `pattern`), the one the API
 contract publishes. `label` is not standard JSON Schema: it is required, so that a client can show a
-form for a new service in both languages without any change.
+form for a new service in both languages without any change. `personal: true` is not standard either: it
+marks a value that is secret or belongs to the account of the user, which an
+[exported workflow](../server/area-file-format.md) leaves out.
 
 ## Consequences
 
@@ -57,3 +65,29 @@ form for a new service in both languages without any change.
   within what both read.
 - An incompatible change of the format or of `/about.json` raises `manifest_version` or
   `schema_version`.
+
+## Update of 2026-12-27: what the screens show
+
+The service screens show what AREA may do at a service, a mark and a colour, and the store sorts by
+category. A manifest now declares them, so that no client holds a table of the services (#483):
+
+- `category`: one of `dev`, `streaming`, `music`, `organization`, `communication`;
+- `display`: a `mark` of two letters and a `color`, the name of a token of `packages/ui-tokens` and not a
+  value, since each theme has its own;
+- `permissions`: what each scope allows, in both languages. Every scope of `auth` needs at least one, and
+  the text says what the scope gives, not only what the product does with it.
+
+All three are required in a manifest and optional in `/about.json`: `schema_version` stays 1.
+
+## Update of 2026-12-27: the choices of a parameter
+
+A parameter such as a repository or a playlist is picked in a list that only the provider knows (#485).
+A manifest declares its lists under `option_sources`, and a parameter names one with the keyword
+`options` (`source`, and `dependsOn` when the list depends on another parameter). Like `label`, it is
+not standard JSON Schema and changes nothing to the validation: a typed value or a `{{ reference }}`
+stays valid, so a client that ignores it, or that gets an error, keeps its text field.
+
+Each source has a handler in the module of its provider, as the components have. `connector` reads it
+with the connection of the user, page by page, searches in the pages, and keeps them for
+`CONNECTOR_OPTIONS_CACHE_TTL` (60 s) in the memory of the process. The connection is read first at every
+request: a connection that is missing or lost is answered as such, never with choices kept earlier.

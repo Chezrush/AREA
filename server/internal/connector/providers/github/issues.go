@@ -1,25 +1,20 @@
 package github
 
 import (
-	"bytes"
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
-	"github.com/Chezrush/AREA/server/internal/platform/apperr"
-	"github.com/Chezrush/AREA/server/internal/platform/egress"
 )
 
 const (
-	// pageSize keeps a page of issues with the longest bodies below the response
+	// pageSize keeps a page of items with the longest bodies below the response
 	// limit of the client, and a batch below the message limit of gRPC.
 	pageSize = 10
 	// maxPages bounds one poll: past pageSize*maxPages issues and pull requests
@@ -36,7 +31,8 @@ type cursor struct {
 	Last int64 `json:"last"`
 }
 
-type issue struct {
+// item is an issue or a pull request.
+type item struct {
 	ID        int64     `json:"id"`
 	Number    int64     `json:"number"`
 	Title     string    `json:"title"`
@@ -46,8 +42,17 @@ type issue struct {
 	User      struct {
 		Login string `json:"login"`
 	} `json:"user"`
-	// PullRequest is set when the item is a pull request: the list holds both.
+	// PullRequest is set for a pull request in the list of issues, which holds
+	// both.
 	PullRequest *struct{} `json:"pull_request"`
+	// Base and Head are the branches of a pull request, in the list of pull
+	// requests only.
+	Base branchRef `json:"base"`
+	Head branchRef `json:"head"`
+}
+
+type branchRef struct {
+	Ref string `json:"ref"`
 }
 
 // NewIssue returns the issues opened since the cursor, pull requests excluded.
@@ -57,17 +62,49 @@ func NewIssue(ctx context.Context, call catalog.Call, raw []byte) (catalog.Batch
 	if err != nil {
 		return catalog.Batch{}, err
 	}
+	fresh, batch, err := opened(ctx, call, path+"/issues", raw)
+	if err != nil {
+		return catalog.Batch{}, err
+	}
+	for _, issue := range fresh {
+		outputs := issue.outputs(name)
+		outputs["issue_number"] = strconv.FormatInt(issue.Number, 10)
+		batch.Events = append(batch.Events, issue.event(outputs))
+	}
+	return batch, nil
+}
+
+// outputs returns the keys that an issue and a pull request share.
+func (i item) outputs(repository string) map[string]any {
+	return map[string]any{
+		"repository": repository,
+		"title":      storable(i.Title),
+		"body":       storable(i.Body),
+		"author":     i.User.Login,
+		"url":        i.URL,
+		"created_at": i.CreatedAt.UTC().Format(time.RFC3339),
+	}
+}
+
+func (i item) event(outputs map[string]any) catalog.Event {
+	return catalog.Event{ExternalID: strconv.FormatInt(i.ID, 10), OccurredAt: i.CreatedAt, Outputs: outputs}
+}
+
+// opened reads the items of a list, issues or pull requests, opened since the
+// cursor, the oldest first. It returns them with a batch that only lacks its
+// events.
+func opened(ctx context.Context, call catalog.Call, list string, raw []byte) ([]item, catalog.Batch, error) {
 	var previous cursor
 	baseline := json.Unmarshal(raw, &previous) != nil
 	if baseline {
 		previous = cursor{}
 	}
-	found, err := listIssues(ctx, call, path, previous, baseline)
+	found, err := listItems(ctx, call, list, previous, baseline)
 	if err != nil {
-		return catalog.Batch{}, err
+		return nil, catalog.Batch{}, err
 	}
 	if found.unchanged {
-		return catalog.Batch{Cursor: raw}, nil
+		return nil, catalog.Batch{Cursor: raw}, nil
 	}
 	fresh, next := found.fresh, found.next
 	batch := catalog.Batch{}
@@ -77,45 +114,44 @@ func NewIssue(ctx context.Context, call catalog.Call, raw []byte) (catalog.Batch
 		next = cursor{Last: fresh[len(fresh)-1].Number}
 		batch.HasMore = true
 	}
-	for _, item := range fresh {
-		batch.Events = append(batch.Events, issueEvent(name, item))
-	}
 	batch.Cursor, err = json.Marshal(next)
 	if err != nil {
-		return catalog.Batch{}, fmt.Errorf("github: encode the cursor: %w", err)
+		return nil, catalog.Batch{}, fmt.Errorf("github: encode the cursor: %w", err)
 	}
-	return batch, nil
+	return fresh, batch, nil
 }
 
-// issueList is what one poll reads of the newest issues.
-type issueList struct {
+// itemList is what one poll reads of the newest items.
+type itemList struct {
 	// unchanged: GitHub answered that the first page is the one already read.
 	unchanged bool
 	next      cursor
-	// fresh holds the issues opened since the cursor, oldest first.
-	fresh []issue
+	// fresh holds the items opened since the cursor, oldest first.
+	fresh []item
 }
 
-// listIssues reads the pages of issues down to the last one already seen.
-func listIssues(ctx context.Context, call catalog.Call, path string, previous cursor, baseline bool) (issueList, error) {
-	found := issueList{next: cursor{Last: previous.Last}}
+// listItems reads the pages of a list down to the last item already seen.
+func listItems(ctx context.Context, call catalog.Call, list string, previous cursor, baseline bool) (itemList, error) {
+	found := itemList{next: cursor{Last: previous.Last}}
 	for page := 1; page <= maxPages; page++ {
 		etag := ""
 		if page == 1 {
 			etag = previous.ETag
 		}
-		read, err := readIssuePage(ctx, call, path, page, etag)
+		query := fmt.Sprintf("?state=all&sort=created&direction=desc&per_page=%d&page=%d", pageSize, page)
+		var items []item
+		changed, tag, err := readList(ctx, call, list+query, etag, &items)
 		if err != nil {
-			return issueList{}, err
+			return itemList{}, err
 		}
-		if read.unchanged {
-			return issueList{unchanged: true}, nil
+		if !changed {
+			return itemList{unchanged: true}, nil
 		}
 		if page == 1 {
-			found.next.ETag = read.etag
+			found.next.ETag = tag
 		}
-		reached := len(read.items) < pageSize
-		for _, item := range read.items {
+		reached := len(items) < pageSize
+		for _, item := range items {
 			found.next.Last = max(found.next.Last, item.Number)
 			if item.Number <= previous.Last {
 				reached = true
@@ -128,96 +164,12 @@ func listIssues(ctx context.Context, call catalog.Call, path string, previous cu
 		}
 	}
 
-	// Oldest first. An issue opened between two pages shifts one of them to the
+	// Oldest first. An item opened between two pages shifts one of them to the
 	// next page, where it is read a second time.
-	slices.SortFunc(found.fresh, func(a, b issue) int { return cmp.Compare(a.Number, b.Number) })
-	found.fresh = slices.CompactFunc(found.fresh, func(a, b issue) bool { return a.Number == b.Number })
+	slices.SortFunc(found.fresh, func(a, b item) int { return cmp.Compare(a.Number, b.Number) })
+	found.fresh = slices.CompactFunc(found.fresh, func(a, b item) bool { return a.Number == b.Number })
 	return found, nil
-}
-
-type issuePage struct {
-	unchanged bool
-	etag      string
-	items     []issue
-}
-
-func readIssuePage(ctx context.Context, call catalog.Call, path string, page int, etag string) (issuePage, error) {
-	query := fmt.Sprintf("/issues?state=all&sort=created&direction=desc&per_page=%d&page=%d", pageSize, page)
-	resp, err := send(ctx, call, http.MethodGet, path+query, nil, etag)
-	if err != nil {
-		return issuePage{}, err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode == http.StatusNotModified {
-		return issuePage{unchanged: true}, nil
-	}
-	read := issuePage{etag: resp.Header.Get("ETag")}
-	err = json.NewDecoder(resp.Body).Decode(&read.items)
-	if errors.Is(err, egress.ErrResponseTooLarge) {
-		// The same page would be too large again: retrying cannot succeed.
-		return issuePage{}, apperr.Wrap(apperr.ProviderRejected, err, "The answer of GitHub is too large to be read.")
-	}
-	if err != nil {
-		return issuePage{}, apperr.Wrap(apperr.ProviderUnavailable, err, "The answer of GitHub is unreadable.")
-	}
-	return read, nil
-}
-
-func issueEvent(repositoryName string, item issue) catalog.Event {
-	return catalog.Event{
-		ExternalID: strconv.FormatInt(item.ID, 10),
-		OccurredAt: item.CreatedAt,
-		Outputs: map[string]any{
-			"repository":   repositoryName,
-			"issue_number": strconv.FormatInt(item.Number, 10),
-			"title":        storable(item.Title),
-			"body":         storable(item.Body),
-			"author":       item.User.Login,
-			"url":          item.URL,
-			"created_at":   item.CreatedAt.UTC().Format(time.RFC3339),
-		},
-	}
 }
 
 // storable drops U+0000, which the database cannot keep.
 func storable(text string) string { return strings.ReplaceAll(text, "\x00", "") }
-
-// CommentIssue comments on an issue. It takes no idempotency key: GitHub has
-// none for comments.
-func CommentIssue(ctx context.Context, call catalog.Call, _ string) (map[string]any, error) {
-	_, path, err := repository(call.Params)
-	if err != nil {
-		return nil, err
-	}
-	number, _ := call.Params["issue_number"].(string)
-	if !numberPattern.MatchString(number) {
-		return nil, apperr.New(apperr.WorkflowInvalidParam, "An issue number is a positive integer.")
-	}
-	text, _ := call.Params["body"].(string)
-	payload, err := json.Marshal(map[string]string{"body": text})
-	if err != nil {
-		return nil, fmt.Errorf("github: encode the comment: %w", err)
-	}
-	resp, err := send(ctx, call, http.MethodPost, path+"/issues/"+number+"/comments", bytes.NewReader(payload), "")
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-	var created struct {
-		ID  int64  `json:"id"`
-		URL string `json:"html_url"`
-	}
-	// The comment exists once GitHub accepts it: an unreadable answer must not
-	// fail the step, which could then comment again.
-	_ = json.NewDecoder(resp.Body).Decode(&created)
-	// A key that GitHub did not give is left out: a later reference to it then
-	// fails as missing, instead of being replaced by a made-up value.
-	outputs := map[string]any{}
-	if created.ID != 0 {
-		outputs["comment_id"] = strconv.FormatInt(created.ID, 10)
-	}
-	if created.URL != "" {
-		outputs["url"] = created.URL
-	}
-	return outputs, nil
-}

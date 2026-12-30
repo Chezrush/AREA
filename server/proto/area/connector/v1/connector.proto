@@ -9,14 +9,20 @@ import "google/protobuf/timestamp.proto";
 // ConnectorService is the only way to reach third parties: it owns the
 // catalogue, the providers and the delegated tokens, which never leave it.
 //
-// Callers: gateway (GetCatalog, ListConnections, StartConnection,
-// CompleteConnection, IngestWebhook), workflow (GetCatalog), engine
+// Callers: gateway (GetCatalog, ListConnections, GetConnection, DeleteConnection,
+// StartConnection, CompleteConnection, ReturnToApp, FinishConnection, ListOptions,
+// IngestWebhook), workflow (GetCatalog, CheckConnections, ListConnections), engine
 // (GetCatalog, Poll, Execute, Subscribe, Unsubscribe).
 //
-// ListConnections, StartConnection and CompleteConnection act for the user that
-// the gateway token names: no request carries a user_id.
+// ListConnections, GetConnection, DeleteConnection, StartConnection, CompleteConnection,
+// FinishConnection and ListOptions act for the user that the gateway token names:
+// no request carries a user_id.
 //
-// Poll, Execute, Subscribe and Unsubscribe run in the background, without a
+// ReturnToApp is called without a gateway token as well: the browser of the
+// mobile app has no session. It names no user, and the state it brings is used
+// once.
+//
+// Poll, Execute, Subscribe, Unsubscribe and CheckConnections come without a
 // gateway token: user_id is asserted by the calling service, and connector
 // only uses a connection that belongs to that user. This is an exception to
 // code contract section 17: until background calls carry a signed identity,
@@ -30,7 +36,7 @@ import "google/protobuf/timestamp.proto";
 //	gRPC code            reason
 //	INVALID_ARGUMENT     workflow.unknown_component, workflow.invalid_param, request.invalid,
 //	                     request.validation_failed, connection.invalid_state,
-//	                     connection.consent_refused
+//	                     connection.consent_refused, options.unknown_source
 //	UNAUTHENTICATED      auth.unauthenticated, webhook.invalid_signature
 //	NOT_FOUND            connection.not_found (also another user's connection)
 //	FAILED_PRECONDITION  connection.needs_reauth, connection.exchange_failed, provider.rejected,
@@ -58,12 +64,38 @@ service ConnectorService {
   // UNAUTHENTICATED.
   rpc ListConnections(ListConnectionsRequest) returns (ListConnectionsResponse);
 
+  // GetConnection returns one connection of the user. It never returns a token.
+  //
+  // Errors: NOT_FOUND (connection.not_found: unknown, or another user's),
+  // UNAUTHENTICATED.
+  rpc GetConnection(GetConnectionRequest) returns (GetConnectionResponse);
+
+  // CheckConnections tells which providers a user can use now, in one call. A
+  // connection that its provider revoked counts as connected until a use of its
+  // token finds out.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: user_id is not a UUID, or more
+  // than 100 providers), UNAVAILABLE.
+  rpc CheckConnections(CheckConnectionsRequest) returns (CheckConnectionsResponse);
+
+  // DeleteConnection removes a connection of the user with its tokens and
+  // answers. The provider is asked to withdraw the access afterwards, when it can:
+  // a failure is only logged, since the tokens are gone. It does not look at the
+  // workflows, which the caller pauses first (workflow
+  // PauseDependents).
+  //
+  // Errors: NOT_FOUND (connection.not_found: unknown, already deleted, or another
+  // user's), UNAUTHENTICATED, UNAVAILABLE (server.unavailable: connector is
+  // stopping, nothing was deleted).
+  rpc DeleteConnection(DeleteConnectionRequest) returns (DeleteConnectionResponse);
+
   // StartConnection begins an OAuth 2.0 authorization code flow and returns
   // where to send the browser. The state is bound to the user, is used once and
   // expires.
   //
   // Errors: INVALID_ARGUMENT (request.validation_failed with the field code
-  // connection.unknown_service: unknown provider or one without OAuth),
+  // connection.unknown_service: unknown provider or one without OAuth, or
+  // connection.unknown_return: return_to is not one of the links of the app),
   // UNAUTHENTICATED, UNAVAILABLE (provider.unavailable: the server has no client
   // registration at this provider).
   rpc StartConnection(StartConnectionRequest) returns (StartConnectionResponse);
@@ -76,6 +108,42 @@ service ConnectorService {
   // or another user's state; connection.consent_refused), UNAUTHENTICATED,
   // FAILED_PRECONDITION (connection.exchange_failed).
   rpc CompleteConnection(CompleteConnectionRequest) returns (CompleteConnectionResponse);
+
+  // ReturnToApp is the first half of the end of a flow started by the mobile
+  // app, whose browser has no session. It takes what the provider sent to the
+  // redirect URI and returns the link that opens the app, with a ticket or an
+  // error code. It connects nothing: it cannot tell who holds the browser.
+  //
+  // The ticket is only as safe as the link: with a custom scheme, a hostile app
+  // on the phone can receive it and hand it to whoever started the flow, who then
+  // gets the account granted there. Production uses a verified https link.
+  //
+  // Errors: UNAVAILABLE. A state that is unknown, used or expired is an error
+  // code in the link.
+  rpc ReturnToApp(ReturnToAppRequest) returns (ReturnToAppResponse);
+
+  // FinishConnection is the second half: the app gives the ticket back with the
+  // session of its user, who must be the one who started the flow. Then it does
+  // what CompleteConnection does.
+  //
+  // Errors: INVALID_ARGUMENT (connection.invalid_state: unknown, used, expired
+  // or another user's ticket), UNAUTHENTICATED, FAILED_PRECONDITION
+  // (connection.exchange_failed).
+  rpc FinishConnection(FinishConnectionRequest) returns (FinishConnectionResponse);
+
+  // ListOptions returns the choices of a parameter whose schema names a source
+  // (the keyword options), read at the provider with the connection of the user.
+  // They are kept for a short time.
+  //
+  // A page can hold fewer options than asked, even none, and still have a
+  // next_cursor: it searches a bounded part of what the provider holds.
+  //
+  // Errors: INVALID_ARGUMENT (options.unknown_source: unknown provider, or one
+  // without this source; request.invalid: unreadable cursor, or no parent for a
+  // source that needs one), UNAUTHENTICATED, NOT_FOUND (connection.not_found),
+  // FAILED_PRECONDITION (connection.needs_reauth, provider.rejected),
+  // RESOURCE_EXHAUSTED, UNAVAILABLE.
+  rpc ListOptions(ListOptionsRequest) returns (ListOptionsResponse);
 
   // Poll asks a provider for the occurrences of a trigger since a cursor. It
   // changes nothing: the same cursor can be polled again, and the caller drops
@@ -107,7 +175,7 @@ service ConnectorService {
   //
   // Errors: INVALID_ARGUMENT, NOT_FOUND, FAILED_PRECONDITION,
   // RESOURCE_EXHAUSTED, UNAVAILABLE, ABORTED (first call with this key still
-  // running).
+  // running). Those of the provider carry a ProviderFailure detail.
   rpc Execute(ExecuteRequest) returns (ExecuteResponse);
 
   // IngestWebhook takes one raw delivery relayed by gateway. The provider
@@ -165,6 +233,21 @@ enum AuthType {
   AUTH_TYPE_OAUTH2 = 2;
 }
 
+// Permission says in words what one scope of a provider allows.
+message Permission {
+  // Name of the scope at the provider. Several permissions can share it.
+  string scope = 1;
+  LocalizedText description = 2;
+}
+
+// Display is how clients draw a provider when they have no logo for it.
+message Display {
+  // Two letters.
+  string mark = 1;
+  // Name of a colour token of the clients, for example "cassis".
+  string color = 2;
+}
+
 // Provider is one service of the catalogue.
 message Provider {
   string id = 1;
@@ -174,6 +257,12 @@ message Provider {
   AuthType auth_type = 4;
   repeated Action actions = 5;
   repeated Reaction reactions = 6;
+  // What connecting the provider allows. Empty without scopes.
+  repeated Permission permissions = 7;
+  // What the provider is about: dev, streaming, music, organization or
+  // communication.
+  string category = 8;
+  Display display = 9;
 }
 
 // OutputType is the type of one published key.
@@ -249,6 +338,36 @@ message Event {
   google.protobuf.Struct outputs = 3;
 }
 
+// ListOptionsRequest names a source and what to keep of it.
+message ListOptionsRequest {
+  string provider_id = 1;
+  // "<provider_id>.<name>", as in the schema of the parameter.
+  string source = 2;
+  // Value of the parameter that the source depends on; ignored without one.
+  string parent = 3;
+  // Keeps the options whose label or value holds it, whatever the case.
+  string query = 4;
+  // From 1 to 100; 0 is the default, 20.
+  int32 limit = 5;
+  // next_cursor of the previous page; empty for the first one. Opaque.
+  string cursor = 6;
+}
+
+// ListOptionsResponse is one page of options, in the order of the provider.
+message ListOptionsResponse {
+  repeated Option options = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+}
+
+// Option is one choice for a parameter.
+message Option {
+  // What the parameter takes.
+  string value = 1;
+  // The name shown to the user.
+  string label = 2;
+}
+
 // PollRequest names a trigger and where to resume.
 message PollRequest {
   string user_id = 1;
@@ -283,6 +402,15 @@ message ExecuteRequest {
   google.protobuf.Struct params = 5;
   // Required, "<run_id>:<node_id>".
   string idempotency_key = 6;
+}
+
+// ProviderFailure is a status detail of the errors that come from a provider: what
+// it answered, without any text of its own.
+message ProviderFailure {
+  // HTTP status of the answer; 0 when there was none.
+  int32 http_status = 1;
+  // Why, from a closed list; empty when unknown.
+  string reason = 2;
 }
 
 // ExecuteResponse is the result of a reaction.
@@ -343,6 +471,15 @@ enum ConnectionStatus {
   CONNECTION_STATUS_NEEDS_REAUTH = 2;
 }
 
+// ConnectionStatusReason tells why a connection has to be authorized again.
+enum ConnectionStatusReason {
+  CONNECTION_STATUS_REASON_UNSPECIFIED = 0;
+  // The provider refuses the access it gave: the user or the provider withdrew it.
+  CONNECTION_STATUS_REASON_REVOKED = 1;
+  // The access has run out and the provider gave no way to renew it.
+  CONNECTION_STATUS_REASON_EXPIRED = 2;
+}
+
 // Connection is a third-party account that a user has connected.
 message Connection {
   string id = 1;
@@ -351,6 +488,12 @@ message Connection {
   // Name of the third-party account; empty when the provider gives none.
   string account_label = 4;
   google.protobuf.Timestamp created_at = 5;
+  // The permissions of the catalogue whose scope the provider granted.
+  repeated Permission permissions = 6;
+  // Unspecified unless the status is CONNECTION_STATUS_NEEDS_REAUTH.
+  ConnectionStatusReason status_reason = 7;
+  // Since when the status holds.
+  google.protobuf.Timestamp status_changed_at = 8;
 }
 
 // ListConnectionsRequest asks for one page.
@@ -359,6 +502,8 @@ message ListConnectionsRequest {
   int32 limit = 1;
   // next_cursor of the previous page; empty for the first one. Opaque.
   string cursor = 2;
+  // Keeps only the connection to this provider. Empty: every connection.
+  string provider_id = 3;
 }
 
 // ListConnectionsResponse is one page of connections.
@@ -368,9 +513,70 @@ message ListConnectionsResponse {
   string next_cursor = 2;
 }
 
+// GetConnectionRequest names one connection.
+message GetConnectionRequest {
+  string connection_id = 1;
+}
+
+// GetConnectionResponse carries the connection.
+message GetConnectionResponse {
+  Connection connection = 1;
+}
+
+// CheckConnectionsRequest names a user and the providers to check.
+message CheckConnectionsRequest {
+  string user_id = 1;
+  // At most 100.
+  repeated string provider_ids = 2;
+}
+
+// CheckStatus tells whether a user can use a provider.
+enum CheckStatus {
+  CHECK_STATUS_UNSPECIFIED = 0;
+  // Also a provider that takes no account, and one that the catalogue does not
+  // have: connecting would not help.
+  CHECK_STATUS_CONNECTED = 1;
+  CHECK_STATUS_NEEDS_REAUTH = 2;
+  // The user never connected the provider.
+  CHECK_STATUS_MISSING = 3;
+}
+
+// ConnectionCheck is the answer for one provider.
+message ConnectionCheck {
+  string provider_id = 1;
+  CheckStatus status = 2;
+}
+
+// CheckConnectionsResponse has one check per provider asked, in the same order.
+message CheckConnectionsResponse {
+  repeated ConnectionCheck checks = 1;
+}
+
+// DeleteConnectionRequest names one connection.
+message DeleteConnectionRequest {
+  string connection_id = 1;
+}
+
+// DeleteConnectionResponse is empty: the connection is gone.
+message DeleteConnectionResponse {}
+
 // StartConnectionRequest names the provider to authorize.
 message StartConnectionRequest {
   string provider_id = 1;
+  // Unspecified is the web client.
+  ClientKind client = 2;
+  // Link of the app to come back to, one of CONNECTOR_MOBILE_RETURN_URLS. Empty:
+  // the first of them. Refused for the web client.
+  string return_to = 3;
+}
+
+// ClientKind says how the browser of a flow comes back.
+enum ClientKind {
+  CLIENT_KIND_UNSPECIFIED = 0;
+  // The browser holds the session: the callback ends the flow.
+  CLIENT_KIND_WEB = 1;
+  // The app holds the session and its browser has none.
+  CLIENT_KIND_MOBILE = 2;
 }
 
 // StartConnectionResponse says where to send the browser.
@@ -385,6 +591,29 @@ message CompleteConnectionRequest {
   string code = 2;
   // Set when the provider refused, for example access_denied.
   string error = 3;
+}
+
+// ReturnToAppRequest is the query of the redirect URI.
+message ReturnToAppRequest {
+  string state = 1;
+  string code = 2;
+  string error = 3;
+}
+
+// ReturnToAppResponse says where to send the browser.
+message ReturnToAppResponse {
+  // Empty when the app did not start this flow: CompleteConnection ends it.
+  string app_url = 1;
+}
+
+// FinishConnectionRequest is what the link gave to the app.
+message FinishConnectionRequest {
+  string ticket = 1;
+}
+
+// FinishConnectionResponse names the provider that was connected.
+message FinishConnectionResponse {
+  string provider_id = 1;
 }
 
 // CompleteConnectionResponse names the provider that was connected.

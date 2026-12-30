@@ -105,7 +105,7 @@ func TestNewIssue(t *testing.T) {
 	if len(unchanged.Events) != 0 || !bytes.Equal(unchanged.Cursor, first.Cursor) {
 		t.Errorf("unchanged = %v %s", numbers(unchanged), unchanged.Cursor)
 	}
-	if got := f.received()[1].ifNoneMatch; got != `"2"` {
+	if got := f.received()[1].ifNoneMatch; got == "" || !strings.Contains(string(first.Cursor), strings.Trim(got, `"`)) {
 		t.Errorf("If-None-Match = %q", got)
 	}
 
@@ -343,8 +343,13 @@ func TestFailures(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			client := test.fake.client(t)
 			_, pollErr := github.NewIssue(context.Background(), catalog.Call{Client: client, Params: params("octo/repo", "1")}, nil)
+			_, pullErr := github.NewPullRequest(context.Background(), catalog.Call{Client: client, Params: params("octo/repo", "1")}, nil)
+			_, commitErr := github.NewCommit(context.Background(), catalog.Call{Client: client, Params: params("octo/repo", "1")}, nil)
+			_, releaseErr := github.NewRelease(context.Background(), catalog.Call{Client: client, Params: params("octo/repo", "1")}, nil)
 			_, commentErr := comment(client, params("octo/repo", "1"))
-			for kind, err := range map[string]error{"poll": pollErr, "comment": commentErr} {
+			_, labelErr := addLabel(client, "1", "bug")
+			_, createErr := createIssue(client, "Title", "")
+			for kind, err := range map[string]error{"create": createErr, "label": labelErr, "poll": pollErr, "releases": releaseErr, "commits": commitErr, "pull requests": pullErr, "comment": commentErr} {
 				if err == nil || !test.want(err) {
 					t.Errorf("%s error = %v", kind, err)
 				}

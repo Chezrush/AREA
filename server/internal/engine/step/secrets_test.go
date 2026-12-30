@@ -49,6 +49,7 @@ func TestRunDataNeverHoldsTheToken(t *testing.T) {
 SELECT concat_ws(' ',
     (SELECT string_agg(row_to_json(r)::text, ' ') FROM runs r),
     (SELECT string_agg(row_to_json(s)::text, ' ') FROM run_steps s),
+    (SELECT string_agg(row_to_json(d)::text, ' ') FROM dead_letters d),
     (SELECT string_agg(row_to_json(h)::text, ' ') FROM hook_events h),
     (SELECT string_agg(row_to_json(k)::text, ' ') FROM hooks k),
     (SELECT string_agg(row_to_json(j)::text, ' ') FROM river_job j))`).Scan(&stored)
@@ -67,7 +68,15 @@ SELECT concat_ws(' ',
 	if err != nil {
 		t.Fatal(err)
 	}
-	answers := []any{list}
+	letters, _, err := store.DeadLetters(ctx, e.user, runs.MaxLimit, "", nil)
+	if err != nil || len(letters) != 1 {
+		t.Fatalf("dead letters = %+v, %v", letters, err)
+	}
+	letter, err := store.DeadLetter(ctx, e.user, letters[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answers := []any{list, letters, letter}
 	for _, id := range []uuid.UUID{ok, failed} {
 		run, err := store.Get(ctx, e.user, id)
 		if err != nil {
@@ -83,7 +92,7 @@ SELECT concat_ws(' ',
 		t.Fatal("the answers miss the run data they should check")
 	}
 	if strings.Contains(string(answered), heldByConnector) {
-		t.Errorf("ListRuns or GetRun answer with the token: %s", answered)
+		t.Errorf("runs or dead letters answer with the token: %s", answered)
 	}
 	if strings.Contains(e.logs.String(), heldByConnector) {
 		t.Errorf("the logs hold the token: %s", e.logs.String())
