@@ -70,3 +70,18 @@ client puisse afficher un formulaire pour un nouveau service dans les deux langu
   manifeste doit rester dans ce que les deux lisent.
 - Un changement incompatible du format ou de `/about.json` fait monter `manifest_version` ou
   `schema_version`.
+
+## Mise à jour du 27/12/2026 : ce que montrent les écrans
+
+Les écrans des services montrent ce qu'AREA peut faire chez un service, une marque et une couleur, et le
+Store range par catégorie. Un manifeste les déclare désormais, pour qu'aucun client ne tienne une table
+des services (#483) :
+
+- `category` : `dev`, `streaming`, `music`, `organization` ou `communication` ;
+- `display` : une marque (`mark`) de deux lettres et une couleur (`color`), le nom d'un jeton de
+  `packages/ui-tokens` et non une valeur, car chaque thème a la sienne ;
+- `permissions` : ce que permet chaque scope, dans les deux langues. Chaque scope de `auth` en demande au
+  moins une, et le texte dit ce que le scope donne, pas seulement ce que le produit en fait.
+
+Les trois sont obligatoires dans un manifeste et facultatifs dans `/about.json` : `schema_version` reste
+à 1.

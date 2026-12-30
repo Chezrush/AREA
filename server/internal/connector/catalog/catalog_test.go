@@ -16,6 +16,10 @@ id: spotify
 manifest_version: 1
 name: { en: Spotify, fr: Spotify }
 description: { en: Music, fr: Musique }
+category: music
+display: { mark: Sp, color: pistache }
+permissions:
+  - { scope: user-read-currently-playing, description: { en: See the track that is playing, fr: Voir le titre en cours } }
 auth:
   type: oauth2
   authorize_url: https://accounts.spotify.com/authorize
@@ -48,6 +52,8 @@ const clock = `
 id: clock
 manifest_version: 1
 name: { en: Clock, fr: Horloge }
+category: organization
+display: { mark: Ck, color: orgeat }
 auth: { type: none }
 reactions:
   - id: now
@@ -92,6 +98,13 @@ func TestBuildPublishesWhatTheManifestsDeclare(t *testing.T) {
 	}
 	if properties := providers[0].GetReactions()[0].GetParamsSchema().AsMap()["properties"]; properties == nil {
 		t.Error("a component without parameter has no properties object")
+	}
+	if providers[1].GetCategory() != "music" || providers[1].GetDisplay().GetMark() != "Sp" || providers[1].GetDisplay().GetColor() != "pistache" {
+		t.Errorf("presentation: %v", providers[1])
+	}
+	if permissions := providers[1].GetPermissions(); len(permissions) != 1 || permissions[0].GetScope() != "user-read-currently-playing" ||
+		permissions[0].GetDescription().GetEn() != "See the track that is playing" || permissions[0].GetDescription().GetFr() != "Voir le titre en cours" {
+		t.Errorf("permissions: %v", permissions)
 	}
 	action := providers[1].GetActions()[0]
 	if action.GetDetection() != connectorv1.Detection_DETECTION_POLL ||
@@ -139,6 +152,13 @@ func TestBuildRefusesAnInvalidManifest(t *testing.T) {
 		"provider id":             {clock, "id: clock", "id: Clock", "does not match"},
 		"manifest version":        {clock, "manifest_version: 1", "manifest_version: 2", "manifest_version"},
 		"missing language":        {clock, "en: Clock, ", "", "en and fr"},
+		"no category":             {clock, "category: organization\n", "", "category"},
+		"unknown category":        {clock, "category: organization", "category: organisms", "category"},
+		"long mark":               {clock, "mark: Ck", "mark: Clk", "mark"},
+		"unknown color":           {clock, "color: orgeat", "color: blue", "color"},
+		"scope without wording":   {spotify, "scopes: [user-read-currently-playing]", "scopes: [user-read-currently-playing, user-library-read]", `"user-library-read" has no description`},
+		"wording of no scope":     {spotify, "{ scope: user-read-currently-playing", "{ scope: user-library-read", "does not ask for"},
+		"wording in one language": {spotify, "en: See the track that is playing, ", "", "both en and fr"},
 		"empty provider":          {clock, clock[strings.Index(clock, "reactions:"):], "reactions: []\n", "no action and no reaction"},
 		"auth type":               {clock, "type: none", "type: basic", "neither oauth2 nor none"},
 		"key with no auth":        {clock, "type: none", "type: none, pkce: true", "no other key"},

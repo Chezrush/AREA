@@ -37,13 +37,17 @@ type text struct {
 }
 
 type manifest struct {
-	ID          string     `yaml:"id"`
-	Version     int        `yaml:"manifest_version"`
-	Name        text       `yaml:"name"`
-	Description *text      `yaml:"description"`
-	Auth        auth       `yaml:"auth"`
-	Actions     []action   `yaml:"actions"`
-	Reactions   []reaction `yaml:"reactions"`
+	ID          string  `yaml:"id"`
+	Version     int     `yaml:"manifest_version"`
+	Name        text    `yaml:"name"`
+	Description *text   `yaml:"description"`
+	Category    string  `yaml:"category"`
+	Display     display `yaml:"display"`
+	Auth        auth    `yaml:"auth"`
+	// Permissions puts the scopes of Auth into words.
+	Permissions []permission `yaml:"permissions"`
+	Actions     []action     `yaml:"actions"`
+	Reactions   []reaction   `yaml:"reactions"`
 }
 
 type auth struct {
@@ -137,6 +141,9 @@ func (m manifest) validate() error {
 	}
 	if err := m.Auth.validate(); err != nil {
 		return fmt.Errorf("auth: %w", err)
+	}
+	if err := m.validatePresentation(); err != nil {
+		return err
 	}
 	seen := map[string]bool{}
 	for _, a := range m.Actions {

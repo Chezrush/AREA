@@ -314,6 +314,39 @@ func (e ServiceAuthType) Valid() bool {
 	}
 }
 
+// Defines values for ServiceDisplayColor.
+const (
+	ServiceDisplayColorCassis    ServiceDisplayColor = "cassis"
+	ServiceDisplayColorCuracao   ServiceDisplayColor = "curacao"
+	ServiceDisplayColorGrenadine ServiceDisplayColor = "grenadine"
+	ServiceDisplayColorLitchi    ServiceDisplayColor = "litchi"
+	ServiceDisplayColorMandarine ServiceDisplayColor = "mandarine"
+	ServiceDisplayColorOrgeat    ServiceDisplayColor = "orgeat"
+	ServiceDisplayColorPistache  ServiceDisplayColor = "pistache"
+)
+
+// Valid indicates whether the value is a known member of the ServiceDisplayColor enum.
+func (e ServiceDisplayColor) Valid() bool {
+	switch e {
+	case ServiceDisplayColorCassis:
+		return true
+	case ServiceDisplayColorCuracao:
+		return true
+	case ServiceDisplayColorGrenadine:
+		return true
+	case ServiceDisplayColorLitchi:
+		return true
+	case ServiceDisplayColorMandarine:
+		return true
+	case ServiceDisplayColorOrgeat:
+		return true
+	case ServiceDisplayColorPistache:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoginJSONBodySession.
 const (
 	LoginJSONBodySessionBearer LoginJSONBodySession = "bearer"
@@ -563,6 +596,16 @@ type ParamsSchema struct {
 // ParamsSchemaType defines model for ParamsSchema.Type.
 type ParamsSchemaType string
 
+// Permission What one scope allows, in words.
+type Permission struct {
+	Description LocalizedText `json:"description"`
+
+	// Scope Name of the scope at the service. Several permissions can share it.
+	//
+	// Example: public_repo
+	Scope string `json:"scope"`
+}
+
 // Problem RFC 9457 Problem Details.
 type Problem struct {
 	// Code Example: request.not_found
@@ -713,18 +756,43 @@ type Service struct {
 	Auth    struct {
 		Type ServiceAuthType `json:"type"`
 	} `json:"auth"`
+
+	// Category What the service is about: `dev`, `streaming`, `music`, `organization` or `communication`.
+	// Clients translate it; the list may grow, so an unknown value goes with the others.
+	//
+	//
+	// Example: dev
+	Category    *string        `json:"category,omitempty"`
 	Description *LocalizedText `json:"description,omitempty"`
+
+	// Display How to draw a service whose logo the client does not have.
+	Display *ServiceDisplay `json:"display,omitempty"`
 
 	// Id Stable identifier of a service, an action or a reaction, from the catalogue.
 	//
 	// Example: github
-	Id        CatalogId     `json:"id"`
-	Name      LocalizedText `json:"name"`
-	Reactions []Component   `json:"reactions"`
+	Id   CatalogId     `json:"id"`
+	Name LocalizedText `json:"name"`
+
+	// Permissions What connecting the service allows. Absent when it asks for no permission.
+	Permissions *[]Permission `json:"permissions,omitempty"`
+	Reactions   []Component   `json:"reactions"`
 }
 
 // ServiceAuthType defines model for Service.Auth.Type.
 type ServiceAuthType string
+
+// ServiceDisplay How to draw a service whose logo the client does not have.
+type ServiceDisplay struct {
+	// Color Name of a colour token of the clients, which gives its value in each theme.
+	Color ServiceDisplayColor `json:"color"`
+
+	// Mark Example: Gh
+	Mark string `json:"mark"`
+}
+
+// ServiceDisplayColor Name of a colour token of the clients, which gives its value in each theme.
+type ServiceDisplayColor string
 
 // Session defines model for Session.
 type Session struct {

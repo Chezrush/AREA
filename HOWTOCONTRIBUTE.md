@@ -46,6 +46,8 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
    id: example
    manifest_version: 1
    name: { en: Example, fr: Exemple }
+   category: dev             # dev | streaming | music | organization | communication
+   display: { mark: Ex, color: cassis }   # two letters and a colour token, for a client without the logo
    auth:
      type: oauth2            # or: none, with no other key
      authorize_url: https://example.com/oauth/authorize
@@ -56,6 +58,9 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
      client_auth: header     # optional: header (default) or body, how the token endpoint takes the client secret
      client_id_env: EXAMPLE_CLIENT_ID
      client_secret_env: EXAMPLE_CLIENT_SECRET
+   permissions:              # what each scope allows, in words; a scope without wording is refused
+     - scope: read
+       description: { en: Read the items, fr: Lire les éléments }
    actions:
      - id: new_item
        description: { en: An item appears, fr: Un élément apparaît }

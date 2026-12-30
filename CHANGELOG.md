@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- `/about.json` says how to show each service (#483): what each permission allows in English and French, a two-letter mark with a colour token, and a category. Manifests declare them, and one that asks for a scope without wording stops `connector` at start-up.
 - Two condition operators (#479): `not_equals`, and `is_empty`, true for a missing value and for an empty text.
 - A workflow can be created paused (`enabled: false`) and have a `description` of at most 280 characters, and `PATCH /v1/workflows/{workflowId}` also changes the name and the description, without a new version (#473). `PUT` keeps the description and the state that it does not receive.
 - AI provider without account (#352): its reaction `classify` finds the category of a message with a versioned prompt. The prompts are files of `prompts/`, outside the source code, and the versions found at start-up are the ones that a workflow can choose. The only model is deterministic and calls nothing (`CONNECTOR_AI_MODEL_IMPL`, `CONNECTOR_AI_PROMPTS_DIR`). A deployment ships `prompts/`, and can still go back to a commit that has none.

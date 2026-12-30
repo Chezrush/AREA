@@ -825,12 +825,46 @@ components:
           additionalProperties: false
           properties:
             type: { type: string, enum: [oauth2, none] }
+        category:
+          type: string
+          description: |
+            What the service is about: `dev`, `streaming`, `music`, `organization` or `communication`.
+            Clients translate it; the list may grow, so an unknown value goes with the others.
+          pattern: "^[a-z][a-z0-9_]{0,63}$"
+          example: dev
+        display: { $ref: "#/components/schemas/ServiceDisplay" }
+        permissions:
+          type: array
+          description: What connecting the service allows. Absent when it asks for no permission.
+          items: { $ref: "#/components/schemas/Permission" }
         actions:
           type: array
           items: { $ref: "#/components/schemas/Component" }
         reactions:
           type: array
           items: { $ref: "#/components/schemas/Component" }
+    ServiceDisplay:
+      type: object
+      description: How to draw a service whose logo the client does not have.
+      required: [mark, color]
+      additionalProperties: false
+      properties:
+        mark: { type: string, pattern: "^[A-Z][a-z0-9]$", example: Gh }
+        color:
+          type: string
+          description: Name of a colour token of the clients, which gives its value in each theme.
+          enum: [mandarine, curacao, litchi, pistache, grenadine, orgeat, cassis]
+    Permission:
+      type: object
+      description: What one scope allows, in words.
+      required: [scope, description]
+      additionalProperties: false
+      properties:
+        scope:
+          type: string
+          description: Name of the scope at the service. Several permissions can share it.
+          example: public_repo
+        description: { $ref: "#/components/schemas/LocalizedText" }
     Component:
       type: object
       description: An action or a reaction.

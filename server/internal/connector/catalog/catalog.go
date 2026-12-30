@@ -145,6 +145,10 @@ func (m manifest) proto() (*connectorv1.Provider, error) {
 		Id:       m.ID,
 		Name:     m.Name.proto(),
 		AuthType: connectorv1.AuthType_AUTH_TYPE_NONE,
+		Category: m.Category,
+		Display:  &connectorv1.Display{Mark: m.Display.Mark, Color: m.Display.Color},
+
+		Permissions: m.permissionsProto(),
 	}
 	if m.Description != nil {
 		p.Description = m.Description.proto()

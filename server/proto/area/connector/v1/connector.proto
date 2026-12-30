@@ -165,6 +165,21 @@ enum AuthType {
   AUTH_TYPE_OAUTH2 = 2;
 }
 
+// Permission says in words what one scope of a provider allows.
+message Permission {
+  // Name of the scope at the provider. Several permissions can share it.
+  string scope = 1;
+  LocalizedText description = 2;
+}
+
+// Display is how clients draw a provider when they have no logo for it.
+message Display {
+  // Two letters.
+  string mark = 1;
+  // Name of a colour token of the clients, for example "cassis".
+  string color = 2;
+}
+
 // Provider is one service of the catalogue.
 message Provider {
   string id = 1;
@@ -174,6 +189,12 @@ message Provider {
   AuthType auth_type = 4;
   repeated Action actions = 5;
   repeated Reaction reactions = 6;
+  // What connecting the provider allows. Empty without scopes.
+  repeated Permission permissions = 7;
+  // What the provider is about: dev, streaming, music, organization or
+  // communication.
+  string category = 8;
+  Display display = 9;
 }
 
 // OutputType is the type of one published key.

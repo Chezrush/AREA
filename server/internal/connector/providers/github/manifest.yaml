@@ -4,6 +4,8 @@ id: github
 manifest_version: 1
 name: { en: GitHub, fr: GitHub }
 description: { en: "Follow the issues of a repository and answer them", fr: "Suivre les issues d'un dépôt et y répondre" }
+category: dev
+display: { mark: Gh, color: cassis }
 auth:
   type: oauth2
   authorize_url: https://github.com/login/oauth/authorize
@@ -14,6 +16,11 @@ auth:
   client_auth: body
   client_id_env: GITHUB_CLIENT_ID
   client_secret_env: GITHUB_CLIENT_SECRET
+permissions:
+  - scope: public_repo
+    description: { en: "Read the public repositories and their issues", fr: "Lire les dépôts publics et leurs issues" }
+  - scope: public_repo
+    description: { en: "Write to the public repositories: AREA only comments on issues", fr: "Écrire dans les dépôts publics : AREA ne fait qu'y commenter des issues" }
 actions:
   - id: new_issue
     description: { en: "An issue is opened in a repository", fr: "Une issue est ouverte dans un dépôt" }
