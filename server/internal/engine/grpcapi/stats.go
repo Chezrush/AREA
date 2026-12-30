@@ -28,9 +28,7 @@ func (s *Server) GetRunStats(ctx context.Context, req *enginev1.GetRunStatsReque
 	var period *runs.PeriodError
 	switch {
 	case errors.As(err, &period):
-		return nil, apperr.ToGRPC(errorDomain, apperr.Invalid(apperr.Field{
-			Pointer: "/" + period.Field, Code: apperr.ValidationInvalid, Message: period.Message,
-		}))
+		return nil, invalidPeriod(period)
 	case err != nil:
 		s.logger.ErrorContext(ctx, "count runs failed", slog.Any("error", err))
 		return nil, apiError(apperr.EngineUnavailable, "statistics not read, retry later")

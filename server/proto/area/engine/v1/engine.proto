@@ -9,8 +9,8 @@ import "google/protobuf/timestamp.proto";
 // runs and their steps.
 //
 // Callers: workflow (SetHook), connector (RecordEvents, webhooks after the
-// MVP), gateway (ListRuns, GetRun, GetRunStats). Those three read the user from
-// the signed internal token issued by gateway, never from the request.
+// MVP), gateway (ListRuns, CountRuns, GetRun, GetRunStats). Those four read the
+// user from the signed internal token issued by gateway, never from the request.
 //
 // Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
 // the stable code of the HTTP API and whose domain is "area.engine".
@@ -37,10 +37,20 @@ service EngineService {
   // UNAVAILABLE (database down).
   rpc RecordEvents(RecordEventsRequest) returns (RecordEventsResponse);
 
-  // ListRuns lists the caller's runs, newest first, cursor-paginated.
+  // ListRuns lists the caller's runs, newest first, cursor-paginated. Filters
+  // combine: a run is listed when it passes all of them. A workflow of another
+  // user lists nothing, it is not NOT_FOUND.
   //
-  // Errors: INVALID_ARGUMENT (bad cursor or limit).
+  // Errors: INVALID_ARGUMENT (request.validation_failed with a BadRequest
+  // detail: "from" after "to"; request.invalid: any other bad value).
   rpc ListRuns(ListRunsRequest) returns (ListRunsResponse);
+
+  // CountRuns counts the caller's runs by status and by group. With the same
+  // filters, each count is the number of runs that ListRuns lists for that
+  // status or group over all its pages.
+  //
+  // Errors: those of ListRuns.
+  rpc CountRuns(CountRunsRequest) returns (CountRunsResponse);
 
   // GetRun returns one run of the caller with its steps. Another user's run
   // is NOT_FOUND, never PERMISSION_DENIED.
@@ -142,6 +152,17 @@ enum RunStatus {
   RUN_STATUS_EXPIRED = 8;
 }
 
+// RunGroup is a set of runs that the clients filter on.
+enum RunGroup {
+  RUN_GROUP_UNSPECIFIED = 0;
+  // The user has something to do: the run waits for a review, or it failed
+  // because a connection is missing or no longer authorized. A failed run stays
+  // in the group once the service is connected again: it is never rewritten.
+  RUN_GROUP_ATTENTION = 1;
+  // Suspended, rejected or expired.
+  RUN_GROUP_REVIEW = 2;
+}
+
 // StepStatus is the state of one step.
 enum StepStatus {
   STEP_STATUS_UNSPECIFIED = 0;
@@ -187,6 +208,11 @@ message Run {
   // Node whose step failed; empty when none did. Filled by ListRuns, which
   // carries no steps, and by GetRun.
   string failed_node_id = 11;
+  // Set while the run is retrying: when its next attempt is due. It is in the
+  // past while that attempt runs.
+  google.protobuf.Timestamp next_retry_at = 12;
+  // Last node that recorded a result, retries included; empty before the first.
+  string last_node_id = 13;
 }
 
 // ListRunsRequest filters and paginates the caller's runs.
@@ -197,6 +223,16 @@ message ListRunsRequest {
   int32 limit = 2;
   // Opaque cursor from a previous response; empty for the first page.
   string cursor = 3;
+  // Optional: only the runs of these workflows, 1000 at most.
+  repeated string workflow_ids = 4;
+  // Optional: only the runs in one of these states.
+  repeated RunStatus statuses = 5;
+  // Optional: only the runs of this group.
+  RunGroup group = 6;
+  // Optional: only the runs created at this time or later.
+  google.protobuf.Timestamp from = 7;
+  // Optional: only the runs created before this time.
+  google.protobuf.Timestamp to = 8;
 }
 
 // ListRunsResponse is one page of runs.
@@ -204,6 +240,32 @@ message ListRunsResponse {
   repeated Run runs = 1;
   // Empty on the last page.
   string next_cursor = 2;
+}
+
+// CountRunsRequest selects the runs to count, with the filters of
+// ListRunsRequest that do not name a status.
+message CountRunsRequest {
+  string workflow_id = 1;
+  repeated string workflow_ids = 2;
+  google.protobuf.Timestamp from = 3;
+  google.protobuf.Timestamp to = 4;
+}
+
+// CountRunsResponse has one count per status and per group, and their total.
+message CountRunsResponse {
+  int64 total = 1;
+  int64 queued = 2;
+  int64 running = 3;
+  int64 retrying = 4;
+  int64 suspended = 5;
+  int64 succeeded = 6;
+  int64 failed = 7;
+  int64 rejected = 8;
+  int64 expired = 9;
+  // RUN_GROUP_ATTENTION.
+  int64 attention = 10;
+  // RUN_GROUP_REVIEW.
+  int64 review = 11;
 }
 
 // GetRunRequest names one run.

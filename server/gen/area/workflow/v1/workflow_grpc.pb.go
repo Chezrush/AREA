@@ -27,6 +27,8 @@ const (
 	WorkflowService_ListVersions_FullMethodName       = "/area.workflow.v1.WorkflowService/ListVersions"
 	WorkflowService_GetVersionByNumber_FullMethodName = "/area.workflow.v1.WorkflowService/GetVersionByNumber"
 	WorkflowService_RestoreVersion_FullMethodName     = "/area.workflow.v1.WorkflowService/RestoreVersion"
+	WorkflowService_DescribeVersions_FullMethodName   = "/area.workflow.v1.WorkflowService/DescribeVersions"
+	WorkflowService_FindByName_FullMethodName         = "/area.workflow.v1.WorkflowService/FindByName"
 	WorkflowService_List_FullMethodName               = "/area.workflow.v1.WorkflowService/List"
 	WorkflowService_Patch_FullMethodName              = "/area.workflow.v1.WorkflowService/Patch"
 	WorkflowService_SetEnabled_FullMethodName         = "/area.workflow.v1.WorkflowService/SetEnabled"
@@ -102,8 +104,7 @@ type WorkflowServiceClient interface {
 	Get(ctx context.Context, in *GetRequest, opts ...grpc.CallOption) (*GetResponse, error)
 	// GetVersion returns one immutable version by its identifier: the same
 	// identifier gives the same graph, whatever happened to the workflow since,
-	// until the workflow is deleted. gateway calls it too, for the version number
-	// and the node kinds that the HTTP API shows on a run.
+	// until the workflow is deleted.
 	//
 	// Errors: NOT_FOUND (unknown, deleted or another user's: retrying cannot
 	// succeed), INVALID_ARGUMENT, UNAVAILABLE.
@@ -125,6 +126,19 @@ type WorkflowServiceClient interface {
 	//
 	// Errors: those of GetVersionByNumber and of Update.
 	RestoreVersion(ctx context.Context, in *RestoreVersionRequest, opts ...grpc.CallOption) (*RestoreVersionResponse, error)
+	// DescribeVersions gives what a list of runs shows of several versions at
+	// once: the workflow's current name and the nodes without their parameters. A
+	// version that is unknown, deleted or another user's is left out.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: more than 100 identifiers, or one
+	// that is not a UUID), UNAVAILABLE.
+	DescribeVersions(ctx context.Context, in *DescribeVersionsRequest, opts ...grpc.CallOption) (*DescribeVersionsResponse, error)
+	// FindByName returns the caller's workflows whose name contains a text,
+	// whatever the case and the accents, newest first, 1000 at most.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: text empty, over 100 characters
+	// or with a null one), UNAVAILABLE.
+	FindByName(ctx context.Context, in *FindByNameRequest, opts ...grpc.CallOption) (*FindByNameResponse, error)
 	// List returns the caller's workflows, newest first, cursor-paginated.
 	//
 	// Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
@@ -245,6 +259,26 @@ func (c *workflowServiceClient) RestoreVersion(ctx context.Context, in *RestoreV
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RestoreVersionResponse)
 	err := c.cc.Invoke(ctx, WorkflowService_RestoreVersion_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) DescribeVersions(ctx context.Context, in *DescribeVersionsRequest, opts ...grpc.CallOption) (*DescribeVersionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DescribeVersionsResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_DescribeVersions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *workflowServiceClient) FindByName(ctx context.Context, in *FindByNameRequest, opts ...grpc.CallOption) (*FindByNameResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(FindByNameResponse)
+	err := c.cc.Invoke(ctx, WorkflowService_FindByName_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -378,8 +412,7 @@ type WorkflowServiceServer interface {
 	Get(context.Context, *GetRequest) (*GetResponse, error)
 	// GetVersion returns one immutable version by its identifier: the same
 	// identifier gives the same graph, whatever happened to the workflow since,
-	// until the workflow is deleted. gateway calls it too, for the version number
-	// and the node kinds that the HTTP API shows on a run.
+	// until the workflow is deleted.
 	//
 	// Errors: NOT_FOUND (unknown, deleted or another user's: retrying cannot
 	// succeed), INVALID_ARGUMENT, UNAVAILABLE.
@@ -401,6 +434,19 @@ type WorkflowServiceServer interface {
 	//
 	// Errors: those of GetVersionByNumber and of Update.
 	RestoreVersion(context.Context, *RestoreVersionRequest) (*RestoreVersionResponse, error)
+	// DescribeVersions gives what a list of runs shows of several versions at
+	// once: the workflow's current name and the nodes without their parameters. A
+	// version that is unknown, deleted or another user's is left out.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: more than 100 identifiers, or one
+	// that is not a UUID), UNAVAILABLE.
+	DescribeVersions(context.Context, *DescribeVersionsRequest) (*DescribeVersionsResponse, error)
+	// FindByName returns the caller's workflows whose name contains a text,
+	// whatever the case and the accents, newest first, 1000 at most.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: text empty, over 100 characters
+	// or with a null one), UNAVAILABLE.
+	FindByName(context.Context, *FindByNameRequest) (*FindByNameResponse, error)
 	// List returns the caller's workflows, newest first, cursor-paginated.
 	//
 	// Errors: INVALID_ARGUMENT (request.invalid: bad cursor or limit),
@@ -470,6 +516,12 @@ func (UnimplementedWorkflowServiceServer) GetVersionByNumber(context.Context, *G
 }
 func (UnimplementedWorkflowServiceServer) RestoreVersion(context.Context, *RestoreVersionRequest) (*RestoreVersionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RestoreVersion not implemented")
+}
+func (UnimplementedWorkflowServiceServer) DescribeVersions(context.Context, *DescribeVersionsRequest) (*DescribeVersionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DescribeVersions not implemented")
+}
+func (UnimplementedWorkflowServiceServer) FindByName(context.Context, *FindByNameRequest) (*FindByNameResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method FindByName not implemented")
 }
 func (UnimplementedWorkflowServiceServer) List(context.Context, *ListRequest) (*ListResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method List not implemented")
@@ -654,6 +706,42 @@ func _WorkflowService_RestoreVersion_Handler(srv interface{}, ctx context.Contex
 	return interceptor(ctx, in, info, handler)
 }
 
+func _WorkflowService_DescribeVersions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DescribeVersionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).DescribeVersions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_DescribeVersions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).DescribeVersions(ctx, req.(*DescribeVersionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _WorkflowService_FindByName_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(FindByNameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(WorkflowServiceServer).FindByName(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: WorkflowService_FindByName_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(WorkflowServiceServer).FindByName(ctx, req.(*FindByNameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _WorkflowService_List_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListRequest)
 	if err := dec(in); err != nil {
@@ -800,6 +888,14 @@ var WorkflowService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RestoreVersion",
 			Handler:    _WorkflowService_RestoreVersion_Handler,
+		},
+		{
+			MethodName: "DescribeVersions",
+			Handler:    _WorkflowService_DescribeVersions_Handler,
+		},
+		{
+			MethodName: "FindByName",
+			Handler:    _WorkflowService_FindByName_Handler,
 		},
 		{
 			MethodName: "List",

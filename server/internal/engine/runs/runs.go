@@ -41,7 +41,9 @@ type Run struct {
 	CreatedAt         time.Time
 	StartedAt         *time.Time
 	FinishedAt        *time.Time
-	Steps             []Step // set by Get only
+	NextRetryAt       *time.Time // set while the run is retrying
+	LastNodeID        string     // last node that recorded a result; empty before the first
+	Steps             []Step     // set by Get only
 }
 
 // Step is one node executed in a run.
@@ -58,9 +60,11 @@ type Step struct {
 
 // Filter selects one page of runs.
 type Filter struct {
-	WorkflowID uuid.UUID // zero: every workflow
-	Limit      int       // 1 to MaxLimit
-	Cursor     string    // from a previous page; empty for the first
+	Selection
+	Statuses []string // nil: every status
+	Group    Group
+	Limit    int    // 1 to MaxLimit
+	Cursor   string // from a previous page; empty for the first
 }
 
 // Clock gives the current time.
@@ -82,10 +86,19 @@ func New(database db.DBTX, clock Clock) *Store {
 // List returns the user's runs, newest first, and the cursor of the next
 // page, empty on the last one.
 func (s *Store) List(ctx context.Context, userID uuid.UUID, f Filter) ([]Run, string, error) {
+	if err := f.check(); err != nil {
+		return nil, "", err
+	}
 	params := db.ListRunsParams{
-		UserID:     pgUUID(userID),
-		WorkflowID: pgtype.UUID{Bytes: f.WorkflowID, Valid: f.WorkflowID != uuid.UUID{}},
-		RowLimit:   int32(f.Limit + 1), //nolint:gosec // G115: the caller bounds Limit
+		UserID:         pgUUID(userID),
+		WorkflowID:     optionalUUID(f.WorkflowID),
+		WorkflowIds:    f.workflows(),
+		Statuses:       f.statuses(),
+		Attention:      f.Group == Attention,
+		AttentionCodes: attentionCodes,
+		CreatedFrom:    optionalTimestamp(f.From),
+		CreatedBefore:  optionalTimestamp(f.To),
+		RowLimit:       int32(f.Limit + 1), //nolint:gosec // G115: the caller bounds Limit
 	}
 	if f.Cursor != "" {
 		c, err := decodeCursor(f.Cursor)
@@ -167,9 +180,11 @@ func toRun(r db.GetRunRow) (Run, error) {
 		Status:            r.Status,
 		ErrorCode:         r.ErrorCode.String,
 		FailedNodeID:      r.FailedNodeID,
+		LastNodeID:        r.LastNodeID,
 		CreatedAt:         r.CreatedAt.Time,
 		StartedAt:         optionalTime(r.StartedAt),
 		FinishedAt:        optionalTime(r.FinishedAt),
+		NextRetryAt:       optionalTime(r.NextRetryAt),
 	}
 	if err := json.Unmarshal(r.TriggerOutputs, &run.TriggerOutputs); err != nil {
 		return Run{}, fmt.Errorf("runs: trigger outputs of %s: %w", run.ID, err)

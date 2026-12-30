@@ -51,6 +51,7 @@ type Run struct {
 	FinishedAt        pgtype.Timestamptz
 	TriggerProviderID pgtype.Text
 	TraceID           pgtype.Text
+	NextRetryAt       pgtype.Timestamptz
 }
 
 type RunStep struct {

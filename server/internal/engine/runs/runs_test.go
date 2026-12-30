@@ -146,6 +146,9 @@ VALUES (gen_random_uuid(), $1, 'trigger', 'succeeded', 1, '{}', '{"title": "Bug"
 	if err != nil {
 		t.Fatal(err)
 	}
+	if r.FailedNodeID != "2" || r.LastNodeID != "2" {
+		t.Fatalf("run = %+v", r)
+	}
 	if len(r.Steps) != 2 || r.Steps[0].NodeID != "trigger" || r.Steps[1].NodeID != "2" {
 		t.Fatalf("steps = %+v", r.Steps)
 	}

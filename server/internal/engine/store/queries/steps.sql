@@ -40,7 +40,7 @@ WHERE run_steps.status NOT IN ('succeeded', 'failed', 'skipped');
 
 -- name: StartRun :exec
 UPDATE runs
-SET status = 'running', started_at = COALESCE(started_at, @now)
+SET status = 'running', started_at = COALESCE(started_at, @now), next_retry_at = NULL
 WHERE id = @id AND status IN ('queued', 'retrying');
 
 -- name: FinishRun :one
@@ -50,11 +50,12 @@ UPDATE runs
 SET status      = @status,
     error_code  = sqlc.narg(error_code),
     started_at  = COALESCE(started_at, @now),
-    finished_at = @now
+    finished_at = @now,
+    next_retry_at = NULL
 WHERE id = @id AND status NOT IN ('succeeded', 'failed', 'rejected', 'expired')
 RETURNING created_at, trace_id;
 
 -- name: MarkRunRetrying :exec
 UPDATE runs
-SET status = 'retrying', started_at = COALESCE(started_at, @now)
-WHERE id = @id AND status IN ('queued', 'running');
+SET status = 'retrying', started_at = COALESCE(started_at, @now), next_retry_at = @next_retry_at
+WHERE id = @id AND status IN ('queued', 'running', 'retrying');

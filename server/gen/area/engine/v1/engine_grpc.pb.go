@@ -22,6 +22,7 @@ const (
 	EngineService_SetHook_FullMethodName      = "/area.engine.v1.EngineService/SetHook"
 	EngineService_RecordEvents_FullMethodName = "/area.engine.v1.EngineService/RecordEvents"
 	EngineService_ListRuns_FullMethodName     = "/area.engine.v1.EngineService/ListRuns"
+	EngineService_CountRuns_FullMethodName    = "/area.engine.v1.EngineService/CountRuns"
 	EngineService_GetRun_FullMethodName       = "/area.engine.v1.EngineService/GetRun"
 	EngineService_GetRunStats_FullMethodName  = "/area.engine.v1.EngineService/GetRunStats"
 )
@@ -34,8 +35,8 @@ const (
 // runs and their steps.
 //
 // Callers: workflow (SetHook), connector (RecordEvents, webhooks after the
-// MVP), gateway (ListRuns, GetRun, GetRunStats). Those three read the user from
-// the signed internal token issued by gateway, never from the request.
+// MVP), gateway (ListRuns, CountRuns, GetRun, GetRunStats). Those four read the
+// user from the signed internal token issued by gateway, never from the request.
 //
 // Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
 // the stable code of the HTTP API and whose domain is "area.engine".
@@ -60,10 +61,19 @@ type EngineServiceClient interface {
 	// Errors: NOT_FOUND (unknown hook), INVALID_ARGUMENT (empty external_id),
 	// UNAVAILABLE (database down).
 	RecordEvents(ctx context.Context, in *RecordEventsRequest, opts ...grpc.CallOption) (*RecordEventsResponse, error)
-	// ListRuns lists the caller's runs, newest first, cursor-paginated.
+	// ListRuns lists the caller's runs, newest first, cursor-paginated. Filters
+	// combine: a run is listed when it passes all of them. A workflow of another
+	// user lists nothing, it is not NOT_FOUND.
 	//
-	// Errors: INVALID_ARGUMENT (bad cursor or limit).
+	// Errors: INVALID_ARGUMENT (request.validation_failed with a BadRequest
+	// detail: "from" after "to"; request.invalid: any other bad value).
 	ListRuns(ctx context.Context, in *ListRunsRequest, opts ...grpc.CallOption) (*ListRunsResponse, error)
+	// CountRuns counts the caller's runs by status and by group. With the same
+	// filters, each count is the number of runs that ListRuns lists for that
+	// status or group over all its pages.
+	//
+	// Errors: those of ListRuns.
+	CountRuns(ctx context.Context, in *CountRunsRequest, opts ...grpc.CallOption) (*CountRunsResponse, error)
 	// GetRun returns one run of the caller with its steps. Another user's run
 	// is NOT_FOUND, never PERMISSION_DENIED.
 	GetRun(ctx context.Context, in *GetRunRequest, opts ...grpc.CallOption) (*GetRunResponse, error)
@@ -118,6 +128,16 @@ func (c *engineServiceClient) ListRuns(ctx context.Context, in *ListRunsRequest,
 	return out, nil
 }
 
+func (c *engineServiceClient) CountRuns(ctx context.Context, in *CountRunsRequest, opts ...grpc.CallOption) (*CountRunsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CountRunsResponse)
+	err := c.cc.Invoke(ctx, EngineService_CountRuns_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *engineServiceClient) GetRun(ctx context.Context, in *GetRunRequest, opts ...grpc.CallOption) (*GetRunResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetRunResponse)
@@ -146,8 +166,8 @@ func (c *engineServiceClient) GetRunStats(ctx context.Context, in *GetRunStatsRe
 // runs and their steps.
 //
 // Callers: workflow (SetHook), connector (RecordEvents, webhooks after the
-// MVP), gateway (ListRuns, GetRun, GetRunStats). Those three read the user from
-// the signed internal token issued by gateway, never from the request.
+// MVP), gateway (ListRuns, CountRuns, GetRun, GetRunStats). Those four read the
+// user from the signed internal token issued by gateway, never from the request.
 //
 // Errors are standard gRPC codes with a google.rpc.ErrorInfo whose reason is
 // the stable code of the HTTP API and whose domain is "area.engine".
@@ -172,10 +192,19 @@ type EngineServiceServer interface {
 	// Errors: NOT_FOUND (unknown hook), INVALID_ARGUMENT (empty external_id),
 	// UNAVAILABLE (database down).
 	RecordEvents(context.Context, *RecordEventsRequest) (*RecordEventsResponse, error)
-	// ListRuns lists the caller's runs, newest first, cursor-paginated.
+	// ListRuns lists the caller's runs, newest first, cursor-paginated. Filters
+	// combine: a run is listed when it passes all of them. A workflow of another
+	// user lists nothing, it is not NOT_FOUND.
 	//
-	// Errors: INVALID_ARGUMENT (bad cursor or limit).
+	// Errors: INVALID_ARGUMENT (request.validation_failed with a BadRequest
+	// detail: "from" after "to"; request.invalid: any other bad value).
 	ListRuns(context.Context, *ListRunsRequest) (*ListRunsResponse, error)
+	// CountRuns counts the caller's runs by status and by group. With the same
+	// filters, each count is the number of runs that ListRuns lists for that
+	// status or group over all its pages.
+	//
+	// Errors: those of ListRuns.
+	CountRuns(context.Context, *CountRunsRequest) (*CountRunsResponse, error)
 	// GetRun returns one run of the caller with its steps. Another user's run
 	// is NOT_FOUND, never PERMISSION_DENIED.
 	GetRun(context.Context, *GetRunRequest) (*GetRunResponse, error)
@@ -208,6 +237,9 @@ func (UnimplementedEngineServiceServer) RecordEvents(context.Context, *RecordEve
 }
 func (UnimplementedEngineServiceServer) ListRuns(context.Context, *ListRunsRequest) (*ListRunsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListRuns not implemented")
+}
+func (UnimplementedEngineServiceServer) CountRuns(context.Context, *CountRunsRequest) (*CountRunsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CountRuns not implemented")
 }
 func (UnimplementedEngineServiceServer) GetRun(context.Context, *GetRunRequest) (*GetRunResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetRun not implemented")
@@ -290,6 +322,24 @@ func _EngineService_ListRuns_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EngineService_CountRuns_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CountRunsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).CountRuns(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_CountRuns_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).CountRuns(ctx, req.(*CountRunsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EngineService_GetRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetRunRequest)
 	if err := dec(in); err != nil {
@@ -344,6 +394,10 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ListRuns",
 			Handler:    _EngineService_ListRuns_Handler,
+		},
+		{
+			MethodName: "CountRuns",
+			Handler:    _EngineService_CountRuns_Handler,
 		},
 		{
 			MethodName: "GetRun",
