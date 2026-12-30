@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-27",
+  "category": "organization",
+  "color": "orgeat",
+  "name": {"en": "Book the hour", "fr": "Bloque l’heure"},
+  "summary": {
+    "en": "A new GitHub issue books an hour in your Google calendar.",
+    "fr": "Une nouvelle issue GitHub réserve une heure dans ton agenda Google."
+  },
+  "description": {
+    "en": "When an issue is opened in your GitHub repository, an event with its title and its link is created in your Google calendar, from the time it was opened.",
+    "fr": "Quand une issue est ouverte dans ton dépôt GitHub, un événement avec son titre et son lien est créé dans ton agenda Google, à partir de l’heure de son ouverture."
+  },
+  "steps": {
+    "trigger": {"en": "An issue is opened", "fr": "Une issue est ouverte"},
+    "event": {"en": "Create an event", "fr": "Créer un événement"}
+  },
+  "settings": [
+    {
+      "nodeId": "trigger",
+      "param": "repository",
+      "label": {"en": "Watched repository (owner/name)", "fr": "Dépôt surveillé (propriétaire/nom)"},
+      "example": "octocat/hello-world"
+    },
+    {
+      "nodeId": "event",
+      "param": "title",
+      "label": {"en": "Title of the event", "fr": "Titre de l’événement"},
+      "suggestion": {"en": "Issue: {{ trigger.title }}", "fr": "Issue : {{ trigger.title }}"}
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {"id": "trigger", "kind": "trigger", "serviceId": "github", "componentId": "new_issue", "params": {}},
+      {"id": "event", "kind": "reaction", "serviceId": "google", "componentId": "create_event", "params": {"start": "{{ trigger.created_at }}", "duration_minutes": 60, "description": "{{ trigger.url }}"}}
+    ],
+    "edges": [
+      {"from": "trigger", "to": "event", "branch": "next"}
+    ]
+  }
+}

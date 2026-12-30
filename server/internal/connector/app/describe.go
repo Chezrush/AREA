@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"strings"
 
 	"golang.org/x/oauth2"
 
@@ -60,4 +61,24 @@ func kind(err error) string {
 	default:
 		return "other"
 	}
+}
+
+// ProviderFailure tells what the provider answered in err, for the user who reads
+// the run: the HTTP status, 0 without an answer, and a reason from a closed list.
+// Like describe, it never repeats the text of an error.
+func ProviderFailure(err error) (status int, reason string) {
+	if refused, ok := errors.AsType[*oauth2.RetrieveError](err); ok && refused.Response != nil {
+		return refused.Response.StatusCode, ""
+	}
+	if limited, ok := rateLimit(err); ok {
+		return limited.Status, ""
+	}
+	if answered, ok := errors.AsType[catalog.StatusError](err); ok {
+		why, _ := errors.AsType[catalog.ReasonError](err)
+		return int(answered), string(why)
+	}
+	if why := kind(err); why != "other" {
+		return 0, strings.ReplaceAll(why, " ", "_")
+	}
+	return 0, ""
 }

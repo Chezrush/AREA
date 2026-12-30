@@ -29,6 +29,9 @@ func TestEvaluate(t *testing.T) {
 		{"equals is case-sensitive", "Bug", remote.Equals, new("bug"), false},
 		{"equals empty texts", "", remote.Equals, new(""), true},
 		{"equals a number as text", 7.0, remote.Equals, new("7"), true},
+		{"not equals", "bug", remote.NotEquals, new("ui"), true},
+		{"not equals same", false, remote.NotEquals, new("false"), false},
+		{"not equals is case-sensitive", "Bug", remote.NotEquals, new("bug"), true},
 		{"contains", "bug,ui", remote.Contains, new("ui"), true},
 		{"contains is case-sensitive", "BUG", remote.Contains, new("bug"), false},
 		{"contains empty literal", "x", remote.Contains, new(""), true},
@@ -40,6 +43,10 @@ func TestEvaluate(t *testing.T) {
 		{"less than false", "5", remote.LessThan, new("4"), false},
 		{"exists", "", remote.Exists, nil, true},
 		{"exists missing", nil, remote.Exists, nil, false},
+		{"is empty missing", nil, remote.IsEmpty, nil, true},
+		{"is empty text", "", remote.IsEmpty, nil, true},
+		{"is empty with a space", " ", remote.IsEmpty, nil, false},
+		{"is empty false", false, remote.IsEmpty, nil, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -65,6 +72,7 @@ func TestEvaluateErrors(t *testing.T) {
 		code  string
 	}{
 		{"missing value", remote.Test{Value: "{{ trigger.v }}", Operator: remote.Equals, CompareTo: new("a")}, nil, template.CodeMissingValue},
+		{"not equals with a missing value", remote.Test{Value: "{{ trigger.v }}", Operator: remote.NotEquals, CompareTo: new("a")}, nil, template.CodeMissingValue},
 		{"text in numeric comparison", remote.Test{Value: "{{ trigger.v }}", Operator: remote.GreaterThan, CompareTo: new("9")}, "ten", condition.CodeNotANumber},
 		{"empty literal in numeric comparison", remote.Test{Value: "{{ trigger.v }}", Operator: remote.LessThan, CompareTo: new("")}, "1", condition.CodeNotANumber},
 		{"NaN refused", remote.Test{Value: "{{ trigger.v }}", Operator: remote.GreaterThan, CompareTo: new("1")}, "NaN", condition.CodeNotANumber},

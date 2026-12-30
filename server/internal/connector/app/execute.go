@@ -12,6 +12,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/structpb"
 
+	"github.com/Chezrush/AREA/server/internal/connector/catalog"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
@@ -119,20 +120,33 @@ func (r *Runner) Execute(ctx context.Context, reaction Component, key string) (*
 func (r *Runner) run(ctx context.Context, reaction Component, key string) (*structpb.Struct, error) {
 	provider := r.providers[reaction.ProviderID]
 	component := provider.Reactions[reaction.ID]
+	// inTime ends when one ProviderTimeout is left to ctx, which Execute bounds.
+	inTime, cancel := context.WithTimeout(ctx, r.settings.Lease/2-r.connections.settings.ProviderTimeout)
+	defer cancel()
 	s, err := r.open(ctx, reaction, provider.OAuth)
 	if err != nil {
 		return nil, err
 	}
-	values, err := component.Handler(ctx, s.call, key)
+	var values map[string]any
+	err = r.attempt(ctx, reaction, &s, func(call catalog.Call) error {
+		// Cut short, the request could have its effect without an answer, and be
+		// sent again under the same key. Renewing the token may have used the time.
+		if inTime.Err() != nil {
+			return apperr.New(apperr.ProviderUnavailable, "Too little time was left to call the service.")
+		}
+		var err error
+		values, err = component.Handler(ctx, call, key)
+		return err
+	})
 	if err != nil {
-		return nil, r.failure(ctx, reaction, s, err)
+		return nil, err
 	}
 	outputs, err := publish(component.Outputs, values)
 	if err != nil {
 		// The effect happened, and repeating it cannot help.
 		r.connections.logger.ErrorContext(ctx, "unreadable outputs of a reaction",
 			slog.String("provider", reaction.ProviderID), slog.String("component", reaction.ID))
-		return &structpb.Struct{}, nil //nolint:nilerr // the effect happened, see above
+		return &structpb.Struct{}, nil
 	}
 	return outputs, nil
 }

@@ -99,6 +99,9 @@ provider manifests in `connector` (ADR 0015), called over gRPC (ADR 0011).
 a review that gets no answer. No ticket covers them on 2026-12-21; #106 (freeze the feature selection for
 the final product) is where the group decides whether AI-REVIEW and ENG-RETRY stay.
 
+**Update, 2026-12-27**: the dead letter store (#341) and replaying a failed run (#342) are built. See items 16
+and 21 of the [architecture](../architecture/README.md).
+
 ## Related ADRs
 
 - [ADR 0003](0003-modele-moteur-workflows.md): engine model, superseded in part by this ADR
