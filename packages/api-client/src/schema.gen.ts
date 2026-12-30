@@ -252,15 +252,17 @@ export interface paths {
          *     `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node`, `workflow.invalid_edge`,
          *     `workflow.unknown_component`, `workflow.invalid_param`, `workflow.invalid_reference`,
          *     `workflow.invalid_node_id` (duplicate, or `trigger` misused), `template.syntax`, and the
-         *     `validation.*` codes (`/name` with a null character, a missing condition...). Over 100 nodes,
+         *     `validation.*` codes (`/name` with a null character, `/description` with a control character, a
+         *     missing condition...). Over 100 nodes,
          *     256 KiB for the graph (in its internal encoding) or 50 references in one value, the code is
          *     `validation.too_long`.
          *
          *     `409 workflow.limit_reached`: the user already has the maximum number of workflows, 100 by
          *     default.
          *
-         *     A new workflow is enabled. `503 server.unavailable` can leave it saved while the engine that
-         *     watches its trigger was not told: repeat the request with the same `Idempotency-Key`.
+         *     A new workflow is enabled, unless `enabled` is false. `503 server.unavailable` can leave it
+         *     saved while the engine that watches its trigger was not told: repeat the request with the same
+         *     `Idempotency-Key`.
          */
         post: operations["createWorkflow"];
         delete?: never;
@@ -285,7 +287,8 @@ export interface paths {
         get: operations["getWorkflow"];
         /**
          * Save a new version of a workflow
-         * @description Same checks and codes as the creation, plus `workflow.not_found`. Earlier versions are kept
+         * @description Same checks and codes as the creation, plus `workflow.not_found`. Without `description` or
+         *     `enabled`, the stored value is kept: a paused workflow stays paused. Earlier versions are kept
          *     unchanged for the runs that used them. `503 server.unavailable` can leave the new version
          *     saved while the engine was not told: repeat the request.
          */
@@ -300,9 +303,11 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Enable or disable a workflow, without creating a version
-         * @description Codes: `auth.unauthenticated`, `workflow.not_found`. `503 server.unavailable` can leave the
-         *     new state saved while the engine was not told: repeat the request.
+         * Enable, disable, rename or describe a workflow, without creating a version
+         * @description Changes the fields sent and keeps the others; at least one is required
+         *     (`validation.required`). Codes: `auth.unauthenticated`, `workflow.not_found`. When `enabled` is
+         *     sent, `503 server.unavailable` can leave the change saved while the engine was not told: repeat
+         *     the request.
          */
         patch: operations["setWorkflowEnabled"];
         trace?: never;
@@ -572,10 +577,17 @@ export interface components {
              */
             branch: "next" | "true" | "false";
         };
+        /**
+         * @description What the workflow is for, on one line: no control character. An empty text removes it, and a
+         *     workflow without one omits the field.
+         * @example Tell the team on Discord when a bug is reported
+         */
+        WorkflowDescription: string;
         Workflow: {
             /** Format: uuid */
             id: string;
             name: string;
+            description?: components["schemas"]["WorkflowDescription"];
             enabled: boolean;
             version: number;
             graph: components["schemas"]["Graph"];
@@ -790,6 +802,9 @@ export interface components {
             content: {
                 "application/json": {
                     name: string;
+                    description?: components["schemas"]["WorkflowDescription"];
+                    /** @description Omitted, a new workflow is enabled and an existing one keeps its state. */
+                    enabled?: boolean;
                     graph: components["schemas"]["Graph"];
                 };
             };
@@ -1333,12 +1348,14 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    enabled: boolean;
+                    enabled?: boolean;
+                    name?: string;
+                    description?: components["schemas"]["WorkflowDescription"];
                 };
             };
         };
         responses: {
-            /** @description The workflow with its new state. */
+            /** @description The workflow with its changes. */
             200: {
                 headers: {
                     "X-Request-ID": components["headers"]["RequestID"];

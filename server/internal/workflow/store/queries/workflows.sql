@@ -1,7 +1,8 @@
 -- name: CreateWorkflow :one
 -- Followed by CreateWorkflowVersion in the same transaction: the commit fails without it.
-INSERT INTO workflows (id, user_id, name, enabled, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(name), sqlc.arg(enabled), sqlc.arg(now), sqlc.arg(now))
+INSERT INTO workflows (id, user_id, name, description, enabled, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(name), sqlc.arg(description), sqlc.arg(enabled),
+    sqlc.arg(now), sqlc.arg(now))
 RETURNING *;
 
 -- name: LockWorkflowCreation :exec
@@ -13,9 +14,13 @@ SELECT count(*) FROM workflows WHERE user_id = sqlc.arg(user_id);
 
 -- name: UpdateWorkflow :one
 -- Takes the next version number. The row stays locked until the transaction ends, so two saves
--- never take the same one. Followed by CreateWorkflowVersion in the same transaction.
+-- never take the same one. Followed by CreateWorkflowVersion in the same transaction. A null
+-- argument keeps the stored value.
 UPDATE workflows
-SET name = sqlc.arg(name), version = version + 1, revision = revision + 1, updated_at = sqlc.arg(now)
+SET name = COALESCE(sqlc.narg(name), name),
+    description = COALESCE(sqlc.narg(description), description),
+    enabled = COALESCE(sqlc.narg(enabled), enabled),
+    version = version + 1, revision = revision + 1, updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
 RETURNING *;
 
@@ -24,16 +29,21 @@ INSERT INTO workflow_versions (id, workflow_id, version, graph, created_at)
 VALUES (sqlc.arg(id), sqlc.arg(workflow_id), sqlc.arg(version), sqlc.arg(graph), sqlc.arg(now))
 RETURNING *;
 
--- name: SetWorkflowEnabled :one
--- No new version. The revision is raised even when the state is the same, to send the hook again.
+-- name: PatchWorkflow :one
+-- No new version. A null argument keeps the stored value. With enabled, the revision is raised even
+-- when the state is the same, to send the hook again.
 UPDATE workflows
-SET enabled = sqlc.arg(enabled), revision = revision + 1, updated_at = sqlc.arg(now)
+SET name = COALESCE(sqlc.narg(name), name),
+    description = COALESCE(sqlc.narg(description), description),
+    enabled = COALESCE(sqlc.narg(enabled), enabled),
+    revision = revision + CASE WHEN sqlc.narg(enabled)::boolean IS NULL THEN 0 ELSE 1 END,
+    updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
 RETURNING *;
 
 -- name: DeleteWorkflow :execrows
--- Removes every version with it, only at the revision the caller disabled: a change committed
--- since then would leave its hook enabled in engine, so nothing is deleted.
+-- Removes every version with it, only at the revision the caller disabled: a new hook committed
+-- since then would stay enabled in engine, so nothing is deleted.
 DELETE FROM workflows
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id) AND revision = sqlc.arg(revision);
 

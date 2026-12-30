@@ -24,14 +24,15 @@ type StatsWorkflowsTotal struct {
 }
 
 type Workflow struct {
-	ID        pgtype.UUID
-	UserID    pgtype.UUID
-	Name      string
-	Enabled   bool
-	Version   int32
-	Revision  int64
-	CreatedAt pgtype.Timestamptz
-	UpdatedAt pgtype.Timestamptz
+	ID          pgtype.UUID
+	UserID      pgtype.UUID
+	Name        string
+	Enabled     bool
+	Version     int32
+	Revision    int64
+	CreatedAt   pgtype.Timestamptz
+	UpdatedAt   pgtype.Timestamptz
+	Description string
 }
 
 type WorkflowVersion struct {

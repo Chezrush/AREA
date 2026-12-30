@@ -53,7 +53,7 @@ gateway ; aucun cache n'existe. Le tableau ci-dessous dit ce que chaque service 
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC est **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : créer, modifier, lire, lister, activer, désactiver et supprimer des workflows, une version immuable par enregistrement, contrôles à l'enregistrement (§ 4.1) et envoi du hook de chaque changement à `engine` (§ 4.2) |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs (aucun service ne l'appelle encore), `ListRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus, le worker les traite et exécute les étapes. **Prévu** : rejouer un run en échec |
-| `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, catalogue, schéma et chiffrement des jetons, connexion OAuth 2.0 (code d'autorisation, PKCE), rafraîchissement des jetons à l'usage, `Poll` et `Execute` avec clés d'idempotence ; quatre fournisseurs : Discord, GitHub, Google et Spotify. **Prévu** : `IngestWebhook`, `Subscribe` et `Unsubscribe`, déclarés dans le contrat gRPC et non implémentés |
+| `connector` | Fournisseurs, OAuth 2.0 délégué, jetons chiffrés, catalogue, `Poll` et `Execute`, filtrage des appels sortants | schéma `connector` | **Construit** : santé gRPC, catalogue, schéma et chiffrement des jetons, connexion OAuth 2.0 (code d'autorisation, PKCE), rafraîchissement des jetons à l'usage, `Poll` et `Execute` avec clés d'idempotence ; quatre fournisseurs : Discord, GitHub, Google et Spotify, plus AI et Text, qui se passent de compte. **Prévu** : `IngestWebhook`, `Subscribe` et `Unsubscribe`, déclarés dans le contrat gRPC et non implémentés |
 | client web | Builder et écrans de gestion | aucune | **Construit**, en anglais et en français, servi sur `/` : inscription, confirmation par e-mail, connexion, déconnexion, la page des services (catalogue et connexion OAuth), un builder qui crée un workflow, la liste des workflows avec activation et désactivation, et l'historique des runs d'un workflow. Modifier et supprimer un workflow depuis le web ne sont pas construits |
 | client mobile | Liste, active, désactive et montre l'historique. Ne construit jamais de workflow | aucune | **Construit**, en anglais et en français : adresse du serveur, inscription, connexion, déconnexion, la liste des workflows avec activation et désactivation, et l'historique des runs d'un workflow |
 
@@ -188,17 +188,23 @@ prend pas de référence, car une référence donne du texte.
 Ces tailles sont des limites de protection, pas du modèle : elles bornent ce qu'un workflow coûte au
 moteur partagé par tous les utilisateurs. Un utilisateur a aussi au plus `WORKFLOW_MAX_PER_USER`
 workflows (100 par défaut), activés ou non : au-delà, une création est refusée en
-`409 workflow.limit_reached`. Les workflows enregistrés avant ces limites continuent de s'exécuter ; les
-enregistrer de nouveau, même pour les renommer, exige de les respecter. Chaque enregistrement ajoute une
-version du graphe, et les anciennes ne sont pas encore purgées. `GET /v1/workflows` lit les graphes par lots de 25 et
-termine une page avant 3 Mio : une page peut donc contenir moins d'éléments que `limit`.
+`409 workflow.limit_reached`. Les workflows enregistrés avant ces limites continuent de s'exécuter ;
+enregistrer de nouveau leur graphe exige de les respecter, les renommer par `PATCH` non. Chaque
+enregistrement ajoute une version du graphe, et les anciennes ne sont pas encore purgées.
+`GET /v1/workflows` lit les graphes par lots de 25 et termine une page avant 3 Mio : une page peut donc
+contenir moins d'éléments que `limit`.
 
 ### 4.2 Enregistrer un workflow et prévenir le moteur
 
 **Construit**. `workflow` détient l'état voulu de chaque hook. Il valide d'abord sa propre transaction,
-puis envoie l'état complet à `engine` avec `SetHook` et une `revision` augmentée à chaque changement : un
-état arrivé en retard est ignoré. Un nouveau workflow est activé. L'appel à `engine` continue si le client
-raccroche, dans la limite de `WORKFLOW_ENGINE_TIMEOUT`.
+puis envoie l'état complet à `engine` avec `SetHook` et une `revision` augmentée à chaque changement du
+hook : un état arrivé en retard est ignoré. L'appel à `engine` continue si le client raccroche, dans la
+limite de `WORKFLOW_ENGINE_TIMEOUT`.
+
+Un nouveau workflow est activé, sauf si `POST` indique `enabled: false` : son hook est alors envoyé
+désactivé. `PUT` remplace le nom et le graphe et crée une version ; une `description` ou un `enabled` absent
+garde sa valeur, donc un workflow en pause le reste. `PATCH` change `enabled`, `name` ou `description` sans
+version, et n'appelle `engine` que si `enabled` est envoyé.
 
 Quand `engine` ne peut pas être prévenu, la requête échoue en `503 server.unavailable` et ce qui a été
 enregistré le reste. Répéter la requête renvoie l'état :
@@ -207,7 +213,7 @@ enregistré le reste. Répéter la requête renvoie l'état :
 |---|---|---|
 | `POST /v1/workflows` | le workflow est enregistré | avec la même `Idempotency-Key`, rien n'est créé et le hook est envoyé ; sans clé, un second workflow est créé |
 | `PUT` | la nouvelle version est enregistrée | ajoute une version de plus et envoie le hook |
-| `PATCH` | le nouvel état est enregistré | envoie le hook |
+| `PATCH` avec `enabled` | le changement est enregistré | envoie le hook |
 | `DELETE` | rien n'est supprimé, le workflow est désactivé | envoie le hook, puis supprime le workflow |
 
 **Limite** : rien ne renvoie un état en arrière-plan. Tant que la requête n'est pas répétée, `engine`
@@ -309,8 +315,8 @@ tables des quatre schémas sont **construites**.
   partir (plus gros que le plafond en octets, ou sans identifiant ni date) est écarté avec un
   avertissement. (**Construit**)
 - Accès par `pgx` et `sqlc` ; migrations `goose`, avec un `up` et un `down`.
-- Un workflow (`workflows`) porte son nom, son état activé, le numéro de sa version courante et une
-  `revision`, augmentée à chaque changement, pour ordonner ce que `SetHook` envoie à `engine`. Chaque
+- Un workflow (`workflows`) porte son nom, sa description, son état activé, le numéro de sa version courante et une
+  `revision`, augmentée à chaque changement de son hook, pour ordonner ce que `SetHook` envoie à `engine`. Chaque
   enregistrement ajoute une ligne à `workflow_versions` avec le graphe entier en `jsonb`, dans une même
   transaction (**Construit**).
 - Une version ne change jamais : un trigger refuse tout `UPDATE` de sa ligne, et le numéro de version

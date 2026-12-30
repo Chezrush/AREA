@@ -7,9 +7,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"encoding/json"
 	"io/fs"
 	"log/slog"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"sync"
@@ -25,6 +28,7 @@ import (
 
 	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
+	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	connapp "github.com/Chezrush/AREA/server/internal/connector/app"
 	"github.com/Chezrush/AREA/server/internal/connector/catalog"
@@ -35,6 +39,7 @@ import (
 	connmigrations "github.com/Chezrush/AREA/server/internal/connector/store/migrations"
 	engineapp "github.com/Chezrush/AREA/server/internal/engine/app"
 	"github.com/Chezrush/AREA/server/internal/engine/store/storetest"
+	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
 	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
@@ -65,6 +70,7 @@ type stack struct {
 	// ctx carries the user: the clients sign a token for each call, as gateway.
 	ctx        context.Context //nolint:containedctx // the context of every call of the test
 	fake       *fakeProviders
+	api        http.Handler
 	engine     enginev1.EngineServiceClient
 	workflows  workflowv1.WorkflowServiceClient
 	worker     *worker
@@ -99,11 +105,13 @@ func newStack(t *testing.T, graph *workflowv1.Graph, env map[string]string) *sta
 	workflowAddr := startWorkflow(t, connectorAddr, engineAddr, verifier, logger)
 	w := startEngine(t, engineLis, connectorAddr, workflowAddr, env, verifier, logger)
 
-	ctx := authtoken.WithUser(context.Background(), uuid.NewV7().String())
+	user := uuid.NewV7().String()
+	ctx := authtoken.WithUser(context.Background(), user)
 	connector := connectorv1.NewConnectorServiceClient(dial(t, connectorAddr, issuer))
 	connect(ctx, t, connector, "github")
 	connect(ctx, t, connector, "discord")
 
+	engine := enginev1.NewEngineServiceClient(dial(t, engineAddr, issuer))
 	workflows := workflowv1.NewWorkflowServiceClient(dial(t, workflowAddr, issuer))
 	created, err := workflows.Create(ctx, &workflowv1.CreateRequest{Name: "Under test", Graph: graph})
 	if err != nil {
@@ -113,11 +121,52 @@ func newStack(t *testing.T, graph *workflowv1.Graph, env map[string]string) *sta
 	return &stack{
 		ctx:        ctx,
 		fake:       fake,
-		engine:     enginev1.NewEngineServiceClient(dial(t, engineAddr, issuer)),
+		api:        newGateway(t, user, workflows, engine, logger),
+		engine:     engine,
 		workflows:  workflows,
 		worker:     w,
 		workflowID: created.GetWorkflow().GetId(),
 	}
+}
+
+// signedIn accepts every session as one of its user: identity is not part of the stack.
+type signedIn struct {
+	httpapi.Identity
+	user string
+}
+
+func (s signedIn) ValidateSession(context.Context, *identityv1.ValidateSessionRequest, ...grpc.CallOption) (*identityv1.ValidateSessionResponse, error) {
+	return &identityv1.ValidateSessionResponse{User: &identityv1.User{Id: s.user}}, nil
+}
+
+// newGateway is the public API over workflow and engine, for the routes of the workflows.
+func newGateway(t *testing.T, user string, workflows workflowv1.WorkflowServiceClient, engine enginev1.EngineServiceClient, logger *slog.Logger) http.Handler {
+	t.Helper()
+	handler, err := httpapi.NewHandler(httpapi.NewServer(nil, signedIn{user: user}, callTimeout, nil, callTimeout,
+		workflows, callTimeout, engine, callTimeout, httpapi.OAuthSettings{}, httpapi.AuthLimits{}), logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return handler
+}
+
+// change sends body to the workflow through the public API and returns the workflow answered.
+func (s *stack) change(t *testing.T, method string, body any) httpapi.Workflow {
+	t.Helper()
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequestWithContext(t.Context(), method, "/v1/workflows/"+s.workflowID, bytes.NewReader(encoded))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer session")
+	rec := httptest.NewRecorder()
+	s.api.ServeHTTP(rec, req)
+	var w httpapi.Workflow
+	if err := json.Unmarshal(rec.Body.Bytes(), &w); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("%s: status %d: %s", method, rec.Code, rec.Body)
+	}
+	return w
 }
 
 // runs lists the runs of the workflow, newest first, without their steps.
