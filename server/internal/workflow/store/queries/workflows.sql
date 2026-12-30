@@ -15,13 +15,14 @@ SELECT count(*) FROM workflows WHERE user_id = sqlc.arg(user_id);
 -- name: UpdateWorkflow :one
 -- Takes the next version number. The row stays locked until the transaction ends, so two saves
 -- never take the same one. Followed by CreateWorkflowVersion in the same transaction. A null
--- argument keeps the stored value.
+-- argument keeps the stored value, and a null revision accepts any.
 UPDATE workflows
 SET name = COALESCE(sqlc.narg(name), name),
     description = COALESCE(sqlc.narg(description), description),
     enabled = COALESCE(sqlc.narg(enabled), enabled),
     version = version + 1, revision = revision + 1, updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
+    AND revision = COALESCE(sqlc.narg(revision), revision)
 RETURNING *;
 
 -- name: CreateWorkflowVersion :one
@@ -31,7 +32,7 @@ RETURNING *;
 
 -- name: PatchWorkflow :one
 -- No new version. A null argument keeps the stored value. With enabled, the revision is raised even
--- when the state is the same, to send the hook again.
+-- when the state is the same, to send the hook again. A null revision accepts any.
 UPDATE workflows
 SET name = COALESCE(sqlc.narg(name), name),
     description = COALESCE(sqlc.narg(description), description),
@@ -39,6 +40,7 @@ SET name = COALESCE(sqlc.narg(name), name),
     revision = revision + CASE WHEN sqlc.narg(enabled)::boolean IS NULL THEN 0 ELSE 1 END,
     updated_at = sqlc.arg(now)
 WHERE id = sqlc.arg(id) AND user_id = sqlc.arg(user_id)
+    AND revision = COALESCE(sqlc.narg(revision), revision)
 RETURNING *;
 
 -- name: DeleteWorkflow :execrows
@@ -66,9 +68,9 @@ SELECT pg_try_advisory_xact_lock(hashtextextended(sqlc.arg(owner_and_key)::text,
 
 -- name: CreateIdempotencyKey :execrows
 -- No row when the user has already used the key.
-INSERT INTO idempotency_keys (id, user_id, key, request_digest, workflow_id, version_id, created_at)
+INSERT INTO idempotency_keys (id, user_id, key, request_digest, workflow_id, version_id, enabled, created_at)
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(key), sqlc.arg(request_digest), sqlc.arg(workflow_id),
-    sqlc.arg(version_id), sqlc.arg(now))
+    sqlc.arg(version_id), sqlc.arg(enabled), sqlc.arg(now))
 ON CONFLICT ON CONSTRAINT uq_idempotency_keys_user_id_key DO NOTHING;
 
 -- name: GetIdempotencyKey :one

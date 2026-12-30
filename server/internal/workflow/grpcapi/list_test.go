@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -97,7 +98,10 @@ func TestListFilters(t *testing.T) {
 	e.save(t, user, "Release notes", true, graph(t, "x"))
 	failed := e.save(t, user, "École: RELEASE failed", false, graph(t, "x"))
 	e.save(t, user, "Evening light", true, lampGraph(t))
-	e.save(t, user, "Morning light", false, lampGraph(t))
+	morning := e.save(t, user, "Morning light", false, lampGraph(t))
+	if _, err := e.patch(user, &workflowv1.PatchRequest{WorkflowId: morning.GetId(), Description: new("La lampe du réveil")}); err != nil {
+		t.Fatal(err)
+	}
 	e.save(t, user, "Plain", true, graph(t, "x"))
 	e.save(t, uuid.NewV7(), "Release of someone else", true, lampGraph(t))
 	e.ran(failed, enginev1.RunStatus_RUN_STATUS_FAILED, "2")
@@ -129,6 +133,12 @@ func TestListFilters(t *testing.T) {
 		}},
 		"service and name": {&workflowv1.ListRequest{ProviderId: "lamp", Query: "even"}, map[workflowv1.ListState][]string{
 			all: {"Evening light"}, on: {"Evening light"}, paused: {}, attention: {"Evening light"},
+		}},
+		"without the accent": {&workflowv1.ListRequest{Query: "ecole"}, map[workflowv1.ListState][]string{
+			all: {"École: RELEASE failed"}, on: {}, paused: {"École: RELEASE failed"}, attention: {"École: RELEASE failed"},
+		}},
+		"description": {&workflowv1.ListRequest{Query: "REVEIL"}, map[workflowv1.ListState][]string{
+			all: {"Morning light"}, on: {}, paused: {"Morning light"}, attention: {"Morning light"},
 		}},
 		"no match": {&workflowv1.ListRequest{Query: "%"}, map[workflowv1.ListState][]string{all: {}, on: {}, paused: {}, attention: {}}},
 	} {
@@ -180,6 +190,66 @@ func TestACursorBelongsToItsFilters(t *testing.T) {
 	}
 }
 
+// Workflows of one instant are ordered by their identifier, across pages too.
+func TestWorkflowsOfTheSameInstantAreEachListedOnce(t *testing.T) {
+	e, user := newEnv(t), uuid.NewV7()
+	want := []string{"5", "4", "3", "2", "1"}
+	for _, name := range slices.Backward(want) {
+		e.create(t, user, name, "")
+	}
+	for _, limit := range []int32{1, 2, 5} {
+		got, _ := e.names(t, user, &workflowv1.ListRequest{Limit: limit, State: on})
+		if diff := cmp.Diff(want, got); diff != "" {
+			t.Errorf("by %d (-want +got):\n%s", limit, diff)
+		}
+	}
+}
+
+func TestTextsThatCannotBeSearched(t *testing.T) {
+	e := newEnv(t)
+	for _, text := range []string{"a\x00", strings.Repeat("é", 101)} {
+		_, err := e.server.List(as(uuid.NewV7()), &workflowv1.ListRequest{Query: text})
+		wantStatus(t, err, codes.InvalidArgument, "request.invalid")
+	}
+}
+
+// A corrected workflow stops asking for attention before its next run.
+func TestAFailureCountsUntilTheWorkflowIsEdited(t *testing.T) {
+	e, user := newEnv(t), uuid.NewV7()
+	w := e.save(t, user, "a", false, graph(t, "x"))
+	run := e.ran(w, enginev1.RunStatus_RUN_STATUS_FAILED, "2")
+	reported := func() workflowv1.Attention {
+		t.Helper()
+		res, err := e.server.List(as(user), &workflowv1.ListRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if diff := cmp.Diff(run, res.GetWorkflows()[0].GetSummary().GetLastRun(), protocmp.Transform()); diff != "" {
+			t.Errorf("last run (-want +got):\n%s", diff)
+		}
+		waiting, _ := e.names(t, user, &workflowv1.ListRequest{State: attention})
+		if int(res.GetCounts().GetAttention()) != len(waiting) {
+			t.Errorf("counts %v, listed %v", res.GetCounts(), waiting)
+		}
+		return res.GetWorkflows()[0].GetSummary().GetAttention()
+	}
+	if got := reported(); got != workflowv1.Attention_ATTENTION_FAILED {
+		t.Errorf("after the failure: %v", got)
+	}
+	if _, err := e.patch(user, &workflowv1.PatchRequest{WorkflowId: w.GetId(), Name: new("b")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := reported(); got != workflowv1.Attention_ATTENTION_FAILED {
+		t.Errorf("after a rename: %v", got)
+	}
+	if _, err := e.server.Update(as(user), &workflowv1.UpdateRequest{WorkflowId: w.GetId(), Name: "b", Graph: graph(t, "y")}); err != nil {
+		t.Fatal(err)
+	}
+	if got := reported(); got != workflowv1.Attention_ATTENTION_NONE {
+		t.Errorf("after an edit: %v", got)
+	}
+}
+
 func TestEachItemHasASummary(t *testing.T) {
 	e, user := newEnv(t), uuid.NewV7()
 	never := e.save(t, user, "never ran", true, graph(t, "x"))
@@ -204,8 +274,8 @@ func TestEachItemHasASummary(t *testing.T) {
 	)
 	want := map[string]*workflowv1.WorkflowSummary{
 		never.GetId():  {ProviderIds: []string{"demo"}, Attention: none},
-		first.GetId():  {ProviderIds: []string{"demo", "lamp"}, Attention: reauth, RunningStep: &workflowv1.RunningStep{Index: 1, Total: 5}},
-		middle.GetId(): {ProviderIds: []string{"demo", "lamp"}, Attention: reauth, RunningStep: &workflowv1.RunningStep{Index: 4, Total: 5}},
+		first.GetId():  {ProviderIds: []string{"demo", "lamp"}, Attention: reauth, RunningStep: &workflowv1.RunningStep{Index: 1, Total: 5, NodeId: "trigger"}},
+		middle.GetId(): {ProviderIds: []string{"demo", "lamp"}, Attention: reauth, RunningStep: &workflowv1.RunningStep{Index: 4, Total: 5, NodeId: "3"}},
 		// The run goes on with a version that is not the one listed.
 		edited.GetId(): {ProviderIds: []string{"demo"}, Attention: none},
 		failed.GetId(): {ProviderIds: []string{"demo"}, Attention: workflowv1.Attention_ATTENTION_FAILED},

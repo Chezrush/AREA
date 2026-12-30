@@ -244,19 +244,20 @@ contenir moins d'éléments que `limit`.
 run (`engine`) et ses connexions (`connector`). C'est `workflow` qui les assemble, car il détient la liste,
 ses filtres et son curseur : `state=attention` et `counts` dépendent des deux autres services et doivent
 être connus avant de découper une page. `gateway` traduit seulement `q` en services dont le nom le contient,
-d'après le catalogue. `workflow` lit les workflows de l'appelant sans leur graphe, interroge `engine`
-(`LatestRuns`) et `connector` (`CheckConnections`) une fois chacun pour tous, filtre, puis lit les graphes de
-la page. Le nombre d'appels internes ne dépend pas du nombre de workflows, jusqu'à 1000 par utilisateur.
+d'après le catalogue ; `workflow` le cherche dans les noms et les descriptions. Les deux ignorent la casse et
+les accents. `workflow` lit les workflows de l'appelant sans leur graphe, interroge `engine` (`LatestRuns`)
+et `connector` (`CheckConnections`) une fois chacun pour tous, en même temps et pendant une seconde au plus,
+filtre, puis lit les graphes de la page. Le nombre d'appels internes ne dépend pas du nombre de workflows, jusqu'à 1000 par utilisateur.
 
 | `summary.attention`, premier cas vrai | Signification |
 |---|---|
 | `service_missing` | un service n'a jamais été connecté |
 | `needs_reauth` | un service n'accepte plus l'accès |
-| `failed` | le dernier run a échoué |
+| `failed` | le dernier run a échoué, sur la version courante : modifier le workflow l'efface |
 | `none` | rien à faire |
 
 `state=attention` regroupe toutes les valeurs sauf `none`, pour les workflows activés ou en pause. Quand
-`engine` ou `connector` ne répond pas, la liste répond quand même, sans `attention` ; seul
+`engine` ou `connector` ne répond pas à temps, la liste répond quand même, sans `attention` ; seul
 `state=attention` répond `503 server.unavailable`. Un curseur porte une empreinte de ses filtres et est
 refusé avec d'autres.
 
@@ -267,26 +268,37 @@ puis envoie l'état complet à `engine` avec `SetHook` et une `revision` augment
 hook : un état arrivé en retard est ignoré. L'appel à `engine` continue si le client raccroche, dans la
 limite de `WORKFLOW_ENGINE_TIMEOUT`.
 
-Un nouveau workflow est activé, sauf si `POST` indique `enabled: false` : son hook est alors envoyé
-désactivé. `PUT` remplace le nom et le graphe et crée une version ; une `description` ou un `enabled` absent
+Un nouveau workflow est activé quand chaque service utilisé est connecté et en pause sinon, sauf si `POST`
+donne son état ; le hook d'un workflow en pause est envoyé désactivé. `PUT` remplace le nom et le graphe et crée une version ; une `description` ou un `enabled` absent
 garde sa valeur, donc un workflow en pause le reste. `PATCH` change `enabled`, `name` ou `description` sans
 version, et n'appelle `engine` que si `enabled` est envoyé.
 
-Demander un workflow activé, par `POST` (le défaut), `PUT` ou `PATCH`, exige une connexion à chaque
-service utilisé. `workflow` interroge `connector` par un seul appel `CheckConnections`, et refuse en
-`409 workflow.service_not_connected` avec une entrée `errors` par service : `connection.not_found` ou
-`connection.needs_reauth`. Rien n'est enregistré. Un service sans authentification ne bloque jamais. Un
-workflow déjà activé reste modifiable et restaurable quand une connexion est perdue, tant que la requête
-n'envoie pas `enabled: true` : la connexion perdue fait échouer ses runs, pas son édition. La lecture d'un
-workflow donne la même information dans `blockers`.
+Un workflow activé a besoin d'une connexion aux services qu'il utilise. `workflow` interroge `connector`
+par un seul appel `CheckConnections`, seulement pour les services que la requête met en jeu. Un service
+sans authentification ne bloque jamais.
 
-Quand `connector` est injoignable, une requête qui active répond `503 server.unavailable` et n'enregistre
-rien, car la réponse serait une supposition. Une lecture répond quand même, sans `blockers`. `connector`
-n'apprend qu'un fournisseur a révoqué un accès qu'en utilisant le jeton : une telle connexion ne bloque
+| Requête | Services vérifiés | Quand l'un n'est pas connecté |
+|---|---|---|
+| `POST` sans `enabled` | tous | enregistré en pause, `201` avec ses `blockers` : un refus ferait perdre le brouillon |
+| `POST` avec `enabled: true` | tous | `409` |
+| `PATCH` ou `PUT` qui active un workflow en pause | tous | `409` |
+| `PUT` ou restauration sur un workflow activé | ceux que son graphe courant n'utilise pas | `409` |
+| `PATCH` ou `PUT` avec `enabled: true` sur un workflow activé | ceux que son graphe courant n'utilise pas, donc aucun pour `PATCH` | `409` |
+| Toute requête qui laisse le workflow en pause | aucun | |
+
+Le `409 workflow.service_not_connected` a une entrée `errors` par service, `connection.not_found` ou
+`connection.needs_reauth`, et rien n'est enregistré. Une connexion perdue depuis fait échouer les runs d'un
+workflow activé, pas son édition ni la réparation de son hook. L'état vérifié est celui qui est enregistré :
+l'écriture porte la `revision` lue, et recommence quand un autre changement est passé avant.
+
+Quand `connector` est injoignable, une requête qui répondrait `409` répond `503 server.unavailable` et
+n'enregistre rien, car la réponse serait une supposition ; `POST` sans `enabled` enregistre le workflow en
+pause. Une réponse sur un workflow donne ses services à connecter dans `blockers`, qui attend `connector`
+une seconde au plus et est omis au-delà. `connector` n'apprend qu'un fournisseur a révoqué un accès qu'en utilisant le jeton : une telle connexion ne bloque
 donc pas avant.
 
 `POST /v1/workflows/{workflowId}/duplicate` crée un workflow en pause, à la version 1, à partir du graphe
-courant, avec les contrôles et les limites d'une création. Sa clé d'idempotence ne couvre que
+courant, avec les contrôles du graphe et les limites d'une création. Sa clé d'idempotence ne couvre que
 l'identifiant : une répétition renvoie donc la première copie, même si l'original a changé.
 
 `GET /v1/workflows/{workflowId}/versions` liste les versions sans leur graphe, et

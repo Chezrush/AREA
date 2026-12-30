@@ -72,8 +72,10 @@ type Workflow struct {
 // Draft is a workflow to create.
 type Draft struct {
 	Name, Description string
-	Enabled           bool
-	Graph             *workflowv1.Graph
+	// Enabled is nil when the caller asks for no state: the workflow starts enabled
+	// if every service it uses is connected, paused otherwise.
+	Enabled *bool
+	Graph   *workflowv1.Graph
 }
 
 // Change is what to change in a workflow besides its graph. A nil field keeps
@@ -101,6 +103,7 @@ type Key struct {
 // Creation is what is remembered of a creation made with a key.
 type Creation struct {
 	WorkflowID, VersionID uuid.UUID
+	Enabled               bool
 	Digest                []byte
 	CreatedAt             time.Time
 }
@@ -121,11 +124,13 @@ type Store interface {
 	// user already has maxPerUser workflows, and saves nothing.
 	Create(ctx context.Context, w Workflow, key *Key, maxPerUser int) error
 	Creation(ctx context.Context, userID uuid.UUID, key string) (Creation, error)
-	// Update saves the change with the next version and raises the revision.
-	Update(ctx context.Context, userID, id uuid.UUID, change Change, graph *workflowv1.Graph, versionID uuid.UUID, now time.Time) (Workflow, error)
+	// Update saves the change with the next version and raises the revision. It
+	// answers ErrNotFound when the workflow is no longer at revision.
+	Update(ctx context.Context, userID, id uuid.UUID, revision int64, change Change, graph *workflowv1.Graph, versionID uuid.UUID, now time.Time) (Workflow, error)
 	// Patch saves the change only. It raises the revision when Enabled is given,
-	// even when the state stays the same.
-	Patch(ctx context.Context, userID, id uuid.UUID, change Change, now time.Time) (Workflow, error)
+	// even when the state stays the same. With a revision, it answers ErrNotFound
+	// when the workflow is no longer at it.
+	Patch(ctx context.Context, userID, id uuid.UUID, revision *int64, change Change, now time.Time) (Workflow, error)
 	// Delete removes the workflow only if it is still at revision.
 	Delete(ctx context.Context, userID, id uuid.UUID, revision int64) (bool, error)
 	Get(ctx context.Context, userID, id uuid.UUID) (Workflow, error)
@@ -134,8 +139,9 @@ type Store interface {
 	// ListVersions returns at most limit versions of a workflow, newest first,
 	// after the one numbered before. It is empty for someone else's workflow.
 	ListVersions(ctx context.Context, userID, id uuid.UUID, before *int32, limit int) ([]VersionSummary, error)
-	// Overviews returns every workflow of the user, newest first.
-	Overviews(ctx context.Context, userID uuid.UUID) ([]Overview, error)
+	// Overviews returns every workflow of the user, newest first, whether or not
+	// it matches search.
+	Overviews(ctx context.Context, userID uuid.UUID, search string) ([]Overview, error)
 	// List returns these workflows of the user, newest first. It leaves out what
 	// does not exist.
 	List(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) ([]Workflow, error)
@@ -185,11 +191,7 @@ func (s *Service) LimitPerUser(limit int) { s.maxPerUser = limit }
 // Create saves a new workflow as version 1. With a key, repeating the call
 // creates nothing and returns the first result.
 func (s *Service) Create(ctx context.Context, userID uuid.UUID, draft Draft, key string) (Workflow, error) {
-	request := &workflowv1.CreateRequest{Name: draft.Name, Description: draft.Description, Graph: draft.Graph}
-	if !draft.Enabled {
-		// Only then: asking for the default is the same request as leaving it out.
-		request.Enabled = &draft.Enabled
-	}
+	request := &workflowv1.CreateRequest{Name: draft.Name, Description: draft.Description, Enabled: draft.Enabled, Graph: draft.Graph}
 	content, err := proto.MarshalOptions{Deterministic: true}.Marshal(request)
 	if err != nil {
 		return Workflow{}, fmt.Errorf("digest the request: %w", err)
@@ -198,7 +200,7 @@ func (s *Service) Create(ctx context.Context, userID uuid.UUID, draft Draft, key
 		func() (Draft, error) { return draft, nil },
 		func(first Creation, _ *Workflow) (Workflow, error) {
 			return Workflow{
-				ID: first.WorkflowID, UserID: userID, Name: draft.Name, Description: draft.Description, Enabled: draft.Enabled,
+				ID: first.WorkflowID, UserID: userID, Name: draft.Name, Description: draft.Description, Enabled: first.Enabled,
 				Version: 1, VersionID: first.VersionID, Revision: 1, Graph: draft.Graph,
 				CreatedAt: first.CreatedAt, UpdatedAt: first.CreatedAt,
 			}, nil
@@ -231,15 +233,14 @@ func (s *Service) createOnce(ctx context.Context, userID uuid.UUID, key string, 
 	if err := s.check(ctx, Change{Name: &draft.Name, Description: &draft.Description}, draft.Graph); err != nil {
 		return Workflow{}, err
 	}
-	if draft.Enabled {
-		if err := s.requireConnections(ctx, userID, draft.Graph, servicePointer); err != nil {
-			return Workflow{}, err
-		}
+	enabled, err := s.startsEnabled(ctx, userID, draft)
+	if err != nil {
+		return Workflow{}, err
 	}
 
 	now := s.now()
 	w := Workflow{
-		ID: uuid.NewV7(), UserID: userID, Name: draft.Name, Description: draft.Description, Enabled: draft.Enabled,
+		ID: uuid.NewV7(), UserID: userID, Name: draft.Name, Description: draft.Description, Enabled: enabled,
 		Version: 1, VersionID: uuid.NewV7(), Revision: 1, Graph: draft.Graph, CreatedAt: now, UpdatedAt: now,
 	}
 	switch err := s.store.Create(ctx, w, idempotency, s.maxPerUser); {
@@ -291,24 +292,47 @@ func (s *Service) replay(ctx context.Context, userID uuid.UUID, key Key, again a
 // Update saves the graph as the next version, with the change.
 func (s *Service) Update(ctx context.Context, userID, id uuid.UUID, change Change, graph *workflowv1.Graph) (Workflow, error) {
 	// Before the checks: another user's workflow is not found, whatever is sent for it.
-	if _, err := s.Get(ctx, userID, id); err != nil {
+	current, err := s.Get(ctx, userID, id)
+	if err != nil {
 		return Workflow{}, err
 	}
 	if err := s.check(ctx, change, graph); err != nil {
 		return Workflow{}, err
 	}
-	// Only when asked for: a lost connection must not prevent from editing a
-	// workflow that is enabled already.
-	if change.enables() {
-		if err := s.requireConnections(ctx, userID, graph, servicePointer); err != nil {
+	w, err := s.saveOn(ctx, current,
+		func(current Workflow) error { return s.requireServices(ctx, current, change, graph, servicePointer) },
+		func(revision int64) (Workflow, error) {
+			return s.store.Update(ctx, userID, id, revision, change, graph, uuid.NewV7(), s.now())
+		})
+	if err != nil {
+		return Workflow{}, err
+	}
+	return w, s.sendHook(ctx, w)
+}
+
+// maxSaves bounds the attempts of a save that other changes keep overtaking.
+const maxSaves = 10
+
+// saveOn saves on the state that check accepted. When the workflow changed in
+// between, both start again on its new state.
+func (s *Service) saveOn(ctx context.Context, current Workflow, check func(current Workflow) error, save func(revision int64) (Workflow, error)) (Workflow, error) {
+	for range maxSaves {
+		if err := check(current); err != nil {
+			return Workflow{}, err
+		}
+		w, err := save(current.Revision)
+		if err == nil {
+			return w, nil
+		}
+		if !errors.Is(err, ErrNotFound) {
+			return Workflow{}, storeError(err)
+		}
+		// Changed, or deleted: Get tells which.
+		if current, err = s.Get(ctx, current.UserID, current.ID); err != nil {
 			return Workflow{}, err
 		}
 	}
-	w, err := s.store.Update(ctx, userID, id, change, graph, uuid.NewV7(), s.now())
-	if err != nil {
-		return Workflow{}, storeError(err)
-	}
-	return w, s.sendHook(ctx, w)
+	return Workflow{}, apperr.New(apperr.ServerUnavailable, "The workflow kept changing while it was saved.")
 }
 
 // Patch changes a workflow without creating a version. The hook depends on
@@ -321,21 +345,35 @@ func (s *Service) Patch(ctx context.Context, userID, id uuid.UUID, change Change
 	if len(violations) > 0 {
 		return Workflow{}, &InvalidGraphError{Violations: violations}
 	}
-	if change.enables() {
-		current, err := s.Get(ctx, userID, id)
-		if err != nil {
-			return Workflow{}, err
-		}
-		if err := s.requireConnections(ctx, userID, current.Graph, func(int) string { return "/enabled" }); err != nil {
-			return Workflow{}, err
-		}
+	if change.Enabled != nil && *change.Enabled {
+		return s.enable(ctx, userID, id, change)
 	}
-	w, err := s.store.Patch(ctx, userID, id, change, s.now())
+	w, err := s.store.Patch(ctx, userID, id, nil, change, s.now())
 	if err != nil {
 		return Workflow{}, storeError(err)
 	}
 	if change.Enabled == nil {
 		return w, nil
+	}
+	return w, s.sendHook(ctx, w)
+}
+
+// enable applies a change that asks for an enabled workflow. One that is enabled
+// already is not checked: the call may repair a hook that engine did not get.
+func (s *Service) enable(ctx context.Context, userID, id uuid.UUID, change Change) (Workflow, error) {
+	current, err := s.Get(ctx, userID, id)
+	if err != nil {
+		return Workflow{}, err
+	}
+	w, err := s.saveOn(ctx, current,
+		func(current Workflow) error {
+			return s.requireServices(ctx, current, change, current.Graph, func(int) string { return "/enabled" })
+		},
+		func(revision int64) (Workflow, error) {
+			return s.store.Patch(ctx, userID, id, &revision, change, s.now())
+		})
+	if err != nil {
+		return Workflow{}, err
 	}
 	return w, s.sendHook(ctx, w)
 }
@@ -386,8 +424,6 @@ func (s *Service) Version(ctx context.Context, userID, versionID uuid.UUID) (Ver
 	}
 	return v, nil
 }
-
-func (c Change) enables() bool { return c.Enabled != nil && *c.Enabled }
 
 // violations lists the texts of c that cannot be saved.
 func (c Change) violations() []*workflowv1.Violation {

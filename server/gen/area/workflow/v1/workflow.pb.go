@@ -207,7 +207,7 @@ type Attention int32
 const (
 	Attention_ATTENTION_UNSPECIFIED Attention = 0
 	Attention_ATTENTION_NONE        Attention = 1
-	// The last run failed.
+	// The last run failed, on the current version.
 	Attention_ATTENTION_FAILED Attention = 2
 	// A service no longer accepts the access.
 	Attention_ATTENTION_NEEDS_REAUTH Attention = 3
@@ -777,7 +777,9 @@ type RunningStep struct {
 	// From 1, the trigger.
 	Index int32 `protobuf:"varint,1,opt,name=index,proto3" json:"index,omitempty"`
 	// Steps of the longest way through this one.
-	Total         int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	Total int32 `protobuf:"varint,2,opt,name=total,proto3" json:"total,omitempty"`
+	// The step itself, a node of the graph.
+	NodeId        string `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -824,6 +826,13 @@ func (x *RunningStep) GetTotal() int32 {
 		return x.Total
 	}
 	return 0
+}
+
+func (x *RunningStep) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
 }
 
 // WorkflowSummary is what a list shows of a workflow.
@@ -1209,7 +1218,8 @@ type CreateRequest struct {
 	IdempotencyKey string `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
 	// At most 280 characters, without a control one.
 	Description string `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
-	// Unset: the workflow is enabled.
+	// Unset: enabled when every service of the graph is connected, disabled
+	// otherwise. True is refused in that last case.
 	Enabled       *bool `protobuf:"varint,5,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2129,7 +2139,8 @@ type ListRequest struct {
 	// Opaque cursor from a previous response with the same filters; empty for the
 	// first page.
 	Cursor string `protobuf:"bytes,2,opt,name=cursor,proto3" json:"cursor,omitempty"`
-	// Text that the name contains, whatever the case. Empty: every workflow.
+	// At most 100 characters that the name or the description contains, whatever
+	// the case and the accents. Empty: every workflow.
 	Query string `protobuf:"bytes,3,opt,name=query,proto3" json:"query,omitempty"`
 	// Providers whose name, in a language of the clients, contains query: their
 	// workflows match too.
@@ -3441,10 +3452,11 @@ const file_area_workflow_v1_workflow_proto_rawDesc = "" +
 	"\vdescription\x18\t \x01(\tR\vdescription\x126\n" +
 	"\bblockers\x18\n" +
 	" \x01(\v2\x1a.area.workflow.v1.BlockersR\bblockers\x12;\n" +
-	"\asummary\x18\v \x01(\v2!.area.workflow.v1.WorkflowSummaryR\asummary\"9\n" +
+	"\asummary\x18\v \x01(\v2!.area.workflow.v1.WorkflowSummaryR\asummary\"R\n" +
 	"\vRunningStep\x12\x14\n" +
 	"\x05index\x18\x01 \x01(\x05R\x05index\x12\x14\n" +
-	"\x05total\x18\x02 \x01(\x05R\x05total\"\xe7\x01\n" +
+	"\x05total\x18\x02 \x01(\x05R\x05total\x12\x17\n" +
+	"\anode_id\x18\x03 \x01(\tR\x06nodeId\"\xe7\x01\n" +
 	"\x0fWorkflowSummary\x12!\n" +
 	"\fprovider_ids\x18\x01 \x03(\tR\vproviderIds\x129\n" +
 	"\tattention\x18\x02 \x01(\x0e2\x1b.area.workflow.v1.AttentionR\tattention\x124\n" +

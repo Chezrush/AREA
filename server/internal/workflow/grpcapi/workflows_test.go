@@ -43,9 +43,15 @@ type fakeCatalog struct {
 	err error
 	// withoutReactions removes the reactions of the service.
 	withoutReactions bool
+	// during runs once, while the catalogue is being read.
+	during func()
 }
 
 func (f *fakeCatalog) GetCatalog(context.Context, *connectorv1.GetCatalogRequest, ...grpc.CallOption) (*connectorv1.GetCatalogResponse, error) {
+	if during := f.during; during != nil {
+		f.during = nil
+		during()
+	}
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -344,7 +350,7 @@ func TestAWorkflowIsCreatedPausedWithADescription(t *testing.T) {
 		}
 	}
 
-	// Another state or description is another request; the default state, sent or not, is the same one.
+	// Another state or description is another request, and so is asking for the state or not.
 	for _, other := range []*workflowv1.CreateRequest{
 		{Name: "a", Description: "Tell the team", Graph: graph(t, "a"), IdempotencyKey: "key-1"},
 		{Name: "a", Graph: graph(t, "a"), Enabled: &off, IdempotencyKey: "key-1"},
@@ -352,11 +358,9 @@ func TestAWorkflowIsCreatedPausedWithADescription(t *testing.T) {
 		_, err = e.server.Create(as(user), other)
 		wantStatus(t, err, codes.FailedPrecondition, "idempotency.key_reused")
 	}
-	first := e.create(t, user, "b", "key-2")
-	res, err = e.server.Create(as(user), &workflowv1.CreateRequest{Name: "b", Graph: graph(t, "b"), Enabled: &on, IdempotencyKey: "key-2"})
-	if err != nil || res.GetWorkflow().GetId() != first.GetId() {
-		t.Errorf("replay with the default state = %v, %v", res, err)
-	}
+	e.create(t, user, "b", "key-2")
+	_, err = e.server.Create(as(user), &workflowv1.CreateRequest{Name: "b", Graph: graph(t, "b"), Enabled: &on, IdempotencyKey: "key-2"})
+	wantStatus(t, err, codes.FailedPrecondition, "idempotency.key_reused")
 }
 
 // The keys stored before the description and the state existed must still match

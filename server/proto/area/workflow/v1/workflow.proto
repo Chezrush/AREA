@@ -39,15 +39,16 @@ import "google/protobuf/timestamp.proto";
 // same order, which also names the node of each. So does
 // workflow.service_not_connected, with one entry per service to connect.
 //
-// A call that asks for an enabled workflow checks the connections of its owner
-// first (ConnectorService.CheckConnections), and saves nothing when a service
-// misses one or when connector cannot be reached.
+// A call that enables a workflow, or adds a service to an enabled one, checks the
+// connections of its owner first (ConnectorService.CheckConnections). It saves
+// nothing when one of these services is not connected or when connector cannot be
+// reached. Only Create without enabled saves the workflow all the same, paused.
 service WorkflowService {
   // Create checks the graph and saves a new workflow as version 1. A refused
   // graph is not stored.
   //
   // With an idempotency key, repeating the call creates nothing and returns the
-  // first result. A key belongs to the user and is kept at least 24 hours. When
+  // first result, with the blockers of now. A key belongs to the user and is kept at least 24 hours. When
   // SetHook fails, the call fails but the workflow stays saved: repeating it
   // with the same key creates nothing and sends the hook again.
   //
@@ -67,8 +68,8 @@ service WorkflowService {
 
   // Update checks the graph, then saves it as the next version, with the name
   // and the other fields given. Earlier versions are unchanged, so a run already
-  // created keeps its own. Connections are checked only when enabled is given: a
-  // workflow that is enabled already can be edited whatever they are.
+  // created keeps its own. A service that an enabled workflow already uses is not
+  // checked: a lost connection does not prevent from editing.
   //
   // Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
   rpc Update(UpdateRequest) returns (UpdateResponse);
@@ -133,8 +134,8 @@ service WorkflowService {
 
   // List returns the caller's workflows that match every filter, newest first,
   // cursor-paginated, each with its summary. It asks engine and connector once
-  // for the whole list, whatever the number of workflows. When one of them cannot
-  // answer, what it knows is left out of the summaries and the counts.
+  // for the whole list, whatever the number of workflows. When one of them does
+  // not answer within a second, what it knows is left out of the summaries and the counts.
   //
   // Errors: INVALID_ARGUMENT (request.invalid: bad limit, or a cursor of other
   // filters), UNAVAILABLE (also LIST_STATE_ATTENTION when engine or connector
@@ -143,7 +144,8 @@ service WorkflowService {
 
   // Patch changes the fields given, at least one, without creating a version.
   // With enabled, repeating the call is safe and sends the hook to engine again,
-  // which repairs a call that failed. Without it, engine is not called.
+  // which repairs a call that failed: the connections of a workflow that is
+  // enabled already are not checked. Without it, engine is not called.
   //
   // Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
   rpc Patch(PatchRequest) returns (PatchResponse);
@@ -282,7 +284,7 @@ message Workflow {
 enum Attention {
   ATTENTION_UNSPECIFIED = 0;
   ATTENTION_NONE = 1;
-  // The last run failed.
+  // The last run failed, on the current version.
   ATTENTION_FAILED = 2;
   // A service no longer accepts the access.
   ATTENTION_NEEDS_REAUTH = 3;
@@ -296,6 +298,8 @@ message RunningStep {
   int32 index = 1;
   // Steps of the longest way through this one.
   int32 total = 2;
+  // The step itself, a node of the graph.
+  string node_id = 3;
 }
 
 // WorkflowSummary is what a list shows of a workflow.
@@ -371,7 +375,8 @@ message CreateRequest {
   string idempotency_key = 3;
   // At most 280 characters, without a control one.
   string description = 4;
-  // Unset: the workflow is enabled.
+  // Unset: enabled when every service of the graph is connected, disabled
+  // otherwise. True is refused in that last case.
   optional bool enabled = 5;
 }
 
@@ -494,7 +499,8 @@ message ListRequest {
   // Opaque cursor from a previous response with the same filters; empty for the
   // first page.
   string cursor = 2;
-  // Text that the name contains, whatever the case. Empty: every workflow.
+  // At most 100 characters that the name or the description contains, whatever
+  // the case and the accents. Empty: every workflow.
   string query = 3;
   // Providers whose name, in a language of the clients, contains query: their
   // workflows match too.

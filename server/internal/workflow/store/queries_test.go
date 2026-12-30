@@ -323,7 +323,7 @@ func TestAnotherUserSeesAndChangesNothing(t *testing.T) {
 	if err != nil || len(rows) != 0 {
 		t.Errorf("ListWorkflows() = %d rows, %v, want none", len(rows), err)
 	}
-	overviews, err := q.ListWorkflowOverviews(ctx, stranger)
+	overviews, err := q.ListWorkflowOverviews(ctx, db.ListWorkflowOverviewsParams{UserID: stranger})
 	if err != nil || len(overviews) != 0 {
 		t.Errorf("ListWorkflowOverviews() = %d rows, %v, want none", len(overviews), err)
 	}
@@ -430,7 +430,7 @@ func TestListsAreNewestFirstWithTheCurrentVersion(t *testing.T) {
 		t.Fatalf("update: %v", err)
 	}
 
-	overviews, err := q.ListWorkflowOverviews(ctx, userID)
+	overviews, err := q.ListWorkflowOverviews(ctx, db.ListWorkflowOverviewsParams{UserID: userID, Search: "NAMÉ"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +441,7 @@ func TestListsAreNewestFirstWithTheCurrentVersion(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("overviews %v, want %v", got, want)
 	}
-	if o := overviews[0]; o.Name != "renamed" || !slices.Equal(o.ProviderIds, []string{"github", "discord", "github"}) || len(overviews[1].ProviderIds) != 0 {
+	if o := overviews[0]; !o.Matches || overviews[1].Matches || o.VersionID == overviews[1].VersionID || !slices.Equal(o.ProviderIds, []string{"github", "discord", "github"}) || len(overviews[1].ProviderIds) != 0 {
 		t.Errorf("overviews = %+v", overviews)
 	}
 

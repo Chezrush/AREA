@@ -28,7 +28,7 @@ func listAnswer(w *workflowv1.Workflow) *workflowv1.ListResponse {
 			WorkflowId: w.GetId(), RunId: workflowID, Status: enginev1.RunStatus_RUN_STATUS_RUNNING,
 			CreatedAt: timestamppb.New(time.Date(2026, 12, 14, 9, 0, 0, 0, time.UTC)),
 		},
-		RunningStep: &workflowv1.RunningStep{Index: 2, Total: 3},
+		RunningStep: &workflowv1.RunningStep{Index: 2, Total: 3, NodeId: "2"},
 	}
 	return &workflowv1.ListResponse{
 		Workflows: []*workflowv1.Workflow{w}, NextCursor: "next",
@@ -66,7 +66,7 @@ func TestListWorkflows(t *testing.T) {
 	if len(page.Items) != 1 || page.NextCursor != "next" {
 		t.Fatalf("page = %s", res.body)
 	}
-	const summary = `{"serviceIds":["github","discord"],"attention":"needs_reauth","runningStep":{"index":2,"total":3},
+	const summary = `{"serviceIds":["github","discord"],"attention":"needs_reauth","runningStep":{"index":2,"total":3,"nodeId":"2"},
 		"lastRun":{"id":"` + workflowID + `","status":"running","createdAt":"2026-12-14T09:00:00Z"}}`
 	if !sameJSON(t, page.Items[0].Summary, summary) || !sameJSON(t, page.Counts, `{"all":3,"on":2,"paused":1,"attention":1}`) {
 		t.Errorf("page = %s", res.body)
@@ -82,6 +82,7 @@ func TestListWorkflowsFilters(t *testing.T) {
 	}{
 		{url.Values{"q": {""}}, &workflowv1.ListRequest{}},
 		{url.Values{"q": {"MÉT"}, "state": {"attention"}}, &workflowv1.ListRequest{Query: "MÉT", QueryProviderIds: []string{"weather"}, State: attention}},
+		{url.Values{"q": {"METEO"}}, &workflowv1.ListRequest{Query: "METEO", QueryProviderIds: []string{"weather"}}},
 		{url.Values{"q": {"the"}}, &workflowv1.ListRequest{Query: "the", QueryProviderIds: []string{"weather"}}},
 		{url.Values{"q": {"t"}}, &workflowv1.ListRequest{Query: "t", QueryProviderIds: []string{"weather", "github"}}},
 		{url.Values{"q": {"release"}, "serviceId": {"github"}}, &workflowv1.ListRequest{Query: "release", ProviderId: "github"}},

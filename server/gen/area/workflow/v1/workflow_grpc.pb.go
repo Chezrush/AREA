@@ -75,15 +75,16 @@ const (
 // same order, which also names the node of each. So does
 // workflow.service_not_connected, with one entry per service to connect.
 //
-// A call that asks for an enabled workflow checks the connections of its owner
-// first (ConnectorService.CheckConnections), and saves nothing when a service
-// misses one or when connector cannot be reached.
+// A call that enables a workflow, or adds a service to an enabled one, checks the
+// connections of its owner first (ConnectorService.CheckConnections). It saves
+// nothing when one of these services is not connected or when connector cannot be
+// reached. Only Create without enabled saves the workflow all the same, paused.
 type WorkflowServiceClient interface {
 	// Create checks the graph and saves a new workflow as version 1. A refused
 	// graph is not stored.
 	//
 	// With an idempotency key, repeating the call creates nothing and returns the
-	// first result. A key belongs to the user and is kept at least 24 hours. When
+	// first result, with the blockers of now. A key belongs to the user and is kept at least 24 hours. When
 	// SetHook fails, the call fails but the workflow stays saved: repeating it
 	// with the same key creates nothing and sends the hook again.
 	//
@@ -101,8 +102,8 @@ type WorkflowServiceClient interface {
 	Duplicate(ctx context.Context, in *DuplicateRequest, opts ...grpc.CallOption) (*DuplicateResponse, error)
 	// Update checks the graph, then saves it as the next version, with the name
 	// and the other fields given. Earlier versions are unchanged, so a run already
-	// created keeps its own. Connections are checked only when enabled is given: a
-	// workflow that is enabled already can be edited whatever they are.
+	// created keeps its own. A service that an enabled workflow already uses is not
+	// checked: a lost connection does not prevent from editing.
 	//
 	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	Update(ctx context.Context, in *UpdateRequest, opts ...grpc.CallOption) (*UpdateResponse, error)
@@ -158,8 +159,8 @@ type WorkflowServiceClient interface {
 	PrepareRun(ctx context.Context, in *PrepareRunRequest, opts ...grpc.CallOption) (*PrepareRunResponse, error)
 	// List returns the caller's workflows that match every filter, newest first,
 	// cursor-paginated, each with its summary. It asks engine and connector once
-	// for the whole list, whatever the number of workflows. When one of them cannot
-	// answer, what it knows is left out of the summaries and the counts.
+	// for the whole list, whatever the number of workflows. When one of them does
+	// not answer within a second, what it knows is left out of the summaries and the counts.
 	//
 	// Errors: INVALID_ARGUMENT (request.invalid: bad limit, or a cursor of other
 	// filters), UNAVAILABLE (also LIST_STATE_ATTENTION when engine or connector
@@ -167,7 +168,8 @@ type WorkflowServiceClient interface {
 	List(ctx context.Context, in *ListRequest, opts ...grpc.CallOption) (*ListResponse, error)
 	// Patch changes the fields given, at least one, without creating a version.
 	// With enabled, repeating the call is safe and sends the hook to engine again,
-	// which repairs a call that failed. Without it, engine is not called.
+	// which repairs a call that failed: the connections of a workflow that is
+	// enabled already are not checked. Without it, engine is not called.
 	//
 	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	Patch(ctx context.Context, in *PatchRequest, opts ...grpc.CallOption) (*PatchResponse, error)
@@ -413,15 +415,16 @@ func (c *workflowServiceClient) Validate(ctx context.Context, in *ValidateReques
 // same order, which also names the node of each. So does
 // workflow.service_not_connected, with one entry per service to connect.
 //
-// A call that asks for an enabled workflow checks the connections of its owner
-// first (ConnectorService.CheckConnections), and saves nothing when a service
-// misses one or when connector cannot be reached.
+// A call that enables a workflow, or adds a service to an enabled one, checks the
+// connections of its owner first (ConnectorService.CheckConnections). It saves
+// nothing when one of these services is not connected or when connector cannot be
+// reached. Only Create without enabled saves the workflow all the same, paused.
 type WorkflowServiceServer interface {
 	// Create checks the graph and saves a new workflow as version 1. A refused
 	// graph is not stored.
 	//
 	// With an idempotency key, repeating the call creates nothing and returns the
-	// first result. A key belongs to the user and is kept at least 24 hours. When
+	// first result, with the blockers of now. A key belongs to the user and is kept at least 24 hours. When
 	// SetHook fails, the call fails but the workflow stays saved: repeating it
 	// with the same key creates nothing and sends the hook again.
 	//
@@ -439,8 +442,8 @@ type WorkflowServiceServer interface {
 	Duplicate(context.Context, *DuplicateRequest) (*DuplicateResponse, error)
 	// Update checks the graph, then saves it as the next version, with the name
 	// and the other fields given. Earlier versions are unchanged, so a run already
-	// created keeps its own. Connections are checked only when enabled is given: a
-	// workflow that is enabled already can be edited whatever they are.
+	// created keeps its own. A service that an enabled workflow already uses is not
+	// checked: a lost connection does not prevent from editing.
 	//
 	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	Update(context.Context, *UpdateRequest) (*UpdateResponse, error)
@@ -496,8 +499,8 @@ type WorkflowServiceServer interface {
 	PrepareRun(context.Context, *PrepareRunRequest) (*PrepareRunResponse, error)
 	// List returns the caller's workflows that match every filter, newest first,
 	// cursor-paginated, each with its summary. It asks engine and connector once
-	// for the whole list, whatever the number of workflows. When one of them cannot
-	// answer, what it knows is left out of the summaries and the counts.
+	// for the whole list, whatever the number of workflows. When one of them does
+	// not answer within a second, what it knows is left out of the summaries and the counts.
 	//
 	// Errors: INVALID_ARGUMENT (request.invalid: bad limit, or a cursor of other
 	// filters), UNAVAILABLE (also LIST_STATE_ATTENTION when engine or connector
@@ -505,7 +508,8 @@ type WorkflowServiceServer interface {
 	List(context.Context, *ListRequest) (*ListResponse, error)
 	// Patch changes the fields given, at least one, without creating a version.
 	// With enabled, repeating the call is safe and sends the hook to engine again,
-	// which repairs a call that failed. Without it, engine is not called.
+	// which repairs a call that failed: the connections of a workflow that is
+	// enabled already are not checked. Without it, engine is not called.
 	//
 	// Errors: NOT_FOUND, INVALID_ARGUMENT, FAILED_PRECONDITION, UNAVAILABLE.
 	Patch(context.Context, *PatchRequest) (*PatchResponse, error)

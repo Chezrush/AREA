@@ -12,9 +12,10 @@ import (
 	"github.com/Chezrush/AREA/server/internal/workflow/store/db"
 )
 
-// Overviews returns every workflow of the user without its graph, newest first.
-func (s *Store) Overviews(ctx context.Context, userID uuid.UUID) ([]app.Overview, error) {
-	rows, err := s.queries.ListWorkflowOverviews(ctx, id(userID))
+// Overviews returns every workflow of the user without its graph, newest first,
+// and whether its texts contain search.
+func (s *Store) Overviews(ctx context.Context, userID uuid.UUID, search string) ([]app.Overview, error) {
+	rows, err := s.queries.ListWorkflowOverviews(ctx, db.ListWorkflowOverviewsParams{UserID: id(userID), Search: search})
 	if err != nil {
 		return nil, fmt.Errorf("list workflow overviews: %w", err)
 	}
@@ -27,7 +28,7 @@ func (s *Store) Overviews(ctx context.Context, userID uuid.UUID) ([]app.Overview
 			}
 		}
 		list[i] = app.Overview{
-			ID: row.ID.Bytes, Name: row.Name, Enabled: row.Enabled, CreatedAt: row.CreatedAt.Time.UTC(), ProviderIDs: providers,
+			ID: row.ID.Bytes, VersionID: row.VersionID.Bytes, Matches: row.Matches, Enabled: row.Enabled, CreatedAt: row.CreatedAt.Time.UTC(), ProviderIDs: providers,
 		}
 	}
 	return list, nil
