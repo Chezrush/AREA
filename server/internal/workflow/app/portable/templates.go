@@ -6,10 +6,12 @@ import (
 	"encoding/base64"
 	"fmt"
 	"io/fs"
-	"maps"
 	"slices"
 	"strings"
+	"unicode"
 	"uuid"
+
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/workflow/app"
@@ -44,7 +46,8 @@ func NewTemplates(files fs.FS, service *Service, listings Listings) (*Templates,
 
 // Search selects templates. An empty field selects them all.
 type Search struct {
-	// Text is looked for in the name and the summary, in every language.
+	// Text is looked for in the name and the summary, in every language, whatever the
+	// case and the accents.
 	Text                string
 	Category, ServiceID string
 	Limit               int
@@ -133,10 +136,25 @@ func (c Card) position() string {
 }
 
 func (s Search) matches(c Card) bool {
-	texts := strings.ToLower(strings.Join([]string{c.Name.En, c.Name.Fr, c.Summary.En, c.Summary.Fr}, "\n"))
+	texts := searchable(strings.Join([]string{c.Name.En, c.Name.Fr, c.Summary.En, c.Summary.Fr}, "\n"))
 	return (s.Category == "" || s.Category == c.Category) &&
 		(s.ServiceID == "" || slices.Contains(c.Services, s.ServiceID)) &&
-		strings.Contains(texts, strings.ToLower(strings.TrimSpace(s.Text)))
+		strings.Contains(texts, searchable(strings.TrimSpace(s.Text)))
+}
+
+// searchable keeps what counts in a search: neither the case nor the accents, whether
+// they are typed as one character or two, nor the shape of an apostrophe.
+func searchable(text string) string {
+	bare := strings.Map(func(r rune) rune {
+		switch {
+		case unicode.Is(unicode.Mn, r):
+			return -1
+		case r == '’':
+			return '\''
+		}
+		return r
+	}, norm.NFD.String(strings.ToLower(text)))
+	return norm.NFC.String(bare)
 }
 
 // Get returns a published template, with what the user of the call has of each service.
@@ -145,24 +163,21 @@ func (t *Templates) Get(ctx context.Context, slug string) (Detail, error) {
 	if err != nil {
 		return Detail{}, err
 	}
-	catalogue, err := t.service.services.Catalogue(ctx)
+	known, err := t.service.services.Known(ctx)
 	if err != nil {
 		return Detail{}, err
 	}
-	needs, err := t.service.requirements(ctx, catalogue, found.Graph)
-	if err != nil {
-		return Detail{}, err
-	}
-	detail := Detail{Card: card, Description: found.Description, Needs: needs}
+	detail := Detail{Card: card, Description: found.Description, Needs: found.source(English).requirements(known)}
 	for _, n := range found.Graph.Nodes {
 		detail.Steps = append(detail.Steps, Step{
 			NodeID: n.ID, Kind: n.Kind, ServiceID: n.ServiceID, ComponentID: n.ComponentID, Title: found.Steps[n.ID],
 		})
 	}
-	for i, described := range found.source(English).described(catalogue) {
-		declared := found.Settings[i]
-		described.Label = declared.Label
-		detail.Settings = append(detail.Settings, TemplateSetting{Setting: described, Suggestion: declared.Suggestion, Example: declared.Example})
+	nodes := found.Graph.byID()
+	for _, s := range found.Settings {
+		described, _ := setting{NodeID: s.NodeID, Param: s.Param}.describe(known.Catalogue, nodes)
+		described.Label = s.Label
+		detail.Settings = append(detail.Settings, TemplateSetting{Setting: described, Suggestion: s.Suggestion, Example: s.Example})
 	}
 	return detail, nil
 }
@@ -174,25 +189,18 @@ func (t *Templates) Install(ctx context.Context, userID uuid.UUID, slug, languag
 	if language != English && language != French {
 		return app.Workflow{}, apperr.New(apperr.RequestInvalid, "The language is en or fr.")
 	}
-	found, _, err := t.find(ctx, slug)
+	// Before the suggestions, which another version of the template may change.
+	request, err := order.request("install", slug, language)
 	if err != nil {
 		return app.Workflow{}, err
 	}
-	values := map[string]map[string]any{}
-	for node, given := range order.Values {
-		values[node] = maps.Clone(given)
-	}
-	for _, s := range found.Settings {
-		if _, given := values[s.NodeID][s.Param]; given || s.Suggestion == (Text{}) {
-			continue
+	return t.service.create(ctx, userID, request, order, func() (source, error) {
+		found, _, err := t.find(ctx, slug)
+		if err != nil {
+			return source{}, err
 		}
-		if values[s.NodeID] == nil {
-			values[s.NodeID] = map[string]any{}
-		}
-		values[s.NodeID][s.Param] = s.Suggestion.in(language)
-	}
-	order.Values = values
-	return t.service.create(ctx, userID, found.source(language), order)
+		return found.source(language), nil
+	})
 }
 
 func (t *Templates) find(ctx context.Context, slug string) (*official, Card, error) {

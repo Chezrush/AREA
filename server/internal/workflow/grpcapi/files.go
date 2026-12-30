@@ -56,6 +56,7 @@ func (s *FileServer) Import(ctx context.Context, req *workflowv1.ImportRequest) 
 		return &workflowv1.ImportResponse{Result: &workflowv1.ImportResponse_Preview{Preview: &workflowv1.ImportPreview{
 			Name: preview.Name, Description: preview.Description,
 			Services: servicesProto(preview.Services), Settings: settingsProto(preview.Settings),
+			PersonalParams: filledProto(preview.Filled),
 		}}}, nil
 	}
 	w, err := s.files.Import(ctx, user, req.GetContent(), order)
@@ -92,6 +93,14 @@ func settingsProto(settings []portable.Setting) []*workflowv1.WorkflowSetting {
 	converted := make([]*workflowv1.WorkflowSetting, len(settings))
 	for i, s := range settings {
 		converted[i] = &workflowv1.WorkflowSetting{NodeId: s.NodeID, Param: s.Param, Label: textProto(s.Label), Required: s.Required}
+	}
+	return converted
+}
+
+func filledProto(filled []portable.Filled) []*workflowv1.FilledParam {
+	converted := make([]*workflowv1.FilledParam, len(filled))
+	for i, f := range filled {
+		converted[i] = &workflowv1.FilledParam{NodeId: f.NodeID, Param: f.Param, Label: textProto(f.Label), Value: f.Value}
 	}
 	return converted
 }

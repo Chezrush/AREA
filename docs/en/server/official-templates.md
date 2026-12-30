@@ -27,7 +27,10 @@ language or a text that is too long stops `workflow` at start-up.
 
 A `suggestion` is a value that works as it is, such as the text of a message. An `example` shows the shape of a
 value that only the user knows, such as the name of a repository. Every parameter marked `personal` in the
-manifest of its service has to be a setting: this is checked in review.
+manifest of its service has to be a setting: the test below checks it.
+
+A condition compares texts as they are: `contains` with `bug` does not match `Bug`. A template that uses one says
+so in its summary, its description and the title of the step.
 
 ## Adding a template
 
@@ -56,8 +59,9 @@ it are not affected: they are ordinary workflows.
 
 `POST /v1/store/templates/{slug}/install` takes `{ "params", "language", "name", "enabled" }` and creates an
 ordinary workflow with the code of an [import](area-file-format.md): the rules of a save, then the services,
-then the creation, paused unless `enabled` is true. A refusal creates nothing, and `Idempotency-Key` works as
-for a creation.
+then the creation, paused unless `enabled` is true. A refusal creates nothing. With an
+`Idempotency-Key`, a repetition returns the workflow as it is now, even if the template changed or left the
+Store since, or `404 workflow.not_found` when the workflow was deleted.
 
 - `language` (`en` by default) chooses the name, the description (the summary of the template) and the
   suggestions.
@@ -70,6 +74,6 @@ for a creation.
 
 ## Search
 
-`q` is looked for in the name and in the summary, in both languages, whatever the case. Accents count: `like`
-does not find `liké`. The templates are searched in memory: they are a few dozen files, already loaded.
+`q` is looked for in the name and in the summary, in both languages. The case, the accents and the shape of
+an apostrophe do not count: `like` finds `liké`, and `l'heure` finds `l’heure`. The templates are searched in memory: they are a few dozen files, already loaded.
 `category` and `serviceId` narrow the list. The featured templates come first, then the slugs in order.

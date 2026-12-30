@@ -362,9 +362,13 @@ type ImportPreview struct {
 	// One entry per service of the graph, in the order of the nodes.
 	Services []*ServiceRequirement `protobuf:"bytes,3,rep,name=services,proto3" json:"services,omitempty"`
 	// The settings of the file, in its order.
-	Settings      []*WorkflowSetting `protobuf:"bytes,4,rep,name=settings,proto3" json:"settings,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// One that left the catalogue is not listed.
+	Settings []*WorkflowSetting `protobuf:"bytes,4,rep,name=settings,proto3" json:"settings,omitempty"`
+	// The personal parameters that the file fills itself, with a reference. A file
+	// that gives one any other value is refused.
+	PersonalParams []*FilledParam `protobuf:"bytes,5,rep,name=personal_params,json=personalParams,proto3" json:"personal_params,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ImportPreview) Reset() {
@@ -425,6 +429,84 @@ func (x *ImportPreview) GetSettings() []*WorkflowSetting {
 	return nil
 }
 
+func (x *ImportPreview) GetPersonalParams() []*FilledParam {
+	if x != nil {
+		return x.PersonalParams
+	}
+	return nil
+}
+
+// FilledParam is a parameter with the value that a file gives it.
+type FilledParam struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	NodeId string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Param  string                 `protobuf:"bytes,2,opt,name=param,proto3" json:"param,omitempty"`
+	// Label of the parameter in the catalogue.
+	Label *WorkflowText `protobuf:"bytes,3,opt,name=label,proto3" json:"label,omitempty"`
+	// One reference, such as "{{ trigger.repository }}".
+	Value         string `protobuf:"bytes,4,opt,name=value,proto3" json:"value,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FilledParam) Reset() {
+	*x = FilledParam{}
+	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FilledParam) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FilledParam) ProtoMessage() {}
+
+func (x *FilledParam) ProtoReflect() protoreflect.Message {
+	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FilledParam.ProtoReflect.Descriptor instead.
+func (*FilledParam) Descriptor() ([]byte, []int) {
+	return file_area_workflow_v1_workflow_file_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *FilledParam) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *FilledParam) GetParam() string {
+	if x != nil {
+		return x.Param
+	}
+	return ""
+}
+
+func (x *FilledParam) GetLabel() *WorkflowText {
+	if x != nil {
+		return x.Label
+	}
+	return nil
+}
+
+func (x *FilledParam) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
 // ServiceRequirement is a service that a workflow uses.
 type ServiceRequirement struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
@@ -438,7 +520,7 @@ type ServiceRequirement struct {
 
 func (x *ServiceRequirement) Reset() {
 	*x = ServiceRequirement{}
-	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[5]
+	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -450,7 +532,7 @@ func (x *ServiceRequirement) String() string {
 func (*ServiceRequirement) ProtoMessage() {}
 
 func (x *ServiceRequirement) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[5]
+	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -463,7 +545,7 @@ func (x *ServiceRequirement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceRequirement.ProtoReflect.Descriptor instead.
 func (*ServiceRequirement) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_workflow_file_proto_rawDescGZIP(), []int{5}
+	return file_area_workflow_v1_workflow_file_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ServiceRequirement) GetProviderId() string {
@@ -498,7 +580,7 @@ type WorkflowText struct {
 
 func (x *WorkflowText) Reset() {
 	*x = WorkflowText{}
-	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[6]
+	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -510,7 +592,7 @@ func (x *WorkflowText) String() string {
 func (*WorkflowText) ProtoMessage() {}
 
 func (x *WorkflowText) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[6]
+	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -523,7 +605,7 @@ func (x *WorkflowText) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowText.ProtoReflect.Descriptor instead.
 func (*WorkflowText) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_workflow_file_proto_rawDescGZIP(), []int{6}
+	return file_area_workflow_v1_workflow_file_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *WorkflowText) GetEn() string {
@@ -554,7 +636,7 @@ type WorkflowSetting struct {
 
 func (x *WorkflowSetting) Reset() {
 	*x = WorkflowSetting{}
-	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[7]
+	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -566,7 +648,7 @@ func (x *WorkflowSetting) String() string {
 func (*WorkflowSetting) ProtoMessage() {}
 
 func (x *WorkflowSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[7]
+	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -579,7 +661,7 @@ func (x *WorkflowSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WorkflowSetting.ProtoReflect.Descriptor instead.
 func (*WorkflowSetting) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_workflow_file_proto_rawDescGZIP(), []int{7}
+	return file_area_workflow_v1_workflow_file_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *WorkflowSetting) GetNodeId() string {
@@ -621,7 +703,7 @@ type MissingServices struct {
 
 func (x *MissingServices) Reset() {
 	*x = MissingServices{}
-	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[8]
+	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -633,7 +715,7 @@ func (x *MissingServices) String() string {
 func (*MissingServices) ProtoMessage() {}
 
 func (x *MissingServices) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[8]
+	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -646,7 +728,7 @@ func (x *MissingServices) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MissingServices.ProtoReflect.Descriptor instead.
 func (*MissingServices) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_workflow_file_proto_rawDescGZIP(), []int{8}
+	return file_area_workflow_v1_workflow_file_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *MissingServices) GetServices() []*MissingService {
@@ -667,7 +749,7 @@ type MissingService struct {
 
 func (x *MissingService) Reset() {
 	*x = MissingService{}
-	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[9]
+	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -679,7 +761,7 @@ func (x *MissingService) String() string {
 func (*MissingService) ProtoMessage() {}
 
 func (x *MissingService) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[9]
+	mi := &file_area_workflow_v1_workflow_file_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -692,7 +774,7 @@ func (x *MissingService) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MissingService.ProtoReflect.Descriptor instead.
 func (*MissingService) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_workflow_file_proto_rawDescGZIP(), []int{9}
+	return file_area_workflow_v1_workflow_file_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *MissingService) GetViolation() *Violation {
@@ -733,12 +815,18 @@ const file_area_workflow_v1_workflow_file_proto_rawDesc = "" +
 	"\x0eImportResponse\x128\n" +
 	"\bworkflow\x18\x01 \x01(\v2\x1a.area.workflow.v1.WorkflowH\x00R\bworkflow\x12;\n" +
 	"\apreview\x18\x02 \x01(\v2\x1f.area.workflow.v1.ImportPreviewH\x00R\apreviewB\b\n" +
-	"\x06result\"\xc6\x01\n" +
+	"\x06result\"\x8e\x02\n" +
 	"\rImportPreview\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12@\n" +
 	"\bservices\x18\x03 \x03(\v2$.area.workflow.v1.ServiceRequirementR\bservices\x12=\n" +
-	"\bsettings\x18\x04 \x03(\v2!.area.workflow.v1.WorkflowSettingR\bsettings\"\x90\x01\n" +
+	"\bsettings\x18\x04 \x03(\v2!.area.workflow.v1.WorkflowSettingR\bsettings\x12F\n" +
+	"\x0fpersonal_params\x18\x05 \x03(\v2\x1d.area.workflow.v1.FilledParamR\x0epersonalParams\"\x88\x01\n" +
+	"\vFilledParam\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x14\n" +
+	"\x05param\x18\x02 \x01(\tR\x05param\x124\n" +
+	"\x05label\x18\x03 \x01(\v2\x1e.area.workflow.v1.WorkflowTextR\x05label\x12\x14\n" +
+	"\x05value\x18\x04 \x01(\tR\x05value\"\x90\x01\n" +
 	"\x12ServiceRequirement\x12\x1f\n" +
 	"\vprovider_id\x18\x01 \x01(\tR\n" +
 	"providerId\x124\n" +
@@ -782,7 +870,7 @@ func file_area_workflow_v1_workflow_file_proto_rawDescGZIP() []byte {
 }
 
 var file_area_workflow_v1_workflow_file_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_area_workflow_v1_workflow_file_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_area_workflow_v1_workflow_file_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_area_workflow_v1_workflow_file_proto_goTypes = []any{
 	(ServiceState)(0),          // 0: area.workflow.v1.ServiceState
 	(*ExportRequest)(nil),      // 1: area.workflow.v1.ExportRequest
@@ -790,36 +878,39 @@ var file_area_workflow_v1_workflow_file_proto_goTypes = []any{
 	(*ImportRequest)(nil),      // 3: area.workflow.v1.ImportRequest
 	(*ImportResponse)(nil),     // 4: area.workflow.v1.ImportResponse
 	(*ImportPreview)(nil),      // 5: area.workflow.v1.ImportPreview
-	(*ServiceRequirement)(nil), // 6: area.workflow.v1.ServiceRequirement
-	(*WorkflowText)(nil),       // 7: area.workflow.v1.WorkflowText
-	(*WorkflowSetting)(nil),    // 8: area.workflow.v1.WorkflowSetting
-	(*MissingServices)(nil),    // 9: area.workflow.v1.MissingServices
-	(*MissingService)(nil),     // 10: area.workflow.v1.MissingService
-	nil,                        // 11: area.workflow.v1.ImportRequest.ParamsEntry
-	(*Workflow)(nil),           // 12: area.workflow.v1.Workflow
-	(*Violation)(nil),          // 13: area.workflow.v1.Violation
-	(*structpb.Struct)(nil),    // 14: google.protobuf.Struct
+	(*FilledParam)(nil),        // 6: area.workflow.v1.FilledParam
+	(*ServiceRequirement)(nil), // 7: area.workflow.v1.ServiceRequirement
+	(*WorkflowText)(nil),       // 8: area.workflow.v1.WorkflowText
+	(*WorkflowSetting)(nil),    // 9: area.workflow.v1.WorkflowSetting
+	(*MissingServices)(nil),    // 10: area.workflow.v1.MissingServices
+	(*MissingService)(nil),     // 11: area.workflow.v1.MissingService
+	nil,                        // 12: area.workflow.v1.ImportRequest.ParamsEntry
+	(*Workflow)(nil),           // 13: area.workflow.v1.Workflow
+	(*Violation)(nil),          // 14: area.workflow.v1.Violation
+	(*structpb.Struct)(nil),    // 15: google.protobuf.Struct
 }
 var file_area_workflow_v1_workflow_file_proto_depIdxs = []int32{
-	11, // 0: area.workflow.v1.ImportRequest.params:type_name -> area.workflow.v1.ImportRequest.ParamsEntry
-	12, // 1: area.workflow.v1.ImportResponse.workflow:type_name -> area.workflow.v1.Workflow
+	12, // 0: area.workflow.v1.ImportRequest.params:type_name -> area.workflow.v1.ImportRequest.ParamsEntry
+	13, // 1: area.workflow.v1.ImportResponse.workflow:type_name -> area.workflow.v1.Workflow
 	5,  // 2: area.workflow.v1.ImportResponse.preview:type_name -> area.workflow.v1.ImportPreview
-	6,  // 3: area.workflow.v1.ImportPreview.services:type_name -> area.workflow.v1.ServiceRequirement
-	8,  // 4: area.workflow.v1.ImportPreview.settings:type_name -> area.workflow.v1.WorkflowSetting
-	0,  // 5: area.workflow.v1.ServiceRequirement.state:type_name -> area.workflow.v1.ServiceState
-	7,  // 6: area.workflow.v1.WorkflowSetting.label:type_name -> area.workflow.v1.WorkflowText
-	10, // 7: area.workflow.v1.MissingServices.services:type_name -> area.workflow.v1.MissingService
-	13, // 8: area.workflow.v1.MissingService.violation:type_name -> area.workflow.v1.Violation
-	14, // 9: area.workflow.v1.ImportRequest.ParamsEntry.value:type_name -> google.protobuf.Struct
-	1,  // 10: area.workflow.v1.WorkflowFileService.Export:input_type -> area.workflow.v1.ExportRequest
-	3,  // 11: area.workflow.v1.WorkflowFileService.Import:input_type -> area.workflow.v1.ImportRequest
-	2,  // 12: area.workflow.v1.WorkflowFileService.Export:output_type -> area.workflow.v1.ExportResponse
-	4,  // 13: area.workflow.v1.WorkflowFileService.Import:output_type -> area.workflow.v1.ImportResponse
-	12, // [12:14] is the sub-list for method output_type
-	10, // [10:12] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	7,  // 3: area.workflow.v1.ImportPreview.services:type_name -> area.workflow.v1.ServiceRequirement
+	9,  // 4: area.workflow.v1.ImportPreview.settings:type_name -> area.workflow.v1.WorkflowSetting
+	6,  // 5: area.workflow.v1.ImportPreview.personal_params:type_name -> area.workflow.v1.FilledParam
+	8,  // 6: area.workflow.v1.FilledParam.label:type_name -> area.workflow.v1.WorkflowText
+	0,  // 7: area.workflow.v1.ServiceRequirement.state:type_name -> area.workflow.v1.ServiceState
+	8,  // 8: area.workflow.v1.WorkflowSetting.label:type_name -> area.workflow.v1.WorkflowText
+	11, // 9: area.workflow.v1.MissingServices.services:type_name -> area.workflow.v1.MissingService
+	14, // 10: area.workflow.v1.MissingService.violation:type_name -> area.workflow.v1.Violation
+	15, // 11: area.workflow.v1.ImportRequest.ParamsEntry.value:type_name -> google.protobuf.Struct
+	1,  // 12: area.workflow.v1.WorkflowFileService.Export:input_type -> area.workflow.v1.ExportRequest
+	3,  // 13: area.workflow.v1.WorkflowFileService.Import:input_type -> area.workflow.v1.ImportRequest
+	2,  // 14: area.workflow.v1.WorkflowFileService.Export:output_type -> area.workflow.v1.ExportResponse
+	4,  // 15: area.workflow.v1.WorkflowFileService.Import:output_type -> area.workflow.v1.ImportResponse
+	14, // [14:16] is the sub-list for method output_type
+	12, // [12:14] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_area_workflow_v1_workflow_file_proto_init() }
@@ -838,7 +929,7 @@ func file_area_workflow_v1_workflow_file_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_area_workflow_v1_workflow_file_proto_rawDesc), len(file_area_workflow_v1_workflow_file_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   11,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

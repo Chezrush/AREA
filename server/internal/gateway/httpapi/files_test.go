@@ -49,6 +49,9 @@ func (f fakeFiles) Import(ctx context.Context, in *workflowv1.ImportRequest, _ .
 		Settings: []*workflowv1.WorkflowSetting{{
 			NodeId: "trigger", Param: "repository", Required: true, Label: &workflowv1.WorkflowText{En: "Repository", Fr: "Dépôt"},
 		}},
+		PersonalParams: []*workflowv1.FilledParam{{
+			NodeId: "comment", Param: "repository", Value: "{{ trigger.repository }}", Label: &workflowv1.WorkflowText{En: "Repository", Fr: "Dépôt"},
+		}},
 	}}}, nil
 }
 
@@ -82,7 +85,8 @@ func TestSettingsTooLargeForWorkflowAreRefused(t *testing.T) {
 
 func TestADryRunIsNotACreation(t *testing.T) {
 	res := workflowsCall(t, &fakeWorkflows{}, http.MethodPost, "/v1/workflows/import", `{"file":{},"dryRun":true}`)
-	want := `{"description":"Tell the team","name":"Bug triage","requiredServices":[` +
+	want := `{"description":"Tell the team","name":"Bug triage","personalParams":[` +
+		`{"label":{"en":"Repository","fr":"Dépôt"},"nodeId":"comment","param":"repository","value":"{{ trigger.repository }}"}],"requiredServices":[` +
 		`{"accountLabel":"ada","serviceId":"github","state":"connected"},{"serviceId":"discord","state":"missing"}],` +
 		`"settings":[{"label":{"en":"Repository","fr":"Dépôt"},"nodeId":"trigger","param":"repository","required":true}]}`
 	if got := strings.TrimSpace(string(res.body)); res.status != http.StatusOK || got != want {

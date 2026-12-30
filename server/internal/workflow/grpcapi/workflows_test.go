@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"uuid"
@@ -47,9 +48,14 @@ type fakeCatalog struct {
 	during func()
 	// connections are those of whoever asks; the account of demo by default.
 	connections []*connectorv1.Connection
+	// older gives the reaction note a parameter that left the catalogue since.
+	older bool
+	// catalogues and lists count the calls.
+	catalogues, lists atomic.Int32
 }
 
 func (f *fakeCatalog) ListConnections(context.Context, *connectorv1.ListConnectionsRequest, ...grpc.CallOption) (*connectorv1.ListConnectionsResponse, error) {
+	f.lists.Add(1)
 	return &connectorv1.ListConnectionsResponse{Connections: f.connections}, f.err
 }
 
@@ -58,6 +64,7 @@ func (f *fakeCatalog) GetCatalog(context.Context, *connectorv1.GetCatalogRequest
 		f.during = nil
 		during()
 	}
+	f.catalogues.Add(1)
 	if f.err != nil {
 		return nil, f.err
 	}
@@ -66,7 +73,11 @@ func (f *fakeCatalog) GetCatalog(context.Context, *connectorv1.GetCatalogRequest
 		if name == "folder" { // it belongs to an account
 			property["personal"], property["maxLength"] = true, 200
 		}
-		s, err := structpb.NewStruct(map[string]any{"type": "object", "properties": map[string]any{name: property}, "required": []any{name}})
+		properties := map[string]any{name: property}
+		if name == "text" && f.older {
+			properties["color"] = map[string]any{"type": "string"}
+		}
+		s, err := structpb.NewStruct(map[string]any{"type": "object", "properties": properties, "required": []any{name}})
 		if err != nil {
 			panic(err)
 		}
@@ -84,6 +95,10 @@ func (f *fakeCatalog) GetCatalog(context.Context, *connectorv1.GetCatalogRequest
 	}, {
 		Id:        "lamp",
 		Reactions: []*connectorv1.Reaction{{Id: "blink", ParamsSchema: schema("color")}},
+	}, {
+		// Anyone uses it, without an account.
+		Id: "free", AuthType: connectorv1.AuthType_AUTH_TYPE_NONE,
+		Reactions: []*connectorv1.Reaction{{Id: "file", ParamsSchema: schema("folder")}},
 	}}}
 	if f.withoutReactions {
 		catalog.Providers[0].Reactions = nil

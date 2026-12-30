@@ -81,26 +81,34 @@ Les contrôles se suivent dans cet ordre, et le premier qui échoue donne le cod
 | C'est un fichier de workflow | `import.invalid_format` |
 | Sa version est connue | `import.unsupported_version` |
 | L'empreinte correspond | `import.integrity_failed` |
-| Il suit sa version : aucun champ inconnu, et chaque réglage nomme un nœud et un paramètre sans valeur | `import.invalid_format` |
+| Il suit sa version : aucun champ inconnu, et chaque réglage nomme un déclencheur ou une réaction et un paramètre sans valeur | `import.invalid_format` |
 | Des valeurs ne sont données que pour les réglages du fichier | `request.validation_failed` |
 | Les règles d'un enregistrement : structure, composants du catalogue, paramètres, références | `request.validation_failed`, avec le nœud de chaque erreur |
+| Le nom ne contient aucun caractère de contrôle ni aucun caractère qui inverse le sens de lecture, sauf si `name` le remplace. La description non plus | `request.validation_failed` |
+| Un paramètre `personal` n'a pas de valeur, ou une référence et rien d'autre | `request.validation_failed`, avec `workflow.invalid_param` |
 | L'utilisateur a connecté chaque service qui demande un compte | `import.service_missing`, avec une erreur et un `serviceId` par service |
 
 Le workflow est ensuite créé par le même code que `POST /v1/workflows`, en une transaction, en pause sauf si
-`enabled` vaut true. Rien n'est stocké avant, donc un refus ne laisse rien derrière lui. L'en-tête
-`Idempotency-Key` fonctionne comme pour une création, et sert dans le même cas : quand `engine` ne peut pas être
-prévenu, la réponse est `503`, le workflow est enregistré, et répéter la requête avec la même clé termine le
-travail sans second workflow.
+`enabled` vaut true. Rien n'est stocké avant, donc un refus ne laisse rien derrière lui. Quand
+`engine` ne peut pas être prévenu, la réponse est `503` et le workflow est enregistré : répéter la requête avec
+la même `Idempotency-Key` termine le travail sans second workflow. La clé est cherchée avant la lecture du
+fichier, et une répétition rend le workflow tel qu'il est maintenant, ou `404 workflow.not_found` s'il a été
+supprimé.
 
 Avec `dryRun: true`, rien n'est créé. La réponse liste les services avec ce que l'utilisateur a de chacun
 (`connected`, `needs_reauth`, `missing`, `not_needed`) et les réglages avec leur libellé. Un client affiche ce
 formulaire, puis envoie le même fichier avec `params`. Un essai ne compte pas les workflows de
 l'utilisateur : le vrai import peut encore répondre `409 workflow.limit_reached`.
 
+**Où le workflow écrit.** N'importe qui peut modifier un fichier et recalculer son empreinte, par exemple pour
+commenter son propre dépôt avec l'objet de chaque e-mail de celui qui l'importe. Un fichier ne peut donc pas
+nommer un compte : c'est l'utilisateur qui choisit le dépôt. Une référence est permise, parce qu'un export la
+garde, mais sa valeur vient d'une étape précédente que l'auteur a choisie. L'essai liste ces paramètres dans
+`personalParams`, et un client les montre avant l'import.
+
 Limites : la requête fait au plus 1 Mio, et le graphe suit les limites d'un enregistrement (100 nœuds,
 256 Kio). Un fichier n'est pas limité à 256 Kio, parce qu'un fichier indenté peut être plus gros que son
 graphe.
 
-Un réglage dont le paramètre n'est pas dans le catalogue du serveur est refusé avec `workflow.invalid_param`,
-même laissé vide : le fichier vient d'une autre version du service, et un enregistrement refuserait aussi ce
-paramètre.
+Un réglage dont le paramètre n'est plus dans le catalogue est ignoré : l'export le liste, et il n'y a plus rien
+à remplir. L'essai ne le montre pas, et une valeur donnée pour lui est refusée avec `workflow.invalid_param`.

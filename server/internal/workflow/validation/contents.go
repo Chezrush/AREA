@@ -117,8 +117,14 @@ func (c *checker) checkComponent(i int, node *workflowv1.Node) error {
 	}
 	params := node.GetParams().GetFields()
 	for _, name := range declared.Required {
-		if _, given := params[name]; !given {
-			c.report(apperr.WorkflowInvalidParam, i, nodePointer(i, "params", name), "The parameter is required.")
+		if _, given := params[name]; given {
+			continue
+		}
+		pointer := nodePointer(i, "params", name)
+		if c.isOpen != nil && c.isOpen(node.GetId(), name) {
+			c.empty = append(c.empty, c.violation(apperr.ValidationRequired, i, pointer, "The parameter is required."))
+		} else {
+			c.report(apperr.WorkflowInvalidParam, i, pointer, "The parameter is required.")
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(params)) {

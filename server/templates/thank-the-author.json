@@ -25,6 +25,12 @@
     },
     {
       "nodeId": "answer",
+      "param": "repository",
+      "label": {"en": "Repository of the comment (the watched one by default)", "fr": "Dépôt du commentaire (celui surveillé par défaut)"},
+      "suggestion": {"en": "{{ trigger.repository }}", "fr": "{{ trigger.repository }}"}
+    },
+    {
+      "nodeId": "answer",
       "param": "body",
       "label": {"en": "Text of the comment", "fr": "Texte du commentaire"},
       "suggestion": {
@@ -36,7 +42,7 @@
   "graph": {
     "nodes": [
       {"id": "trigger", "kind": "trigger", "serviceId": "github", "componentId": "new_issue", "params": {}},
-      {"id": "answer", "kind": "reaction", "serviceId": "github", "componentId": "comment_issue", "params": {"repository": "{{ trigger.repository }}", "issue_number": "{{ trigger.issue_number }}"}}
+      {"id": "answer", "kind": "reaction", "serviceId": "github", "componentId": "comment_issue", "params": {"issue_number": "{{ trigger.issue_number }}"}}
     ],
     "edges": [
       {"from": "trigger", "to": "answer", "branch": "next"}

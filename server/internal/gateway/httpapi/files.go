@@ -160,13 +160,18 @@ func previewBody(preview *workflowv1.ImportPreview) (ImportPreview, error) {
 	if err != nil {
 		return ImportPreview{}, err
 	}
-	body := ImportPreview{Name: preview.GetName(), RequiredServices: services, Settings: []WorkflowSetting{}}
+	body := ImportPreview{Name: preview.GetName(), RequiredServices: services, Settings: []WorkflowSetting{}, PersonalParams: []FilledParam{}}
 	if description := preview.GetDescription(); description != "" {
 		body.Description = &description
 	}
 	for _, s := range preview.GetSettings() {
 		body.Settings = append(body.Settings, WorkflowSetting{
 			NodeId: s.GetNodeId(), Param: s.GetParam(), Label: localizedText(s.GetLabel()), Required: s.GetRequired(),
+		})
+	}
+	for _, p := range preview.GetPersonalParams() {
+		body.PersonalParams = append(body.PersonalParams, FilledParam{
+			NodeId: p.GetNodeId(), Param: p.GetParam(), Label: localizedText(p.GetLabel()), Value: p.GetValue(),
 		})
 	}
 	return body, nil

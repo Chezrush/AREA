@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"google.golang.org/protobuf/types/known/structpb"
+
+	connectorv1 "github.com/Chezrush/AREA/server/gen/area/connector/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/templates"
@@ -16,13 +19,48 @@ import (
 // the public API.
 type officialTemplate struct {
 	Name, Summary map[string]string
-	Settings      []struct {
-		NodeID     string `json:"nodeId"`
-		Param      string
-		Suggestion map[string]string
-		Example    string
+	Settings      []officialSetting
+	Graph         httpapi.Graph
+}
+
+type officialSetting struct {
+	NodeID     string `json:"nodeId"`
+	Param      string
+	Suggestion map[string]string
+	Example    string
+}
+
+// componentKey names an action or a reaction.
+type componentKey struct{ service, component string }
+
+// personalParams reads from the real catalogue the parameters that belong to an account.
+func personalParams(t *testing.T, s *stack) map[componentKey][]string {
+	t.Helper()
+	catalogue, err := s.connector.GetCatalog(s.ctx, &connectorv1.GetCatalogRequest{})
+	if err != nil {
+		t.Fatal(err)
 	}
-	Graph httpapi.Graph
+	personal := map[componentKey][]string{}
+	add := func(service, component string, schema *structpb.Struct) {
+		for name, property := range schema.GetFields()["properties"].GetStructValue().GetFields() {
+			if property.GetStructValue().GetFields()["personal"].GetBoolValue() {
+				of := componentKey{service, component}
+				personal[of] = append(personal[of], name)
+			}
+		}
+	}
+	for _, provider := range catalogue.GetProviders() {
+		for _, action := range provider.GetActions() {
+			add(provider.GetId(), action.GetId(), action.GetParamsSchema())
+		}
+		for _, reaction := range provider.GetReactions() {
+			add(provider.GetId(), reaction.GetId(), reaction.GetParamsSchema())
+		}
+	}
+	if len(personal) == 0 {
+		t.Fatal("the catalogue marks no parameter as personal")
+	}
+	return personal
 }
 
 func readTemplate(t *testing.T, name string) officialTemplate {
@@ -46,7 +84,19 @@ func TestEveryOfficialTemplateIsAValidWorkflow(t *testing.T) {
 	if err != nil || len(files) == 0 {
 		t.Fatalf("%d templates, %v", len(files), err)
 	}
+	personal := personalParams(t, s)
 	for _, file := range files {
+		official := readTemplate(t, file.Name())
+		for _, node := range official.Graph.Nodes {
+			if node.ServiceId == nil || node.ComponentId == nil {
+				continue
+			}
+			for _, param := range personal[componentKey{*node.ServiceId, *node.ComponentId}] {
+				if !slices.ContainsFunc(official.Settings, func(s officialSetting) bool { return s.NodeID == node.Id && s.Param == param }) {
+					t.Errorf("%s: %s.%s belongs to an account, so it has to be a setting", file.Name(), node.Id, param)
+				}
+			}
+		}
 		for _, language := range []string{"en", "fr"} {
 			official := readTemplate(t, file.Name())
 			for _, setting := range official.Settings {

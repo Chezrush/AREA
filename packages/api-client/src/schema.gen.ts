@@ -380,7 +380,11 @@ export interface paths {
          *       and the code `import.service_missing`, or `connection.needs_reauth` for an expired access;
          *     - `request.validation_failed`: a `field` starts with `/file` for what the file holds and with
          *       `/params/{nodeId}/{param}` for a setting. An empty required setting is `validation.required`, a
-         *       value for anything but a setting `validation.invalid`.
+         *       value for anything but a setting `validation.invalid`. A file that gives a personal parameter
+         *       any value but a reference is refused with `workflow.invalid_param`: an export never does.
+         *
+         *     Repeating the request with the same `Idempotency-Key` returns the workflow as it is now, or
+         *     `workflow.not_found` when it was deleted.
          */
         post: operations["importWorkflow"];
         delete?: never;
@@ -450,7 +454,8 @@ export interface paths {
          *     `enabled` is true. It goes through the checks of the creation of a workflow, and a refusal
          *     creates nothing. As for a creation, `503 server.unavailable` can leave it saved: repeat the
          *     request with the same `Idempotency-Key`. It is then an ordinary workflow: a later version of the
-         *     template does not change it.
+         *     template does not change it. The repetition returns the workflow as it is now, even if the template
+         *     changed or left the Store since, or `workflow.not_found` when it was deleted.
          *
          *     Codes, besides those of the creation: `store.not_found`; `store.service_missing` (`422`), where
          *     `errors` has one entry per service to connect, with its `serviceId` and the code
@@ -1331,6 +1336,22 @@ export interface components {
             requiredServices: components["schemas"]["RequiredService"][];
             /** @description The parameters to send in `params`. */
             settings: components["schemas"]["WorkflowSetting"][];
+            /**
+             * @description The parameters that belong to an account and that the file fills itself, such as the repository
+             *     of a comment. Show them before the import: the author of the file chose where the workflow
+             *     writes, not the user.
+             */
+            personalParams: components["schemas"]["FilledParam"][];
+        };
+        FilledParam: {
+            nodeId: components["schemas"]["NodeId"];
+            param: string;
+            label: components["schemas"]["LocalizedText"];
+            /**
+             * @description One reference to an earlier step.
+             * @example {{ trigger.repository }}
+             */
+            value: string;
         };
         RequiredService: {
             serviceId: components["schemas"]["CatalogId"];
@@ -2505,6 +2526,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
             default: components["responses"]["Error"];
@@ -2513,7 +2535,7 @@ export interface operations {
     listTemplates: {
         parameters: {
             query?: {
-                /** @description Text to look for in the name and the summary, in both languages, whatever the case. */
+                /** @description Text to look for in the name and the summary, in both languages, whatever the case and the accents. */
                 q?: string;
                 category?: components["schemas"]["TemplateCategory"];
                 /** @description Service used by any step of the template. */
