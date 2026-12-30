@@ -25,7 +25,9 @@ To see it:
 - **Web**: "My workflows" → "History" next to a workflow, then open a run: each node, its status, its
   attempts and its error. This screen does not show inputs and outputs.
 - **API**: `GET /api/v1/runs/{runId}` returns the steps with their `inputs` and `outputs`
-  ([demo, step 7](../demo/sys-obs-demo.md#7-read-the-record-of-a-run)).
+  ([demo, step 7](../demo/sys-obs-demo.md#7-read-the-record-of-a-run)), the `triggerOutputs`, every attempt of
+  a retried step (`attemptLog`), what the service answered to a failed one (`errorDetail`: status, code and
+  wait, never its text) and the nodes not reached with the reason (`skippedSteps`).
 - **Database**, user included:
 
   ```sh

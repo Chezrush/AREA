@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package area.engine.v1;
 
+import "google/protobuf/duration.proto";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -170,8 +171,37 @@ enum StepStatus {
   STEP_STATUS_RETRYING = 2;
   STEP_STATUS_SUCCEEDED = 3;
   STEP_STATUS_FAILED = 4;
-  // Not executed: on the branch the condition did not take.
+  // Not executed, for the reason in Step.skipped_reason.
   STEP_STATUS_SKIPPED = 5;
+}
+
+// SkippedReason is why a node of a run was not executed.
+enum SkippedReason {
+  SKIPPED_REASON_UNSPECIFIED = 0;
+  // A step before it failed.
+  SKIPPED_REASON_PREVIOUS_FAILED = 1;
+  // It is on the branch that the condition did not take.
+  SKIPPED_REASON_BRANCH_NOT_TAKEN = 2;
+}
+
+// StepAttempt is one try of a step.
+message StepAttempt {
+  // Starting at 1.
+  int32 attempt = 1;
+  google.protobuf.Timestamp started_at = 2;
+  // Empty for an attempt that succeeded.
+  string error_code = 3;
+}
+
+// StepFailure is what a provider answered to a failed step, without any text of
+// its own.
+message StepFailure {
+  // HTTP status; 0 when the provider did not answer.
+  int32 provider_status = 1;
+  // Code from the closed list of connector; empty when unknown.
+  string reason = 2;
+  // Wait that the provider asked for; absent when it asked for none.
+  google.protobuf.Duration retry_after = 3;
 }
 
 // Step is one node executed in a run.
@@ -188,6 +218,12 @@ message Step {
   google.protobuf.Struct outputs = 7;
   // Stable error code, translated by clients; never a raw provider message.
   string error_code = 8;
+  // Only on a skipped step.
+  SkippedReason skipped_reason = 9;
+  // Every attempt, oldest first. Empty for a step that was never retried.
+  repeated StepAttempt attempts = 10;
+  // Last failure at the provider; absent without one.
+  StepFailure failure = 11;
 }
 
 // Run is one execution of a workflow version.

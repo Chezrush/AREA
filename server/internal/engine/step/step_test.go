@@ -160,6 +160,7 @@ type runState struct {
 
 type stepState struct {
 	status  string
+	skipped string
 	code    string
 	inputs  map[string]any
 	outputs map[string]any
@@ -178,7 +179,7 @@ func (e *env) state(ctx context.Context, t *testing.T, runID uuid.UUID) runState
 		s.code = *code
 	}
 	s.finished = finishedAt != nil
-	rows, err := e.pool.Query(ctx, `SELECT node_id, status, error_code, inputs, outputs FROM run_steps WHERE run_id = $1`, runID.String())
+	rows, err := e.pool.Query(ctx, `SELECT node_id, status, error_code, COALESCE(skipped_reason, ''), inputs, outputs FROM run_steps WHERE run_id = $1`, runID.String())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +190,7 @@ func (e *env) state(ctx context.Context, t *testing.T, runID uuid.UUID) runState
 		var st stepState
 		var stepCode *string
 		var in, out []byte
-		if err := rows.Scan(&node, &st.status, &stepCode, &in, &out); err != nil {
+		if err := rows.Scan(&node, &st.status, &stepCode, &st.skipped, &in, &out); err != nil {
 			t.Fatal(err)
 		}
 		if stepCode != nil {
@@ -369,8 +370,11 @@ func TestFinalFailures(t *testing.T) {
 			if a := s.steps["a"]; a.status != "failed" || a.code != tt.code {
 				t.Fatalf("step a = %+v", a)
 			}
-			if _, ran := s.steps["b"]; ran {
-				t.Fatal("b ran after a failed")
+			if b := s.steps["b"]; b.status != "skipped" || b.skipped != "previous_failed" {
+				t.Fatalf("step b = %+v, want it skipped after a failed", b)
+			}
+			if sent := e.connector.Effects(); len(sent) > 1 || (len(sent) == 1 && sent[0].ReactionID != "send_message") {
+				t.Fatalf("b ran after a failed: %+v", sent)
 			}
 		})
 	}
@@ -628,7 +632,11 @@ func TestConditionTakesOneBranch(t *testing.T) {
 			e.drain(ctx, t)
 
 			s := e.state(ctx, t, runID)
-			if s.status != "succeeded" || len(s.steps) != 3 || s.steps[tt.ran].status != "succeeded" {
+			other := map[string]string{"yes": "no", "no": "yes"}[tt.ran]
+			if unused := s.steps[other]; unused.status != "skipped" || unused.skipped != "branch_not_taken" {
+				t.Errorf("unused branch = %+v", unused)
+			}
+			if s.status != "succeeded" || len(s.steps) != 4 || s.steps[tt.ran].status != "succeeded" {
 				t.Fatalf("run = %+v, want %s run", s, tt.ran)
 			}
 			effects := e.connector.Effects()
@@ -655,7 +663,7 @@ func TestEmptyBranchSucceeds(t *testing.T) {
 	e := newEnv(t)
 	runID := e.conditional(ctx, t, "feature", remote.Test{Value: "{{ trigger.labels }}", Operator: remote.Equals, CompareTo: new("bug")}, false)
 	e.drain(ctx, t)
-	if s := e.state(ctx, t, runID); s.status != "succeeded" || !s.finished || len(s.steps) != 2 {
+	if s := e.state(ctx, t, runID); s.status != "succeeded" || !s.finished || len(s.steps) != 3 || s.steps["yes"].skipped != "branch_not_taken" {
 		t.Fatalf("run = %+v", s)
 	}
 	if n := len(e.connector.Effects()); n != 0 {

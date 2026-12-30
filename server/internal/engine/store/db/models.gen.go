@@ -55,18 +55,32 @@ type Run struct {
 }
 
 type RunStep struct {
-	ID         pgtype.UUID
-	RunID      pgtype.UUID
-	NodeID     string
-	Status     string
-	Attempt    int32
-	Inputs     []byte
-	Outputs    []byte
-	ErrorCode  pgtype.Text
-	CreatedAt  pgtype.Timestamptz
-	StartedAt  pgtype.Timestamptz
-	FinishedAt pgtype.Timestamptz
-	ProviderID pgtype.Text
+	ID                pgtype.UUID
+	RunID             pgtype.UUID
+	NodeID            string
+	Status            string
+	Attempt           int32
+	Inputs            []byte
+	Outputs           []byte
+	ErrorCode         pgtype.Text
+	CreatedAt         pgtype.Timestamptz
+	StartedAt         pgtype.Timestamptz
+	FinishedAt        pgtype.Timestamptz
+	ProviderID        pgtype.Text
+	SkippedReason     pgtype.Text
+	ProviderStatus    pgtype.Int4
+	ProviderReason    pgtype.Text
+	RetryAfterSeconds pgtype.Int4
+}
+
+type RunStepAttempt struct {
+	ID        pgtype.UUID
+	RunID     pgtype.UUID
+	NodeID    string
+	Attempt   int32
+	ErrorCode pgtype.Text
+	StartedAt pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
 }
 
 type StatsProviderDaily struct {

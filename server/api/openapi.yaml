@@ -846,16 +846,26 @@ paths:
         `connection.needs_reauth`, `provider.rejected`, `provider.rate_limited`,
         `provider.unavailable`, `template.missing_value`, `template.too_large` (a value over 256 KiB
         once its references are replaced), among others.
+
+        A client that polls sends the `ETag` of the last answer back in `If-None-Match`, and gets `304`
+        while the run has not changed.
       parameters:
         - { name: runId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: If-None-Match, in: header, required: false, schema: { type: string } }
       responses:
         "200":
           description: The run.
           headers:
             X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            ETag: { required: true, schema: { type: string } }
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Run" }
+        "304":
+          description: The run has not changed since the version given in `If-None-Match`.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+            ETag: { required: true, schema: { type: string } }
         "400": { $ref: "#/components/responses/BadRequest" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -1436,6 +1446,16 @@ components:
           type: array
           description: Nodes reached, in order. Only in `GET /v1/runs/{runId}`.
           items: { $ref: "#/components/schemas/RunStep" }
+        skippedSteps:
+          type: array
+          description: |
+            Nodes that the run did not and will not reach, with the reason. Only in `GET /v1/runs/{runId}`.
+            It is empty for a run that finished before this field existed.
+          items: { $ref: "#/components/schemas/SkippedStep" }
+        triggerOutputs:
+          type: object
+          additionalProperties: true
+          description: Values received from the trigger. Only in `GET /v1/runs/{runId}`.
     RunStep:
       type: object
       required: [nodeId, kind, status, attempts]
@@ -1454,8 +1474,56 @@ components:
         inputs: { type: object, additionalProperties: true }
         outputs: { type: object, additionalProperties: true }
         errorCode: { $ref: "#/components/schemas/ErrorCode" }
+        errorDetail: { $ref: "#/components/schemas/StepErrorDetail" }
+        attemptLog:
+          type: array
+          description: Every attempt, oldest first. Absent when the step was not retried.
+          items: { $ref: "#/components/schemas/StepAttempt" }
         startedAt: { $ref: "#/components/schemas/Timestamp" }
         finishedAt: { $ref: "#/components/schemas/Timestamp" }
+    SkippedStep:
+      type: object
+      required: [nodeId, reason]
+      additionalProperties: false
+      properties:
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        reason:
+          type: string
+          enum: [previous_failed, branch_not_taken]
+          description: |
+            `previous_failed`: a step before it failed. `branch_not_taken`: it is on the branch that the
+            condition did not take.
+    StepAttempt:
+      type: object
+      required: [attempt, at]
+      additionalProperties: false
+      properties:
+        attempt: { type: integer, minimum: 1 }
+        at: { $ref: "#/components/schemas/Timestamp" }
+        errorCode: { $ref: "#/components/schemas/ErrorCode" }
+    StepErrorDetail:
+      type: object
+      additionalProperties: false
+      description: |
+        What the service answered to a step that failed or will be retried, for a technical detail. It
+        never holds a text of the service.
+      properties:
+        providerStatus:
+          type: integer
+          minimum: 100
+          maximum: 599
+          description: HTTP status. Absent when the service did not answer.
+        reason:
+          type: string
+          pattern: "^[A-Za-z]+(_[A-Za-z]+)*$"
+          maxLength: 40
+          description: |
+            Code from a closed list: one of the service (`insufficientPermissions`), or `timeout`, `dns`,
+            `network` and others when it did not answer. Clients show it as it is.
+        retryAfterSeconds:
+          type: integer
+          minimum: 1
+          description: Wait that the service asked for.
     RunStats:
       type: object
       required: [from, to, total, succeeded, failed, rejected, expired, days, failingWorkflows]

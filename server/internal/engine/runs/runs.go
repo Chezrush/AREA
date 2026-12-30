@@ -56,6 +56,24 @@ type Step struct {
 	ErrorCode  string
 	StartedAt  *time.Time
 	FinishedAt *time.Time
+	// SkippedReason is set on a skipped step only.
+	SkippedReason string
+	Attempts      []Attempt // empty for a step never retried
+	Failure       *Failure  // what the provider answered; nil without a failure of its own
+}
+
+// Attempt is one try of a step that was retried.
+type Attempt struct {
+	Number    int
+	StartedAt time.Time
+	ErrorCode string // empty when it succeeded
+}
+
+// Failure is the answer of a provider to a failed step.
+type Failure struct {
+	Status     int // 0 when it did not answer
+	Reason     string
+	RetryAfter time.Duration // 0 when it asked for no wait
 }
 
 // Filter selects one page of runs.
@@ -151,6 +169,10 @@ func (s *Store) Get(ctx context.Context, userID, runID uuid.UUID) (Run, error) {
 	if err != nil {
 		return Run{}, fmt.Errorf("runs: steps: %w", err)
 	}
+	attempts, err := readAttempts(ctx, q, row.ID)
+	if err != nil {
+		return Run{}, err
+	}
 	run.Steps = make([]Step, len(steps))
 	for i, st := range steps {
 		step := Step{
@@ -160,6 +182,15 @@ func (s *Store) Get(ctx context.Context, userID, runID uuid.UUID) (Run, error) {
 			ErrorCode:  st.ErrorCode.String,
 			StartedAt:  optionalTime(st.StartedAt),
 			FinishedAt: optionalTime(st.FinishedAt),
+
+			SkippedReason: st.SkippedReason.String,
+			Attempts:      attempts[st.NodeID],
+		}
+		if st.ProviderStatus.Valid || st.ProviderReason.Valid || st.RetryAfterSeconds.Valid {
+			step.Failure = &Failure{
+				Status: int(st.ProviderStatus.Int32), Reason: st.ProviderReason.String,
+				RetryAfter: time.Duration(st.RetryAfterSeconds.Int32) * time.Second,
+			}
 		}
 		if err := json.Unmarshal(st.Inputs, &step.Inputs); err != nil {
 			return Run{}, fmt.Errorf("runs: inputs of %s: %w", st.NodeID, err)
@@ -170,6 +201,21 @@ func (s *Store) Get(ctx context.Context, userID, runID uuid.UUID) (Run, error) {
 		run.Steps[i] = step
 	}
 	return run, nil
+}
+
+// readAttempts reads those of the steps that were retried, by node.
+func readAttempts(ctx context.Context, q *db.Queries, runID pgtype.UUID) (map[string][]Attempt, error) {
+	rows, err := q.ListRunStepAttempts(ctx, runID)
+	if err != nil {
+		return nil, fmt.Errorf("runs: attempts: %w", err)
+	}
+	attempts := map[string][]Attempt{}
+	for _, r := range rows {
+		attempts[r.NodeID] = append(attempts[r.NodeID], Attempt{
+			Number: int(r.Attempt), StartedAt: r.StartedAt.Time, ErrorCode: r.ErrorCode.String,
+		})
+	}
+	return attempts, nil
 }
 
 func toRun(r db.GetRunRow) (Run, error) {

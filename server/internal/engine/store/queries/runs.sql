@@ -53,7 +53,14 @@ FROM runs
 WHERE runs.id = $1 AND runs.user_id = $2;
 
 -- name: ListRunSteps :many
-SELECT node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at
+SELECT node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at,
+       skipped_reason, provider_status, provider_reason, retry_after_seconds
 FROM run_steps
 WHERE run_id = $1
 ORDER BY created_at, id;
+
+-- name: ListRunStepAttempts :many
+SELECT node_id, attempt, error_code, started_at
+FROM run_step_attempts
+WHERE run_id = $1
+ORDER BY node_id, attempt;

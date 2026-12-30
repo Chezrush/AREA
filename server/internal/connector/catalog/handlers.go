@@ -3,7 +3,9 @@ package catalog
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -67,7 +69,27 @@ type StatusError int
 
 func (e StatusError) Error() string { return "status " + strconv.Itoa(int(e)) }
 
-// RateLimitedError is returned by a handler when the provider asks to wait.
-type RateLimitedError struct{ RetryAfter time.Duration }
+// ReasonError completes a StatusError with the code that the provider gives for its
+// refusal. The user reads it: only Refused makes one.
+type ReasonError string
+
+func (e ReasonError) Error() string { return "reason " + string(e) }
+
+// Refused is the cause of a failure when the provider refuses a request. reason
+// is kept only when known lists it: what a provider answers may quote what it was
+// sent, credentials included.
+func Refused(status int, reason string, known ...string) error {
+	if reason != "" && slices.Contains(known, reason) {
+		return fmt.Errorf("%w: %w", StatusError(status), ReasonError(reason))
+	}
+	return StatusError(status)
+}
+
+// RateLimitedError is returned by a handler when the provider asks to wait. Status
+// is that of its answer.
+type RateLimitedError struct {
+	RetryAfter time.Duration
+	Status     int
+}
 
 func (e RateLimitedError) Error() string { return "the provider limits the requests" }

@@ -23,9 +23,10 @@ WHERE run_id = $1 AND status = 'succeeded';
 
 -- name: SaveStep :exec
 -- A finished step is never written again.
-INSERT INTO run_steps (id, run_id, node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at, provider_id)
+INSERT INTO run_steps (id, run_id, node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at, provider_id,
+                       provider_status, provider_reason, retry_after_seconds)
 VALUES (@id, @run_id, @node_id, @status, @attempt, @inputs, @outputs, sqlc.narg(error_code), @started_at, @finished_at,
-        sqlc.narg(provider_id))
+        sqlc.narg(provider_id), sqlc.narg(provider_status), sqlc.narg(provider_reason), sqlc.narg(retry_after_seconds))
 ON CONFLICT ON CONSTRAINT uq_run_steps_run_id_node_id DO UPDATE
 SET status      = excluded.status,
     attempt     = excluded.attempt,
@@ -35,8 +36,22 @@ SET status      = excluded.status,
     started_at  = excluded.started_at,
     finished_at = excluded.finished_at,
     -- An attempt that could not read the workflow does not know the provider.
-    provider_id = COALESCE(excluded.provider_id, run_steps.provider_id)
+    provider_id = COALESCE(excluded.provider_id, run_steps.provider_id),
+    provider_status     = excluded.provider_status,
+    provider_reason     = excluded.provider_reason,
+    retry_after_seconds = excluded.retry_after_seconds
 WHERE run_steps.status NOT IN ('succeeded', 'failed', 'skipped');
+
+-- name: SaveStepAttempt :exec
+INSERT INTO run_step_attempts (id, run_id, node_id, attempt, error_code, started_at)
+VALUES (@id, @run_id, @node_id, @attempt, sqlc.narg(error_code), @started_at)
+ON CONFLICT ON CONSTRAINT uq_run_step_attempts_run_id_node_id_attempt DO NOTHING;
+
+-- name: SkipSteps :exec
+-- The nodes that this run will never reach. A step already recorded stays as it is.
+INSERT INTO run_steps (id, run_id, node_id, status, skipped_reason)
+SELECT unnest(@ids::uuid[]), @run_id, unnest(@node_ids::text[]), 'skipped', @reason::text
+ON CONFLICT ON CONSTRAINT uq_run_steps_run_id_node_id DO NOTHING;
 
 -- name: StartRun :exec
 UPDATE runs
