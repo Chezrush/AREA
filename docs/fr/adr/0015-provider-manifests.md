@@ -57,6 +57,8 @@ Les paramètres sont un petit sous-ensemble de JSON Schema (`type`, `required`, 
 propriété `label`, `enum`, `format`, `minLength`, `maxLength`, `minimum`, `maximum`, `pattern`), celui que
 publie le contrat de l'API. `label` n'est pas du JSON Schema standard : il est obligatoire, pour qu'un
 client puisse afficher un formulaire pour un nouveau service dans les deux langues sans aucun changement.
+`personal: true` n'est pas standard non plus : il marque une valeur secrète ou propre au compte de
+l'utilisateur, qu'un [workflow exporté](../server/area-file-format.md) laisse de côté.
 
 ## Conséquences
 

@@ -30,7 +30,7 @@ actions:
       type: object
       required: [repository]
       properties:
-        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$' }
+        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$' }
     # issue_number is text so that a reaction can take it from a reference.
     outputs: { repository: string, issue_number: string, title: string, body: string, author: string, url: string, created_at: datetime }
 reactions:
@@ -44,7 +44,7 @@ reactions:
       type: object
       required: [repository, issue_number, body]
       properties:
-        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$' }
+        repository: { type: string, label: { en: "Repository (owner/name)", fr: "Dépôt (propriétaire/nom)" }, personal: true, pattern: '^[A-Za-z0-9_\-]{1,39}/[A-Za-z0-9._\-]{1,100}$' }
         issue_number: { type: string, label: { en: "Issue number", fr: "Numéro de l'issue" }, pattern: '^[1-9][0-9]{0,9}$' }
         body: { type: string, label: { en: "Comment", fr: "Commentaire" }, minLength: 1, maxLength: 65536 }
     outputs: { comment_id: string, url: string }

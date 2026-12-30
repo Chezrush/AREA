@@ -35,7 +35,8 @@ func newServer(checker httpapi.HealthChecker, identity httpapi.Identity) *httpap
 		fakeConnections: &fakeConnections{},
 		catalog:         &connectorv1.GetCatalogResponse{SchemaVersion: 1, CatalogVersion: "v1"},
 	}
-	return httpapi.NewServer(checker, identity, time.Second, empty, time.Second, &fakeWorkflows{}, time.Second, &fakeRuns{}, time.Second, oauthSettings, noLimits())
+	return httpapi.NewServer(checker, identity, time.Second, empty, time.Second, &fakeWorkflows{}, time.Second, &fakeRuns{}, time.Second, oauthSettings, noLimits()).
+		WithFiles(fakeFiles{&fakeWorkflows{}})
 }
 
 func someCatalog(t *testing.T) *connectorv1.GetCatalogResponse {

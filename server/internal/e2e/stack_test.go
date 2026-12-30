@@ -47,7 +47,9 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/pgtest"
 	"github.com/Chezrush/AREA/server/internal/platform/service"
 	wfapp "github.com/Chezrush/AREA/server/internal/workflow/app"
+	"github.com/Chezrush/AREA/server/internal/workflow/app/portable"
 	wfgrpc "github.com/Chezrush/AREA/server/internal/workflow/grpcapi"
+	"github.com/Chezrush/AREA/server/internal/workflow/services"
 	wfstore "github.com/Chezrush/AREA/server/internal/workflow/store"
 	wfmigrations "github.com/Chezrush/AREA/server/internal/workflow/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/workflow/validation"
@@ -71,6 +73,7 @@ type stack struct {
 	ctx        context.Context //nolint:containedctx // the context of every call of the test
 	fake       *fakeProviders
 	api        http.Handler
+	connector  connectorv1.ConnectorServiceClient
 	engine     enginev1.EngineServiceClient
 	workflows  workflowv1.WorkflowServiceClient
 	worker     *worker
@@ -112,7 +115,8 @@ func newStack(t *testing.T, graph *workflowv1.Graph, env map[string]string) *sta
 	connect(ctx, t, connector, "discord")
 
 	engine := enginev1.NewEngineServiceClient(dial(t, engineAddr, issuer))
-	workflows := workflowv1.NewWorkflowServiceClient(dial(t, workflowAddr, issuer))
+	workflowConn := dial(t, workflowAddr, issuer)
+	workflows := workflowv1.NewWorkflowServiceClient(workflowConn)
 	created, err := workflows.Create(ctx, &workflowv1.CreateRequest{Name: "Under test", Graph: graph})
 	if err != nil {
 		t.Fatalf("create the workflow: %v", err)
@@ -121,7 +125,8 @@ func newStack(t *testing.T, graph *workflowv1.Graph, env map[string]string) *sta
 	return &stack{
 		ctx:        ctx,
 		fake:       fake,
-		api:        newGateway(t, user, workflows, engine, logger),
+		api:        newGateway(t, user, workflowConn, engine, logger),
+		connector:  connector,
 		engine:     engine,
 		workflows:  workflows,
 		worker:     w,
@@ -140,10 +145,11 @@ func (s signedIn) ValidateSession(context.Context, *identityv1.ValidateSessionRe
 }
 
 // newGateway is the public API over workflow and engine, for the routes of the workflows.
-func newGateway(t *testing.T, user string, workflows workflowv1.WorkflowServiceClient, engine enginev1.EngineServiceClient, logger *slog.Logger) http.Handler {
+func newGateway(t *testing.T, user string, workflow *grpc.ClientConn, engine enginev1.EngineServiceClient, logger *slog.Logger) http.Handler {
 	t.Helper()
 	handler, err := httpapi.NewHandler(httpapi.NewServer(nil, signedIn{user: user}, callTimeout, nil, callTimeout,
-		workflows, callTimeout, engine, callTimeout, httpapi.OAuthSettings{}, httpapi.AuthLimits{}), logger)
+		workflowv1.NewWorkflowServiceClient(workflow), callTimeout, engine, callTimeout, httpapi.OAuthSettings{}, httpapi.AuthLimits{}).
+		WithFiles(workflowv1.NewWorkflowFileServiceClient(workflow)), logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,16 +163,25 @@ func (s *stack) change(t *testing.T, method string, body any) httpapi.Workflow {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequestWithContext(t.Context(), method, "/v1/workflows/"+s.workflowID, bytes.NewReader(encoded))
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "Bearer session")
-	rec := httptest.NewRecorder()
-	s.api.ServeHTTP(rec, req)
+	rec := s.call(t, method, "/v1/workflows/"+s.workflowID, encoded)
 	var w httpapi.Workflow
 	if err := json.Unmarshal(rec.Body.Bytes(), &w); err != nil || rec.Code != http.StatusOK {
 		t.Fatalf("%s: status %d: %s", method, rec.Code, rec.Body)
 	}
 	return w
+}
+
+// call sends a request of the user to the public API, with a JSON body if any.
+func (s *stack) call(t *testing.T, method, path string, body []byte) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, bytes.NewReader(body))
+	if len(body) > 0 {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("Authorization", "Bearer session")
+	rec := httptest.NewRecorder()
+	s.api.ServeHTTP(rec, req)
+	return rec
 }
 
 // runs lists the runs of the workflow, newest first, without their steps.
@@ -320,11 +335,15 @@ func startConnector(t *testing.T, fake *fakeProviders, verifier *authtoken.Verif
 func startWorkflow(t *testing.T, connectorAddr, engineAddr string, verifier *authtoken.Verifier, logger *slog.Logger) string {
 	t.Helper()
 	pool := migrated(t, wfmigrations.FS)
-	validator := validation.New(connectorv1.NewConnectorServiceClient(dial(t, connectorAddr, nil)), callTimeout)
+	connector := connectorv1.NewConnectorServiceClient(dial(t, connectorAddr, nil))
+	validator := validation.New(connector, callTimeout)
 	hooks := enginev1.NewEngineServiceClient(dial(t, engineAddr, nil))
 	workflows := wfapp.New(wfstore.New(pool), validator, hooks, clock.System{}, callTimeout)
 	srv := guarded(verifier, "workflow", logger, workflowv1.WorkflowService_GetVersion_FullMethodName)
-	workflowv1.RegisterWorkflowServiceServer(srv, wfgrpc.New(workflows, validator, logger))
+	server := wfgrpc.New(workflows, validator, logger)
+	workflowv1.RegisterWorkflowServiceServer(srv, server)
+	files := portable.New(workflows, services.New(connector, callTimeout))
+	workflowv1.RegisterWorkflowFileServiceServer(srv, wfgrpc.NewFileServer(files, server))
 	return serve(t, srv, listen(t))
 }
 

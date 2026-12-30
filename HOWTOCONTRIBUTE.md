@@ -81,6 +81,8 @@ A service (a *provider* in the code) is declared in `connector` by one manifest 
        outputs: { note_id: string }
    ```
 
+   Add `personal: true` to a parameter whose value is secret or belongs to the account of the user (a repository, a playlist): an [exported workflow](docs/en/server/area-file-format.md) leaves it out. Nothing checks that a new parameter needs it: think of it in review.
+
 2. Next to it, `<id>.go` embeds the file:
 
    ```go

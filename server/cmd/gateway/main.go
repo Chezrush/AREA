@@ -251,7 +251,8 @@ func run(cfg Config) error {
 			Confirm:          httpapi.AttemptLimit{PerAccount: cfg.ConfirmTokenLimit, PerIP: cfg.ConfirmIPLimit, Window: cfg.ConfirmWindow},
 			TrustedProxyHops: cfg.TrustedProxyHops,
 			Logger:           logger,
-		})
+		}).
+		WithFiles(workflowv1.NewWorkflowFileServiceClient(workflowConn))
 	api.HideDocs = cfg.hidesDocs()
 	handler, err := httpapi.NewHandler(api, logger)
 	if err != nil {
