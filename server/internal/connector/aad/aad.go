@@ -23,4 +23,7 @@ func Secret(connectionID uuid.UUID) []byte {
 // CodeVerifier is the additional data of oauth_states.code_verifier.
 func CodeVerifier(stateID uuid.UUID) []byte { return data("oauth_states.code_verifier", stateID) }
 
+// Code is the additional data of oauth_states.code.
+func Code(stateID uuid.UUID) []byte { return data("oauth_states.code", stateID) }
+
 func data(column string, row uuid.UUID) []byte { return []byte(column + ":" + row.String()) }

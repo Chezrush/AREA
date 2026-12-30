@@ -41,10 +41,24 @@ const (
 	ConnectionConsentRefused     Code = "connection.consent_refused"
 	ConnectionExchangeFailed     Code = "connection.exchange_failed"
 	WorkflowNotFound             Code = "workflow.not_found"
+	WorkflowVersionNotFound      Code = "workflow.version_not_found"
 	WorkflowLimitReached         Code = "workflow.limit_reached"
+	WorkflowServiceNotConnected  Code = "workflow.service_not_connected"
 	WorkflowUnknownComponent     Code = "workflow.unknown_component"
 	WorkflowInvalidParam         Code = "workflow.invalid_param"
+	WorkflowDisabled             Code = "workflow.disabled"
+	OptionsUnknownSource         Code = "options.unknown_source"
+	ImportInvalidFormat          Code = "import.invalid_format"
+	ImportUnsupportedVersion     Code = "import.unsupported_version"
+	ImportIntegrityFailed        Code = "import.integrity_failed"
+	ImportServiceMissing         Code = "import.service_missing"
+	StoreNotFound                Code = "store.not_found"
+	StoreServiceMissing          Code = "store.service_missing"
 	RunNotFound                  Code = "run.not_found"
+	RunNotReplayable             Code = "run.not_replayable"
+	RunAlreadyReplayed           Code = "run.already_replayed"
+	DeadLetterNotFound           Code = "dead_letter.not_found"
+	RunRateLimited               Code = "run.rate_limited"
 	HookNotFound                 Code = "hook.not_found"
 	HookInvalidID                Code = "hook.invalid_id"
 	EventInvalid                 Code = "event.invalid"
@@ -61,6 +75,7 @@ const (
 const (
 	AuthEmailTaken           Code = "auth.email_taken"
 	ConnectionUnknownService Code = "connection.unknown_service"
+	ConnectionUnknownReturn  Code = "connection.unknown_return"
 	ValidationRequired       Code = "validation.required"
 	ValidationFormat         Code = "validation.format"
 	ValidationTooShort       Code = "validation.too_short"
@@ -105,10 +120,24 @@ var table = map[Code]mapping{
 	ConnectionConsentRefused:     {codes.InvalidArgument, http.StatusBadRequest},
 	ConnectionExchangeFailed:     {codes.FailedPrecondition, http.StatusBadGateway},
 	WorkflowNotFound:             {codes.NotFound, http.StatusNotFound},
+	WorkflowVersionNotFound:      {codes.NotFound, http.StatusNotFound},
+	WorkflowServiceNotConnected:  {codes.FailedPrecondition, http.StatusConflict},
 	WorkflowLimitReached:         {codes.FailedPrecondition, http.StatusConflict},
 	WorkflowUnknownComponent:     {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	WorkflowInvalidParam:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	WorkflowDisabled:             {codes.FailedPrecondition, http.StatusConflict},
+	OptionsUnknownSource:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ImportInvalidFormat:          {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ImportUnsupportedVersion:     {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ImportIntegrityFailed:        {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ImportServiceMissing:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	StoreNotFound:                {codes.NotFound, http.StatusNotFound},
+	StoreServiceMissing:          {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	RunNotFound:                  {codes.NotFound, http.StatusNotFound},
+	RunNotReplayable:             {codes.FailedPrecondition, http.StatusConflict},
+	RunAlreadyReplayed:           {codes.FailedPrecondition, http.StatusConflict},
+	DeadLetterNotFound:           {codes.NotFound, http.StatusNotFound},
+	RunRateLimited:               {codes.ResourceExhausted, http.StatusTooManyRequests},
 	HookNotFound:                 {codes.NotFound, http.StatusNotFound},
 	HookInvalidID:                {codes.InvalidArgument, http.StatusBadRequest},
 	EventInvalid:                 {codes.InvalidArgument, http.StatusBadRequest},
@@ -122,6 +151,7 @@ var table = map[Code]mapping{
 
 	AuthEmailTaken:           {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	ConnectionUnknownService: {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	ConnectionUnknownReturn:  {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	ValidationRequired:       {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	ValidationFormat:         {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	ValidationTooShort:       {codes.InvalidArgument, http.StatusUnprocessableEntity},
@@ -155,7 +185,8 @@ type Error struct {
 	Code    Code
 	Message string
 	Cause   error
-	// Fields details a request.validation_failed. They reach the client.
+	// Fields details a request.validation_failed or the services that a user has to
+	// connect. They reach the client.
 	Fields []Field
 	// RetryAfter, when positive, is how long the client should wait. It
 	// becomes the Retry-After header of the HTTP answer.
@@ -168,6 +199,8 @@ type Field struct {
 	Code    Code
 	Message string // English text for developers
 	NodeID  string // node of a workflow graph in cause, empty when none
+	// ServiceID is the service that the user has to connect, empty when none.
+	ServiceID string
 }
 
 // Invalid is the error of a request with invalid values.
@@ -240,6 +273,7 @@ func From(err error) *Error {
 func fromStatus(st *status.Status, err error) *Error {
 	var fields []Field
 	var code Code
+	var wait time.Duration
 	for _, detail := range st.Details() {
 		switch d := detail.(type) {
 		case *errdetails.ErrorInfo:
@@ -250,11 +284,13 @@ func fromStatus(st *status.Status, err error) *Error {
 			for _, v := range d.GetFieldViolations() {
 				fields = append(fields, Field{Pointer: v.GetField(), Code: Code(v.GetReason()).listed(), Message: v.GetDescription()})
 			}
+		case *errdetails.RetryInfo:
+			wait = d.GetRetryDelay().AsDuration()
 		}
 	}
 	if code != "" {
 		e := Wrap(code, err, st.Message())
-		e.Fields = fields
+		e.Fields, e.RetryAfter = fields, wait
 		return e
 	}
 	switch st.Code() {

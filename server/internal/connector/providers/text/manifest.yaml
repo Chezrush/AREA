@@ -4,6 +4,8 @@ id: text
 manifest_version: 1
 name: { en: Text, fr: Texte }
 description: { en: "Compose a text for the next steps", fr: "Composer un texte pour les étapes suivantes" }
+category: organization
+display: { mark: Te, color: orgeat }
 auth: { type: none }
 reactions:
   - id: compose

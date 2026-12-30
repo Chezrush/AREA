@@ -58,11 +58,24 @@ the secret. The single-use `state` bound to the session protects the flow.
 `GET /me`, which names the connected account, needs no scope. A refresh token lasts six months from
 the authorization: the connection must then be authorized again.
 
+## Disconnection
+
+**Limit:** Spotify documents no endpoint that revokes a token. The product deletes its tokens and cannot
+use the account any more, but the application stays listed at <https://www.spotify.com/account/apps/>,
+where the user can remove its access.
+
+## Lists of choices
+
+**Not offered: the playlists.** Spotify requires `playlist-read-private` for `GET /me/playlists`
+([scopes](https://developer.spotify.com/documentation/web-api/concepts/scopes)), which the product does
+not ask for: adding it would make every connected user connect again. The playlist is given by its link,
+its URI or its id.
+
 ## Failures
 
 | Spotify answers | Outcome |
 | --- | --- |
-| 401 | the connection must be authorized again |
+| 401 | the token is refreshed and the request sent once more; refused again, or without a refresh token, the connection must be authorized again |
 | 429 | retried after `Retry-After`; not retried when the quota is used up |
 | 5xx, network error | `provider.unavailable`, retried |
 | any other status (unknown playlist, playlist of someone else, user not registered) | `provider.rejected`, not retried |

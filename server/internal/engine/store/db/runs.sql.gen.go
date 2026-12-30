@@ -11,11 +11,94 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countRuns = `-- name: CountRuns :one
+SELECT count(*) AS total,
+       count(*) FILTER (WHERE status = 'queued') AS queued,
+       count(*) FILTER (WHERE status = 'running') AS running,
+       count(*) FILTER (WHERE status = 'retrying') AS retrying,
+       count(*) FILTER (WHERE status = 'suspended') AS suspended,
+       count(*) FILTER (WHERE status = 'succeeded') AS succeeded,
+       count(*) FILTER (WHERE status = 'failed') AS failed,
+       count(*) FILTER (WHERE status = 'rejected') AS rejected,
+       count(*) FILTER (WHERE status = 'expired') AS expired,
+       count(*) FILTER (WHERE status = 'suspended'
+           OR (status = 'failed' AND error_code = ANY ($1::text[]))) AS attention
+FROM runs
+WHERE user_id = $2
+  AND ($3::uuid IS NULL OR workflow_id = $3::uuid)
+  AND ($4::uuid[] IS NULL OR workflow_id = ANY ($4::uuid[]))
+  AND ($5::timestamptz IS NULL OR created_at >= $5::timestamptz)
+  AND ($6::timestamptz IS NULL OR created_at < $6::timestamptz)
+`
+
+type CountRunsParams struct {
+	AttentionCodes []string
+	UserID         pgtype.UUID
+	WorkflowID     pgtype.UUID
+	WorkflowIds    []pgtype.UUID
+	CreatedFrom    pgtype.Timestamptz
+	CreatedBefore  pgtype.Timestamptz
+}
+
+type CountRunsRow struct {
+	Total     int64
+	Queued    int64
+	Running   int64
+	Retrying  int64
+	Suspended int64
+	Succeeded int64
+	Failed    int64
+	Rejected  int64
+	Expired   int64
+	Attention int64
+}
+
+func (q *Queries) CountRuns(ctx context.Context, arg CountRunsParams) (CountRunsRow, error) {
+	row := q.db.QueryRow(ctx, countRuns,
+		arg.AttentionCodes,
+		arg.UserID,
+		arg.WorkflowID,
+		arg.WorkflowIds,
+		arg.CreatedFrom,
+		arg.CreatedBefore,
+	)
+	var i CountRunsRow
+	err := row.Scan(
+		&i.Total,
+		&i.Queued,
+		&i.Running,
+		&i.Retrying,
+		&i.Suspended,
+		&i.Succeeded,
+		&i.Failed,
+		&i.Rejected,
+		&i.Expired,
+		&i.Attention,
+	)
+	return i, err
+}
+
+const getReplay = `-- name: GetReplay :one
+SELECT id
+FROM runs
+WHERE replay_of = $1::uuid
+`
+
+func (q *Queries) GetReplay(ctx context.Context, runID pgtype.UUID) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, getReplay, runID)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const getRun = `-- name: GetRun :one
 SELECT id, workflow_id, workflow_version_id, status, trigger_outputs, error_code,
-       created_at, started_at, finished_at,
+       created_at, started_at, finished_at, next_retry_at, replay_of,
        COALESCE((SELECT s.node_id FROM run_steps s
-                 WHERE s.run_id = runs.id AND s.status = 'failed' LIMIT 1), '')::text AS failed_node_id
+                 WHERE s.run_id = runs.id AND s.status = 'failed' LIMIT 1), '')::text AS failed_node_id,
+       COALESCE((SELECT s.node_id FROM run_steps s
+                 WHERE s.run_id = runs.id AND s.status <> 'skipped'
+                 ORDER BY s.created_at DESC, s.id DESC LIMIT 1), '')::text AS last_node_id
 FROM runs
 WHERE runs.id = $1 AND runs.user_id = $2
 `
@@ -35,7 +118,10 @@ type GetRunRow struct {
 	CreatedAt         pgtype.Timestamptz
 	StartedAt         pgtype.Timestamptz
 	FinishedAt        pgtype.Timestamptz
+	NextRetryAt       pgtype.Timestamptz
+	ReplayOf          pgtype.UUID
 	FailedNodeID      string
+	LastNodeID        string
 }
 
 func (q *Queries) GetRun(ctx context.Context, arg GetRunParams) (GetRunRow, error) {
@@ -51,27 +137,75 @@ func (q *Queries) GetRun(ctx context.Context, arg GetRunParams) (GetRunRow, erro
 		&i.CreatedAt,
 		&i.StartedAt,
 		&i.FinishedAt,
+		&i.NextRetryAt,
+		&i.ReplayOf,
 		&i.FailedNodeID,
+		&i.LastNodeID,
 	)
 	return i, err
 }
 
+const listRunStepAttempts = `-- name: ListRunStepAttempts :many
+SELECT node_id, attempt, error_code, started_at
+FROM run_step_attempts
+WHERE run_id = $1
+ORDER BY node_id, attempt
+`
+
+type ListRunStepAttemptsRow struct {
+	NodeID    string
+	Attempt   int32
+	ErrorCode pgtype.Text
+	StartedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ListRunStepAttempts(ctx context.Context, runID pgtype.UUID) ([]ListRunStepAttemptsRow, error) {
+	rows, err := q.db.Query(ctx, listRunStepAttempts, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRunStepAttemptsRow
+	for rows.Next() {
+		var i ListRunStepAttemptsRow
+		if err := rows.Scan(
+			&i.NodeID,
+			&i.Attempt,
+			&i.ErrorCode,
+			&i.StartedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRunSteps = `-- name: ListRunSteps :many
-SELECT node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at
+SELECT node_id, status, attempt, inputs, outputs, error_code, started_at, finished_at,
+       skipped_reason, provider_status, provider_reason, retry_after_seconds, reused
 FROM run_steps
 WHERE run_id = $1
 ORDER BY created_at, id
 `
 
 type ListRunStepsRow struct {
-	NodeID     string
-	Status     string
-	Attempt    int32
-	Inputs     []byte
-	Outputs    []byte
-	ErrorCode  pgtype.Text
-	StartedAt  pgtype.Timestamptz
-	FinishedAt pgtype.Timestamptz
+	NodeID            string
+	Status            string
+	Attempt           int32
+	Inputs            []byte
+	Outputs           []byte
+	ErrorCode         pgtype.Text
+	StartedAt         pgtype.Timestamptz
+	FinishedAt        pgtype.Timestamptz
+	SkippedReason     pgtype.Text
+	ProviderStatus    pgtype.Int4
+	ProviderReason    pgtype.Text
+	RetryAfterSeconds pgtype.Int4
+	Reused            bool
 }
 
 func (q *Queries) ListRunSteps(ctx context.Context, runID pgtype.UUID) ([]ListRunStepsRow, error) {
@@ -92,6 +226,11 @@ func (q *Queries) ListRunSteps(ctx context.Context, runID pgtype.UUID) ([]ListRu
 			&i.ErrorCode,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.SkippedReason,
+			&i.ProviderStatus,
+			&i.ProviderReason,
+			&i.RetryAfterSeconds,
+			&i.Reused,
 		); err != nil {
 			return nil, err
 		}
@@ -105,21 +244,36 @@ func (q *Queries) ListRunSteps(ctx context.Context, runID pgtype.UUID) ([]ListRu
 
 const listRuns = `-- name: ListRuns :many
 SELECT id, workflow_id, workflow_version_id, status, trigger_outputs, error_code,
-       created_at, started_at, finished_at,
+       created_at, started_at, finished_at, next_retry_at, replay_of,
        COALESCE((SELECT s.node_id FROM run_steps s
-                 WHERE s.run_id = runs.id AND s.status = 'failed' LIMIT 1), '')::text AS failed_node_id
+                 WHERE s.run_id = runs.id AND s.status = 'failed' LIMIT 1), '')::text AS failed_node_id,
+       COALESCE((SELECT s.node_id FROM run_steps s
+                 WHERE s.run_id = runs.id AND s.status <> 'skipped'
+                 ORDER BY s.created_at DESC, s.id DESC LIMIT 1), '')::text AS last_node_id
 FROM runs
 WHERE user_id = $1
   AND ($2::uuid IS NULL OR workflow_id = $2::uuid)
-  AND ($3::timestamptz IS NULL
-       OR (runs.created_at, runs.id) < ($3::timestamptz, $4::uuid))
+  AND ($3::uuid[] IS NULL OR workflow_id = ANY ($3::uuid[]))
+  AND ($4::text[] IS NULL OR status = ANY ($4::text[]))
+  AND (NOT $5::boolean OR status = 'suspended'
+       OR (status = 'failed' AND error_code = ANY ($6::text[])))
+  AND ($7::timestamptz IS NULL OR created_at >= $7::timestamptz)
+  AND ($8::timestamptz IS NULL OR created_at < $8::timestamptz)
+  AND ($9::timestamptz IS NULL
+       OR (runs.created_at, runs.id) < ($9::timestamptz, $10::uuid))
 ORDER BY runs.created_at DESC, runs.id DESC
-LIMIT $5
+LIMIT $11
 `
 
 type ListRunsParams struct {
 	UserID         pgtype.UUID
 	WorkflowID     pgtype.UUID
+	WorkflowIds    []pgtype.UUID
+	Statuses       []string
+	Attention      bool
+	AttentionCodes []string
+	CreatedFrom    pgtype.Timestamptz
+	CreatedBefore  pgtype.Timestamptz
 	AfterCreatedAt pgtype.Timestamptz
 	AfterID        pgtype.UUID
 	RowLimit       int32
@@ -135,15 +289,24 @@ type ListRunsRow struct {
 	CreatedAt         pgtype.Timestamptz
 	StartedAt         pgtype.Timestamptz
 	FinishedAt        pgtype.Timestamptz
+	NextRetryAt       pgtype.Timestamptz
+	ReplayOf          pgtype.UUID
 	FailedNodeID      string
+	LastNodeID        string
 }
 
 // Keyset pagination: rows strictly after the cursor (created_at, id), newest
-// first, read through idx_runs_user_id_created_at_id.
+// first, read through idx_runs_user_id_created_at_id. CountRuns has the same filters.
 func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]ListRunsRow, error) {
 	rows, err := q.db.Query(ctx, listRuns,
 		arg.UserID,
 		arg.WorkflowID,
+		arg.WorkflowIds,
+		arg.Statuses,
+		arg.Attention,
+		arg.AttentionCodes,
+		arg.CreatedFrom,
+		arg.CreatedBefore,
 		arg.AfterCreatedAt,
 		arg.AfterID,
 		arg.RowLimit,
@@ -165,7 +328,10 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]ListRunsR
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.NextRetryAt,
+			&i.ReplayOf,
 			&i.FailedNodeID,
+			&i.LastNodeID,
 		); err != nil {
 			return nil, err
 		}

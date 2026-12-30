@@ -17,10 +17,13 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/service"
 	"github.com/Chezrush/AREA/server/internal/workflow"
 	"github.com/Chezrush/AREA/server/internal/workflow/app"
+	"github.com/Chezrush/AREA/server/internal/workflow/app/portable"
 	"github.com/Chezrush/AREA/server/internal/workflow/grpcapi"
+	"github.com/Chezrush/AREA/server/internal/workflow/services"
 	"github.com/Chezrush/AREA/server/internal/workflow/store"
 	"github.com/Chezrush/AREA/server/internal/workflow/store/migrations"
 	"github.com/Chezrush/AREA/server/internal/workflow/validation"
+	"github.com/Chezrush/AREA/server/templates"
 )
 
 // Set at build time (-ldflags "-X main.version=... -X main.commit=...").
@@ -58,7 +61,8 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if err != nil {
 		return service.Process{}, fmt.Errorf("workflow: %w", err)
 	}
-	// GetCatalog and SetHook are anonymous where they are served: no token goes with them.
+	// GetCatalog, CheckConnections and SetHook are anonymous where they are served: no token goes
+	// with them. ListConnections gets the token of the user whose call is served.
 	connector, err := grpcx.NewClient(cfg.ConnectorAddr)
 	if err != nil {
 		pool.Close()
@@ -70,10 +74,24 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		pool.Close()
 		return service.Process{}, err
 	}
-	validator := validation.New(connectorv1.NewConnectorServiceClient(connector), cfg.ConnectorTimeout)
-	workflows := app.New(store.New(pool), validator, enginev1.NewEngineServiceClient(engine), clock.System{}, cfg.EngineTimeout)
+	connectorClient := connectorv1.NewConnectorServiceClient(connector)
+	validator := validation.New(connectorClient, cfg.ConnectorTimeout)
+	stored := store.New(pool)
+	workflows := app.New(stored, validator, enginev1.NewEngineServiceClient(engine), connectorClient, clock.System{},
+		app.Timeouts{Connector: cfg.ConnectorTimeout, Engine: cfg.EngineTimeout})
 	workflows.LimitPerUser(cfg.MaxPerUser)
-	workflowv1.RegisterWorkflowServiceServer(rt.GRPC, grpcapi.New(workflows, validator, rt.Logger))
+	server := grpcapi.New(workflows, validator, rt.Logger)
+	workflowv1.RegisterWorkflowServiceServer(rt.GRPC, server)
+	files := portable.New(workflows, services.New(connectorClient, cfg.ConnectorTimeout))
+	workflowv1.RegisterWorkflowFileServiceServer(rt.GRPC, grpcapi.NewFileServer(files, server))
+	official, err := portable.NewTemplates(templates.FS, files, stored)
+	if err != nil {
+		_ = connector.Close()
+		_ = engine.Close()
+		pool.Close()
+		return service.Process{}, fmt.Errorf("workflow: %w", err)
+	}
+	workflowv1.RegisterTemplateServiceServer(rt.GRPC, grpcapi.NewTemplateServer(official, server))
 	return service.Process{Close: func() {
 		_ = connector.Close()
 		_ = engine.Close()
