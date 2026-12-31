@@ -54,6 +54,11 @@ func (c *checker) checkEdges() {
 		}
 		c.hasParent[to] = true
 	}
+	for i, node := range c.nodes {
+		if node.GetKind() == workflowv1.NodeKind_NODE_KIND_REVIEW && len(c.out[i]) == 0 {
+			c.report(apperr.WorkflowInvalidEdge, i, nodePointer(i), "A node follows a review: an approval has something to run.")
+		}
+	}
 }
 
 // noNode stands for the end of an edge that the graph does not hold.
@@ -92,7 +97,7 @@ func branchFits(kind workflowv1.NodeKind, branch workflowv1.Branch) bool {
 	switch kind {
 	case workflowv1.NodeKind_NODE_KIND_CONDITION:
 		return branch == workflowv1.Branch_BRANCH_TRUE || branch == workflowv1.Branch_BRANCH_FALSE
-	case workflowv1.NodeKind_NODE_KIND_TRIGGER, workflowv1.NodeKind_NODE_KIND_REACTION:
+	case workflowv1.NodeKind_NODE_KIND_TRIGGER, workflowv1.NodeKind_NODE_KIND_REACTION, workflowv1.NodeKind_NODE_KIND_REVIEW:
 		return branch == workflowv1.Branch_BRANCH_NEXT
 	default:
 	}

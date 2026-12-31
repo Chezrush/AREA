@@ -408,7 +408,7 @@ type TemplateStep struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	NodeId string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	Kind   NodeKind               `protobuf:"varint,2,opt,name=kind,proto3,enum=area.workflow.v1.NodeKind" json:"kind,omitempty"`
-	// Empty for a condition, like component_id.
+	// Empty for a condition and a review, like component_id.
 	ProviderId    string        `protobuf:"bytes,3,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
 	ComponentId   string        `protobuf:"bytes,4,opt,name=component_id,json=componentId,proto3" json:"component_id,omitempty"`
 	Title         *WorkflowText `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
