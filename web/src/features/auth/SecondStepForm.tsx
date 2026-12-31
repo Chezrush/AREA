@@ -24,20 +24,27 @@ export function SecondStepForm({ challenge, onExpired, onBack }: SecondStepFormP
   const { t } = useTranslation();
   const secondStep = useSecondStep();
   const passkey = usePasskeySecondStep();
-  const offered = METHODS.filter((name) => challenge.methods.includes(name));
+  // A browser without WebAuthn is not offered what it cannot do.
+  const [hasPasskeys] = useState(canUsePasskeys);
+  const offered = METHODS.filter(
+    (name) => challenge.methods.includes(name) && (name !== 'passkey' || hasPasskeys),
+  );
+  const isPasskeyHidden = !hasPasskeys && challenge.methods.includes('passkey');
   const [method, setMethod] = useState<Method>(offered[0] ?? 'recovery_code');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string>();
   const form = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController>(null);
+  const notice = useRef<HTMLDivElement>(null);
 
   // A passkey request left behind, by leaving the page or changing method, must not sign in later.
   useEffect(() => () => request.current?.abort(), []);
 
-  // The field, or else the passkey button, is what there is to do on this page.
+  // The field, or else the passkey button, or else the way back, is what there is to do here.
   useEffect(() => {
-    if (method !== 'passkey') field.current?.focus();
+    if (notice.current) notice.current.querySelector('button')?.focus();
+    else if (method !== 'passkey') field.current?.focus();
     else form.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus();
   }, [method]);
 
@@ -62,7 +69,6 @@ export function SecondStepForm({ challenge, onExpired, onBack }: SecondStepFormP
     if (secondStep.isPending || passkey.isPending) return;
     setError(undefined);
     if (method === 'passkey') {
-      if (!canUsePasskeys()) return setError(t('login.secondStep.passkey.unsupported'));
       const controller = new AbortController();
       request.current = controller;
       return passkey.mutate(
@@ -77,8 +83,19 @@ export function SecondStepForm({ challenge, onExpired, onBack }: SecondStepFormP
     secondStep.mutate({ challenge: challenge.challenge, method, code }, { onError: refuse });
   };
 
+  // The passkey was the only method of the account.
+  if (isPasskeyHidden && offered.length === 0) {
+    return (
+      <div ref={notice} className="flex flex-col gap-[18px]">
+        <FormMessage>{t('login.secondStep.passkey.unsupported')}</FormMessage>
+        <Button variant="quiet" label={t('login.secondStep.back.default')} onPress={onBack} />
+      </div>
+    );
+  }
+
   return (
     <form ref={form} className="flex flex-col gap-[18px]" noValidate onSubmit={submit}>
+      {isPasskeyHidden && <Text>{t('login.secondStep.passkey.unsupported')}</Text>}
       {method === 'passkey' ? (
         <>
           {error && <FormMessage>{error}</FormMessage>}

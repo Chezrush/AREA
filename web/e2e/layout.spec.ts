@@ -56,7 +56,14 @@ test('a long list stays in a low window, and one click only opens it', async ({ 
   await expect(field).toHaveValue('{{ trigger.output_11 }}');
 });
 
-const paths = ['/activity', '/services', '/workflows', '/workflows/new', '/workflows/w1/runs'];
+const paths = [
+  '/activity',
+  '/settings/security',
+  '/services',
+  '/workflows',
+  '/workflows/new',
+  '/workflows/w1/runs',
+];
 for (const [isLoggedIn, path] of [
   ...[
     '/login',

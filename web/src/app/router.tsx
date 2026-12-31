@@ -12,6 +12,7 @@ import { ResetPasswordPage } from '@/features/auth/ResetPasswordPage';
 import { BuilderPage } from '@/features/builder/BuilderPage';
 import { NotFoundPage } from '@/features/not-found/NotFoundPage';
 import { RunsPage } from '@/features/runs/RunsPage';
+import { SecurityPage } from '@/features/security/SecurityPage';
 import { ServicesPage } from '@/features/services/ServicesPage';
 import { WorkflowsPage } from '@/features/workflows/WorkflowsPage';
 
@@ -29,6 +30,7 @@ export const routes: RouteObject[] = [
               { index: true, element: <Navigate to="/workflows" replace /> },
               { path: 'activity', element: <ActivityPage /> },
               { path: 'services', element: <ServicesPage /> },
+              { path: 'settings/security', element: <SecurityPage /> },
               { path: 'workflows', element: <WorkflowsPage /> },
               { path: 'workflows/new', element: <BuilderPage /> },
               { path: 'workflows/:workflowId/runs', element: <RunsPage /> },
