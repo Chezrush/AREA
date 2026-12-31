@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -67,6 +68,11 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if rt.DatabaseURL == "" {
 		return service.Process{}, errors.New("identity: DATABASE_URL is required")
 	}
+	library, err := cfg.NewLibrary()
+	if err != nil {
+		return service.Process{}, err
+	}
+	rt.Logger.InfoContext(ctx, "external sign-in providers", slog.Any("providers", library.Federation.IDs()))
 	sender, err := mail.New(mail.Config{
 		Addr:            cfg.SMTPAddr,
 		Username:        cfg.SMTPUsername,
