@@ -26,6 +26,7 @@
     "react-hook-form": "7.94.0",
     "react-i18next": "^18.0.5",
     "react-native": "0.88.2",
+    "react-native-passkey": "~3.7.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-svg": "15.16.0",

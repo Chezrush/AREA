@@ -22,7 +22,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('./SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/server/ServerAddressProvider', () => ({
-  useServerAddress: () => ({ address: 'http://10.0.2.2:8080', ready: true, setAddress: jest.fn() }),
+  useServerAddress: () => ({ address: 'https://area.example', ready: true, setAddress: jest.fn() }),
 }));
 
 const TOKEN = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -36,6 +36,7 @@ function serverAnswers(answer: () => Response): Request[] {
   }) as typeof globalThis.fetch;
   jest.mocked(useSession).mockReturnValue({
     signedIn: false,
+    sessionKey: {},
     ready: true,
     api: createAreaApi('http://10.0.2.2:8080'),
     endedBecause: null,

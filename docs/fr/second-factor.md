@@ -6,11 +6,12 @@ Le second facteur d'un compte ([ADR 0027](adr/0027-identity-library.md)) : la bi
 **Ce qui existe aujourd'hui** : un utilisateur connecté peut enrôler une application d'authentification,
 obtenir des codes de secours, les remplacer, retirer l'application et enregistrer des passkeys par l'API. Dès
 qu'un facteur est activé, la connexion demande une seconde étape : un code de l'application, une passkey ou
-un code de secours. Une passkey sert aussi à se réauthentifier. Le client web propose les trois méthodes ;
-**l'application mobile ne sait pas encore utiliser les passkeys** (ADR 0027) et le dit au compte qui en a une sans application d'authentification.
-Le client web gère les passkeys sur `/settings/security` ; aucun écran ne gère encore l'application
-d'authentification (#508, #512). Un compte d'équipe sans TOTP doit l'enrôler à la connexion (ci-dessous), par l'API
-seulement. La connexion par passkey sans mot de passe (#507) viendra plus tard (ADR 0027). Le back-office n'a pas
+un code de secours. Une passkey sert aussi à se réauthentifier. Le client web et l'application mobile proposent
+les trois méthodes, l'application seulement là où une passkey peut marcher ([passkeys](mobile/passkeys.md)). Les
+passkeys se gèrent sur `/settings/security` sur le web et dans **Profil > Sécurité** dans l'application ; aucun
+écran ne gère encore l'application d'authentification (#508, #512). Un compte d'équipe sans TOTP doit l'enrôler à
+la connexion (ci-dessous), par l'API seulement. La connexion par passkey sans mot de passe (#507) viendra plus tard
+(ADR 0027). Le back-office n'a pas
 encore de route de connexion (#423), donc pas de route de passkey non plus.
 
 ## Se connecter

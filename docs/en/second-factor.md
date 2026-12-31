@@ -6,11 +6,11 @@ The second factor of an account ([ADR 0027](adr/0027-identity-library.md)): the 
 **What exists today**: a signed-in user can enroll an authenticator application, get recovery codes,
 replace them and remove the application, and register passkeys through the API. Once a factor is enabled,
 signing in asks for a second step: a code of the application, a passkey or a recovery code. A passkey also
-re-authenticates. The web client offers the three methods; **the mobile app cannot use passkeys yet**
-(ADR 0027) and tells an account that has one and no authenticator application. The web client manages passkeys
-at `/settings/security`; no screen manages the authenticator application yet (#508, #512). A staff account without
-TOTP has to enroll it at sign-in (below), through the API only. Signing in with a passkey and no password (#507)
-comes later (ADR 0027). The
+re-authenticates. The web client and the mobile app offer the three
+methods, the app only where a passkey can work ([passkeys](mobile/passkeys.md)). Passkeys are managed at
+`/settings/security` on the web and in **Profile > Security** in the app; no screen manages the authenticator
+application yet (#508, #512). A staff account without TOTP has to enroll it at sign-in (below), through the API
+only. Signing in with a passkey and no password (#507) comes later (ADR 0027). The
 back-office has no sign-in route yet (#423), so it has no passkey route either.
 
 ## Signing in

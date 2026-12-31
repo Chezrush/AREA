@@ -40,7 +40,7 @@ Plug the iPhone in, trust the Mac, turn on *Settings → Privacy & Security → 
 npx expo run:ios --device --configuration Release
 ```
 
-The app then runs without Metro. For the simulator, run `pnpm ios`. The `ios/` folder is generated, like `android/`. A server outside the local network must be in `https://`: iOS refuses plain `http://` there. Without Xcode, `pnpm start` and [Expo Go](https://expo.dev/go) (SDK 58) also open the app.
+The app then runs without Metro. For the simulator, run `pnpm ios`. The `ios/` folder is generated, like `android/`. A server outside the local network must be in `https://`: iOS refuses plain `http://` there. Expo Go does not open the app: the passkey module has native code.
 
 ## Installable APK
 
@@ -54,7 +54,11 @@ The `mobile-builder` Compose service builds a release APK in Docker, with the An
 
 Set `EXPO_PUBLIC_SERVER_ADDRESS` (see `.env.example`) to propose a server address at first launch: the app checks it by itself. It can still be changed.
 
-The APK is signed with the debug key Expo generates: it installs on any device, but it cannot be published on a store.
+The APK is signed with the debug key of the Expo template: it installs on any device, but it cannot be published on a store.
+
+## Passkeys
+
+The passkey module has native code, so the app needs a development build (`pnpm android`) or the APK: Expo Go cannot run it. Passkeys only work against a server with a domain, `https` and the fingerprint of the app: see [passkeys](../docs/en/mobile/passkeys.md). `AREA_PASSKEY_DOMAINS` sets the iOS associated domains at build time (`app.config.js`).
 
 ## Layout
 
@@ -68,4 +72,4 @@ The APK is signed with the debug key Expo generates: it installs on any device, 
 | `src/i18n/` | `en.json`, `fr.json`, the i18next setup and the chosen language, saved on the phone; every visible text goes through `t()` |
 | `app.json` | Expo configuration (name, Android id, `area://` scheme, plugins) |
 | `assets/` | Icons and the word of the launch screen, drawn from `app-icon.svg` and `logo.svg` of `design/design-system/passation/`. The two Android icons keep the drawing inside the central circle (66 of 108 dp), since each phone cuts its own shape |
-| `src/features/launch/` | The opening: 2.8 s at first launch, 0.9 s later, the still word when motion is reduced. It follows the launch screen of the system, set in `app.json`, which Expo Go does not show. iOS keeps the memory of the first launch when the app is deleted |
+| `src/features/launch/` | The opening: 2.8 s at first launch, 0.9 s later, the still word when motion is reduced. It follows the launch screen of the system, set in `app.json`. iOS keeps the memory of the first launch when the app is deleted |

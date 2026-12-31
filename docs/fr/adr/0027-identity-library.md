@@ -7,7 +7,7 @@
 - **Décideurs** : Chezrush ; le groupe doit encore confirmer
 - **Jalon** : Final Product (implémenté : le module, #669 ; comptes, confirmation et mots de passe, #670 ; sessions, #671 ; rôles de plateforme, #672 ; fournisseurs de connexion sans leurs parcours, #674 ; événements, #675 ; TOTP et codes de secours avec leurs routes, #500 et #501 ; la première connexion de l'équipe, #673)
 - **Remplace** : à l'acceptation, des parties du [0018](0018-back-office-separate-site.md) (décisions 3 et 4) et du [0021](0021-assisted-account-access.md) (seconde validation des modifications)
-- **Remplacé par** : -
+- **Remplacé par** : en partie, [0028](0028-mobile-passkeys.md) (les passkeys mobiles sont faites)
 
 ## Contexte
 

@@ -73,4 +73,10 @@ describe('Button', () => {
     await render(<Button label="Continue" leading={<Text>Go</Text>} />);
     expect(screen.getByRole('button', { name: 'Continue' })).toBeOnTheScreen();
   });
+
+  it('is read with its longer name when it has one', async () => {
+    await render(<Button label="Delete" aria-label="Delete My phone" />);
+    expect(screen.getByRole('button', { name: 'Delete My phone' })).toBeOnTheScreen();
+    expect(screen.getByText('Delete')).toBeOnTheScreen();
+  });
 });

@@ -12,6 +12,7 @@ The main control for an action, or for a navigation that must stand out.
 
 - `label`: visible text.
 - `detail`: a lighter precision after the label.
+- `aria-label`: the name read instead of the label, when several buttons have the same one. It holds the label.
 - `variant`: `primary` (default), `ink`, `line`, `soft`, `danger`, `cassis` (dark in both themes).
 - `size`: `md` (default, 60) or `sm` (46, 48 on Android).
 - `icon`, `iconPosition`, `isFullWidth`.

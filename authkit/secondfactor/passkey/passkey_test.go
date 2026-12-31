@@ -27,6 +27,8 @@ import (
 const (
 	rpID   = "area.example"
 	origin = "https://area.example"
+	// The origin of an Android app signed by a certificate whose SHA-256 is 32 bytes of 0x07.
+	androidOrigin = "android:apk-key-hash:BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc"
 )
 
 // secrets stands in for platform/crypto, which authkit cannot import.
@@ -406,6 +408,7 @@ func TestRelyingParty(t *testing.T) {
 	valid := []passkey.RelyingParty{
 		{ID: "localhost", Name: "AREA", Origins: []string{"http://localhost:8080"}},
 		{ID: "area.example", Name: "AREA", Origins: []string{"https://area.example", "https://www.area.example:8443"}},
+		{ID: rpID, Name: "AREA", Origins: []string{origin, androidOrigin}},
 	}
 	for _, rp := range valid {
 		if err := rp.Validate(); err != nil {
@@ -425,6 +428,10 @@ func TestRelyingParty(t *testing.T) {
 		"not an origin":   {ID: rpID, Name: "AREA", Origins: []string{"area.example"}},
 		"an upper case":   {ID: rpID, Name: "AREA", Origins: []string{"https://Area.example"}},
 		"user in the URL": {ID: rpID, Name: "AREA", Origins: []string{"https://a@area.example"}},
+		"an app alone":    {ID: rpID, Name: "AREA", Origins: []string{androidOrigin}},
+		"a short hash":    {ID: rpID, Name: "AREA", Origins: []string{origin, "android:apk-key-hash:abc"}},
+		"a padded hash":   {ID: rpID, Name: "AREA", Origins: []string{origin, androidOrigin + "="}},
+		"a hex hash":      {ID: rpID, Name: "AREA", Origins: []string{origin, "android:apk-key-hash:" + strings.Repeat("ab", 32)}},
 	} {
 		if rp.Validate() == nil {
 			t.Errorf("%s was accepted", name)
@@ -495,4 +502,33 @@ func TestAPasskeyRegisteredWhileTheFirstRoleIsGivenIsNotKept(t *testing.T) {
 		t.Fatalf("a factor was kept: %v", err)
 	}
 	f.codes(t, user, 0)
+}
+
+// An Android app signs with the origin of its certificate, not with that of the site.
+func TestAndroidAppOrigin(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	f.passkeys = f.relyingParty(t, rpID, origin, androidOrigin)
+	user := f.user(t, "a@area.example")
+	app := newAuthenticator(t)
+	app.origin = androidOrigin
+	f.register(t, user, app)
+
+	ceremony, err := f.passkeys.BeginSecondStep(ctx, user.ID, "challenge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.passkeys.VerifySecondStep(ctx, user.ID, "challenge", app.get(t, ceremony)); err != nil {
+		t.Fatalf("%v\n%s", err, f.logs)
+	}
+
+	// An app signed by another certificate has another origin.
+	app.origin = "android:apk-key-hash:CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAg"
+	ceremony, err = f.passkeys.BeginSecondStep(ctx, user.ID, "other challenge")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.passkeys.VerifySecondStep(ctx, user.ID, "other challenge", app.get(t, ceremony)); !errors.Is(err, passkey.ErrRejected) {
+		t.Errorf("another app: %v, want ErrRejected", err)
+	}
 }

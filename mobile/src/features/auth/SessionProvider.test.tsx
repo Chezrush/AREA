@@ -63,6 +63,17 @@ describe('SessionProvider', () => {
     expect(client.getQueryData(['workflows'])).toBeUndefined();
   });
 
+  it('keeps what is read before a login', async () => {
+    jest.mocked(loadSessionToken).mockResolvedValue(null);
+    const client = await renderSession();
+    await screen.findByText(/signed out/);
+    client.setQueryData(['server'], 'known');
+
+    await act(async () => session?.signIn('new-token'));
+
+    expect(client.getQueryData(['server'])).toBe('known');
+  });
+
   it('stays signed in with the token saved on the phone, and sends it as a bearer token', async () => {
     jest.mocked(loadSessionToken).mockResolvedValue('saved-token');
     const fetch = jest.fn(async (_input: RequestInfo | URL) => Response.json({ email: 'a@b.c' }));

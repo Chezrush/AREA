@@ -3,12 +3,13 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 
 import { Linking } from 'react-native';
 
+import { ApiError } from '@/api/ApiError';
 import { useSession } from '@/features/auth/SessionProvider';
 import { i18n } from '@/i18n';
 
 import { catalogue, fakeServer, fakeSession, withQueryClient, workflow } from './testing';
 import { WorkflowListScreen } from './WorkflowListScreen';
-import { ApiError, retryApiCall } from './workflowsApi';
+import { retryApiCall } from './workflowsApi';
 
 const mockRouter = { push: jest.fn() };
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));

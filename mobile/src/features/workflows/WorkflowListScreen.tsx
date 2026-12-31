@@ -29,6 +29,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { Linking, View } from 'react-native';
 
+import { errorCode } from '@/api/ApiError';
 import { LoadError, Loading } from '@/components/QueryStates';
 import { Screen } from '@/components/Screen';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
@@ -39,7 +40,7 @@ import { errorMessage } from '@/i18n/errorMessage';
 import { useCatalogue } from './runsApi';
 import { chainOf, workflowSteps } from './steps';
 import { toneAt } from './tones';
-import { errorCode, useSetWorkflowEnabled, useWorkflows } from './workflowsApi';
+import { useSetWorkflowEnabled, useWorkflows } from './workflowsApi';
 
 /** The user's AREAs with their state, a switch to turn each one on or off. No building here. */
 export function WorkflowListScreen() {

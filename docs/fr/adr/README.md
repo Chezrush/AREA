@@ -36,6 +36,7 @@ le 2026-12-10 sont conservés : d'autres documents et le code y renvoient.
 | [0025](0025-workflow-graph-storage.md) | Stockage du graphe des workflows et modèle du moteur tels que construits | Proposé | 2026-12-21 | - |
 | [0026](0026-persistence-as-built.md) | Persistance telle que construite : un rôle par service, chiffrement des jetons et gestion de la clé | Proposé | 2026-12-21 | - |
 | [0027](0027-identity-library.md) | Lib d'identité, second facteur et rôles de plateforme | Proposé | 2026-12-26 | - |
+| [0028](0028-mobile-passkeys.md) | Les passkeys dans l'application mobile | Proposé | 2026-12-29 | - |
 
 ## Numéros non utilisés
 

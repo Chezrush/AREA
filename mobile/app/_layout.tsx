@@ -8,6 +8,7 @@ import { Platform } from 'react-native';
 import { refetchOnReturn } from '@/api/refetchOnReturn';
 import { SessionProvider, useSession } from '@/features/auth/SessionProvider';
 import { Launch } from '@/features/launch/Launch';
+import { PendingRecoveryCodes } from '@/features/security/PendingRecoveryCodes';
 import { ServerAddressProvider, useServerAddress } from '@/features/server/ServerAddressProvider';
 import { retryApiCall } from '@/features/workflows/workflowsApi';
 import { restoreLanguage } from '@/i18n/languagePreference';
@@ -27,6 +28,7 @@ export default function RootLayout() {
           <ServerAddressProvider>
             <SessionProvider>
               <RootStack />
+              <PendingRecoveryCodes />
             </SessionProvider>
           </ServerAddressProvider>
           <StatusBar style="auto" />
@@ -88,6 +90,7 @@ function RootStack() {
           >
             <Stack.Screen name="index" />
             <Stack.Screen name="settings" />
+            <Stack.Screen name="security" />
             <Stack.Screen name="workflows/[id]" />
           </Stack.Protected>
           <Stack.Protected

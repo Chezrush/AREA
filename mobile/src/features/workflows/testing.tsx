@@ -19,10 +19,13 @@ export function fakeServer(routes: FakeRoutes) {
   return fetch;
 }
 
+const SESSION_KEY = {};
+
 /** A session API client to return from a mocked `useSession`; create it after `fakeServer`. */
 export function fakeSession() {
   return {
     signedIn: true,
+    sessionKey: SESSION_KEY,
     ready: true,
     api: createAreaApi('http://10.0.2.2:8080', () => 'token'),
     endedBecause: null,

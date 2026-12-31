@@ -3,7 +3,7 @@ import { space } from '@area/ui-tokens';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
-import { Languages, LogOut, Server, SunMoon } from 'lucide-react-native';
+import { Languages, LogOut, Server, ShieldCheck, SunMoon } from 'lucide-react-native';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Platform, View } from 'react-native';
@@ -110,6 +110,12 @@ export function SettingsScreen() {
           />
         </List>
         <List title={t('settings.section.account')}>
+          <ListRow
+            key="security"
+            title={t('security.title.default')}
+            leading={<Lead icon={ShieldCheck} />}
+            onPress={() => router.push('/security')}
+          />
           <ListRow
             key="logout"
             title={t(logout.isPending ? 'settings.logout.pending' : 'settings.logout.default')}

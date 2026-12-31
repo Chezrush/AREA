@@ -22,7 +22,7 @@ import { CircleCheck, CirclePause, ExternalLink, Unplug } from 'lucide-react-nat
 import { useTranslation } from 'react-i18next';
 import { Linking, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-
+import { errorCode } from '@/api/ApiError';
 import { DarkStatusBar } from '@/components/DarkStatusBar';
 import { LoadError, Loading } from '@/components/QueryStates';
 import { Screen } from '@/components/Screen';
@@ -34,7 +34,7 @@ import { errorMessage } from '@/i18n/errorMessage';
 import { byDay, startOf } from './days';
 import { nodeName, useCatalogue, useRuns, useWorkflow } from './runsApi';
 import { chainOf, workflowSteps } from './steps';
-import { errorCode, useSetWorkflowEnabled, useWorkflowTone } from './workflowsApi';
+import { useSetWorkflowEnabled, useWorkflowTone } from './workflowsApi';
 
 /** Props of {@link WorkflowScreen}. */
 export interface WorkflowScreenProps {

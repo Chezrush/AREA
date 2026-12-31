@@ -20,6 +20,8 @@ import { clearSessionToken, loadSessionToken, saveSessionToken } from './session
 export interface SessionState {
   /** `true` while a session token is saved. */
   signedIn: boolean;
+  /** Another object for each session: what one user waits for is never shown to the next. */
+  sessionKey: object;
   /** `false` until the saved token has been read at start up. */
   ready: boolean;
   /** Client of the configured server, sending the session token; `null` without a server. */
@@ -93,9 +95,9 @@ export function SessionProvider({ children }: SessionProviderProps) {
     previousAddress.current = address;
   }, [address, signOut]);
 
-  // What was read for one account is never shown to the next one.
+  // What was read, sent or given for one account is never shown to the next one.
   useEffect(() => {
-    if (ready && token === null) queryClient.removeQueries();
+    if (ready && token === null) queryClient.clear();
   }, [ready, token, queryClient]);
 
   const api = useMemo(() => {
@@ -122,9 +124,12 @@ export function SessionProvider({ children }: SessionProviderProps) {
     return client;
   }, [address, signOut]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new key for each token and server.
+  const sessionKey = useMemo(() => ({}), [token, address]);
+
   const value = useMemo(
-    () => ({ signedIn: token !== null, ready, api, endedBecause, signIn, signOut }),
-    [token, ready, api, endedBecause, signIn, signOut],
+    () => ({ signedIn: token !== null, sessionKey, ready, api, endedBecause, signIn, signOut }),
+    [token, sessionKey, ready, api, endedBecause, signIn, signOut],
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

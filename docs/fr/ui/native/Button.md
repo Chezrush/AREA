@@ -14,6 +14,7 @@ La commande principale d'une action, ou d'une navigation à mettre en avant.
 
 - `label` : texte visible.
 - `detail` : une précision plus légère après le libellé.
+- `aria-label` : le nom lu à la place du libellé, quand plusieurs boutons ont le même. Il contient le libellé.
 - `variant` : `primary` (défaut), `ink`, `line`, `soft`, `danger`, `cassis` (sombre dans les deux thèmes).
 - `size` : `md` (défaut, 60) ou `sm` (46, 48 sur Android).
 - `icon`, `iconPosition`, `isFullWidth`.

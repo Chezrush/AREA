@@ -96,7 +96,8 @@ services:
       IDENTITY_CONFIRMATION_URL: https://${AREA_HOST}/confirm-email
       IDENTITY_PASSWORD_RESET_URL: https://${AREA_HOST}/reset-password
       IDENTITY_WEBAUTHN_RP_ID: ${AREA_HOST}
-      IDENTITY_WEBAUTHN_ORIGINS: https://${AREA_HOST}
+      # AREA_ANDROID_ORIGIN lets the Android app answer too (docs/en/mobile/passkeys.md).
+      IDENTITY_WEBAUTHN_ORIGINS: https://${AREA_HOST}${AREA_ANDROID_ORIGIN:+,${AREA_ANDROID_ORIGIN}}
     env_file: !override
       - path: ./env/identity.env
         required: false

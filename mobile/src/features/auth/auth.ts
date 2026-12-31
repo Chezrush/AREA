@@ -80,7 +80,10 @@ export async function login(api: ApiClient, credentials: Credentials): Promise<L
 /** Passes the second step of a challenge and opens a bearer session. */
 export async function secondStep(
   api: ApiClient,
-  proof: { challenge: string; method: Schema<'SecondStepMethod'>; code: string },
+  proof: { challenge: string; method: Schema<'SecondStepMethod'> } & (
+    | { code: string }
+    | { credential: Record<string, unknown> }
+  ),
 ): Promise<SecondStepResult> {
   try {
     const { data, error } = await api.POST('/v1/auth/login/second-step', {
@@ -90,6 +93,23 @@ export async function secondStep(
       return { ok: true, token: data.token };
     }
     return { ok: false, code: error?.code ?? 'unknown.default' };
+  } catch {
+    return { ok: false, code: 'server.unavailable' };
+  }
+}
+
+/** The options of the passkey request that answers a challenge. */
+export async function secondStepPasskeyOptions(
+  api: ApiClient,
+  challenge: string,
+): Promise<{ ok: true; publicKey: object } | { ok: false; code: string }> {
+  try {
+    const { data, error } = await api.POST('/v1/auth/login/passkey-options', {
+      body: { challenge },
+    });
+    return data?.publicKey
+      ? { ok: true, publicKey: data.publicKey }
+      : { ok: false, code: error?.code ?? 'unknown.default' };
   } catch {
     return { ok: false, code: 'server.unavailable' };
   }

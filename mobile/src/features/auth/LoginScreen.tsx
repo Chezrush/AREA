@@ -10,9 +10,16 @@ import { Screen } from '@/components/Screen';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
 import { errorMessage } from '@/i18n/errorMessage';
 
-import { type Challenge, login, secondStep } from './auth';
+import {
+  type Challenge,
+  login,
+  type SecondStepResult,
+  secondStep,
+  secondStepPasskeyOptions,
+} from './auth';
 import { CredentialsForm } from './CredentialsForm';
 import { LockedNotice } from './LockedNotice';
+import { askPasskey, canUsePasskeys, PasskeyError, passkeyDomain } from './passkey';
 import { SecondStepForm } from './SecondStepForm';
 import { useSession } from './SessionProvider';
 
@@ -36,6 +43,19 @@ export function LoginScreen() {
   useFocusEffect(unlock);
 
   if (challenge) {
+    /** Opens the session, or says why not; an expired challenge goes back to the password. */
+    const answer = async (result: SecondStepResult) => {
+      if (result.ok) {
+        await session.signIn(result.token);
+      } else if (result.code === 'auth.challenge_expired') {
+        setExpired(true);
+        setChallenge(undefined);
+      } else {
+        return result.code;
+      }
+      return undefined;
+    };
+
     return (
       <Screen>
         <AppBar
@@ -45,25 +65,36 @@ export function LoginScreen() {
         <ScreenTitle size="sm">{t('login.secondStep.title.default')}</ScreenTitle>
         <SecondStepForm
           challenge={challenge}
+          canUsePasskey={canUsePasskeys() && passkeyDomain(address) !== null}
           onBack={() => setChallenge(undefined)}
           onSubmit={async (method, code) => {
-            if (!session.api) {
-              return 'unknown.default';
+            if (!session.api) return 'unknown.default';
+            return answer(
+              await secondStep(session.api, { challenge: challenge.challenge, method, code }),
+            );
+          }}
+          onPasskey={async (signal) => {
+            const { api } = session;
+            if (!api) return 'unknown.default';
+            const options = await secondStepPasskeyOptions(api, challenge.challenge);
+            if (signal.aborted) return undefined;
+            if (!options.ok) return answer(options);
+            let credential: Record<string, unknown>;
+            try {
+              credential = await askPasskey(address, options.publicKey);
+            } catch (error) {
+              return error instanceof PasskeyError ? error.code : 'unknown.default';
             }
-            const result = await secondStep(session.api, {
+            if (signal.aborted) return undefined;
+            const proof = {
               challenge: challenge.challenge,
-              method,
-              code,
-            });
-            if (result.ok) {
-              await session.signIn(result.token);
-            } else if (result.code === 'auth.challenge_expired') {
-              setExpired(true);
-              setChallenge(undefined);
-            } else {
-              return result.code;
-            }
-            return undefined;
+              method: 'passkey' as const,
+              credential,
+            };
+            const result = await secondStep(api, proof);
+            // Left while the server answered: the user did not sign in.
+            if (signal.aborted) return undefined;
+            return answer(result);
           }}
         />
       </Screen>

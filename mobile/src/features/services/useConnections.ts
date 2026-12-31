@@ -1,8 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-
+import { ApiError } from '@/api/ApiError';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
-import { ApiError } from '@/features/workflows/workflowsApi';
 
 /** The accounts the user connected to services, to know which ones must be connected again. */
 export function useConnections() {

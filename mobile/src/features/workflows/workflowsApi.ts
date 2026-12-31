@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
+import { ApiError, errorCode } from '@/api/ApiError';
 import { useSession } from '@/features/auth/SessionProvider';
 import { useServerAddress } from '@/features/server/ServerAddressProvider';
 
@@ -13,18 +14,6 @@ import { toneAt } from './tones';
 
 type Workflow = Schema<'Workflow'>;
 type WorkflowPage = Schema<'WorkflowPage'>;
-
-/** A failed API call, carrying the error code of the contract to translate. */
-export class ApiError extends Error {
-  constructor(readonly code: string) {
-    super(code);
-  }
-}
-
-/** Code of a failed call: the problem's `code`, or `server.unavailable` when nothing answered. */
-export function errorCode(error: unknown): string {
-  return error instanceof ApiError ? error.code : 'server.unavailable';
-}
 
 /**
  * Retries a failed query at most twice, and only when nothing answered or the server was

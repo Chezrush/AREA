@@ -56,6 +56,12 @@ describe.each(['ios', 'android'] as const)(
       expect(mockRouter.push).toHaveBeenCalledWith('/server');
     });
 
+    it('opens the security screen', async () => {
+      await renderScreen();
+      await fireEvent.press(await screen.findByRole('button', { name: 'Security' }));
+      expect(mockRouter.push).toHaveBeenCalledWith('/security');
+    });
+
     it('asks before logging out', async () => {
       const server = await renderScreen();
       await fireEvent.press(await screen.findByRole('button', { name: 'Log out' }));
