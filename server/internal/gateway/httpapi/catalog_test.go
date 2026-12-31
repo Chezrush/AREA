@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"context"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -36,7 +37,7 @@ func newServer(checker httpapi.HealthChecker, identity httpapi.Identity) *httpap
 		catalog:         &connectorv1.GetCatalogResponse{SchemaVersion: 1, CatalogVersion: "v1"},
 	}
 	return httpapi.NewServer(checker, identity, time.Second, empty, time.Second, &fakeWorkflows{}, time.Second, &fakeRuns{}, time.Second, oauthSettings, noLimits()).
-		WithFiles(fakeFiles{&fakeWorkflows{}}).WithTemplates(fakeTemplates{&fakeWorkflows{}}).WithShareImages(fakeShareImages{})
+		WithFiles(fakeFiles{&fakeWorkflows{}}).WithTemplates(fakeTemplates{&fakeWorkflows{}}).WithShareImages(fakeShareImages{}, time.Second, slog.New(slog.DiscardHandler))
 }
 
 func someCatalog(t *testing.T) *connectorv1.GetCatalogResponse {

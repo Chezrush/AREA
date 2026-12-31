@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"image"
 	"image/color"
+	"sort"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 
 	"golang.org/x/image/font"
 	"golang.org/x/image/font/opentype"
@@ -103,10 +103,10 @@ func (t *typeface) walk(line string, visit func(face font.Face, r rune, x fixed.
 
 func (t *typeface) width(line string) float64 { return float64(t.walk(line, nil)) / 64 }
 
-// wrap cuts a text into lines no wider than width. whole is false when the text had to be damaged to
+// wrap cuts a cleaned text into lines no wider than width. whole is false when the text had to be damaged to
 // fit: a word cut in two, or an ellipsis at the end.
 func (t *typeface) wrap(text string, width float64, lines int) (wrapped []string, whole bool) {
-	words := strings.Fields(t.clean(text))
+	words := strings.Fields(text)
 	whole = true
 	for len(words) > 0 {
 		if len(wrapped) == lines-1 {
@@ -135,15 +135,8 @@ func (t *typeface) wrap(text string, width float64, lines int) (wrapped []string
 
 // start returns the longest beginning of a word that fits in width, one character at least.
 func (t *typeface) start(word string, width float64) string {
-	end := 0
-	for i, r := range word {
-		next := i + utf8.RuneLen(r)
-		if end > 0 && t.width(word[:next]) > width {
-			break
-		}
-		end = next
-	}
-	return word[:end]
+	runes := []rune(word)
+	return string(runes[:max(1, longest(runes, func(part string) bool { return t.width(part) <= width }))])
 }
 
 // shorten cuts the end of a line that is too wide.
@@ -151,14 +144,14 @@ func (t *typeface) shorten(line string, width float64) string {
 	if t.width(line) <= width {
 		return line
 	}
+	cut := func(part string) string { return strings.TrimRight(part, " ,.;:") + ellipsis }
 	runes := []rune(line)
-	for len(runes) > 0 {
-		runes = runes[:len(runes)-1]
-		if short := strings.TrimRight(string(runes), " ,.;:") + ellipsis; t.width(short) <= width {
-			return short
-		}
-	}
-	return ellipsis
+	return cut(string(runes[:longest(runes, func(part string) bool { return t.width(cut(part)) <= width })]))
+}
+
+// longest returns how many of the first characters fit. It tries few lengths: each costs a measure.
+func longest(text []rune, fits func(string) bool) int {
+	return sort.Search(len(text), func(i int) bool { return !fits(string(text[:i+1])) })
 }
 
 // draw writes lines under top and returns the bottom of the last one.

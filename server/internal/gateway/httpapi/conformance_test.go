@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"mime"
 	"net/http"
@@ -572,6 +573,13 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "getDefaultShareImage", status: 400, code: apperr.RequestInvalid, query: "v=" + strings.Repeat("a", 65)},
 		{operation: "getDefaultShareImage", status: 500, code: apperr.ServerInternal, arrange: func(f *fakes) { f.images = nil }},
 
+		{operation: "getTemplateShareImage", status: 200, sends: "Cache-Control"},
+		{operation: "getTemplateShareImage", status: 200, arrange: workflowAnswers(noTemplate)},
+		{operation: "getTemplateShareImage", status: 200, arrange: connectorAnswers(down)},
+		{operation: "getTemplateShareImage", status: 304, header: map[string]string{"If-None-Match": `"5174"`}},
+		{operation: "getTemplateShareImage", status: 400, code: apperr.RequestInvalid, badID: true},
+		{operation: "getTemplateShareImage", status: 500, code: apperr.ServerInternal, arrange: func(f *fakes) { f.images = nil }},
+
 		{operation: "register", status: 201},
 		{operation: "register", status: 400, code: apperr.RequestInvalid, body: "{"},
 		{operation: "register", status: 409, code: apperr.IdempotencyKeyReused, arrange: identityAnswers(apperr.IdempotencyKeyReused)},
@@ -1036,6 +1044,8 @@ func (c contractCase) request(t *testing.T, to route) *http.Request {
 		if strings.Contains(to.path, "{slug}") {
 			id = "Not_a_slug"
 		}
+	} else if strings.Contains(to.path, "{file}") {
+		id = "tell-everyone.png"
 	}
 	query := c.query
 	if c.operation == "listServiceOptions" {
@@ -1077,7 +1087,7 @@ func TestResponsesMatchContract(t *testing.T) {
 				c.arrange(f)
 			}
 			server := httpapi.NewServer(f.health, f.identity, time.Second, f.connector, time.Second, f.workflows, time.Second, f.runs, time.Second, oauthSettings, f.limits).
-				WithFiles(fakeFiles{f.workflows}).WithTemplates(fakeTemplates{f.workflows}).WithShareImages(f.images)
+				WithFiles(fakeFiles{f.workflows}).WithTemplates(fakeTemplates{f.workflows}).WithShareImages(f.images, time.Second, slog.New(slog.DiscardHandler))
 			req := c.request(t, to)
 			// serveRequest skips a request that matches no route of the contract.
 			if found, _, err := router.FindRoute(req); err != nil || found.Operation.OperationID != c.operation {

@@ -131,6 +131,31 @@ paths:
         "400": { $ref: "#/components/responses/BadRequest" }
         default: { $ref: "#/components/responses/Error" }
 
+  /og/templates/{file}:
+    parameters:
+      - name: file
+        in: path
+        required: true
+        description: The slug of the template, then `.png`.
+        schema: { type: string, pattern: "^[a-z0-9]+(-[a-z0-9]+)*\\.png$", maxLength: 68, example: share-your-sound.png }
+    get:
+      operationId: getTemplateShareImage
+      tags: [Sharing]
+      summary: Picture of a link to a template of the Store
+      description: |
+        A PNG of 1200 x 630. An unknown or unpublished template, or a drawing that fails, gives the
+        picture of the site: a messenger must always have one to show.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/ShareImageLanguage"
+        - $ref: "#/components/parameters/ShareImageVersion"
+        - { name: If-None-Match, in: header, required: false, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/ShareImage" }
+        "304": { $ref: "#/components/responses/ShareImageNotModified" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/auth/register:
     post:
       operationId: register
@@ -2057,7 +2082,7 @@ components:
       required: false
       description: |
         Version of the picture, as in its `ETag`. With the current one, the answer can be kept for a
-        year; without it, for an hour.
+        year; without it, for an hour at most.
       schema: { type: string, maxLength: 64 }
   requestBodies:
     WorkflowInput:

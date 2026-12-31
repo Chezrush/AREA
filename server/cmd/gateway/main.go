@@ -66,6 +66,8 @@ type Config struct {
 	ServicesPageURL string `env:"SERVICES_PAGE_URL" envDefault:"/services"`
 	// PublicHost is the host name of the site, written on the share images.
 	PublicHost string `env:"PUBLIC_HOST" envDefault:"localhost:8080"`
+	// ShareImageTimeout bounds the search of what a share image shows and the wait before drawing it.
+	ShareImageTimeout time.Duration `env:"SHARE_IMAGE_TIMEOUT" envDefault:"2s"`
 	// HealthTimeout bounds the whole check behind GET /health, at most health.MaxTimeout.
 	HealthTimeout   time.Duration `env:"HEALTH_TIMEOUT"    envDefault:"800ms"`
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT"  envDefault:"10s"`
@@ -299,7 +301,7 @@ func run(cfg Config) error {
 		}).
 		WithFiles(workflowv1.NewWorkflowFileServiceClient(workflowConn)).
 		WithTemplates(workflowv1.NewTemplateServiceClient(workflowConn)).
-		WithShareImages(pictures)
+		WithShareImages(pictures, cfg.ShareImageTimeout, logger)
 	api.HideDocs = cfg.hidesDocs()
 	handler, err := httpapi.NewHandler(api, logger)
 	if err != nil {

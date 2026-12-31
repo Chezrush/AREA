@@ -155,7 +155,7 @@ func TestUnknownRouteIsProblemJSON(t *testing.T) {
 
 // implemented lists the operations that have a real handler, and therefore their own tests.
 var implemented = map[string]bool{
-	"getHealth": true, "getDefaultShareImage": true, "register": true, "confirmEmail": true,
+	"getHealth": true, "getDefaultShareImage": true, "getTemplateShareImage": true, "register": true, "confirmEmail": true,
 	"requestPasswordReset": true, "confirmPasswordReset": true,
 	"login": true, "logout": true, "getMe": true, "getAbout": true, "reauthenticate": true,
 	"listConnections": true, "getConnection": true, "deleteConnection": true, "listServiceOptions": true, "startConnection": true, "oauthCallback": true, "finishConnection": true,
@@ -198,7 +198,7 @@ const workflowBody = `{"name":"a","graph":{"nodes":[{"id":"trigger","kind":"trig
 // public lists the operations that need no session. Adding one here is adding
 // it to the attack surface.
 var public = map[string]bool{
-	"getHealth": true, "getAbout": true, "getDefaultShareImage": true, "register": true, "confirmEmail": true,
+	"getHealth": true, "getAbout": true, "getDefaultShareImage": true, "getTemplateShareImage": true, "register": true, "confirmEmail": true,
 	"requestPasswordReset": true, "confirmPasswordReset": true,
 	"login": true, "loginSecondStep": true, "beginPasskeySecondStep": true, "oauthCallback": true,
 	"startStaffEnrolment": true, "confirmStaffEnrolment": true,
@@ -211,7 +211,7 @@ func eachOperation(t *testing.T, test func(t *testing.T, id, method, url string)
 	params := regexp.MustCompile(`\{[^}]+\}`)
 	for path, item := range loadDocument(t).Paths.Map() {
 		for method, op := range item.Operations() {
-			url := params.ReplaceAllString(strings.ReplaceAll(path, "{version}", "1"), "0198c0de-0000-7000-8000-000000000000")
+			url := params.ReplaceAllString(strings.NewReplacer("{version}", "1", "{file}", "a.png").Replace(path), "0198c0de-0000-7000-8000-000000000000")
 			if op.OperationID == "oauthCallback" {
 				url += "?state=a&code=b"
 			}

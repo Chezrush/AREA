@@ -1,10 +1,16 @@
 {
   "en": {
     "siteTitle": "Your services, linked.",
-    "siteDescription": "When this happens, do that. No code."
+    "siteDescription": "When this happens, do that. No code.",
+    "template": "Store template",
+    "free": "Free template",
+    "verified": "Verified by AREA"
   },
   "fr": {
     "siteTitle": "Tes services, reliés.",
-    "siteDescription": "Quand ceci arrive, fais cela. Sans code."
+    "siteDescription": "Quand ceci arrive, fais cela. Sans code.",
+    "template": "Modèle du Store",
+    "free": "Modèle gratuit",
+    "verified": "Vérifié par AREA"
   }
 }

@@ -1,4 +1,4 @@
-// Package errortracking sends unexpected errors (panics) to GlitchTip, which is Sentry-compatible.
+// Package errortracking sends unexpected errors to GlitchTip, which is Sentry-compatible.
 //
 // Tracking is on only when a DSN is set. Automatic collection is cut to the minimum: no user
 // information, no cookie, no request body, no query parameter (an OAuth code can travel in the URL),
@@ -6,6 +6,7 @@
 package errortracking
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -38,4 +39,13 @@ func Init(dsn, environment, release string) (flush func(), err error) {
 		return nil, fmt.Errorf("error tracking: %w", err)
 	}
 	return func() { sentry.Flush(2 * time.Second) }, nil
+}
+
+// Capture reports an error that the caller hides from its client, and that nobody would otherwise see.
+func Capture(ctx context.Context, err error) {
+	hub := sentry.GetHubFromContext(ctx)
+	if hub == nil {
+		hub = sentry.CurrentHub()
+	}
+	hub.CaptureException(err)
 }

@@ -50,6 +50,13 @@ func (f fakeTemplates) GetTemplate(ctx context.Context, in *workflowv1.GetTempla
 	}, nil
 }
 
+func (f fakeTemplates) GetTemplateCard(ctx context.Context, in *workflowv1.GetTemplateCardRequest, _ ...grpc.CallOption) (*workflowv1.GetTemplateCardResponse, error) {
+	if err := f.record(ctx, in); err != nil {
+		return nil, err
+	}
+	return &workflowv1.GetTemplateCardResponse{Template: someTemplate()}, nil
+}
+
 func (f fakeTemplates) InstallTemplate(ctx context.Context, in *workflowv1.InstallTemplateRequest, _ ...grpc.CallOption) (*workflowv1.InstallTemplateResponse, error) {
 	if err := f.record(ctx, in); err != nil {
 		return nil, err
