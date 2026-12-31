@@ -39,6 +39,7 @@ func TestEveryCodeHasOneGRPCAndOneHTTPStatus(t *testing.T) {
 		{"auth.email_not_confirmed", codes.PermissionDenied, 403},
 		{"auth.invalid_confirmation_token", codes.InvalidArgument, 422},
 		{"auth.rate_limited", codes.ResourceExhausted, 429},
+		{"auth.reauthentication_required", codes.PermissionDenied, 403},
 		{"connection.not_found", codes.NotFound, 404},
 		{"connection.needs_reauth", codes.FailedPrecondition, 409},
 		{"workflow.not_found", codes.NotFound, 404},

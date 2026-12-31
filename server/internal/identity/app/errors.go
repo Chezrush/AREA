@@ -22,6 +22,7 @@ var refusals = []struct {
 	{password.ErrWrongCredentials, apperr.AuthInvalidCredentials, "The email or the password is wrong."},
 	{password.ErrNotConfirmed, apperr.AuthEmailNotConfirmed, "The email address is not confirmed yet."},
 	{session.ErrNoSession, apperr.AuthUnauthenticated, "There is no live session."},
+	{session.ErrReauthenticationRequired, apperr.AuthReauthenticationRequired, "Confirm who you are to do this."},
 }
 
 // fieldErrors is the code and the message of each invalid value.

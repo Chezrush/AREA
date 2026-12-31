@@ -51,6 +51,33 @@ func (a *accounts) Logout(_ context.Context, token string) error {
 	return a.err
 }
 
+func (a *accounts) Reauthenticate(_ context.Context, token, password string) (time.Time, error) {
+	a.given = []string{token, password}
+	return a.session.ExpiresAt, a.err
+}
+
+func TestReauthenticateMapsTheProofAndItsRefusals(t *testing.T) {
+	until := time.Date(2026, 12, 29, 12, 10, 0, 0, time.UTC)
+	fake := &accounts{session: app.Session{ExpiresAt: until}}
+	server := grpcapi.New(fake, slog.New(slog.DiscardHandler))
+	request := &identityv1.ReauthenticateRequest{SessionToken: "one", Proof: &identityv1.ReauthenticateRequest_Password{Password: "pw"}}
+
+	res, err := server.Reauthenticate(t.Context(), request)
+	if err != nil || !res.GetReauthenticatedUntil().AsTime().Equal(until) || !slices.Equal(fake.given, []string{"one", "pw"}) {
+		t.Fatalf("Reauthenticate() = %v, %v", res, err)
+	}
+	for code, want := range map[apperr.Code]codes.Code{
+		apperr.AuthInvalidCredentials:       codes.Unauthenticated,
+		apperr.AuthReauthenticationRequired: codes.PermissionDenied,
+	} {
+		fake.err = apperr.New(code, "refused")
+		_, err = server.Reauthenticate(t.Context(), request)
+		if status.Code(err) != want || apperr.From(err).Code != code {
+			t.Fatalf("Reauthenticate() = %v, want %s", err, code)
+		}
+	}
+}
+
 func TestRegisterMapsTheRequestAndTheUser(t *testing.T) {
 	created := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
 	fake := &accounts{user: app.User{ID: uuid.NewV7(), Email: "ada@example.org", CreatedAt: created}}

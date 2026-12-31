@@ -41,7 +41,8 @@ export interface SessionProviderProps {
 
 /**
  * Holds the session token and the API client of the configured server. A `401` on a request that
- * carried the token ends the session; so does changing the server, since the token belongs to the
+ * carried the token ends the session, except the refusal of a wrong password asked again while
+ * signed in (`auth.invalid_credentials`); so does changing the server, since the token belongs to the
  * previous one.
  */
 export function SessionProvider({ children }: SessionProviderProps) {
@@ -103,8 +104,14 @@ export function SessionProvider({ children }: SessionProviderProps) {
     }
     const client = createAreaApi(address, () => tokenRef.current);
     client.use({
-      onResponse({ request, response }) {
-        if (response.status === 401 && request.headers.has('Authorization')) {
+      async onResponse({ request, response }) {
+        if (response.status !== 401 || !request.headers.has('Authorization')) return;
+        // The clone leaves the body to the caller. A body that cannot be read ends the session.
+        const problem = (await response
+          .clone()
+          .json()
+          .catch(() => null)) as { code?: unknown } | null;
+        if (problem?.code !== 'auth.invalid_credentials') {
           void signOut('auth.unauthenticated');
         }
       },

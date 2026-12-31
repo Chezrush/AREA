@@ -156,7 +156,7 @@ func TestUnknownRouteIsProblemJSON(t *testing.T) {
 // implemented lists the operations that have a real handler, and therefore their own tests.
 var implemented = map[string]bool{
 	"getHealth": true, "register": true, "confirmEmail": true,
-	"login": true, "logout": true, "getMe": true, "getAbout": true,
+	"login": true, "logout": true, "getMe": true, "getAbout": true, "reauthenticate": true,
 	"listConnections": true, "getConnection": true, "deleteConnection": true, "listServiceOptions": true, "startConnection": true, "oauthCallback": true, "finishConnection": true,
 	"listWorkflows": true, "createWorkflow": true, "getWorkflow": true, "updateWorkflow": true,
 	"setWorkflowEnabled": true, "deleteWorkflow": true, "duplicateWorkflow": true, "exportWorkflow": true,
@@ -170,6 +170,7 @@ var implemented = map[string]bool{
 // validBodies holds a request body that the contract accepts, per operation.
 var validBodies = map[string]string{
 	"startConnection":    `{"serviceId":"github"}`,
+	"reauthenticate":     reauthBody,
 	"finishConnection":   `{"ticket":"t"}`,
 	"createWorkflow":     workflowBody,
 	"updateWorkflow":     workflowBody,

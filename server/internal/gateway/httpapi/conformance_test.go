@@ -71,6 +71,11 @@ var operationCodes = map[string]map[int][]string{
 		422: {"request.validation_failed"},
 		429: {"auth.rate_limited"},
 	},
+	"reauthenticate": {
+		401: {"auth.unauthenticated", "auth.invalid_credentials"},
+		422: {"request.validation_failed"},
+		429: {"auth.rate_limited"},
+	},
 	"logout":          {401: {"auth.unauthenticated"}},
 	"getMe":           {401: {"auth.unauthenticated"}},
 	"listConnections": {401: {"auth.unauthenticated"}},
@@ -374,6 +379,13 @@ func identityAnswers(code apperr.Code) func(*fakes) {
 	}
 }
 
+// reauthenticationAnswers keeps the session live, which identityAnswers does not.
+func reauthenticationAnswers(code apperr.Code) func(*fakes) {
+	return func(f *fakes) {
+		f.identity = &fakeIdentity{live: map[string]bool{"live": true}, reauthErr: apperr.ToGRPC("area.identity", apperr.New(code, "refused"))}
+	}
+}
+
 func connectorAnswers(err error) func(*fakes) {
 	return func(f *fakes) { f.connector = fakeConnector{fakeConnections: &fakeConnections{err: err}, err: err} }
 }
@@ -423,9 +435,10 @@ type contractCase struct {
 
 // requestBodies holds a valid body for the operations that validBodies leaves out.
 var requestBodies = map[string]string{
-	"register":     registerBody,
-	"confirmEmail": `{"token":"tok-123","password":"correct horse battery"}`,
-	"login":        loginBody("cookie"),
+	"register":       registerBody,
+	"confirmEmail":   `{"token":"tok-123","password":"correct horse battery"}`,
+	"login":          loginBody("cookie"),
+	"reauthenticate": reauthBody,
 }
 
 // unreachable lists the responses that the contract declares and that no request can obtain yet.
@@ -480,6 +493,14 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "login", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
 		{operation: "login", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
 		{operation: "login", status: 503, code: apperr.ServerUnavailable, arrange: identityAnswers(apperr.ServerUnavailable)},
+
+		{operation: "reauthenticate", status: 200},
+		{operation: "reauthenticate", status: 400, code: apperr.RequestInvalid, body: "{"},
+		unauthenticated("reauthenticate"),
+		{operation: "reauthenticate", status: 401, code: apperr.AuthInvalidCredentials, arrange: reauthenticationAnswers(apperr.AuthInvalidCredentials)},
+		{operation: "reauthenticate", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "reauthenticate", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "reauthenticate", status: 503, code: apperr.ServerUnavailable, arrange: reauthenticationAnswers(apperr.ServerUnavailable)},
 
 		{operation: "logout", status: 204},
 		{operation: "logout", status: 204, anonymous: true, header: map[string]string{"Cookie": "__Host-area_session=live"}},

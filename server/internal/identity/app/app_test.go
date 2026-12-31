@@ -31,7 +31,9 @@ const (
 	ttl      = 24 * time.Hour
 	idleTTL  = 30 * 24 * time.Hour
 	maxTTL   = 90 * 24 * time.Hour
-	timeout  = 5 * time.Second
+
+	reauthWindow = 10 * time.Minute
+	timeout      = 5 * time.Second
 )
 
 var sessionSettings = session.Settings{
@@ -92,7 +94,7 @@ func newFixture(t *testing.T) *fixture {
 
 // on returns the use cases of the fixture on another store.
 func (f *fixture) on(s storage.Store) *app.Accounts {
-	return app.New(s, f.mailer, f.clock, app.Settings{Sessions: sessionSettings, ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4},
+	return app.New(s, f.mailer, f.clock, app.Settings{Sessions: sessionSettings, ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4, ReauthWindow: reauthWindow},
 		slog.New(slog.NewJSONHandler(f.logs, nil)))
 }
 

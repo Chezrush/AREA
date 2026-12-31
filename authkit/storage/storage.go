@@ -74,4 +74,5 @@ type Store interface { //nolint:iface // the port that the adapters implement an
 	Registrations
 	Confirmations
 	Sessions
+	Reauthentications
 }

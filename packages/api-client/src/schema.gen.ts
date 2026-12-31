@@ -144,6 +144,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/reauthenticate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm who you are before a sensitive action
+         * @description Gives the password of the session user again. Sensitive account actions answer `403` with
+         *     `auth.reauthentication_required` when the last proof of identity of the session, its opening
+         *     included, is older than the server window (10 minutes by default). A wrong password changes
+         *     nothing and counts as a failed login. Codes: `auth.unauthenticated`,
+         *     `auth.invalid_credentials`, `auth.rate_limited`.
+         */
+        post: operations["reauthenticate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/me": {
         parameters: {
             query?: never;
@@ -1083,6 +1107,10 @@ export interface components {
             /** @description Only with `session: bearer`. */
             token?: string;
         };
+        Reauthentication: {
+            /** @description Until when this session may do sensitive account actions. */
+            reauthenticatedUntil: components["schemas"]["Timestamp"];
+        };
         Connection: {
             /** Format: uuid */
             id: string;
@@ -1749,7 +1777,10 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description The credentials are valid but the account may not do this. */
+        /**
+         * @description The credentials are valid but the account may not do this. On a sensitive account action,
+         *     `auth.reauthentication_required`: confirm who you are on `/v1/auth/reauthenticate`, then retry.
+         */
         Forbidden: {
             headers: {
                 "X-Request-ID": components["headers"]["RequestID"];
@@ -2154,6 +2185,38 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    reauthenticate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Identity confirmed. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Reauthentication"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Error"];
         };
     };

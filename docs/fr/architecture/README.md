@@ -49,7 +49,7 @@ gateway ; aucun cache n'existe. Le tableau ci-dessous dit ce que chaque service 
 
 | Service | Responsabilité | Données possédées | État |
 |---|---|---|---|
-| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), vérification de la session sur chaque route qui en demande une, jeton interne signé ; le catalogue (`/about.json`), les routes des connexions et le retour OAuth ; les routes des workflows ; les routes de l'historique des runs. **Prévu** : les points d'accès `/hooks` |
+| `gateway` | Seul point d'entrée public : API REST, référence d'API, santé, vérification de session, jeton interne signé. Aucune logique métier | aucune | **Construit** : santé, contrat et référence d'API, validation de chaque requête contre le contrat, inscription, confirmation par e-mail, connexion, déconnexion et `me` (session en cookie `__Host-` ou en jeton bearer), réauthentification, vérification de la session sur chaque route qui en demande une, jeton interne signé ; le catalogue (`/about.json`), les routes des connexions et le retour OAuth ; les routes des workflows ; les routes de l'historique des runs. **Prévu** : les points d'accès `/hooks` |
 | `identity` | Comptes, confirmation par e-mail, OIDC, sessions | schéma `identity` | **Construit** : inscription, confirmation par e-mail, connexion et sessions opaques ; OIDC est **prévu** |
 | `workflow` | Workflows, versions immuables, validation structurelle à l'enregistrement | schéma `workflow` | **Construit** : créer, modifier, lire, lister, activer, désactiver et supprimer des workflows, une version immuable par enregistrement, contrôles à l'enregistrement (§ 4.1) et envoi du hook de chaque changement à `engine` (§ 4.2) |
 | `engine` | Un binaire, trois modes : `api` (runs et historique), `scheduler` (hooks dus), `worker` (étapes) | schéma `engine`, dont la file de tâches | **Construit** : `SetHook` enregistre les hooks, `RecordEvents` enregistre les événements et crée les runs (aucun service ne l'appelle encore), `ListRuns`, `CountRuns` et `GetRun` lisent l'historique des runs, le scheduler met en file les polls des hooks dus, le worker les traite et exécute les étapes. `ReplayRun` relance un run en échec à partir de son nœud en échec |
@@ -422,6 +422,16 @@ tables des quatre schémas sont **construites**.
   `IDENTITY_BACKOFFICE_SESSION_IDLE_TTL` (30 minutes) et `IDENTITY_BACKOFFICE_SESSION_MAX_TTL`
   (8 heures), et les autres sessions du même compte gardent les leurs. Aucune route n'ouvre encore de
   session de back-office (**Prévu**).
+- Une session seule, qui a pu être volée, ne suffit pas pour une action sensible sur le compte
+  (**Construit** : `authkit/session`). L'utilisateur doit avoir prouvé son identité sur cette session
+  il y a moins de `IDENTITY_REAUTH_WINDOW` (10 minutes) : à son ouverture, ou depuis avec
+  `POST /api/v1/auth/reauthenticate`, qui demande le mot de passe. Un mot de passe faux ne change rien
+  et compte comme une connexion échouée. Sinon `identity` répond `auth.reauthentication_required`
+  (`403`). La vérification est prête pour le changement d'adresse e-mail, la suppression du compte, le
+  retrait d'une identité et l'export des données ; aucune de ces actions n'existe encore, aucune route
+  ne répond donc ce code aujourd'hui (**Prévu**). Le second facteur sera une autre preuve (**Prévu**),
+  et un compte sans mot de passe n'a aucun moyen de se réauthentifier tant que la connexion externe
+  n'existe pas.
 - Les jetons tiers, les autres secrets d'une connexion (comme une URL de webhook) et les vérificateurs
   PKCE sont chiffrés par l'application (**Construit** : `platform/crypto`, enveloppe AES-256-GCM, une
   clé de données par valeur). La clé de chiffrement des clés vient de `CONNECTOR_TOKEN_KEY`, jamais de
@@ -582,7 +592,8 @@ tables des quatre schémas sont **construites**.
   d'erreur ne sont pas filtrés : leur destination est réglée par l'opérateur, d'ordinaire sur le
   réseau privé. (**Construit**)
 - La gateway limite les tentatives de connexion et d'inscription, avec des compteurs dans Redis
-  partagés par ses réplicas et qui expirent avec leur fenêtre : par défaut 5 connexions échouées par
+  partagés par ses réplicas et qui expirent avec leur fenêtre (un mot de passe faux donné pour se
+  réauthentifier compte comme une connexion échouée) : par défaut 5 connexions échouées par
   adresse e-mail et adresse IP et 20 par adresse IP en 15 minutes, 50 par adresse e-mail toutes
   adresses IP confondues en une heure, 3 inscriptions par adresse e-mail et par adresse IP en une
   heure, 10 confirmations par lien et 20 par adresse IP en 15 minutes. Redis est plafonné à 128 Mo et évince d'abord les compteurs les moins récemment utilisés.

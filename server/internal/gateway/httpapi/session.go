@@ -143,6 +143,32 @@ func (s *Server) Login(ctx context.Context, request LoginRequestObject) (LoginRe
 	return response, nil
 }
 
+// Reauthenticate implements POST /v1/auth/reauthenticate. A wrong password here
+// is a guess like any other: it takes from the same limit as a failed login.
+func (s *Server) Reauthenticate(ctx context.Context, request ReauthenticateRequestObject) (ReauthenticateResponseObject, error) {
+	account, _ := ctx.Value(accountKey{}).(*identityv1.User)
+	attempt, err := s.auth.allow(ctx, operationReauthenticate, s.auth.Login, account.GetEmail())
+	if err != nil {
+		return nil, err
+	}
+	callCtx, cancel := context.WithTimeout(ctx, s.identityTimeout)
+	defer cancel()
+	given, _ := ctx.Value(credentialKey{}).(credential)
+	res, err := s.identity.Reauthenticate(callCtx, &identityv1.ReauthenticateRequest{
+		SessionToken: given.token,
+		Proof:        &identityv1.ReauthenticateRequest_Password{Password: request.Body.Password},
+	})
+	attempt.done(ctx, err, userAttrs(account)...)
+	if err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	return Reauthenticate200JSONResponse{
+		Body:    Reauthentication{ReauthenticatedUntil: res.GetReauthenticatedUntil().AsTime()},
+		Headers: Reauthenticate200ResponseHeaders{XRequestID: &id},
+	}, nil
+}
+
 // Logout implements POST /v1/auth/logout.
 func (s *Server) Logout(ctx context.Context, _ LogoutRequestObject) (LogoutResponseObject, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.identityTimeout)

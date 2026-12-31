@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -22,6 +23,7 @@ type Accounts interface {
 	Login(ctx context.Context, email, password string) (app.Session, error)
 	ValidateSession(ctx context.Context, token string) (app.Session, error)
 	Logout(ctx context.Context, token string) error
+	Reauthenticate(ctx context.Context, token, password string) (time.Time, error)
 }
 
 // Server implements IdentityService.
@@ -95,6 +97,16 @@ func (s *Server) Logout(ctx context.Context, req *identityv1.LogoutRequest) (*id
 		return nil, s.apiError(ctx, "logout", err)
 	}
 	return &identityv1.LogoutResponse{}, nil
+}
+
+// Reauthenticate checks a new proof of identity for a session.
+func (s *Server) Reauthenticate(ctx context.Context, req *identityv1.ReauthenticateRequest) (*identityv1.ReauthenticateResponse, error) {
+	// An unset proof reads as an empty password, which is refused as a missing one.
+	until, err := s.accounts.Reauthenticate(ctx, req.GetSessionToken(), req.GetPassword())
+	if err != nil {
+		return nil, s.apiError(ctx, "reauthenticate", err)
+	}
+	return &identityv1.ReauthenticateResponse{ReauthenticatedUntil: timestamppb.New(until)}, nil
 }
 
 func userMessage(user app.User) *identityv1.User {

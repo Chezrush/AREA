@@ -24,6 +24,7 @@ const (
 	IdentityService_Login_FullMethodName           = "/area.identity.v1.IdentityService/Login"
 	IdentityService_ValidateSession_FullMethodName = "/area.identity.v1.IdentityService/ValidateSession"
 	IdentityService_Logout_FullMethodName          = "/area.identity.v1.IdentityService/Logout"
+	IdentityService_Reauthenticate_FullMethodName  = "/area.identity.v1.IdentityService/Reauthenticate"
 )
 
 // IdentityServiceClient is the client API for IdentityService service.
@@ -47,7 +48,7 @@ const (
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token
 //	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials
-//	PERMISSION_DENIED    auth.email_not_confirmed
+//	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required
 //	RESOURCE_EXHAUSTED   auth.rate_limited, with a google.rpc.RetryInfo
 //	FAILED_PRECONDITION  idempotency.key_reused
 //	ABORTED              idempotency.in_progress
@@ -104,6 +105,16 @@ type IdentityServiceClient interface {
 	// so the call can be repeated: the HTTP 401 of logout comes from the
 	// ValidateSession that the gateway does first.
 	Logout(ctx context.Context, in *LogoutRequest, opts ...grpc.CallOption) (*LogoutResponse, error)
+	// Reauthenticate checks again who the user of a session is, before a
+	// sensitive operation. Opening a session counts as such a proof; each one is
+	// recent for a limited time (IDENTITY_REAUTH_WINDOW). A sensitive operation
+	// of this service refuses an older one with PERMISSION_DENIED
+	// (auth.reauthentication_required).
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated: no live session;
+	// auth.invalid_credentials: wrong proof, which changes nothing),
+	// INVALID_ARGUMENT (request.validation_failed).
+	Reauthenticate(ctx context.Context, in *ReauthenticateRequest, opts ...grpc.CallOption) (*ReauthenticateResponse, error)
 }
 
 type identityServiceClient struct {
@@ -164,6 +175,16 @@ func (c *identityServiceClient) Logout(ctx context.Context, in *LogoutRequest, o
 	return out, nil
 }
 
+func (c *identityServiceClient) Reauthenticate(ctx context.Context, in *ReauthenticateRequest, opts ...grpc.CallOption) (*ReauthenticateResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReauthenticateResponse)
+	err := c.cc.Invoke(ctx, IdentityService_Reauthenticate_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IdentityServiceServer is the server API for IdentityService service.
 // All implementations must embed UnimplementedIdentityServiceServer
 // for forward compatibility.
@@ -185,7 +206,7 @@ func (c *identityServiceClient) Logout(ctx context.Context, in *LogoutRequest, o
 //	gRPC code            reason
 //	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token
 //	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials
-//	PERMISSION_DENIED    auth.email_not_confirmed
+//	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required
 //	RESOURCE_EXHAUSTED   auth.rate_limited, with a google.rpc.RetryInfo
 //	FAILED_PRECONDITION  idempotency.key_reused
 //	ABORTED              idempotency.in_progress
@@ -242,6 +263,16 @@ type IdentityServiceServer interface {
 	// so the call can be repeated: the HTTP 401 of logout comes from the
 	// ValidateSession that the gateway does first.
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
+	// Reauthenticate checks again who the user of a session is, before a
+	// sensitive operation. Opening a session counts as such a proof; each one is
+	// recent for a limited time (IDENTITY_REAUTH_WINDOW). A sensitive operation
+	// of this service refuses an older one with PERMISSION_DENIED
+	// (auth.reauthentication_required).
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated: no live session;
+	// auth.invalid_credentials: wrong proof, which changes nothing),
+	// INVALID_ARGUMENT (request.validation_failed).
+	Reauthenticate(context.Context, *ReauthenticateRequest) (*ReauthenticateResponse, error)
 	mustEmbedUnimplementedIdentityServiceServer()
 }
 
@@ -266,6 +297,9 @@ func (UnimplementedIdentityServiceServer) ValidateSession(context.Context, *Vali
 }
 func (UnimplementedIdentityServiceServer) Logout(context.Context, *LogoutRequest) (*LogoutResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method Logout not implemented")
+}
+func (UnimplementedIdentityServiceServer) Reauthenticate(context.Context, *ReauthenticateRequest) (*ReauthenticateResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method Reauthenticate not implemented")
 }
 func (UnimplementedIdentityServiceServer) mustEmbedUnimplementedIdentityServiceServer() {}
 func (UnimplementedIdentityServiceServer) testEmbeddedByValue()                         {}
@@ -378,6 +412,24 @@ func _IdentityService_Logout_Handler(srv interface{}, ctx context.Context, dec f
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IdentityService_Reauthenticate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReauthenticateRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).Reauthenticate(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_Reauthenticate_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).Reauthenticate(ctx, req.(*ReauthenticateRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IdentityService_ServiceDesc is the grpc.ServiceDesc for IdentityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -404,6 +456,10 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "Logout",
 			Handler:    _IdentityService_Logout_Handler,
+		},
+		{
+			MethodName: "Reauthenticate",
+			Handler:    _IdentityService_Reauthenticate_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
