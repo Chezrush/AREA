@@ -67,30 +67,6 @@ func (q *Queries) GetTOTPCredential(ctx context.Context, userID pgtype.UUID) (To
 	return i, err
 }
 
-const lockConfirmedTOTP = `-- name: LockConfirmedTOTP :one
-SELECT user_id FROM totp_credentials WHERE user_id = $1 AND confirmed_at IS NOT NULL FOR UPDATE
-`
-
-// Serialises the changes of the recovery codes of an account.
-func (q *Queries) LockConfirmedTOTP(ctx context.Context, userID pgtype.UUID) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, lockConfirmedTOTP, userID)
-	var user_id pgtype.UUID
-	err := row.Scan(&user_id)
-	return user_id, err
-}
-
-const lockTOTP = `-- name: LockTOTP :one
-SELECT user_id FROM totp_credentials WHERE user_id = $1 FOR UPDATE
-`
-
-// Every change of the codes and of the secret locks the secret first: two cannot deadlock.
-func (q *Queries) LockTOTP(ctx context.Context, userID pgtype.UUID) (pgtype.UUID, error) {
-	row := q.db.QueryRow(ctx, lockTOTP, userID)
-	var user_id pgtype.UUID
-	err := row.Scan(&user_id)
-	return user_id, err
-}
-
 const replaceTOTP = `-- name: ReplaceTOTP :exec
 INSERT INTO totp_credentials (user_id, secret_sealed, key_id, created_at)
 VALUES ($1, $2, $3, $4)

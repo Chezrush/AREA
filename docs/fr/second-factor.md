@@ -1,4 +1,4 @@
-# Second facteur : application d'authentification et codes de secours
+# Second facteur : application d'authentification, passkeys et codes de secours
 
 Le second facteur d'un compte ([ADR 0027](adr/0027-identity-library.md)) : la bibliothèque
 (`authkit/secondfactor`), les appels d'`identity` et les routes publiques.
@@ -6,7 +6,12 @@ Le second facteur d'un compte ([ADR 0027](adr/0027-identity-library.md)) : la bi
 **Ce qui existe aujourd'hui** : un utilisateur connecté peut enrôler une application d'authentification,
 obtenir des codes de secours, les remplacer et retirer l'application. **La connexion ne demande encore
 aucun second facteur** (#502), et rien n'emploie donc un code de secours par l'API. Aucun écran client
-n'existe (#508, #512). L'enrôlement de l'équipe à la connexion est #673, les passkeys #505.
+n'existe (#508, #512). L'enrôlement de l'équipe à la connexion est #673.
+
+**Les passkeys sont dans la bibliothèque seulement** (`authkit/secondfactor/passkey`, #505 et #506) :
+l'enregistrement, la gestion et les assertions pour une seconde étape ou une réauthentification existent, mais
+aucune route ne les appelle encore, et aucun e-mail ne signale leur ajout ou leur retrait. La connexion par
+passkey sans mot de passe (#507) viendra plus tard (ADR 0027).
 
 ## Routes
 
@@ -19,13 +24,14 @@ il y a moins de 10 minutes, à la connexion ou avec `POST /api/v1/auth/reauthent
 | `GET /api/v1/auth/factors` | TOTP activé et depuis quand, codes de secours restants. Aucun secret | non | |
 | `POST /api/v1/auth/factors/totp` | Un nouveau secret et son URI `otpauth://`, cette seule fois | oui | `409 auth.factor_already_enabled` |
 | `POST /api/v1/auth/factors/totp/confirm` | `{"code":"123456"}` active le TOTP et rend dix codes de secours, cette seule fois | oui | `401 auth.invalid_second_step`, `409 auth.enrolment_not_started`, `409 auth.factor_already_enabled` |
-| `DELETE /api/v1/auth/factors/totp` | Supprime le secret et les codes | oui | `409 auth.factor_not_enabled`, `403 auth.factor_required` (équipe) |
+| `DELETE /api/v1/auth/factors/totp` | Supprime le secret, et les codes quand aucune passkey ne reste | oui | `409 auth.factor_not_enabled`, `403 auth.factor_required` (équipe) |
 | `POST /api/v1/auth/factors/recovery-codes` | Dix nouveaux codes ; les anciens cessent de marcher | oui | `409 auth.factor_not_enabled` |
 
 - Aucune ne prend d'`Idempotency-Key` : un rejeu ne doit rendre ni secret ni codes stockés. Si la réponse de
   la confirmation est perdue, demander de nouveaux codes.
 - Activer et retirer le TOTP envoient un e-mail dans la langue du compte, par
-  l'[outbox](architecture/README.md) : l'événement est écrit dans la transaction du changement.
+  l'[outbox](architecture/README.md) : l'événement est écrit dans la transaction du changement. Celui d'un
+  retrait dit si une passkey reste, et avec elle la seconde étape et les codes de secours.
 - Les lignes de journal `totp.enabled`, `totp.disabled` et `recovery_codes.regenerated` nomment
   l'utilisateur, jamais un secret ni un code.
 - **Aucune limite d'essais pour l'instant** (#504). La confirmation demande une réauthentification récente :
@@ -55,10 +61,10 @@ L'e-mail arrive dans Mailpit, le serveur de courrier de développement de la pil
 | `totp.Confirm` | Un code de l'application active le TOTP et rend dix codes de secours, cette seule fois |
 | `totp.Status` | Activé, et depuis quand |
 | `totp.Verify` | Vérifie le code d'une connexion |
-| `totp.Disable` | Supprime le secret et les codes de secours. Refusé à un membre de l'équipe |
+| `totp.Disable` | Supprime le secret, et les codes de secours quand aucune passkey ne reste. Refusé à un membre de l'équipe |
 | `totp.Reopen` | Pour l'équipe seulement : consomme un code de secours et recommence l'enrôlement ; l'ancien secret cesse de marcher aussitôt |
 | `recovery.Use` | Un code de secours comme seconde étape. Refusé à un membre de l'équipe, qui n'a que `totp.Reopen` |
-| `recovery.Regenerate` | Un nouveau jeu de dix codes ; l'ancien cesse de marcher |
+| `recovery.Regenerate` | Un nouveau jeu de dix codes pour un compte qui a le TOTP ou une passkey ; l'ancien cesse de marcher |
 | `recovery.Remaining` | Le nombre de codes restants |
 
 ## Règles
@@ -76,6 +82,71 @@ L'e-mail arrive dans Mailpit, le serveur de courrier de développement de la pil
   validés ensemble, ou pas du tout.
 - **Équipe** : le TOTP est obligatoire, il ne peut donc pas être retiré. Un code de secours ne fait que
   rouvrir son enrôlement.
+
+## Passkeys
+
+Un service est construit pour un hôte : `passkey.New(passkey.RelyingParty{ID, Name, Origins}, …)`.
+
+| Appel | Effet |
+| --- | --- |
+| `BeginRegistration` | Les options de `navigator.credentials.create` ; les passkeys du compte sont exclues |
+| `FinishRegistration` | Vérifie la réponse et enregistre la passkey sous un nom. Rend dix codes de secours quand c'est le premier second facteur du compte |
+| `HasSecondFactor` | TOTP activé ou une passkey sur n'importe quel hôte : **la règle qui décide si la connexion demande une seconde étape** |
+| `List` | Nom, création, dernier usage et synchronisation ; jamais la clé |
+| `Rename`, `Delete` | Seulement une passkey du compte, sur cet hôte |
+| `BeginSecondStep`, `VerifySecondStep` | L'assertion qui répond à un défi de connexion |
+| `BeginReauthentication`, `Reauthentication` | L'assertion qui prouve de nouveau l'utilisateur d'une session (`session.Proof`) |
+
+- **Une cérémonie est liée** au compte, à son type et au jeton de session ou au défi de connexion avec lequel
+  elle a commencé, dont seul le condensat est stocké. Elle dure 5 minutes et sert une fois, **même quand la
+  réponse est refusée**. Recommencer la remplace.
+- **Un hôte, ses passkeys** : l'identifiant de la partie de confiance est stocké avec chaque passkey ;
+  l'application, le back-office et la préproduction n'acceptent jamais celles des autres.
+- **La vérification de l'utilisateur** (code PIN ou biométrie) est préférée pour les utilisateurs et
+  **obligatoire pour l'équipe**.
+- **Compteur de signatures** : une assertion dont le compteur n'a pas augmenté est refusée et journalisée
+  (`passkey.possible_clone`), sauf si l'authentificateur n'a pas de compteur (0 avant et après). Les passkeys
+  synchronisées n'en ont en général pas : leur copie n'est pas détectée ainsi.
+- **L'équipe** active d'abord le TOTP : la passkey est un ajout. Retirer des passkeys ne retire jamais le
+  TOTP. Un utilisateur qui rejoint l'équipe avec seulement une passkey ne peut ni l'utiliser ni la retirer
+  avant d'avoir activé le TOTP.
+- **Un utilisateur peut n'avoir qu'une passkey.** Ses codes de secours sont donnés avec le premier facteur et
+  supprimés avec le dernier : une clé perdue n'est pas un compte perdu ; activer le TOTP ensuite donne un
+  nouveau jeu à la place du premier. Savoir si un compte a un second facteur, c'est `HasSecondFactor`, jamais
+  `List` ou `totp.Status` seuls.
+- **L'attestation** n'est pas demandée (`none`) et aucun service de métadonnées n'est utilisé : `identity`
+  n'appelle rien.
+
+### Configuration
+
+| Variable | Développement | Sur un hôte (`compose.prod.yaml`) |
+| --- | --- | --- |
+| `IDENTITY_WEBAUTHN_RP_ID` | `localhost` | `AREA_HOST` |
+| `IDENTITY_WEBAUTHN_ORIGINS` (séparées par des virgules) | `http://localhost:${HTTP_PORT}` | `https://AREA_HOST` |
+| `IDENTITY_WEBAUTHN_RP_NAME` | `AREA` | `AREA` |
+
+`identity` ne démarre pas si l'identifiant n'est pas un domaine (une adresse IP est refusée) ou si une origine
+n'est pas en `https` (`http` pour `localhost` seulement) sur ce domaine. Un navigateur n'utilise une passkey
+que sur son domaine : ouvrir la pile de développement sur `localhost`, pas `127.0.0.1`. **Changer
+l'identifiant rend les passkeys enregistrées inutilisables.** Sur un hôte, changer `AREA_HOST` en fait
+partie. Les anciennes passkeys restent en base mais ne s'affichent plus et ne peuvent être ni utilisées ni
+retirées par l'application. Leurs comptes comptent toujours comme ayant un second facteur : un utilisateur
+sans TOTP se connecte avec un code de secours et enregistre une nouvelle passkey, mais l'ancienne reste
+jusqu'à sa suppression en base. Prévoir un tel déplacement avant que des utilisateurs enregistrent des
+passkeys.
+
+### Bibliothèque
+
+WebAuthn demande de lire du CBOR, des clés COSE et des attestations, donc on ne l'écrit pas à la main :
+[`go-webauthn/webauthn`](https://github.com/go-webauthn/webauthn) v0.18.2 (BSD-3-Clause, maintenue, encore en
+0.x : une version mineure peut casser l'API). Elle apporte `go-webauthn/x` (BSD), `fxamacker/cbor` (MIT,
+utilisée aussi par les tests), `golang-jwt/jwt` (MIT), `google/go-tpm` (Apache-2.0), `go-viper/mapstructure`
+(MIT), `tinylib/msgp` et `philhofer/fwd` (MIT) et `x448/float16` (MIT). `govulncheck` le 28/12/2026 : aucune
+vulnérabilité atteinte par `authkit` ni par `server`.
+
+La bibliothèque vérifie les signatures avec la bibliothèque standard de Go ; `authkit` ne fait aucune
+cryptographie lui-même, et lui donne les défis et les identifiants d'utilisateur tirés de l'aléa du serveur.
+Elle ne reçoit que des octets, jamais une requête HTTP.
 
 ## Secrets au repos
 
@@ -99,4 +170,6 @@ make -C server test
 Les tests de `authkit/secondfactor` exécutent les appels ci-dessus sur un vrai PostgreSQL : mauvais code, pas
 rejoué, un même code envoyé huit fois en même temps, secret recopié sur un autre compte ou modifié d'un
 octet. Ceux de `server/internal/identity/app` enrôlent, confirment et retirent par `identity`, avec les
-événements, et le test de conformité du gateway couvre chaque route et chaque erreur.
+événements, et le test de conformité du gateway couvre chaque route et chaque erreur. Les passkeys
+sont testées avec un authentificateur virtuel : mauvaise origine, mauvais hôte ou mauvais défi, cérémonie
+expirée ou rejouée, passkey d'un autre compte, compteur qui recule, vérification absente pour l'équipe.

@@ -55,8 +55,8 @@ func (a *Accounts) ConfirmTOTPEnrolment(ctx context.Context, token, code string)
 	return codes, apiError(err)
 }
 
-// DisableTOTP removes the authenticator application and the recovery codes. It asks for a recent
-// authentication.
+// DisableTOTP removes the authenticator application, and the recovery codes unless a passkey is
+// left. It asks for a recent authentication.
 func (a *Accounts) DisableTOTP(ctx context.Context, token string) error {
 	user, err := a.RequireRecentAuth(ctx, token)
 	if err != nil {

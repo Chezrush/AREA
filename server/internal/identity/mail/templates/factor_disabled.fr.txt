@@ -1,6 +1,6 @@
-La seconde étape de votre compte AREA est désactivée
+{{if .FactorRemains}}Une application d'authentification a été retirée de votre compte AREA{{else}}La seconde étape de votre compte AREA est désactivée{{end}}
 Bonjour,
 
-L'application d'authentification a été retirée de votre compte AREA, et ses codes de secours ne fonctionnent plus.
+{{if .FactorRemains}}L'application d'authentification a été retirée de votre compte AREA. Votre passkey le protège toujours, et vos codes de secours fonctionnent toujours.{{else}}L'application d'authentification a été retirée de votre compte AREA, et ses codes de secours ne fonctionnent plus.{{end}}
 
 Si vous n'êtes pas à l'origine de ce changement, contactez l'équipe AREA.

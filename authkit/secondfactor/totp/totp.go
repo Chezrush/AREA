@@ -215,7 +215,8 @@ func (a *Authenticator) Verify(ctx context.Context, userID uuid.UUID, code strin
 	return nil
 }
 
-// Disable removes TOTP and the recovery codes. The caller has re-authenticated the user. It
+// Disable removes TOTP, and the recovery codes when no passkey is left to need them. The caller
+// has re-authenticated the user. It
 // returns ErrStaffFactor for a member of the staff, for whom TOTP is mandatory.
 func (a *Authenticator) Disable(ctx context.Context, userID uuid.UUID) error {
 	roles, err := a.store.Roles(ctx, userID)

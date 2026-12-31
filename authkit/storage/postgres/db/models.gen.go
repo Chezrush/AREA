@@ -99,4 +99,31 @@ type User struct {
 	RegistrationCompletedAt pgtype.Timestamptz
 	LastLoginAt             pgtype.Timestamptz
 	Locale                  string
+	WebauthnHandle          []byte
+}
+
+type WebauthnCeremony struct {
+	UserID      pgtype.UUID
+	RpID        string
+	Kind        string
+	BindingHash []byte
+	SessionData []byte
+	ExpiresAt   pgtype.Timestamptz
+}
+
+type WebauthnCredential struct {
+	ID              pgtype.UUID
+	UserID          pgtype.UUID
+	RpID            string
+	CredentialID    []byte
+	PublicKey       []byte
+	SignCount       int64
+	Transports      []string
+	Aaguid          pgtype.UUID
+	AttestationType string
+	BackupEligible  bool
+	BackupState     bool
+	Name            string
+	CreatedAt       pgtype.Timestamptz
+	LastUsedAt      pgtype.Timestamptz
 }

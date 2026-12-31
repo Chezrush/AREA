@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/Chezrush/AREA/authkit/secondfactor/passkey"
+
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 )
 
@@ -26,6 +28,11 @@ type Config struct {
 	Environment string `env:"ENVIRONMENT" envDefault:"development"`
 	// TOTPKey encrypts the TOTP secrets: 32 bytes in base64.
 	TOTPKey string `env:"TOTP_KEY"`
+	// The relying party of the passkeys: the domain they are bound to, the name authenticators
+	// show, and the web origins that may use them. One per host (ADR 0027).
+	WebAuthnRPID    string   `env:"WEBAUTHN_RP_ID"   envDefault:"localhost"`
+	WebAuthnRPName  string   `env:"WEBAUTHN_RP_NAME" envDefault:"AREA"`
+	WebAuthnOrigins []string `env:"WEBAUTHN_ORIGINS" envDefault:"http://localhost:8080"`
 
 	SMTPAddr     string `env:"SMTP_ADDR"     envDefault:"mailpit:1025"`
 	SMTPUsername string `env:"SMTP_USERNAME"`
@@ -94,8 +101,16 @@ func (c Config) Validate() error {
 	if u, err := url.Parse(c.ConfirmationURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Fragment != "" {
 		errs = append(errs, errors.New("IDENTITY_CONFIRMATION_URL must be an http or https URL without a fragment"))
 	}
+	if err := c.RelyingParty().Validate(); err != nil {
+		errs = append(errs, fmt.Errorf("IDENTITY_WEBAUTHN_*: %w", err))
+	}
 	errs = append(errs, c.validateSignIn())
 	return errors.Join(errs...)
+}
+
+// RelyingParty returns the relying party of the passkeys.
+func (c Config) RelyingParty() passkey.RelyingParty {
+	return passkey.RelyingParty{ID: c.WebAuthnRPID, Name: c.WebAuthnRPName, Origins: c.WebAuthnOrigins}
 }
 
 // TOTPEnvelope returns the encryption of the TOTP secrets, or why the key cannot be used. The

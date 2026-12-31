@@ -144,7 +144,7 @@ type IdentityServiceClient interface {
 	// (auth.reauthentication_required), FAILED_PRECONDITION
 	// (auth.enrolment_not_started, auth.factor_already_enabled).
 	ConfirmTotpEnrolment(ctx context.Context, in *ConfirmTotpEnrolmentRequest, opts ...grpc.CallOption) (*ConfirmTotpEnrolmentResponse, error)
-	// DisableTotp removes the authenticator application and the recovery codes.
+	// DisableTotp removes the authenticator application, and the recovery codes unless a passkey is left.
 	// A sensitive operation.
 	//
 	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
@@ -390,7 +390,7 @@ type IdentityServiceServer interface {
 	// (auth.reauthentication_required), FAILED_PRECONDITION
 	// (auth.enrolment_not_started, auth.factor_already_enabled).
 	ConfirmTotpEnrolment(context.Context, *ConfirmTotpEnrolmentRequest) (*ConfirmTotpEnrolmentResponse, error)
-	// DisableTotp removes the authenticator application and the recovery codes.
+	// DisableTotp removes the authenticator application, and the recovery codes unless a passkey is left.
 	// A sensitive operation.
 	//
 	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED

@@ -59,6 +59,9 @@ func (s *Store) SavePendingTOTP(ctx context.Context, pending storage.TOTPCredent
 func (s *Store) ConfirmTOTP(ctx context.Context, credential storage.TOTPCredential, step int64, codeHashes [][]byte, now time.Time) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
+		if err := lockFactors(ctx, q, credential.UserID); err != nil {
+			return err
+		}
 		confirmed, err := q.ConfirmTOTP(ctx, db.ConfirmTOTPParams{
 			UserID:       id(credential.UserID),
 			SecretSealed: credential.SecretSealed,
@@ -74,7 +77,7 @@ func (s *Store) ConfirmTOTP(ctx context.Context, credential storage.TOTPCredenti
 		if err := replaceCodes(ctx, q, credential.UserID, codeHashes, now); err != nil {
 			return err
 		}
-		return s.reportFactor(ctx, tx, events.FactorEnabled, credential.UserID, now)
+		return s.reportFactor(ctx, tx, events.Event{Kind: events.FactorEnabled, UserID: credential.UserID, OccurredAt: now})
 	})
 	if err != nil {
 		return fmt.Errorf("confirm totp: %w", err)
@@ -98,8 +101,7 @@ func (s *Store) UseTOTPStep(ctx context.Context, userID uuid.UUID, step int64) e
 func (s *Store) ReopenTOTP(ctx context.Context, pending storage.TOTPCredential, codeHash []byte, now time.Time) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
-		// The secret before the codes, like the other changes. There may be no secret.
-		if _, err := q.LockTOTP(ctx, id(pending.UserID)); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		if err := lockFactors(ctx, q, pending.UserID); err != nil {
 			return err
 		}
 		if err := useCode(ctx, q, pending.UserID, codeHash, now); err != nil {
@@ -118,11 +120,14 @@ func (s *Store) ReopenTOTP(ctx context.Context, pending storage.TOTPCredential, 
 	return nil
 }
 
-// DeleteTOTP removes the confirmed secret of an account and its recovery codes, in one
-// transaction.
+// DeleteTOTP removes the confirmed secret of an account, and its recovery codes when no passkey is
+// left, in one transaction.
 func (s *Store) DeleteTOTP(ctx context.Context, userID uuid.UUID, now time.Time) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
+		if err := lockFactors(ctx, q, userID); err != nil {
+			return err
+		}
 		deleted, err := q.DeleteConfirmedTOTP(ctx, id(userID))
 		if err != nil {
 			return err
@@ -130,10 +135,14 @@ func (s *Store) DeleteTOTP(ctx context.Context, userID uuid.UUID, now time.Time)
 		if deleted == 0 {
 			return storage.ErrNotFound
 		}
-		if err := q.DeleteRecoveryCodes(ctx, id(userID)); err != nil {
+		if err := q.DeleteOrphanRecoveryCodes(ctx, id(userID)); err != nil {
 			return err
 		}
-		return s.reportFactor(ctx, tx, events.FactorDisabled, userID, now)
+		remains, err := q.HasSecondFactor(ctx, id(userID))
+		if err != nil {
+			return err
+		}
+		return s.reportFactor(ctx, tx, events.Event{Kind: events.FactorDisabled, UserID: userID, FactorRemains: remains.Bool, OccurredAt: now})
 	})
 	if err != nil {
 		return fmt.Errorf("delete totp: %w", err)
@@ -142,11 +151,11 @@ func (s *Store) DeleteTOTP(ctx context.Context, userID uuid.UUID, now time.Time)
 }
 
 // reportFactor writes the event of a change of the second factor in its transaction.
-func (s *Store) reportFactor(ctx context.Context, tx pgx.Tx, kind events.Kind, userID uuid.UUID, now time.Time) error {
+func (s *Store) reportFactor(ctx context.Context, tx pgx.Tx, e events.Event) error {
 	if s.outbox == nil {
 		return nil
 	}
 	// One account changes once at a given time: a later change of the same kind is another event.
-	key := userID.String() + "/" + now.UTC().Format(time.RFC3339Nano)
-	return s.outbox.Emit(ctx, tx, events.Event{Kind: kind, UserID: userID, Key: key, OccurredAt: now})
+	e.Key = e.UserID.String() + "/" + e.OccurredAt.UTC().Format(time.RFC3339Nano)
+	return s.outbox.Emit(ctx, tx, e)
 }

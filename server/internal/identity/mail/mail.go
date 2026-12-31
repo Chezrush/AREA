@@ -86,9 +86,10 @@ func (s *Sender) SendConfirmation(ctx context.Context, to, locale, token string)
 // SendEvent sends the e-mail that tells a user about an event of their account, in the language of
 // locale. Sending the same event again gives the same Message-ID.
 func (s *Sender) SendEvent(ctx context.Context, to, locale string, e events.Event) error {
-	subject, body, err := render(string(e.Kind), locale, struct{ Added, Removed string }{
-		strings.Join(e.RolesAdded, ", "), strings.Join(e.RolesRemoved, ", "),
-	})
+	subject, body, err := render(string(e.Kind), locale, struct {
+		Added, Removed string
+		FactorRemains  bool
+	}{strings.Join(e.RolesAdded, ", "), strings.Join(e.RolesRemoved, ", "), e.FactorRemains})
 	if err != nil {
 		return err
 	}

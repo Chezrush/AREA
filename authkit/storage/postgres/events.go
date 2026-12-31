@@ -19,8 +19,9 @@ var _ events.Store = (*Store)(nil)
 
 // eventData is the part of an event that depends on its kind.
 type eventData struct {
-	RolesAdded   []string `json:"roles_added,omitempty"`
-	RolesRemoved []string `json:"roles_removed,omitempty"`
+	RolesAdded    []string `json:"roles_added,omitempty"`
+	RolesRemoved  []string `json:"roles_removed,omitempty"`
+	FactorRemains bool     `json:"factor_remains,omitempty"`
 }
 
 // Queue adds the job that handles an event. The server gives it.
@@ -45,7 +46,7 @@ func (o *Outbox) Emit(ctx context.Context, tx pgx.Tx, e events.Event) error {
 	if err := e.Validate(); err != nil {
 		return err
 	}
-	data, err := json.Marshal(eventData{RolesAdded: e.RolesAdded, RolesRemoved: e.RolesRemoved})
+	data, err := json.Marshal(eventData{RolesAdded: e.RolesAdded, RolesRemoved: e.RolesRemoved, FactorRemains: e.FactorRemains})
 	if err != nil {
 		return fmt.Errorf("encode event: %w", err)
 	}
@@ -84,16 +85,17 @@ func (s *Store) Event(ctx context.Context, eventID uuid.UUID) (events.Pending, e
 		return events.Pending{}, fmt.Errorf("decode event: %w", err)
 	}
 	return events.Pending{
-		ID:           e.ID.Bytes,
-		Kind:         events.Kind(e.Kind),
-		UserID:       e.UserID.Bytes,
-		Key:          e.DedupKey,
-		RolesAdded:   data.RolesAdded,
-		RolesRemoved: data.RolesRemoved,
-		OccurredAt:   e.OccurredAt.Time.UTC(),
-		Email:        row.Email,
-		Locale:       row.Locale,
-		Handled:      e.HandledAt.Valid,
+		ID:            e.ID.Bytes,
+		Kind:          events.Kind(e.Kind),
+		UserID:        e.UserID.Bytes,
+		Key:           e.DedupKey,
+		RolesAdded:    data.RolesAdded,
+		RolesRemoved:  data.RolesRemoved,
+		FactorRemains: data.FactorRemains,
+		OccurredAt:    e.OccurredAt.Time.UTC(),
+		Email:         row.Email,
+		Locale:        row.Locale,
+		Handled:       e.HandledAt.Valid,
 	}, nil
 }
 
