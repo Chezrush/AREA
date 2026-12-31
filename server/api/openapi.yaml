@@ -3027,7 +3027,12 @@ components:
           type: string
           enum: ["true", "false"]
           description: Branch taken, only on the condition step.
-        status: { type: string, enum: [running, retrying, succeeded, failed] }
+        status:
+          type: string
+          enum: [running, retrying, succeeded, failed]
+          description: |
+            A `review` step is `running` while it waits for an answer: its run is then `suspended`, and
+            `inputs.value` is the value to review.
         attempts: { type: integer, minimum: 1 }
         reused:
           type: boolean

@@ -63,7 +63,7 @@ const (
 	Trigger NodeKind = iota + 1
 	Reaction
 	Condition
-	Review // not executed yet: the step fails with step.unsupported_node
+	Review
 )
 
 // Operator is how a condition compares a value.
@@ -97,6 +97,23 @@ type Test struct {
 	CompareTo *string // nil with Exists and IsEmpty
 }
 
+// Timeout is what happens to a review that nobody answered.
+type Timeout string
+
+// Timeouts, as ck_reviews_on_timeout lists them.
+const (
+	Expired  Timeout = "expired"
+	Rejected Timeout = "rejected"
+	Approved Timeout = "approved"
+)
+
+// ReviewSettings is what a review node waits for.
+type ReviewSettings struct {
+	Value     string // one reference, such as {{ node_2.value }}
+	Delay     time.Duration
+	OnTimeout Timeout
+}
+
 // Node is the trigger, a reaction, the condition or a review of a graph.
 type Node struct {
 	ID          string
@@ -104,7 +121,8 @@ type Node struct {
 	ProviderID  string
 	ComponentID string
 	Params      map[string]any
-	Test        *Test // condition nodes only
+	Test        *Test           // condition nodes only
+	Review      *ReviewSettings // review nodes only
 }
 
 // Edge links a node to the one that follows it.

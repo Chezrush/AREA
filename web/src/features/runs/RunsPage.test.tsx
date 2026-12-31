@@ -103,6 +103,21 @@ describe('RunsPage', () => {
     expect(steps()).toEqual(['TriggerWeather · It starts to rainSucceeded', 'ReviewSucceeded']);
   });
 
+  it('says that a review step waits for an answer', async () => {
+    const review = { nodeId: '2', kind: 'review', status: 'running', attempts: 1 };
+    const waiting = run('r1', 'suspended', { steps: [trigger, review] });
+    answerApi({
+      ...server,
+      '/v1/workflows/w1/runs': page([waiting]),
+      '/v1/runs/r1': () => Response.json(waiting),
+    });
+    renderAt('/workflows/w1/runs');
+
+    await userEvent.click(await opener(/^Waiting for a review/));
+    expect(await screen.findByText('Review')).toBeInTheDocument();
+    expect(steps()[1]).toBe('ReviewWaiting for a review');
+  });
+
   it('names the step that failed and says why, in French too', async () => {
     const user = userEvent.setup();
     answerApi(server);

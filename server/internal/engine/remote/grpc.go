@@ -124,6 +124,11 @@ var (
 		workflowv1.Operator_OPERATOR_NOT_EQUALS: NotEquals,
 		workflowv1.Operator_OPERATOR_IS_EMPTY:   IsEmpty,
 	}
+	timeouts = map[workflowv1.ReviewTimeout]Timeout{
+		workflowv1.ReviewTimeout_REVIEW_TIMEOUT_EXPIRED:  Expired,
+		workflowv1.ReviewTimeout_REVIEW_TIMEOUT_REJECTED: Rejected,
+		workflowv1.ReviewTimeout_REVIEW_TIMEOUT_APPROVED: Approved,
+	}
 	branches = map[workflowv1.Branch]Branch{
 		workflowv1.Branch_BRANCH_NEXT:  Next,
 		workflowv1.Branch_BRANCH_TRUE:  True,
@@ -155,6 +160,15 @@ func version(pb *workflowv1.WorkflowVersion) (Version, error) {
 				return Version{}, fmt.Errorf("node %q: unknown operator %v", n.GetId(), n.GetCondition().GetOperator())
 			}
 			node.Test = &Test{Value: n.GetCondition().GetValue(), Operator: op, CompareTo: n.GetCondition().CompareTo}
+		}
+		if kind == Review {
+			onTimeout, ok := timeouts[n.GetReview().GetOnTimeout()]
+			if !ok {
+				return Version{}, fmt.Errorf("node %q: unknown timeout %v", n.GetId(), n.GetReview().GetOnTimeout())
+			}
+			node.Review = &ReviewSettings{
+				Value: n.GetReview().GetValue(), Delay: time.Duration(n.GetReview().GetDelayMinutes()) * time.Minute, OnTimeout: onTimeout,
+			}
 		}
 		v.Nodes = append(v.Nodes, node)
 	}
