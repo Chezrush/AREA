@@ -9,6 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"google.golang.org/grpc"
+	healthpb "google.golang.org/grpc/health/grpc_health_v1"
+
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
 	"github.com/Chezrush/AREA/server/internal/platform/grpcx"
 )
@@ -156,6 +159,67 @@ func TestServeReturnsSetupError(t *testing.T) {
 	spec := Spec{Name: "test", Setup: func(context.Context, Runtime) (Process, error) { return Process{}, boom }}
 	if err := serve(make(chan struct{}), "test", "", spec, testConfig(Config{GRPCAddr: "127.0.0.1:0"})); !errors.Is(err, boom) {
 		t.Fatalf("serve() = %v, want %v", err, boom)
+	}
+}
+
+func TestServeReturnsStartUpFailures(t *testing.T) {
+	tests := []struct {
+		name string
+		cfg  Config
+		want string
+	}{
+		{"unreadable database URL", Config{GRPCAddr: "127.0.0.1:0", DatabaseURL: "://"}, "database health check"},
+		{"unusable address", Config{GRPCAddr: "nowhere"}, "listen on nowhere"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := serve(make(chan struct{}), "test", "", Spec{Name: "test"}, testConfig(tt.cfg))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Fatalf("serve() = %v, want %q", err, tt.want)
+			}
+		})
+	}
+}
+
+// A call that never ends must not hold the service past its shutdown timeout.
+func TestServeCutsTheCallsStillRunningAtTheShutdownTimeout(t *testing.T) {
+	lis, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := lis.Addr().String()
+	if err := lis.Close(); err != nil {
+		t.Fatal(err)
+	}
+	stop := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- serve(stop, "test", "", Spec{Name: "test"}, testConfig(Config{GRPCAddr: addr, ShutdownTimeout: 100 * time.Millisecond}))
+	}()
+
+	conn, err := grpcx.NewClient(addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	watch, err := healthpb.NewHealthClient(conn).Watch(ctx, &healthpb.HealthCheckRequest{}, grpc.WaitForReady(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := watch.Recv(); err != nil {
+		t.Fatal(err)
+	}
+
+	close(stop)
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("serve() = %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal("serve() waited for the call to end")
 	}
 }
 
