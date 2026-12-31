@@ -28,7 +28,7 @@ export function WorkflowItem({ workflow, services, tone, hasFocus }: WorkflowIte
   const linkId = `workflow-${id}`;
   const trigger = graph.nodes.find(({ kind }) => kind === 'trigger');
   const steps = graph.nodes
-    .filter(({ kind }) => kind !== 'condition')
+    .filter(({ kind }) => kind === 'trigger' || kind === 'reaction')
     .map(({ id: nodeId, serviceId = '' }) => {
       const service = services.find((known) => known.id === serviceId);
       const serviceName = service ? localized(service.name) : serviceId;

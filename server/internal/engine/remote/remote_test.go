@@ -159,6 +159,7 @@ func TestGRPCWorkflowsGetVersion(t *testing.T) {
 				Value: "{{ trigger.label }}", Operator: workflowv1.Operator_OPERATOR_EQUALS, CompareTo: &compareTo,
 			}},
 			{Id: "2", Kind: workflowv1.NodeKind_NODE_KIND_REACTION, ProviderId: "discord", ComponentId: "send_message", Params: params},
+			{Id: "r", Kind: workflowv1.NodeKind_NODE_KIND_REVIEW, Review: &workflowv1.ReviewSettings{Value: "{{ trigger.label }}"}},
 		},
 		Edges: []*workflowv1.Edge{
 			{From: "trigger", To: "c", Branch: workflowv1.Branch_BRANCH_NEXT},
@@ -181,6 +182,7 @@ func TestGRPCWorkflowsGetVersion(t *testing.T) {
 			{ID: "trigger", Kind: remote.Trigger, ProviderID: "github", ComponentID: "new_issue", Params: map[string]any{}},
 			{ID: "c", Kind: remote.Condition, Params: map[string]any{}, Test: &remote.Test{Value: "{{ trigger.label }}", Operator: remote.Equals, CompareTo: &compareTo}},
 			{ID: "2", Kind: remote.Reaction, ProviderID: "discord", ComponentID: "send_message", Params: map[string]any{"text": "{{ trigger.title }}"}},
+			{ID: "r", Kind: remote.Review, Params: map[string]any{}},
 		},
 		Edges: []remote.Edge{{From: "trigger", To: "c", Branch: remote.Next}, {From: "c", To: "2", Branch: remote.True}},
 	}

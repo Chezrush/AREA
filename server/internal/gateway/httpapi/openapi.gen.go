@@ -161,6 +161,7 @@ func (e HealthStatus) Valid() bool {
 const (
 	NodeKindCondition NodeKind = "condition"
 	NodeKindReaction  NodeKind = "reaction"
+	NodeKindReview    NodeKind = "review"
 	NodeKindTrigger   NodeKind = "trigger"
 )
 
@@ -170,6 +171,8 @@ func (e NodeKind) Valid() bool {
 	case NodeKindCondition:
 		return true
 	case NodeKindReaction:
+		return true
+	case NodeKindReview:
 		return true
 	case NodeKindTrigger:
 		return true
@@ -241,6 +244,27 @@ func (e RequiredServiceState) Valid() bool {
 	}
 }
 
+// Defines values for ReviewSettingsOnTimeout.
+const (
+	ReviewSettingsOnTimeoutApproved ReviewSettingsOnTimeout = "approved"
+	ReviewSettingsOnTimeoutExpired  ReviewSettingsOnTimeout = "expired"
+	ReviewSettingsOnTimeoutRejected ReviewSettingsOnTimeout = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the ReviewSettingsOnTimeout enum.
+func (e ReviewSettingsOnTimeout) Valid() bool {
+	switch e {
+	case ReviewSettingsOnTimeoutApproved:
+		return true
+	case ReviewSettingsOnTimeoutExpired:
+		return true
+	case ReviewSettingsOnTimeoutRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RunNodeBranch.
 const (
 	RunNodeBranchFalse RunNodeBranch = "false"
@@ -263,6 +287,7 @@ func (e RunNodeBranch) Valid() bool {
 const (
 	RunNodeKindCondition RunNodeKind = "condition"
 	RunNodeKindReaction  RunNodeKind = "reaction"
+	RunNodeKindReview    RunNodeKind = "review"
 	RunNodeKindTrigger   RunNodeKind = "trigger"
 )
 
@@ -272,6 +297,8 @@ func (e RunNodeKind) Valid() bool {
 	case RunNodeKindCondition:
 		return true
 	case RunNodeKindReaction:
+		return true
+	case RunNodeKindReview:
 		return true
 	case RunNodeKindTrigger:
 		return true
@@ -338,6 +365,7 @@ func (e RunStepBranch) Valid() bool {
 const (
 	RunStepKindCondition RunStepKind = "condition"
 	RunStepKindReaction  RunStepKind = "reaction"
+	RunStepKindReview    RunStepKind = "review"
 	RunStepKindTrigger   RunStepKind = "trigger"
 )
 
@@ -347,6 +375,8 @@ func (e RunStepKind) Valid() bool {
 	case RunStepKindCondition:
 		return true
 	case RunStepKindReaction:
+		return true
+	case RunStepKindReview:
 		return true
 	case RunStepKindTrigger:
 		return true
@@ -485,6 +515,7 @@ func (e TemplateColor) Valid() bool {
 const (
 	TemplateStepKindCondition TemplateStepKind = "condition"
 	TemplateStepKindReaction  TemplateStepKind = "reaction"
+	TemplateStepKindReview    TemplateStepKind = "review"
 	TemplateStepKindTrigger   TemplateStepKind = "trigger"
 )
 
@@ -494,6 +525,8 @@ func (e TemplateStepKind) Valid() bool {
 	case TemplateStepKindCondition:
 		return true
 	case TemplateStepKindReaction:
+		return true
+	case TemplateStepKindReview:
 		return true
 	case TemplateStepKindTrigger:
 		return true
@@ -999,7 +1032,7 @@ type LocalizedText struct {
 type NextRetryAt = time.Time
 
 // Node `trigger` and `reaction` nodes carry `serviceId`, `componentId` and `params`; a `condition`
-// node carries only `condition`.
+// node carries only `condition`, and a `review` node only `review`.
 type Node struct {
 	// ComponentId Stable identifier of a service, an action or a reaction, from the catalogue.
 	//
@@ -1017,6 +1050,12 @@ type Node struct {
 
 	// Params Values matching the component `params`; strings may hold references.
 	Params *map[string]any `json:"params,omitempty"`
+
+	// Review What a `review` node waits for: the user approves or rejects a value before the next node runs.
+	// A node always follows it. It publishes `value` (the value approved, as the user may have changed
+	// it), `decision` (`approved`: nothing runs after another one), `decided_by` (`user`, or `timeout`
+	// when nobody answered) and `decided_at` (RFC 3339).
+	Review *ReviewSettings `json:"review,omitempty"`
 
 	// ServiceId Stable identifier of a service, an action or a reaction, from the catalogue.
 	//
@@ -1147,6 +1186,28 @@ type RequiredService struct {
 
 // RequiredServiceState `missing` and `needs_reauth` prevent the creation; `not_needed` is for a service without accounts.
 type RequiredServiceState string
+
+// ReviewSettings What a `review` node waits for: the user approves or rejects a value before the next node runs.
+// A node always follows it. It publishes `value` (the value approved, as the user may have changed
+// it), `decision` (`approved`: nothing runs after another one), `decided_by` (`user`, or `timeout`
+// when nobody answered) and `decided_at` (RFC 3339).
+type ReviewSettings struct {
+	// DelayMinutes How long the review waits for an answer, from one minute to 30 days.
+	DelayMinutes int `json:"delayMinutes"`
+
+	// OnTimeout What happens without an answer: the run ends as `expired` (the default) or `rejected`, or it
+	// goes on with the value as it is (`approved`).
+	OnTimeout *ReviewSettingsOnTimeout `json:"onTimeout,omitempty"`
+
+	// Value Exactly one reference, the value to review.
+	//
+	// Example: {{ node_2.value }}
+	Value string `json:"value"`
+}
+
+// ReviewSettingsOnTimeout What happens without an answer: the run ends as `expired` (the default) or `rejected`, or it
+// goes on with the value as it is (`approved`).
+type ReviewSettingsOnTimeout string
 
 // Run defines model for Run.
 type Run struct {
@@ -1630,7 +1691,7 @@ type TemplateSetting struct {
 // TemplateSlug Example: share-your-sound
 type TemplateSlug = string
 
-// TemplateStep A node of the template. `serviceId` and `componentId` are absent for a condition.
+// TemplateStep A node of the template. `serviceId` and `componentId` are absent for a condition and a review.
 type TemplateStep struct {
 	// ComponentId Stable identifier of a service, an action or a reaction, from the catalogue.
 	//
