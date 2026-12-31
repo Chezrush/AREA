@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/Chezrush/AREA/authkit/secondfactor"
@@ -43,11 +44,14 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 }
 
 // CompleteSecondStep passes the second step of a login challenge and opens its session.
-func (a *Accounts) CompleteSecondStep(ctx context.Context, challenge, method, code string) (Session, error) {
-	if code == "" {
-		return Session{}, codeRequired()
+func (a *Accounts) CompleteSecondStep(ctx context.Context, challenge, method string, proof secondfactor.Proof) (Session, error) {
+	if err := requireProof(method, proof); err != nil {
+		return Session{}, err
 	}
-	done, err := a.second.Complete(ctx, challenge, method, secondfactor.Proof{Code: code})
+	done, err := a.second.Complete(ctx, challenge, method, proof)
+	if method == session.Passkey && errors.Is(err, secondfactor.ErrRefused) {
+		return Session{}, passkeyRefused()
+	}
 	if err != nil {
 		return Session{}, apiError(err)
 	}

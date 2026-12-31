@@ -32,4 +32,6 @@ type LoginChallenges interface { //nolint:iface // the port that the adapters im
 	// TryLoginChallenge counts an attempt and returns the challenge. It returns ErrNotFound when no
 	// challenge that expires after now has this token, or when it already had maxAttempts.
 	TryLoginChallenge(ctx context.Context, tokenHash []byte, now time.Time, maxAttempts int) (LoginChallenge, error)
+	// LoginChallenge returns the same challenge without counting an attempt.
+	LoginChallenge(ctx context.Context, tokenHash []byte, now time.Time, maxAttempts int) (LoginChallenge, error)
 }

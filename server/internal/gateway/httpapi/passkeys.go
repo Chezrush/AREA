@@ -19,6 +19,8 @@ type IdentityPasskeys interface {
 	RegisterPasskey(ctx context.Context, in *identityv1.RegisterPasskeyRequest, opts ...grpc.CallOption) (*identityv1.RegisterPasskeyResponse, error)
 	RenamePasskey(ctx context.Context, in *identityv1.RenamePasskeyRequest, opts ...grpc.CallOption) (*identityv1.RenamePasskeyResponse, error)
 	DeletePasskey(ctx context.Context, in *identityv1.DeletePasskeyRequest, opts ...grpc.CallOption) (*identityv1.DeletePasskeyResponse, error)
+	BeginPasskeySecondStep(ctx context.Context, in *identityv1.BeginPasskeySecondStepRequest, opts ...grpc.CallOption) (*identityv1.BeginPasskeySecondStepResponse, error)
+	BeginPasskeyReauthentication(ctx context.Context, in *identityv1.BeginPasskeyReauthenticationRequest, opts ...grpc.CallOption) (*identityv1.BeginPasskeyReauthenticationResponse, error)
 }
 
 // BeginPasskeyRegistration implements POST /v1/auth/factors/passkeys/options.
@@ -29,9 +31,9 @@ func (s *Server) BeginPasskeyRegistration(ctx context.Context, _ BeginPasskeyReg
 	if err != nil {
 		return nil, err
 	}
-	body := PasskeyOptions{ExpiresAt: res.GetExpiresAt().AsTime()}
-	if err := json.Unmarshal(res.GetOptionsJson(), &body.PublicKey); err != nil {
-		return nil, fmt.Errorf("decode passkey options: %w", err)
+	body, err := passkeyOptions(res)
+	if err != nil {
+		return nil, err
 	}
 	id := requestid.FromContext(ctx)
 	return BeginPasskeyRegistration200JSONResponse{Body: body, Headers: BeginPasskeyRegistration200ResponseHeaders{XRequestID: &id}}, nil

@@ -256,3 +256,43 @@ func TestReauthentication(t *testing.T) {
 		t.Errorf("replayed: %v", err)
 	}
 }
+
+func TestAStaffPasskeyIsUsableOnlyBesideTOTP(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	user := f.user(t, "staff@area.example")
+	usable := func(want bool) {
+		t.Helper()
+		if got, err := f.passkeys.Usable(ctx, user.ID); err != nil || got != want {
+			t.Fatalf("Usable() = %t, %v, want %t", got, err, want)
+		}
+	}
+	f.staff(t, user)
+	f.totp(t, user)
+	usable(false)
+	f.register(t, user, newAuthenticator(t))
+	usable(true)
+	f.pending(t, user, true)
+	usable(false)
+}
+
+func TestReauthenticationRequiresAVerifiedUser(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	user := f.user(t, "a@area.example")
+	key := newAuthenticator(t)
+	f.register(t, user, key)
+
+	ceremony, err := f.passkeys.BeginReauthentication(ctx, user.ID, "session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, ceremony).UserVerification; got != "required" {
+		t.Fatalf("userVerification = %q", got)
+	}
+	key.flags = userPresent
+	err = f.passkeys.Reauthentication("session", key.get(t, ceremony)).Verify(ctx, user)
+	if !errors.Is(err, passkey.ErrRejected) {
+		t.Fatalf("Verify() without user verification = %v", err)
+	}
+}

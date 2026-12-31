@@ -57,6 +57,7 @@ func main() {
 			identityv1.IdentityService_ConfirmEmail_FullMethodName,
 			identityv1.IdentityService_Login_FullMethodName,
 			identityv1.IdentityService_CompleteSecondStep_FullMethodName,
+			identityv1.IdentityService_BeginPasskeySecondStep_FullMethodName,
 			identityv1.IdentityService_ValidateSession_FullMethodName,
 			identityv1.IdentityService_Logout_FullMethodName,
 		},

@@ -73,6 +73,10 @@
         "hint": "One of the codes you kept. Each works once.",
         "use": "Use a recovery code"
       },
+      "passkey": {
+        "only": "This account asks for a passkey, which this app cannot use yet. Sign in on the web.",
+        "notYet": "This app cannot use passkeys yet. Enter a recovery code, or sign in on the web with your passkey."
+      },
       "submit": {
         "default": "Verify",
         "pending": "Verifying…"

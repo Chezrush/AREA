@@ -36,7 +36,11 @@ var (
 
 // Proof is what the user gives for the second step. A method reads the fields it needs.
 type Proof struct {
-	Code string // of the authenticator application, or a recovery code
+	Code      string // of the authenticator application, or a recovery code
+	Assertion []byte // of a passkey: the JSON of the PublicKeyCredential
+
+	// challenge is the token of the sign-in, set by Complete: a ceremony is bound to it.
+	challenge string
 }
 
 // Opener opens the session of an accepted proof. tx is the transaction of the method, so that the
@@ -135,6 +139,22 @@ func (l *Login) Challenge(ctx context.Context, userID uuid.UUID) (*Challenge, er
 	return challenge, nil
 }
 
+// Pending returns the account that a live challenge waits for, without counting an attempt: a method
+// that has to prepare its proof starts here. It returns ErrChallengeExpired.
+func (l *Login) Pending(ctx context.Context, token string) (storage.User, error) {
+	if !verification.Plausible(token) {
+		return storage.User{}, ErrChallengeExpired
+	}
+	challenge, err := l.store.LoginChallenge(ctx, l.tokens.HashToken(token), l.clock.Now(), MaxAttempts)
+	if errors.Is(err, storage.ErrNotFound) {
+		return storage.User{}, ErrChallengeExpired
+	}
+	if err != nil {
+		return storage.User{}, fmt.Errorf("pending second step: %w", err)
+	}
+	return challenge.User, nil
+}
+
 // Completed is the session that the second step opened.
 type Completed struct {
 	session.Opened
@@ -167,6 +187,7 @@ func (l *Login) Complete(ctx context.Context, token, method string, proof Proof)
 		return Completed{}, ErrRefused
 	}
 	chosen := l.methods[slices.IndexFunc(l.methods, func(m Method) bool { return m.Name() == method })]
+	proof.challenge = token
 	completed := Completed{User: challenge.User, SecondFactor: session.SecondFactor{Method: method, At: now}}
 	err = chosen.Pass(ctx, challenge.User.ID, proof, func(ctx context.Context, tx storage.SessionCreator) error {
 		sessions := l.sessions

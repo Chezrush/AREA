@@ -73,6 +73,10 @@
         "hint": "Un des codes que vous avez gardés. Chacun sert une fois.",
         "use": "Utiliser un code de secours"
       },
+      "passkey": {
+        "only": "Ce compte demande une passkey, que cette application ne sait pas encore utiliser. Connectez-vous sur le web.",
+        "notYet": "Cette application ne sait pas encore utiliser les passkeys. Saisissez un code de secours, ou connectez-vous sur le web avec votre passkey."
+      },
       "submit": {
         "default": "Vérifier",
         "pending": "Vérification…"

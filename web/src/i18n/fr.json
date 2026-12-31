@@ -194,6 +194,17 @@
         "hint": "Un des codes que vous avez gardés. Chacun sert une fois.",
         "use": "Utiliser un code de secours"
       },
+      "passkey": {
+        "hint": "Votre navigateur vous demande votre passkey : votre appareil, votre téléphone ou une clé de sécurité.",
+        "submit": {
+          "default": "Utiliser ma passkey",
+          "pending": "En attente de votre passkey…"
+        },
+        "use": "Utiliser une passkey",
+        "cancelled": "La passkey n'a pas été utilisée : la demande a été annulée ou a trop duré. Réessayez.",
+        "refused": "Cette passkey n'a pas été acceptée. Réessayez ou utilisez une autre méthode.",
+        "unsupported": "Ce navigateur ne sait pas utiliser les passkeys. Mettez-le à jour ou utilisez-en un autre."
+      },
       "submit": {
         "default": "Vérifier",
         "pending": "Vérification…"

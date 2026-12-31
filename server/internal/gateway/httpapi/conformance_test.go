@@ -87,8 +87,18 @@ var operationCodes = map[string]map[int][]string{
 		422: {"request.validation_failed"},
 		429: {"auth.rate_limited"},
 	},
+	"beginPasskeySecondStep": {
+		401: {"auth.invalid_second_step", "auth.challenge_expired"},
+		422: {"request.validation_failed"},
+		429: {"auth.rate_limited"},
+	},
+	"beginPasskeyReauthentication": {
+		401: {"auth.unauthenticated"},
+		403: {"auth.factor_required"},
+		409: {"auth.factor_not_enabled"},
+	},
 	"reauthenticate": {
-		401: {"auth.unauthenticated", "auth.invalid_credentials"},
+		401: {"auth.unauthenticated", "auth.invalid_credentials", "auth.invalid_second_step"},
 		422: {"request.validation_failed"},
 		429: {"auth.rate_limited"},
 	},
@@ -515,6 +525,8 @@ var requestBodies = map[string]string{
 	"login":           loginBody("cookie"),
 	"loginSecondStep": secondStepBody("cookie"),
 	"reauthenticate":  reauthBody,
+
+	"beginPasskeySecondStep": optionsBody,
 }
 
 // unreachable lists the responses that the contract declares and that no request can obtain yet.
@@ -599,6 +611,24 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "confirmStaffEnrolment", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
 		{operation: "confirmStaffEnrolment", status: 503, code: apperr.ServerUnavailable, arrange: secondStepAnswers(apperr.ServerUnavailable)},
 
+		{operation: "loginSecondStep", status: 200, body: keyStepBody},
+
+		{operation: "beginPasskeySecondStep", status: 200},
+		{operation: "beginPasskeySecondStep", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "beginPasskeySecondStep", status: 401, code: apperr.AuthInvalidSecondStep, arrange: secondStepAnswers(apperr.AuthInvalidSecondStep)},
+		{operation: "beginPasskeySecondStep", status: 401, code: apperr.AuthChallengeExpired, arrange: secondStepAnswers(apperr.AuthChallengeExpired)},
+		{operation: "beginPasskeySecondStep", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "beginPasskeySecondStep", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "beginPasskeySecondStep", status: 503, code: apperr.ServerUnavailable, arrange: secondStepAnswers(apperr.ServerUnavailable)},
+
+		{operation: "beginPasskeyReauthentication", status: 200},
+		unauthenticated("beginPasskeyReauthentication"),
+		{operation: "beginPasskeyReauthentication", status: 403, code: apperr.AuthFactorRequired, arrange: factorsAnswer(apperr.AuthFactorRequired)},
+		{operation: "beginPasskeyReauthentication", status: 409, code: apperr.AuthFactorNotEnabled, arrange: factorsAnswer(apperr.AuthFactorNotEnabled)},
+		{operation: "beginPasskeyReauthentication", status: 503, code: apperr.ServerUnavailable, arrange: factorsAnswer(apperr.ServerUnavailable)},
+
+		{operation: "reauthenticate", status: 200, body: keyProofBody},
+		{operation: "reauthenticate", status: 401, code: apperr.AuthInvalidSecondStep, body: keyProofBody, arrange: reauthenticationAnswers(apperr.AuthInvalidSecondStep)},
 		{operation: "reauthenticate", status: 200},
 		{operation: "reauthenticate", status: 400, code: apperr.RequestInvalid, body: "{"},
 		unauthenticated("reauthenticate"),

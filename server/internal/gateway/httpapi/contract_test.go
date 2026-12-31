@@ -167,6 +167,7 @@ var implemented = map[string]bool{
 	"installTemplate": true,
 	"getFactors":      true, "startTotpEnrolment": true, "confirmTotpEnrolment": true, "disableTotp": true,
 	"regenerateRecoveryCodes": true, "loginSecondStep": true,
+	"beginPasskeySecondStep": true, "beginPasskeyReauthentication": true,
 	"beginPasskeyRegistration": true, "registerPasskey": true, "renamePasskey": true, "deletePasskey": true,
 	"startStaffEnrolment": true, "confirmStaffEnrolment": true,
 }
@@ -186,8 +187,9 @@ var validBodies = map[string]string{ //nolint:gosec // G101: made-up bodies, not
 	"registerPasskey":      registerPasskeyBody,
 	"renamePasskey":        `{"name":"Laptop"}`,
 
-	"startStaffEnrolment":   startEnrolmentBody,
-	"confirmStaffEnrolment": confirmEnrolmentBody,
+	"startStaffEnrolment":    startEnrolmentBody,
+	"confirmStaffEnrolment":  confirmEnrolmentBody,
+	"beginPasskeySecondStep": optionsBody,
 }
 
 const workflowBody = `{"name":"a","graph":{"nodes":[{"id":"trigger","kind":"trigger"}],"edges":[]}}`
@@ -196,7 +198,7 @@ const workflowBody = `{"name":"a","graph":{"nodes":[{"id":"trigger","kind":"trig
 // it to the attack surface.
 var public = map[string]bool{
 	"getHealth": true, "getAbout": true, "register": true, "confirmEmail": true,
-	"login": true, "loginSecondStep": true, "oauthCallback": true,
+	"login": true, "loginSecondStep": true, "beginPasskeySecondStep": true, "oauthCallback": true,
 	"startStaffEnrolment": true, "confirmStaffEnrolment": true,
 }
 

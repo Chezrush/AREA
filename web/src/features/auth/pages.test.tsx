@@ -1,10 +1,15 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { i18n } from '@/i18n/i18n';
 import { answerAuth, noContent, problem } from '@/test/fetchMock';
 import { ada } from '@/test/fixtures';
 import { renderAt } from '@/test/renderAt';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  Reflect.deleteProperty(navigator, 'credentials');
+});
 
 const visitor = problem(401, 'auth.unauthenticated');
 const session = () => Response.json({ user: ada, expiresAt: '2027-01-13T10:00:00Z' });
@@ -125,6 +130,112 @@ describe('LoginPage with a second factor', () => {
     await user.click(screen.getByRole('button', { name: 'Back to the password' }));
 
     expect(screen.getByLabelText('Email')).toHaveFocus();
+  });
+});
+
+describe('LoginPage with a passkey', () => {
+  const challenge = (methods: string[]) => () =>
+    Response.json({ challenge: 'c', methods, expiresAt: '2027-01-13T10:05:00Z' }, { status: 202 });
+  const options = () =>
+    Response.json({ publicKey: { challenge: 'abc' }, expiresAt: '2027-01-13T10:05:00Z' });
+
+  /** The browser of the test has no WebAuthn: this one answers with `get`. */
+  function browser(get: (options: { signal: AbortSignal }) => Promise<unknown>) {
+    vi.stubGlobal('PublicKeyCredential', { parseRequestOptionsFromJSON: (value: object) => value });
+    Object.defineProperty(navigator, 'credentials', { configurable: true, value: { get } });
+  }
+
+  async function reachSecondStep(methods: string[], secondStep: () => Response = session) {
+    const requests = answerAuth({
+      me: visitor,
+      login: challenge(methods),
+      'login/passkey-options': options,
+      'login/second-step': secondStep,
+    });
+    const router = renderAt('/login');
+    await fillAndSend('Log in');
+    expect(await heading('Second step')).toBeInTheDocument();
+    return { requests, router, user: userEvent.setup() };
+  }
+
+  const assertion = () => Promise.resolve({ toJSON: () => ({ id: 'abc' }) });
+
+  it('signs in an account whose only factor is a passkey', async () => {
+    browser(assertion);
+    const { requests, router, user } = await reachSecondStep(['passkey']);
+    const button = screen.getByRole('button', { name: 'Use my passkey' });
+    expect(button).toHaveFocus();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /recovery code/ })).not.toBeInTheDocument();
+
+    await user.click(button);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    const sent = requests.find(({ url }) => url.endsWith('/second-step'));
+    expect(await sent?.json()).toEqual({
+      challenge: 'c',
+      method: 'passkey',
+      credential: { id: 'abc' },
+      session: 'cookie',
+    });
+  });
+
+  it.each([
+    [
+      'a cancelled request',
+      () => Promise.reject(new DOMException('no', 'NotAllowedError')),
+      /cancelled/,
+    ],
+    ['a refused passkey', assertion, /was not accepted/],
+  ])('explains %s and offers the other methods', async (_, get, message) => {
+    browser(get);
+    const { user } = await reachSecondStep(
+      ['totp', 'passkey'],
+      problem(401, 'auth.invalid_second_step'),
+    );
+    await user.click(screen.getByRole('button', { name: 'Use a passkey' }));
+
+    await user.click(screen.getByRole('button', { name: 'Use my passkey' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    await user.click(screen.getByRole('button', { name: 'Use my authenticator application' }));
+    expect(screen.getByLabelText('Code of your application')).toHaveFocus();
+  });
+
+  it.each(['Use my authenticator application', 'Back to the password'])(
+    'aborts the pending request on "%s"',
+    async (leave) => {
+      let signal: AbortSignal | undefined;
+      browser(
+        (options) =>
+          new Promise((_, reject) => {
+            signal = options.signal;
+            signal.addEventListener('abort', () => reject(new DOMException('', 'AbortError')));
+          }),
+      );
+      const { requests, user } = await reachSecondStep(['totp', 'passkey']);
+      await user.click(screen.getByRole('button', { name: 'Use a passkey' }));
+      await user.click(screen.getByRole('button', { name: 'Use my passkey' }));
+      await waitFor(() => expect(signal).toBeDefined());
+
+      await user.click(screen.getByRole('button', { name: leave }));
+
+      expect(signal?.aborted).toBe(true);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(requests.some(({ url }) => url.endsWith('/second-step'))).toBe(false);
+    },
+  );
+
+  it('says that a browser without WebAuthn cannot use a passkey, in French too', async () => {
+    const { user } = await reachSecondStep(['passkey', 'recovery_code']);
+    await user.click(screen.getByRole('button', { name: 'Use my passkey' }));
+    expect(screen.getByRole('alert')).toHaveTextContent(/cannot use passkeys/);
+
+    await user.click(screen.getByRole('button', { name: 'Use a recovery code' }));
+    expect(screen.getByLabelText('Recovery code')).toHaveFocus();
+
+    await act(() => i18n.changeLanguage('fr'));
+    expect(screen.getByRole('button', { name: 'Utiliser une passkey' })).toBeInTheDocument();
   });
 });
 

@@ -4,27 +4,33 @@ The second factor of an account ([ADR 0027](adr/0027-identity-library.md)): the 
 (`authkit/secondfactor`), the calls of `identity` and the public routes.
 
 **What exists today**: a signed-in user can enroll an authenticator application, get recovery codes,
-replace them and remove the application. Once a factor is enabled, signing in asks for a second step: a code
-of the application or a recovery code, on the web and mobile clients. No client screen manages the factors
-yet (#508, #512). A staff account without TOTP has to enroll it at sign-in (below), through the API only.
-
-**Passkeys** (#505) can be registered, listed, renamed and removed through the API. **The sign-in does not offer
-them yet** (#506), and neither does the re-authentication: the library has the assertions, no route calls
-them. Signing in with a passkey and no password (#507) comes later (ADR 0027).
+replace them and remove the application, and register passkeys through the API. Once a factor is enabled,
+signing in asks for a second step: a code of the application, a passkey or a recovery code. A passkey also
+re-authenticates. The web client offers the three methods; **the mobile app cannot use passkeys yet**
+(ADR 0027) and tells an account that has one and no authenticator application. No client screen manages the factors
+yet (#508, #512). A staff account without TOTP has to enroll it at sign-in (below), through the API only. Signing
+in with a passkey and no password (#507) comes later (ADR 0027). The
+back-office has no sign-in route yet (#423), so it has no passkey route either.
 
 ## Signing in
 
 1. `POST /api/v1/auth/login` with the right password answers `202` with `challenge`, `methods`
-   (`totp`, `recovery_code`) and `expiresAt`. No session, cookie or token exists yet. An account without a
-   confirmed factor still gets `200`.
-2. `POST /api/v1/auth/login/second-step` with `challenge`, `method`, `code` and `session` (`cookie` or
-   `bearer`) answers `200` with the session, as the login does.
+   (`totp`, `passkey`, `recovery_code`) and `expiresAt`. No session, cookie or token exists yet. An account
+   without a confirmed factor still gets `200`.
+2. With a passkey, `POST /api/v1/auth/login/passkey-options` with `challenge` answers `publicKey`, the
+   options of `navigator.credentials.get`, limited to the passkeys of the account.
+3. `POST /api/v1/auth/login/second-step` with `challenge`, `method`, `session` (`cookie` or `bearer`) and
+   the proof answers `200` with the session, as the login does. The proof is `code` for `totp` and
+   `recovery_code`, and `credential` (the answer of the browser) for `passkey`.
 
-| Answer of the second step | Meaning |
+| Answer of the second step or of its options | Meaning |
 | --- | --- |
-| `401 auth.invalid_second_step` | Wrong or already used code, or a method that the account does not have |
+| `401 auth.invalid_second_step` | Wrong or already used code, a passkey answer that is not accepted, or a method that the account does not have |
 | `401 auth.challenge_expired` | The challenge is unknown, older than 5 minutes, already used or has had 5 attempts: give the password again |
+| `429 auth.rate_limited` | Options only: too many requests for this challenge or from this address |
 
+- Asking for the options is not an attempt on the challenge. The refused requests are bounded by the values of
+  the login limits (`GATEWAY_LOGIN_*`), in counters of their own; an answered one is not counted.
 - Only the SHA-256 digest of a challenge is stored (`login_challenges`). An attempt is counted before the
   code is checked, and the session is written only if the challenge is still there: requests sent at once
   cannot pass the limit or open two sessions.
@@ -68,8 +74,8 @@ An account with a platform role and no confirmed TOTP gets **no session**, whate
   alone. The role removes the authenticator application, the recovery codes and the passkeys
   ([platform roles](platform-roles.md)), and the enrollment above runs at the next sign-in. No `/v1/admin` route exists yet (#423): whatever
   route asks for a session, present or future, is closed to such an account.
-- A passkey is an addition, offered after the TOTP, never in its place. **No screen offers it yet**. Without
-  the passkey at hand, the TOTP signs in.
+- A passkey is an addition, offered after the TOTP, never in its place. The web client offers it at sign-in;
+  **no screen registers one yet**. Without the passkey at hand, the TOTP signs in.
 - **No client sets the enrollment up yet** (back-office screens: #313): web and mobile say that the account
   has no authenticator application. A staff member enrolls with the three calls above.
 - A staff recovery code only reopens an enrollment (`totp.Reopen`); the password alone then leads to the
@@ -91,13 +97,22 @@ curl -i http://localhost:8080/api/v1/auth/login/enrolment/totp/confirm -H 'Conte
 
 ## The second step, and what decides it
 
-An account gets a challenge as soon as it has a factor, TOTP or a passkey on any host, even while the
-sign-in offers no passkey: never a session from the password alone. A passkey-only account then passes with a
-recovery code; with none left, `methods` is empty. Until #506, registering a passkey without an authenticator
-application therefore leaves the recovery codes as the only second step.
+An account gets a challenge as soon as it has a factor, TOTP or a passkey on any host: never a session from
+the password alone. `methods` offers `passkey` for the passkeys of this host; a member of the staff needs
+TOTP too. An account whose passkeys all belong to another host passes with a recovery code; with none left,
+`methods` is empty.
 
-A new method (a passkey) is one more value of `secondfactor.Method` given to `secondfactor.New`: the
-challenge and the route keep their shape; the method may need a new optional field in the request.
+A method is one value of `secondfactor.Method` given to `secondfactor.New`: the challenge and the route keep
+their shape; a method may need a new optional field in the request.
+
+## Re-authentication with a passkey
+
+`POST /api/v1/auth/reauthenticate/passkey-options` answers the options, bound to the session, then
+`POST /api/v1/auth/reauthenticate` with `{"method":"passkey","credential":…}` proves who the user is.
+The authenticator has to verify the user
+(PIN or biometry). Without `method`, the route takes `password` as before. A refused answer is `401 auth.invalid_second_step`
+and counts as a failed login, as a wrong password does. The options answer `409 auth.factor_not_enabled`
+without a passkey on this host, and `403 auth.factor_required` to a member of the staff without TOTP.
 
 ## Attempt limits
 
@@ -181,7 +196,8 @@ curl -i http://localhost:8080/api/v1/auth/factors -H "Authorization: Bearer $TOK
 
 The e-mail arrives in Mailpit, the development mail server of the stack.
 
-On `http://localhost:8080` in Chrome (not `127.0.0.1`), signed out, in the console of the developer tools:
+In the web client on `http://localhost:8080` (not `127.0.0.1`), signing in to an account with a passkey
+shows the passkey button. To register one there is no screen yet: in Chrome, signed out, in the console of the developer tools:
 
 ```js
 const send = (path, body) => fetch('/api/v1/auth/' + path, {
@@ -194,6 +210,7 @@ const credential = await navigator.credentials.create({
 });
 await send('factors/passkeys', {name: 'My key', credential: credential.toJSON()});
 await fetch('/api/v1/auth/factors').then((r) => r.json());
+// then sign out and sign in on the page: the second step offers the passkey
 ```
 
 ## What the library does
@@ -243,7 +260,8 @@ A service is made for one host: `passkey.New(passkey.RelyingParty{ID, Name, Orig
   refused**. Beginning again replaces it.
 - **One host, one set of passkeys**: the relying party ID is stored with each passkey, so the application,
   the back-office and staging never accept each other's.
-- **User verification** (PIN or biometry) is preferred for users and **required for staff**.
+- **User verification** (PIN or biometry) is preferred for users at the second step, **required for every
+  re-authentication** and **required for staff**.
 - **Signature counter**: an assertion whose counter did not go up is refused and logged as
   `passkey.possible_clone`, unless the authenticator has no counter (0 before and after). Synced passkeys
   usually have none, so a copy of them is not detected this way.
@@ -304,7 +322,7 @@ make -C server test
 The tests of `authkit/secondfactor` run the calls above against a real PostgreSQL: wrong code, replayed
 step, one code sent eight times at once, secret copied to another account or altered by one byte. Those of
 `server/internal/identity/app` enroll, confirm and remove through `identity`, with the events, and the
-conformance test of the gateway covers every route and error. Those of `identity` register a passkey, refuse a wrong origin and a used or expired ceremony, and check the events. Passkeys
+conformance test of the gateway covers every route and error. Those of `identity` register a passkey, refuse a wrong origin and a used or expired ceremony, and check the events; `passkeysignin_test.go` signs in and re-authenticates with a virtual security key: wrong challenge, key of another account, counter going backwards, no recovery code left. Passkeys
 are tested with a virtual authenticator: wrong origin, host or challenge, expired or replayed ceremony,
 passkey of another account, counter going backwards, missing user verification for staff. The sign-in in two steps is tested there too (`secondstep_test.go`: no factor,
 expiry, sixth attempt, reused code, concurrency).

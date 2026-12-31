@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"google.golang.org/grpc/codes"
@@ -37,6 +38,54 @@ func (a *accounts) RenamePasskey(_ context.Context, token string, id uuid.UUID, 
 func (a *accounts) DeletePasskey(_ context.Context, token string, id uuid.UUID) error {
 	a.given = []string{token, id.String()}
 	return a.err
+}
+
+func (a *accounts) BeginPasskeySecondStep(_ context.Context, challenge string) (passkey.Ceremony, error) {
+	a.given = []string{challenge}
+	return passkey.Ceremony{Options: []byte(`{}`), ExpiresAt: enabledSince}, a.err
+}
+
+func (a *accounts) BeginPasskeyReauthentication(_ context.Context, token string) (passkey.Ceremony, error) {
+	a.given = []string{token}
+	return passkey.Ceremony{Options: []byte(`{}`), ExpiresAt: enabledSince}, a.err
+}
+
+func (a *accounts) ReauthenticateWithPasskey(_ context.Context, token string, assertion []byte) (time.Time, error) {
+	a.given = []string{token, string(assertion)}
+	return enabledSince, a.err
+}
+
+func TestThePasskeyAssertionsAreCarriedToTheirUseCases(t *testing.T) {
+	ctx := t.Context()
+	fake := &accounts{}
+	server := grpcapi.New(fake, slog.New(slog.DiscardHandler))
+
+	step, err := server.BeginPasskeySecondStep(ctx, &identityv1.BeginPasskeySecondStepRequest{Challenge: "c"})
+	if err != nil || string(step.GetOptionsJson()) != "{}" || !slices.Equal(fake.given, []string{"c"}) {
+		t.Fatalf("BeginPasskeySecondStep() = %v, %v", step, err)
+	}
+	again, err := server.BeginPasskeyReauthentication(ctx, &identityv1.BeginPasskeyReauthenticationRequest{SessionToken: "s"})
+	if err != nil || string(again.GetOptionsJson()) != "{}" || !slices.Equal(fake.given, []string{"s"}) {
+		t.Fatalf("BeginPasskeyReauthentication() = %v, %v", again, err)
+	}
+	_, err = server.CompleteSecondStep(ctx, &identityv1.CompleteSecondStepRequest{Challenge: "c", Method: "passkey", PasskeyAssertionJson: []byte("a")})
+	if err != nil || !slices.Equal(fake.given, []string{"c", "passkey", "a"}) {
+		t.Fatalf("CompleteSecondStep(): %v, given %v", err, fake.given)
+	}
+	proof := &identityv1.ReauthenticateRequest{SessionToken: "s", Proof: &identityv1.ReauthenticateRequest_PasskeyAssertionJson{PasskeyAssertionJson: []byte("a")}}
+	res, err := server.Reauthenticate(ctx, proof)
+	if err != nil || !res.GetReauthenticatedUntil().AsTime().Equal(enabledSince) || !slices.Equal(fake.given, []string{"s", "a"}) {
+		t.Fatalf("Reauthenticate() = %v, %v", res, err)
+	}
+
+	fake.err = apperr.New(apperr.AuthChallengeExpired, "over")
+	if _, err := server.BeginPasskeySecondStep(ctx, &identityv1.BeginPasskeySecondStepRequest{}); apperr.From(err).Code != apperr.AuthChallengeExpired {
+		t.Fatalf("BeginPasskeySecondStep() = %v", err)
+	}
+	fake.err = apperr.New(apperr.AuthFactorNotEnabled, "none")
+	if _, err := server.BeginPasskeyReauthentication(ctx, &identityv1.BeginPasskeyReauthenticationRequest{}); apperr.From(err).Code != apperr.AuthFactorNotEnabled {
+		t.Fatalf("BeginPasskeyReauthentication() = %v", err)
+	}
 }
 
 func TestThePasskeyCallsMapTheirValuesAndRefusals(t *testing.T) {

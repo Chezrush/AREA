@@ -188,6 +188,17 @@
         "hint": "One of the codes you kept. Each works once.",
         "use": "Use a recovery code"
       },
+      "passkey": {
+        "hint": "Your browser asks for your passkey: your device, your phone or a security key.",
+        "submit": {
+          "default": "Use my passkey",
+          "pending": "Waiting for your passkey…"
+        },
+        "use": "Use a passkey",
+        "cancelled": "The passkey was not used: the request was cancelled or took too long. Try again.",
+        "refused": "This passkey was not accepted. Try again, or use another method.",
+        "unsupported": "This browser cannot use passkeys. Update it, or use another one."
+      },
       "submit": {
         "default": "Verify",
         "pending": "Verifying…"

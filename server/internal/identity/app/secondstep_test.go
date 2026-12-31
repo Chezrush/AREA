@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Chezrush/AREA/authkit/secondfactor"
 	"github.com/Chezrush/AREA/authkit/secondfactor/recovery"
 	"github.com/Chezrush/AREA/authkit/storage"
 
@@ -55,7 +56,7 @@ func (f *fixture) wrongCode(t *testing.T, secret string) string {
 }
 
 func (f *fixture) pass(challenge, method, code string) (app.Session, error) {
-	return f.accounts.CompleteSecondStep(context.Background(), challenge, method, code)
+	return f.accounts.CompleteSecondStep(context.Background(), challenge, method, secondfactor.Proof{Code: code})
 }
 
 func TestAnAccountWithASecondFactorSignsInInTwoSteps(t *testing.T) {
@@ -131,7 +132,7 @@ func TestAChallengeIsBurntAfterFiveAttempts(t *testing.T) {
 		{"totp", f.wrongCode(t, secret)},
 		{"totp", "no code"},
 		{"recovery_code", "AAAA-AAAA-AAAA-AAAA"},
-		{"passkey", "1"},
+		{"webauthn", "1"}, // no such method
 		{"totp", f.wrongCode(t, secret)},
 	} {
 		_, err := f.pass(challenge, attempt[0], attempt[1])
@@ -215,8 +216,8 @@ func TestAnAccountWithoutASecondFactorSignsInInOneStep(t *testing.T) {
 	}
 }
 
-// The sign-in does not offer passkeys yet: an account with nothing else passes with a recovery
-// code, and never gets a session from its password alone.
+// An account whose only factor is a passkey is offered it, and never gets a session from its
+// password alone.
 func TestAPasskeyOnlyAccountStillSignsInInTwoSteps(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
@@ -230,7 +231,7 @@ func TestAPasskeyOnlyAccountStillSignsInInTwoSteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := f.login(t)
-	if first.Token != "" || first.SecondStep == nil || !slices.Equal(first.SecondStep.Methods, []string{"recovery_code"}) {
+	if first.Token != "" || first.SecondStep == nil || !slices.Equal(first.SecondStep.Methods, []string{"passkey", "recovery_code"}) {
 		t.Fatalf("login = %+v", first.SecondStep)
 	}
 	session, err := f.pass(first.SecondStep.Token, "recovery_code", codes[0])
@@ -246,7 +247,7 @@ func TestAPasskeyOnlyAccountStillSignsInInTwoSteps(t *testing.T) {
 	if _, err := f.pool.Exec(ctx, "UPDATE recovery_codes SET used_at = now()"); err != nil {
 		t.Fatal(err)
 	}
-	if last := f.login(t); last.Token != "" || last.SecondStep == nil || len(last.SecondStep.Methods) != 0 {
+	if last := f.login(t); last.Token != "" || last.SecondStep == nil || !slices.Equal(last.SecondStep.Methods, []string{"passkey"}) {
 		t.Fatalf("login = %+v", last.SecondStep)
 	}
 }

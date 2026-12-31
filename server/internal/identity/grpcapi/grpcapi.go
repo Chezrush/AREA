@@ -9,6 +9,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/Chezrush/AREA/authkit/secondfactor"
+
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/identity/app"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
@@ -21,7 +23,7 @@ type Accounts interface {
 	Register(ctx context.Context, r app.Registration) (app.User, error)
 	ConfirmEmail(ctx context.Context, token, password string) error
 	Login(ctx context.Context, email, password string) (app.Session, error)
-	CompleteSecondStep(ctx context.Context, challenge, method, code string) (app.Session, error)
+	CompleteSecondStep(ctx context.Context, challenge, method string, proof secondfactor.Proof) (app.Session, error)
 	ValidateSession(ctx context.Context, token string) (app.Session, error)
 	Logout(ctx context.Context, token string) error
 	Reauthenticate(ctx context.Context, token, password string) (time.Time, error)
@@ -86,7 +88,8 @@ func (s *Server) Login(ctx context.Context, req *identityv1.LoginRequest) (*iden
 
 // CompleteSecondStep opens the session of a login challenge.
 func (s *Server) CompleteSecondStep(ctx context.Context, req *identityv1.CompleteSecondStepRequest) (*identityv1.CompleteSecondStepResponse, error) {
-	session, err := s.accounts.CompleteSecondStep(ctx, req.GetChallenge(), req.GetMethod(), req.GetCode())
+	proof := secondfactor.Proof{Code: req.GetCode(), Assertion: req.GetPasskeyAssertionJson()}
+	session, err := s.accounts.CompleteSecondStep(ctx, req.GetChallenge(), req.GetMethod(), proof)
 	if err != nil {
 		return nil, s.apiError(ctx, "complete second step", err)
 	}
@@ -126,7 +129,13 @@ func (s *Server) Logout(ctx context.Context, req *identityv1.LogoutRequest) (*id
 // Reauthenticate checks a new proof of identity for a session.
 func (s *Server) Reauthenticate(ctx context.Context, req *identityv1.ReauthenticateRequest) (*identityv1.ReauthenticateResponse, error) {
 	// An unset proof reads as an empty password, which is refused as a missing one.
-	until, err := s.accounts.Reauthenticate(ctx, req.GetSessionToken(), req.GetPassword())
+	var until time.Time
+	var err error
+	if proof, ok := req.GetProof().(*identityv1.ReauthenticateRequest_PasskeyAssertionJson); ok {
+		until, err = s.accounts.ReauthenticateWithPasskey(ctx, req.GetSessionToken(), proof.PasskeyAssertionJson)
+	} else {
+		until, err = s.accounts.Reauthenticate(ctx, req.GetSessionToken(), req.GetPassword())
+	}
 	if err != nil {
 		return nil, s.apiError(ctx, "reauthenticate", err)
 	}

@@ -77,9 +77,10 @@ func (p *Passkeys) begin(ctx context.Context, userID uuid.UUID, kind, binding st
 	if len(owner.credentials) == 0 {
 		return Ceremony{}, ErrNoPasskey
 	}
+	verified := mustVerify(kind, staff)
 	assertion, data, err := p.webauthn.BeginLogin(owner,
 		webauthn.WithChallenge(p.secrets.RandomBytes(challengeBytes)),
-		webauthn.WithUserVerification(verification(staff)))
+		webauthn.WithUserVerification(verification(verified)))
 	if err != nil {
 		return Ceremony{}, fmt.Errorf("begin passkey assertion: %w", err)
 	}
@@ -89,6 +90,10 @@ func (p *Passkeys) begin(ctx context.Context, userID uuid.UUID, kind, binding st
 	}
 	return ceremony, nil
 }
+
+// mustVerify says whether the authenticator has to verify the user (PIN, biometry): always for a
+// re-authentication, where the passkey stands in for the password, and always for the staff.
+func mustVerify(kind string, staff bool) bool { return staff || kind == reauthentication }
 
 // verify checks an assertion and records its counter and time.
 func (p *Passkeys) verify(ctx context.Context, userID uuid.UUID, kind, binding string, response []byte) error {
@@ -124,7 +129,7 @@ func (p *Passkeys) verify(ctx context.Context, userID uuid.UUID, kind, binding s
 	if err != nil {
 		return p.rejected(ctx, userID, err)
 	}
-	if staff && !parsed.Response.AuthenticatorData.Flags.HasUserVerified() {
+	if mustVerify(kind, staff) && !parsed.Response.AuthenticatorData.Flags.HasUserVerified() {
 		return p.rejected(ctx, userID, errors.New("the user was not verified"))
 	}
 	if credential.Authenticator.CloneWarning {

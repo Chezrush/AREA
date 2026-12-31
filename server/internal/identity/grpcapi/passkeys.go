@@ -2,6 +2,7 @@ package grpcapi
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -18,6 +19,9 @@ type Passkeys interface {
 	RegisterPasskey(ctx context.Context, token, name string, response []byte) (passkey.Registered, error)
 	RenamePasskey(ctx context.Context, token string, passkeyID uuid.UUID, name string) error
 	DeletePasskey(ctx context.Context, token string, passkeyID uuid.UUID) error
+	BeginPasskeySecondStep(ctx context.Context, challenge string) (passkey.Ceremony, error)
+	BeginPasskeyReauthentication(ctx context.Context, token string) (passkey.Ceremony, error)
+	ReauthenticateWithPasskey(ctx context.Context, token string, assertion []byte) (time.Time, error)
 }
 
 // BeginPasskeyRegistration returns the options of the authenticator.
@@ -60,6 +64,24 @@ func (s *Server) DeletePasskey(ctx context.Context, req *identityv1.DeletePasske
 		return nil, s.apiError(ctx, "delete passkey", err)
 	}
 	return &identityv1.DeletePasskeyResponse{}, nil
+}
+
+// BeginPasskeySecondStep returns the options that answer a login challenge.
+func (s *Server) BeginPasskeySecondStep(ctx context.Context, req *identityv1.BeginPasskeySecondStepRequest) (*identityv1.BeginPasskeySecondStepResponse, error) {
+	ceremony, err := s.accounts.BeginPasskeySecondStep(ctx, req.GetChallenge())
+	if err != nil {
+		return nil, s.apiError(ctx, "begin passkey second step", err)
+	}
+	return &identityv1.BeginPasskeySecondStepResponse{OptionsJson: ceremony.Options, ExpiresAt: timestamppb.New(ceremony.ExpiresAt)}, nil
+}
+
+// BeginPasskeyReauthentication returns the options of a re-authentication.
+func (s *Server) BeginPasskeyReauthentication(ctx context.Context, req *identityv1.BeginPasskeyReauthenticationRequest) (*identityv1.BeginPasskeyReauthenticationResponse, error) {
+	ceremony, err := s.accounts.BeginPasskeyReauthentication(ctx, req.GetSessionToken())
+	if err != nil {
+		return nil, s.apiError(ctx, "begin passkey re-authentication", err)
+	}
+	return &identityv1.BeginPasskeyReauthenticationResponse{OptionsJson: ceremony.Options, ExpiresAt: timestamppb.New(ceremony.ExpiresAt)}, nil
 }
 
 // passkeyID reads an identifier: one that is not a UUID names no passkey.

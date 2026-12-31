@@ -427,8 +427,8 @@ tables des quatre schémas sont **construites**.
 - Une session seule, qui a pu être volée, ne suffit pas pour une action sensible sur le compte
   (**Construit** : `authkit/session`). L'utilisateur doit avoir prouvé son identité sur cette session
   il y a moins de `IDENTITY_REAUTH_WINDOW` (10 minutes) : à son ouverture, ou depuis avec
-  `POST /api/v1/auth/reauthenticate`, qui demande le mot de passe. Un mot de passe faux ne change rien
-  et compte comme une connexion échouée. Sinon `identity` répond `auth.reauthentication_required`
+  `POST /api/v1/auth/reauthenticate`, qui demande le mot de passe ou une passkey. Une preuve refusée ne
+  change rien et compte comme une connexion échouée. Sinon `identity` répond `auth.reauthentication_required`
   (`403`). Démarrer, confirmer et retirer une application d'authentification et remplacer les codes de secours
   emploient cette vérification (**Construit**) ; elle est prête pour le changement d'adresse e-mail, la
   suppression du compte, le retrait d'une identité et l'export des données, dont aucun n'existe encore

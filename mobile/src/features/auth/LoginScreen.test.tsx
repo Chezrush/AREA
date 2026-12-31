@@ -193,6 +193,26 @@ describe('LoginScreen', () => {
     listen.mockRestore();
   });
 
+  it.each([
+    [['passkey'], /cannot use yet\. Sign in on the web/, false],
+    [['passkey', 'recovery_code'], /Enter a recovery code, or sign in on the web/, true],
+  ])('does not mislead an account with %j', async (methods, message, hasCodeField) => {
+    globalThis.fetch = jest.fn(async () =>
+      Response.json(
+        { challenge: 'c', methods, expiresAt: '2027-01-01T00:05:00Z' },
+        { status: 202 },
+      ),
+    ) as typeof globalThis.fetch;
+    withSession();
+    await render(<LoginScreen />);
+    await fillAndSubmit('ada@example.com', 'correct horse battery');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.queryByLabelText('Recovery code') !== null).toBe(hasCodeField);
+    expect(screen.queryByRole('button', { name: 'Verify' }) !== null).toBe(hasCodeField);
+    expect(screen.getByRole('button', { name: 'Back to the password' })).toBeOnTheScreen();
+  });
+
   it('shows the password on demand, without changing how it is typed', async () => {
     withSession();
     await render(<LoginScreen />);
