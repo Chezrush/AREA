@@ -19,6 +19,14 @@ type node struct {
 	ComponentID string         `json:"componentId,omitzero"`
 	Params      map[string]any `json:"params,omitzero"`
 	Condition   *condition     `json:"condition,omitzero"`
+	Review      *review        `json:"review,omitzero"`
+}
+
+type review struct {
+	Value        string `json:"value"`
+	DelayMinutes int32  `json:"delayMinutes"`
+	// OnTimeout is always written: a file has no default value.
+	OnTimeout string `json:"onTimeout"`
 }
 
 type condition struct {
@@ -40,12 +48,14 @@ const (
 	kindPrefix     = "NODE_KIND_"
 	operatorPrefix = "OPERATOR_"
 	branchPrefix   = "BRANCH_"
+	timeoutPrefix  = "REVIEW_TIMEOUT_"
 )
 
 // Kinds of the nodes that this package treats apart.
 const (
 	kindTrigger   = "trigger"
 	kindCondition = "condition"
+	kindReview    = "review"
 )
 
 func enumName(value interface{ String() string }, prefix string) string {
@@ -64,6 +74,9 @@ func graphOf(from *workflowv1.Graph) graph {
 		}
 		if c := n.GetCondition(); c != nil {
 			converted.Condition = &condition{Value: c.GetValue(), Operator: enumName(c.GetOperator(), operatorPrefix), CompareTo: c.CompareTo}
+		}
+		if r := n.GetReview(); r != nil {
+			converted.Review = &review{Value: r.GetValue(), DelayMinutes: r.GetDelayMinutes(), OnTimeout: enumName(r.GetOnTimeout(), timeoutPrefix)}
 		}
 		g.Nodes = append(g.Nodes, converted)
 	}

@@ -44,6 +44,12 @@ var (
 		NodeKindTrigger:   workflowv1.NodeKind_NODE_KIND_TRIGGER,
 		NodeKindReaction:  workflowv1.NodeKind_NODE_KIND_REACTION,
 		NodeKindCondition: workflowv1.NodeKind_NODE_KIND_CONDITION,
+		NodeKindReview:    workflowv1.NodeKind_NODE_KIND_REVIEW,
+	}
+	reviewTimeouts = map[ReviewSettingsOnTimeout]workflowv1.ReviewTimeout{
+		ReviewSettingsOnTimeoutExpired:  workflowv1.ReviewTimeout_REVIEW_TIMEOUT_EXPIRED,
+		ReviewSettingsOnTimeoutRejected: workflowv1.ReviewTimeout_REVIEW_TIMEOUT_REJECTED,
+		ReviewSettingsOnTimeoutApproved: workflowv1.ReviewTimeout_REVIEW_TIMEOUT_APPROVED,
 	}
 	operators = map[ConditionOperator]workflowv1.Operator{
 		ConditionOperatorEquals:    workflowv1.Operator_OPERATOR_EQUALS,
@@ -237,6 +243,14 @@ func graphProto(body Graph) (*workflowv1.Graph, error) {
 			// compareTo keeps its presence: an empty string is a value.
 			node.Condition = &workflowv1.Condition{Value: c.Value, Operator: operators[c.Operator], CompareTo: c.CompareTo}
 		}
+		if r := n.Review; r != nil {
+			onTimeout := ReviewSettingsOnTimeoutExpired
+			if r.OnTimeout != nil {
+				onTimeout = *r.OnTimeout
+			}
+			//nolint:gosec // the contract bounds the delay
+			node.Review = &workflowv1.ReviewSettings{Value: r.Value, DelayMinutes: int32(r.DelayMinutes), OnTimeout: reviewTimeouts[onTimeout]}
+		}
 		graph.Nodes = append(graph.Nodes, node)
 	}
 	for _, e := range body.Edges {
@@ -302,6 +316,13 @@ func graphBody(graph *workflowv1.Graph) (Graph, error) {
 				return Graph{}, fmt.Errorf("node %q with the unknown operator %v", n.GetId(), c.GetOperator())
 			}
 			node.Condition = &Condition{Value: c.GetValue(), Operator: operator, CompareTo: c.CompareTo}
+		}
+		if r := n.GetReview(); r != nil {
+			onTimeout, ok := keyOf(reviewTimeouts, r.GetOnTimeout())
+			if !ok {
+				return Graph{}, fmt.Errorf("node %q with the unknown timeout %v", n.GetId(), r.GetOnTimeout())
+			}
+			node.Review = &ReviewSettings{Value: r.GetValue(), DelayMinutes: int(r.GetDelayMinutes()), OnTimeout: &onTimeout}
 		}
 		body.Nodes = append(body.Nodes, node)
 	}
