@@ -571,7 +571,7 @@ paths:
         `workflow.unknown_component`, `workflow.invalid_param`, `workflow.invalid_reference`,
         `workflow.invalid_node_id` (duplicate, or `trigger` misused), `template.syntax`, and the
         `validation.*` codes (`/name` with a null character, `/description` with a control character, a
-        missing condition...). Over 100 nodes,
+        missing condition, the delay of a review...). Over 100 nodes,
         256 KiB for the graph (in its internal encoding) or 50 references in one value, the code is
         `validation.too_long`.
 
@@ -1895,12 +1895,12 @@ components:
       type: object
       description: |
         `trigger` and `reaction` nodes carry `serviceId`, `componentId` and `params`; a `condition`
-        node carries only `condition`.
+        node carries only `condition`, and a `review` node only `review`.
       required: [id, kind]
       additionalProperties: false
       properties:
         id: { $ref: "#/components/schemas/NodeId" }
-        kind: { type: string, enum: [trigger, reaction, condition] }
+        kind: { type: string, enum: [trigger, reaction, condition, review] }
         serviceId: { $ref: "#/components/schemas/CatalogId" }
         componentId: { $ref: "#/components/schemas/CatalogId" }
         params:
@@ -1908,6 +1908,7 @@ components:
           description: Values matching the component `params`; strings may hold references.
           additionalProperties: true
         condition: { $ref: "#/components/schemas/Condition" }
+        review: { $ref: "#/components/schemas/ReviewSettings" }
     Condition:
       type: object
       required: [value, operator]
@@ -1927,6 +1928,31 @@ components:
             `is_empty` is true for a missing value and for an empty text; an empty text `exists`. More
             operators may be added: a client shows one that it does not know as it is.
         compareTo: { type: string, description: "Literal, absent with `exists` and `is_empty`." }
+    ReviewSettings:
+      type: object
+      description: |
+        What a `review` node waits for: the user approves or rejects a value before the next node runs.
+        A node always follows it. It publishes `value` (the value approved, as the user may have changed
+        it), `decision` (`approved`: nothing runs after another one), `decided_by` (`user`, or `timeout`
+        when nobody answered) and `decided_at` (RFC 3339).
+      required: [value, delayMinutes]
+      additionalProperties: false
+      properties:
+        value:
+          type: string
+          description: Exactly one reference, the value to review.
+          example: "{{ node_2.value }}"
+        delayMinutes:
+          type: integer
+          minimum: 1
+          maximum: 43200
+          description: How long the review waits for an answer, from one minute to 30 days.
+        onTimeout:
+          type: string
+          enum: [expired, rejected, approved]
+          description: |
+            What happens without an answer: the run ends as `expired` (the default) or `rejected`, or it
+            goes on with the value as it is (`approved`).
     Edge:
       type: object
       required: [from, to, branch]
@@ -2220,12 +2246,12 @@ components:
           items: { $ref: "#/components/schemas/TemplateSetting" }
     TemplateStep:
       type: object
-      description: "A node of the template. `serviceId` and `componentId` are absent for a condition."
+      description: "A node of the template. `serviceId` and `componentId` are absent for a condition and a review."
       required: [nodeId, kind, title]
       additionalProperties: false
       properties:
         nodeId: { $ref: "#/components/schemas/NodeId" }
-        kind: { type: string, enum: [trigger, reaction, condition] }
+        kind: { type: string, enum: [trigger, reaction, condition, review] }
         serviceId: { $ref: "#/components/schemas/CatalogId" }
         componentId: { $ref: "#/components/schemas/CatalogId" }
         title: { $ref: "#/components/schemas/LocalizedText" }
@@ -2311,7 +2337,7 @@ components:
       additionalProperties: false
       properties:
         nodeId: { $ref: "#/components/schemas/NodeId" }
-        kind: { type: string, enum: [trigger, reaction, condition] }
+        kind: { type: string, enum: [trigger, reaction, condition, review] }
         serviceId: { $ref: "#/components/schemas/CatalogId" }
         componentId: { $ref: "#/components/schemas/CatalogId" }
         branch:
@@ -2477,7 +2503,7 @@ components:
       additionalProperties: false
       properties:
         nodeId: { $ref: "#/components/schemas/NodeId" }
-        kind: { type: string, enum: [trigger, reaction, condition] }
+        kind: { type: string, enum: [trigger, reaction, condition, review] }
         serviceId: { $ref: "#/components/schemas/CatalogId" }
         componentId: { $ref: "#/components/schemas/CatalogId" }
         branch:

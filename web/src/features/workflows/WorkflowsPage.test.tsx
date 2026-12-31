@@ -13,6 +13,9 @@ const rainy = {
   graph: {
     nodes: [
       { id: 'trigger', kind: 'trigger', serviceId: 'weather', componentId: 'rain', params: {} },
+      // Neither has a service to show.
+      { id: 'c', kind: 'condition' },
+      { id: 'r', kind: 'review' },
     ],
     edges: [],
   },
@@ -35,6 +38,7 @@ describe('WorkflowsPage', () => {
     expect(await toggle('Old one')).not.toBeChecked();
     const [first, second] = screen.getAllByRole('article').map((item) => within(item));
     expect(first?.getByText('Weather · It starts to rain')).toBeInTheDocument();
+    expect(first?.getByRole('img', { name: 'Weather' })).toBeInTheDocument();
     expect(first?.getByText('Enabled')).toBeInTheDocument();
     expect(second?.getByText('Disabled')).toBeInTheDocument();
     expect(first?.getByRole('link', { name: 'History: Rainy days' })).toHaveAttribute(
