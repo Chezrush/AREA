@@ -94,6 +94,8 @@ services:
     environment:
       AREA_ANDROID_CERT_SHA256: ${AREA_ANDROID_CERT_SHA256:-}
       AREA_APPLE_TEAM_ID: ${AREA_APPLE_TEAM_ID:-}
+      # Origin written in the public pages (docs/en/adr/0030-public-pages.md).
+      SITE_ORIGIN: http://localhost:${HTTP_PORT:-8080}
     volumes:
       # The APK built by mobile-builder (make apk), served on /download/area.apk.
       - apk:/usr/share/nginx/html/download:ro

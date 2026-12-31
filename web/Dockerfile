@@ -42,10 +42,14 @@ RUN apk del --no-cache nginx-module-geoip nginx-module-image-filter nginx-module
        --repository "https://nginx.org/packages/alpine/v$(cut -d. -f1,2 /etc/alpine-release)/main" \
        'nginx~1.30' \
     && apk upgrade --no-cache
+# The error page of the base image would be a page of the site.
+RUN rm /usr/share/nginx/html/50x.html
 USER 101
 COPY web/nginx/default.conf /etc/nginx/conf.d/default.conf
 # Run by the entrypoint of the base image at each start.
 COPY --chmod=755 web/nginx/app-links.sh /docker-entrypoint.d/40-app-links.sh
+COPY --chmod=755 web/nginx/site.sh /docker-entrypoint.d/41-site.sh
 COPY web/nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
-COPY --from=build /repo/web/dist /usr/share/nginx/html
+COPY --from=build /repo/web/dist/app /usr/share/nginx/html
+COPY --from=build /repo/web/dist/site /usr/share/nginx/site
 EXPOSE 8080

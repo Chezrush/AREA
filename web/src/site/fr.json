@@ -1,0 +1,16 @@
+{
+  "languageName": "Français",
+  "skip": "Aller au contenu",
+  "nav": "Navigation principale",
+  "brand": "AREA, accueil",
+  "logIn": "Se connecter",
+  "signUp": "Créer un compte",
+  "otherLanguage": "English",
+  "imageAlt": "AREA : tes services, reliés. À côté, les logos de GitHub, Discord, Gmail, Spotify et Twitch.",
+  "home": {
+    "title": "AREA : automatise tes applis sans code",
+    "description": "AREA relie les services que tu utilises chaque jour. Choisis ce qui déclenche un workflow et ce qui suit : il tourne tout seul, même en ton absence.",
+    "heading": "Tes services, reliés.",
+    "intro": "Quand quelque chose arrive dans une appli, AREA agit dans une autre. Tu choisis ce qui déclenche et ce qui suit. Sans code, et sans rien laisser ouvert : ça tourne tout seul."
+  }
+}

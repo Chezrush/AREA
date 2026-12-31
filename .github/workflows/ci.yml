@@ -318,6 +318,8 @@ jobs:
         run: bash web/nginx/app-links.test.sh
       - name: Build the web image
         run: docker build -f web/Dockerfile -t area-web:ci .
+      - name: Test what crawlers get
+        run: bash web/nginx/site-image.test.sh area-web:ci
       - name: Scan the web image
         run: bash .github/scripts/scan-image.sh area-web:ci
 
