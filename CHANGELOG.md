@@ -8,6 +8,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Added
 
+- Platform roles of the staff in `authkit/` (#672, ADR 0027): `principal` and `access` (the permission matrix and who may act on whom, no database needed), the `identity.staff_roles` table with at most one owner, and `identity staff set-owner|transfer-owner|grant|revoke` to set them from the server. No route checks a role yet. See `docs/en/platform-roles.md`.
 - A workflow can hold `review` nodes (#345, first part): the value to review, a delay from 1 minute to 30 days, and what happens without an answer (`expired` by default, `rejected` or `approved`). They are checked on save, exported, imported and named in the history. The engine does not wait on them yet: a run that reaches one fails with `step.unsupported_node`.
 - Google action `event_starting`: an event of the primary calendar starts in a few minutes, with no new permission. The refusals of Google now say what to do (#607).
 - Google action `new_file`: a file appears in a Drive folder. It needs a new permission: a Google account that is already connected must be connected again (#608).

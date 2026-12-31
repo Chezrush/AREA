@@ -27,6 +27,7 @@ A pull request that changes an English page updates its French page in the same 
 | [The official templates](server/official-templates.md) | How the Store works and how to add a template |
 | [AI-PROMPT](features/ai-prompt.md) | Where each criterion of the versioned prompts can be seen, and how to go back to an older version |
 | [Deployment](deployment.md) | Staging and production on a server |
+| [Platform roles](platform-roles.md) | What each role of the staff may do, and how the owner is set |
 | [Backups](backups.md) | Schedule, restore and limits of the database copies |
 | [Continuous integration](ci.md) | The jobs that run on every pull request |
 | [Vulnerable dependencies](security/dependencies.md) | How they are found, what they block and who is told |
