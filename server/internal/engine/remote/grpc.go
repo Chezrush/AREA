@@ -113,6 +113,7 @@ var (
 		workflowv1.NodeKind_NODE_KIND_TRIGGER:   Trigger,
 		workflowv1.NodeKind_NODE_KIND_REACTION:  Reaction,
 		workflowv1.NodeKind_NODE_KIND_CONDITION: Condition,
+		workflowv1.NodeKind_NODE_KIND_REVIEW:    Review,
 	}
 	operators = map[workflowv1.Operator]Operator{
 		workflowv1.Operator_OPERATOR_EQUALS:     Equals,
