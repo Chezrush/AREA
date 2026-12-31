@@ -59,6 +59,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ### Changed
 
+- Seven back-end functions over the size and complexity limits are split, with the same behaviour (#702): the Gmail, GitHub and Spotify triggers, the start and stop of a service, the poll of a hook, the engine configuration and the check of workflow edges.
 - A provider that refuses an access token before it expires no longer disconnects the service: `connector` refreshes the token once and repeats the call, or answers `provider.unavailable` without calling when a reaction has too little time left. The user is asked to connect again only when the refresh or the new token is refused too.
 - `connector` answers `provider.unavailable` at the deadline of its caller when a token refresh is slow, and the refresh goes on. A rate limit of a token endpoint now always comes with a delay (#485).
 - Accounts, e-mail confirmation and passwords moved from `identity` into `authkit/` (#670): packages `password`, `verification`, `storage` and `storage/postgres`, with the identity migrations. `identity` adapts the library and keeps the session use cases until #671. The tables, the merged migrations (moved, not edited), the proto and the public API are unchanged, and existing accounts sign in as before. `make -C authkit generate` regenerates its SQL code.
