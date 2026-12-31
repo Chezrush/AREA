@@ -35,6 +35,8 @@ type fake struct {
 	events map[string]string // by id, the body that created it
 	// deleted holds the emails that the history names but that are gone.
 	deleted []string
+	// broken holds the emails that Gmail fails to give.
+	broken []string
 	// calendar holds the planned events, and pageSize how many a page lists.
 	calendar []map[string]any
 	pageSize int
@@ -116,6 +118,10 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewEncoder(w).Encode(page)
 	case strings.HasPrefix(r.URL.Path, gmail+"messages/"):
 		id := strings.TrimPrefix(r.URL.Path, gmail+"messages/")
+		if slices.Contains(f.broken, id) {
+			w.WriteHeader(http.StatusInternalServerError)
+			return
+		}
 		i := slices.IndexFunc(f.inbox, func(e email) bool { return e.id == id })
 		if i < 0 || slices.Contains(f.deleted, id) {
 			w.WriteHeader(http.StatusNotFound)
