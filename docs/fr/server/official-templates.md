@@ -9,6 +9,8 @@ réglages et obtient son propre workflow. Les écrans Store des clients web et m
   `workflow`.
 - `GET /v1/store/templates` : liste et recherche. `GET /v1/store/templates/{slug}` : un modèle, avec ce que
   l'utilisateur a de chaque service et ce qu'il doit remplir.
+- `GET /og/templates/{slug}.png` : l'image d'un lien vers le modèle ([ADR 0029](../adr/0029-share-images.md)),
+  dessinée depuis son nom, son résumé, sa couleur et ses services. Rien à ajouter pour un nouveau modèle.
 
 ## Le fichier
 

@@ -35,7 +35,15 @@ c'est le quatrième module `golang.org/x` du serveur. `govulncheck` le vérifie 
 
 - **L'image du site est dessinée au démarrage de la gateway**, dans chaque langue, et gardée en mémoire.
   Elle remplace toute autre carte : elle ne peut pas dépendre d'un dessin qui pourrait échouer.
-- **Les adresses sont sous `/og/`, à la racine du site**, avec des noms anglais (`/og/default.png`), et
+- **Les autres cartes sont dessinées à la demande et gardées par contenu**, 200 au plus : un titre qui change
+  donne une autre carte, et il n'y a rien à invalider. Tout le monde peut les demander : deux au plus sont
+  dessinées à la fois, et une requête qui attend plus que `GATEWAY_SHARE_IMAGE_TIMEOUT` reçoit l'image du site.
+- **Une image revient toujours, avec le statut 200.** Un modèle inconnu ou dépublié donne celle du site. Une
+  panne aussi, et sa réponse n'est gardée qu'une minute : un service arrêté ou lent est un avertissement dans
+  le journal, toute autre panne une erreur envoyée à GlitchTip. Cette image de repli n'est jamais gardée un an.
+- **`GetTemplateCard` de `workflow` ne demande pas d'utilisateur.** Il renvoie ce que la liste du Store montre
+  d'un modèle publié. `GetTemplate` reste fermé : il dit quels services l'utilisateur a connectés.
+- **Les adresses sont sous `/og/`, à la racine du site**, avec des noms anglais (`/og/default.png`, `/og/templates/{slug}.png`), et
   décrites dans `api/openapi.yaml` comme toute autre route. `?lang=` choisit la langue ; une langue
   inconnue donne l'anglais plutôt qu'une erreur, qu'une messagerie montrerait comme un lien sans image.
 - **[CODE_CONTRACT § 7](../CODE_CONTRACT.md) est à modifier** : il liste les routes permises hors de `/v1`,
@@ -54,6 +62,9 @@ c'est le quatrième module `golang.org/x` du serveur. `govulncheck` le vérifie 
 
 ## Écarts avec le design
 
+- La carte d'un modèle montre son résumé, et ni auteur ni nombre d'installations : les modèles sont écrits
+  par l'équipe, et les installations ne sont pas comptées.
+- Le design n'a pas de carte sur grenadine : elle reçoit le disque pâle de pistache et curacao.
 - Les cartes montrent les vrais logos des services, comme les fichiers du design, là où les stories
   montrent des initiales.
 - Un long titre rétrécit jusqu'à tenir : en anglais, la carte du site déborde dans la story.
@@ -63,12 +74,15 @@ c'est le quatrième module `golang.org/x` du serveur. `govulncheck` le vérifie 
 **Positives**
 
 - Mesuré le 2026-12-31 dans un conteneur limité à un processeur : 4 ms pour recevoir la carte par défaut à
-  travers Traefik, 90 Ko. WhatsApp [demande moins de 600 Ko](https://developers.facebook.com/documentation/business-messaging/whatsapp/link-previews/), et
-  des sites rapportent qu'il écarte les images dès 300 Ko : un test garde les cartes sous 300 Ko.
+  travers Traefik, 90 Ko. Le plus long titre se dessine en 17 ms. WhatsApp [demande moins de 600 Ko](https://developers.facebook.com/documentation/business-messaging/whatsapp/link-previews/), et
+  des sites rapportent qu'il écarte les images dès 300 Ko : des tests gardent la carte du
+  site et celles des modèles officiels sous 300 Ko.
 - Aucun processus, port ou secret de plus.
 
 **Négatives et coûts acceptés**
 
+- Chaque demande de l'image d'un modèle interroge `workflow` et `connector` sur ce qu'elle montre, même quand
+  elle est déjà dessinée : un modèle qui quitte le Store disparaît alors aussitôt de la gateway.
 - Deux sources pour une mise en page (`OgCard` et Go). Les stories restent la référence.
 - 1,3 Mo de polices dans le binaire de la gateway.
 - La gateway dessine, ce qui est de la présentation. C'est le seul service qui répond déjà au public en

@@ -8,6 +8,8 @@ gets their own workflow. The Store screens of the web and mobile clients read th
 - Files: [`server/templates/`](../../../server/templates), one JSON file per template, embedded in `workflow`.
 - `GET /v1/store/templates`: list and search. `GET /v1/store/templates/{slug}`: one template with what the user
   has of each service and what they have to fill in.
+- `GET /og/templates/{slug}.png`: the picture of a link to the template ([ADR 0029](../adr/0029-share-images.md)),
+  drawn from its name, its summary, its colour and its services. Nothing to add for a new template.
 
 ## The file
 
