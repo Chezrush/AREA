@@ -326,12 +326,11 @@ func TestDisable(t *testing.T) {
 	if err := f.totp.Disable(ctx, ada); !errors.Is(err, totp.ErrNotEnabled) {
 		t.Fatalf("disable a pending enrolment: %v", err)
 	}
-	f.enroll(t, ada)
-
 	grant := storage.StaffRole{UserID: ada, Role: principal.Support, GrantedAt: f.clock.now}
-	if err := f.store.GrantRole(ctx, grant); err != nil {
+	if _, err := f.store.GrantRole(ctx, grant); err != nil {
 		t.Fatal(err)
 	}
+	f.enroll(t, ada)
 	if err := f.totp.Disable(ctx, ada); !errors.Is(err, totp.ErrStaffFactor) {
 		t.Fatalf("disable as staff: %v", err)
 	}
@@ -352,7 +351,7 @@ func TestReopen(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
 	ada := f.user(t, "ada@example.org")
-	old, codes := f.enroll(t, ada)
+	_, codes := f.enroll(t, ada)
 	f.clock.now = f.clock.now.Add(time.Minute)
 
 	if _, err := f.totp.Reopen(ctx, ada, "ada@example.org", codes[0]); !errors.Is(err, totp.ErrNotStaff) {
@@ -360,9 +359,10 @@ func TestReopen(t *testing.T) {
 	}
 	f.enabled(t, ada, true)
 	f.left(t, ada, recovery.Count)
-	if err := f.store.GrantRole(ctx, storage.StaffRole{UserID: ada, Role: principal.Support, GrantedAt: f.clock.now}); err != nil {
+	if _, err := f.store.GrantRole(ctx, storage.StaffRole{UserID: ada, Role: principal.Support, GrantedAt: f.clock.now}); err != nil {
 		t.Fatal(err)
 	}
+	old, codes := f.enroll(t, ada) // the first role removed the former factor
 
 	if _, err := f.totp.Reopen(ctx, ada, "ada@example.org", "AAAA-AAAA-AAAA-AAAA"); !errors.Is(err, recovery.ErrInvalidCode) {
 		t.Fatalf("unknown code: %v", err)

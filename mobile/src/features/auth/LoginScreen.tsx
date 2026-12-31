@@ -26,6 +26,8 @@ export function LoginScreen() {
   const { address } = useServerAddress();
   const [challenge, setChallenge] = useState<Challenge>();
   const [isExpired, setExpired] = useState(false);
+  // A staff account without its authenticator application: no screen sets it up yet.
+  const [isEnrolmentRequired, setEnrolmentRequired] = useState(false);
 
   if (challenge) {
     return (
@@ -91,6 +93,7 @@ export function LoginScreen() {
         <FormMessage>{errorMessage(t, session.endedBecause)}</FormMessage>
       ) : null}
       {isExpired ? <FormMessage>{errorMessage(t, 'auth.challenge_expired')}</FormMessage> : null}
+      {isEnrolmentRequired ? <FormMessage>{t('login.staffEnrolment.default')}</FormMessage> : null}
       <CredentialsForm
         submitLabel={t('login.submit.default')}
         pendingLabel={t('login.submit.pending')}
@@ -100,11 +103,14 @@ export function LoginScreen() {
             return { form: 'unknown.default' };
           }
           setExpired(false);
+          setEnrolmentRequired(false);
           const result = await login(session.api, credentials);
           if (!result.ok) {
             return result.errors;
           }
-          if ('challenge' in result) {
+          if ('challenge' in result && result.challenge.enrolmentRequired) {
+            setEnrolmentRequired(true);
+          } else if ('challenge' in result) {
             setChallenge(result.challenge);
           } else {
             await session.signIn(result.token);

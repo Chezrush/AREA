@@ -10,6 +10,7 @@ import (
 
 	"github.com/Chezrush/AREA/authkit/password"
 	"github.com/Chezrush/AREA/authkit/secondfactor"
+	"github.com/Chezrush/AREA/authkit/secondfactor/enrolment"
 	"github.com/Chezrush/AREA/authkit/secondfactor/passkey"
 	"github.com/Chezrush/AREA/authkit/secondfactor/recovery"
 	"github.com/Chezrush/AREA/authkit/secondfactor/totp"
@@ -38,6 +39,9 @@ type Session struct {
 	SecondFactorAt time.Time // zero without a second step
 	// SecondStep is set by Login alone, instead of a session, when the account has a second factor.
 	SecondStep *secondfactor.Challenge
+	// EnrolmentRequired says that SecondStep is the challenge of a first enrollment, for a member
+	// of the staff without TOTP: StartStaffEnrolment takes it, not CompleteSecondStep.
+	EnrolmentRequired bool
 }
 
 // Secrets gives authkit the cryptography of platform/crypto (contract § 17).
@@ -83,22 +87,30 @@ type Store interface {
 	recovery.Store
 	secondfactor.Store
 	passkey.Store
+	enrolment.Store
+}
+
+// Mailer sends the emails that a use case waits for.
+type Mailer interface {
+	password.Mailer
+	enrolment.Mailer
 }
 
 // Accounts runs the use cases.
 type Accounts struct {
-	accounts *password.Accounts
-	sessions *session.Sessions
-	reauth   *session.Reauthentication
-	totp     *totp.Authenticator
-	codes    *recovery.Codes
-	second   *secondfactor.Login
-	passkeys *passkey.Passkeys
+	accounts   *password.Accounts
+	sessions   *session.Sessions
+	reauth     *session.Reauthentication
+	totp       *totp.Authenticator
+	codes      *recovery.Codes
+	second     *secondfactor.Login
+	passkeys   *passkey.Passkeys
+	enrolments *enrolment.Enrolments
 }
 
 // New returns the use cases. cipher seals the TOTP secrets. It refuses a relying party that
 // browsers would not work with.
-func New(store Store, cipher totp.Cipher, mailer password.Mailer, clock password.Clock, settings Settings, logger *slog.Logger) (*Accounts, error) {
+func New(store Store, cipher totp.Cipher, mailer Mailer, clock password.Clock, settings Settings, logger *slog.Logger) (*Accounts, error) {
 	accounts := password.New(store, Secrets{}, mailer, clock, password.Settings{
 		ConfirmationTTL: settings.ConfirmationTTL,
 		SendTimeout:     settings.SendTimeout,
@@ -118,6 +130,7 @@ func New(store Store, cipher totp.Cipher, mailer password.Mailer, clock password
 	return &Accounts{
 		accounts: accounts, sessions: sessions, reauth: reauth, passkeys: passkeys,
 		totp: authenticator, codes: codes, second: second,
+		enrolments: enrolment.New(store, authenticator, sessions, Secrets{}, mailer, clock, settings.SendTimeout, logger),
 	}, nil
 }
 

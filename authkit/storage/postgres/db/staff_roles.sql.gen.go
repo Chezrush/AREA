@@ -11,7 +11,48 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const grantStaffRole = `-- name: GrantStaffRole :exec
+const deletePasskeysOfUser = `-- name: DeletePasskeysOfUser :execrows
+DELETE FROM webauthn_credentials WHERE user_id = $1
+`
+
+// On every host.
+func (q *Queries) DeletePasskeysOfUser(ctx context.Context, userID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deletePasskeysOfUser, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deletePendingSignIns = `-- name: DeletePendingSignIns :exec
+WITH logins AS (
+    DELETE FROM login_challenges WHERE login_challenges.user_id = $1
+), ceremonies AS (
+    DELETE FROM webauthn_ceremonies WHERE webauthn_ceremonies.user_id = $1
+)
+DELETE FROM enrolment_challenges WHERE enrolment_challenges.user_id = $1
+`
+
+// What was begun before the role: it must not end after it.
+func (q *Queries) DeletePendingSignIns(ctx context.Context, userID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deletePendingSignIns, userID)
+	return err
+}
+
+const deleteTOTP = `-- name: DeleteTOTP :execrows
+DELETE FROM totp_credentials WHERE user_id = $1
+`
+
+// Confirmed or pending: for a first role, which trusts neither.
+func (q *Queries) DeleteTOTP(ctx context.Context, userID pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteTOTP, userID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const grantStaffRole = `-- name: GrantStaffRole :execrows
 INSERT INTO staff_roles (user_id, role, granted_by, granted_at)
 VALUES ($1, $2, $3, $4)
 ON CONFLICT (user_id, role) DO NOTHING
@@ -25,14 +66,17 @@ type GrantStaffRoleParams struct {
 }
 
 // A second owner is refused by uq_staff_roles_owner, which is not the arbiter here.
-func (q *Queries) GrantStaffRole(ctx context.Context, arg GrantStaffRoleParams) error {
-	_, err := q.db.Exec(ctx, grantStaffRole,
+func (q *Queries) GrantStaffRole(ctx context.Context, arg GrantStaffRoleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, grantStaffRole,
 		arg.UserID,
 		arg.Role,
 		arg.GrantedBy,
 		arg.Now,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const listStaffRoles = `-- name: ListStaffRoles :many

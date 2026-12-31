@@ -164,12 +164,16 @@ func TestTheSecondFactorIsEnabledAndDisabled(t *testing.T) {
 func TestAStaffMemberKeepsTheirSecondFactor(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
-	user := f.confirmed(t)
-	token := f.login(t).Token
-	if _, err := f.pool.Exec(ctx, "INSERT INTO staff_roles (user_id, role, granted_at) VALUES ($1, 'support', now())", user.ID.String()); err != nil {
+	secret, _ := f.enrolled(t)
+	// Written directly: a first role given by the store removes the factors.
+	if _, err := f.pool.Exec(ctx, "INSERT INTO staff_roles (user_id, role, granted_at) SELECT id, 'support', now() FROM users"); err != nil {
 		t.Fatal(err)
 	}
-	wantCode(t, f.accounts.DisableTOTP(ctx, token), apperr.AuthFactorRequired)
+	session, err := f.pass(f.challenge(t), "totp", totpCode(t, secret, f.clock.Now()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantCode(t, f.accounts.DisableTOTP(ctx, session.Token), apperr.AuthFactorRequired)
 }
 
 func TestTheSecondFactorNeedsASession(t *testing.T) {

@@ -87,7 +87,7 @@ func (f fixture) user(t *testing.T, email string) storage.User {
 
 func (f fixture) staff(t *testing.T, user storage.User) {
 	t.Helper()
-	err := f.store.GrantRole(context.Background(), storage.StaffRole{UserID: user.ID, Role: principal.Support, GrantedAt: f.clock.now})
+	_, err := f.store.GrantRole(context.Background(), storage.StaffRole{UserID: user.ID, Role: principal.Support, GrantedAt: f.clock.now})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,19 +319,32 @@ func TestStaff(t *testing.T) {
 	}
 }
 
-// A user who joins the staff with a passkey only keeps it until they enable TOTP.
-func TestPromotedWithoutTOTP(t *testing.T) {
+// pending puts the TOTP secret of an account back to unconfirmed, as a reopened enrollment does,
+// or confirms it again.
+func (f fixture) pending(t *testing.T, user storage.User, pending bool) {
+	t.Helper()
+	_, err := f.pool.Exec(context.Background(),
+		`UPDATE totp_credentials SET confirmed_at = CASE WHEN $2 THEN NULL ELSE $3::timestamptz END WHERE user_id = $1`,
+		user.ID.String(), pending, f.clock.now)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A member of the staff whose enrollment is reopened keeps their passkeys, unusable until then.
+func TestStaffWithoutTOTPCannotRemoveAPasskey(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)
 	user := f.user(t, "a@area.example")
-	registered := f.register(t, user, newAuthenticator(t))
 	f.staff(t, user)
+	f.totp(t, user)
+	registered := f.register(t, user, newAuthenticator(t))
+	f.pending(t, user, true)
 
 	if err := f.passkeys.Delete(ctx, user.ID, registered.Passkey.ID); !errors.Is(err, passkey.ErrStaffNeedsTOTP) {
 		t.Fatalf("delete without TOTP: %v", err)
 	}
-	f.codes(t, user, recovery.Count)
-	f.totp(t, user)
+	f.pending(t, user, false)
 	if err := f.passkeys.Delete(ctx, user.ID, registered.Passkey.ID); err != nil {
 		t.Fatal(err)
 	}

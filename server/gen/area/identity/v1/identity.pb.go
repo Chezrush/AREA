@@ -465,10 +465,13 @@ type SecondStepChallenge struct {
 	Challenge string `protobuf:"bytes,1,opt,name=challenge,proto3" json:"challenge,omitempty"`
 	// "totp", "recovery_code": the methods that the account can use. Empty when
 	// its factors are not offered here yet and no recovery code is left.
-	Methods       []string               `protobuf:"bytes,2,rep,name=methods,proto3" json:"methods,omitempty"`
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Methods   []string               `protobuf:"bytes,2,rep,name=methods,proto3" json:"methods,omitempty"`
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// A member of the staff has no TOTP yet: a code was sent by e-mail. methods is empty, and the
+	// challenge is for StartStaffEnrolment and ConfirmStaffEnrolment, not CompleteSecondStep.
+	EnrolmentRequired bool `protobuf:"varint,4,opt,name=enrolment_required,json=enrolmentRequired,proto3" json:"enrolment_required,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *SecondStepChallenge) Reset() {
@@ -520,6 +523,13 @@ func (x *SecondStepChallenge) GetExpiresAt() *timestamppb.Timestamp {
 		return x.ExpiresAt
 	}
 	return nil
+}
+
+func (x *SecondStepChallenge) GetEnrolmentRequired() bool {
+	if x != nil {
+		return x.EnrolmentRequired
+	}
+	return false
 }
 
 // CompleteSecondStepRequest is the proof of the second step.
@@ -1962,6 +1972,263 @@ func (*DeletePasskeyResponse) Descriptor() ([]byte, []int) {
 	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{34}
 }
 
+// StartStaffEnrolmentRequest carries the code sent by e-mail.
+type StartStaffEnrolmentRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Challenge string                 `protobuf:"bytes,1,opt,name=challenge,proto3" json:"challenge,omitempty"`
+	Code      string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
+	// Address of the end client, as in RegisterRequest.
+	ClientIp      string `protobuf:"bytes,3,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartStaffEnrolmentRequest) Reset() {
+	*x = StartStaffEnrolmentRequest{}
+	mi := &file_area_identity_v1_identity_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartStaffEnrolmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartStaffEnrolmentRequest) ProtoMessage() {}
+
+func (x *StartStaffEnrolmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_area_identity_v1_identity_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartStaffEnrolmentRequest.ProtoReflect.Descriptor instead.
+func (*StartStaffEnrolmentRequest) Descriptor() ([]byte, []int) {
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *StartStaffEnrolmentRequest) GetChallenge() string {
+	if x != nil {
+		return x.Challenge
+	}
+	return ""
+}
+
+func (x *StartStaffEnrolmentRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *StartStaffEnrolmentRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
+	}
+	return ""
+}
+
+// StartStaffEnrolmentResponse is what the application needs. Never logged.
+type StartStaffEnrolmentResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// otpauth:// URI, which holds the secret.
+	Uri string `protobuf:"bytes,1,opt,name=uri,proto3" json:"uri,omitempty"`
+	// The same secret in base32.
+	Secret        string `protobuf:"bytes,2,opt,name=secret,proto3" json:"secret,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StartStaffEnrolmentResponse) Reset() {
+	*x = StartStaffEnrolmentResponse{}
+	mi := &file_area_identity_v1_identity_proto_msgTypes[36]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StartStaffEnrolmentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StartStaffEnrolmentResponse) ProtoMessage() {}
+
+func (x *StartStaffEnrolmentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_area_identity_v1_identity_proto_msgTypes[36]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StartStaffEnrolmentResponse.ProtoReflect.Descriptor instead.
+func (*StartStaffEnrolmentResponse) Descriptor() ([]byte, []int) {
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{36}
+}
+
+func (x *StartStaffEnrolmentResponse) GetUri() string {
+	if x != nil {
+		return x.Uri
+	}
+	return ""
+}
+
+func (x *StartStaffEnrolmentResponse) GetSecret() string {
+	if x != nil {
+		return x.Secret
+	}
+	return ""
+}
+
+// ConfirmStaffEnrolmentRequest carries a code of the application.
+type ConfirmStaffEnrolmentRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Challenge string                 `protobuf:"bytes,1,opt,name=challenge,proto3" json:"challenge,omitempty"`
+	Code      string                 `protobuf:"bytes,2,opt,name=code,proto3" json:"code,omitempty"`
+	// Address of the end client, as in RegisterRequest.
+	ClientIp      string `protobuf:"bytes,3,opt,name=client_ip,json=clientIp,proto3" json:"client_ip,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmStaffEnrolmentRequest) Reset() {
+	*x = ConfirmStaffEnrolmentRequest{}
+	mi := &file_area_identity_v1_identity_proto_msgTypes[37]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmStaffEnrolmentRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmStaffEnrolmentRequest) ProtoMessage() {}
+
+func (x *ConfirmStaffEnrolmentRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_area_identity_v1_identity_proto_msgTypes[37]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmStaffEnrolmentRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmStaffEnrolmentRequest) Descriptor() ([]byte, []int) {
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{37}
+}
+
+func (x *ConfirmStaffEnrolmentRequest) GetChallenge() string {
+	if x != nil {
+		return x.Challenge
+	}
+	return ""
+}
+
+func (x *ConfirmStaffEnrolmentRequest) GetCode() string {
+	if x != nil {
+		return x.Code
+	}
+	return ""
+}
+
+func (x *ConfirmStaffEnrolmentRequest) GetClientIp() string {
+	if x != nil {
+		return x.ClientIp
+	}
+	return ""
+}
+
+// ConfirmStaffEnrolmentResponse is the session opened, as in LoginResponse, and
+// the recovery codes. Never logged.
+type ConfirmStaffEnrolmentResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	SessionToken  string                 `protobuf:"bytes,2,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	MaxExpiresAt  *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=max_expires_at,json=maxExpiresAt,proto3" json:"max_expires_at,omitempty"`
+	RecoveryCodes []string               `protobuf:"bytes,5,rep,name=recovery_codes,json=recoveryCodes,proto3" json:"recovery_codes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmStaffEnrolmentResponse) Reset() {
+	*x = ConfirmStaffEnrolmentResponse{}
+	mi := &file_area_identity_v1_identity_proto_msgTypes[38]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmStaffEnrolmentResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmStaffEnrolmentResponse) ProtoMessage() {}
+
+func (x *ConfirmStaffEnrolmentResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_area_identity_v1_identity_proto_msgTypes[38]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmStaffEnrolmentResponse.ProtoReflect.Descriptor instead.
+func (*ConfirmStaffEnrolmentResponse) Descriptor() ([]byte, []int) {
+	return file_area_identity_v1_identity_proto_rawDescGZIP(), []int{38}
+}
+
+func (x *ConfirmStaffEnrolmentResponse) GetUser() *User {
+	if x != nil {
+		return x.User
+	}
+	return nil
+}
+
+func (x *ConfirmStaffEnrolmentResponse) GetSessionToken() string {
+	if x != nil {
+		return x.SessionToken
+	}
+	return ""
+}
+
+func (x *ConfirmStaffEnrolmentResponse) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *ConfirmStaffEnrolmentResponse) GetMaxExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.MaxExpiresAt
+	}
+	return nil
+}
+
+func (x *ConfirmStaffEnrolmentResponse) GetRecoveryCodes() []string {
+	if x != nil {
+		return x.RecoveryCodes
+	}
+	return nil
+}
+
 var File_area_identity_v1_identity_proto protoreflect.FileDescriptor
 
 const file_area_identity_v1_identity_proto_rawDesc = "" +
@@ -1996,12 +2263,13 @@ const file_area_identity_v1_identity_proto_rawDesc = "" +
 	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12@\n" +
 	"\x0emax_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fmaxExpiresAt\x12F\n" +
 	"\vsecond_step\x18\x05 \x01(\v2%.area.identity.v1.SecondStepChallengeR\n" +
-	"secondStep\"\x88\x01\n" +
+	"secondStep\"\xb7\x01\n" +
 	"\x13SecondStepChallenge\x12\x1c\n" +
 	"\tchallenge\x18\x01 \x01(\tR\tchallenge\x12\x18\n" +
 	"\amethods\x18\x02 \x03(\tR\amethods\x129\n" +
 	"\n" +
-	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x82\x01\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12-\n" +
+	"\x12enrolment_required\x18\x04 \x01(\bR\x11enrolmentRequired\"\x82\x01\n" +
 	"\x19CompleteSecondStepRequest\x12\x1c\n" +
 	"\tchallenge\x18\x01 \x01(\tR\tchallenge\x12\x16\n" +
 	"\x06method\x18\x02 \x01(\tR\x06method\x12\x12\n" +
@@ -2086,7 +2354,25 @@ const file_area_identity_v1_identity_proto_rawDesc = "" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\x12\x1d\n" +
 	"\n" +
 	"passkey_id\x18\x02 \x01(\tR\tpasskeyId\"\x17\n" +
-	"\x15DeletePasskeyResponse2\xe5\f\n" +
+	"\x15DeletePasskeyResponse\"k\n" +
+	"\x1aStartStaffEnrolmentRequest\x12\x1c\n" +
+	"\tchallenge\x18\x01 \x01(\tR\tchallenge\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\x12\x1b\n" +
+	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\"G\n" +
+	"\x1bStartStaffEnrolmentResponse\x12\x10\n" +
+	"\x03uri\x18\x01 \x01(\tR\x03uri\x12\x16\n" +
+	"\x06secret\x18\x02 \x01(\tR\x06secret\"m\n" +
+	"\x1cConfirmStaffEnrolmentRequest\x12\x1c\n" +
+	"\tchallenge\x18\x01 \x01(\tR\tchallenge\x12\x12\n" +
+	"\x04code\x18\x02 \x01(\tR\x04code\x12\x1b\n" +
+	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\"\x94\x02\n" +
+	"\x1dConfirmStaffEnrolmentResponse\x12*\n" +
+	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\x12#\n" +
+	"\rsession_token\x18\x02 \x01(\tR\fsessionToken\x129\n" +
+	"\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12@\n" +
+	"\x0emax_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fmaxExpiresAt\x12%\n" +
+	"\x0erecovery_codes\x18\x05 \x03(\tR\rrecoveryCodes2\xd3\x0e\n" +
 	"\x0fIdentityService\x12Q\n" +
 	"\bRegister\x12!.area.identity.v1.RegisterRequest\x1a\".area.identity.v1.RegisterResponse\x12]\n" +
 	"\fConfirmEmail\x12%.area.identity.v1.ConfirmEmailRequest\x1a&.area.identity.v1.ConfirmEmailResponse\x12H\n" +
@@ -2104,7 +2390,9 @@ const file_area_identity_v1_identity_proto_rawDesc = "" +
 	"\x18BeginPasskeyRegistration\x121.area.identity.v1.BeginPasskeyRegistrationRequest\x1a2.area.identity.v1.BeginPasskeyRegistrationResponse\x12f\n" +
 	"\x0fRegisterPasskey\x12(.area.identity.v1.RegisterPasskeyRequest\x1a).area.identity.v1.RegisterPasskeyResponse\x12`\n" +
 	"\rRenamePasskey\x12&.area.identity.v1.RenamePasskeyRequest\x1a'.area.identity.v1.RenamePasskeyResponse\x12`\n" +
-	"\rDeletePasskey\x12&.area.identity.v1.DeletePasskeyRequest\x1a'.area.identity.v1.DeletePasskeyResponseB\xc8\x01\n" +
+	"\rDeletePasskey\x12&.area.identity.v1.DeletePasskeyRequest\x1a'.area.identity.v1.DeletePasskeyResponse\x12r\n" +
+	"\x13StartStaffEnrolment\x12,.area.identity.v1.StartStaffEnrolmentRequest\x1a-.area.identity.v1.StartStaffEnrolmentResponse\x12x\n" +
+	"\x15ConfirmStaffEnrolment\x12..area.identity.v1.ConfirmStaffEnrolmentRequest\x1a/.area.identity.v1.ConfirmStaffEnrolmentResponseB\xc8\x01\n" +
 	"\x14com.area.identity.v1B\rIdentityProtoP\x01Z?github.com/Chezrush/AREA/server/gen/area/identity/v1;identityv1\xa2\x02\x03AIX\xaa\x02\x10Area.Identity.V1\xca\x02\x10Area\\Identity\\V1\xe2\x02\x1cArea\\Identity\\V1\\GPBMetadata\xea\x02\x12Area::Identity::V1b\x06proto3"
 
 var (
@@ -2119,7 +2407,7 @@ func file_area_identity_v1_identity_proto_rawDescGZIP() []byte {
 	return file_area_identity_v1_identity_proto_rawDescData
 }
 
-var file_area_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 35)
+var file_area_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 39)
 var file_area_identity_v1_identity_proto_goTypes = []any{
 	(*User)(nil),                             // 0: area.identity.v1.User
 	(*RegisterRequest)(nil),                  // 1: area.identity.v1.RegisterRequest
@@ -2156,66 +2444,77 @@ var file_area_identity_v1_identity_proto_goTypes = []any{
 	(*RenamePasskeyResponse)(nil),            // 32: area.identity.v1.RenamePasskeyResponse
 	(*DeletePasskeyRequest)(nil),             // 33: area.identity.v1.DeletePasskeyRequest
 	(*DeletePasskeyResponse)(nil),            // 34: area.identity.v1.DeletePasskeyResponse
-	(*timestamppb.Timestamp)(nil),            // 35: google.protobuf.Timestamp
+	(*StartStaffEnrolmentRequest)(nil),       // 35: area.identity.v1.StartStaffEnrolmentRequest
+	(*StartStaffEnrolmentResponse)(nil),      // 36: area.identity.v1.StartStaffEnrolmentResponse
+	(*ConfirmStaffEnrolmentRequest)(nil),     // 37: area.identity.v1.ConfirmStaffEnrolmentRequest
+	(*ConfirmStaffEnrolmentResponse)(nil),    // 38: area.identity.v1.ConfirmStaffEnrolmentResponse
+	(*timestamppb.Timestamp)(nil),            // 39: google.protobuf.Timestamp
 }
 var file_area_identity_v1_identity_proto_depIdxs = []int32{
-	35, // 0: area.identity.v1.User.created_at:type_name -> google.protobuf.Timestamp
+	39, // 0: area.identity.v1.User.created_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: area.identity.v1.RegisterResponse.user:type_name -> area.identity.v1.User
 	0,  // 2: area.identity.v1.LoginResponse.user:type_name -> area.identity.v1.User
-	35, // 3: area.identity.v1.LoginResponse.expires_at:type_name -> google.protobuf.Timestamp
-	35, // 4: area.identity.v1.LoginResponse.max_expires_at:type_name -> google.protobuf.Timestamp
+	39, // 3: area.identity.v1.LoginResponse.expires_at:type_name -> google.protobuf.Timestamp
+	39, // 4: area.identity.v1.LoginResponse.max_expires_at:type_name -> google.protobuf.Timestamp
 	7,  // 5: area.identity.v1.LoginResponse.second_step:type_name -> area.identity.v1.SecondStepChallenge
-	35, // 6: area.identity.v1.SecondStepChallenge.expires_at:type_name -> google.protobuf.Timestamp
+	39, // 6: area.identity.v1.SecondStepChallenge.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 7: area.identity.v1.CompleteSecondStepResponse.user:type_name -> area.identity.v1.User
-	35, // 8: area.identity.v1.CompleteSecondStepResponse.expires_at:type_name -> google.protobuf.Timestamp
-	35, // 9: area.identity.v1.CompleteSecondStepResponse.max_expires_at:type_name -> google.protobuf.Timestamp
+	39, // 8: area.identity.v1.CompleteSecondStepResponse.expires_at:type_name -> google.protobuf.Timestamp
+	39, // 9: area.identity.v1.CompleteSecondStepResponse.max_expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 10: area.identity.v1.ValidateSessionResponse.user:type_name -> area.identity.v1.User
-	35, // 11: area.identity.v1.ValidateSessionResponse.expires_at:type_name -> google.protobuf.Timestamp
-	35, // 12: area.identity.v1.ValidateSessionResponse.second_factor_at:type_name -> google.protobuf.Timestamp
-	35, // 13: area.identity.v1.ReauthenticateResponse.reauthenticated_until:type_name -> google.protobuf.Timestamp
-	35, // 14: area.identity.v1.GetFactorsResponse.totp_enabled_at:type_name -> google.protobuf.Timestamp
+	39, // 11: area.identity.v1.ValidateSessionResponse.expires_at:type_name -> google.protobuf.Timestamp
+	39, // 12: area.identity.v1.ValidateSessionResponse.second_factor_at:type_name -> google.protobuf.Timestamp
+	39, // 13: area.identity.v1.ReauthenticateResponse.reauthenticated_until:type_name -> google.protobuf.Timestamp
+	39, // 14: area.identity.v1.GetFactorsResponse.totp_enabled_at:type_name -> google.protobuf.Timestamp
 	26, // 15: area.identity.v1.GetFactorsResponse.passkeys:type_name -> area.identity.v1.Passkey
-	35, // 16: area.identity.v1.Passkey.created_at:type_name -> google.protobuf.Timestamp
-	35, // 17: area.identity.v1.Passkey.last_used_at:type_name -> google.protobuf.Timestamp
-	35, // 18: area.identity.v1.BeginPasskeyRegistrationResponse.expires_at:type_name -> google.protobuf.Timestamp
+	39, // 16: area.identity.v1.Passkey.created_at:type_name -> google.protobuf.Timestamp
+	39, // 17: area.identity.v1.Passkey.last_used_at:type_name -> google.protobuf.Timestamp
+	39, // 18: area.identity.v1.BeginPasskeyRegistrationResponse.expires_at:type_name -> google.protobuf.Timestamp
 	26, // 19: area.identity.v1.RegisterPasskeyResponse.passkey:type_name -> area.identity.v1.Passkey
-	1,  // 20: area.identity.v1.IdentityService.Register:input_type -> area.identity.v1.RegisterRequest
-	3,  // 21: area.identity.v1.IdentityService.ConfirmEmail:input_type -> area.identity.v1.ConfirmEmailRequest
-	5,  // 22: area.identity.v1.IdentityService.Login:input_type -> area.identity.v1.LoginRequest
-	8,  // 23: area.identity.v1.IdentityService.CompleteSecondStep:input_type -> area.identity.v1.CompleteSecondStepRequest
-	10, // 24: area.identity.v1.IdentityService.ValidateSession:input_type -> area.identity.v1.ValidateSessionRequest
-	12, // 25: area.identity.v1.IdentityService.Logout:input_type -> area.identity.v1.LogoutRequest
-	14, // 26: area.identity.v1.IdentityService.Reauthenticate:input_type -> area.identity.v1.ReauthenticateRequest
-	16, // 27: area.identity.v1.IdentityService.GetFactors:input_type -> area.identity.v1.GetFactorsRequest
-	18, // 28: area.identity.v1.IdentityService.StartTotpEnrolment:input_type -> area.identity.v1.StartTotpEnrolmentRequest
-	20, // 29: area.identity.v1.IdentityService.ConfirmTotpEnrolment:input_type -> area.identity.v1.ConfirmTotpEnrolmentRequest
-	22, // 30: area.identity.v1.IdentityService.DisableTotp:input_type -> area.identity.v1.DisableTotpRequest
-	24, // 31: area.identity.v1.IdentityService.RegenerateRecoveryCodes:input_type -> area.identity.v1.RegenerateRecoveryCodesRequest
-	27, // 32: area.identity.v1.IdentityService.BeginPasskeyRegistration:input_type -> area.identity.v1.BeginPasskeyRegistrationRequest
-	29, // 33: area.identity.v1.IdentityService.RegisterPasskey:input_type -> area.identity.v1.RegisterPasskeyRequest
-	31, // 34: area.identity.v1.IdentityService.RenamePasskey:input_type -> area.identity.v1.RenamePasskeyRequest
-	33, // 35: area.identity.v1.IdentityService.DeletePasskey:input_type -> area.identity.v1.DeletePasskeyRequest
-	2,  // 36: area.identity.v1.IdentityService.Register:output_type -> area.identity.v1.RegisterResponse
-	4,  // 37: area.identity.v1.IdentityService.ConfirmEmail:output_type -> area.identity.v1.ConfirmEmailResponse
-	6,  // 38: area.identity.v1.IdentityService.Login:output_type -> area.identity.v1.LoginResponse
-	9,  // 39: area.identity.v1.IdentityService.CompleteSecondStep:output_type -> area.identity.v1.CompleteSecondStepResponse
-	11, // 40: area.identity.v1.IdentityService.ValidateSession:output_type -> area.identity.v1.ValidateSessionResponse
-	13, // 41: area.identity.v1.IdentityService.Logout:output_type -> area.identity.v1.LogoutResponse
-	15, // 42: area.identity.v1.IdentityService.Reauthenticate:output_type -> area.identity.v1.ReauthenticateResponse
-	17, // 43: area.identity.v1.IdentityService.GetFactors:output_type -> area.identity.v1.GetFactorsResponse
-	19, // 44: area.identity.v1.IdentityService.StartTotpEnrolment:output_type -> area.identity.v1.StartTotpEnrolmentResponse
-	21, // 45: area.identity.v1.IdentityService.ConfirmTotpEnrolment:output_type -> area.identity.v1.ConfirmTotpEnrolmentResponse
-	23, // 46: area.identity.v1.IdentityService.DisableTotp:output_type -> area.identity.v1.DisableTotpResponse
-	25, // 47: area.identity.v1.IdentityService.RegenerateRecoveryCodes:output_type -> area.identity.v1.RegenerateRecoveryCodesResponse
-	28, // 48: area.identity.v1.IdentityService.BeginPasskeyRegistration:output_type -> area.identity.v1.BeginPasskeyRegistrationResponse
-	30, // 49: area.identity.v1.IdentityService.RegisterPasskey:output_type -> area.identity.v1.RegisterPasskeyResponse
-	32, // 50: area.identity.v1.IdentityService.RenamePasskey:output_type -> area.identity.v1.RenamePasskeyResponse
-	34, // 51: area.identity.v1.IdentityService.DeletePasskey:output_type -> area.identity.v1.DeletePasskeyResponse
-	36, // [36:52] is the sub-list for method output_type
-	20, // [20:36] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	0,  // 20: area.identity.v1.ConfirmStaffEnrolmentResponse.user:type_name -> area.identity.v1.User
+	39, // 21: area.identity.v1.ConfirmStaffEnrolmentResponse.expires_at:type_name -> google.protobuf.Timestamp
+	39, // 22: area.identity.v1.ConfirmStaffEnrolmentResponse.max_expires_at:type_name -> google.protobuf.Timestamp
+	1,  // 23: area.identity.v1.IdentityService.Register:input_type -> area.identity.v1.RegisterRequest
+	3,  // 24: area.identity.v1.IdentityService.ConfirmEmail:input_type -> area.identity.v1.ConfirmEmailRequest
+	5,  // 25: area.identity.v1.IdentityService.Login:input_type -> area.identity.v1.LoginRequest
+	8,  // 26: area.identity.v1.IdentityService.CompleteSecondStep:input_type -> area.identity.v1.CompleteSecondStepRequest
+	10, // 27: area.identity.v1.IdentityService.ValidateSession:input_type -> area.identity.v1.ValidateSessionRequest
+	12, // 28: area.identity.v1.IdentityService.Logout:input_type -> area.identity.v1.LogoutRequest
+	14, // 29: area.identity.v1.IdentityService.Reauthenticate:input_type -> area.identity.v1.ReauthenticateRequest
+	16, // 30: area.identity.v1.IdentityService.GetFactors:input_type -> area.identity.v1.GetFactorsRequest
+	18, // 31: area.identity.v1.IdentityService.StartTotpEnrolment:input_type -> area.identity.v1.StartTotpEnrolmentRequest
+	20, // 32: area.identity.v1.IdentityService.ConfirmTotpEnrolment:input_type -> area.identity.v1.ConfirmTotpEnrolmentRequest
+	22, // 33: area.identity.v1.IdentityService.DisableTotp:input_type -> area.identity.v1.DisableTotpRequest
+	24, // 34: area.identity.v1.IdentityService.RegenerateRecoveryCodes:input_type -> area.identity.v1.RegenerateRecoveryCodesRequest
+	27, // 35: area.identity.v1.IdentityService.BeginPasskeyRegistration:input_type -> area.identity.v1.BeginPasskeyRegistrationRequest
+	29, // 36: area.identity.v1.IdentityService.RegisterPasskey:input_type -> area.identity.v1.RegisterPasskeyRequest
+	31, // 37: area.identity.v1.IdentityService.RenamePasskey:input_type -> area.identity.v1.RenamePasskeyRequest
+	33, // 38: area.identity.v1.IdentityService.DeletePasskey:input_type -> area.identity.v1.DeletePasskeyRequest
+	35, // 39: area.identity.v1.IdentityService.StartStaffEnrolment:input_type -> area.identity.v1.StartStaffEnrolmentRequest
+	37, // 40: area.identity.v1.IdentityService.ConfirmStaffEnrolment:input_type -> area.identity.v1.ConfirmStaffEnrolmentRequest
+	2,  // 41: area.identity.v1.IdentityService.Register:output_type -> area.identity.v1.RegisterResponse
+	4,  // 42: area.identity.v1.IdentityService.ConfirmEmail:output_type -> area.identity.v1.ConfirmEmailResponse
+	6,  // 43: area.identity.v1.IdentityService.Login:output_type -> area.identity.v1.LoginResponse
+	9,  // 44: area.identity.v1.IdentityService.CompleteSecondStep:output_type -> area.identity.v1.CompleteSecondStepResponse
+	11, // 45: area.identity.v1.IdentityService.ValidateSession:output_type -> area.identity.v1.ValidateSessionResponse
+	13, // 46: area.identity.v1.IdentityService.Logout:output_type -> area.identity.v1.LogoutResponse
+	15, // 47: area.identity.v1.IdentityService.Reauthenticate:output_type -> area.identity.v1.ReauthenticateResponse
+	17, // 48: area.identity.v1.IdentityService.GetFactors:output_type -> area.identity.v1.GetFactorsResponse
+	19, // 49: area.identity.v1.IdentityService.StartTotpEnrolment:output_type -> area.identity.v1.StartTotpEnrolmentResponse
+	21, // 50: area.identity.v1.IdentityService.ConfirmTotpEnrolment:output_type -> area.identity.v1.ConfirmTotpEnrolmentResponse
+	23, // 51: area.identity.v1.IdentityService.DisableTotp:output_type -> area.identity.v1.DisableTotpResponse
+	25, // 52: area.identity.v1.IdentityService.RegenerateRecoveryCodes:output_type -> area.identity.v1.RegenerateRecoveryCodesResponse
+	28, // 53: area.identity.v1.IdentityService.BeginPasskeyRegistration:output_type -> area.identity.v1.BeginPasskeyRegistrationResponse
+	30, // 54: area.identity.v1.IdentityService.RegisterPasskey:output_type -> area.identity.v1.RegisterPasskeyResponse
+	32, // 55: area.identity.v1.IdentityService.RenamePasskey:output_type -> area.identity.v1.RenamePasskeyResponse
+	34, // 56: area.identity.v1.IdentityService.DeletePasskey:output_type -> area.identity.v1.DeletePasskeyResponse
+	36, // 57: area.identity.v1.IdentityService.StartStaffEnrolment:output_type -> area.identity.v1.StartStaffEnrolmentResponse
+	38, // 58: area.identity.v1.IdentityService.ConfirmStaffEnrolment:output_type -> area.identity.v1.ConfirmStaffEnrolmentResponse
+	41, // [41:59] is the sub-list for method output_type
+	23, // [23:41] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_area_identity_v1_identity_proto_init() }
@@ -2232,7 +2531,7 @@ func file_area_identity_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_area_identity_v1_identity_proto_rawDesc), len(file_area_identity_v1_identity_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   35,
+			NumMessages:   39,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

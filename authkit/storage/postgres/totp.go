@@ -107,6 +107,14 @@ func (s *Store) ReopenTOTP(ctx context.Context, pending storage.TOTPCredential, 
 		if err := useCode(ctx, q, pending.UserID, codeHash, now); err != nil {
 			return err
 		}
+		// The former sessions end with the former factor, and a verified enrollment challenge, which
+		// would hold back the next code, goes with them.
+		if _, err := q.DeleteUserSessions(ctx, id(pending.UserID)); err != nil {
+			return err
+		}
+		if err := q.DeleteEnrolmentChallengeOfUser(ctx, id(pending.UserID)); err != nil {
+			return err
+		}
 		return q.ReplaceTOTP(ctx, db.ReplaceTOTPParams{
 			UserID:       id(pending.UserID),
 			SecretSealed: pending.SecretSealed,

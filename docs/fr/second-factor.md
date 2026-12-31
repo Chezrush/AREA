@@ -6,8 +6,8 @@ Le second facteur d'un compte ([ADR 0027](adr/0027-identity-library.md)) : la bi
 **Ce qui existe aujourd'hui** : un utilisateur connecté peut enrôler une application d'authentification,
 obtenir des codes de secours, les remplacer et retirer l'application. Dès qu'un facteur est activé, la
 connexion demande une seconde étape : un code de l'application ou un code de secours, sur les clients web et
-mobile. Aucun écran client ne gère encore les facteurs (#508, #512). L'enrôlement de l'équipe à la
-connexion est #673.
+mobile. Aucun écran client ne gère encore les facteurs (#508, #512). Un compte d'équipe sans TOTP
+doit l'enrôler à la connexion (ci-dessous), par l'API seulement.
 
 **Les passkeys** (#505) s'enregistrent, se listent, se renomment et se retirent par l'API. **La connexion ne
 les propose pas encore** (#506), la réauthentification non plus : la bibliothèque a les assertions, aucune
@@ -39,6 +39,64 @@ route ne les appelle. La connexion par passkey sans mot de passe (#507) viendra 
   `second_step.challenged` et `second_step.refused` avec l'identifiant de l'utilisateur, jamais le code ni le
   défi.
 
+## Première connexion d'un membre de l'équipe
+
+Un compte avec un rôle de plateforme et sans TOTP confirmé n'obtient **aucune session**, quel que soit son
+autre facteur (passkey, codes de secours) ([ADR 0027](adr/0027-identity-library.md)) :
+
+| Étape | Appel | Réponse |
+| --- | --- | --- |
+| Mot de passe | `POST /api/v1/auth/login` | `202` avec `challenge`, `enrolmentRequired: true`, `methods: []` ; un code à 6 chiffres part à l'adresse e-mail, dans la langue du compte |
+| Code e-mail | `POST /api/v1/auth/login/enrolment/totp` avec `challenge` et `code` | `200` avec le `secret` TOTP et l'`uri`, cette seule fois |
+| TOTP | `POST /api/v1/auth/login/enrolment/totp/confirm` avec `challenge`, `code` et `session` | `200` avec la session (niveau d'assurance 2) et dix `recoveryCodes`, cette seule fois |
+
+- Le code e-mail sert une fois, dure 10 minutes et admet 5 essais. Accepté, il donne 10 minutes de plus à
+  l'enrôlement. Un seul défi par compte : se reconnecter le remplace et envoie un nouveau code, **sans rendre
+  d'essais**.
+- **Limites du compte**, répondues `429 auth.rate_limited` avec `Retry-After` : un e-mail par minute et 5 par
+  heure ; 5 codes essayés en 10 minutes ; et aucun nouveau code tant qu'un défi dont le code a été accepté est
+  encore vivant, pour que qui ne connaît que le mot de passe ne puisse pas interrompre un enrôlement. Un envoi
+  échoué compte.
+- Seuls des condensats sont stockés (`enrolment_challenges`) ; celui du code demande aussi le jeton du défi,
+  qui n'est pas stocké : une copie de la base ne donne pas le code. Le code n'est écrit ni dans l'outbox ni
+  dans la file de travaux : l'e-mail part pendant l'appel, et `503 server.unavailable` veut dire qu'il n'est
+  pas parti.
+- `401 auth.invalid_second_step` est un code faux ; `401 auth.challenge_expired` un défi inconnu, expiré,
+  utilisé, remplacé ou épuisé ; `409 auth.enrolment_not_started` une confirmation avant le code e-mail.
+- **Avec le seul mot de passe, aucun TOTP ne peut être enrôlé** : l'enrôlement demande le code e-mail, et
+  `POST /api/v1/auth/factors/totp` demande une session.
+- **Toute session d'un compte d'équipe est vérifiée** : elle ne compte que si elle a passé une seconde étape
+  et que le compte a un TOTP confirmé. Donner un rôle, rouvrir un enrôlement avec un code de
+  secours et confirmer l'enrôlement **suppriment** aussi les sessions du compte : un ancien jeton reste mort
+  ensuite. Aucune route `/v1/admin` n'existe encore
+  (#423) : toute route qui demande une session, actuelle ou future, est fermée à un tel compte.
+- **Un facteur enregistré avant le premier rôle n'est pas digne de confiance** : il a pu l'être avec le seul
+  mot de passe. Le rôle retire l'application d'authentification, les codes de secours et les passkeys
+  ([rôles de la plateforme](platform-roles.md)), et l'enrôlement ci-dessus se déroule à la connexion suivante.
+- La passkey est un ajout, proposé après le TOTP, jamais à sa place. **Aucun écran ne la propose encore**.
+  Sans la passkey sous la main, le TOTP connecte.
+- **Aucun client ne configure encore l'enrôlement** (écrans du back-office : #313) : le web et le mobile
+  disent que le compte n'a pas d'application d'authentification. Un membre de l'équipe s'enrôle avec les
+  trois appels ci-dessus.
+- Un code de secours de l'équipe ne fait que rouvrir un enrôlement (`totp.Reopen`) ; le mot de passe seul
+  ramène alors au code e-mail. **Aucune route n'appelle encore `Reopen`** : un membre de l'équipe qui a perdu
+  son téléphone n'a pas de retour possible par l'API.
+
+Pour essayer : donner un rôle à un compte confirmé
+(`docker compose exec identity /service staff grant vous@example.org support`), puis :
+
+```sh
+curl -i http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"vous@example.org","password":"<mot de passe>","session":"bearer"}'
+# le code est dans Mailpit
+curl -i http://localhost:8080/api/v1/auth/login/enrolment/totp -H 'Content-Type: application/json' \
+  -d '{"challenge":"<challenge>","code":"<code e-mail>"}'
+curl -i http://localhost:8080/api/v1/auth/login/enrolment/totp/confirm -H 'Content-Type: application/json' \
+  -d '{"challenge":"<challenge>","code":"<code de l’application>","session":"bearer"}'
+```
+
+## La seconde étape, et ce qui la décide
+
 Un compte reçoit un défi dès qu'il a un facteur, TOTP ou passkey sur n'importe quel hôte, même tant que la
 connexion ne propose pas les passkeys : jamais de session avec le mot de passe seul. Un compte qui n'a que des
 passkeys passe alors avec un code de secours ; s'il n'en reste aucun, `methods` est vide. Jusqu'à #506,
@@ -57,6 +115,7 @@ La gateway compte dans Redis, avec le mécanisme du limiteur de connexion. Au-de
 | Ce qui est compté | Clé | Défaut | Réglage (`GATEWAY_…`) |
 | --- | --- | --- | --- |
 | Secondes étapes échouées (code faux, défi épuisé) | adresse IP | 20 en 15 min | `SECOND_STEP_IP_LIMIT`, `SECOND_STEP_WINDOW` |
+| Étapes échouées d'un enrôlement staff | adresse IP, compteur propre | 20 en 15 min | `SECOND_STEP_IP_LIMIT`, `SECOND_STEP_WINDOW` |
 | Défis de connexion non passés | adresse e-mail et adresse IP | 5 en 15 min | `SECOND_STEP_ACCOUNT_LIMIT`, `SECOND_STEP_WINDOW` |
 | Défis de connexion non passés | adresse e-mail, toutes adresses IP | 10 en 1 h | `SECOND_STEP_EMAIL_LIMIT`, `SECOND_STEP_EMAIL_WINDOW` |
 | Codes faux à la confirmation du TOTP | utilisateur | 5 en 15 min | `TOTP_CONFIRM_ACCOUNT_LIMIT`, `TOTP_CONFIRM_WINDOW` |
@@ -71,6 +130,8 @@ La gateway compte dans Redis, avec le mécanisme du limiteur de connexion. Au-de
   connexion est refusée avant d'interroger `identity`. Un code n'est pas encore une preuve de
   réauthentification ; ses refus compteront comme un mot de passe faux. Une seconde étape réussie rend son défi. L'API interne ajoute seulement
   l'utilisateur à la réponse d'une connexion avec défi, pour les journaux, et personne n'apprend rien sur un compte sans son mot de passe.
+- **Enrôlement staff** : ses défis ne sont pas comptés ici. `identity` borne les e-mails et les codes du
+  compte (voir la première connexion plus haut).
 - **Ce qui reste** : avec le mot de passe et beaucoup d'adresses IP, 10 défis par heure font 50 codes par heure
   (jusqu'au double à cheval sur la fin d'une fenêtre). Environ 3 codes sur un million sont acceptés à un
   instant donné : un attaquant patient a environ 0,4 % de réussite par jour. Surveiller les indicateurs de la
@@ -196,8 +257,8 @@ Un service est construit pour un hôte : `passkey.New(passkey.RelyingParty{ID, N
   (`passkey.possible_clone`), sauf si l'authentificateur n'a pas de compteur (0 avant et après). Les passkeys
   synchronisées n'en ont en général pas : leur copie n'est pas détectée ainsi.
 - **L'équipe** active d'abord le TOTP : la passkey est un ajout. Retirer des passkeys ne retire jamais le
-  TOTP. Un utilisateur qui rejoint l'équipe avec seulement une passkey ne peut ni l'utiliser ni la retirer
-  avant d'avoir activé le TOTP.
+  TOTP. Un membre de l'équipe dont
+  l'enrôlement est rouvert ne peut ni utiliser ni retirer une passkey avant de l'avoir confirmé.
 - **Un utilisateur peut n'avoir qu'une passkey.** Ses codes de secours sont donnés avec le premier facteur et
   supprimés avec le dernier : une clé perdue n'est pas un compte perdu ; activer le TOTP ensuite donne un
   nouveau jeu à la place du premier. Savoir si un compte a un second facteur, c'est `HasSecondFactor`, jamais

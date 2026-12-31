@@ -169,6 +169,14 @@ func (l AuthLimits) allowSecondStep(ctx context.Context) (attempt, error) {
 	})
 }
 
+// allowEnrolment counts a step of a first enrolment of the staff, of which only the address of
+// the caller is known: it takes the address limit of the second step, with its own counter.
+func (l AuthLimits) allowEnrolment(ctx context.Context) (attempt, error) {
+	return l.take(ctx, operationEnrolment, []ratelimit.Rule{
+		{Key: "ratelimit:staff_enrolment:ip:" + network(callerAddr(ctx)), Limit: l.SecondStep.PerIP, Window: l.SecondStep.Window},
+	})
+}
+
 // allowTOTPConfirm counts a confirmation of an authenticator application by the user of a session.
 func (l AuthLimits) allowTOTPConfirm(ctx context.Context, userID string) (attempt, error) {
 	return l.take(ctx, operationTOTPConfirm, []ratelimit.Rule{
@@ -216,6 +224,7 @@ const (
 	operationSecondStep     = "second_step"
 	operationChallenge      = "second_step_challenge"
 	operationTOTPConfirm    = "totp_confirm"
+	operationEnrolment      = "staff_enrolment"
 	operationRegister       = "register"
 	operationConfirm        = "confirm"
 )

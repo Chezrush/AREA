@@ -6,7 +6,7 @@ The second factor of an account ([ADR 0027](adr/0027-identity-library.md)): the 
 **What exists today**: a signed-in user can enroll an authenticator application, get recovery codes,
 replace them and remove the application. Once a factor is enabled, signing in asks for a second step: a code
 of the application or a recovery code, on the web and mobile clients. No client screen manages the factors
-yet (#508, #512). Staff enrollment at sign-in is #673.
+yet (#508, #512). A staff account without TOTP has to enroll it at sign-in (below), through the API only.
 
 **Passkeys** (#505) can be registered, listed, renamed and removed through the API. **The sign-in does not offer
 them yet** (#506), and neither does the re-authentication: the library has the assertions, no route calls
@@ -37,6 +37,60 @@ them. Signing in with a passkey and no password (#507) comes later (ADR 0027).
   that opens a challenge has the outcome `second_step_required`, and `identity` logs
   `second_step.challenged` and `second_step.refused` with the user id, never the code or the challenge.
 
+## First sign-in of a staff member
+
+An account with a platform role and no confirmed TOTP gets **no session**, whatever other factor it has
+(a passkey, recovery codes) ([ADR 0027](adr/0027-identity-library.md)):
+
+| Step | Call | Answer |
+| --- | --- | --- |
+| Password | `POST /api/v1/auth/login` | `202` with `challenge`, `enrolmentRequired: true`, `methods: []`; a 6-digit code goes to the e-mail address, in the language of the account |
+| E-mail code | `POST /api/v1/auth/login/enrolment/totp` with `challenge` and `code` | `200` with the TOTP `secret` and `uri`, this once |
+| TOTP | `POST /api/v1/auth/login/enrolment/totp/confirm` with `challenge`, `code` and `session` | `200` with the session (assurance level 2) and ten `recoveryCodes`, this once |
+
+- The e-mail code works once, lasts 10 minutes and takes 5 attempts. Accepted, it gives the enrollment
+  10 minutes more. One challenge per account: signing in again replaces it and sends a new code, **without
+  giving new attempts**.
+- **Limits of the account**, answered `429 auth.rate_limited` with `Retry-After`: one e-mail a minute and 5 an
+  hour; 5 codes tried in 10 minutes; and no new code while a challenge whose code was accepted is still live,
+  so that someone who only knows the password cannot interrupt an enrollment. A sending that failed counts.
+- Only digests are stored (`enrolment_challenges`); that of the code also needs the challenge token, which
+  is not stored, so a copy of the database does not give the code. The code is not written to the outbox or
+  the work queue: the e-mail is sent during the call, and `503 server.unavailable` means that it was not.
+- `401 auth.invalid_second_step` is a wrong code; `401 auth.challenge_expired` an unknown, expired, used,
+  replaced or worn out challenge; `409 auth.enrolment_not_started` a confirmation before the e-mail code.
+- **With the password only, no TOTP can be enrolled**: the enrollment needs the e-mail code, and
+  `POST /api/v1/auth/factors/totp` needs a session.
+- **Every session of a staff account is checked**: it counts only if it passed a second step and the account
+  has a confirmed TOTP. Giving a role, reopening an enrollment with a recovery code and confirming the
+  enrollment also **delete** the sessions of the account, so a former token stays dead afterwards.
+- **A factor registered before the first role is not trusted**: it may have been registered with the password
+  alone. The role removes the authenticator application, the recovery codes and the passkeys
+  ([platform roles](platform-roles.md)), and the enrollment above runs at the next sign-in. No `/v1/admin` route exists yet (#423): whatever
+  route asks for a session, present or future, is closed to such an account.
+- A passkey is an addition, offered after the TOTP, never in its place. **No screen offers it yet**. Without
+  the passkey at hand, the TOTP signs in.
+- **No client sets the enrollment up yet** (back-office screens: #313): web and mobile say that the account
+  has no authenticator application. A staff member enrolls with the three calls above.
+- A staff recovery code only reopens an enrollment (`totp.Reopen`); the password alone then leads to the
+  e-mail code again. **No route calls `Reopen` yet**: a staff member who lost their phone has no way back
+  through the API.
+
+To try it: give a confirmed account a role
+(`docker compose exec identity /service staff grant you@example.org support`), then:
+
+```sh
+curl -i http://localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"you@example.org","password":"<password>","session":"bearer"}'
+# the code is in Mailpit
+curl -i http://localhost:8080/api/v1/auth/login/enrolment/totp -H 'Content-Type: application/json' \
+  -d '{"challenge":"<challenge>","code":"<e-mail code>"}'
+curl -i http://localhost:8080/api/v1/auth/login/enrolment/totp/confirm -H 'Content-Type: application/json' \
+  -d '{"challenge":"<challenge>","code":"<application code>","session":"bearer"}'
+```
+
+## The second step, and what decides it
+
 An account gets a challenge as soon as it has a factor, TOTP or a passkey on any host, even while the
 sign-in offers no passkey: never a session from the password alone. A passkey-only account then passes with a
 recovery code; with none left, `methods` is empty. Until #506, registering a passkey without an authenticator
@@ -53,6 +107,7 @@ The gateway counts in Redis, with the mechanism of the login limiter. Past a lim
 | What is counted | Key | Default | Setting (`GATEWAY_…`) |
 | --- | --- | --- | --- |
 | Failed second steps (wrong code, challenge over) | IP address | 20 in 15 min | `SECOND_STEP_IP_LIMIT`, `SECOND_STEP_WINDOW` |
+| Failed steps of a staff enrollment | IP address, own counter | 20 in 15 min | `SECOND_STEP_IP_LIMIT`, `SECOND_STEP_WINDOW` |
 | Login challenges not passed | email and IP address | 5 in 15 min | `SECOND_STEP_ACCOUNT_LIMIT`, `SECOND_STEP_WINDOW` |
 | Login challenges not passed | email, all IP addresses | 10 in 1 h | `SECOND_STEP_EMAIL_LIMIT`, `SECOND_STEP_EMAIL_WINDOW` |
 | Wrong codes at the TOTP confirmation | user | 5 in 15 min | `TOTP_CONFIRM_ACCOUNT_LIMIT`, `TOTP_CONFIRM_WINDOW` |
@@ -70,6 +125,8 @@ The gateway counts in Redis, with the mechanism of the login limiter. Past a lim
   challenge back. The internal API only adds the
   user to the answer of a login with a challenge, for the logs, and nobody learns anything
   about an account without its password.
+- **Staff enrollment**: its challenges are not counted here. `identity` bounds the e-mails and the codes of
+  the account (see the first sign-in above).
 - **What remains**: with the password and many IP addresses, 10 challenges an hour are 50 codes an hour
   (up to twice that across the end of a window). About 3 codes in a million are accepted at one time, so
   a patient attacker has about 0.4 % of success a day. Watch the indicators of the
@@ -191,7 +248,7 @@ A service is made for one host: `passkey.New(passkey.RelyingParty{ID, Name, Orig
   `passkey.possible_clone`, unless the authenticator has no counter (0 before and after). Synced passkeys
   usually have none, so a copy of them is not detected this way.
 - **Staff** enable TOTP first: a passkey is an addition. Removing passkeys never removes their TOTP. A
-  user who joins the staff with a passkey only can neither use nor remove it until they enable TOTP.
+  member of the staff whose enrollment is reopened can neither use nor remove a passkey until they confirm it.
 - **A user may have a passkey only.** Their recovery codes are given with the first factor and removed with
   the last one, so that a lost key is not a lost account; enabling TOTP later gives a new set in place of the
   first. Whether an account has a second factor is `HasSecondFactor`, never `List` or `totp.Status` alone.

@@ -98,6 +98,28 @@ describe('LoginScreen', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/Your session has ended\. Log in again\./);
   });
 
+  it('tells a staff account without an authenticator application that it cannot sign in', async () => {
+    globalThis.fetch = jest.fn(async (_input: RequestInfo | URL) =>
+      Response.json(
+        {
+          challenge: 'c',
+          methods: [],
+          expiresAt: '2027-01-01T00:05:00Z',
+          enrolmentRequired: true,
+        },
+        { status: 202 },
+      ),
+    ) as typeof globalThis.fetch;
+    withSession();
+    await render(<LoginScreen />);
+
+    await fillAndSubmit('ada@example.com', 'correct horse battery');
+
+    expect(await screen.findByText(/no authenticator application yet/)).toBeOnTheScreen();
+    expect(screen.getByLabelText('Password')).toBeOnTheScreen();
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
   it.each([
     [200, { user: {}, expiresAt: '2027-01-01T00:00:00Z', token: 'session-token' }],
     [401, { code: 'auth.invalid_second_step' }],

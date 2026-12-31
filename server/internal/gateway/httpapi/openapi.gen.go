@@ -679,6 +679,24 @@ func (e LoginJSONBodySession) Valid() bool {
 	}
 }
 
+// Defines values for ConfirmStaffEnrolmentJSONBodySession.
+const (
+	ConfirmStaffEnrolmentJSONBodySessionBearer ConfirmStaffEnrolmentJSONBodySession = "bearer"
+	ConfirmStaffEnrolmentJSONBodySessionCookie ConfirmStaffEnrolmentJSONBodySession = "cookie"
+)
+
+// Valid indicates whether the value is a known member of the ConfirmStaffEnrolmentJSONBodySession enum.
+func (e ConfirmStaffEnrolmentJSONBodySession) Valid() bool {
+	switch e {
+	case ConfirmStaffEnrolmentJSONBodySessionBearer:
+		return true
+	case ConfirmStaffEnrolmentJSONBodySessionCookie:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoginSecondStepJSONBodySession.
 const (
 	LoginSecondStepJSONBodySessionBearer LoginSecondStepJSONBodySession = "bearer"
@@ -1626,6 +1644,9 @@ type SecondStepRequired struct {
 	// Challenge Opaque, single use.
 	Challenge string `json:"challenge"`
 
+	// EnrolmentRequired A member of the staff has to set up an authenticator application first; `methods` is empty.
+	EnrolmentRequired *bool `json:"enrolmentRequired,omitempty"`
+
 	// ExpiresAt RFC 3339, in UTC.
 	ExpiresAt Timestamp          `json:"expiresAt"`
 	Methods   []SecondStepMethod `json:"methods"`
@@ -1707,6 +1728,19 @@ type SkippedStep struct {
 // SkippedStepReason `previous_failed`: a step before it failed. `branch_not_taken`: it is on the branch that the
 // condition did not take.
 type SkippedStepReason string
+
+// StaffEnrolmentSession defines model for StaffEnrolmentSession.
+type StaffEnrolmentSession struct {
+	// ExpiresAt RFC 3339, in UTC.
+	ExpiresAt Timestamp `json:"expiresAt"`
+
+	// RecoveryCodes Single-use codes, `XXXX-XXXX-XXXX-XXXX`, shown once.
+	RecoveryCodes []string `json:"recoveryCodes"`
+
+	// Token Only with `session: bearer`.
+	Token *string `json:"token,omitempty"`
+	User  User    `json:"user"`
+}
 
 // StepAttempt defines model for StepAttempt.
 type StepAttempt struct {
@@ -2198,6 +2232,22 @@ type LoginJSONBody struct {
 // LoginJSONBodySession defines model for LoginJSONBody.Session.
 type LoginJSONBodySession string
 
+// StartStaffEnrolmentJSONBody defines body for StartStaffEnrolment for application/json ContentType.
+type StartStaffEnrolmentJSONBody struct {
+	Challenge string `json:"challenge"`
+	Code      string `json:"code"`
+}
+
+// ConfirmStaffEnrolmentJSONBody defines body for ConfirmStaffEnrolment for application/json ContentType.
+type ConfirmStaffEnrolmentJSONBody struct {
+	Challenge string                               `json:"challenge"`
+	Code      string                               `json:"code"`
+	Session   ConfirmStaffEnrolmentJSONBodySession `json:"session"`
+}
+
+// ConfirmStaffEnrolmentJSONBodySession defines model for ConfirmStaffEnrolmentJSONBody.Session.
+type ConfirmStaffEnrolmentJSONBodySession string
+
 // LoginSecondStepJSONBody defines body for LoginSecondStep for application/json ContentType.
 type LoginSecondStepJSONBody struct {
 	Challenge string `json:"challenge"`
@@ -2597,6 +2647,12 @@ type ConfirmTotpEnrolmentJSONRequestBody ConfirmTotpEnrolmentJSONBody
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody LoginJSONBody
 
+// StartStaffEnrolmentJSONRequestBody defines body for StartStaffEnrolment for application/json ContentType.
+type StartStaffEnrolmentJSONRequestBody StartStaffEnrolmentJSONBody
+
+// ConfirmStaffEnrolmentJSONRequestBody defines body for ConfirmStaffEnrolment for application/json ContentType.
+type ConfirmStaffEnrolmentJSONRequestBody ConfirmStaffEnrolmentJSONBody
+
 // LoginSecondStepJSONRequestBody defines body for LoginSecondStep for application/json ContentType.
 type LoginSecondStepJSONRequestBody LoginSecondStepJSONBody
 
@@ -2671,6 +2727,12 @@ type ServerInterface interface {
 	// Login Open a session
 	// (POST /v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
+	// StartStaffEnrolment Start the first enrolment of a member of the staff
+	// (POST /v1/auth/login/enrolment/totp)
+	StartStaffEnrolment(w http.ResponseWriter, r *http.Request)
+	// ConfirmStaffEnrolment Confirm the first enrolment and open the session
+	// (POST /v1/auth/login/enrolment/totp/confirm)
+	ConfirmStaffEnrolment(w http.ResponseWriter, r *http.Request)
 	// LoginSecondStep Pass the second step and open the session
 	// (POST /v1/auth/login/second-step)
 	LoginSecondStep(w http.ResponseWriter, r *http.Request)
@@ -3017,6 +3079,34 @@ func (siw *ServerInterfaceWrapper) Login(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Login(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartStaffEnrolment operation middleware
+func (siw *ServerInterfaceWrapper) StartStaffEnrolment(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartStaffEnrolment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmStaffEnrolment operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmStaffEnrolment(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmStaffEnrolment(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4788,6 +4878,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/confirm", wrapper.ConfirmEmail)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/login", wrapper.Login)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/login/second-step", wrapper.LoginSecondStep)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/login/enrolment/totp", wrapper.StartStaffEnrolment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/login/enrolment/totp/confirm", wrapper.ConfirmStaffEnrolment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/logout", wrapper.Logout)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/auth/reauthenticate", wrapper.Reauthenticate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/auth/me", wrapper.GetMe)
@@ -6853,6 +6945,389 @@ type LogindefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response LogindefaultApplicationProblemPlusJSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartStaffEnrolmentRequestObject struct {
+	Body *StartStaffEnrolmentJSONRequestBody
+}
+
+type StartStaffEnrolmentResponseObject interface {
+	VisitStartStaffEnrolmentResponse(w http.ResponseWriter) error
+}
+
+type StartStaffEnrolment200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type StartStaffEnrolment200JSONResponse struct {
+	Body    TotpEnrolment
+	Headers StartStaffEnrolment200ResponseHeaders
+}
+
+func (response StartStaffEnrolment200JSONResponse) VisitStartStaffEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartStaffEnrolment400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response StartStaffEnrolment400ApplicationProblemPlusJSONResponse) VisitStartStaffEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartStaffEnrolment401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response StartStaffEnrolment401ApplicationProblemPlusJSONResponse) VisitStartStaffEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartStaffEnrolment422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response StartStaffEnrolment422ApplicationProblemPlusJSONResponse) VisitStartStaffEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartStaffEnrolment429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response StartStaffEnrolment429ApplicationProblemPlusJSONResponse) VisitStartStaffEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartStaffEnrolmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response StartStaffEnrolmentdefaultApplicationProblemPlusJSONResponse) VisitStartStaffEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStaffEnrolmentRequestObject struct {
+	Body *ConfirmStaffEnrolmentJSONRequestBody
+}
+
+type ConfirmStaffEnrolmentResponseObject interface {
+	VisitConfirmStaffEnrolmentResponse(w http.ResponseWriter) error
+}
+
+type ConfirmStaffEnrolment200ResponseHeaders struct {
+	SetCookie  *string
+	XRequestID *string
+}
+
+type ConfirmStaffEnrolment200JSONResponse struct {
+	Body    StaffEnrolmentSession
+	Headers ConfirmStaffEnrolment200ResponseHeaders
+}
+
+func (response ConfirmStaffEnrolment200JSONResponse) VisitConfirmStaffEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Set-Cookie", *response.Headers.SetCookie, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Set-Cookie: %w", err)
+			}
+			w.Header().Set("Set-Cookie", v)
+		}
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStaffEnrolment400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStaffEnrolment400ApplicationProblemPlusJSONResponse) VisitConfirmStaffEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStaffEnrolment401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStaffEnrolment401ApplicationProblemPlusJSONResponse) VisitConfirmStaffEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStaffEnrolment409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStaffEnrolment409ApplicationProblemPlusJSONResponse) VisitConfirmStaffEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStaffEnrolment422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStaffEnrolment422ApplicationProblemPlusJSONResponse) VisitConfirmStaffEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStaffEnrolment429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ConfirmStaffEnrolment429ApplicationProblemPlusJSONResponse) VisitConfirmStaffEnrolmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ConfirmStaffEnrolmentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ConfirmStaffEnrolmentdefaultApplicationProblemPlusJSONResponse) VisitConfirmStaffEnrolmentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -12783,6 +13258,12 @@ type StrictServerInterface interface {
 	// Login Open a session
 	// (POST /v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
+	// StartStaffEnrolment Start the first enrolment of a member of the staff
+	// (POST /v1/auth/login/enrolment/totp)
+	StartStaffEnrolment(ctx context.Context, request StartStaffEnrolmentRequestObject) (StartStaffEnrolmentResponseObject, error)
+	// ConfirmStaffEnrolment Confirm the first enrolment and open the session
+	// (POST /v1/auth/login/enrolment/totp/confirm)
+	ConfirmStaffEnrolment(ctx context.Context, request ConfirmStaffEnrolmentRequestObject) (ConfirmStaffEnrolmentResponseObject, error)
 	// LoginSecondStep Pass the second step and open the session
 	// (POST /v1/auth/login/second-step)
 	LoginSecondStep(ctx context.Context, request LoginSecondStepRequestObject) (LoginSecondStepResponseObject, error)
@@ -13284,6 +13765,68 @@ func (sh *strictHandler) Login(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(LoginResponseObject); ok {
 		if err := validResponse.VisitLoginResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartStaffEnrolment operation middleware
+func (sh *strictHandler) StartStaffEnrolment(w http.ResponseWriter, r *http.Request) {
+	var request StartStaffEnrolmentRequestObject
+
+	var body StartStaffEnrolmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartStaffEnrolment(ctx, request.(StartStaffEnrolmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartStaffEnrolment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartStaffEnrolmentResponseObject); ok {
+		if err := validResponse.VisitStartStaffEnrolmentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ConfirmStaffEnrolment operation middleware
+func (sh *strictHandler) ConfirmStaffEnrolment(w http.ResponseWriter, r *http.Request) {
+	var request ConfirmStaffEnrolmentRequestObject
+
+	var body ConfirmStaffEnrolmentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ConfirmStaffEnrolment(ctx, request.(ConfirmStaffEnrolmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ConfirmStaffEnrolment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ConfirmStaffEnrolmentResponseObject); ok {
+		if err := validResponse.VisitConfirmStaffEnrolmentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

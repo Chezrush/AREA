@@ -30,6 +30,19 @@ type EmailConfirmation struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type EnrolmentChallenge struct {
+	UserID        pgtype.UUID
+	TokenHash     []byte
+	CodeHash      []byte
+	VerifiedAt    pgtype.Timestamptz
+	Attempts      int16
+	AttemptsSince pgtype.Timestamptz
+	Sends         int16
+	SendsSince    pgtype.Timestamptz
+	ExpiresAt     pgtype.Timestamptz
+	CreatedAt     pgtype.Timestamptz
+}
+
 type LoginChallenge struct {
 	ID        pgtype.UUID
 	TokenHash []byte

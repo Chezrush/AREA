@@ -5,6 +5,7 @@ import (
 
 	"github.com/Chezrush/AREA/authkit/password"
 	"github.com/Chezrush/AREA/authkit/secondfactor"
+	"github.com/Chezrush/AREA/authkit/secondfactor/enrolment"
 	"github.com/Chezrush/AREA/authkit/secondfactor/recovery"
 	"github.com/Chezrush/AREA/authkit/secondfactor/totp"
 	"github.com/Chezrush/AREA/authkit/session"
@@ -28,6 +29,9 @@ var refusals = []struct {
 	{session.ErrReauthenticationRequired, apperr.AuthReauthenticationRequired, "Confirm who you are to do this."},
 	{secondfactor.ErrChallengeExpired, apperr.AuthChallengeExpired, "Sign in with your password again."},
 	{secondfactor.ErrRefused, apperr.AuthInvalidSecondStep, "The code is wrong, too old or already used."},
+	{enrolment.ErrExpired, apperr.AuthChallengeExpired, "Sign in with your password again."},
+	{enrolment.ErrWrongCode, apperr.AuthInvalidSecondStep, "The code is wrong, too old or already used."},
+	{enrolment.ErrNotStarted, apperr.AuthEnrolmentNotStarted, "There is no enrolment to confirm: start one."},
 	{totp.ErrInvalidCode, apperr.AuthInvalidSecondStep, "The code is wrong, too old or already used."},
 	{totp.ErrAlreadyEnabled, apperr.AuthFactorAlreadyEnabled, "An authenticator application is already enabled."},
 	{totp.ErrNotEnrolled, apperr.AuthEnrolmentNotStarted, "There is no enrolment to confirm: start one."},
@@ -59,7 +63,12 @@ func apiError(err error) error {
 		}
 		return apperr.Invalid(fields...)
 	}
-	if errors.Is(err, password.ErrBusy) || errors.Is(err, password.ErrEmailNotSent) {
+	if held, ok := errors.AsType[enrolment.HeldError](err); ok {
+		refused := apperr.New(apperr.AuthRateLimited, "Too many attempts, try again later.")
+		refused.RetryAfter = held.RetryAfter
+		return refused
+	}
+	if errors.Is(err, password.ErrBusy) || errors.Is(err, password.ErrEmailNotSent) || errors.Is(err, enrolment.ErrCodeNotSent) {
 		return apperr.Wrap(apperr.ServerUnavailable, err, "")
 	}
 	for _, refusal := range refusals {

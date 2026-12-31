@@ -6,17 +6,23 @@ import (
 
 	"github.com/Chezrush/AREA/authkit/secondfactor"
 	"github.com/Chezrush/AREA/authkit/session"
-
-	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
 // Login checks a password and opens a session. An unknown email and a wrong
 // password give the same error, after the same hashing work. An account with a second factor gets
-// a login challenge and no session: CompleteSecondStep opens it.
+// a login challenge and no session: CompleteSecondStep opens it. A member of the staff without
+// TOTP gets the challenge of a first enrollment and an e-mail code, whatever other factor they have.
 func (a *Accounts) Login(ctx context.Context, email, password string) (Session, error) {
 	user, err := a.accounts.Authenticate(ctx, email, password)
 	if err != nil {
 		return Session{}, apiError(err)
+	}
+	mustEnroll, err := a.enrolments.Required(ctx, user.ID)
+	if err != nil {
+		return Session{}, fmt.Errorf("log in: %w", err)
+	}
+	if mustEnroll {
+		return a.startEnrolment(ctx, user)
 	}
 	challenge, err := a.second.Challenge(ctx, user.ID)
 	if err != nil {
@@ -39,7 +45,7 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 // CompleteSecondStep passes the second step of a login challenge and opens its session.
 func (a *Accounts) CompleteSecondStep(ctx context.Context, challenge, method, code string) (Session, error) {
 	if code == "" {
-		return Session{}, apperr.Invalid(apperr.Field{Pointer: "/code", Code: apperr.ValidationRequired, Message: "The code is required."})
+		return Session{}, codeRequired()
 	}
 	done, err := a.second.Complete(ctx, challenge, method, secondfactor.Proof{Code: code})
 	if err != nil {

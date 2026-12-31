@@ -27,6 +27,7 @@ type Identity interface {
 	Logout(ctx context.Context, in *identityv1.LogoutRequest, opts ...grpc.CallOption) (*identityv1.LogoutResponse, error)
 	Reauthenticate(ctx context.Context, in *identityv1.ReauthenticateRequest, opts ...grpc.CallOption) (*identityv1.ReauthenticateResponse, error)
 	IdentityFactors
+	IdentityStaffEnrolments
 }
 
 // The languages of the emails. The first one is the default.

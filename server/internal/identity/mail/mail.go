@@ -83,6 +83,16 @@ func (s *Sender) SendConfirmation(ctx context.Context, to, locale, token string)
 	return s.send(ctx, to, s.message(to, subject, body, ""))
 }
 
+// SendEnrolmentCode sends the code of a first enrollment in the language of locale. The error
+// never names the recipient.
+func (s *Sender) SendEnrolmentCode(ctx context.Context, to, locale, code string) error {
+	subject, body, err := render("enrolment_code", locale, struct{ Code string }{code})
+	if err != nil {
+		return err
+	}
+	return s.send(ctx, to, s.message(to, subject, body, ""))
+}
+
 // SendEvent sends the e-mail that tells a user about an event of their account, in the language of
 // locale. Sending the same event again gives the same Message-ID.
 func (s *Sender) SendEvent(ctx context.Context, to, locale string, e events.Event) error {

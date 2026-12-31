@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/Chezrush/AREA/authkit/principal"
@@ -19,7 +20,8 @@ func TestStaffRoles(t *testing.T) {
 	ada := uuid.UUID(createUser(t, q, "ada@example.org").ID.Bytes)
 	bob := uuid.UUID(createUser(t, q, "bob@example.org").ID.Bytes)
 	grant := func(user uuid.UUID, role principal.Role, by uuid.UUID) error {
-		return store.GrantRole(ctx, storage.StaffRole{UserID: user, Role: role, GrantedBy: by, GrantedAt: now})
+		_, err := store.GrantRole(ctx, storage.StaffRole{UserID: user, Role: role, GrantedBy: by, GrantedAt: now})
+		return err
 	}
 	holds := func(user uuid.UUID, want ...principal.Role) {
 		t.Helper()
@@ -30,7 +32,7 @@ func TestStaffRoles(t *testing.T) {
 	}
 
 	holds(ada)
-	if err := store.TransferOwner(ctx, ada, now); !errors.Is(err, storage.ErrNotFound) {
+	if _, err := store.TransferOwner(ctx, ada, now); !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("transfer without an owner: %v, want ErrNotFound", err)
 	}
 	for _, role := range principal.Roles() {
@@ -55,7 +57,7 @@ func TestStaffRoles(t *testing.T) {
 	if err := grant(bob, principal.Support, ada); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.TransferOwner(ctx, bob, now); err != nil {
+	if _, err := store.TransferOwner(ctx, bob, now); err != nil {
 		t.Fatalf("transfer: %v", err)
 	}
 	holds(bob, principal.Owner, principal.Support)
@@ -86,7 +88,62 @@ func TestStaffRoles(t *testing.T) {
 	if err := store.RemoveRole(ctx, bob, principal.Ops); err == nil {
 		t.Error("RemoveRole() on a closed pool succeeded")
 	}
-	if err := store.TransferOwner(ctx, bob, now); err == nil || errors.Is(err, storage.ErrNotFound) {
+	if _, err := store.TransferOwner(ctx, bob, now); err == nil || errors.Is(err, storage.ErrNotFound) {
 		t.Errorf("TransferOwner() on a closed pool: %v", err)
+	}
+}
+
+// What was registered before the first role, with the password alone, is not trusted.
+func TestAFirstRoleRemovesTheFormerFactors(t *testing.T) {
+	ctx := context.Background()
+	pool, _ := newStore(t)
+	store := postgres.New(pool)
+	ada := uuid.New()
+	for _, insert := range []string{
+		"INSERT INTO users (id, email, password_hash) VALUES ($1, 'ada@example.org', 'hash')",
+		"INSERT INTO totp_credentials (user_id, secret_sealed, key_id, confirmed_at) VALUES ($1, 's', 'k', now())",
+		"INSERT INTO recovery_codes (id, user_id, code_hash) VALUES (gen_random_uuid(), $1, 'h')",
+		`INSERT INTO webauthn_credentials (id, user_id, rp_id, credential_id, public_key, sign_count, transports, aaguid,
+			attestation_type, backup_eligible, backup_state, name)
+			VALUES (gen_random_uuid(), $1, 'localhost', 'c', 'k', 0, '{}', gen_random_uuid(), 'none', false, false, 'key')`,
+		"INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES (gen_random_uuid(), $1, sha256('t'), now())",
+		"INSERT INTO login_challenges (id, user_id, token_hash, expires_at) VALUES (gen_random_uuid(), $1, sha256('l'), now())",
+	} {
+		if _, err := pool.Exec(ctx, insert, ada.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	grant := func(role principal.Role) storage.Dropped {
+		t.Helper()
+		dropped, err := store.GrantRole(ctx, storage.StaffRole{UserID: ada, Role: role, GrantedAt: time.Now()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return dropped
+	}
+
+	if got := grant(principal.Support); got != (storage.Dropped{TOTP: true, RecoveryCodes: 1, Passkeys: 1, Sessions: 1}) {
+		t.Fatalf("dropped = %+v", got)
+	}
+	var left int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM totp_credentials) + (SELECT count(*) FROM recovery_codes) +
+		(SELECT count(*) FROM webauthn_credentials) + (SELECT count(*) FROM sessions) + (SELECT count(*) FROM login_challenges)`).Scan(&left); err != nil || left != 0 {
+		t.Fatalf("%d rows left, %v", left, err)
+	}
+
+	// A further role ends the sessions and keeps the factors; a role already held changes nothing.
+	for _, insert := range []string{
+		"INSERT INTO totp_credentials (user_id, secret_sealed, key_id, confirmed_at) VALUES ($1, 's', 'k', now())",
+		"INSERT INTO sessions (id, user_id, token_hash, expires_at) VALUES (gen_random_uuid(), $1, sha256('t'), now())",
+	} {
+		if _, err := pool.Exec(ctx, insert, ada.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := grant(principal.Support); got != (storage.Dropped{}) {
+		t.Fatalf("dropped = %+v", got)
+	}
+	if got := grant(principal.Ops); got != (storage.Dropped{Sessions: 1}) {
+		t.Fatalf("dropped = %+v", got)
 	}
 }

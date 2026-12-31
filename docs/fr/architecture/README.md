@@ -388,7 +388,7 @@ tables des quatre schémas sont **construites**.
 
 | Schéma | Tables principales |
 |---|---|
-| `identity` | `users`, `email_confirmations`, `sessions`, `login_challenges`, `staff_roles`, `outbox_events`, tables de la file de tâches |
+| `identity` | `users`, `email_confirmations`, `sessions`, `login_challenges`, `enrolment_challenges`, `staff_roles`, `outbox_events`, tables de la file de tâches |
 | `connector` | `connections`, `connection_tokens` (chiffrés), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (jamais modifiées), `idempotency_keys`, `template_listings` |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, tables de la file de tâches |

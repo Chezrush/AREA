@@ -5,7 +5,9 @@ product holds no platform role. Team roles ([ADR 0020](adr/0020-ownership-and-te
 type, stored in another table: the owner of a team is nothing on the platform.
 
 **What exists today**: the types (`authkit/principal`), the rules (`authkit/access`), the
-`identity.staff_roles` table and the command line below. No route checks a role yet: the guard of
+`identity.staff_roles` table and the command line below. A role changes the sign-in: the account gets a
+session only with a confirmed TOTP, which it enrolls at sign-in ([second factor](second-factor.md)), and its
+sessions of one step end. No route checks a role yet: the guard of
 `gateway` and the back-office routes come with their own tickets (#423).
 
 ## Roles
@@ -83,5 +85,16 @@ docker compose exec identity /service staff transfer-owner colleague@example.org
 | `grant <email> <role>` | Gives `admin`, `support`, `ops`, `privacy`, `product`, `read_only` or `dev` |
 | `revoke <email> <role>` | Takes one of those roles away |
 
-Each command prints the roles that the account then holds. Nothing records these changes yet: the
+Each command prints the roles that the account then holds, and what it removed.
+
+A new role ends the sessions of the account. **A first role also removes its authenticator application,
+recovery codes, passkeys and pending sign-ins**: they may have been registered with the password alone, so the
+account enrolls again, guarded by a code sent by e-mail ([second factor](second-factor.md)). This includes the
+first owner (`set-owner`, `transfer-owner`): run it, then sign in and enroll. Outside development, the server
+must be able to send e-mail.
+
+```
+you@example.org holds: [owner]
+removed: the authenticator application, 10 recovery codes, 1 passkeys, 2 sessions
+``` Nothing records these changes yet: the
 audit log is a later ticket.

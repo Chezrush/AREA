@@ -114,6 +114,14 @@ func TestToGRPCSendsTheCodeAndNotTheCause(t *testing.T) {
 	}
 }
 
+func TestTheWaitCrossesAServiceBoundary(t *testing.T) {
+	refused := apperr.New(apperr.AuthRateLimited, "Too many attempts.")
+	refused.RetryAfter = 10 * time.Minute
+	if got := apperr.From(apperr.ToGRPC("area.identity", refused)); got.Code != apperr.AuthRateLimited || got.RetryAfter != refused.RetryAfter {
+		t.Fatalf("From() = %s after %s", got.Code, got.RetryAfter)
+	}
+}
+
 func TestInvalidFieldsCrossAServiceBoundary(t *testing.T) {
 	sent := apperr.ToGRPC("area.identity", apperr.Invalid(
 		apperr.Field{Pointer: "/email", Code: apperr.AuthEmailTaken, Message: "taken"},
