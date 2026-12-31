@@ -34,7 +34,7 @@ type AttemptLimit struct {
 	EmailWindow time.Duration
 }
 
-// AuthLimits protects registration, confirmation, login and the runs started by
+// AuthLimits protects registration, confirmation, login, the second factor and the runs started by
 // hand against repeated attempts.
 type AuthLimits struct {
 	Limiter Limiter
@@ -47,6 +47,15 @@ type AuthLimits struct {
 	Register AttemptLimit
 	// Confirm counts every confirmation. PerAccount is per confirmation token.
 	Confirm AttemptLimit
+	// SecondStep bounds the second step of a sign-in. PerIP counts failed second steps. The second
+	// step names a challenge and not an account, so the accounts are bounded where their email
+	// address is known: by the login challenges given out, five tries each. PerAccount counts them per
+	// email address and IP address together, PerEmail from every IP address together. A passed second
+	// step gives its challenge back.
+	SecondStep AttemptLimit
+	// TOTPConfirm counts failed confirmations of an authenticator application. PerAccount is per
+	// user, from every IP address together.
+	TOTPConfirm AttemptLimit
 	// Runs counts the runs that a signed-in user starts by hand.
 	Runs UserLimit
 	// TrustedProxyHops is the number of reverse proxies that each append to
@@ -95,7 +104,7 @@ func network(addr netip.Addr) string {
 	return addr.String()
 }
 
-// attempt is one registration, confirmation or login that the limits let through.
+// attempt is one authentication operation that the limits let through.
 type attempt struct {
 	limits    AuthLimits
 	operation string
@@ -108,10 +117,9 @@ type attempt struct {
 // answers the same whether or not the address has an account. When the counters
 // cannot be reached the attempt is let through: losing Redis must not stop
 // everybody from logging in.
-func (l AuthLimits) allow(ctx context.Context, operation string, limit AttemptLimit, email string) (attempt, error) {
-	addr, _ := ctx.Value(clientAddrKey{}).(netip.Addr)
-	// Keys hold a digest: no address is stored, and their length is bounded.
-	digest := hex.EncodeToString(crypto.Digest([]byte(strings.ToLower(email))))
+func (l AuthLimits) allow(ctx context.Context, operation string, limit AttemptLimit, email string, attrs ...slog.Attr) (attempt, error) {
+	addr := callerAddr(ctx)
+	digest := emailDigest(email)
 	account := digest
 	// A password guessed on a session counts with the ones guessed at the login.
 	bucket := operation
@@ -122,13 +130,67 @@ func (l AuthLimits) allow(ctx context.Context, operation string, limit AttemptLi
 	if bucket == operationLogin {
 		account = network(addr) + ":" + digest
 	}
-	a := attempt{limits: l, operation: operation, addr: addr, rules: []ratelimit.Rule{
+	rules := []ratelimit.Rule{
 		{Key: prefix + "ip:" + network(addr), Limit: limit.PerIP, Window: limit.Window},
 		{Key: prefix + "account:" + account, Limit: limit.PerAccount, Window: limit.Window},
-	}}
-	if limit.PerEmail > 0 {
-		a.rules = append(a.rules, ratelimit.Rule{Key: prefix + "email:" + digest, Limit: limit.PerEmail, Window: limit.EmailWindow})
 	}
+	if limit.PerEmail > 0 {
+		rules = append(rules, ratelimit.Rule{Key: prefix + "email:" + digest, Limit: limit.PerEmail, Window: limit.EmailWindow})
+	}
+	return l.take(ctx, operation, rules, attrs...)
+}
+
+// challengeRules are the counters of the login challenges of one account.
+func (l AuthLimits) challengeRules(addr netip.Addr, email string) []ratelimit.Rule {
+	digest := emailDigest(email)
+	return []ratelimit.Rule{
+		{Key: "ratelimit:challenge:account:" + network(addr) + ":" + digest, Limit: l.SecondStep.PerAccount, Window: l.SecondStep.Window},
+		{Key: "ratelimit:challenge:email:" + digest, Limit: l.SecondStep.PerEmail, Window: l.SecondStep.EmailWindow},
+	}
+}
+
+// allowChallenge counts a login challenge before it is given to the caller, who has the password.
+func (l AuthLimits) allowChallenge(ctx context.Context, email string, attrs ...slog.Attr) error {
+	_, err := l.take(ctx, operationChallenge, l.challengeRules(callerAddr(ctx), email), attrs...)
+	return err
+}
+
+// returnChallenge gives back the challenge that a passed second step used.
+func (l AuthLimits) returnChallenge(ctx context.Context, email string) {
+	if err := l.Limiter.Refund(ctx, l.challengeRules(callerAddr(ctx), email)...); err != nil {
+		l.Logger.WarnContext(ctx, "attempt not refunded", slog.String("operation", operationChallenge), slog.Any("error", err))
+	}
+}
+
+// allowSecondStep counts a second step, of which only the address of the caller is known.
+func (l AuthLimits) allowSecondStep(ctx context.Context) (attempt, error) {
+	return l.take(ctx, operationSecondStep, []ratelimit.Rule{
+		{Key: "ratelimit:second_step:ip:" + network(callerAddr(ctx)), Limit: l.SecondStep.PerIP, Window: l.SecondStep.Window},
+	})
+}
+
+// allowTOTPConfirm counts a confirmation of an authenticator application by the user of a session.
+func (l AuthLimits) allowTOTPConfirm(ctx context.Context, userID string) (attempt, error) {
+	return l.take(ctx, operationTOTPConfirm, []ratelimit.Rule{
+		{Key: "ratelimit:totp_confirm:ip:" + network(callerAddr(ctx)), Limit: l.TOTPConfirm.PerIP, Window: l.TOTPConfirm.Window},
+		{Key: "ratelimit:totp_confirm:account:" + userID, Limit: l.TOTPConfirm.PerAccount, Window: l.TOTPConfirm.Window},
+	}, slog.String("user_id", userID))
+}
+
+func callerAddr(ctx context.Context) netip.Addr {
+	addr, _ := ctx.Value(clientAddrKey{}).(netip.Addr)
+	return addr
+}
+
+// emailDigest names an account in a key: no address is stored, and the length is bounded.
+func emailDigest(email string) string {
+	return hex.EncodeToString(crypto.Digest([]byte(strings.ToLower(email))))
+}
+
+// take counts one attempt against rules, or refuses it. attrs name the account, when it is known, in
+// the line of a refusal.
+func (l AuthLimits) take(ctx context.Context, operation string, rules []ratelimit.Rule, attrs ...slog.Attr) (attempt, error) {
+	a := attempt{limits: l, operation: operation, addr: callerAddr(ctx), rules: rules}
 	wait, err := l.Limiter.Take(ctx, a.rules...)
 	if err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
@@ -142,7 +204,7 @@ func (l AuthLimits) allow(ctx context.Context, operation string, limit AttemptLi
 	if wait > 0 {
 		refused := apperr.New(apperr.AuthRateLimited, "Too many attempts, try again later.")
 		refused.RetryAfter = wait
-		a.log(ctx, refused, slog.Float64("retry_after_s", wait.Seconds()))
+		a.log(ctx, refused, append(attrs, slog.Float64("retry_after_s", wait.Seconds()))...)
 		return a, refused
 	}
 	return a, nil
@@ -152,20 +214,36 @@ const (
 	operationLogin          = "login"
 	operationReauthenticate = "reauthenticate"
 	operationSecondStep     = "second_step"
+	operationChallenge      = "second_step_challenge"
+	operationTOTPConfirm    = "totp_confirm"
 	operationRegister       = "register"
 	operationConfirm        = "confirm"
 )
 
-// done logs the outcome of the attempt. A password check (login or
-// re-authentication) that did not fail on its credentials is given back: only failures count. A caller who left before the
-// answer keeps its attempt, or leaving early would be a way around the limit.
+// done logs the outcome of the attempt. A check of a password or of a code that did not fail on
+// what the caller gave is given back: only failures count. Registrations and confirmations of an
+// email address all count. A caller who left before the answer keeps its attempt, or leaving early
+// would be a way around the limit.
 func (a attempt) done(ctx context.Context, err error, attrs ...slog.Attr) {
 	a.log(ctx, err, attrs...)
-	if len(a.rules) == 0 || (a.operation != operationLogin && a.operation != operationReauthenticate) || ctx.Err() != nil || (err != nil && apperr.From(err).Code == apperr.AuthInvalidCredentials) {
+	if len(a.rules) == 0 || a.operation == operationRegister || a.operation == operationConfirm || ctx.Err() != nil || failedProof(err) {
 		return
 	}
 	if err := a.limits.Limiter.Refund(ctx, a.rules...); err != nil {
 		a.limits.Logger.WarnContext(ctx, "attempt not refunded", slog.String("operation", a.operation), slog.Any("error", err))
+	}
+}
+
+// failedProof says whether err refuses a password, a code or a login challenge.
+func failedProof(err error) bool {
+	if err == nil {
+		return false
+	}
+	switch apperr.From(err).Code {
+	case apperr.AuthInvalidCredentials, apperr.AuthInvalidSecondStep, apperr.AuthChallengeExpired:
+		return true
+	default:
+		return false
 	}
 }
 

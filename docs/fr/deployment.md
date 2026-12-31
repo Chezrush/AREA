@@ -69,7 +69,8 @@ Limites connues :
 
 - Derrière Cloudflare, l'adresse comptée est l'une de celles de Cloudflare tant que le proxy de l'hôte ne fait pas confiance à
   ses plages, si bien que de nombreux utilisateurs partagent une même limite. En attendant, augmenter `GATEWAY_LOGIN_IP_LIMIT` et
-  `GATEWAY_REGISTER_IP_LIMIT` (et `GATEWAY_CONFIRM_IP_LIMIT`) dans `env/gateway.env` si besoin.
+  `GATEWAY_REGISTER_IP_LIMIT` (et `GATEWAY_CONFIRM_IP_LIMIT`, `GATEWAY_SECOND_STEP_IP_LIMIT`,
+  `GATEWAY_TOTP_CONFIRM_IP_LIMIT`) dans `env/gateway.env` si besoin.
 - `AREA_PROXY_HOPS=3` sans ce changement sur l'hôte met tout le monde dans le même compteur : l'en-tête
   contient alors moins d'adresses que prévu, et la gateway compte l'adresse de `edge`.
 - Les adresses IPv6 sont comptées par /64, et un /48 en contient 65 536.

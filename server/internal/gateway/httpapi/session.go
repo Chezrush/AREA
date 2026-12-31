@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"net/http"
-	"net/netip"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -128,6 +127,12 @@ func (s *Server) Login(ctx context.Context, request LoginRequestObject) (LoginRe
 	res, err := s.identity.Login(callCtx, &identityv1.LoginRequest{Email: request.Body.Email, Password: request.Body.Password})
 	if res.GetSecondStep() != nil {
 		attempt.success = "second_step_required"
+		// Counted here: the second step does not say which account it is for. identity has made
+		// the challenge already, so a refused one is not given back to the login limit: after a few,
+		// the login is refused before identity is asked for another.
+		if err := s.auth.allowChallenge(ctx, request.Body.Email, userAttrs(res.GetUser())...); err != nil {
+			return nil, err
+		}
 	}
 	attempt.done(ctx, err, userAttrs(res.GetUser())...)
 	if err != nil {
@@ -149,9 +154,13 @@ func (s *Server) Login(ctx context.Context, request LoginRequestObject) (LoginRe
 }
 
 // LoginSecondStep implements POST /v1/auth/login/second-step. identity bounds the attempts on one
-// challenge; they are only logged here.
+// challenge; here the failures of an address are bounded, and Login bounds the challenges of an
+// account.
 func (s *Server) LoginSecondStep(ctx context.Context, request LoginSecondStepRequestObject) (LoginSecondStepResponseObject, error) {
-	addr, _ := ctx.Value(clientAddrKey{}).(netip.Addr)
+	attempt, err := s.auth.allowSecondStep(ctx)
+	if err != nil {
+		return nil, err
+	}
 	req := &identityv1.CompleteSecondStepRequest{Challenge: request.Body.Challenge, Method: string(request.Body.Method)}
 	if request.Body.Code != nil {
 		req.Code = *request.Body.Code
@@ -159,10 +168,11 @@ func (s *Server) LoginSecondStep(ctx context.Context, request LoginSecondStepReq
 	callCtx, cancel := context.WithTimeout(ctx, s.identityTimeout)
 	defer cancel()
 	res, err := s.identity.CompleteSecondStep(callCtx, req)
-	attempt{limits: s.auth, operation: operationSecondStep, addr: addr}.done(ctx, err, userAttrs(res.GetUser())...)
+	attempt.done(ctx, err, userAttrs(res.GetUser())...)
 	if err != nil {
 		return nil, err
 	}
+	s.auth.returnChallenge(ctx, res.GetUser().GetEmail())
 	body, cookie, err := openedSession(res, request.Body.Session == LoginSecondStepJSONBodySessionBearer)
 	if err != nil {
 		return nil, err
@@ -199,7 +209,7 @@ func openedSession(res opened, bearer bool) (Session, *string, error) {
 // is a guess like any other: it takes from the same limit as a failed login.
 func (s *Server) Reauthenticate(ctx context.Context, request ReauthenticateRequestObject) (ReauthenticateResponseObject, error) {
 	account, _ := ctx.Value(accountKey{}).(*identityv1.User)
-	attempt, err := s.auth.allow(ctx, operationReauthenticate, s.auth.Login, account.GetEmail())
+	attempt, err := s.auth.allow(ctx, operationReauthenticate, s.auth.Login, account.GetEmail(), userAttrs(account)...)
 	if err != nil {
 		return nil, err
 	}

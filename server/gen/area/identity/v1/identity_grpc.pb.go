@@ -101,8 +101,8 @@ type IdentityServiceClient interface {
 	// validation.required or validation.too_long on /password).
 	ConfirmEmail(ctx context.Context, in *ConfirmEmailRequest, opts ...grpc.CallOption) (*ConfirmEmailResponse, error)
 	// Login checks a password and opens a session. For an account with a second
-	// factor it opens none: the response holds second_step alone, a login
-	// challenge for CompleteSecondStep.
+	// factor it opens none: the response holds second_step, a login challenge
+	// for CompleteSecondStep, and user, which the caller logs and does not send on.
 	//
 	// Errors: UNAUTHENTICATED (auth.invalid_credentials, the same for an unknown
 	// email and for a wrong password), PERMISSION_DENIED
@@ -441,8 +441,8 @@ type IdentityServiceServer interface {
 	// validation.required or validation.too_long on /password).
 	ConfirmEmail(context.Context, *ConfirmEmailRequest) (*ConfirmEmailResponse, error)
 	// Login checks a password and opens a session. For an account with a second
-	// factor it opens none: the response holds second_step alone, a login
-	// challenge for CompleteSecondStep.
+	// factor it opens none: the response holds second_step, a login challenge
+	// for CompleteSecondStep, and user, which the caller logs and does not send on.
 	//
 	// Errors: UNAUTHENTICATED (auth.invalid_credentials, the same for an unknown
 	// email and for a wrong password), PERMISSION_DENIED

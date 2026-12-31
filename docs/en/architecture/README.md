@@ -570,7 +570,12 @@ tables of all four schemas are **built**.
   counts as a failed login): by default 5 failed logins per email and IP
   address and 20 per IP address in 15 minutes, 50 per email from all addresses in an hour, 3
   registrations per email and per IP address in an hour, 10 confirmations per link and 20 per IP
-  address in 15 minutes. Redis is capped at 128 MB and evicts the
+  address in 15 minutes. The second factor is limited too: 20 failed second steps per IP address in
+  15 minutes, 5 login challenges not passed per email and IP address in 15 minutes and 10 per email
+  from all addresses in an hour, 5 wrong codes per user and 20 per IP address at the TOTP
+  confirmation in 15 minutes ([second factor](../second-factor.md#attempt-limits)). Two indicators
+  of an attack on it: failed second steps per account, and challenges opened per IP address
+  ([evidence](../security/sec-auth.md)). Redis is capped at 128 MB and evicts the
   least recently used counters first. Past a limit the answer is `429` with `Retry-After`, the same whether the account exists or
   not. Each attempt is logged with its IP address and outcome, without the password or the email
   address. The client address comes from `X-Forwarded-For`, counted from the right over the proxies
@@ -581,6 +586,8 @@ tables of all four schemas are **built**.
   - without Redis attempts pass and an error is logged;
   - someone using several addresses can fill the limit of an email and delay the login of its owner
     until the window ends;
+  - someone who has the password can fill the limit of challenges and delay the second step of the
+    owner until the window ends;
   - behind Cloudflare the counted address is one of Cloudflare's until the proxy of the host trusts
     its ranges: check `client_ip` in the logs after deploying, and raise the IP limits in
     `env/gateway.env` if needed;

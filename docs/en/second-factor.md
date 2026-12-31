@@ -31,9 +31,8 @@ them. Signing in with a passkey and no password (#507) comes later (ADR 0027).
 - The session has assurance level 2 and records when and how the step was passed.
   `GET /api/v1/auth/me` answers `secondStep.enabled` and, for such a session, `secondStep.passedAt`. A
   session opened before TOTP was enabled stays at level 1.
-- **The limit is per challenge, not per account** (#504). Whoever knows the password can ask for a new
-  challenge and get 5 more attempts: a successful password check is not counted by the login limiter, and
-  the second step has no limiter of its own. Expired challenges of an account are deleted at its next one.
+- **A challenge takes 5 attempts, and the gateway bounds how many challenges and failures there are**
+  (table below). Expired challenges of an account are deleted at its next one.
 - Each attempt is logged (`authentication attempt`, `operation: second_step`), never the code. A right password
   that opens a challenge has the outcome `second_step_required`, and `identity` logs
   `second_step.challenged` and `second_step.refused` with the user id, never the code or the challenge.
@@ -46,6 +45,41 @@ application therefore leaves the recovery codes as the only second step.
 A new method (a passkey) is one more value of `secondfactor.Method` given to `secondfactor.New`: the
 challenge and the route keep their shape; the method may need a new optional field in the request.
 
+## Attempt limits
+
+The gateway counts in Redis, with the mechanism of the login limiter. Past a limit the answer is
+`429 auth.rate_limited` with `Retry-After`, the same for every account.
+
+| What is counted | Key | Default | Setting (`GATEWAY_…`) |
+| --- | --- | --- | --- |
+| Failed second steps (wrong code, challenge over) | IP address | 20 in 15 min | `SECOND_STEP_IP_LIMIT`, `SECOND_STEP_WINDOW` |
+| Login challenges not passed | email and IP address | 5 in 15 min | `SECOND_STEP_ACCOUNT_LIMIT`, `SECOND_STEP_WINDOW` |
+| Login challenges not passed | email, all IP addresses | 10 in 1 h | `SECOND_STEP_EMAIL_LIMIT`, `SECOND_STEP_EMAIL_WINDOW` |
+| Wrong codes at the TOTP confirmation | user | 5 in 15 min | `TOTP_CONFIRM_ACCOUNT_LIMIT`, `TOTP_CONFIRM_WINDOW` |
+| Wrong codes at the TOTP confirmation | IP address | 20 in 15 min | `TOTP_CONFIRM_IP_LIMIT`, `TOTP_CONFIRM_WINDOW` |
+| Wrong passwords at re-authentication | those of the failed logins | | `LOGIN_…` |
+
+- **Why challenges**: the second step carries a challenge and no account, and the gateway does not ask
+  `identity` whose it is before trying it. It knows the email address when it gives the challenge out,
+  after a right password, so it counts there: past the limit, the login
+  answers `429` and does not give the
+  challenge. `identity` has made it and logged `second_step.challenged` by then, so the refused login also
+  counts as a failed one: after 5 from an address (50 per email in an hour) the login is refused before
+  `identity` is asked. A code is not a proof of re-authentication yet; its refusals will count like a wrong
+  password. A passed second step gives its
+  challenge back. The internal API only adds the
+  user to the answer of a login with a challenge, for the logs, and nobody learns anything
+  about an account without its password.
+- **What remains**: with the password and many IP addresses, 10 challenges an hour are 50 codes an hour
+  (up to twice that across the end of a window). About 3 codes in a million are accepted at one time, so
+  a patient attacker has about 0.4 % of success a day. Watch the indicators of the
+  [evidence file](security/sec-auth.md).
+- **Never locked for good**: a window starts with its first count and a refusal does not extend it. But
+  somebody who has the password can fill the limit again after each window and keep the owner out of the
+  second step meanwhile. Sessions already open keep working. There is no password reset yet.
+- **Without Redis the attempts pass** and `rate limit not enforced` is logged, as for the login. A
+  challenge still takes only 5 attempts, counted by the database.
+
 ## Routes
 
 All ask for a session. "Recent" means that the user proved who they are on this session less than
@@ -56,7 +90,7 @@ All ask for a session. "Recent" means that the user proved who they are on this 
 | --- | --- | --- | --- |
 | `GET /api/v1/auth/factors` | TOTP enabled and since when, recovery codes left, passkeys (name, creation, last use, synced). No secret, no key | no | |
 | `POST /api/v1/auth/factors/totp` | A new secret and its `otpauth://` URI, this once | yes | `409 auth.factor_already_enabled` |
-| `POST /api/v1/auth/factors/totp/confirm` | `{"code":"123456"}` enables TOTP and returns ten recovery codes, this once | yes | `401 auth.invalid_second_step`, `409 auth.enrolment_not_started`, `409 auth.factor_already_enabled` |
+| `POST /api/v1/auth/factors/totp/confirm` | `{"code":"123456"}` enables TOTP and returns ten recovery codes, this once | yes | `429 auth.rate_limited`, `401 auth.invalid_second_step`, `409 auth.enrolment_not_started`, `409 auth.factor_already_enabled` |
 | `DELETE /api/v1/auth/factors/totp` | Removes the secret, and the codes when no passkey is left | yes | `409 auth.factor_not_enabled`, `403 auth.factor_required` (staff) |
 | `POST /api/v1/auth/factors/recovery-codes` | Ten new codes; the old ones stop working | yes | `409 auth.factor_not_enabled` |
 | `POST /api/v1/auth/factors/passkeys/options` | `publicKey` for `navigator.credentials.create`, good for 5 minutes | yes | `403 auth.factor_required` (staff without TOTP) |
@@ -73,9 +107,7 @@ All ask for a session. "Recent" means that the user proved who they are on this 
   factor remains.
 - The log lines `totp.enabled`, `totp.disabled` and `recovery_codes.regenerated` name the user, never a
   secret or a code.
-- **No limit of attempts yet** (#504). The confirmation asks for a recent re-authentication, so a stolen
-  session alone cannot try codes on a pending enrollment; one opened less than 10 minutes ago still can,
-  without bound. A pending enrollment does not expire.
+- Wrong codes at the confirmation are limited (above). A pending enrollment does not expire.
 
 ## Try it
 

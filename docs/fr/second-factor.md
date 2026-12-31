@@ -32,10 +32,8 @@ route ne les appelle. La connexion par passkey sans mot de passe (#507) viendra 
 - La session a le niveau d'assurance 2 et enregistre quand et comment l'étape a été passée.
   `GET /api/v1/auth/me` répond `secondStep.enabled` et, pour une telle session, `secondStep.passedAt`. Une
   session ouverte avant l'activation du TOTP reste au niveau 1.
-- **La limite vaut par défi, pas par compte** (#504). Qui connaît le mot de passe peut demander un nouveau
-  défi et obtenir 5 essais de plus : une vérification réussie du mot de passe n'est pas comptée par le
-  limiteur de connexion, et la seconde étape n'a pas de limiteur à elle. Les défis expirés d'un compte sont
-  supprimés au suivant.
+- **Un défi accepte 5 essais, et la gateway borne le nombre de défis et d'échecs** (tableau ci-dessous). Les
+  défis expirés d'un compte sont supprimés au suivant.
 - Chaque essai est journalisé (`authentication attempt`, `operation: second_step`), jamais le code. Un bon mot
   de passe qui ouvre un défi a pour résultat `second_step_required`, et `identity` journalise
   `second_step.challenged` et `second_step.refused` avec l'identifiant de l'utilisateur, jamais le code ni le
@@ -51,6 +49,39 @@ Une nouvelle méthode (un passkey) est une valeur de plus de `secondfactor.Metho
 `secondfactor.New` : le défi et la route gardent leur forme ; la méthode peut demander un nouveau champ
 facultatif dans la requête.
 
+## Limites d'essais
+
+La gateway compte dans Redis, avec le mécanisme du limiteur de connexion. Au-delà d'une limite, la réponse est
+`429 auth.rate_limited` avec `Retry-After`, la même pour tous les comptes.
+
+| Ce qui est compté | Clé | Défaut | Réglage (`GATEWAY_…`) |
+| --- | --- | --- | --- |
+| Secondes étapes échouées (code faux, défi épuisé) | adresse IP | 20 en 15 min | `SECOND_STEP_IP_LIMIT`, `SECOND_STEP_WINDOW` |
+| Défis de connexion non passés | adresse e-mail et adresse IP | 5 en 15 min | `SECOND_STEP_ACCOUNT_LIMIT`, `SECOND_STEP_WINDOW` |
+| Défis de connexion non passés | adresse e-mail, toutes adresses IP | 10 en 1 h | `SECOND_STEP_EMAIL_LIMIT`, `SECOND_STEP_EMAIL_WINDOW` |
+| Codes faux à la confirmation du TOTP | utilisateur | 5 en 15 min | `TOTP_CONFIRM_ACCOUNT_LIMIT`, `TOTP_CONFIRM_WINDOW` |
+| Codes faux à la confirmation du TOTP | adresse IP | 20 en 15 min | `TOTP_CONFIRM_IP_LIMIT`, `TOTP_CONFIRM_WINDOW` |
+| Mots de passe faux à la réauthentification | ceux des connexions échouées | | `LOGIN_…` |
+
+- **Pourquoi compter les défis** : la seconde étape porte un défi et aucun compte, et la gateway ne demande pas
+  à `identity` à qui il est avant de l'essayer. Elle connaît l'adresse e-mail au moment où elle remet le défi,
+  après un bon mot de passe, et compte donc là : au-delà de la limite, la connexion répond `429` et ne remet
+  pas le défi. `identity` l'a alors déjà créé et a journalisé `second_step.challenged` : la connexion refusée
+  compte donc aussi comme une connexion échouée, et après 5 depuis une adresse (50 par e-mail en une heure) la
+  connexion est refusée avant d'interroger `identity`. Un code n'est pas encore une preuve de
+  réauthentification ; ses refus compteront comme un mot de passe faux. Une seconde étape réussie rend son défi. L'API interne ajoute seulement
+  l'utilisateur à la réponse d'une connexion avec défi, pour les journaux, et personne n'apprend rien sur un compte sans son mot de passe.
+- **Ce qui reste** : avec le mot de passe et beaucoup d'adresses IP, 10 défis par heure font 50 codes par heure
+  (jusqu'au double à cheval sur la fin d'une fenêtre). Environ 3 codes sur un million sont acceptés à un
+  instant donné : un attaquant patient a environ 0,4 % de réussite par jour. Surveiller les indicateurs de la
+  [fiche de preuve](security/sec-auth.md).
+- **Jamais de blocage définitif** : une fenêtre commence à son premier décompte et un refus ne la prolonge pas.
+  Mais qui a le mot de passe peut remplir de nouveau la limite après chaque fenêtre et, pendant ce temps,
+  tenir le propriétaire à l'écart de la seconde étape. Les sessions déjà ouvertes continuent de marcher. Il
+  n'y a pas encore de réinitialisation du mot de passe.
+- **Sans Redis, les essais passent** et `rate limit not enforced` est journalisé, comme à la connexion. Un défi
+  n'accepte toujours que 5 essais, comptés par la base.
+
 ## Routes
 
 Toutes demandent une session. « Récente » veut dire que l'utilisateur a prouvé qui il est sur cette session
@@ -61,7 +92,7 @@ il y a moins de 10 minutes, à la connexion ou avec `POST /api/v1/auth/reauthent
 | --- | --- | --- | --- |
 | `GET /api/v1/auth/factors` | TOTP activé et depuis quand, codes de secours restants, passkeys (nom, création, dernier usage, synchronisation). Aucun secret, aucune clé | non | |
 | `POST /api/v1/auth/factors/totp` | Un nouveau secret et son URI `otpauth://`, cette seule fois | oui | `409 auth.factor_already_enabled` |
-| `POST /api/v1/auth/factors/totp/confirm` | `{"code":"123456"}` active le TOTP et rend dix codes de secours, cette seule fois | oui | `401 auth.invalid_second_step`, `409 auth.enrolment_not_started`, `409 auth.factor_already_enabled` |
+| `POST /api/v1/auth/factors/totp/confirm` | `{"code":"123456"}` active le TOTP et rend dix codes de secours, cette seule fois | oui | `429 auth.rate_limited`, `401 auth.invalid_second_step`, `409 auth.enrolment_not_started`, `409 auth.factor_already_enabled` |
 | `DELETE /api/v1/auth/factors/totp` | Supprime le secret, et les codes quand aucune passkey ne reste | oui | `409 auth.factor_not_enabled`, `403 auth.factor_required` (équipe) |
 | `POST /api/v1/auth/factors/recovery-codes` | Dix nouveaux codes ; les anciens cessent de marcher | oui | `409 auth.factor_not_enabled` |
 | `POST /api/v1/auth/factors/passkeys/options` | `publicKey` pour `navigator.credentials.create`, valable 5 minutes | oui | `403 auth.factor_required` (équipe sans TOTP) |
@@ -78,9 +109,7 @@ il y a moins de 10 minutes, à la connexion ou avec `POST /api/v1/auth/reauthent
   facteur reste.
 - Les lignes de journal `totp.enabled`, `totp.disabled` et `recovery_codes.regenerated` nomment
   l'utilisateur, jamais un secret ni un code.
-- **Aucune limite d'essais pour l'instant** (#504). La confirmation demande une réauthentification récente :
-  une session volée ne suffit donc pas pour essayer des codes sur un enrôlement en attente ; une session
-  ouverte depuis moins de 10 minutes le peut encore, sans borne. Un enrôlement en attente n'expire pas.
+- Les codes faux à la confirmation sont limités (ci-dessus). Un enrôlement en attente n'expire pas.
 
 ## Essayer
 

@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -51,6 +52,37 @@ func TestOnlyProductionHidesTheDocs(t *testing.T) {
 	for environment, want := range map[string]bool{"production": true, "staging": false, "development": false} {
 		if got := (Config{Environment: environment}).hidesDocs(); got != want {
 			t.Errorf("%s hides the docs: %t, want %t", environment, got, want)
+		}
+	}
+}
+
+func TestEveryLimitOfTheSecondFactorMustBeSet(t *testing.T) {
+	valid := Config{
+		LoginAccountLimit: 1, LoginIPLimit: 1, LoginEmailLimit: 1, LoginWindow: time.Minute, LoginEmailWindow: time.Minute,
+		RegisterAccountLimit: 1, RegisterIPLimit: 1, RegisterWindow: time.Minute,
+		ConfirmTokenLimit: 1, ConfirmIPLimit: 1, ConfirmWindow: time.Minute,
+		SecondStepAccountLimit: 1, SecondStepIPLimit: 1, SecondStepEmailLimit: 1, SecondStepWindow: time.Minute, SecondStepEmailWindow: time.Minute,
+		TOTPConfirmAccountLimit: 1, TOTPConfirmIPLimit: 1, TOTPConfirmWindow: time.Minute,
+		RunUserLimit: 1, RunWindow: time.Minute,
+		RedisTimeout: time.Second,
+	}
+	if err := valid.checkLimits(); err != nil {
+		t.Fatal(err)
+	}
+	for name, unset := range map[string]func(*Config){
+		"GATEWAY_SECOND_STEP_ACCOUNT_LIMIT":  func(c *Config) { c.SecondStepAccountLimit = 0 },
+		"GATEWAY_SECOND_STEP_IP_LIMIT":       func(c *Config) { c.SecondStepIPLimit = 0 },
+		"GATEWAY_SECOND_STEP_EMAIL_LIMIT":    func(c *Config) { c.SecondStepEmailLimit = 0 },
+		"GATEWAY_SECOND_STEP_WINDOW":         func(c *Config) { c.SecondStepWindow = 0 },
+		"GATEWAY_SECOND_STEP_EMAIL_WINDOW":   func(c *Config) { c.SecondStepEmailWindow = 0 },
+		"GATEWAY_TOTP_CONFIRM_ACCOUNT_LIMIT": func(c *Config) { c.TOTPConfirmAccountLimit = 0 },
+		"GATEWAY_TOTP_CONFIRM_IP_LIMIT":      func(c *Config) { c.TOTPConfirmIPLimit = 0 },
+		"GATEWAY_TOTP_CONFIRM_WINDOW":        func(c *Config) { c.TOTPConfirmWindow = 0 },
+	} {
+		c := valid
+		unset(&c)
+		if err := c.checkLimits(); err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("%s unset: %v", name, err)
 		}
 	}
 }

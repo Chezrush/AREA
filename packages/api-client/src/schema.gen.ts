@@ -143,7 +143,9 @@ export interface paths {
          *     opens one session and takes 5 attempts; then give the password again. A code of the
          *     authenticator application works once. `session` is as on `/v1/auth/login`. Clients ignore the
          *     methods they do not know. Codes: `auth.invalid_second_step` (wrong or already used code, or
-         *     a method that the account does not have), `auth.challenge_expired`.
+         *     a method that the account does not have), `auth.challenge_expired`, `auth.rate_limited` (too
+         *     many failed second steps from this address). `/v1/auth/login` answers `auth.rate_limited` too,
+         *     with a right password, once an account has had too many challenges.
          */
         post: operations["loginSecondStep"];
         delete?: never;
@@ -281,7 +283,7 @@ export interface paths {
          *     disabled. Asks for a recent re-authentication. There is no `Idempotency-Key` on purpose: a replay must not return stored codes;
          *     if the answer is lost, ask for new codes. Codes: `auth.unauthenticated`,
          *     `auth.reauthentication_required`, `auth.invalid_second_step`, `auth.enrolment_not_started`,
-         *     `auth.factor_already_enabled`.
+         *     `auth.factor_already_enabled`, `auth.rate_limited` (too many wrong codes).
          */
         post: operations["confirmTotpEnrolment"];
         delete?: never;
@@ -2488,6 +2490,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Error"];
         };
     };
@@ -2670,6 +2673,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
+            429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Error"];
         };
     };

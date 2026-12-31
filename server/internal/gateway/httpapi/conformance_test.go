@@ -74,6 +74,7 @@ var operationCodes = map[string]map[int][]string{
 	"loginSecondStep": {
 		401: {"auth.invalid_second_step", "auth.challenge_expired"},
 		422: {"request.validation_failed"},
+		429: {"auth.rate_limited"},
 	},
 	"reauthenticate": {
 		401: {"auth.unauthenticated", "auth.invalid_credentials"},
@@ -91,6 +92,7 @@ var operationCodes = map[string]map[int][]string{
 		403: {"auth.reauthentication_required"},
 		409: {"auth.enrolment_not_started", "auth.factor_already_enabled"},
 		422: {"request.validation_failed"},
+		429: {"auth.rate_limited"},
 	},
 	"disableTotp": {
 		401: {"auth.unauthenticated"},
@@ -565,6 +567,7 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "loginSecondStep", status: 401, code: apperr.AuthInvalidSecondStep, arrange: secondStepAnswers(apperr.AuthInvalidSecondStep)},
 		{operation: "loginSecondStep", status: 401, code: apperr.AuthChallengeExpired, arrange: secondStepAnswers(apperr.AuthChallengeExpired)},
 		{operation: "loginSecondStep", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "loginSecondStep", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
 		{operation: "loginSecondStep", status: 503, code: apperr.ServerUnavailable, arrange: secondStepAnswers(apperr.ServerUnavailable)},
 
 		{operation: "reauthenticate", status: 200},
@@ -593,6 +596,7 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "confirmTotpEnrolment", status: 403, code: apperr.AuthReauthenticationRequired, arrange: factorsAnswer(apperr.AuthReauthenticationRequired)},
 		{operation: "confirmTotpEnrolment", status: 409, code: apperr.AuthEnrolmentNotStarted, arrange: factorsAnswer(apperr.AuthEnrolmentNotStarted)},
 		{operation: "confirmTotpEnrolment", status: 409, code: apperr.AuthFactorAlreadyEnabled, arrange: factorsAnswer(apperr.AuthFactorAlreadyEnabled)},
+		{operation: "confirmTotpEnrolment", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
 		{operation: "confirmTotpEnrolment", status: 503, code: apperr.ServerUnavailable, arrange: factorsAnswer(apperr.ServerUnavailable)},
 
 		{operation: "disableTotp", status: 204},

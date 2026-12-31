@@ -70,9 +70,15 @@ func (s *Server) StartTotpEnrolment(ctx context.Context, _ StartTotpEnrolmentReq
 
 // ConfirmTotpEnrolment implements POST /v1/auth/factors/totp/confirm.
 func (s *Server) ConfirmTotpEnrolment(ctx context.Context, request ConfirmTotpEnrolmentRequestObject) (ConfirmTotpEnrolmentResponseObject, error) {
+	account, _ := ctx.Value(accountKey{}).(*identityv1.User)
+	attempt, err := s.auth.allowTOTPConfirm(ctx, account.GetId())
+	if err != nil {
+		return nil, err
+	}
 	callCtx, cancel, token := s.identityCall(ctx)
 	defer cancel()
 	res, err := s.identity.ConfirmTotpEnrolment(callCtx, &identityv1.ConfirmTotpEnrolmentRequest{SessionToken: token, Code: request.Body.Code})
+	attempt.done(ctx, err, userAttrs(account)...)
 	if err != nil {
 		return nil, err
 	}
