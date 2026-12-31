@@ -35,6 +35,10 @@ type fakeIdentity struct {
 	reauthenticate *identityv1.ReauthenticateRequest
 	reauthUser     string
 	reauthErr      error
+	// factorToken is the session token of the last call about the second factor, factorUser the
+	// user that its context carried, confirmCode the code given, and factorErr their answer.
+	factorToken, factorUser, confirmCode string
+	factorErr                            error
 }
 
 func (f *fakeIdentity) Register(_ context.Context, in *identityv1.RegisterRequest, _ ...grpc.CallOption) (*identityv1.RegisterResponse, error) {

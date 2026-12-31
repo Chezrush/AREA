@@ -17,6 +17,9 @@ type Kind string
 const (
 	FactorReset Kind = "factor_reset" // the second factor of an account was reset
 	RoleChanged Kind = "role_changed" // the platform roles of an account changed
+
+	FactorEnabled  Kind = "factor_enabled"  // a second factor was enabled
+	FactorDisabled Kind = "factor_disabled" // the second factor was removed by its user
 )
 
 // ErrInvalid refuses an event that cannot be handled.
@@ -40,7 +43,7 @@ func (e *Event) Validate() error {
 	switch {
 	case e.UserID == uuid.Nil() || e.Key == "" || e.OccurredAt.IsZero():
 		return fmt.Errorf("%w: %s needs a user, a key and a time", ErrInvalid, e.Kind)
-	case e.Kind == FactorReset:
+	case e.Kind == FactorReset, e.Kind == FactorEnabled, e.Kind == FactorDisabled:
 		return nil
 	case e.Kind == RoleChanged && len(e.RolesAdded)+len(e.RolesRemoved) > 0:
 		return nil

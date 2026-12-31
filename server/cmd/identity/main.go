@@ -73,8 +73,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	if rt.DatabaseURL == "" {
 		return service.Process{}, errors.New("identity: DATABASE_URL is required")
 	}
-	// Read now, although no route enrolls yet: a missing or wrong key must stop the start-up, not
-	// the first enrolment.
+	// A missing or wrong key must stop the start-up, not the first enrolment.
 	totpEnvelope, err := cfg.TOTPEnvelope()
 	if err != nil {
 		return service.Process{}, err
@@ -107,7 +106,8 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		pool.Close()
 		return service.Process{}, err
 	}
-	accounts := app.New(store, sender, clock.System{}, app.Settings{
+	outbox := postgres.NewOutbox(eventjobs.NewQueue(jobs))
+	accounts := app.New(store.WithOutbox(outbox), totpEnvelope, sender, clock.System{}, app.Settings{
 		Sessions: session.Settings{
 			User:       session.Lifetimes{Idle: cfg.SessionIdleTTL, Max: cfg.SessionMaxTTL},
 			BackOffice: session.Lifetimes{Idle: cfg.BackOfficeSessionIdleTTL, Max: cfg.BackOfficeSessionMaxTTL},

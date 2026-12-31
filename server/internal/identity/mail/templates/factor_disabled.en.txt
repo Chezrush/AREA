@@ -1,0 +1,6 @@
+The second step of your AREA account is disabled
+Hello,
+
+The authenticator application was removed from your AREA account, and its recovery codes no longer work.
+
+If you did not do this, contact the AREA team.

@@ -70,15 +70,24 @@ type Settings struct {
 	ReauthWindow    time.Duration // how long a proof of identity is recent
 }
 
+// Store is what identity keeps.
+type Store interface {
+	storage.Store
+	totp.Store
+	recovery.Store
+}
+
 // Accounts runs the use cases.
 type Accounts struct {
 	accounts *password.Accounts
 	sessions *session.Sessions
 	reauth   *session.Reauthentication
+	totp     *totp.Authenticator
+	codes    *recovery.Codes
 }
 
-// New returns the use cases.
-func New(store storage.Store, mailer password.Mailer, clock password.Clock, settings Settings, logger *slog.Logger) *Accounts {
+// New returns the use cases. cipher seals the TOTP secrets.
+func New(store Store, cipher totp.Cipher, mailer password.Mailer, clock password.Clock, settings Settings, logger *slog.Logger) *Accounts {
 	accounts := password.New(store, Secrets{}, mailer, clock, password.Settings{
 		ConfirmationTTL: settings.ConfirmationTTL,
 		SendTimeout:     settings.SendTimeout,
@@ -87,7 +96,11 @@ func New(store storage.Store, mailer password.Mailer, clock password.Clock, sett
 	}, logger)
 	sessions := session.New(store, Secrets{}, clock, settings.Sessions)
 	reauth := session.NewReauthentication(sessions, store, settings.ReauthWindow)
-	return &Accounts{accounts: accounts, sessions: sessions, reauth: reauth}
+	return &Accounts{
+		accounts: accounts, sessions: sessions, reauth: reauth,
+		totp:  totp.New(store, cipher, Secrets{}, clock, totpIssuer, logger),
+		codes: recovery.New(store, Secrets{}, clock, logger),
+	}
 }
 
 // Register creates an unconfirmed account and sends the confirmation email.

@@ -165,6 +165,8 @@ var implemented = map[string]bool{
 	"getRunStats": true, "listDeadLetters": true, "getDeadLetter": true, "replayRun": true,
 	"replayDeadLetter": true, "importWorkflow": true, "listTemplates": true, "getTemplate": true,
 	"installTemplate": true,
+	"getFactors":      true, "startTotpEnrolment": true, "confirmTotpEnrolment": true, "disableTotp": true,
+	"regenerateRecoveryCodes": true,
 }
 
 // validBodies holds a request body that the contract accepts, per operation.
@@ -177,6 +179,8 @@ var validBodies = map[string]string{
 	"importWorkflow":     `{"file":{}}`,
 	"installTemplate":    `{}`,
 	"setWorkflowEnabled": `{"enabled":true}`,
+
+	"confirmTotpEnrolment": `{"code":"123456"}`,
 }
 
 const workflowBody = `{"name":"a","graph":{"nodes":[{"id":"trigger","kind":"trigger"}],"edges":[]}}`

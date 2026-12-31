@@ -41,9 +41,9 @@ export interface SessionProviderProps {
 
 /**
  * Holds the session token and the API client of the configured server. A `401` on a request that
- * carried the token ends the session, except the refusal of a wrong password asked again while
- * signed in (`auth.invalid_credentials`); so does changing the server, since the token belongs to the
- * previous one.
+ * carried the token ends the session, except the refusal of a wrong password or second-step code
+ * asked while signed in (`auth.invalid_credentials`, `auth.invalid_second_step`); so does changing
+ * the server, since the token belongs to the previous one.
  */
 export function SessionProvider({ children }: SessionProviderProps) {
   const { address } = useServerAddress();
@@ -111,7 +111,10 @@ export function SessionProvider({ children }: SessionProviderProps) {
           .clone()
           .json()
           .catch(() => null)) as { code?: unknown } | null;
-        if (problem?.code !== 'auth.invalid_credentials') {
+        if (
+          problem?.code !== 'auth.invalid_credentials' &&
+          problem?.code !== 'auth.invalid_second_step'
+        ) {
           void signOut('auth.unauthenticated');
         }
       },

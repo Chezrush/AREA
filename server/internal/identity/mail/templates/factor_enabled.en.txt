@@ -1,0 +1,6 @@
+The second step of your AREA account is enabled
+Hello,
+
+An authenticator application was added to your AREA account. You were given 10 recovery codes: keep them in a safe place, each one works once if you lose the application.
+
+If you did not do this, contact the AREA team.

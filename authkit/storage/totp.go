@@ -27,7 +27,7 @@ type TOTP interface { //nolint:iface // the port that the adapters implement and
 	// returns ErrTOTPEnabled when the account has a confirmed one.
 	SavePendingTOTP(ctx context.Context, pending TOTPCredential) error
 	// ConfirmTOTP confirms the pending secret that is still credential.SecretSealed, records step
-	// as used and replaces the recovery codes, all or nothing. It returns ErrNotFound when that
+	// as used, replaces the recovery codes and reports the change, all or nothing. It returns ErrNotFound when that
 	// secret is no longer pending.
 	ConfirmTOTP(ctx context.Context, credential TOTPCredential, step int64, codeHashes [][]byte, now time.Time) error
 	// UseTOTPStep records a time step of a confirmed secret. It returns ErrNotFound when that
@@ -36,7 +36,7 @@ type TOTP interface { //nolint:iface // the port that the adapters implement and
 	// ReopenTOTP uses up a recovery code and puts pending in place of the secret of the account,
 	// confirmed or not, all or nothing. It returns ErrNotFound when the code cannot be used.
 	ReopenTOTP(ctx context.Context, pending TOTPCredential, codeHash []byte, now time.Time) error
-	// DeleteTOTP removes a confirmed secret and the recovery codes. It returns ErrNotFound when
-	// the account has no confirmed secret.
-	DeleteTOTP(ctx context.Context, userID uuid.UUID) error
+	// DeleteTOTP removes a confirmed secret and the recovery codes, and reports the change, all
+	// or nothing. It returns ErrNotFound when the account has no confirmed secret.
+	DeleteTOTP(ctx context.Context, userID uuid.UUID, now time.Time) error
 }

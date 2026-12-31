@@ -225,7 +225,7 @@ func (a *Authenticator) Disable(ctx context.Context, userID uuid.UUID) error {
 	if (principal.Principal{UserID: userID, Roles: roles}).Staff() {
 		return ErrStaffFactor
 	}
-	err = a.store.DeleteTOTP(ctx, userID)
+	err = a.store.DeleteTOTP(ctx, userID, a.clock.Now())
 	if errors.Is(err, storage.ErrNotFound) {
 		return ErrNotEnabled
 	}

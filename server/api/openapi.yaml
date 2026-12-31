@@ -299,6 +299,123 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/auth/factors:
+    get:
+      operationId: getFactors
+      tags: [Authentication]
+      summary: Second factors of the account
+      description: "Returns no secret. Code: `auth.unauthenticated`."
+      responses:
+        "200":
+          description: What protects the account besides its password.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Factors" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/factors/totp:
+    post:
+      operationId: startTotpEnrolment
+      tags: [Authentication]
+      summary: Start the enrolment of an authenticator application
+      description: |
+        Draws a new secret, in place of an unconfirmed one, and returns it this once: no other
+        response holds it. TOTP stays disabled until the enrolment is confirmed. Asks for a recent
+        re-authentication. There is no `Idempotency-Key` on purpose: a replay must not return a
+        stored secret. Codes: `auth.unauthenticated`, `auth.reauthentication_required`,
+        `auth.factor_already_enabled`.
+      responses:
+        "200":
+          description: The secret for the application.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TotpEnrolment" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: disableTotp
+      tags: [Authentication]
+      summary: Remove the authenticator application
+      description: |
+        Removes the secret and the recovery codes. Asks for a recent re-authentication. A staff
+        member cannot remove it. Codes: `auth.unauthenticated`, `auth.reauthentication_required`,
+        `auth.factor_required`, `auth.factor_not_enabled`.
+      responses:
+        "204":
+          description: The second step is disabled.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/factors/totp/confirm:
+    post:
+      operationId: confirmTotpEnrolment
+      tags: [Authentication]
+      summary: Enable TOTP with a code of the application
+      description: |
+        Returns the ten recovery codes of the account, this once. A wrong code leaves TOTP
+        disabled. Asks for a recent re-authentication. There is no `Idempotency-Key` on purpose: a replay must not return stored codes;
+        if the answer is lost, ask for new codes. Codes: `auth.unauthenticated`,
+        `auth.reauthentication_required`, `auth.invalid_second_step`, `auth.enrolment_not_started`,
+        `auth.factor_already_enabled`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              additionalProperties: false
+              properties:
+                code: { type: string, minLength: 1, maxLength: 16, description: "Six digits; spaces are ignored." }
+      responses:
+        "200":
+          description: TOTP is enabled.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecoveryCodes" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/factors/recovery-codes:
+    post:
+      operationId: regenerateRecoveryCodes
+      tags: [Authentication]
+      summary: Replace the recovery codes
+      description: |
+        Returns ten new codes, this once; the old ones stop working. Asks for a recent
+        re-authentication. There is no `Idempotency-Key` on purpose: a replay must not return
+        stored codes. Codes: `auth.unauthenticated`, `auth.reauthentication_required`,
+        `auth.factor_not_enabled`.
+      responses:
+        "200":
+          description: The new codes.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RecoveryCodes" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/connections:
     get:
       operationId: listConnections
@@ -1532,7 +1649,7 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     Unauthorized:
-      description: No valid session, or wrong credentials.
+      description: No valid session, wrong credentials, or a wrong second-step code.
       headers:
         X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
@@ -1542,6 +1659,7 @@ components:
       description: |
         The credentials are valid but the account may not do this. On a sensitive account action,
         `auth.reauthentication_required`: confirm who you are on `/v1/auth/reauthenticate`, then retry.
+        `auth.factor_required` when a staff member tries to remove their second factor.
       headers:
         X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
@@ -1557,7 +1675,8 @@ components:
     Conflict:
       description: |
         The request conflicts with an earlier one with the same `Idempotency-Key`, with the state of the
-        resource, a limit of the account is reached, or a service is not connected.
+        resource, a limit of the account is reached, a service is not connected, or the second factor of
+        the account is not in the state that the operation needs.
       headers:
         X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
@@ -1865,6 +1984,40 @@ components:
         reauthenticatedUntil:
           allOf: [{ $ref: "#/components/schemas/Timestamp" }]
           description: Until when this session may do sensitive account actions.
+    Factors:
+      type: object
+      required: [totp, recoveryCodes]
+      additionalProperties: false
+      properties:
+        totp:
+          type: object
+          required: [enabled]
+          additionalProperties: false
+          properties:
+            enabled: { type: boolean }
+            enabledAt: { $ref: "#/components/schemas/Timestamp" }
+        recoveryCodes:
+          type: object
+          required: [remaining]
+          additionalProperties: false
+          properties:
+            remaining: { type: integer, minimum: 0, description: Unused codes. }
+    TotpEnrolment:
+      type: object
+      required: [uri, secret]
+      additionalProperties: false
+      properties:
+        uri: { type: string, format: uri, description: "`otpauth://` URI, often shown as a QR code. It holds the secret." }
+        secret: { type: string, description: "The same secret in base32, to type by hand." }
+    RecoveryCodes:
+      type: object
+      required: [recoveryCodes]
+      additionalProperties: false
+      properties:
+        recoveryCodes:
+          type: array
+          description: "Single-use codes, `XXXX-XXXX-XXXX-XXXX`."
+          items: { type: string }
     Connection:
       type: object
       required: [id, serviceId, status, createdAt]

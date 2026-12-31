@@ -185,7 +185,7 @@ var accountHash = crypto.HashPassword(password)
 
 // failingSessions cannot store or delete a session.
 type failingSessions struct {
-	storage.Store
+	app.Store
 	err error
 }
 

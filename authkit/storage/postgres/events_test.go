@@ -110,3 +110,42 @@ func TestOutboxFailures(t *testing.T) {
 		t.Fatalf("events = %d, want none", n)
 	}
 }
+
+func TestASecondFactorChangeIsReportedWithIt(t *testing.T) {
+	ctx := t.Context()
+	pool, plain := newStore(t)
+	user := uuid.UUID(createUser(t, plain, "ada@example.org").ID.Bytes)
+	q := &jobs{}
+	store := postgres.New(pool).WithOutbox(postgres.NewOutbox(q))
+	confirm := func() error {
+		pending := storage.TOTPCredential{UserID: user, SecretSealed: []byte("sealed"), KeyID: "key", CreatedAt: now}
+		if err := store.SavePendingTOTP(ctx, pending); err != nil {
+			t.Fatal(err)
+		}
+		return store.ConfirmTOTP(ctx, pending, 1, [][]byte{[]byte("code")}, now)
+	}
+
+	q.err = errors.New("queue is down")
+	if err := confirm(); err == nil {
+		t.Fatal("confirmed without its event")
+	}
+	if credential, err := store.TOTPCredential(ctx, user); err != nil || !credential.ConfirmedAt.IsZero() || countEvents(t, pool) != 0 {
+		t.Fatalf("the failed confirmation was kept: %v", err)
+	}
+	q.err = nil
+	if err := confirm(); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.DeleteTOTP(ctx, user, now); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range q.ids[1:] {
+		event, err := store.Event(ctx, id)
+		if err != nil || event.UserID != user || !event.OccurredAt.Equal(now) {
+			t.Fatalf("Event() = %+v, %v", event, err)
+		}
+	}
+	if countEvents(t, pool) != 2 {
+		t.Fatalf("%d events, want one per change", countEvents(t, pool))
+	}
+}

@@ -186,6 +186,10 @@ func TestEventEmailsInBothLanguages(t *testing.T) {
 	}{
 		{"reset en", "en", events.Event{Kind: events.FactorReset}, "The second factor of your AREA account was reset", "Set up a new one", ""},
 		{"reset fr", "fr", events.Event{Kind: events.FactorReset}, "Le second facteur de votre compte AREA a été réinitialisé", "Configurez-en un nouveau", ""},
+		{"enabled en", "en", events.Event{Kind: events.FactorEnabled}, "The second step of your AREA account is enabled", "10 recovery codes", ""},
+		{"enabled fr", "fr", events.Event{Kind: events.FactorEnabled}, "La seconde étape de votre compte AREA est activée", "10 codes de secours", ""},
+		{"disabled en", "en", events.Event{Kind: events.FactorDisabled}, "The second step of your AREA account is disabled", "was removed", ""},
+		{"disabled fr", "fr", events.Event{Kind: events.FactorDisabled}, "La seconde étape de votre compte AREA est désactivée", "a été retirée", ""},
 		{"roles en", "", roles, "The roles of your AREA account changed", "Roles added: support, ops", "Roles removed"},
 		{"roles fr", "fr", removed, "Les rôles de votre compte AREA ont changé", "Rôles retirés : support", "Rôles ajoutés"},
 	}
@@ -225,7 +229,7 @@ func TestEventEmailWithoutTemplate(t *testing.T) {
 // Every supported language has every message: a new one cannot fall back to English unnoticed.
 func TestEverySupportedLanguageHasEveryTemplate(t *testing.T) {
 	for _, language := range lang.Supported() {
-		for _, message := range []string{"confirm", string(events.FactorReset), string(events.RoleChanged)} {
+		for _, message := range []string{"confirm", string(events.FactorReset), string(events.RoleChanged), string(events.FactorEnabled), string(events.FactorDisabled)} {
 			if _, err := fs.Stat(os.DirFS("templates"), message+"."+language+".txt"); err != nil {
 				t.Error(err)
 			}

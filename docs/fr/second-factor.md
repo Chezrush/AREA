@@ -1,11 +1,51 @@
 # Second facteur : application d'authentification et codes de secours
 
-La partie bibliothèque du second facteur ([ADR 0027](adr/0027-identity-library.md)).
+Le second facteur d'un compte ([ADR 0027](adr/0027-identity-library.md)) : la bibliothèque
+(`authkit/secondfactor`), les appels d'`identity` et les routes publiques.
 
-**Ce qui existe aujourd'hui** : `authkit/secondfactor/totp` et `authkit/secondfactor/recovery`, leurs deux
-tables et la clé de chiffrement d'`identity`. **Aucune route ne les appelle encore** : personne ne peut
-activer un second facteur, et la connexion n'en demande aucun. Les routes, les e-mails, la
-réauthentification et la limite d'essais arrivent avec #500, #501 et #502. Les passkeys sont #505.
+**Ce qui existe aujourd'hui** : un utilisateur connecté peut enrôler une application d'authentification,
+obtenir des codes de secours, les remplacer et retirer l'application. **La connexion ne demande encore
+aucun second facteur** (#502), et rien n'emploie donc un code de secours par l'API. Aucun écran client
+n'existe (#508, #512). L'enrôlement de l'équipe à la connexion est #673, les passkeys #505.
+
+## Routes
+
+Toutes demandent une session. « Récente » veut dire que l'utilisateur a prouvé qui il est sur cette session
+il y a moins de 10 minutes, à la connexion ou avec `POST /api/v1/auth/reauthenticate`
+(`403 auth.reauthentication_required` sinon).
+
+| Route | Effet | Récente | Erreurs propres |
+| --- | --- | --- | --- |
+| `GET /api/v1/auth/factors` | TOTP activé et depuis quand, codes de secours restants. Aucun secret | non | |
+| `POST /api/v1/auth/factors/totp` | Un nouveau secret et son URI `otpauth://`, cette seule fois | oui | `409 auth.factor_already_enabled` |
+| `POST /api/v1/auth/factors/totp/confirm` | `{"code":"123456"}` active le TOTP et rend dix codes de secours, cette seule fois | oui | `401 auth.invalid_second_step`, `409 auth.enrolment_not_started`, `409 auth.factor_already_enabled` |
+| `DELETE /api/v1/auth/factors/totp` | Supprime le secret et les codes | oui | `409 auth.factor_not_enabled`, `403 auth.factor_required` (équipe) |
+| `POST /api/v1/auth/factors/recovery-codes` | Dix nouveaux codes ; les anciens cessent de marcher | oui | `409 auth.factor_not_enabled` |
+
+- Aucune ne prend d'`Idempotency-Key` : un rejeu ne doit rendre ni secret ni codes stockés. Si la réponse de
+  la confirmation est perdue, demander de nouveaux codes.
+- Activer et retirer le TOTP envoient un e-mail dans la langue du compte, par
+  l'[outbox](architecture/README.md) : l'événement est écrit dans la transaction du changement.
+- Les lignes de journal `totp.enabled`, `totp.disabled` et `recovery_codes.regenerated` nomment
+  l'utilisateur, jamais un secret ni un code.
+- **Aucune limite d'essais pour l'instant** (#504). La confirmation demande une réauthentification récente :
+  une session volée ne suffit donc pas pour essayer des codes sur un enrôlement en attente ; une session
+  ouverte depuis moins de 10 minutes le peut encore, sans borne. Un enrôlement en attente n'expire pas.
+
+## Essayer
+
+La pile lancée (`make dev`), avec `$TOKEN` issu d'une connexion `"session":"bearer"` de moins de dix
+minutes :
+
+```sh
+curl -i -X POST http://localhost:8080/api/v1/auth/factors/totp -H "Authorization: Bearer $TOKEN"
+# ajouter `secret` à une application d'authentification, puis donner son code
+curl -i http://localhost:8080/api/v1/auth/factors/totp/confirm -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"code":"123456"}'
+curl -i http://localhost:8080/api/v1/auth/factors -H "Authorization: Bearer $TOKEN"
+```
+
+L'e-mail arrive dans Mailpit, le serveur de courrier de développement de la pile.
 
 ## Ce que fait la bibliothèque
 
@@ -49,12 +89,14 @@ sans elle, et refuse hors développement la clé publique de `.env.example`. La 
 sans elle, chaque utilisateur enrôlé doit employer un code de secours et s'enrôler de nouveau. Aucun outil
 ne change encore la clé.
 
-## Essayer
+## Vérifier
 
 ```sh
 make -C authkit test
+make -C server test
 ```
 
 Les tests de `authkit/secondfactor` exécutent les appels ci-dessus sur un vrai PostgreSQL : mauvais code, pas
 rejoué, un même code envoyé huit fois en même temps, secret recopié sur un autre compte ou modifié d'un
-octet.
+octet. Ceux de `server/internal/identity/app` enrôlent, confirment et retirent par `identity`, avec les
+événements, et le test de conformité du gateway couvre chaque route et chaque erreur.

@@ -36,6 +36,11 @@ const (
 	AuthInvalidConfirmationToken Code = "auth.invalid_confirmation_token" //nolint:gosec // G101: an error code, not a credential
 	AuthRateLimited              Code = "auth.rate_limited"
 	AuthReauthenticationRequired Code = "auth.reauthentication_required"
+	AuthInvalidSecondStep        Code = "auth.invalid_second_step"
+	AuthFactorAlreadyEnabled     Code = "auth.factor_already_enabled"
+	AuthFactorNotEnabled         Code = "auth.factor_not_enabled"
+	AuthEnrolmentNotStarted      Code = "auth.enrolment_not_started"
+	AuthFactorRequired           Code = "auth.factor_required"
 	ConnectionNotFound           Code = "connection.not_found"
 	ConnectionNeedsReauth        Code = "connection.needs_reauth"
 	ConnectionInvalidState       Code = "connection.invalid_state"
@@ -116,6 +121,11 @@ var table = map[Code]mapping{
 	AuthInvalidConfirmationToken: {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	AuthRateLimited:              {codes.ResourceExhausted, http.StatusTooManyRequests},
 	AuthReauthenticationRequired: {codes.PermissionDenied, http.StatusForbidden},
+	AuthInvalidSecondStep:        {codes.Unauthenticated, http.StatusUnauthorized},
+	AuthFactorAlreadyEnabled:     {codes.FailedPrecondition, http.StatusConflict},
+	AuthFactorNotEnabled:         {codes.FailedPrecondition, http.StatusConflict},
+	AuthEnrolmentNotStarted:      {codes.FailedPrecondition, http.StatusConflict},
+	AuthFactorRequired:           {codes.PermissionDenied, http.StatusForbidden},
 	ConnectionNotFound:           {codes.NotFound, http.StatusNotFound},
 	ConnectionNeedsReauth:        {codes.FailedPrecondition, http.StatusConflict},
 	ConnectionInvalidState:       {codes.InvalidArgument, http.StatusBadRequest},
