@@ -7,7 +7,8 @@ type, stored in another table: the owner of a team is nothing on the platform.
 **What exists today**: the types (`authkit/principal`), the rules (`authkit/access`), the
 `identity.staff_roles` table and the command line below. A role changes the sign-in: the account gets a
 session only with a confirmed TOTP, which it enrolls at sign-in ([second factor](second-factor.md)), and its
-sessions of one step end. No route checks a role yet: the guard of
+sessions of one step end. Only a staff account can have a back-office session
+([second factor](second-factor.md#back-office-sign-in)). No route checks a role yet: the guard of
 `gateway` and the back-office routes come with their own tickets (#423).
 
 ## Roles
@@ -96,5 +97,6 @@ must be able to send e-mail.
 ```
 you@example.org holds: [owner]
 removed: the authenticator application, 10 recovery codes, 1 passkeys, 2 sessions
-``` Nothing records these changes yet: the
-audit log is a later ticket.
+```
+
+Nothing records these changes yet: the audit log is a later ticket.

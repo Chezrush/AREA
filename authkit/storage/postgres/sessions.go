@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/Chezrush/AREA/authkit/principal"
 	"github.com/Chezrush/AREA/authkit/storage"
 	"github.com/Chezrush/AREA/authkit/storage/postgres/db"
 )
@@ -38,9 +39,24 @@ func (s *Store) CreateSession(ctx context.Context, session storage.NewSession) e
 		return fmt.Errorf("create session: %w", err)
 	}
 	if created == 0 {
-		return storage.ErrChallengeSpent
+		return s.notCreated(ctx, &session)
 	}
 	return nil
+}
+
+// notCreated says why CreateSession wrote nothing.
+func (s *Store) notCreated(ctx context.Context, session *storage.NewSession) error {
+	if !session.BackOffice {
+		return storage.ErrChallengeSpent
+	}
+	roles, err := s.queries.ListStaffRoles(ctx, id(session.UserID))
+	if err != nil {
+		return fmt.Errorf("create session: %w", err)
+	}
+	if session.SecondFactor == nil || len(roles) == 0 {
+		return storage.ErrBackOfficeRefused
+	}
+	return storage.ErrChallengeSpent
 }
 
 // Session returns the unexpired session of a token hash, without its token.
@@ -64,6 +80,9 @@ func (s *Store) Session(ctx context.Context, tokenHash []byte, now time.Time) (s
 		ExpiresAt:      row.ExpiresAt.Time.UTC(),
 		BackOffice:     row.BackOffice,
 		AssuranceLevel: int(row.Aal),
+	}
+	for _, role := range row.Roles {
+		session.Roles = append(session.Roles, principal.Role(role))
 	}
 	if row.SecondFactorAt.Valid {
 		session.SecondFactor = &storage.SecondFactor{Method: row.SecondFactorMethod.String, At: row.SecondFactorAt.Time.UTC()}

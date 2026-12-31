@@ -14,6 +14,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/Chezrush/AREA/authkit/principal"
 	"github.com/Chezrush/AREA/authkit/session"
 	"github.com/Chezrush/AREA/authkit/storage"
 	"github.com/Chezrush/AREA/authkit/verification"
@@ -62,6 +63,8 @@ type Store interface {
 	storage.LoginChallenges
 	// HasSecondFactor reports a confirmed factor, whether or not a method of the sign-in offers it.
 	HasSecondFactor(ctx context.Context, userID uuid.UUID) (bool, error)
+	// Roles returns the platform roles of an account, none for a user of the product.
+	Roles(ctx context.Context, userID uuid.UUID) ([]principal.Role, error)
 }
 
 // Clock is the time source.
@@ -117,10 +120,29 @@ type Challenge struct {
 // Challenge is called once the password of an account is right. It returns nil when the account has
 // no second factor: the caller opens the session. An account with a factor that no method offers
 // still gets a challenge, never a session: only its recovery codes, if any, pass it.
-func (l *Login) Challenge(ctx context.Context, userID uuid.UUID) (*Challenge, error) {
+//
+// backOffice asks for a back-office session, which the challenge records. It is then never nil
+// without an error: session.ErrBackOfficeRefused refuses an account that is not one of the staff or
+// has no second factor.
+func (l *Login) Challenge(ctx context.Context, userID uuid.UUID, backOffice bool) (*Challenge, error) {
+	if backOffice {
+		roles, err := l.store.Roles(ctx, userID)
+		if err != nil {
+			return nil, fmt.Errorf("second step: %w", err)
+		}
+		if !(principal.Principal{UserID: userID, Roles: roles}).Staff() {
+			return nil, session.ErrBackOfficeRefused
+		}
+	}
 	required, err := l.Required(ctx, userID)
-	if err != nil || !required {
+	if err != nil {
 		return nil, err
+	}
+	if !required {
+		if backOffice {
+			return nil, session.ErrBackOfficeRefused
+		}
+		return nil, nil //nolint:nilnil // no factor, no challenge: the caller opens the session
 	}
 	methods, err := l.methodsOf(ctx, userID)
 	if err != nil {
@@ -131,6 +153,7 @@ func (l *Login) Challenge(ctx context.Context, userID uuid.UUID) (*Challenge, er
 	challenge := &Challenge{Token: token.Value, Methods: methods, ExpiresAt: now.Add(ChallengeLifetime)}
 	err = l.store.CreateLoginChallenge(ctx, storage.NewLoginChallenge{
 		ID: uuid.NewV7(), UserID: userID, TokenHash: token.Hash, CreatedAt: now, ExpiresAt: challenge.ExpiresAt,
+		BackOffice: backOffice,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("open login challenge: %w", err)
@@ -195,11 +218,13 @@ func (l *Login) Complete(ctx context.Context, token, method string, proof Proof)
 			sessions = sessions.In(tx)
 		}
 		completed.Opened, err = sessions.Open(ctx, session.Opening{
-			UserID: challenge.User.ID, SecondFactor: &completed.SecondFactor, ChallengeID: challenge.ID,
+			UserID: challenge.User.ID, BackOffice: challenge.BackOffice,
+			SecondFactor: &completed.SecondFactor, ChallengeID: challenge.ID,
 		})
 		return err
 	})
-	if errors.Is(err, storage.ErrChallengeSpent) {
+	// A role removed since the password ends a back-office sign-in.
+	if errors.Is(err, storage.ErrChallengeSpent) || errors.Is(err, session.ErrBackOfficeRefused) {
 		return Completed{}, ErrChallengeExpired
 	}
 	if errors.Is(err, ErrRefused) {

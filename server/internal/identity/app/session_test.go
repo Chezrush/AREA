@@ -27,7 +27,7 @@ func (f *fixture) confirmed(t *testing.T) app.User {
 
 func (f *fixture) login(t *testing.T) app.Session {
 	t.Helper()
-	session, err := f.accounts.Login(context.Background(), email, password)
+	session, err := f.accounts.Login(context.Background(), email, password, false)
 	if err != nil {
 		t.Fatalf("login: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestLoginOpensASessionThatLogoutCloses(t *testing.T) {
 	user := f.confirmed(t)
 
 	// The address is found whatever its case.
-	session, err := f.accounts.Login(ctx, strings.ToUpper(email), password)
+	session, err := f.accounts.Login(ctx, strings.ToUpper(email), password, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +114,7 @@ func TestEveryLoginIsRecorded(t *testing.T) {
 
 	recorded := f.clock.Now()
 	f.clock.Advance(time.Hour)
-	if _, err := f.accounts.Login(ctx, email, "wrong password!"); codeOf(err) != apperr.AuthInvalidCredentials {
+	if _, err := f.accounts.Login(ctx, email, "wrong password!", false); codeOf(err) != apperr.AuthInvalidCredentials {
 		t.Fatalf("wrong password: %v", err)
 	}
 	if at := lastLogin(); at == nil || !at.Equal(recorded) {
@@ -170,7 +170,7 @@ func TestLoginRefusals(t *testing.T) {
 		"NUL byte":                       {"ada\x00@example.org", password, apperr.RequestValidationFailed},
 	} {
 		t.Run(name, func(t *testing.T) {
-			session, err := f.accounts.Login(ctx, tt.email, tt.password)
+			session, err := f.accounts.Login(ctx, tt.email, tt.password, false)
 			if codeOf(err) != tt.want || session.Token != "" {
 				t.Fatalf("Login() = %v, want %s", err, tt.want)
 			}
@@ -215,7 +215,7 @@ func TestAStoreFailureIsNotARefusal(t *testing.T) {
 	accounts := f.on(failingSessions{Store: f.store, err: down})
 
 	for _, address := range []string{"down@example.org", email} {
-		if _, err := accounts.Login(ctx, address, password); !errors.Is(err, down) {
+		if _, err := accounts.Login(ctx, address, password, false); !errors.Is(err, down) {
 			t.Fatalf("Login(%s) = %v", address, err)
 		}
 	}

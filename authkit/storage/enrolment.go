@@ -29,12 +29,15 @@ type NewEnrolmentChallenge struct {
 	CodeHash  []byte // of the code sent by e-mail
 	CreatedAt time.Time
 	ExpiresAt time.Time
+	// BackOffice says that the sign-in asked for a back-office session.
+	BackOffice bool
 }
 
 // EnrolmentChallenge is a live challenge and its account.
 type EnrolmentChallenge struct {
-	User     User
-	Verified bool // the e-mail code was accepted
+	User       User
+	Verified   bool // the e-mail code was accepted
+	BackOffice bool
 }
 
 // EnrolmentChallenges keeps what a right password opens for an account that has to enroll a second

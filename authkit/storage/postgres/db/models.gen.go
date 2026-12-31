@@ -41,15 +41,17 @@ type EnrolmentChallenge struct {
 	SendsSince    pgtype.Timestamptz
 	ExpiresAt     pgtype.Timestamptz
 	CreatedAt     pgtype.Timestamptz
+	BackOffice    bool
 }
 
 type LoginChallenge struct {
-	ID        pgtype.UUID
-	TokenHash []byte
-	UserID    pgtype.UUID
-	Attempts  int16
-	ExpiresAt pgtype.Timestamptz
-	CreatedAt pgtype.Timestamptz
+	ID         pgtype.UUID
+	TokenHash  []byte
+	UserID     pgtype.UUID
+	Attempts   int16
+	ExpiresAt  pgtype.Timestamptz
+	CreatedAt  pgtype.Timestamptz
+	BackOffice bool
 }
 
 type OutboxEvent struct {

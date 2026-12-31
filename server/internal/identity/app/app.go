@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/Chezrush/AREA/authkit/password"
+	"github.com/Chezrush/AREA/authkit/principal"
 	"github.com/Chezrush/AREA/authkit/secondfactor"
 	"github.com/Chezrush/AREA/authkit/secondfactor/enrolment"
 	"github.com/Chezrush/AREA/authkit/secondfactor/passkey"
@@ -37,6 +38,9 @@ type Session struct {
 	MaxExpiresAt   time.Time
 	Level          session.Level
 	SecondFactorAt time.Time // zero without a second step
+	BackOffice     bool      // a session of the back-office
+	// Roles are the platform roles of the user. Only ValidateSession gives them.
+	Roles []principal.Role
 	// SecondStep is set by Login alone, instead of a session, when the account has a second factor.
 	SecondStep *secondfactor.Challenge
 	// EnrolmentRequired says that SecondStep is the challenge of a first enrollment, for a member

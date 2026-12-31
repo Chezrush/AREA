@@ -13,13 +13,17 @@ import (
 
 const createSession = `-- name: CreateSession :execrows
 WITH account AS (
-    SELECT users.id FROM users WHERE users.id = $2::uuid FOR NO KEY UPDATE
+    SELECT users.id FROM users
+    WHERE users.id = $2::uuid
+      AND (NOT $6::boolean
+           OR ($7::smallint = 2 AND EXISTS (SELECT 1 FROM staff_roles r WHERE r.user_id = users.id)))
+    FOR NO KEY UPDATE
 ), spent AS (
     DELETE FROM login_challenges
     WHERE login_challenges.id = $10::uuid AND EXISTS (SELECT 1 FROM account)
     RETURNING login_challenges.id
 ), granted AS (
-    SELECT 1 WHERE $10::uuid IS NULL OR EXISTS (SELECT 1 FROM spent)
+    SELECT 1 FROM account WHERE $10::uuid IS NULL OR EXISTS (SELECT 1 FROM spent)
 ), login AS (
     UPDATE users SET last_login_at = $5::timestamptz FROM granted WHERE users.id = $2::uuid
 )
@@ -48,6 +52,7 @@ type CreateSessionParams struct {
 // the last login is that of a session that exists, and that a login challenge opens one session at
 // most: with a challenge that is no longer there, nothing is written. The account is locked before
 // the challenge, in the order of the use of a recovery code (LockFactors): two cannot deadlock.
+// A back-office session is written only for a member of the staff, after a second step.
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (int64, error) {
 	result, err := q.db.Exec(ctx, createSession,
 		arg.ID,
@@ -96,10 +101,12 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, userID pgtype.UUID) (i
 const getSessionUser = `-- name: GetSessionUser :one
 SELECT users.id, users.email, users.email_confirmed_at, users.created_at, sessions.expires_at,
        sessions.created_at AS opened_at, sessions.last_used_at, sessions.back_office,
-       sessions.aal, sessions.second_factor_at, sessions.second_factor_method
+       sessions.aal, sessions.second_factor_at, sessions.second_factor_method,
+       ARRAY(SELECT r.role FROM staff_roles r WHERE r.user_id = users.id ORDER BY r.role)::text[] AS roles
 FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.token_hash = $1 AND sessions.expires_at > $2
+  AND (NOT sessions.back_office OR EXISTS (SELECT 1 FROM staff_roles r WHERE r.user_id = users.id))
   AND (NOT EXISTS (SELECT 1 FROM staff_roles r WHERE r.user_id = users.id)
        OR (sessions.aal = 2
            AND EXISTS (SELECT 1 FROM totp_credentials t WHERE t.user_id = users.id AND t.confirmed_at IS NOT NULL)))
@@ -122,11 +129,13 @@ type GetSessionUserRow struct {
 	Aal                int16
 	SecondFactorAt     pgtype.Timestamptz
 	SecondFactorMethod pgtype.Text
+	Roles              []string
 }
 
 // The password hash is left out on purpose: this runs on every authenticated request.
 // A session of a member of the staff counts only after a second step and while their TOTP is
 // confirmed: a role given to a signed-in account, or a reopened enrollment, ends its sessions.
+// A back-office session counts only while its account is one of the staff.
 func (q *Queries) GetSessionUser(ctx context.Context, arg GetSessionUserParams) (GetSessionUserRow, error) {
 	row := q.db.QueryRow(ctx, getSessionUser, arg.TokenHash, arg.Now)
 	var i GetSessionUserRow
@@ -142,6 +151,7 @@ func (q *Queries) GetSessionUser(ctx context.Context, arg GetSessionUserParams) 
 		&i.Aal,
 		&i.SecondFactorAt,
 		&i.SecondFactorMethod,
+		&i.Roles,
 	)
 	return i, err
 }

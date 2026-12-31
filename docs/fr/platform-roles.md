@@ -10,8 +10,8 @@ propriétaire d'une équipe n'est rien sur la plateforme.
 **Ce qui existe aujourd'hui** : les types (`authkit/principal`), les règles (`authkit/access`), la
 table `identity.staff_roles` et la ligne de commande ci-dessous. Un rôle change la connexion : le compte
 n'a de session qu'avec un TOTP confirmé, qu'il enrôle à la connexion ([second facteur](second-factor.md)),
-et ses sessions à une étape prennent fin. Aucune route ne vérifie encore un
-rôle : la garde de `gateway` et les routes du back-office viennent avec leurs propres tickets (#423).
+et ses sessions à une étape prennent fin. Seul un compte d'équipe peut avoir une session de back-office
+([second facteur](second-factor.md#connexion-au-back-office)). Aucune route ne vérifie encore un rôle : la garde de `gateway` et les routes du back-office viennent avec leurs propres tickets (#423).
 
 ## Rôles
 
@@ -100,5 +100,6 @@ pouvoir envoyer des e-mails.
 ```
 vous@example.org holds: [owner]
 removed: the authenticator application, 10 recovery codes, 1 passkeys, 2 sessions
-``` Rien ne trace encore ces changements : le
-journal d'audit est un ticket ultérieur.
+```
+
+Rien ne trace encore ces changements : le journal d'audit est un ticket ultérieur.

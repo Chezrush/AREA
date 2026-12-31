@@ -3,14 +3,19 @@
 -- the last login is that of a session that exists, and that a login challenge opens one session at
 -- most: with a challenge that is no longer there, nothing is written. The account is locked before
 -- the challenge, in the order of the use of a recovery code (LockFactors): two cannot deadlock.
+-- A back-office session is written only for a member of the staff, after a second step.
 WITH account AS (
-    SELECT users.id FROM users WHERE users.id = sqlc.arg(user_id)::uuid FOR NO KEY UPDATE
+    SELECT users.id FROM users
+    WHERE users.id = sqlc.arg(user_id)::uuid
+      AND (NOT sqlc.arg(back_office)::boolean
+           OR (sqlc.arg(aal)::smallint = 2 AND EXISTS (SELECT 1 FROM staff_roles r WHERE r.user_id = users.id)))
+    FOR NO KEY UPDATE
 ), spent AS (
     DELETE FROM login_challenges
     WHERE login_challenges.id = sqlc.narg(challenge_id)::uuid AND EXISTS (SELECT 1 FROM account)
     RETURNING login_challenges.id
 ), granted AS (
-    SELECT 1 WHERE sqlc.narg(challenge_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM spent)
+    SELECT 1 FROM account WHERE sqlc.narg(challenge_id)::uuid IS NULL OR EXISTS (SELECT 1 FROM spent)
 ), login AS (
     UPDATE users SET last_login_at = sqlc.arg(now)::timestamptz FROM granted WHERE users.id = sqlc.arg(user_id)::uuid
 )
@@ -25,12 +30,15 @@ FROM granted;
 -- The password hash is left out on purpose: this runs on every authenticated request.
 -- A session of a member of the staff counts only after a second step and while their TOTP is
 -- confirmed: a role given to a signed-in account, or a reopened enrollment, ends its sessions.
+-- A back-office session counts only while its account is one of the staff.
 SELECT users.id, users.email, users.email_confirmed_at, users.created_at, sessions.expires_at,
        sessions.created_at AS opened_at, sessions.last_used_at, sessions.back_office,
-       sessions.aal, sessions.second_factor_at, sessions.second_factor_method
+       sessions.aal, sessions.second_factor_at, sessions.second_factor_method,
+       ARRAY(SELECT r.role FROM staff_roles r WHERE r.user_id = users.id ORDER BY r.role)::text[] AS roles
 FROM sessions
 JOIN users ON users.id = sessions.user_id
 WHERE sessions.token_hash = sqlc.arg(token_hash) AND sessions.expires_at > sqlc.arg(now)
+  AND (NOT sessions.back_office OR EXISTS (SELECT 1 FROM staff_roles r WHERE r.user_id = users.id))
   AND (NOT EXISTS (SELECT 1 FROM staff_roles r WHERE r.user_id = users.id)
        OR (sessions.aal = 2
            AND EXISTS (SELECT 1 FROM totp_credentials t WHERE t.user_id = users.id AND t.confirmed_at IS NOT NULL)));

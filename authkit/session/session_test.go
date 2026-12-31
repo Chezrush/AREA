@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Chezrush/AREA/authkit/internal/pgtest"
+	"github.com/Chezrush/AREA/authkit/principal"
 	"github.com/Chezrush/AREA/authkit/session"
 	"github.com/Chezrush/AREA/authkit/storage"
 	"github.com/Chezrush/AREA/authkit/storage/postgres"
@@ -134,12 +136,26 @@ func TestASessionUsedEveryDayEndsAfterTheMaximum(t *testing.T) {
 	f.refused(t, opened.Token)
 }
 
+// staff makes the fixture user a member of the staff with TOTP, and returns the opening of a
+// back-office session.
+func (f *fixture) staff(t *testing.T) session.Opening {
+	t.Helper()
+	for _, insert := range []string{
+		"INSERT INTO staff_roles (user_id, role) VALUES ($1, 'support')",
+		"INSERT INTO totp_credentials (user_id, secret_sealed, key_id, confirmed_at) VALUES ($1, 's', 'k', now())",
+	} {
+		if _, err := f.pool.Exec(context.Background(), insert, f.user.ID.String()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return session.Opening{BackOffice: true, SecondFactor: &session.SecondFactor{Method: session.TOTP, At: f.clock.now}}
+}
+
 func TestABackOfficeSessionHasItsOwnLifetimes(t *testing.T) {
-	backOffice := session.Opening{BackOffice: true}
 	t.Run("idle", func(t *testing.T) {
 		f := newFixture(t)
 		start := f.clock.now
-		opened := f.open(t, backOffice)
+		opened := f.open(t, f.staff(t))
 		if !opened.ExpiresAt.Equal(start.Add(30*time.Minute)) || !opened.MaxExpiresAt.Equal(start.Add(8*time.Hour)) {
 			t.Fatalf("opened until %v, at most %v", opened.ExpiresAt, opened.MaxExpiresAt)
 		}
@@ -152,7 +168,7 @@ func TestABackOfficeSessionHasItsOwnLifetimes(t *testing.T) {
 	})
 	t.Run("maximum", func(t *testing.T) {
 		f := newFixture(t)
-		opened := f.open(t, backOffice)
+		opened := f.open(t, f.staff(t))
 		for range 23 {
 			f.clock.advance(20 * time.Minute)
 			f.valid(t, opened.Token)
@@ -162,7 +178,9 @@ func TestABackOfficeSessionHasItsOwnLifetimes(t *testing.T) {
 	})
 	t.Run("other sessions of the account keep theirs", func(t *testing.T) {
 		f := newFixture(t)
-		short, long := f.open(t, backOffice), f.open(t, session.Opening{})
+		backOffice := f.staff(t)
+		short := f.open(t, backOffice)
+		long := f.open(t, session.Opening{SecondFactor: backOffice.SecondFactor})
 		f.clock.advance(31 * time.Minute)
 		f.refused(t, short.Token)
 		if got := f.valid(t, long.Token); got.BackOffice {
@@ -289,4 +307,34 @@ func TestAUseNeverBringsASessionBack(t *testing.T) {
 	if !errors.Is(err, storage.ErrNotFound) {
 		t.Fatalf("UseSession() = %v", err)
 	}
+}
+
+func TestABackOfficeSessionIsOnlyForTheStaffAfterASecondStep(t *testing.T) {
+	ctx := context.Background()
+	f := newFixture(t)
+	refused := func(what string, opening session.Opening) {
+		t.Helper()
+		opening.UserID = f.user.ID
+		if _, err := f.sessions.Open(ctx, opening); !errors.Is(err, session.ErrBackOfficeRefused) {
+			t.Fatalf("%s: %v", what, err)
+		}
+	}
+	second := &session.SecondFactor{Method: session.TOTP, At: f.clock.now}
+	refused("a user of the product", session.Opening{BackOffice: true, SecondFactor: second})
+
+	opening := f.staff(t)
+	refused("one step", session.Opening{BackOffice: true})
+	opened := f.open(t, opening)
+	if !opened.BackOffice {
+		t.Fatalf("opened = %+v", opened.BackOffice)
+	}
+	if got := f.valid(t, opened.Token); !got.BackOffice || got.Level != session.TwoSteps || !slices.Equal(got.Roles, []principal.Role{principal.Support}) {
+		t.Fatalf("session = %+v", got)
+	}
+
+	// Without a role, the back-office session is over.
+	if err := f.store.RemoveRole(ctx, f.user.ID, principal.Support); err != nil {
+		t.Fatal(err)
+	}
+	f.refused(t, opened.Token)
 }

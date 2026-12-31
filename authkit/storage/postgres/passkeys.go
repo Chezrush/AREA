@@ -72,6 +72,16 @@ func (s *Store) CreatePasskey(ctx context.Context, passkey storage.Passkey, code
 		if err := lockFactors(ctx, q, passkey.UserID); err != nil {
 			return err
 		}
+		// The first role may have been given since the ceremony began: it trusts no such passkey.
+		roles, err := q.ListStaffRoles(ctx, id(passkey.UserID))
+		if err != nil {
+			return err
+		}
+		if len(roles) > 0 {
+			if err := requireTOTP(ctx, q, passkey.UserID); err != nil {
+				return err
+			}
+		}
 		enabled, err := q.HasSecondFactor(ctx, id(passkey.UserID))
 		if err != nil {
 			return err
@@ -157,18 +167,14 @@ func (s *Store) RenamePasskey(ctx context.Context, userID uuid.UUID, rpID string
 
 // DeletePasskey removes a passkey of the account, in one transaction with the recovery codes that
 // no factor needs any more.
-func (s *Store) DeletePasskey(ctx context.Context, userID uuid.UUID, rpID string, passkeyID uuid.UUID, requireTOTP bool, now time.Time) error {
+func (s *Store) DeletePasskey(ctx context.Context, userID uuid.UUID, rpID string, passkeyID uuid.UUID, staff bool, now time.Time) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
 		if err := lockFactors(ctx, q, userID); err != nil {
 			return err
 		}
-		if requireTOTP {
-			totp, err := q.GetTOTPCredential(ctx, id(userID))
-			if errors.Is(err, pgx.ErrNoRows) || (err == nil && !totp.ConfirmedAt.Valid) {
-				return storage.ErrTOTPRequired
-			}
-			if err != nil {
+		if staff {
+			if err := requireTOTP(ctx, q, userID); err != nil {
 				return err
 			}
 		}
@@ -192,6 +198,15 @@ func (s *Store) DeletePasskey(ctx context.Context, userID uuid.UUID, rpID string
 		return fmt.Errorf("delete passkey: %w", err)
 	}
 	return nil
+}
+
+// requireTOTP returns storage.ErrTOTPRequired for an account without a confirmed TOTP secret.
+func requireTOTP(ctx context.Context, q *db.Queries, userID uuid.UUID) error {
+	totp, err := q.GetTOTPCredential(ctx, id(userID))
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !totp.ConfirmedAt.Valid) {
+		return storage.ErrTOTPRequired
+	}
+	return err
 }
 
 // reportPasskey writes the event of a passkey in the transaction of its change.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	"uuid"
 
@@ -67,6 +68,10 @@ func (s *Store) RemoveRole(ctx context.Context, userID uuid.UUID, role principal
 // moment with two owners or none.
 func (s *Store) TransferOwner(ctx context.Context, userID uuid.UUID, now time.Time) (storage.Dropped, error) {
 	dropped, err := s.giveRole(ctx, userID, func(q *db.Queries) (bool, error) {
+		held, err := q.ListStaffRoles(ctx, id(userID))
+		if err != nil || slices.Contains(held, string(principal.Owner)) {
+			return false, err // already the owner: nothing changes, nothing ends
+		}
 		changed, err := q.TransferOwner(ctx, db.TransferOwnerParams{UserID: id(userID), Now: timestamp(now)})
 		if err == nil && changed == 0 {
 			err = storage.ErrNotFound

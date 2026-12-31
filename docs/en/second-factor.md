@@ -60,6 +60,9 @@ An account with a platform role and no confirmed TOTP gets **no session**, whate
 - **Limits of the account**, answered `429 auth.rate_limited` with `Retry-After`: one e-mail a minute and 5 an
   hour; 5 codes tried in 10 minutes; and no new code while a challenge whose code was accepted is still live,
   so that someone who only knows the password cannot interrupt an enrollment. A sending that failed counts.
+- **What these limits leave**: they are those of the account, so someone who has the password can use up the
+  e-mails and the attempts, again after each window, and delay the real first sign-in. The e-mail codes that
+  nobody asked for are the sign of it.
 - Only digests are stored (`enrolment_challenges`); that of the code also needs the challenge token, which
   is not stored, so a copy of the database does not give the code. The code is not written to the outbox or
   the work queue: the e-mail is sent during the call, and `503 server.unavailable` means that it was not.
@@ -72,7 +75,8 @@ An account with a platform role and no confirmed TOTP gets **no session**, whate
   enrollment also **delete** the sessions of the account, so a former token stays dead afterwards.
 - **A factor registered before the first role is not trusted**: it may have been registered with the password
   alone. The role removes the authenticator application, the recovery codes and the passkeys
-  ([platform roles](platform-roles.md)), and the enrollment above runs at the next sign-in. No `/v1/admin` route exists yet (#423): whatever
+  ([platform roles](platform-roles.md)), and the enrollment above runs at the next sign-in. A passkey
+  registration still under way when the role is given stores nothing. No `/v1/admin` route exists yet (#423): whatever
   route asks for a session, present or future, is closed to such an account.
 - A passkey is an addition, offered after the TOTP, never in its place. The web client offers it at sign-in;
   **no screen registers one yet**. Without the passkey at hand, the TOTP signs in.
@@ -94,6 +98,27 @@ curl -i http://localhost:8080/api/v1/auth/login/enrolment/totp -H 'Content-Type:
 curl -i http://localhost:8080/api/v1/auth/login/enrolment/totp/confirm -H 'Content-Type: application/json' \
   -d '{"challenge":"<challenge>","code":"<application code>","session":"bearer"}'
 ```
+
+## Back-office sign-in
+
+The library and `identity` can open a back-office session, which has its own shorter lifetimes (30 minutes
+without use, 8 hours at most). **No public route or cookie asks for one yet**: the back-office routes are #423
+and #424.
+
+- The host asks at the **password step**: `LoginRequest.back_office` of `identity`, set by the gateway from the
+  route it was called on. The login or enrollment challenge records it (`back_office` column), and the session
+  that ends the sign-in takes it from there. The second request cannot change it.
+- Only a **staff account that passes the second step** gets one. Every other account is answered
+  `auth.invalid_credentials`, as for a wrong password, even with the right password and even if it is
+  unconfirmed or has a second factor: no challenge is made. A staff member without TOTP enrolls first, as
+  above, and the enrollment ends in a back-office session.
+- The rule is also held below the sign-in: `session.Open` and the session queries refuse a back-office session of one
+  step or of an account without a role, and such a session stops counting when the last role is removed. A role
+  removed between the password and the second step answers `auth.challenge_expired`, and an enrollment
+  refused this way enables no TOTP.
+- `CompleteSecondStep` and `ConfirmStaffEnrolment` answer `back_office`, so that the gateway never sets a
+  back-office token as the cookie of the product, nor the reverse. `ValidateSession` answers `back_office`,
+  `assurance_level` and `platform_roles` (the roles held now), which the guard of #423 needs.
 
 ## The second step, and what decides it
 

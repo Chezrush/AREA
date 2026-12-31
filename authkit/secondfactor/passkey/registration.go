@@ -92,6 +92,9 @@ func (p *Passkeys) FinishRegistration(ctx context.Context, userID uuid.UUID, bin
 	if errors.Is(err, storage.ErrPasskeyExists) {
 		return Registered{}, ErrAlreadyRegistered
 	}
+	if errors.Is(err, storage.ErrTOTPRequired) {
+		return Registered{}, ErrStaffNeedsTOTP
+	}
 	if err != nil {
 		return Registered{}, fmt.Errorf("finish passkey registration: %w", err)
 	}

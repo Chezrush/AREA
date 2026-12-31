@@ -13,20 +13,20 @@ import (
 
 const createEnrolmentChallenge = `-- name: CreateEnrolmentChallenge :one
 WITH saved AS (
-    INSERT INTO enrolment_challenges AS c (user_id, token_hash, code_hash, attempts_since, sends_since, expires_at, created_at)
-    VALUES ($1, $2, $3, $4, $4, $5, $4)
+    INSERT INTO enrolment_challenges AS c (user_id, token_hash, code_hash, attempts_since, sends_since, expires_at, created_at, back_office)
+    VALUES ($1, $2, $3, $4, $4, $5, $4, $6)
     ON CONFLICT (user_id) DO UPDATE
     SET token_hash = EXCLUDED.token_hash, code_hash = EXCLUDED.code_hash, verified_at = NULL,
-        expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at,
-        attempts = CASE WHEN c.attempts_since > $6::timestamptz THEN c.attempts ELSE 0 END,
-        attempts_since = CASE WHEN c.attempts_since > $6::timestamptz THEN c.attempts_since
+        expires_at = EXCLUDED.expires_at, created_at = EXCLUDED.created_at, back_office = EXCLUDED.back_office,
+        attempts = CASE WHEN c.attempts_since > $7::timestamptz THEN c.attempts ELSE 0 END,
+        attempts_since = CASE WHEN c.attempts_since > $7::timestamptz THEN c.attempts_since
                               ELSE EXCLUDED.attempts_since END,
-        sends = CASE WHEN c.sends_since > $7::timestamptz THEN c.sends + 1 ELSE 1 END,
-        sends_since = CASE WHEN c.sends_since > $7::timestamptz THEN c.sends_since
+        sends = CASE WHEN c.sends_since > $8::timestamptz THEN c.sends + 1 ELSE 1 END,
+        sends_since = CASE WHEN c.sends_since > $8::timestamptz THEN c.sends_since
                            ELSE EXCLUDED.sends_since END
-    WHERE (c.attempts < $8::smallint OR c.attempts_since <= $6::timestamptz)
-      AND (c.sends < $9::smallint OR c.sends_since <= $7::timestamptz)
-      AND c.created_at <= $10::timestamptz
+    WHERE (c.attempts < $9::smallint OR c.attempts_since <= $7::timestamptz)
+      AND (c.sends < $10::smallint OR c.sends_since <= $8::timestamptz)
+      AND c.created_at <= $11::timestamptz
       AND (c.verified_at IS NULL OR c.expires_at <= EXCLUDED.created_at)
     RETURNING c.user_id
 )
@@ -39,6 +39,7 @@ type CreateEnrolmentChallengeParams struct {
 	CodeHash            []byte
 	Now                 pgtype.Timestamptz
 	ExpiresAt           pgtype.Timestamptz
+	BackOffice          bool
 	AttemptsWindowStart pgtype.Timestamptz
 	SendsWindowStart    pgtype.Timestamptz
 	MaxAttempts         int16
@@ -56,6 +57,7 @@ func (q *Queries) CreateEnrolmentChallenge(ctx context.Context, arg CreateEnrolm
 		arg.CodeHash,
 		arg.Now,
 		arg.ExpiresAt,
+		arg.BackOffice,
 		arg.AttemptsWindowStart,
 		arg.SendsWindowStart,
 		arg.MaxAttempts,
@@ -94,7 +96,7 @@ func (q *Queries) EndEnrolment(ctx context.Context, arg EndEnrolmentParams) erro
 }
 
 const getEnrolmentChallenge = `-- name: GetEnrolmentChallenge :one
-SELECT (c.verified_at IS NOT NULL)::boolean AS verified, users.id, users.email, users.email_confirmed_at, users.created_at
+SELECT (c.verified_at IS NOT NULL)::boolean AS verified, c.back_office, users.id, users.email, users.email_confirmed_at, users.created_at
 FROM enrolment_challenges c
 JOIN users ON users.id = c.user_id
 WHERE c.token_hash = $1 AND c.expires_at > $2
@@ -107,6 +109,7 @@ type GetEnrolmentChallengeParams struct {
 
 type GetEnrolmentChallengeRow struct {
 	Verified         bool
+	BackOffice       bool
 	ID               pgtype.UUID
 	Email            string
 	EmailConfirmedAt pgtype.Timestamptz
@@ -118,6 +121,7 @@ func (q *Queries) GetEnrolmentChallenge(ctx context.Context, arg GetEnrolmentCha
 	var i GetEnrolmentChallengeRow
 	err := row.Scan(
 		&i.Verified,
+		&i.BackOffice,
 		&i.ID,
 		&i.Email,
 		&i.EmailConfirmedAt,
@@ -167,7 +171,7 @@ WHERE users.id = c.user_id
   AND c.expires_at > $2::timestamptz
   AND c.attempts < $5::smallint
   AND c.verified_at IS NULL
-RETURNING (c.verified_at IS NOT NULL)::boolean AS verified, users.id, users.email, users.email_confirmed_at, users.created_at
+RETURNING (c.verified_at IS NOT NULL)::boolean AS verified, c.back_office, users.id, users.email, users.email_confirmed_at, users.created_at
 `
 
 type TryEnrolmentCodeParams struct {
@@ -180,6 +184,7 @@ type TryEnrolmentCodeParams struct {
 
 type TryEnrolmentCodeRow struct {
 	Verified         bool
+	BackOffice       bool
 	ID               pgtype.UUID
 	Email            string
 	EmailConfirmedAt pgtype.Timestamptz
@@ -199,6 +204,7 @@ func (q *Queries) TryEnrolmentCode(ctx context.Context, arg TryEnrolmentCodePara
 	var i TryEnrolmentCodeRow
 	err := row.Scan(
 		&i.Verified,
+		&i.BackOffice,
 		&i.ID,
 		&i.Email,
 		&i.EmailConfirmedAt,

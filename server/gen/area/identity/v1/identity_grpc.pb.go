@@ -131,6 +131,12 @@ type IdentityServiceClient interface {
 	// and while a challenge whose e-mail code was accepted is live; UNAVAILABLE
 	// when the e-mail cannot be sent.
 	//
+	// With back_office, the sign-in asks for a back-office session, which lives
+	// shorter. Only a member of the staff gets one, always after a second step:
+	// the answer holds second_step, and the session that ends it is a back-office
+	// one, whatever the later requests say. Every other account, unconfirmed ones
+	// included, is answered auth.invalid_credentials even with the right password.
+	//
 	// Errors: UNAUTHENTICATED (auth.invalid_credentials, the same for an unknown
 	// email and for a wrong password), PERMISSION_DENIED
 	// (auth.email_not_confirmed, only when the password is right),
@@ -579,6 +585,12 @@ type IdentityServiceServer interface {
 	// the last e-mail, after 5 e-mails in an hour or 5 tried codes in 10 minutes,
 	// and while a challenge whose e-mail code was accepted is live; UNAVAILABLE
 	// when the e-mail cannot be sent.
+	//
+	// With back_office, the sign-in asks for a back-office session, which lives
+	// shorter. Only a member of the staff gets one, always after a second step:
+	// the answer holds second_step, and the session that ends it is a back-office
+	// one, whatever the later requests say. Every other account, unconfirmed ones
+	// included, is answered auth.invalid_credentials even with the right password.
 	//
 	// Errors: UNAUTHENTICATED (auth.invalid_credentials, the same for an unknown
 	// email and for a wrong password), PERMISSION_DENIED

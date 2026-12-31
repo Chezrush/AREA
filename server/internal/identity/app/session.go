@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Chezrush/AREA/authkit/password"
 	"github.com/Chezrush/AREA/authkit/secondfactor"
 	"github.com/Chezrush/AREA/authkit/session"
 )
@@ -13,8 +14,14 @@ import (
 // password give the same error, after the same hashing work. An account with a second factor gets
 // a login challenge and no session: CompleteSecondStep opens it. A member of the staff without
 // TOTP gets the challenge of a first enrollment and an e-mail code, whatever other factor they have.
-func (a *Accounts) Login(ctx context.Context, email, password string) (Session, error) {
-	user, err := a.accounts.Authenticate(ctx, email, password)
+//
+// backOffice asks for a back-office session, which only a member of the staff gets, after a second
+// step. Every other account is refused as with a wrong password, even a right one.
+func (a *Accounts) Login(ctx context.Context, email, secret string, backOffice bool) (Session, error) {
+	user, err := a.accounts.Authenticate(ctx, email, secret)
+	if backOffice && errors.Is(err, password.ErrNotConfirmed) {
+		err = password.ErrWrongCredentials
+	}
 	if err != nil {
 		return Session{}, apiError(err)
 	}
@@ -23,9 +30,12 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 		return Session{}, fmt.Errorf("log in: %w", err)
 	}
 	if mustEnroll {
-		return a.startEnrolment(ctx, user)
+		return a.startEnrolment(ctx, user, backOffice)
 	}
-	challenge, err := a.second.Challenge(ctx, user.ID)
+	challenge, err := a.second.Challenge(ctx, user.ID, backOffice)
+	if errors.Is(err, session.ErrBackOfficeRefused) {
+		return Session{}, apiError(password.ErrWrongCredentials)
+	}
 	if err != nil {
 		return Session{}, fmt.Errorf("log in: %w", err)
 	}
@@ -35,7 +45,7 @@ func (a *Accounts) Login(ctx context.Context, email, password string) (Session, 
 		}
 		return Session{User: user, SecondStep: challenge}, nil
 	}
-	// Never for the back-office: it has no sign-in route yet.
+	// Never for the back-office: Challenge gives no nil challenge for it.
 	opened, err := a.sessions.Open(ctx, session.Opening{UserID: user.ID})
 	if err != nil {
 		return Session{}, fmt.Errorf("log in: %w", err)
@@ -67,7 +77,7 @@ func (a *Accounts) CompleteSecondStep(ctx context.Context, challenge, method str
 	}
 	return Session{
 		User: done.User, Token: done.Token, ExpiresAt: done.ExpiresAt, MaxExpiresAt: done.MaxExpiresAt,
-		Level: session.TwoSteps, SecondFactorAt: done.SecondFactor.At,
+		Level: session.TwoSteps, SecondFactorAt: done.SecondFactor.At, BackOffice: done.BackOffice,
 	}, nil
 }
 
@@ -77,7 +87,10 @@ func (a *Accounts) ValidateSession(ctx context.Context, token string) (Session, 
 	if err != nil {
 		return Session{}, apiError(err)
 	}
-	result := Session{User: live.User, ExpiresAt: live.ExpiresAt, Level: live.Level}
+	result := Session{
+		User: live.User, ExpiresAt: live.ExpiresAt, Level: live.Level,
+		BackOffice: live.BackOffice, Roles: live.Roles,
+	}
 	if live.SecondFactor != nil {
 		result.SecondFactorAt = live.SecondFactor.At
 	}

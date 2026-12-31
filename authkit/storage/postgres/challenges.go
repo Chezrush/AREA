@@ -17,11 +17,12 @@ var _ storage.LoginChallenges = (*Store)(nil)
 // CreateLoginChallenge stores a challenge and drops the expired ones of its account.
 func (s *Store) CreateLoginChallenge(ctx context.Context, challenge storage.NewLoginChallenge) error {
 	err := s.queries.CreateLoginChallenge(ctx, db.CreateLoginChallengeParams{
-		ID:        id(challenge.ID),
-		UserID:    id(challenge.UserID),
-		TokenHash: challenge.TokenHash,
-		ExpiresAt: timestamp(challenge.ExpiresAt),
-		Now:       timestamp(challenge.CreatedAt),
+		ID:         id(challenge.ID),
+		UserID:     id(challenge.UserID),
+		TokenHash:  challenge.TokenHash,
+		ExpiresAt:  timestamp(challenge.ExpiresAt),
+		Now:        timestamp(challenge.CreatedAt),
+		BackOffice: challenge.BackOffice,
 	})
 	if err != nil {
 		return fmt.Errorf("create login challenge: %w", err)
@@ -43,7 +44,8 @@ func (s *Store) TryLoginChallenge(ctx context.Context, tokenHash []byte, now tim
 		return storage.LoginChallenge{}, fmt.Errorf("try login challenge: %w", err)
 	}
 	return storage.LoginChallenge{
-		ID: row.ID.Bytes,
+		ID:         row.ID.Bytes,
+		BackOffice: row.BackOffice,
 		User: user(db.User{
 			ID:               row.UserID,
 			Email:            row.Email,
@@ -67,7 +69,8 @@ func (s *Store) LoginChallenge(ctx context.Context, tokenHash []byte, now time.T
 		return storage.LoginChallenge{}, fmt.Errorf("read login challenge: %w", err)
 	}
 	return storage.LoginChallenge{
-		ID: row.ID.Bytes,
+		ID:         row.ID.Bytes,
+		BackOffice: row.BackOffice,
 		User: user(db.User{
 			ID:               row.UserID,
 			Email:            row.Email,

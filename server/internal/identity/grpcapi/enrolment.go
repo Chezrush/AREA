@@ -38,5 +38,6 @@ func (s *Server) ConfirmStaffEnrolment(ctx context.Context, req *identityv1.Conf
 		ExpiresAt:     timestamppb.New(session.ExpiresAt),
 		MaxExpiresAt:  timestamppb.New(session.MaxExpiresAt),
 		RecoveryCodes: codes,
+		BackOffice:    session.BackOffice,
 	}, nil
 }

@@ -62,6 +62,9 @@ autre facteur (passkey, codes de secours) ([ADR 0027](adr/0027-identity-library.
   heure ; 5 codes essayés en 10 minutes ; et aucun nouveau code tant qu'un défi dont le code a été accepté est
   encore vivant, pour que qui ne connaît que le mot de passe ne puisse pas interrompre un enrôlement. Un envoi
   échoué compte.
+- **Ce que ces limites laissent possible** : ce sont celles du compte, donc qui a le mot de passe peut épuiser
+  les e-mails et les essais, à nouveau après chaque fenêtre, et retarder la vraie première connexion. Des codes
+  reçus par e-mail sans les avoir demandés en sont le signe.
 - Seuls des condensats sont stockés (`enrolment_challenges`) ; celui du code demande aussi le jeton du défi,
   qui n'est pas stocké : une copie de la base ne donne pas le code. Le code n'est écrit ni dans l'outbox ni
   dans la file de travaux : l'e-mail part pendant l'appel, et `503 server.unavailable` veut dire qu'il n'est
@@ -78,6 +81,7 @@ autre facteur (passkey, codes de secours) ([ADR 0027](adr/0027-identity-library.
 - **Un facteur enregistré avant le premier rôle n'est pas digne de confiance** : il a pu l'être avec le seul
   mot de passe. Le rôle retire l'application d'authentification, les codes de secours et les passkeys
   ([rôles de la plateforme](platform-roles.md)), et l'enrôlement ci-dessus se déroule à la connexion suivante.
+  Un enregistrement de passkey encore en cours quand le rôle est donné ne stocke rien.
 - La passkey est un ajout, proposé après le TOTP, jamais à sa place. Le client web la propose à la connexion ;
   **aucun écran ne permet encore de l'enregistrer**.
   Sans la passkey sous la main, le TOTP connecte.
@@ -100,6 +104,27 @@ curl -i http://localhost:8080/api/v1/auth/login/enrolment/totp -H 'Content-Type:
 curl -i http://localhost:8080/api/v1/auth/login/enrolment/totp/confirm -H 'Content-Type: application/json' \
   -d '{"challenge":"<challenge>","code":"<code de l’application>","session":"bearer"}'
 ```
+
+## Connexion au back-office
+
+La bibliothèque et `identity` savent ouvrir une session de back-office, aux durées plus courtes (30 minutes
+sans usage, 8 heures au plus). **Aucune route publique ni aucun cookie n'en demande encore** : les routes du
+back-office sont #423 et #424.
+
+- L'hôte la demande à l'**étape du mot de passe** : `LoginRequest.back_office` d'`identity`, posé par la
+  gateway d'après la route appelée. Le défi de connexion ou d'enrôlement l'enregistre (colonne `back_office`),
+  et la session qui termine la connexion la reprend de là. La seconde requête ne peut pas le changer.
+- Seul un **compte d'équipe qui passe la seconde étape** en obtient une. Tout autre compte reçoit
+  `auth.invalid_credentials`, comme pour un mot de passe faux, même avec le bon mot de passe et même s'il n'est
+  pas confirmé ou a un second facteur : aucun défi n'est créé. Un membre de l'équipe sans TOTP s'enrôle
+  d'abord, comme ci-dessus, et l'enrôlement finit sur une session de back-office.
+- La règle tient aussi sous la connexion : `session.Open` et les requêtes de session refusent une session de back-office à une
+  étape ou d'un compte sans rôle, et une telle session ne compte plus quand le dernier rôle est retiré. Un rôle
+  retiré entre le mot de passe et la seconde étape répond `auth.challenge_expired`, et un enrôlement
+  refusé ainsi n'active aucun TOTP.
+- `CompleteSecondStep` et `ConfirmStaffEnrolment` répondent `back_office`, pour que la gateway ne pose jamais
+  un jeton de back-office comme cookie du produit, ni l'inverse. `ValidateSession` répond `back_office`,
+  `assurance_level` et `platform_roles` (les rôles détenus à cet instant), dont la garde de #423 a besoin.
 
 ## La seconde étape, et ce qui la décide
 

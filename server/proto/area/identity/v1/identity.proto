@@ -92,6 +92,12 @@ service IdentityService {
   // and while a challenge whose e-mail code was accepted is live; UNAVAILABLE
   // when the e-mail cannot be sent.
   //
+  // With back_office, the sign-in asks for a back-office session, which lives
+  // shorter. Only a member of the staff gets one, always after a second step:
+  // the answer holds second_step, and the session that ends it is a back-office
+  // one, whatever the later requests say. Every other account, unconfirmed ones
+  // included, is answered auth.invalid_credentials even with the right password.
+  //
   // Errors: UNAUTHENTICATED (auth.invalid_credentials, the same for an unknown
   // email and for a wrong password), PERMISSION_DENIED
   // (auth.email_not_confirmed, only when the password is right),
@@ -313,6 +319,9 @@ message LoginRequest {
   string password = 2;
   // Address of the end client, as in RegisterRequest.
   string client_ip = 3;
+  // Ask for a back-office session. The gateway sets it from the route it was
+  // called on, never from a value of the client.
+  bool back_office = 4;
 }
 
 // LoginResponse is the session opened.
@@ -361,6 +370,9 @@ message CompleteSecondStepResponse {
   string session_token = 2;
   google.protobuf.Timestamp expires_at = 3;
   google.protobuf.Timestamp max_expires_at = 4;
+  // The session is a back-office one, as asked at Login: the gateway must not
+  // hand it out as a session of the product, nor the reverse.
+  bool back_office = 5;
 }
 
 // ValidateSessionRequest names a session by its token.
@@ -377,6 +389,11 @@ message ValidateSessionResponse {
   int32 assurance_level = 3;
   // Time of the second factor. Unset at level 1.
   google.protobuf.Timestamp second_factor_at = 4;
+  // The session was opened for the back-office.
+  bool back_office = 5;
+  // The platform roles of the user now (authkit/principal), sorted. Empty for a
+  // user of the product.
+  repeated string platform_roles = 6;
 }
 
 // LogoutRequest names the session to close.
@@ -574,4 +591,6 @@ message ConfirmStaffEnrolmentResponse {
   google.protobuf.Timestamp expires_at = 3;
   google.protobuf.Timestamp max_expires_at = 4;
   repeated string recovery_codes = 5;
+  // As in CompleteSecondStepResponse.
+  bool back_office = 6;
 }
