@@ -19,18 +19,22 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	IdentityService_Register_FullMethodName                = "/area.identity.v1.IdentityService/Register"
-	IdentityService_ConfirmEmail_FullMethodName            = "/area.identity.v1.IdentityService/ConfirmEmail"
-	IdentityService_Login_FullMethodName                   = "/area.identity.v1.IdentityService/Login"
-	IdentityService_CompleteSecondStep_FullMethodName      = "/area.identity.v1.IdentityService/CompleteSecondStep"
-	IdentityService_ValidateSession_FullMethodName         = "/area.identity.v1.IdentityService/ValidateSession"
-	IdentityService_Logout_FullMethodName                  = "/area.identity.v1.IdentityService/Logout"
-	IdentityService_Reauthenticate_FullMethodName          = "/area.identity.v1.IdentityService/Reauthenticate"
-	IdentityService_GetFactors_FullMethodName              = "/area.identity.v1.IdentityService/GetFactors"
-	IdentityService_StartTotpEnrolment_FullMethodName      = "/area.identity.v1.IdentityService/StartTotpEnrolment"
-	IdentityService_ConfirmTotpEnrolment_FullMethodName    = "/area.identity.v1.IdentityService/ConfirmTotpEnrolment"
-	IdentityService_DisableTotp_FullMethodName             = "/area.identity.v1.IdentityService/DisableTotp"
-	IdentityService_RegenerateRecoveryCodes_FullMethodName = "/area.identity.v1.IdentityService/RegenerateRecoveryCodes"
+	IdentityService_Register_FullMethodName                 = "/area.identity.v1.IdentityService/Register"
+	IdentityService_ConfirmEmail_FullMethodName             = "/area.identity.v1.IdentityService/ConfirmEmail"
+	IdentityService_Login_FullMethodName                    = "/area.identity.v1.IdentityService/Login"
+	IdentityService_CompleteSecondStep_FullMethodName       = "/area.identity.v1.IdentityService/CompleteSecondStep"
+	IdentityService_ValidateSession_FullMethodName          = "/area.identity.v1.IdentityService/ValidateSession"
+	IdentityService_Logout_FullMethodName                   = "/area.identity.v1.IdentityService/Logout"
+	IdentityService_Reauthenticate_FullMethodName           = "/area.identity.v1.IdentityService/Reauthenticate"
+	IdentityService_GetFactors_FullMethodName               = "/area.identity.v1.IdentityService/GetFactors"
+	IdentityService_StartTotpEnrolment_FullMethodName       = "/area.identity.v1.IdentityService/StartTotpEnrolment"
+	IdentityService_ConfirmTotpEnrolment_FullMethodName     = "/area.identity.v1.IdentityService/ConfirmTotpEnrolment"
+	IdentityService_DisableTotp_FullMethodName              = "/area.identity.v1.IdentityService/DisableTotp"
+	IdentityService_RegenerateRecoveryCodes_FullMethodName  = "/area.identity.v1.IdentityService/RegenerateRecoveryCodes"
+	IdentityService_BeginPasskeyRegistration_FullMethodName = "/area.identity.v1.IdentityService/BeginPasskeyRegistration"
+	IdentityService_RegisterPasskey_FullMethodName          = "/area.identity.v1.IdentityService/RegisterPasskey"
+	IdentityService_RenamePasskey_FullMethodName            = "/area.identity.v1.IdentityService/RenamePasskey"
+	IdentityService_DeletePasskey_FullMethodName            = "/area.identity.v1.IdentityService/DeletePasskey"
 )
 
 // IdentityServiceClient is the client API for IdentityService service.
@@ -52,14 +56,17 @@ const (
 // the stable code of the HTTP API and whose domain is "area.identity".
 //
 //	gRPC code            reason
-//	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token
+//	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token,
+//	                     auth.passkey_rejected
 //	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials,
 //	                     auth.invalid_second_step, auth.challenge_expired
 //	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required,
 //	                     auth.factor_required
+//	NOT_FOUND            auth.passkey_not_found
 //	RESOURCE_EXHAUSTED   auth.rate_limited, with a google.rpc.RetryInfo
 //	FAILED_PRECONDITION  idempotency.key_reused, auth.factor_already_enabled,
-//	                     auth.factor_not_enabled, auth.enrolment_not_started
+//	                     auth.factor_not_enabled, auth.enrolment_not_started,
+//	                     auth.passkey_already_registered
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
 //	INTERNAL             server.internal
@@ -170,6 +177,36 @@ type IdentityServiceClient interface {
 	// (auth.reauthentication_required), FAILED_PRECONDITION
 	// (auth.factor_not_enabled).
 	RegenerateRecoveryCodes(ctx context.Context, in *RegenerateRecoveryCodesRequest, opts ...grpc.CallOption) (*RegenerateRecoveryCodesResponse, error)
+	// BeginPasskeyRegistration returns the options of
+	// navigator.credentials.create, bound to the session for 5 minutes. A
+	// sensitive operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+	// (auth.reauthentication_required; auth.factor_required for a staff member
+	// without TOTP).
+	BeginPasskeyRegistration(ctx context.Context, in *BeginPasskeyRegistrationRequest, opts ...grpc.CallOption) (*BeginPasskeyRegistrationResponse, error)
+	// RegisterPasskey checks the answer of the authenticator and stores the
+	// passkey. The ceremony is used once, whatever the outcome, except for a
+	// refused name. A sensitive operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+	// (auth.reauthentication_required, auth.factor_required), INVALID_ARGUMENT
+	// (auth.passkey_rejected; request.validation_failed on /name),
+	// FAILED_PRECONDITION (auth.enrolment_not_started,
+	// auth.passkey_already_registered).
+	RegisterPasskey(ctx context.Context, in *RegisterPasskeyRequest, opts ...grpc.CallOption) (*RegisterPasskeyResponse, error)
+	// RenamePasskey renames a passkey of the user of a session.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), NOT_FOUND
+	// (auth.passkey_not_found), INVALID_ARGUMENT (request.validation_failed).
+	RenamePasskey(ctx context.Context, in *RenamePasskeyRequest, opts ...grpc.CallOption) (*RenamePasskeyResponse, error)
+	// DeletePasskey removes a passkey, and the recovery codes when no second
+	// factor is left. A sensitive operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+	// (auth.reauthentication_required, auth.factor_required), NOT_FOUND
+	// (auth.passkey_not_found).
+	DeletePasskey(ctx context.Context, in *DeletePasskeyRequest, opts ...grpc.CallOption) (*DeletePasskeyResponse, error)
 }
 
 type identityServiceClient struct {
@@ -300,6 +337,46 @@ func (c *identityServiceClient) RegenerateRecoveryCodes(ctx context.Context, in 
 	return out, nil
 }
 
+func (c *identityServiceClient) BeginPasskeyRegistration(ctx context.Context, in *BeginPasskeyRegistrationRequest, opts ...grpc.CallOption) (*BeginPasskeyRegistrationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BeginPasskeyRegistrationResponse)
+	err := c.cc.Invoke(ctx, IdentityService_BeginPasskeyRegistration_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) RegisterPasskey(ctx context.Context, in *RegisterPasskeyRequest, opts ...grpc.CallOption) (*RegisterPasskeyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RegisterPasskeyResponse)
+	err := c.cc.Invoke(ctx, IdentityService_RegisterPasskey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) RenamePasskey(ctx context.Context, in *RenamePasskeyRequest, opts ...grpc.CallOption) (*RenamePasskeyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RenamePasskeyResponse)
+	err := c.cc.Invoke(ctx, IdentityService_RenamePasskey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *identityServiceClient) DeletePasskey(ctx context.Context, in *DeletePasskeyRequest, opts ...grpc.CallOption) (*DeletePasskeyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeletePasskeyResponse)
+	err := c.cc.Invoke(ctx, IdentityService_DeletePasskey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // IdentityServiceServer is the server API for IdentityService service.
 // All implementations must embed UnimplementedIdentityServiceServer
 // for forward compatibility.
@@ -319,14 +396,17 @@ func (c *identityServiceClient) RegenerateRecoveryCodes(ctx context.Context, in 
 // the stable code of the HTTP API and whose domain is "area.identity".
 //
 //	gRPC code            reason
-//	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token
+//	INVALID_ARGUMENT     request.validation_failed, auth.invalid_confirmation_token,
+//	                     auth.passkey_rejected
 //	UNAUTHENTICATED      auth.unauthenticated, auth.invalid_credentials,
 //	                     auth.invalid_second_step, auth.challenge_expired
 //	PERMISSION_DENIED    auth.email_not_confirmed, auth.reauthentication_required,
 //	                     auth.factor_required
+//	NOT_FOUND            auth.passkey_not_found
 //	RESOURCE_EXHAUSTED   auth.rate_limited, with a google.rpc.RetryInfo
 //	FAILED_PRECONDITION  idempotency.key_reused, auth.factor_already_enabled,
-//	                     auth.factor_not_enabled, auth.enrolment_not_started
+//	                     auth.factor_not_enabled, auth.enrolment_not_started,
+//	                     auth.passkey_already_registered
 //	ABORTED              idempotency.in_progress
 //	UNAVAILABLE          server.unavailable
 //	INTERNAL             server.internal
@@ -437,6 +517,36 @@ type IdentityServiceServer interface {
 	// (auth.reauthentication_required), FAILED_PRECONDITION
 	// (auth.factor_not_enabled).
 	RegenerateRecoveryCodes(context.Context, *RegenerateRecoveryCodesRequest) (*RegenerateRecoveryCodesResponse, error)
+	// BeginPasskeyRegistration returns the options of
+	// navigator.credentials.create, bound to the session for 5 minutes. A
+	// sensitive operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+	// (auth.reauthentication_required; auth.factor_required for a staff member
+	// without TOTP).
+	BeginPasskeyRegistration(context.Context, *BeginPasskeyRegistrationRequest) (*BeginPasskeyRegistrationResponse, error)
+	// RegisterPasskey checks the answer of the authenticator and stores the
+	// passkey. The ceremony is used once, whatever the outcome, except for a
+	// refused name. A sensitive operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+	// (auth.reauthentication_required, auth.factor_required), INVALID_ARGUMENT
+	// (auth.passkey_rejected; request.validation_failed on /name),
+	// FAILED_PRECONDITION (auth.enrolment_not_started,
+	// auth.passkey_already_registered).
+	RegisterPasskey(context.Context, *RegisterPasskeyRequest) (*RegisterPasskeyResponse, error)
+	// RenamePasskey renames a passkey of the user of a session.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), NOT_FOUND
+	// (auth.passkey_not_found), INVALID_ARGUMENT (request.validation_failed).
+	RenamePasskey(context.Context, *RenamePasskeyRequest) (*RenamePasskeyResponse, error)
+	// DeletePasskey removes a passkey, and the recovery codes when no second
+	// factor is left. A sensitive operation.
+	//
+	// Errors: UNAUTHENTICATED (auth.unauthenticated), PERMISSION_DENIED
+	// (auth.reauthentication_required, auth.factor_required), NOT_FOUND
+	// (auth.passkey_not_found).
+	DeletePasskey(context.Context, *DeletePasskeyRequest) (*DeletePasskeyResponse, error)
 	mustEmbedUnimplementedIdentityServiceServer()
 }
 
@@ -482,6 +592,18 @@ func (UnimplementedIdentityServiceServer) DisableTotp(context.Context, *DisableT
 }
 func (UnimplementedIdentityServiceServer) RegenerateRecoveryCodes(context.Context, *RegenerateRecoveryCodesRequest) (*RegenerateRecoveryCodesResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method RegenerateRecoveryCodes not implemented")
+}
+func (UnimplementedIdentityServiceServer) BeginPasskeyRegistration(context.Context, *BeginPasskeyRegistrationRequest) (*BeginPasskeyRegistrationResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method BeginPasskeyRegistration not implemented")
+}
+func (UnimplementedIdentityServiceServer) RegisterPasskey(context.Context, *RegisterPasskeyRequest) (*RegisterPasskeyResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RegisterPasskey not implemented")
+}
+func (UnimplementedIdentityServiceServer) RenamePasskey(context.Context, *RenamePasskeyRequest) (*RenamePasskeyResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RenamePasskey not implemented")
+}
+func (UnimplementedIdentityServiceServer) DeletePasskey(context.Context, *DeletePasskeyRequest) (*DeletePasskeyResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DeletePasskey not implemented")
 }
 func (UnimplementedIdentityServiceServer) mustEmbedUnimplementedIdentityServiceServer() {}
 func (UnimplementedIdentityServiceServer) testEmbeddedByValue()                         {}
@@ -720,6 +842,78 @@ func _IdentityService_RegenerateRecoveryCodes_Handler(srv interface{}, ctx conte
 	return interceptor(ctx, in, info, handler)
 }
 
+func _IdentityService_BeginPasskeyRegistration_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BeginPasskeyRegistrationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).BeginPasskeyRegistration(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_BeginPasskeyRegistration_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).BeginPasskeyRegistration(ctx, req.(*BeginPasskeyRegistrationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_RegisterPasskey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RegisterPasskeyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).RegisterPasskey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_RegisterPasskey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).RegisterPasskey(ctx, req.(*RegisterPasskeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_RenamePasskey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RenamePasskeyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).RenamePasskey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_RenamePasskey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).RenamePasskey(ctx, req.(*RenamePasskeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _IdentityService_DeletePasskey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeletePasskeyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(IdentityServiceServer).DeletePasskey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: IdentityService_DeletePasskey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(IdentityServiceServer).DeletePasskey(ctx, req.(*DeletePasskeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // IdentityService_ServiceDesc is the grpc.ServiceDesc for IdentityService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -774,6 +968,22 @@ var IdentityService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RegenerateRecoveryCodes",
 			Handler:    _IdentityService_RegenerateRecoveryCodes_Handler,
+		},
+		{
+			MethodName: "BeginPasskeyRegistration",
+			Handler:    _IdentityService_BeginPasskeyRegistration_Handler,
+		},
+		{
+			MethodName: "RegisterPasskey",
+			Handler:    _IdentityService_RegisterPasskey_Handler,
+		},
+		{
+			MethodName: "RenamePasskey",
+			Handler:    _IdentityService_RenamePasskey_Handler,
+		},
+		{
+			MethodName: "DeletePasskey",
+			Handler:    _IdentityService_DeletePasskey_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

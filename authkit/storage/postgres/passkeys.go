@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/Chezrush/AREA/authkit/events"
 	"github.com/Chezrush/AREA/authkit/storage"
 	"github.com/Chezrush/AREA/authkit/storage/postgres/db"
 )
@@ -91,10 +92,15 @@ func (s *Store) CreatePasskey(ctx context.Context, passkey storage.Passkey, code
 			Name:            passkey.Name,
 			Now:             timestamp(passkey.CreatedAt),
 		})
-		if err != nil || !first {
+		if err != nil {
 			return err
 		}
-		return replaceCodes(ctx, q, passkey.UserID, codeHashes, passkey.CreatedAt)
+		if first {
+			if err := replaceCodes(ctx, q, passkey.UserID, codeHashes, passkey.CreatedAt); err != nil {
+				return err
+			}
+		}
+		return s.reportPasskey(ctx, tx, passkey.ID, events.Event{Kind: events.PasskeyAdded, UserID: passkey.UserID, OccurredAt: passkey.CreatedAt})
 	})
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == uniqueViolation && pgErr.ConstraintName == credentialIndex {
@@ -151,7 +157,7 @@ func (s *Store) RenamePasskey(ctx context.Context, userID uuid.UUID, rpID string
 
 // DeletePasskey removes a passkey of the account, in one transaction with the recovery codes that
 // no factor needs any more.
-func (s *Store) DeletePasskey(ctx context.Context, userID uuid.UUID, rpID string, passkeyID uuid.UUID, requireTOTP bool) error {
+func (s *Store) DeletePasskey(ctx context.Context, userID uuid.UUID, rpID string, passkeyID uuid.UUID, requireTOTP bool, now time.Time) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.queries.WithTx(tx)
 		if err := lockFactors(ctx, q, userID); err != nil {
@@ -173,12 +179,29 @@ func (s *Store) DeletePasskey(ctx context.Context, userID uuid.UUID, rpID string
 		if deleted == 0 {
 			return storage.ErrNotFound
 		}
-		return q.DeleteOrphanRecoveryCodes(ctx, id(userID))
+		if err := q.DeleteOrphanRecoveryCodes(ctx, id(userID)); err != nil {
+			return err
+		}
+		remains, err := q.HasSecondFactor(ctx, id(userID))
+		if err != nil {
+			return err
+		}
+		return s.reportPasskey(ctx, tx, passkeyID, events.Event{Kind: events.PasskeyRemoved, UserID: userID, FactorRemains: remains.Bool, OccurredAt: now})
 	})
 	if err != nil {
 		return fmt.Errorf("delete passkey: %w", err)
 	}
 	return nil
+}
+
+// reportPasskey writes the event of a passkey in the transaction of its change.
+func (s *Store) reportPasskey(ctx context.Context, tx pgx.Tx, passkeyID uuid.UUID, e events.Event) error {
+	if s.outbox == nil {
+		return nil
+	}
+	// A passkey is added once and removed once.
+	e.Key = passkeyID.String()
+	return s.outbox.Emit(ctx, tx, e)
 }
 
 // HasSecondFactor reports a confirmed TOTP secret or a passkey of the account, on any host.

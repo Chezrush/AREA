@@ -20,6 +20,9 @@ const (
 
 	FactorEnabled  Kind = "factor_enabled"  // a second factor was enabled
 	FactorDisabled Kind = "factor_disabled" // a second factor was removed by its user
+
+	PasskeyAdded   Kind = "passkey_added"   // a passkey was registered
+	PasskeyRemoved Kind = "passkey_removed" // a passkey was removed by its user
 )
 
 // ErrInvalid refuses an event that cannot be handled.
@@ -35,8 +38,8 @@ type Event struct {
 	Key          string
 	RolesAdded   []string // RoleChanged only
 	RolesRemoved []string // RoleChanged only
-	// FactorRemains says, for FactorDisabled only, that the account still has another second
-	// factor, so that its sign-in and its recovery codes are unchanged.
+	// FactorRemains says, for FactorDisabled and PasskeyRemoved, that the account still has another
+	// second factor, so that its recovery codes are unchanged.
 	FactorRemains bool
 	OccurredAt    time.Time
 }
@@ -46,7 +49,8 @@ func (e *Event) Validate() error {
 	switch {
 	case e.UserID == uuid.Nil() || e.Key == "" || e.OccurredAt.IsZero():
 		return fmt.Errorf("%w: %s needs a user, a key and a time", ErrInvalid, e.Kind)
-	case e.Kind == FactorReset, e.Kind == FactorEnabled, e.Kind == FactorDisabled:
+	case e.Kind == FactorReset, e.Kind == FactorEnabled, e.Kind == FactorDisabled,
+		e.Kind == PasskeyAdded, e.Kind == PasskeyRemoved:
 		return nil
 	case e.Kind == RoleChanged && len(e.RolesAdded)+len(e.RolesRemoved) > 0:
 		return nil

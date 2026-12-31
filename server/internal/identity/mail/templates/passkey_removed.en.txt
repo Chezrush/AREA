@@ -1,0 +1,6 @@
+A passkey was removed from your AREA account
+Hello,
+
+A passkey or security key was removed from your AREA account. {{if .FactorRemains}}Another second factor still protects your account, and your recovery codes still work.{{else}}It was your last second factor: your recovery codes no longer work.{{end}}
+
+If you did not do this, contact the AREA team.

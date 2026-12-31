@@ -10,8 +10,8 @@ SELECT EXISTS (SELECT 1 FROM totp_credentials t WHERE t.user_id = $1 AND t.confi
     OR EXISTS (SELECT 1 FROM webauthn_credentials w WHERE w.user_id = $1);
 
 -- name: DeleteOrphanRecoveryCodes :exec
--- Removes the recovery codes of an account that has no factor left, pending TOTP included.
+-- Removes the recovery codes of an account that has no factor left. A pending TOTP secret is not one.
 DELETE FROM recovery_codes r
 WHERE r.user_id = $1
-  AND NOT EXISTS (SELECT 1 FROM totp_credentials t WHERE t.user_id = $1)
+  AND NOT EXISTS (SELECT 1 FROM totp_credentials t WHERE t.user_id = $1 AND t.confirmed_at IS NOT NULL)
   AND NOT EXISTS (SELECT 1 FROM webauthn_credentials w WHERE w.user_id = $1);

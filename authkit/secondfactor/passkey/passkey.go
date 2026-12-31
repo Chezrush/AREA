@@ -155,7 +155,7 @@ func (p *Passkeys) Delete(ctx context.Context, userID, passkeyID uuid.UUID) erro
 	if err != nil {
 		return fmt.Errorf("delete passkey: %w", err)
 	}
-	err = p.store.DeletePasskey(ctx, userID, p.rpID, passkeyID, staff)
+	err = p.store.DeletePasskey(ctx, userID, p.rpID, passkeyID, staff, p.clock.Now())
 	if errors.Is(err, storage.ErrTOTPRequired) {
 		return ErrStaffNeedsTOTP
 	}

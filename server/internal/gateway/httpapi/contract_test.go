@@ -167,10 +167,11 @@ var implemented = map[string]bool{
 	"installTemplate": true,
 	"getFactors":      true, "startTotpEnrolment": true, "confirmTotpEnrolment": true, "disableTotp": true,
 	"regenerateRecoveryCodes": true, "loginSecondStep": true,
+	"beginPasskeyRegistration": true, "registerPasskey": true, "renamePasskey": true, "deletePasskey": true,
 }
 
 // validBodies holds a request body that the contract accepts, per operation.
-var validBodies = map[string]string{
+var validBodies = map[string]string{ //nolint:gosec // G101: made-up bodies, not credentials
 	"startConnection":    `{"serviceId":"github"}`,
 	"reauthenticate":     reauthBody,
 	"finishConnection":   `{"ticket":"t"}`,
@@ -181,6 +182,8 @@ var validBodies = map[string]string{
 	"setWorkflowEnabled": `{"enabled":true}`,
 
 	"confirmTotpEnrolment": `{"code":"123456"}`,
+	"registerPasskey":      registerPasskeyBody,
+	"renamePasskey":        `{"name":"Laptop"}`,
 }
 
 const workflowBody = `{"name":"a","graph":{"nodes":[{"id":"trigger","kind":"trigger"}],"edges":[]}}`

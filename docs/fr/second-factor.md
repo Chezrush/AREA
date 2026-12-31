@@ -9,10 +9,9 @@ connexion demande une seconde étape : un code de l'application ou un code de se
 mobile. Aucun écran client ne gère encore les facteurs (#508, #512). L'enrôlement de l'équipe à la
 connexion est #673.
 
-**Les passkeys sont dans la bibliothèque seulement** (`authkit/secondfactor/passkey`, #505 et #506) :
-l'enregistrement, la gestion et les assertions pour une seconde étape ou une réauthentification existent, mais
-aucune route ne les appelle encore (la connexion ne les propose pas), et aucun e-mail ne signale leur ajout ou leur retrait. La connexion par
-passkey sans mot de passe (#507) viendra plus tard (ADR 0027).
+**Les passkeys** (#505) s'enregistrent, se listent, se renomment et se retirent par l'API. **La connexion ne
+les propose pas encore** (#506), la réauthentification non plus : la bibliothèque a les assertions, aucune
+route ne les appelle. La connexion par passkey sans mot de passe (#507) viendra plus tard (ADR 0027).
 
 ## Se connecter
 
@@ -44,8 +43,9 @@ passkey sans mot de passe (#507) viendra plus tard (ADR 0027).
 
 Un compte reçoit un défi dès qu'il a un facteur, TOTP ou passkey sur n'importe quel hôte, même tant que la
 connexion ne propose pas les passkeys : jamais de session avec le mot de passe seul. Un compte qui n'a que des
-passkeys passe alors avec un code de secours ; s'il n'en reste aucun, `methods` est vide. Aucune route
-n'enregistre encore de passkey, aucun compte n'est donc dans cet état.
+passkeys passe alors avec un code de secours ; s'il n'en reste aucun, `methods` est vide. Jusqu'à #506,
+enregistrer une passkey sans application d'authentification ne laisse donc que les codes de secours comme
+seconde étape.
 
 Une nouvelle méthode (un passkey) est une valeur de plus de `secondfactor.Method` donnée à
 `secondfactor.New` : le défi et la route gardent leur forme ; la méthode peut demander un nouveau champ
@@ -59,17 +59,23 @@ il y a moins de 10 minutes, à la connexion ou avec `POST /api/v1/auth/reauthent
 
 | Route | Effet | Récente | Erreurs propres |
 | --- | --- | --- | --- |
-| `GET /api/v1/auth/factors` | TOTP activé et depuis quand, codes de secours restants. Aucun secret | non | |
+| `GET /api/v1/auth/factors` | TOTP activé et depuis quand, codes de secours restants, passkeys (nom, création, dernier usage, synchronisation). Aucun secret, aucune clé | non | |
 | `POST /api/v1/auth/factors/totp` | Un nouveau secret et son URI `otpauth://`, cette seule fois | oui | `409 auth.factor_already_enabled` |
 | `POST /api/v1/auth/factors/totp/confirm` | `{"code":"123456"}` active le TOTP et rend dix codes de secours, cette seule fois | oui | `401 auth.invalid_second_step`, `409 auth.enrolment_not_started`, `409 auth.factor_already_enabled` |
 | `DELETE /api/v1/auth/factors/totp` | Supprime le secret, et les codes quand aucune passkey ne reste | oui | `409 auth.factor_not_enabled`, `403 auth.factor_required` (équipe) |
 | `POST /api/v1/auth/factors/recovery-codes` | Dix nouveaux codes ; les anciens cessent de marcher | oui | `409 auth.factor_not_enabled` |
+| `POST /api/v1/auth/factors/passkeys/options` | `publicKey` pour `navigator.credentials.create`, valable 5 minutes | oui | `403 auth.factor_required` (équipe sans TOTP) |
+| `POST /api/v1/auth/factors/passkeys` | `{"name", "credential"}` enregistre la passkey (`201`), avec dix codes de secours quand c'est le premier second facteur | oui | `422 auth.passkey_rejected`, `409 auth.enrolment_not_started` (cérémonie utilisée, expirée ou d'une autre session), `409 auth.passkey_already_registered`, `403 auth.factor_required` |
+| `PATCH /api/v1/auth/factors/passkeys/{passkeyId}` | `{"name"}` la renomme | non | `404 auth.passkey_not_found` |
+| `DELETE /api/v1/auth/factors/passkeys/{passkeyId}` | La retire, et les codes quand aucun facteur ne reste | oui | `404 auth.passkey_not_found`, `403 auth.factor_required` (équipe sans TOTP) |
 
 - Aucune ne prend d'`Idempotency-Key` : un rejeu ne doit rendre ni secret ni codes stockés. Si la réponse de
   la confirmation est perdue, demander de nouveaux codes.
 - Activer et retirer le TOTP envoient un e-mail dans la langue du compte, par
   l'[outbox](architecture/README.md) : l'événement est écrit dans la transaction du changement. Celui d'un
   retrait dit si une passkey reste, et avec elle la seconde étape et les codes de secours.
+- Ajouter et retirer une passkey envoient un e-mail de la même façon ; celui d'un retrait dit si un autre
+  facteur reste.
 - Les lignes de journal `totp.enabled`, `totp.disabled` et `recovery_codes.regenerated` nomment
   l'utilisateur, jamais un secret ni un code.
 - **Aucune limite d'essais pour l'instant** (#504). La confirmation demande une réauthentification récente :
@@ -90,6 +96,21 @@ curl -i http://localhost:8080/api/v1/auth/factors -H "Authorization: Bearer $TOK
 ```
 
 L'e-mail arrive dans Mailpit, le serveur de courrier de développement de la pile.
+
+Sur `http://localhost:8080` dans Chrome (pas `127.0.0.1`), déconnecté, dans la console des outils de développement :
+
+```js
+const send = (path, body) => fetch('/api/v1/auth/' + path, {
+  method: 'POST', headers: {'Content-Type': 'application/json'}, body: body && JSON.stringify(body),
+}).then((r) => r.json());
+await send('login', {email: 'you@example.org', password: 'your password', session: 'cookie'});
+const {publicKey} = await send('factors/passkeys/options');
+const credential = await navigator.credentials.create({
+  publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(publicKey),
+});
+await send('factors/passkeys', {name: 'My key', credential: credential.toJSON()});
+await fetch('/api/v1/auth/factors').then((r) => r.json());
+```
 
 ## Ce que fait la bibliothèque
 
@@ -208,7 +229,7 @@ make -C server test
 Les tests de `authkit/secondfactor` exécutent les appels ci-dessus sur un vrai PostgreSQL : mauvais code, pas
 rejoué, un même code envoyé huit fois en même temps, secret recopié sur un autre compte ou modifié d'un
 octet. Ceux de `server/internal/identity/app` enrôlent, confirment et retirent par `identity`, avec les
-événements, et le test de conformité du gateway couvre chaque route et chaque erreur. Les passkeys
+événements, et le test de conformité du gateway couvre chaque route et chaque erreur. Ceux d'`identity` enregistrent une passkey, refusent une mauvaise origine et une cérémonie utilisée ou expirée, et vérifient les événements. Les passkeys
 sont testées avec un authentificateur virtuel : mauvaise origine, mauvais hôte ou mauvais défi, cérémonie
 expirée ou rejouée, passkey d'un autre compte, compteur qui recule, vérification absente pour l'équipe. La connexion en deux étapes y est testée aussi
 (`secondstep_test.go` : sans facteur, expiration, sixième essai, code réutilisé, concurrence).

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Chezrush/AREA/authkit/secondfactor/passkey"
 	"github.com/Chezrush/AREA/authkit/session"
 	"github.com/Chezrush/AREA/authkit/storage/postgres"
 	"github.com/Chezrush/AREA/authkit/storage/postgres/migrations"
@@ -97,8 +98,14 @@ func (f *fixture) on(s app.Store) *app.Accounts {
 	if err != nil {
 		panic(err)
 	}
-	return app.New(s, envelope, f.mailer, f.clock, app.Settings{Sessions: sessionSettings, ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4, ReauthWindow: reauthWindow},
-		slog.New(slog.NewJSONHandler(f.logs, nil)))
+	accounts, err := app.New(s, envelope, f.mailer, f.clock, app.Settings{
+		Sessions: sessionSettings, ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4, ReauthWindow: reauthWindow,
+		RelyingParty: passkey.RelyingParty{ID: "localhost", Name: "AREA", Origins: []string{origin}},
+	}, slog.New(slog.NewJSONHandler(f.logs, nil)))
+	if err != nil {
+		panic(err)
+	}
+	return accounts
 }
 
 func (f *fixture) register(t *testing.T, r app.Registration) app.User {

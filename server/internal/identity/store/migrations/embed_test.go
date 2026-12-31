@@ -17,7 +17,7 @@ func TestFSShowsTheMigrationsOfAuthkitAndOfTheQueue(t *testing.T) {
 	}
 	for _, name := range []string{
 		"20261213090000_identity_init.sql", "20261229120000_identity_events.sql", "20261229120001_river_v1.sql",
-		"20261229190000_identity_factor_events.sql",
+		"20261229190000_identity_factor_events.sql", "20261229220000_identity_passkey_events.sql",
 	} {
 		if !slices.Contains(names, name) {
 			t.Errorf("%s is missing from %v", name, names)

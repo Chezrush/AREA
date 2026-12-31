@@ -445,6 +445,121 @@ paths:
         "422": { $ref: "#/components/responses/ValidationFailed" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/auth/factors/passkeys/options:
+    post:
+      operationId: beginPasskeyRegistration
+      tags: [Authentication]
+      summary: Start the registration of a passkey or security key
+      description: |
+        Returns the options of `navigator.credentials.create`, in their JSON form
+        (`PublicKeyCredential.parseCreationOptionsFromJSON`). The ceremony is bound to the session,
+        lasts 5 minutes and replaces the pending one. The passkeys of the account are excluded.
+        Asks for a recent re-authentication. A staff member enables TOTP first. Codes:
+        `auth.unauthenticated`, `auth.reauthentication_required`, `auth.factor_required`.
+      responses:
+        "200":
+          description: What the authenticator needs.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PasskeyOptions" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/factors/passkeys:
+    post:
+      operationId: registerPasskey
+      tags: [Authentication]
+      summary: Store the passkey that the authenticator made
+      description: |
+        Checks the answer of the authenticator against the pending ceremony of this session, which
+        it uses up, whatever the outcome (a name refused with a 422 on `/name` leaves it pending).
+        Asks for a recent re-authentication. There is no `Idempotency-Key` on purpose: a replay must
+        not return stored codes. Codes: `auth.unauthenticated`, `auth.reauthentication_required`,
+        `auth.factor_required`, `auth.enrolment_not_started` (no live ceremony: begin again),
+        `auth.passkey_already_registered`, `auth.passkey_rejected` (wrong origin, host, challenge
+        or signature).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, credential]
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 64, description: "Shown in the list; no control characters." }
+                credential:
+                  type: object
+                  additionalProperties: true
+                  description: "The `PublicKeyCredential` of `navigator.credentials.create`, as `toJSON()` gives it."
+      responses:
+        "201":
+          description: The passkey is registered.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RegisteredPasskey" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/auth/factors/passkeys/{passkeyId}:
+    parameters:
+      - name: passkeyId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    patch:
+      operationId: renamePasskey
+      tags: [Authentication]
+      summary: Rename a passkey
+      description: "Codes: `auth.unauthenticated`, `auth.passkey_not_found`."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 64, description: "No control characters." }
+      responses:
+        "204":
+          description: Renamed.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deletePasskey
+      tags: [Authentication]
+      summary: Remove a passkey
+      description: |
+        Removes the passkey, and the recovery codes when no second factor is left. Asks for a recent
+        re-authentication. Codes: `auth.unauthenticated`, `auth.reauthentication_required`,
+        `auth.factor_required` (a staff member without TOTP), `auth.passkey_not_found`.
+      responses:
+        "204":
+          description: Removed.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/auth/factors/recovery-codes:
     post:
       operationId: regenerateRecoveryCodes
@@ -1711,7 +1826,8 @@ components:
       description: |
         The credentials are valid but the account may not do this. On a sensitive account action,
         `auth.reauthentication_required`: confirm who you are on `/v1/auth/reauthenticate`, then retry.
-        `auth.factor_required` when a staff member tries to remove their second factor.
+        `auth.factor_required` when a staff member tries to remove their second factor, or to use
+        passkeys without TOTP.
       headers:
         X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
@@ -1735,7 +1851,9 @@ components:
         application/problem+json:
           schema: { $ref: "#/components/schemas/Problem" }
     ValidationFailed:
-      description: A value is invalid (`request.validation_failed`); `errors` has one entry per field.
+      description: |
+        A value is invalid (`request.validation_failed`, with one entry of `errors` per field), or a
+        token or passkey answer is refused.
       headers:
         X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
@@ -2069,9 +2187,13 @@ components:
           description: Until when this session may do sensitive account actions.
     Factors:
       type: object
-      required: [totp, recoveryCodes]
+      required: [totp, recoveryCodes, passkeys]
       additionalProperties: false
       properties:
+        passkeys:
+          type: array
+          description: Those of this host, oldest first.
+          items: { $ref: "#/components/schemas/Passkey" }
         totp:
           type: object
           required: [enabled]
@@ -2100,6 +2222,36 @@ components:
         recoveryCodes:
           type: array
           description: "Single-use codes, `XXXX-XXXX-XXXX-XXXX`."
+          items: { type: string }
+    Passkey:
+      type: object
+      required: [id, name, createdAt, synced]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        lastUsedAt: { $ref: "#/components/schemas/Timestamp" }
+        synced: { type: boolean, description: It is copied to other devices. }
+    PasskeyOptions:
+      type: object
+      required: [publicKey, expiresAt]
+      additionalProperties: false
+      properties:
+        publicKey:
+          type: object
+          additionalProperties: true
+          description: "`PublicKeyCredentialCreationOptions` in JSON."
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+    RegisteredPasskey:
+      type: object
+      required: [passkey]
+      additionalProperties: false
+      properties:
+        passkey: { $ref: "#/components/schemas/Passkey" }
+        recoveryCodes:
+          type: array
+          description: "Given once, when this is the first second factor of the account."
           items: { type: string }
     Connection:
       type: object

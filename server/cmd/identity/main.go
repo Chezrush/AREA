@@ -108,7 +108,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		return service.Process{}, err
 	}
 	outbox := postgres.NewOutbox(eventjobs.NewQueue(jobs))
-	accounts := app.New(store.WithOutbox(outbox), totpEnvelope, sender, clock.System{}, app.Settings{
+	accounts, err := app.New(store.WithOutbox(outbox), totpEnvelope, sender, clock.System{}, app.Settings{
 		Sessions: session.Settings{
 			User:       session.Lifetimes{Idle: cfg.SessionIdleTTL, Max: cfg.SessionMaxTTL},
 			BackOffice: session.Lifetimes{Idle: cfg.BackOfficeSessionIdleTTL, Max: cfg.BackOfficeSessionMaxTTL},
@@ -117,7 +117,12 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		SendTimeout:     cfg.SMTPTimeout,
 		HashConcurrency: cfg.HashConcurrency,
 		ReauthWindow:    cfg.ReauthWindow,
+		RelyingParty:    cfg.RelyingParty(),
 	}, rt.Logger)
+	if err != nil {
+		pool.Close()
+		return service.Process{}, err
+	}
 	identityv1.RegisterIdentityServiceServer(rt.GRPC, grpcapi.New(accounts, rt.Logger))
 	return service.Process{
 		Run:   func(ctx context.Context) error { return jobs.Run(ctx, rt.ShutdownTimeout) },

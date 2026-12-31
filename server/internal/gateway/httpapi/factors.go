@@ -11,6 +11,7 @@ import (
 
 // IdentityFactors is the part of the identity service about the second factor.
 type IdentityFactors interface {
+	IdentityPasskeys
 	GetFactors(ctx context.Context, in *identityv1.GetFactorsRequest, opts ...grpc.CallOption) (*identityv1.GetFactorsResponse, error)
 	StartTotpEnrolment(ctx context.Context, in *identityv1.StartTotpEnrolmentRequest, opts ...grpc.CallOption) (*identityv1.StartTotpEnrolmentResponse, error)
 	ConfirmTotpEnrolment(ctx context.Context, in *identityv1.ConfirmTotpEnrolmentRequest, opts ...grpc.CallOption) (*identityv1.ConfirmTotpEnrolmentResponse, error)
@@ -40,6 +41,14 @@ func (s *Server) GetFactors(ctx context.Context, _ GetFactorsRequestObject) (Get
 		body.Totp.EnabledAt = &enabledAt
 	}
 	body.RecoveryCodes.Remaining = int(res.GetRecoveryCodesRemaining())
+	body.Passkeys = make([]Passkey, 0, len(res.GetPasskeys()))
+	for _, stored := range res.GetPasskeys() {
+		passkey, err := passkeyBody(stored)
+		if err != nil {
+			return nil, err
+		}
+		body.Passkeys = append(body.Passkeys, passkey)
+	}
 	id := requestid.FromContext(ctx)
 	return GetFactors200JSONResponse{Body: body, Headers: GetFactors200ResponseHeaders{XRequestID: &id}}, nil
 }

@@ -1,0 +1,6 @@
+Une clé d'accès a été retirée de votre compte AREA
+Bonjour,
+
+Une clé d'accès ou une clé de sécurité a été retirée de votre compte AREA. {{if .FactorRemains}}Un autre second facteur protège toujours votre compte, et vos codes de secours fonctionnent toujours.{{else}}C'était votre dernier second facteur : vos codes de secours ne fonctionnent plus.{{end}}
+
+Si vous n'êtes pas à l'origine de ce changement, contactez l'équipe AREA.

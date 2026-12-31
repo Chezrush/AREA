@@ -8,10 +8,9 @@ replace them and remove the application. Once a factor is enabled, signing in as
 of the application or a recovery code, on the web and mobile clients. No client screen manages the factors
 yet (#508, #512). Staff enrollment at sign-in is #673.
 
-**Passkeys are in the library only** (`authkit/secondfactor/passkey`, #505 and #506): registration,
-management and the assertions for a second step or a re-authentication exist, but no route calls them yet (signing in does not offer them),
-and no e-mail tells that one was added or removed. Signing in with a passkey and no password (#507) comes
-later (ADR 0027).
+**Passkeys** (#505) can be registered, listed, renamed and removed through the API. **The sign-in does not offer
+them yet** (#506), and neither does the re-authentication: the library has the assertions, no route calls
+them. Signing in with a passkey and no password (#507) comes later (ADR 0027).
 
 ## Signing in
 
@@ -41,8 +40,8 @@ later (ADR 0027).
 
 An account gets a challenge as soon as it has a factor, TOTP or a passkey on any host, even while the
 sign-in offers no passkey: never a session from the password alone. A passkey-only account then passes with a
-recovery code; with none left, `methods` is empty. No route registers a passkey yet, so no account is in that
-state.
+recovery code; with none left, `methods` is empty. Until #506, registering a passkey without an authenticator
+application therefore leaves the recovery codes as the only second step.
 
 A new method (a passkey) is one more value of `secondfactor.Method` given to `secondfactor.New`: the
 challenge and the route keep their shape; the method may need a new optional field in the request.
@@ -55,17 +54,23 @@ All ask for a session. "Recent" means that the user proved who they are on this 
 
 | Route | Effect | Recent | Errors of its own |
 | --- | --- | --- | --- |
-| `GET /api/v1/auth/factors` | TOTP enabled and since when, recovery codes left. No secret | no | |
+| `GET /api/v1/auth/factors` | TOTP enabled and since when, recovery codes left, passkeys (name, creation, last use, synced). No secret, no key | no | |
 | `POST /api/v1/auth/factors/totp` | A new secret and its `otpauth://` URI, this once | yes | `409 auth.factor_already_enabled` |
 | `POST /api/v1/auth/factors/totp/confirm` | `{"code":"123456"}` enables TOTP and returns ten recovery codes, this once | yes | `401 auth.invalid_second_step`, `409 auth.enrolment_not_started`, `409 auth.factor_already_enabled` |
 | `DELETE /api/v1/auth/factors/totp` | Removes the secret, and the codes when no passkey is left | yes | `409 auth.factor_not_enabled`, `403 auth.factor_required` (staff) |
 | `POST /api/v1/auth/factors/recovery-codes` | Ten new codes; the old ones stop working | yes | `409 auth.factor_not_enabled` |
+| `POST /api/v1/auth/factors/passkeys/options` | `publicKey` for `navigator.credentials.create`, good for 5 minutes | yes | `403 auth.factor_required` (staff without TOTP) |
+| `POST /api/v1/auth/factors/passkeys` | `{"name", "credential"}` stores the passkey (`201`), with ten recovery codes when it is the first second factor | yes | `422 auth.passkey_rejected`, `409 auth.enrolment_not_started` (ceremony used, expired or of another session), `409 auth.passkey_already_registered`, `403 auth.factor_required` |
+| `PATCH /api/v1/auth/factors/passkeys/{passkeyId}` | `{"name"}` renames it | no | `404 auth.passkey_not_found` |
+| `DELETE /api/v1/auth/factors/passkeys/{passkeyId}` | Removes it, and the codes when no factor is left | yes | `404 auth.passkey_not_found`, `403 auth.factor_required` (staff without TOTP) |
 
 - None takes an `Idempotency-Key`: a replay must not return a stored secret or stored codes. If the answer
   of the confirmation is lost, ask for new codes.
 - Enabling and removing TOTP send an e-mail in the language of the account, through the
   [outbox](architecture/README.md): the event is written in the transaction of the change. The one of a
   removal says whether a passkey remains, and with it the second step and the recovery codes.
+- Adding and removing a passkey send an e-mail the same way; the one of a removal says whether another
+  factor remains.
 - The log lines `totp.enabled`, `totp.disabled` and `recovery_codes.regenerated` name the user, never a
   secret or a code.
 - **No limit of attempts yet** (#504). The confirmation asks for a recent re-authentication, so a stolen
@@ -86,6 +91,21 @@ curl -i http://localhost:8080/api/v1/auth/factors -H "Authorization: Bearer $TOK
 ```
 
 The e-mail arrives in Mailpit, the development mail server of the stack.
+
+On `http://localhost:8080` in Chrome (not `127.0.0.1`), signed out, in the console of the developer tools:
+
+```js
+const send = (path, body) => fetch('/api/v1/auth/' + path, {
+  method: 'POST', headers: {'Content-Type': 'application/json'}, body: body && JSON.stringify(body),
+}).then((r) => r.json());
+await send('login', {email: 'you@example.org', password: 'your password', session: 'cookie'});
+const {publicKey} = await send('factors/passkeys/options');
+const credential = await navigator.credentials.create({
+  publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(publicKey),
+});
+await send('factors/passkeys', {name: 'My key', credential: credential.toJSON()});
+await fetch('/api/v1/auth/factors').then((r) => r.json());
+```
 
 ## What the library does
 
@@ -195,7 +215,7 @@ make -C server test
 The tests of `authkit/secondfactor` run the calls above against a real PostgreSQL: wrong code, replayed
 step, one code sent eight times at once, secret copied to another account or altered by one byte. Those of
 `server/internal/identity/app` enroll, confirm and remove through `identity`, with the events, and the
-conformance test of the gateway covers every route and error. Passkeys
+conformance test of the gateway covers every route and error. Those of `identity` register a passkey, refuse a wrong origin and a used or expired ceremony, and check the events. Passkeys
 are tested with a virtual authenticator: wrong origin, host or challenge, expired or replayed ceremony,
 passkey of another account, counter going backwards, missing user verification for staff. The sign-in in two steps is tested there too (`secondstep_test.go`: no factor,
 expiry, sixth attempt, reused code, concurrency).
