@@ -94,7 +94,7 @@ message GetTemplateResponse {
 message TemplateStep {
   string node_id = 1;
   NodeKind kind = 2;
-  // Empty for a condition, like component_id.
+  // Empty for a condition and a review, like component_id.
   string provider_id = 3;
   string component_id = 4;
   WorkflowText title = 5;

@@ -75,8 +75,8 @@ func (c *checker) schema(of component) (schema, error) {
 	return read, nil
 }
 
-// checkContents checks what each node holds: its component and parameters, or
-// its condition.
+// checkContents checks what each node holds: its component and parameters, its
+// condition or its review.
 func (c *checker) checkContents() error {
 	for i, node := range c.nodes {
 		switch node.GetKind() {
@@ -86,6 +86,8 @@ func (c *checker) checkContents() error {
 			}
 		case workflowv1.NodeKind_NODE_KIND_CONDITION:
 			c.checkCondition(i, node.GetCondition())
+		case workflowv1.NodeKind_NODE_KIND_REVIEW:
+			c.checkReview(i, node.GetReview())
 		default: // an unknown kind is already reported
 		}
 	}
@@ -256,7 +258,7 @@ func (c *checker) checkCondition(i int, condition *workflowv1.Condition) {
 		c.report(apperr.ValidationRequired, i, nodePointer(i, "condition"), "A condition node needs its condition.")
 		return
 	}
-	c.checkConditionValue(i, condition.GetValue())
+	c.checkOneReference(i, nodePointer(i, "condition", "value"), condition.GetValue())
 
 	compareTo := nodePointer(i, "condition", "compareTo")
 	switch condition.GetOperator() {
@@ -277,12 +279,28 @@ func (c *checker) checkCondition(i int, condition *workflowv1.Condition) {
 	}
 }
 
-// checkConditionValue checks that the value is one reference and nothing else:
+func (c *checker) checkReview(i int, review *workflowv1.ReviewSettings) {
+	if review == nil {
+		c.report(apperr.ValidationRequired, i, nodePointer(i, "review"), "A review node needs its review.")
+		return
+	}
+	c.checkOneReference(i, nodePointer(i, "review", "value"), review.GetValue())
+	if delay := review.GetDelayMinutes(); delay < MinReviewMinutes || delay > MaxReviewMinutes {
+		c.report(apperr.ValidationInvalid, i, nodePointer(i, "review", "delayMinutes"), "A review waits from 1 minute to 30 days (43200 minutes).")
+	}
+	switch review.GetOnTimeout() {
+	case workflowv1.ReviewTimeout_REVIEW_TIMEOUT_EXPIRED, workflowv1.ReviewTimeout_REVIEW_TIMEOUT_REJECTED,
+		workflowv1.ReviewTimeout_REVIEW_TIMEOUT_APPROVED:
+	default:
+		c.report(apperr.ValidationInvalid, i, nodePointer(i, "review", "onTimeout"), "Without an answer, a review is expired, rejected or approved.")
+	}
+}
+
+// checkOneReference checks that the value is one reference and nothing else:
 // it is looked up, not rendered.
-func (c *checker) checkConditionValue(i int, value string) {
-	pointer := nodePointer(i, "condition", "value")
+func (c *checker) checkOneReference(i int, pointer, value string) {
 	if value == "" {
-		c.report(apperr.ValidationRequired, i, pointer, "A condition needs a value.")
+		c.report(apperr.ValidationRequired, i, pointer, "A value is required.")
 		return
 	}
 	refs, err := template.Refs(value)
@@ -290,7 +308,7 @@ func (c *checker) checkConditionValue(i int, value string) {
 	case err != nil:
 		c.report(apperr.TemplateSyntax, i, pointer, "A reference is written {{ trigger.key }} or {{ node_id.key }}.")
 	case len(refs) != 1 || !strings.HasPrefix(value, "{{") || strings.Index(value, "}}") != len(value)-len("}}"):
-		c.report(apperr.WorkflowInvalidReference, i, pointer, "The value of a condition is exactly one reference.")
+		c.report(apperr.WorkflowInvalidReference, i, pointer, "The value is exactly one reference.")
 	default:
 		c.checkReference(i, pointer, refs[0])
 	}
@@ -319,11 +337,18 @@ func (c *checker) checkReference(i int, pointer string, ref template.Ref) bool {
 	return false
 }
 
+// reviewKeys are the keys that a review publishes (ReviewSettings of the API contract).
+var reviewKeys = []string{"value", "decision", "decided_by", "decided_at"}
+
 // publishes is true too for a node whose component is unknown, which is already
 // reported: its keys cannot be told.
 func (c *checker) publishes(node *workflowv1.Node, key string) bool {
-	if node.GetKind() == workflowv1.NodeKind_NODE_KIND_CONDITION {
+	switch node.GetKind() {
+	case workflowv1.NodeKind_NODE_KIND_CONDITION:
 		return false
+	case workflowv1.NodeKind_NODE_KIND_REVIEW:
+		return slices.Contains(reviewKeys, key)
+	default:
 	}
 	found, ok := c.catalogue.lookup(node)
 	if !ok {
