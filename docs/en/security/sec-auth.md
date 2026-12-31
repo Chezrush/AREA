@@ -92,6 +92,9 @@ Run the loop on a commit before #504, then on this one, and compare. Lowering a 
 
 ## Limits
 
+- A user who forgot their password can [reset it](../password-reset.md), which keeps the second factor and
+  clears the failed logins of the e-mail address. It does not lift every limit: those per IP address and on
+  login challenges and second steps end with their window.
 - Without Redis the attempts pass, and `rate limit not enforced` is logged.
 - With the password and many addresses, about 50 codes an hour stay possible, about 0.4 % of success a
   day.

@@ -11,6 +11,8 @@ export interface CredentialsErrors {
   email?: string;
   password?: string;
   form?: string;
+  /** Seconds before another login is accepted, when a limit refused this one. */
+  retryAfter?: number;
 }
 
 /** A login that waits for its second step. */
@@ -56,7 +58,7 @@ export function credentialsErrors(problem: Schema<'Problem'> | undefined): Crede
 /** Opens a bearer session: the token comes back in the body, never in a cookie. */
 export async function login(api: ApiClient, credentials: Credentials): Promise<LoginResult> {
   try {
-    const { data, error } = await api.POST('/v1/auth/login', {
+    const { data, error, response } = await api.POST('/v1/auth/login', {
       body: { ...credentials, session: 'bearer' },
     });
     if (data && 'challenge' in data) {
@@ -65,7 +67,11 @@ export async function login(api: ApiClient, credentials: Credentials): Promise<L
     if (data?.token) {
       return { ok: true, token: data.token };
     }
-    return { ok: false, errors: credentialsErrors(error) };
+    const retryAfter = Number(response.headers.get('Retry-After'));
+    return {
+      ok: false,
+      errors: { ...credentialsErrors(error), ...(retryAfter > 0 && { retryAfter }) },
+    };
   } catch {
     return { ok: false, errors: UNREACHABLE };
   }

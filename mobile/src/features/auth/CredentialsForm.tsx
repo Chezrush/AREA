@@ -29,6 +29,9 @@ export interface CredentialsFormProps {
   /** The login asks for the saved password, the registration for a new one. */
   passwordAutoComplete: 'current-password' | 'new-password';
   passwordHint?: string;
+  /** Turns the submit off, while a limit refuses every attempt. */
+  isLocked?: boolean;
+  onEmailChange?: () => void;
   onSubmit: SubmitCredentials;
 }
 
@@ -38,6 +41,8 @@ export function CredentialsForm({
   pendingLabel,
   passwordAutoComplete,
   passwordHint,
+  isLocked = false,
+  onEmailChange,
   onSubmit,
 }: CredentialsFormProps) {
   const { t } = useTranslation();
@@ -73,7 +78,10 @@ export function CredentialsForm({
             // The name password managers save an account under, on both platforms.
             autoComplete="username"
             value={field.value}
-            onChange={field.onChange}
+            onChange={(email) => {
+              field.onChange(email);
+              onEmailChange?.();
+            }}
             returnKey="next"
             {...fieldError('email', fieldState.error?.message)}
           />
@@ -91,7 +99,9 @@ export function CredentialsForm({
             {...(passwordHint !== undefined && { hint: passwordHint })}
             value={field.value}
             onChange={field.onChange}
-            onSubmit={() => void submit()}
+            onSubmit={() => {
+              if (!isLocked) void submit();
+            }}
             returnKey="go"
             action={
               <ToolButton
@@ -107,6 +117,7 @@ export function CredentialsForm({
       <Button
         label={submitLabel}
         isFullWidth
+        isDisabled={isLocked}
         isPending={formState.isSubmitting}
         pendingLabel={pendingLabel}
         onPress={() => void submit()}

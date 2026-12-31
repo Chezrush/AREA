@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -40,6 +41,9 @@ type fakeIdentity struct {
 	factorToken, factorUser, confirmCode string
 	passkeyRequest                       any // the last request about a passkey that names one
 	factorErr                            error
+	resetRequest                         *identityv1.RequestPasswordResetRequest
+	reset                                *identityv1.ResetPasswordRequest
+	resetErr                             error
 	// secondStep makes Login answer a challenge instead of a session.
 	secondStep bool
 	// enrolment makes that challenge one of a first enrollment.
@@ -63,6 +67,19 @@ func (f *fakeIdentity) Register(_ context.Context, in *identityv1.RegisterReques
 func (f *fakeIdentity) ConfirmEmail(_ context.Context, in *identityv1.ConfirmEmailRequest, _ ...grpc.CallOption) (*identityv1.ConfirmEmailResponse, error) {
 	f.confirm = in
 	return &identityv1.ConfirmEmailResponse{}, f.err
+}
+
+func (f *fakeIdentity) RequestPasswordReset(_ context.Context, in *identityv1.RequestPasswordResetRequest, _ ...grpc.CallOption) (*identityv1.RequestPasswordResetResponse, error) {
+	f.resetRequest = in
+	return &identityv1.RequestPasswordResetResponse{}, f.err
+}
+
+func (f *fakeIdentity) ResetPassword(_ context.Context, in *identityv1.ResetPasswordRequest, _ ...grpc.CallOption) (*identityv1.ResetPasswordResponse, error) {
+	f.reset = in
+	if err := cmp.Or(f.resetErr, f.err); err != nil {
+		return nil, err
+	}
+	return &identityv1.ResetPasswordResponse{User: account()}, nil
 }
 
 const registerBody = `{"email":"ada@example.org","password":"correct horse battery"}`

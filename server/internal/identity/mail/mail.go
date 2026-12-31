@@ -41,6 +41,8 @@ type Config struct {
 	From            string
 	ConfirmationURL string
 	ConfirmationTTL time.Duration
+	ResetURL        string
+	ResetTTL        time.Duration
 	// Clock dates the messages.
 	Clock interface{ Now() time.Time }
 }
@@ -87,6 +89,19 @@ func (s *Sender) SendConfirmation(ctx context.Context, to, locale, token string)
 // never names the recipient.
 func (s *Sender) SendEnrolmentCode(ctx context.Context, to, locale, code string) error {
 	subject, body, err := render("enrolment_code", locale, struct{ Code string }{code})
+	if err != nil {
+		return err
+	}
+	return s.send(ctx, to, s.message(to, subject, body, ""))
+}
+
+// SendPasswordReset sends the link that replaces a forgotten password, as SendConfirmation sends
+// its own.
+func (s *Sender) SendPasswordReset(ctx context.Context, to, locale, token string) error {
+	subject, body, err := render("password_reset", locale, struct {
+		Link    string
+		Minutes int
+	}{s.cfg.ResetURL + "#token=" + token, int(s.cfg.ResetTTL.Minutes())})
 	if err != nil {
 		return err
 	}

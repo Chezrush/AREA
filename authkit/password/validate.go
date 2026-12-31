@@ -18,17 +18,7 @@ const (
 // checkLogin returns one entry per value that no account can have. The password
 // has no minimum here: a short one is only wrong.
 func checkLogin(email, password string) ValidationError {
-	var invalid ValidationError
-	switch {
-	case email == "":
-		invalid = append(invalid, Violation{FieldEmail, Required})
-	case utf8.RuneCountInString(email) > maxEmailLength:
-		invalid = append(invalid, Violation{FieldEmail, TooLong})
-	// PostgreSQL refuses a NUL byte in a text value.
-	case strings.ContainsRune(email, 0):
-		invalid = append(invalid, Violation{FieldEmail, Format})
-	}
-	return append(invalid, checkPassword(password)...)
+	return append(checkEmail(email), checkPassword(password)...)
 }
 
 // checkPassword checks a password that is compared to a stored one, not chosen:
@@ -56,13 +46,18 @@ func checkRegistration(email, password string) ValidationError {
 	case err != nil || address.Address != email || strings.ContainsFunc(email, func(r rune) bool { return r > unicode.MaxASCII }):
 		invalid = append(invalid, Violation{FieldEmail, Format})
 	}
+	return append(invalid, checkNewPassword(password)...)
+}
+
+// checkNewPassword checks a password that is being chosen.
+func checkNewPassword(password string) ValidationError {
 	switch length := utf8.RuneCountInString(password); {
 	case password == "":
-		invalid = append(invalid, Violation{FieldPassword, Required})
+		return ValidationError{{FieldPassword, Required}}
 	case length < minPasswordLength:
-		invalid = append(invalid, Violation{FieldPassword, TooShort})
+		return ValidationError{{FieldPassword, TooShort}}
 	case length > maxPasswordLength:
-		invalid = append(invalid, Violation{FieldPassword, TooLong})
+		return ValidationError{{FieldPassword, TooLong}}
 	}
-	return invalid
+	return nil
 }

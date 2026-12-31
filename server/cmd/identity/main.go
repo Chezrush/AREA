@@ -55,6 +55,8 @@ func main() {
 		AnonymousMethods: []string{
 			identityv1.IdentityService_Register_FullMethodName,
 			identityv1.IdentityService_ConfirmEmail_FullMethodName,
+			identityv1.IdentityService_RequestPasswordReset_FullMethodName,
+			identityv1.IdentityService_ResetPassword_FullMethodName,
 			identityv1.IdentityService_Login_FullMethodName,
 			identityv1.IdentityService_CompleteSecondStep_FullMethodName,
 			identityv1.IdentityService_BeginPasskeySecondStep_FullMethodName,
@@ -93,6 +95,8 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		From:            cfg.SMTPFrom,
 		ConfirmationURL: cfg.ConfirmationURL,
 		ConfirmationTTL: cfg.ConfirmationTTL,
+		ResetURL:        cfg.PasswordResetURL,
+		ResetTTL:        cfg.PasswordResetTTL,
 		Clock:           clock.System{},
 	})
 	if err != nil {
@@ -115,6 +119,7 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 			BackOffice: session.Lifetimes{Idle: cfg.BackOfficeSessionIdleTTL, Max: cfg.BackOfficeSessionMaxTTL},
 		},
 		ConfirmationTTL: cfg.ConfirmationTTL,
+		ResetTTL:        cfg.PasswordResetTTL,
 		SendTimeout:     cfg.SMTPTimeout,
 		HashConcurrency: cfg.HashConcurrency,
 		ReauthWindow:    cfg.ReauthWindow,
@@ -126,8 +131,13 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 	}
 	identityv1.RegisterIdentityServiceServer(rt.GRPC, grpcapi.New(accounts, rt.Logger))
 	return service.Process{
-		Run:   func(ctx context.Context) error { return jobs.Run(ctx, rt.ShutdownTimeout) },
-		Close: pool.Close,
+		Run: func(ctx context.Context) error { return jobs.Run(ctx, rt.ShutdownTimeout) },
+		// The calls are over by now: the reset e-mails that they started still need the database.
+		// Each is bounded by 3 SMTP_TIMEOUT, which stop_grace_period in compose.yaml counts.
+		Close: func() {
+			accounts.Wait()
+			pool.Close()
+		},
 	}, nil
 }
 

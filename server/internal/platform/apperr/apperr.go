@@ -35,6 +35,7 @@ const (
 	AuthInvalidCredentials       Code = "auth.invalid_credentials" //nolint:gosec // G101: an error code, not a credential
 	AuthEmailNotConfirmed        Code = "auth.email_not_confirmed"
 	AuthInvalidConfirmationToken Code = "auth.invalid_confirmation_token" //nolint:gosec // G101: an error code, not a credential
+	AuthInvalidResetToken        Code = "auth.invalid_reset_token"        //nolint:gosec // G101: an error code, not a credential
 	AuthRateLimited              Code = "auth.rate_limited"
 	AuthReauthenticationRequired Code = "auth.reauthentication_required"
 	AuthInvalidSecondStep        Code = "auth.invalid_second_step"
@@ -124,6 +125,7 @@ var table = map[Code]mapping{
 	AuthInvalidCredentials:       {codes.Unauthenticated, http.StatusUnauthorized},
 	AuthEmailNotConfirmed:        {codes.PermissionDenied, http.StatusForbidden},
 	AuthInvalidConfirmationToken: {codes.InvalidArgument, http.StatusUnprocessableEntity},
+	AuthInvalidResetToken:        {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	AuthRateLimited:              {codes.ResourceExhausted, http.StatusTooManyRequests},
 	AuthReauthenticationRequired: {codes.PermissionDenied, http.StatusForbidden},
 	AuthInvalidSecondStep:        {codes.Unauthenticated, http.StatusUnauthorized},

@@ -92,6 +92,7 @@ func sender(t *testing.T, addr string) *mail.Sender {
 		Clock: clock.System{},
 		Addr:  addr, From: "AREA <no-reply@area.localhost>",
 		ConfirmationURL: "http://localhost:8080/confirm-email", ConfirmationTTL: 24 * time.Hour,
+		ResetURL: "http://localhost:8080/reset-password", ResetTTL: time.Hour,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -134,6 +135,35 @@ func TestConfirmationEmailInBothLanguages(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestPasswordResetEmailInBothLanguages(t *testing.T) {
+	for _, tt := range []struct{ locale, subject, sentence string }{
+		{"en", "Reset your AREA password", "expires after 60 minutes"},
+		{"fr-FR", "Réinitialisez votre mot de passe AREA", "expire au bout de 60 minutes"},
+	} {
+		server := &smtpServer{rcptReply: "250 ok"}
+		if err := sender(t, start(t, server)).SendPasswordReset(t.Context(), "ada@example.org", tt.locale, "tok-123"); err != nil {
+			t.Fatalf("send: %v", err)
+		}
+		message, err := netmail.ReadMessage(strings.NewReader(<-server.message))
+		if err != nil {
+			t.Fatal(err)
+		}
+		subject, err := new(mime.WordDecoder).DecodeHeader(message.Header.Get("Subject"))
+		if err != nil || subject != tt.subject {
+			t.Fatalf("subject %q, %v, want %q", subject, err, tt.subject)
+		}
+		body, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, message.Body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{"http://localhost:8080/reset-password#token=tok-123", tt.sentence} {
+			if !strings.Contains(string(body), want) {
+				t.Errorf("body without %q:\n%s", want, body)
+			}
+		}
 	}
 }
 
@@ -198,6 +228,8 @@ func TestEventEmailsInBothLanguages(t *testing.T) {
 		{"passkey removed, last factor fr", "fr", events.Event{Kind: events.PasskeyRemoved}, "Une clé d'accès a été retirée de votre compte AREA", "ne fonctionnent plus", "toujours"},
 		{"passkey removed, another left en", "en", events.Event{Kind: events.PasskeyRemoved, FactorRemains: true}, "A passkey was removed from your AREA account", "recovery codes still work", "no longer work"},
 		{"passkey removed, another left fr", "fr", events.Event{Kind: events.PasskeyRemoved, FactorRemains: true}, "Une clé d'accès a été retirée de votre compte AREA", "fonctionnent toujours", "ne fonctionnent plus"},
+		{"password changed en", "en", events.Event{Kind: events.PasswordChanged}, "Your AREA password was changed", "second factors are unchanged", ""},
+		{"password changed fr", "fr", events.Event{Kind: events.PasswordChanged}, "Votre mot de passe AREA a été modifié", "seconds facteurs sont inchangés", ""},
 		{"roles en", "", roles, "The roles of your AREA account changed", "Roles added: support, ops", "Roles removed"},
 		{"roles fr", "fr", removed, "Les rôles de votre compte AREA ont changé", "Rôles retirés : support", "Rôles ajoutés"},
 	}
@@ -237,7 +269,7 @@ func TestEventEmailWithoutTemplate(t *testing.T) {
 // Every supported language has every message: a new one cannot fall back to English unnoticed.
 func TestEverySupportedLanguageHasEveryTemplate(t *testing.T) {
 	for _, language := range lang.Supported() {
-		for _, message := range []string{"confirm", string(events.FactorReset), string(events.RoleChanged), string(events.FactorEnabled), string(events.FactorDisabled), string(events.PasskeyAdded), string(events.PasskeyRemoved)} {
+		for _, message := range []string{"confirm", string(events.FactorReset), string(events.RoleChanged), string(events.FactorEnabled), string(events.FactorDisabled), string(events.PasskeyAdded), string(events.PasskeyRemoved), "password_reset", string(events.PasswordChanged)} {
 			if _, err := fs.Stat(os.DirFS("templates"), message+"."+language+".txt"); err != nil {
 				t.Error(err)
 			}

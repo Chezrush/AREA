@@ -25,6 +25,7 @@ var refusals = []struct {
 	{password.ErrInvalidToken, apperr.AuthInvalidConfirmationToken, "This confirmation link is unknown, expired or already used."},
 	{password.ErrWrongCredentials, apperr.AuthInvalidCredentials, "The email or the password is wrong."},
 	{password.ErrNotConfirmed, apperr.AuthEmailNotConfirmed, "The email address is not confirmed yet."},
+	{password.ErrInvalidResetToken, apperr.AuthInvalidResetToken, "This reset link is unknown, expired or already used."},
 	{session.ErrNoSession, apperr.AuthUnauthenticated, "There is no live session."},
 	{session.ErrReauthenticationRequired, apperr.AuthReauthenticationRequired, "Confirm who you are to do this."},
 	{secondfactor.ErrChallengeExpired, apperr.AuthChallengeExpired, "Sign in with your password again."},

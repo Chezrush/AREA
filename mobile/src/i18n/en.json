@@ -95,6 +95,13 @@
     "toRegister": {
       "default": "Create an account"
     },
+    "forgot": {
+      "default": "Forgot your password?"
+    },
+    "locked": {
+      "message": "Too many attempts. Try again in {{minutes}} min. If you forgot your password, you can choose a new one.",
+      "over": "You can try again now."
+    },
     "noAccount": {
       "default": "No account yet?"
     }
@@ -112,6 +119,49 @@
     },
     "done": {
       "default": "Account created. Open the link we sent to {{email}} to confirm it, then log in."
+    }
+  },
+  "forgotPassword": {
+    "title": {
+      "default": "New password"
+    },
+    "message": {
+      "default": "We send a link to choose a new password."
+    },
+    "submit": {
+      "default": "Send the link",
+      "pending": "Sending…"
+    },
+    "sent": {
+      "default": "If an account exists for {{email}}, the link will arrive within a minute."
+    },
+    "haveLink": {
+      "default": "I have the link"
+    },
+    "back": {
+      "default": "Back to log in"
+    }
+  },
+  "resetPassword": {
+    "title": {
+      "default": "Choose a new password"
+    },
+    "link": {
+      "label": "Link from the email",
+      "hint": "Open the link in your browser, or paste it here."
+    },
+    "password": {
+      "label": "New password"
+    },
+    "submit": {
+      "default": "Change the password",
+      "pending": "Changing the password…"
+    },
+    "done": {
+      "default": "Your password is changed. Log in with the new one."
+    },
+    "again": {
+      "default": "Ask for a new link"
     }
   },
   "fields": {
@@ -137,7 +187,8 @@
       "email_not_confirmed": "Your account is not confirmed yet. Open the link we sent you by email. If it has expired, register again with the same address.",
       "invalid_confirmation_token": "This link is not valid, has expired or was already used. Try to log in. If you cannot, register again.",
       "rate_limited": "Too many attempts. Wait a moment before you try again.",
-      "unauthenticated": "Your session has ended. Log in again."
+      "unauthenticated": "Your session has ended. Log in again.",
+      "invalid_reset_token": "This link is not valid, has expired or was already used. Ask for a new one."
     },
     "validation": {
       "required": "Fill in this field.",

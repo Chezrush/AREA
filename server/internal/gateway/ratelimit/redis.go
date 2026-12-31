@@ -100,3 +100,13 @@ func (r *Redis) Refund(ctx context.Context, rules ...Rule) error {
 	}
 	return nil
 }
+
+// Clear forgets what keys have counted.
+func (r *Redis) Clear(ctx context.Context, keys ...string) error {
+	ctx, cancel := context.WithTimeout(ctx, r.timeout)
+	defer cancel()
+	if err := r.client.Del(ctx, keys...).Err(); err != nil {
+		return fmt.Errorf("clear counters: %w", err)
+	}
+	return nil
+}

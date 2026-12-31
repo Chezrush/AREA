@@ -1,8 +1,8 @@
 import { AppBar, Button, FormMessage, Link, Logo, ScreenTitle, Text } from '@area/ui-native';
 import { space } from '@area/ui-tokens';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Server } from 'lucide-react-native';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 
@@ -12,6 +12,7 @@ import { errorMessage } from '@/i18n/errorMessage';
 
 import { type Challenge, login, secondStep } from './auth';
 import { CredentialsForm } from './CredentialsForm';
+import { LockedNotice } from './LockedNotice';
 import { SecondStepForm } from './SecondStepForm';
 import { useSession } from './SessionProvider';
 
@@ -28,6 +29,11 @@ export function LoginScreen() {
   const [isExpired, setExpired] = useState(false);
   // A staff account without its authenticator application: no screen sets it up yet.
   const [isEnrolmentRequired, setEnrolmentRequired] = useState(false);
+  const [lockedUntil, setLockedUntil] = useState<number>();
+  const unlock = useCallback(() => setLockedUntil(undefined), []);
+  // This screen stays mounted under the reset screens: a new password may have lifted the limit, so
+  // coming back gives the button back. The server refuses again if it still has to.
+  useFocusEffect(unlock);
 
   if (challenge) {
     return (
@@ -94,10 +100,14 @@ export function LoginScreen() {
       ) : null}
       {isExpired ? <FormMessage>{errorMessage(t, 'auth.challenge_expired')}</FormMessage> : null}
       {isEnrolmentRequired ? <FormMessage>{t('login.staffEnrolment.default')}</FormMessage> : null}
+      {lockedUntil === undefined ? null : <LockedNotice until={lockedUntil} onOver={unlock} />}
       <CredentialsForm
         submitLabel={t('login.submit.default')}
         pendingLabel={t('login.submit.pending')}
         passwordAutoComplete="current-password"
+        isLocked={lockedUntil !== undefined}
+        // Another address has its own limit.
+        onEmailChange={unlock}
         onSubmit={async (credentials) => {
           if (!session.api) {
             return { form: 'unknown.default' };
@@ -106,7 +116,11 @@ export function LoginScreen() {
           setEnrolmentRequired(false);
           const result = await login(session.api, credentials);
           if (!result.ok) {
-            return result.errors;
+            const { retryAfter } = result.errors;
+            if (!retryAfter) return result.errors;
+            // The notice says it all: no second message on the form.
+            setLockedUntil(Date.now() + retryAfter * 1000);
+            return undefined;
           }
           if ('challenge' in result && result.challenge.enrolmentRequired) {
             setEnrolmentRequired(true);
@@ -118,7 +132,12 @@ export function LoginScreen() {
           return undefined;
         }}
       />
-      {/* On its own line, the link is a target of full height. */}
+      {/* On their own lines, the links are targets of full height. */}
+      <View style={{ alignItems: 'center' }}>
+        <Link href="/forgot-password" onPress={() => router.push('/forgot-password')}>
+          {t('login.forgot.default')}
+        </Link>
+      </View>
       <View style={{ alignItems: 'center', marginTop: space['4'] }}>
         <Text variant="strong">{t('login.noAccount.default')}</Text>
         <View>

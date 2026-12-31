@@ -152,8 +152,8 @@ La gateway compte dans Redis, avec le mécanisme du limiteur de connexion. Au-de
   [fiche de preuve](security/sec-auth.md).
 - **Jamais de blocage définitif** : une fenêtre commence à son premier décompte et un refus ne la prolonge pas.
   Mais qui a le mot de passe peut remplir de nouveau la limite après chaque fenêtre et, pendant ce temps,
-  tenir le propriétaire à l'écart de la seconde étape. Les sessions déjà ouvertes continuent de marcher. Il
-  n'y a pas encore de réinitialisation du mot de passe.
+  tenir le propriétaire à l'écart de la seconde étape. Les sessions déjà ouvertes continuent de marcher. Réinitialiser le
+  [mot de passe](password-reset.md) l'arrête.
 - **Sans Redis, les essais passent** et `rate limit not enforced` est journalisé, comme à la connexion. Un défi
   n'accepte toujours que 5 essais, comptés par la base.
 

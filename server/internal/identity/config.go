@@ -44,6 +44,9 @@ type Config struct {
 	// ConfirmationURL is the client page that receives the token of the email.
 	ConfirmationURL string        `env:"CONFIRMATION_URL" envDefault:"http://localhost:8080/confirm-email"`
 	ConfirmationTTL time.Duration `env:"CONFIRMATION_TTL" envDefault:"24h"`
+	// PasswordResetURL is the client page that receives the token of the reset e-mail.
+	PasswordResetURL string        `env:"PASSWORD_RESET_URL" envDefault:"http://localhost:8080/reset-password"`
+	PasswordResetTTL time.Duration `env:"PASSWORD_RESET_TTL" envDefault:"1h"`
 	// A session ends when it has not been used for its idle lifetime, and at the
 	// latest its maximum lifetime after it was opened.
 	SessionIdleTTL time.Duration `env:"SESSION_IDLE_TTL" envDefault:"720h"`
@@ -98,8 +101,16 @@ func (c Config) Validate() error {
 	if c.ConfirmationTTL < minConfirmationTTL {
 		errs = append(errs, fmt.Errorf("IDENTITY_CONFIRMATION_TTL must be at least %s", minConfirmationTTL))
 	}
-	if u, err := url.Parse(c.ConfirmationURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Fragment != "" {
-		errs = append(errs, errors.New("IDENTITY_CONFIRMATION_URL must be an http or https URL without a fragment"))
+	if c.PasswordResetTTL < time.Minute {
+		errs = append(errs, errors.New("IDENTITY_PASSWORD_RESET_TTL must be at least 1m"))
+	}
+	for _, page := range []struct{ name, url string }{
+		{"IDENTITY_CONFIRMATION_URL", c.ConfirmationURL},
+		{"IDENTITY_PASSWORD_RESET_URL", c.PasswordResetURL},
+	} {
+		if u, err := url.Parse(page.url); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.Fragment != "" {
+			errs = append(errs, fmt.Errorf("%s must be an http or https URL without a fragment", page.name))
+		}
 	}
 	if err := c.RelyingParty().Validate(); err != nil {
 		errs = append(errs, fmt.Errorf("IDENTITY_WEBAUTHN_*: %w", err))

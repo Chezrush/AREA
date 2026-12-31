@@ -74,6 +74,7 @@ var (
 type Settings struct {
 	Sessions        session.Settings
 	ConfirmationTTL time.Duration
+	ResetTTL        time.Duration // how long a password reset link works
 	SendTimeout     time.Duration // bound of one confirmation email
 	HashConcurrency int           // password hashes computed at once
 	ReauthWindow    time.Duration // how long a proof of identity is recent
@@ -113,6 +114,7 @@ type Accounts struct {
 func New(store Store, cipher totp.Cipher, mailer Mailer, clock password.Clock, settings Settings, logger *slog.Logger) (*Accounts, error) {
 	accounts := password.New(store, Secrets{}, mailer, clock, password.Settings{
 		ConfirmationTTL: settings.ConfirmationTTL,
+		ResetTTL:        settings.ResetTTL,
 		SendTimeout:     settings.SendTimeout,
 		HashConcurrency: settings.HashConcurrency,
 		Language:        lang.Normalize,

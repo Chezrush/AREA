@@ -215,7 +215,13 @@
     },
     "title": { "default": "Se connecter" },
     "noAccount": { "default": "Pas encore de compte ?" },
-    "submit": { "default": "Se connecter", "pending": "Connexion en cours…" }
+    "submit": { "default": "Se connecter", "pending": "Connexion en cours…" },
+    "forgot": { "default": "Mot de passe oublié ?" },
+    "locked": {
+      "message": "Réessayez dans {{minutes}} min. Si vous avez oublié votre mot de passe, vous pouvez en choisir un nouveau.",
+      "reset": "Choisir un nouveau mot de passe",
+      "over": "Vous pouvez réessayer."
+    }
   },
   "register": {
     "title": { "default": "Créer un compte" },
@@ -236,6 +242,22 @@
       "done": "Vous pouvez maintenant vous connecter."
     },
     "submit": { "default": "Confirmer mon compte", "pending": "Confirmation en cours…" }
+  },
+  "forgotPassword": {
+    "title": { "default": "Nouveau mot de passe" },
+    "message": {
+      "default": "Indiquez l'e-mail de votre compte : nous vous envoyons un lien pour choisir un nouveau mot de passe."
+    },
+    "submit": { "default": "Envoyer le lien", "pending": "Envoi…" },
+    "sent": { "default": "Si un compte existe pour {{email}}, le lien arrive dans une minute." },
+    "back": { "default": "Revenir à la connexion" }
+  },
+  "resetPassword": {
+    "title": { "default": "Choisir un nouveau mot de passe" },
+    "password": { "label": "Nouveau mot de passe" },
+    "submit": { "default": "Changer le mot de passe", "pending": "Changement du mot de passe…" },
+    "done": { "default": "Votre mot de passe est changé. Connectez-vous avec le nouveau." },
+    "again": { "default": "Demander un nouveau lien" }
   },
   "select": { "required": { "default": "Obligatoire" }, "empty": { "default": "Aucune valeur" } },
   "fields": {
@@ -258,6 +280,7 @@
       "email_taken": "Un compte utilise déjà cet e-mail. Connectez-vous ou utilisez une autre adresse.",
       "invalid_credentials": "L'e-mail ou le mot de passe est incorrect.",
       "email_not_confirmed": "Votre compte n'est pas encore confirmé. Ouvrez le lien reçu par e-mail. S'il a expiré, inscrivez-vous de nouveau avec la même adresse.",
+      "invalid_reset_token": "Ce lien n'est pas valide, a expiré ou a déjà été utilisé. Demandez-en un nouveau.",
       "invalid_confirmation_token": "Ce lien n'est pas valide, a expiré ou a déjà servi. Essayez de vous connecter. Si cela échoue, inscrivez-vous de nouveau.",
       "rate_limited": "Trop de tentatives. Patientez un moment avant de réessayer.",
       "unauthenticated": "Votre session est terminée. Reconnectez-vous."

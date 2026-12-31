@@ -29,6 +29,7 @@ A pull request that changes an English page updates its French page in the same 
 | [Deployment](deployment.md) | Staging and production on a server |
 | [Platform roles](platform-roles.md) | What each role of the staff may do, and how the owner is set |
 | [Second factor](second-factor.md) | Authenticator application, passkeys and recovery codes: routes, library and configuration |
+| [Forgotten password](password-reset.md) | The reset link by e-mail: routes, what it closes and keeps, limits |
 | [Audit log](audit-log.md) | What is recorded of the back-office actions, what protects it and the limits of that protection |
 | [Backups](backups.md) | Schedule, restore and limits of the database copies |
 | [Continuous integration](ci.md) | The jobs that run on every pull request |

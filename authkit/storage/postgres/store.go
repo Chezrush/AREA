@@ -37,7 +37,7 @@ func New(pool *pgxpool.Pool) *Store {
 }
 
 // WithOutbox returns the store that also writes an event when a second factor is enabled or
-// removed, in the transaction of the change.
+// removed, or a password is reset, in the transaction of the change.
 func (s *Store) WithOutbox(outbox *Outbox) *Store {
 	with := *s
 	with.outbox = outbox
@@ -145,5 +145,7 @@ func user(u db.User) storage.User {
 		Email:     u.Email,
 		Confirmed: u.EmailConfirmedAt.Valid,
 		CreatedAt: u.CreatedAt.Time.UTC(),
+		// The zero value when the password was never replaced.
+		PasswordChangedAt: u.PasswordChangedAt.Time.UTC(),
 	}
 }

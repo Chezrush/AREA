@@ -45,9 +45,10 @@ type sent struct{ to, locale, token string }
 
 // mailer records the confirmation emails. It fails with err.
 type mailer struct {
-	mu   sync.Mutex
-	sent []sent
-	err  error
+	mu     sync.Mutex
+	sent   []sent
+	resets []sent
+	err    error
 }
 
 func (m *mailer) SendConfirmation(_ context.Context, to, locale, token string) error {
@@ -58,6 +59,13 @@ func (m *mailer) SendConfirmation(_ context.Context, to, locale, token string) e
 	}
 	m.sent = append(m.sent, sent{to, locale, token})
 	return nil
+}
+
+func (m *mailer) SendPasswordReset(_ context.Context, to, locale, token string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.resets = append(m.resets, sent{to, locale, token})
+	return m.err
 }
 
 type fixture struct {
@@ -99,7 +107,7 @@ func (f *fixture) on(s app.Store) *app.Accounts {
 		panic(err)
 	}
 	accounts, err := app.New(s, envelope, f.mailer, f.clock, app.Settings{
-		Sessions: sessionSettings, ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4, ReauthWindow: reauthWindow,
+		Sessions: sessionSettings, ConfirmationTTL: ttl, ResetTTL: time.Hour, SendTimeout: timeout, HashConcurrency: 4, ReauthWindow: reauthWindow,
 		RelyingParty: passkey.RelyingParty{ID: "localhost", Name: "AREA", Origins: []string{origin}},
 	}, slog.New(slog.NewJSONHandler(f.logs, nil)))
 	if err != nil {

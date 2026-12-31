@@ -22,6 +22,8 @@ const errorDomain = "area.identity"
 type Accounts interface {
 	Register(ctx context.Context, r app.Registration) (app.User, error)
 	ConfirmEmail(ctx context.Context, token, password string) error
+	RequestPasswordReset(ctx context.Context, email, locale string) error
+	ResetPassword(ctx context.Context, token, password string) (app.User, error)
 	Login(ctx context.Context, email, password string) (app.Session, error)
 	CompleteSecondStep(ctx context.Context, challenge, method string, proof secondfactor.Proof) (app.Session, error)
 	ValidateSession(ctx context.Context, token string) (app.Session, error)
@@ -64,6 +66,23 @@ func (s *Server) ConfirmEmail(ctx context.Context, req *identityv1.ConfirmEmailR
 		return nil, s.apiError(ctx, "confirm email", err)
 	}
 	return &identityv1.ConfirmEmailResponse{}, nil
+}
+
+// RequestPasswordReset sends a reset link.
+func (s *Server) RequestPasswordReset(ctx context.Context, req *identityv1.RequestPasswordResetRequest) (*identityv1.RequestPasswordResetResponse, error) {
+	if err := s.accounts.RequestPasswordReset(ctx, req.GetEmail(), req.GetLocale()); err != nil {
+		return nil, s.apiError(ctx, "request password reset", err)
+	}
+	return &identityv1.RequestPasswordResetResponse{}, nil
+}
+
+// ResetPassword replaces a forgotten password.
+func (s *Server) ResetPassword(ctx context.Context, req *identityv1.ResetPasswordRequest) (*identityv1.ResetPasswordResponse, error) {
+	user, err := s.accounts.ResetPassword(ctx, req.GetToken(), req.GetPassword())
+	if err != nil {
+		return nil, s.apiError(ctx, "reset password", err)
+	}
+	return &identityv1.ResetPasswordResponse{User: userMessage(user)}, nil
 }
 
 // Login opens a session.

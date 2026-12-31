@@ -10,14 +10,15 @@ import (
 // Refusals and failures. The caller turns them into its own error model; any
 // other error is a failure of the store or of the caller's context.
 var (
-	ErrKeyTooLong       = errors.New("password: idempotency key too long")
-	ErrKeyReused        = errors.New("password: idempotency key used with another request")
-	ErrInProgress       = errors.New("password: a request with this key is still running")
-	ErrInvalidToken     = errors.New("password: unknown, expired or used confirmation token")
-	ErrWrongCredentials = errors.New("password: wrong email or password")
-	ErrNotConfirmed     = errors.New("password: email not confirmed")
-	ErrBusy             = errors.New("password: no hashing slot before the request ended")
-	ErrEmailNotSent     = errors.New("password: confirmation email not sent")
+	ErrKeyTooLong        = errors.New("password: idempotency key too long")
+	ErrKeyReused         = errors.New("password: idempotency key used with another request")
+	ErrInProgress        = errors.New("password: a request with this key is still running")
+	ErrInvalidToken      = errors.New("password: unknown, expired or used confirmation token")
+	ErrWrongCredentials  = errors.New("password: wrong email or password")
+	ErrNotConfirmed      = errors.New("password: email not confirmed")
+	ErrBusy              = errors.New("password: no hashing slot before the request ended")
+	ErrEmailNotSent      = errors.New("password: confirmation email not sent")
+	ErrInvalidResetToken = errors.New("password: unknown, expired or used reset token")
 )
 
 // Field is the value that a violation is about.

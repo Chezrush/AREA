@@ -94,6 +94,7 @@ services:
       IDENTITY_SMTP_PASSWORD: ${RESEND_API_KEY:?set RESEND_API_KEY in .env}
       IDENTITY_SMTP_FROM: ${MAIL_FROM:?set MAIL_FROM in .env}
       IDENTITY_CONFIRMATION_URL: https://${AREA_HOST}/confirm-email
+      IDENTITY_PASSWORD_RESET_URL: https://${AREA_HOST}/reset-password
       IDENTITY_WEBAUTHN_RP_ID: ${AREA_HOST}
       IDENTITY_WEBAUTHN_ORIGINS: https://${AREA_HOST}
     env_file: !override

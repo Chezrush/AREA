@@ -1,5 +1,6 @@
 // Package password holds the accounts that sign in with an email and a password:
-// registration, confirmation of the address and check of the credentials.
+// registration, confirmation of the address, check of the credentials and reset of a forgotten
+// password.
 package password
 
 import (
@@ -7,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 	"unicode/utf8"
 	"uuid"
@@ -20,6 +22,7 @@ type Store interface {
 	storage.Accounts
 	storage.Registrations
 	storage.Confirmations
+	storage.PasswordResets
 }
 
 // Hasher hashes passwords.
@@ -35,9 +38,10 @@ type Secrets interface {
 	verification.Secrets
 }
 
-// Mailer sends the confirmation email. Its errors never name the recipient.
+// Mailer sends the emails that carry a token. Its errors never name the recipient.
 type Mailer interface {
 	SendConfirmation(ctx context.Context, to, locale, token string) error
+	SendPasswordReset(ctx context.Context, to, locale, token string) error
 }
 
 // Clock is the time source.
@@ -46,6 +50,7 @@ type Clock interface{ Now() time.Time }
 // Settings are the limits of the accounts.
 type Settings struct {
 	ConfirmationTTL time.Duration
+	ResetTTL        time.Duration // how long a password reset link works
 	SendTimeout     time.Duration // bound of one confirmation email
 	HashConcurrency int           // password hashes computed at once
 	// Language turns the tag of a registration into the supported language that the account keeps.
@@ -76,6 +81,9 @@ type Accounts struct {
 	// unknownHash is verified when no account has the email of a login, which
 	// then takes as long as with a known one.
 	unknownHash string
+	// resets holds one token per reset e-mail being prepared, sending counts them.
+	resets  chan struct{}
+	sending sync.WaitGroup
 }
 
 // New returns the use cases.
@@ -84,6 +92,7 @@ func New(store Store, secrets Secrets, mailer Mailer, clock Clock, settings Sett
 		store: store, hasher: secrets, tokens: secrets, mailer: mailer, clock: clock, settings: settings, logger: logger,
 		hashing:     make(chan struct{}, settings.HashConcurrency),
 		unknownHash: secrets.HashPassword(secrets.NewToken()),
+		resets:      make(chan struct{}, resetsAtOnce),
 	}
 }
 

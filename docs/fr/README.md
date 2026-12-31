@@ -28,6 +28,7 @@ Une pull request qui change une page anglaise met à jour sa page française dan
 | [Déploiement](deployment.md) | Staging et production sur un serveur |
 | [Rôles de la plateforme](platform-roles.md) | Ce que chaque rôle de l'équipe peut faire, et comment fixer le titulaire |
 | [Second facteur](second-factor.md) | Application d'authentification, passkeys et codes de secours : routes, bibliothèque et configuration |
+| [Mot de passe oublié](password-reset.md) | Le lien de réinitialisation par e-mail : routes, ce qu'il ferme et garde, limites |
 | [Journal d'audit](audit-log.md) | Ce qui est gardé des actions du back-office, ce qui le protège et les limites de cette protection |
 | [Sauvegardes](backups.md) | Fréquence, restauration et limites des copies de la base |
 | [Intégration continue](ci.md) | Les jobs lancés à chaque pull request |

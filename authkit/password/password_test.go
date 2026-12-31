@@ -24,10 +24,11 @@ import (
 )
 
 const (
-	email   = "Ada@Example.org"
-	secret  = "correct horse battery"
-	ttl     = 24 * time.Hour
-	timeout = 5 * time.Second
+	email    = "Ada@Example.org"
+	secret   = "correct horse battery"
+	ttl      = 24 * time.Hour
+	resetTTL = time.Hour
+	timeout  = 5 * time.Second
 )
 
 type sent struct{ to, locale, token string }
@@ -37,6 +38,7 @@ type sent struct{ to, locale, token string }
 type mailer struct {
 	mu      sync.Mutex
 	sent    []sent
+	resets  []sent
 	err     error
 	started chan struct{}
 	release chan struct{}
@@ -55,6 +57,16 @@ func (m *mailer) SendConfirmation(_ context.Context, to, locale, token string) e
 		return m.err
 	}
 	m.sent = append(m.sent, sent{to, locale, token})
+	return nil
+}
+
+func (m *mailer) SendPasswordReset(_ context.Context, to, locale, token string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.err != nil {
+		return m.err
+	}
+	m.resets = append(m.resets, sent{to, locale, token})
 	return nil
 }
 
@@ -110,7 +122,7 @@ func newFixture(t *testing.T) *fixture {
 // on returns the use cases of the fixture on another store.
 func (f *fixture) on(s password.Store) *password.Accounts {
 	return password.New(s, f.secrets, f.mailer, f.clock, password.Settings{
-		ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4,
+		ConfirmationTTL: ttl, ResetTTL: resetTTL, SendTimeout: timeout, HashConcurrency: 4,
 		Language: func(tag string) string {
 			if tag == "fr" || tag == "fr-FR" {
 				return "fr"

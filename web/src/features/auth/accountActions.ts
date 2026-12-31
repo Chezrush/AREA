@@ -96,5 +96,6 @@ export function credentialsErrors(error: unknown): CredentialsErrors {
   const errors: CredentialsErrors = {};
   if (codes['/email']) errors.email = codes['/email'];
   if (codes['/password']) errors.password = codes['/password'];
-  return errors.email || errors.password ? errors : { form: error.code };
+  if (errors.email || errors.password) return errors;
+  return { form: error.code, ...(error.retryAfter && { retryAfter: error.retryAfter }) };
 }

@@ -209,7 +209,13 @@
     },
     "title": { "default": "Log in" },
     "noAccount": { "default": "No account yet?" },
-    "submit": { "default": "Log in", "pending": "Logging in…" }
+    "submit": { "default": "Log in", "pending": "Logging in…" },
+    "forgot": { "default": "Forgot your password?" },
+    "locked": {
+      "message": "Try again in {{minutes}} min. If you forgot your password, you can choose a new one.",
+      "reset": "Choose a new password",
+      "over": "You can try again now."
+    }
   },
   "register": {
     "title": { "default": "Create an account" },
@@ -228,6 +234,24 @@
       "done": "You can now log in."
     },
     "submit": { "default": "Confirm my account", "pending": "Confirming…" }
+  },
+  "forgotPassword": {
+    "title": { "default": "New password" },
+    "message": {
+      "default": "Give the email of your account: we send you a link to choose a new password."
+    },
+    "submit": { "default": "Send the link", "pending": "Sending…" },
+    "sent": {
+      "default": "If an account exists for {{email}}, the link will arrive within a minute."
+    },
+    "back": { "default": "Back to log in" }
+  },
+  "resetPassword": {
+    "title": { "default": "Choose a new password" },
+    "password": { "label": "New password" },
+    "submit": { "default": "Change the password", "pending": "Changing the password…" },
+    "done": { "default": "Your password is changed. Log in with the new one." },
+    "again": { "default": "Ask for a new link" }
   },
   "select": { "required": { "default": "Required" }, "empty": { "default": "No value" } },
   "fields": {
@@ -250,6 +274,7 @@
       "email_taken": "An account already uses this email. Log in, or use another address.",
       "invalid_credentials": "The email or the password is wrong.",
       "email_not_confirmed": "Your account is not confirmed yet. Open the link we sent you by email. If it has expired, register again with the same address.",
+      "invalid_reset_token": "This link is not valid, has expired or was already used. Ask for a new one.",
       "invalid_confirmation_token": "This link is not valid, has expired or was already used. Try to log in. If you cannot, register again.",
       "rate_limited": "Too many attempts. Wait a moment before you try again.",
       "unauthenticated": "Your session has ended. Log in again."

@@ -9,7 +9,10 @@ import { LoginScreen } from './LoginScreen';
 import { useSession } from './SessionProvider';
 
 const mockRouter = { push: jest.fn() };
-jest.mock('expo-router', () => ({ useRouter: () => mockRouter }));
+jest.mock('expo-router', () => ({
+  useFocusEffect: () => {},
+  useRouter: () => mockRouter,
+}));
 jest.mock('./SessionProvider', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/server/ServerAddressProvider', () => ({
   useServerAddress: () => ({ address: 'http://10.0.2.2:8080', ready: true, setAddress: jest.fn() }),

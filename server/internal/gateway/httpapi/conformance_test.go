@@ -64,7 +64,9 @@ var operationCodes = map[string]map[int][]string{
 		422: {"request.validation_failed"},
 		429: {"auth.rate_limited"},
 	},
-	"confirmEmail": {422: {"request.validation_failed", "auth.invalid_confirmation_token"}, 429: {"auth.rate_limited"}},
+	"confirmEmail":         {422: {"request.validation_failed", "auth.invalid_confirmation_token"}, 429: {"auth.rate_limited"}},
+	"requestPasswordReset": {422: {"request.validation_failed"}, 429: {"auth.rate_limited"}},
+	"confirmPasswordReset": {422: {"request.validation_failed", "auth.invalid_reset_token"}, 429: {"auth.rate_limited"}},
 	"login": {
 		401: {"auth.invalid_credentials"},
 		403: {"auth.email_not_confirmed"},
@@ -519,10 +521,14 @@ type contractCase struct {
 }
 
 // requestBodies holds a valid body for the operations that validBodies leaves out.
-var requestBodies = map[string]string{
-	"register":        registerBody,
-	"confirmEmail":    `{"token":"tok-123","password":"correct horse battery"}`,
-	"login":           loginBody("cookie"),
+var requestBodies = map[string]string{ //nolint:gosec // G101: made-up bodies, not credentials
+	"register":     registerBody,
+	"confirmEmail": `{"token":"tok-123","password":"correct horse battery"}`,
+	"login":        loginBody("cookie"),
+
+	"requestPasswordReset": `{"email":"ada@example.org"}`,
+	"confirmPasswordReset": `{"token":"tok-123","password":"correct horse battery"}`,
+
 	"loginSecondStep": secondStepBody("cookie"),
 	"reauthenticate":  reauthBody,
 
@@ -625,6 +631,18 @@ func contractCases(t *testing.T) []contractCase {
 		unauthenticated("beginPasskeyReauthentication"),
 		{operation: "beginPasskeyReauthentication", status: 403, code: apperr.AuthFactorRequired, arrange: factorsAnswer(apperr.AuthFactorRequired)},
 		{operation: "beginPasskeyReauthentication", status: 409, code: apperr.AuthFactorNotEnabled, arrange: factorsAnswer(apperr.AuthFactorNotEnabled)},
+		{operation: "requestPasswordReset", status: 202},
+		{operation: "requestPasswordReset", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "requestPasswordReset", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "requestPasswordReset", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "requestPasswordReset", status: 503, code: apperr.ServerUnavailable, arrange: identityAnswers(apperr.ServerUnavailable)},
+		{operation: "confirmPasswordReset", status: 204},
+		{operation: "confirmPasswordReset", status: 400, code: apperr.RequestInvalid, body: "{"},
+		{operation: "confirmPasswordReset", status: 422, code: apperr.RequestValidationFailed, body: `{}`},
+		{operation: "confirmPasswordReset", status: 429, code: apperr.AuthRateLimited, arrange: tooManyAttempts, sends: "Retry-After"},
+		{operation: "confirmPasswordReset", status: 503, code: apperr.ServerUnavailable, arrange: identityAnswers(apperr.ServerUnavailable)},
+		{operation: "confirmPasswordReset", status: 422, code: apperr.AuthInvalidResetToken, arrange: identityAnswers(apperr.AuthInvalidResetToken)},
+
 		{operation: "beginPasskeyReauthentication", status: 503, code: apperr.ServerUnavailable, arrange: factorsAnswer(apperr.ServerUnavailable)},
 
 		{operation: "reauthenticate", status: 200, body: keyProofBody},

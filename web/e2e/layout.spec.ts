@@ -58,7 +58,13 @@ test('a long list stays in a low window, and one click only opens it', async ({ 
 
 const paths = ['/activity', '/services', '/workflows', '/workflows/new', '/workflows/w1/runs'];
 for (const [isLoggedIn, path] of [
-  ...['/login', '/register', '/confirm-email#token=t'].map((path) => [false, path] as const),
+  ...[
+    '/login',
+    '/register',
+    '/confirm-email#token=t',
+    '/forgot-password',
+    '/reset-password#token=t',
+  ].map((path) => [false, path] as const),
   ...paths.map((path) => [true, path] as const),
 ]) {
   for (const locale of ['en', 'fr']) {

@@ -22,6 +22,8 @@ export interface CredentialsErrors {
   email?: string;
   password?: string;
   form?: string;
+  /** Seconds before another attempt is accepted. */
+  retryAfter?: number;
 }
 
 /** Sends the form. Resolves with the errors to show, if any, and never rejects. */
@@ -36,6 +38,9 @@ interface CredentialsFormProps {
   passwordHint?: string;
   /** Focuses the first field: for a form that replaces what had the focus. */
   hasInitialFocus?: boolean;
+  /** Turns the submit button off, while a limit refuses every attempt. */
+  isLocked?: boolean;
+  onEmailChange?: (() => void) | undefined;
   onSubmit: SubmitCredentials;
 }
 
@@ -46,6 +51,8 @@ export function CredentialsForm({
   passwordAutoComplete,
   passwordHint,
   hasInitialFocus = false,
+  isLocked = false,
+  onEmailChange,
   onSubmit,
 }: CredentialsFormProps) {
   const { t } = useTranslation();
@@ -78,6 +85,10 @@ export function CredentialsForm({
         render={({ field: { ref, ...field }, fieldState }) => (
           <TextField
             {...field}
+            onChange={(email) => {
+              field.onChange(email);
+              onEmailChange?.();
+            }}
             inputRef={ref}
             type="email"
             autoComplete="username"
@@ -111,6 +122,7 @@ export function CredentialsForm({
         label={submitLabel}
         isPending={formState.isSubmitting}
         pendingLabel={pendingLabel}
+        isDisabled={isLocked}
       />
     </form>
   );

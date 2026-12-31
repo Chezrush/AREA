@@ -21,6 +21,9 @@ type User struct {
 	Email     string // as the user typed it
 	Confirmed bool
 	CreatedAt time.Time
+	// PasswordChangedAt is when the password was last replaced, zero when never. Only the reads of
+	// an account by its email give it.
+	PasswordChangedAt time.Time
 }
 
 // Account is what registration needs to know about an existing account.
@@ -75,4 +78,5 @@ type Store interface { //nolint:iface // the port that the adapters implement an
 	Confirmations
 	Sessions
 	Reauthentications
+	PasswordResets
 }
