@@ -194,6 +194,8 @@ enum NodeKind {
   NODE_KIND_TRIGGER = 1;
   NODE_KIND_REACTION = 2;
   NODE_KIND_CONDITION = 3;
+  // Waits for the user to approve or reject a value.
+  NODE_KIND_REVIEW = 4;
 }
 
 // Operator is how a condition compares a value. The list is closed: nothing the
@@ -232,23 +234,48 @@ message Condition {
   optional string compare_to = 3;
 }
 
-// Node is the trigger, a reaction or the condition of a graph.
+// ReviewTimeout is what happens to a review that nobody answered.
+enum ReviewTimeout {
+  REVIEW_TIMEOUT_UNSPECIFIED = 0;
+  // The run ends as expired.
+  REVIEW_TIMEOUT_EXPIRED = 1;
+  // The run ends as rejected.
+  REVIEW_TIMEOUT_REJECTED = 2;
+  // The run goes on with the value as it is.
+  REVIEW_TIMEOUT_APPROVED = 3;
+}
+
+// ReviewSettings is what a review node waits for. The node publishes value,
+// decision, decided_by and decided_at, as ReviewSettings of the HTTP API says.
+message ReviewSettings {
+  // Exactly one reference.
+  string value = 1;
+  // From 1 to 43200 (30 days).
+  int32 delay_minutes = 2;
+  // Never unspecified in a saved graph.
+  ReviewTimeout on_timeout = 3;
+}
+
+// Node is the trigger, a reaction, the condition or a review of a graph.
 message Node {
   // Chosen by the client, unique in the graph, ^[a-z0-9_]{1,32}$. "trigger" is
   // the id of the trigger node and of no other; another node "2" is referenced
   // as {{ node_2.<key> }}.
   string id = 1;
   NodeKind kind = 2;
-  // serviceId in the HTTP API. Empty on a condition node.
+  // serviceId in the HTTP API. Empty on a condition or review node.
   string provider_id = 3;
   // Action or reaction of the provider, as in the catalogue: the trigger_id or
-  // reaction_id of ConnectorService. Empty on a condition node.
+  // reaction_id of ConnectorService. Empty on a condition or review node.
   string component_id = 4;
   // Values of the component parameters. Strings of a reaction may hold references
-  // to earlier nodes; the trigger has none. Unset on a condition node.
+  // to earlier nodes; the trigger has none. Unset on a condition
+  // or review node.
   google.protobuf.Struct params = 5;
   // Set only on a condition node.
   Condition condition = 6;
+  // Set only on a review node, which a node always follows.
+  ReviewSettings review = 7;
 }
 
 // Edge links a node to the one that follows it.
@@ -635,9 +662,9 @@ message VersionDescription {
 message NodeDescription {
   string id = 1;
   NodeKind kind = 2;
-  // Empty on a condition node.
+  // Empty on a condition or review node.
   string provider_id = 3;
-  // Empty on a condition node.
+  // Empty on a condition or review node.
   string component_id = 4;
   // BRANCH_TRUE or BRANCH_FALSE on a node that follows the condition, unset on
   // the others.
