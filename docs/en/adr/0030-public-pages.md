@@ -1,0 +1,61 @@
+# ADR 0030: Public pages written at build time, without a script
+
+- **Status**: Proposed
+- **Date**: 2026-12-31
+- **Deciders**: Chezrush; the group still has to confirm
+- **Milestone**: Final Product (#776, #777, #778)
+- **Supersedes**: -
+- **Superseded by**: -
+
+## Context
+
+[ADR 0005](0005-client-web.md) chose a SPA, because an application behind a login has nothing to index. The
+product now gets pages that anyone can read: a home page and one page per template. A SPA answers every
+address with the same empty document. Search engines may run its JavaScript later; messengers, and most
+crawlers of AI assistants, never do. Before this decision, `/robots.txt` and any mistyped file also
+answered `200` with that document, and staging could be indexed.
+
+## Options
+
+| Option | For | Against, for this project |
+|---|---|---|
+| A. Pages rendered with React during the web build, served as files without a script (chosen) | The components of AREA UI; no server to add; nothing to download but HTML, CSS and fonts | A page changes only with a deployment; nothing on it can react to a click |
+| B. The same pages, hydrated in the browser | Interactive | About 360 KB of compressed JavaScript for pages made of text and links |
+| C. A server that renders at each request (Next.js, or Node beside nginx) | Fresh data | What ADR 0005 ruled out: a second server between the browser and the API |
+| D. A static site generator (Astro) | Made for this | A second framework, a second build and a second way to use the components |
+
+**Decision: A.** ADR 0005 stands: the application is still a SPA. If a public page needs an interaction one
+day, that page alone loads a script.
+
+## Decisions
+
+- **A public page is an entry in [`web/src/site/render.tsx`](../../../web/src/site/render.tsx).** Its addresses,
+  tags, place in the sitemap and in `llms.txt` follow. The build writes them in `web/dist/site/`.
+- **One address per language**: `/…` in English, `/fr/…` in French, linked with `hreflang`. No redirect
+  by browser language: a crawler would see one language only.
+- **One image for every host.** The build writes a placeholder origin and
+  [`web/nginx/site.sh`](../../../web/nginx/site.sh) replaces it with `SITE_ORIGIN` when the container starts.
+- **Nothing is indexed unless production says so.** `X-Robots-Tag: noindex` is the default of nginx, removed
+  from the public pages and files when `SITE_ENVIRONMENT` is `production`. The application keeps it everywhere.
+  `robots.txt` does not hide these addresses, since a crawler has to read the header.
+- **`/` depends on the session cookie**: the application for a browser that holds one, the home page
+  otherwise. nginx reads only whether the cookie is there; the gateway still decides who is signed in.
+- **AI crawlers are welcome**, training included: the public pages hold nothing private.
+- **Structured data says only what the page shows**: no rating, no price, no number of users.
+
+## Consequences
+
+- An address with an extension that matches no file answers `404`. An unknown page still answers `200`
+  with the "not found" screen of the application, and `noindex`: nginx does not know the routes of the SPA.
+- A session that ended by itself leaves its cookie, which the gateway removes at logout only. Until then `/`
+  opens the application, so the login page, as before this decision; `/fr` is not concerned.
+- A template published without a deployment of the web client has no page. Templates are files of the
+  repository today, delivered together with it.
+- `llms.txt` is a proposal that no major engine says it uses. It costs one file, and nothing relies on it.
+- Being indexed takes more than this: the domain has to be declared in the consoles of the search
+  engines, which is done by hand.
+
+## Check it
+
+`bash web/nginx/site-image.test.sh <image>` starts the image as production, as staging and with a bad origin,
+and reads each address of the sitemap with `curl`. CI runs it on every change of the web client.
