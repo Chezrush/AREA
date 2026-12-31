@@ -2,7 +2,7 @@
 -- The parameters stay in the database: a graph may weigh 256 KiB, and a caller asks for 100 versions.
 SELECT workflow_versions.id, workflow_versions.workflow_id, workflow_versions.version, workflows.name,
        jsonb_build_object(
-           'nodes', (SELECT jsonb_agg(n.node - 'params'::text - 'condition'::text ORDER BY n.position)
+           'nodes', (SELECT jsonb_agg(n.node - 'params'::text - 'condition'::text - 'review'::text ORDER BY n.position)
                      FROM jsonb_array_elements(workflow_versions.graph -> 'nodes') WITH ORDINALITY AS n(node, position)),
            'edges', workflow_versions.graph -> 'edges'
        )::jsonb AS outline

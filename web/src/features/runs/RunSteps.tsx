@@ -1,6 +1,6 @@
 import type { Schema } from '@area/api-client';
 import { FormMessage, RunTimeline, ServiceDrop, Text } from '@area/ui';
-import { Split } from 'lucide-react';
+import { Split, UserCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Loading } from '@/components/Loading';
 import { RetryAlert } from '@/components/RetryAlert';
@@ -33,6 +33,7 @@ export function RunSteps({ runId, services }: RunStepsProps) {
 
   const { steps = [], errorCode } = run.data;
   const describe = ({ kind, serviceId, componentId, branch }: Schema<'RunStep'>) => {
+    if (kind === 'review') return undefined;
     if (kind !== 'condition') {
       return nameOf(kind === 'trigger' ? 'actions' : 'reactions', serviceId, componentId);
     }
@@ -40,6 +41,7 @@ export function RunSteps({ runId, services }: RunStepsProps) {
   };
   const markOf = ({ kind, serviceId = '' }: Schema<'RunStep'>) => {
     if (kind === 'condition') return <ServiceDrop mark="" icon={Split} color="litchi" />;
+    if (kind === 'review') return <ServiceDrop mark="" icon={UserCheck} color="curacao" />;
     const service = services.find(({ id }) => id === serviceId);
     const name = service ? localized(service.name) : serviceId;
     return <ServiceMark serviceId={serviceId} name={name} size="md" />;
