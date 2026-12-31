@@ -85,7 +85,7 @@ restore() {
   fi
 
   # A new server has no role yet. db-init gives them their password when the stack starts.
-  for role in identity connector workflow engine grafana metrics; do
+  for role in identity identity_retention connector workflow engine grafana metrics; do
     echo "SELECT 'CREATE ROLE $role NOLOGIN'
       WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = '$role') \\gexec" | admin
   done

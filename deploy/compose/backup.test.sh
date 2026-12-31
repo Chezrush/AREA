@@ -32,6 +32,10 @@ copies() { run sh -c "ls /backups | grep -c '^$1' || true"; }
 notes() { sql 'SELECT string_agg(body, $$,$$ ORDER BY body) FROM workflow.notes'; }
 
 run env IDENTITY_DB_PASSWORD=x CONNECTOR_DB_PASSWORD=x WORKFLOW_DB_PASSWORD=x ENGINE_DB_PASSWORD=x sh /db-init.sh
+# Run again, as on every start of an existing database.
+run env IDENTITY_DB_PASSWORD=x CONNECTOR_DB_PASSWORD=x WORKFLOW_DB_PASSWORD=x ENGINE_DB_PASSWORD=x sh /db-init.sh
+[[ $(sql "SELECT pg_has_role('identity', 'identity_retention', 'SET') AND NOT pg_has_role('identity', 'identity_retention', 'USAGE')") == t ]] ||
+  fail "db-init: identity cannot take the retention role, or inherits it"
 sql 'SET ROLE workflow; CREATE TABLE workflow.notes (body text); GRANT SELECT ON workflow.notes TO grafana;
   INSERT INTO workflow.notes VALUES ($$kept$$)'
 
@@ -100,7 +104,7 @@ kept=$(sql "SELECT datname FROM pg_database WHERE datname LIKE 'area\_kept\_%'")
 # A server that lost everything, roles included.
 sql 'DROP DATABASE area WITH (FORCE)' postgres
 sql "DROP DATABASE $kept" postgres
-sql 'DROP ROLE identity, connector, workflow, engine, grafana' postgres
+sql 'DROP ROLE identity, identity_retention, connector, workflow, engine, grafana' postgres
 check "empty server" 0 restore "$good"
 [[ $(notes) == kept ]] || fail "empty server: found $(notes), want kept"
 

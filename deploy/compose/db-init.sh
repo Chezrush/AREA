@@ -18,6 +18,15 @@ SELECT format('ALTER ROLE %I SET search_path = %I', :'role', :'role') \gexec
 SQL
 done
 
+# Deletes audit entries, which the identity role cannot (audit_events trigger). No login: identity
+# takes it with SET ROLE to purge, and does not inherit its privileges. Created before the migrations,
+# which grant it the table.
+psql -q -v ON_ERROR_STOP=1 <<'SQL'
+SELECT 'CREATE ROLE identity_retention NOLOGIN'
+  WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'identity_retention') \gexec
+GRANT identity_retention TO identity WITH INHERIT FALSE, SET TRUE;
+SQL
+
 # Grafana reads the views that the migrations grant to it, never a table. The role always exists, so
 # that the grants apply; it can log in only while a password is set.
 psql -q -v ON_ERROR_STOP=1 <<'SQL'
