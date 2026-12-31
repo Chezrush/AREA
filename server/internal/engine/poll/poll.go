@@ -69,7 +69,7 @@ func (w *Worker) Work(ctx context.Context, job *queue.Job[jobs.PollArgs]) error 
 
 // pollOnce calls Poll outside any transaction, then stores the events and the
 // new cursor together, only if nobody moved the cursor in between.
-func (w *Worker) pollOnce(ctx context.Context, hookID uuid.UUID) (err error) {
+func (w *Worker) pollOnce(ctx context.Context, hookID uuid.UUID) error {
 	q := db.New(w.db)
 	h, err := q.GetHookForPoll(ctx, pgUUID(hookID))
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !h.Enabled) {
@@ -92,20 +92,30 @@ func (w *Worker) pollOnce(ctx context.Context, hookID uuid.UUID) (err error) {
 		Cursor:       h.Cursor,
 	})
 	if err != nil {
-		// Waiting an interval after a failure of the old trigger would miss events of the new one.
-		if current, loadErr := q.GetHookForPoll(ctx, pgUUID(hookID)); loadErr == nil && current.CursorVersion != h.CursorVersion {
-			return errCursorMoved
-		}
-		if retry, _ := remote.Transient(err); retry {
-			return fmt.Errorf("poll: %w", err)
-		}
-		w.logger.WarnContext(ctx, "poll refused", slog.String("hook_id", hookID.String()), slog.Any("error", err))
-		return queue.Cancel(fmt.Errorf("poll: %w", err))
+		return w.failed(ctx, q, hookID, h.CursorVersion, err)
 	}
 	if len(res.NextCursor) == 0 {
 		return queue.Cancel(errors.New("poll: connector returned no cursor"))
 	}
+	return w.store(ctx, hookID, h, res)
+}
 
+// failed decides what becomes of a poll that failed.
+func (w *Worker) failed(ctx context.Context, q *db.Queries, hookID uuid.UUID, cursorVersion int64, err error) error {
+	// Waiting an interval after a failure of the old trigger would miss events of the new one.
+	if current, loadErr := q.GetHookForPoll(ctx, pgUUID(hookID)); loadErr == nil && current.CursorVersion != cursorVersion {
+		return errCursorMoved
+	}
+	if retry, _ := remote.Transient(err); retry {
+		return fmt.Errorf("poll: %w", err)
+	}
+	w.logger.WarnContext(ctx, "poll refused", slog.String("hook_id", hookID.String()), slog.Any("error", err))
+	return queue.Cancel(fmt.Errorf("poll: %w", err))
+}
+
+// store saves the events and the new cursor in one transaction, if the cursor is
+// still the one that was polled.
+func (w *Worker) store(ctx context.Context, hookID uuid.UUID, h db.GetHookForPollRow, res remote.PollResult) (err error) {
 	tx, err := w.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("poll: begin: %w", err)
