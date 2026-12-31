@@ -12,49 +12,34 @@ import (
 // arc is an edge seen from the node it leaves: its target and its position.
 type arc struct{ to, edge int }
 
+// slot is the place an edge takes on the node it leaves.
+type slot struct {
+	from   int
+	branch workflowv1.Branch
+}
+
+// link is an edge told apart from its copies: its place and its target.
+type link struct {
+	slot
+	to int
+}
+
 // checkEdges checks each edge and records those that join two known nodes.
 func (c *checker) checkEdges() {
-	type slot struct {
-		from   int
-		branch workflowv1.Branch
-	}
-	type link struct {
-		slot
-		to int
-	}
 	taken := map[slot]bool{}
 	linked := map[link]bool{}
 	for k, edge := range c.edges {
 		pointer := "/graph/edges/" + strconv.Itoa(k)
 		from, knownFrom := c.index[edge.GetFrom()]
 		to, knownTo := c.index[edge.GetTo()]
-		// The node in cause is the end of the edge that the graph does hold.
-		if !knownFrom {
-			node := -1
-			if knownTo {
-				node = to
-			}
-			c.report(apperr.WorkflowInvalidEdge, node, pointer+"/from", "The edge starts at a node that is not in the graph.")
-		}
-		if !knownTo {
-			node := -1
-			if knownFrom {
-				node = from
-			}
-			c.report(apperr.WorkflowInvalidEdge, node, pointer+"/to", "The edge leads to a node that is not in the graph.")
-		}
 		if !knownFrom || !knownTo {
+			c.reportDangling(pointer, endOrNone(from, knownFrom), endOrNone(to, knownTo))
 			continue
 		}
 		c.out[from] = append(c.out[from], arc{to: to, edge: k})
 
 		out := slot{from: from, branch: edge.GetBranch()}
-		switch {
-		case !branchFits(c.nodes[from].GetKind(), edge.GetBranch()):
-			c.report(apperr.WorkflowInvalidEdge, from, pointer+"/branch", `"true" and "false" leave a condition, "next" leaves any other node.`)
-		case taken[out]:
-			c.report(apperr.WorkflowInvalidEdge, from, pointer, "Only one edge leaves a node on a branch: the chain is linear.")
-		}
+		c.checkBranch(out, taken, pointer)
 		taken[out] = true
 
 		if to == c.trigger {
@@ -68,6 +53,36 @@ func (c *checker) checkEdges() {
 			linked[same] = true
 		}
 		c.hasParent[to] = true
+	}
+}
+
+// noNode stands for the end of an edge that the graph does not hold.
+const noNode = -1
+
+func endOrNone(node int, known bool) int {
+	if !known {
+		return noNode
+	}
+	return node
+}
+
+// reportDangling reports the ends of an edge that the graph does not hold. The
+// node in cause is the other end, when the graph holds it.
+func (c *checker) reportDangling(pointer string, from, to int) {
+	if from == noNode {
+		c.report(apperr.WorkflowInvalidEdge, to, pointer+"/from", "The edge starts at a node that is not in the graph.")
+	}
+	if to == noNode {
+		c.report(apperr.WorkflowInvalidEdge, from, pointer+"/to", "The edge leads to a node that is not in the graph.")
+	}
+}
+
+func (c *checker) checkBranch(out slot, taken map[slot]bool, pointer string) {
+	switch {
+	case !branchFits(c.nodes[out.from].GetKind(), out.branch):
+		c.report(apperr.WorkflowInvalidEdge, out.from, pointer+"/branch", `"true" and "false" leave a condition, "next" leaves any other node.`)
+	case taken[out]:
+		c.report(apperr.WorkflowInvalidEdge, out.from, pointer, "Only one edge leaves a node on a branch: the chain is linear.")
 	}
 }
 

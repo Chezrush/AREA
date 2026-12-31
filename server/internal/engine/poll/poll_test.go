@@ -2,11 +2,14 @@ package poll_test
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
@@ -287,5 +290,103 @@ func TestNoCursorFromConnectorIsRefused(t *testing.T) {
 	}
 	if s := e.state(ctx, t, id); s.cursor != "c1" || s.cursorVersion != 0 {
 		t.Fatalf("state = %+v", s)
+	}
+}
+
+func TestUnreadableParamsCancelThePoll(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	id := e.addHook(ctx, t, []byte("c1"))
+	if _, err := e.pool.Exec(ctx, `UPDATE hooks SET params = '[1]' WHERE id = $1`, id.String()); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.work(ctx, id); !queue.IsCancel(err) {
+		t.Fatalf("Work() = %v, want the job cancelled", err)
+	}
+	if polls := e.connector.Polls(); len(polls) != 0 {
+		t.Fatalf("connector was called: %+v", polls)
+	}
+}
+
+func TestRefusedEventsKeepTheCursor(t *testing.T) {
+	ctx := context.Background()
+	e := newEnv(t)
+	id := e.addHook(ctx, t, []byte("c1"))
+	before := e.state(ctx, t, id)
+	// PostgreSQL refuses U+0000 in JSON, after the cursor was advanced.
+	bad := []ingest.Event{{ExternalID: "1", OccurredAt: now, Outputs: map[string]any{"title": "\x00"}}}
+	e.connector.PollFunc = func(remote.PollRequest) (remote.PollResult, error) {
+		return remote.PollResult{Events: bad, NextCursor: []byte("c2")}, nil
+	}
+	if err := e.work(ctx, id); err == nil || !strings.Contains(err.Error(), "ingest: insert event") {
+		t.Fatalf("Work() = %v, want the insert of the event refused", err)
+	}
+	if after := e.state(ctx, t, id); after != before {
+		t.Fatalf("state changed: %+v -> %+v", before, after)
+	}
+}
+
+// failing is a database that refuses one step of the transaction of a poll.
+type failing struct {
+	*pgxpool.Pool
+	begin, advance, commit error
+}
+
+func (f failing) Begin(ctx context.Context) (pgx.Tx, error) {
+	if f.begin != nil {
+		return nil, f.begin
+	}
+	tx, err := f.Pool.Begin(ctx)
+	return failingTx{Tx: tx, advance: f.advance, commit: f.commit}, err
+}
+
+type failingTx struct {
+	pgx.Tx
+	advance, commit error
+}
+
+func (t failingTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	if t.advance != nil {
+		return failedRow{t.advance}
+	}
+	return t.Tx.QueryRow(ctx, sql, args...)
+}
+
+func (t failingTx) Commit(ctx context.Context) error {
+	if t.commit != nil {
+		return t.commit
+	}
+	return t.Tx.Commit(ctx)
+}
+
+type failedRow struct{ err error }
+
+func (r failedRow) Scan(...any) error { return r.err }
+
+func TestFailedTransactionKeepsTheCursor(t *testing.T) {
+	boom := errors.New("boom")
+	for name, database := range map[string]failing{
+		"begin":   {begin: boom},
+		"advance": {advance: boom},
+		"commit":  {commit: boom},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			e := newEnv(t)
+			id := e.addHook(ctx, t, []byte("c1"))
+			before := e.state(ctx, t, id)
+			e.connector.PollFunc = func(remote.PollRequest) (remote.PollResult, error) {
+				return remote.PollResult{NextCursor: []byte("c2")}, nil
+			}
+			database.Pool = e.pool
+			worker := poll.New(database, e.connector, ingest.New(e.pool, nil), clock.NewFake(now), slog.New(slog.DiscardHandler), 1)
+			err := worker.Work(ctx, &queue.Job[jobs.PollArgs]{Args: jobs.PollArgs{HookID: id.String()}})
+			if !errors.Is(err, boom) {
+				t.Fatalf("Work() = %v, want %v", err, boom)
+			}
+			if after := e.state(ctx, t, id); after != before {
+				t.Fatalf("state changed: %+v -> %+v", before, after)
+			}
+		})
 	}
 }
