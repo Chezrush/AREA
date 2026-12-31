@@ -93,8 +93,9 @@ type IdentityServiceClient interface {
 	// An unknown email costs the same hashing work, and counts against the same
 	// per-email limit, as a known one.
 	Login(ctx context.Context, in *LoginRequest, opts ...grpc.CallOption) (*LoginResponse, error)
-	// ValidateSession returns the user of a session. The gateway calls it on each
-	// authenticated request. It changes nothing.
+	// ValidateSession returns the user of a session and its assurance level. The
+	// gateway calls it on each authenticated request. It records that the session
+	// was used, which extends it up to its hard maximum.
 	//
 	// Errors: UNAUTHENTICATED (auth.unauthenticated: unknown, expired or closed
 	// session).
@@ -230,8 +231,9 @@ type IdentityServiceServer interface {
 	// An unknown email costs the same hashing work, and counts against the same
 	// per-email limit, as a known one.
 	Login(context.Context, *LoginRequest) (*LoginResponse, error)
-	// ValidateSession returns the user of a session. The gateway calls it on each
-	// authenticated request. It changes nothing.
+	// ValidateSession returns the user of a session and its assurance level. The
+	// gateway calls it on each authenticated request. It records that the session
+	// was used, which extends it up to its hard maximum.
 	//
 	// Errors: UNAUTHENTICATED (auth.unauthenticated: unknown, expired or closed
 	// session).

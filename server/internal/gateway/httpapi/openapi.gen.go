@@ -1553,7 +1553,7 @@ type ServiceDisplayColor string
 
 // Session defines model for Session.
 type Session struct {
-	// ExpiresAt RFC 3339, in UTC.
+	// ExpiresAt When the session ends unless it is used before; each use extends it, up to a maximum.
 	ExpiresAt Timestamp `json:"expiresAt"`
 
 	// Token Only with `session: bearer`.

@@ -8,6 +8,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Chezrush/AREA/authkit/session"
 	"github.com/Chezrush/AREA/authkit/storage/postgres"
 	"github.com/Chezrush/AREA/authkit/storage/postgres/migrations"
 
@@ -75,7 +76,10 @@ func setup(ctx context.Context, rt service.Runtime) (service.Process, error) {
 		return service.Process{}, fmt.Errorf("identity: %w", err)
 	}
 	accounts := app.New(postgres.New(pool), sender, clock.System{}, app.Settings{
-		SessionTTL:      cfg.SessionTTL,
+		Sessions: session.Settings{
+			User:       session.Lifetimes{Idle: cfg.SessionIdleTTL, Max: cfg.SessionMaxTTL},
+			BackOffice: session.Lifetimes{Idle: cfg.BackOfficeSessionIdleTTL, Max: cfg.BackOfficeSessionMaxTTL},
+		},
 		ConfirmationTTL: cfg.ConfirmationTTL,
 		SendTimeout:     cfg.SMTPTimeout,
 		HashConcurrency: cfg.HashConcurrency,

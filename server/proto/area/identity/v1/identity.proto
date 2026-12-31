@@ -70,8 +70,9 @@ service IdentityService {
   // per-email limit, as a known one.
   rpc Login(LoginRequest) returns (LoginResponse);
 
-  // ValidateSession returns the user of a session. The gateway calls it on each
-  // authenticated request. It changes nothing.
+  // ValidateSession returns the user of a session and its assurance level. The
+  // gateway calls it on each authenticated request. It records that the session
+  // was used, which extends it up to its hard maximum.
   //
   // Errors: UNAUTHENTICATED (auth.unauthenticated: unknown, expired or closed
   // session).
@@ -138,7 +139,11 @@ message LoginResponse {
   User user = 1;
   // Opaque secret, given only here: identity keeps its SHA-256 hash.
   string session_token = 2;
+  // When the session ends unless it is used before.
   google.protobuf.Timestamp expires_at = 3;
+  // When it ends at the latest, however much it is used: how long a cookie that
+  // holds the token has to live.
+  google.protobuf.Timestamp max_expires_at = 4;
 }
 
 // ValidateSessionRequest names a session by its token.
@@ -149,7 +154,12 @@ message ValidateSessionRequest {
 // ValidateSessionResponse is the user of a live session.
 message ValidateSessionResponse {
   User user = 1;
+  // When the session ends unless it is used before.
   google.protobuf.Timestamp expires_at = 2;
+  // 1 after the sign-in alone, 2 after a second factor.
+  int32 assurance_level = 3;
+  // Time of the second factor. Unset at level 1.
+  google.protobuf.Timestamp second_factor_at = 4;
 }
 
 // LogoutRequest names the session to close.

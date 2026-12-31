@@ -52,7 +52,7 @@ func TestLoginOpensASessionThatLogoutCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	if session.User.ID != user.ID || session.User.Email != email || !session.User.Confirmed ||
-		!session.ExpiresAt.Equal(f.clock.Now().Add(sessionTTL)) {
+		!session.ExpiresAt.Equal(f.clock.Now().Add(idleTTL)) || !session.MaxExpiresAt.Equal(f.clock.Now().Add(maxTTL)) {
 		t.Fatalf("session of %+v until %v", session.User, session.ExpiresAt)
 	}
 	other := f.login(t)
@@ -128,11 +128,12 @@ func TestSessionExpires(t *testing.T) {
 	f.confirmed(t)
 	session := f.login(t)
 
-	f.clock.Advance(sessionTTL - time.Second)
-	if _, err := f.accounts.ValidateSession(ctx, session.Token); err != nil {
-		t.Fatalf("before the expiry: %v", err)
+	f.clock.Advance(idleTTL - time.Second)
+	valid, err := f.accounts.ValidateSession(ctx, session.Token)
+	if err != nil || valid.Level != 1 || !valid.SecondFactorAt.IsZero() || !valid.ExpiresAt.Equal(f.clock.Now().Add(idleTTL)) {
+		t.Fatalf("before the expiry: %v, until %v", err, valid.ExpiresAt)
 	}
-	f.clock.Advance(time.Second)
+	f.clock.Advance(idleTTL)
 	if _, err := f.accounts.ValidateSession(ctx, session.Token); codeOf(err) != apperr.AuthUnauthenticated {
 		t.Fatalf("at the expiry: %v", err)
 	}
@@ -192,6 +193,10 @@ func (s failingSessions) CreateSession(context.Context, storage.NewSession) erro
 
 func (s failingSessions) Session(context.Context, []byte, time.Time) (storage.Session, error) {
 	return storage.Session{}, s.err
+}
+
+func (s failingSessions) UseSession(context.Context, []byte, time.Time, time.Time) error {
+	return s.err
 }
 
 func (s failingSessions) DeleteSession(context.Context, []byte) error { return s.err }

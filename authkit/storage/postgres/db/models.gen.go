@@ -17,11 +17,16 @@ type EmailConfirmation struct {
 }
 
 type Session struct {
-	ID        pgtype.UUID
-	UserID    pgtype.UUID
-	TokenHash []byte
-	ExpiresAt pgtype.Timestamptz
-	CreatedAt pgtype.Timestamptz
+	ID                 pgtype.UUID
+	UserID             pgtype.UUID
+	TokenHash          []byte
+	ExpiresAt          pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+	Aal                int16
+	SecondFactorAt     pgtype.Timestamptz
+	SecondFactorMethod pgtype.Text
+	LastUsedAt         pgtype.Timestamptz
+	BackOffice         bool
 }
 
 type StatsUsersDaily struct {

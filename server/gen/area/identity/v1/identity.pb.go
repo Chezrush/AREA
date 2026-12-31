@@ -381,8 +381,12 @@ type LoginResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	User  *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
 	// Opaque secret, given only here: identity keeps its SHA-256 hash.
-	SessionToken  string                 `protobuf:"bytes,2,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	SessionToken string `protobuf:"bytes,2,opt,name=session_token,json=sessionToken,proto3" json:"session_token,omitempty"`
+	// When the session ends unless it is used before.
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// When it ends at the latest, however much it is used: how long a cookie that
+	// holds the token has to live.
+	MaxExpiresAt  *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=max_expires_at,json=maxExpiresAt,proto3" json:"max_expires_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -438,6 +442,13 @@ func (x *LoginResponse) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *LoginResponse) GetMaxExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.MaxExpiresAt
+	}
+	return nil
+}
+
 // ValidateSessionRequest names a session by its token.
 type ValidateSessionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -485,11 +496,16 @@ func (x *ValidateSessionRequest) GetSessionToken() string {
 
 // ValidateSessionResponse is the user of a live session.
 type ValidateSessionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	User          *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
-	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	User  *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	// When the session ends unless it is used before.
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// 1 after the sign-in alone, 2 after a second factor.
+	AssuranceLevel int32 `protobuf:"varint,3,opt,name=assurance_level,json=assuranceLevel,proto3" json:"assurance_level,omitempty"`
+	// Time of the second factor. Unset at level 1.
+	SecondFactorAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=second_factor_at,json=secondFactorAt,proto3" json:"second_factor_at,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ValidateSessionResponse) Reset() {
@@ -532,6 +548,20 @@ func (x *ValidateSessionResponse) GetUser() *User {
 func (x *ValidateSessionResponse) GetExpiresAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *ValidateSessionResponse) GetAssuranceLevel() int32 {
+	if x != nil {
+		return x.AssuranceLevel
+	}
+	return 0
+}
+
+func (x *ValidateSessionResponse) GetSecondFactorAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SecondFactorAt
 	}
 	return nil
 }
@@ -644,18 +674,21 @@ const file_area_identity_v1_identity_proto_rawDesc = "" +
 	"\fLoginRequest\x12\x14\n" +
 	"\x05email\x18\x01 \x01(\tR\x05email\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x1b\n" +
-	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\"\x9b\x01\n" +
+	"\tclient_ip\x18\x03 \x01(\tR\bclientIp\"\xdd\x01\n" +
 	"\rLoginResponse\x12*\n" +
 	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\x12#\n" +
 	"\rsession_token\x18\x02 \x01(\tR\fsessionToken\x129\n" +
 	"\n" +
-	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"=\n" +
+	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12@\n" +
+	"\x0emax_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\fmaxExpiresAt\"=\n" +
 	"\x16ValidateSessionRequest\x12#\n" +
-	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"\x80\x01\n" +
+	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"\xef\x01\n" +
 	"\x17ValidateSessionResponse\x12*\n" +
 	"\x04user\x18\x01 \x01(\v2\x16.area.identity.v1.UserR\x04user\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"4\n" +
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12'\n" +
+	"\x0fassurance_level\x18\x03 \x01(\x05R\x0eassuranceLevel\x12D\n" +
+	"\x10second_factor_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x0esecondFactorAt\"4\n" +
 	"\rLogoutRequest\x12#\n" +
 	"\rsession_token\x18\x01 \x01(\tR\fsessionToken\"\x10\n" +
 	"\x0eLogoutResponse2\xc2\x03\n" +
@@ -699,23 +732,25 @@ var file_area_identity_v1_identity_proto_depIdxs = []int32{
 	0,  // 1: area.identity.v1.RegisterResponse.user:type_name -> area.identity.v1.User
 	0,  // 2: area.identity.v1.LoginResponse.user:type_name -> area.identity.v1.User
 	11, // 3: area.identity.v1.LoginResponse.expires_at:type_name -> google.protobuf.Timestamp
-	0,  // 4: area.identity.v1.ValidateSessionResponse.user:type_name -> area.identity.v1.User
-	11, // 5: area.identity.v1.ValidateSessionResponse.expires_at:type_name -> google.protobuf.Timestamp
-	1,  // 6: area.identity.v1.IdentityService.Register:input_type -> area.identity.v1.RegisterRequest
-	3,  // 7: area.identity.v1.IdentityService.ConfirmEmail:input_type -> area.identity.v1.ConfirmEmailRequest
-	5,  // 8: area.identity.v1.IdentityService.Login:input_type -> area.identity.v1.LoginRequest
-	7,  // 9: area.identity.v1.IdentityService.ValidateSession:input_type -> area.identity.v1.ValidateSessionRequest
-	9,  // 10: area.identity.v1.IdentityService.Logout:input_type -> area.identity.v1.LogoutRequest
-	2,  // 11: area.identity.v1.IdentityService.Register:output_type -> area.identity.v1.RegisterResponse
-	4,  // 12: area.identity.v1.IdentityService.ConfirmEmail:output_type -> area.identity.v1.ConfirmEmailResponse
-	6,  // 13: area.identity.v1.IdentityService.Login:output_type -> area.identity.v1.LoginResponse
-	8,  // 14: area.identity.v1.IdentityService.ValidateSession:output_type -> area.identity.v1.ValidateSessionResponse
-	10, // 15: area.identity.v1.IdentityService.Logout:output_type -> area.identity.v1.LogoutResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	11, // 4: area.identity.v1.LoginResponse.max_expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 5: area.identity.v1.ValidateSessionResponse.user:type_name -> area.identity.v1.User
+	11, // 6: area.identity.v1.ValidateSessionResponse.expires_at:type_name -> google.protobuf.Timestamp
+	11, // 7: area.identity.v1.ValidateSessionResponse.second_factor_at:type_name -> google.protobuf.Timestamp
+	1,  // 8: area.identity.v1.IdentityService.Register:input_type -> area.identity.v1.RegisterRequest
+	3,  // 9: area.identity.v1.IdentityService.ConfirmEmail:input_type -> area.identity.v1.ConfirmEmailRequest
+	5,  // 10: area.identity.v1.IdentityService.Login:input_type -> area.identity.v1.LoginRequest
+	7,  // 11: area.identity.v1.IdentityService.ValidateSession:input_type -> area.identity.v1.ValidateSessionRequest
+	9,  // 12: area.identity.v1.IdentityService.Logout:input_type -> area.identity.v1.LogoutRequest
+	2,  // 13: area.identity.v1.IdentityService.Register:output_type -> area.identity.v1.RegisterResponse
+	4,  // 14: area.identity.v1.IdentityService.ConfirmEmail:output_type -> area.identity.v1.ConfirmEmailResponse
+	6,  // 15: area.identity.v1.IdentityService.Login:output_type -> area.identity.v1.LoginResponse
+	8,  // 16: area.identity.v1.IdentityService.ValidateSession:output_type -> area.identity.v1.ValidateSessionResponse
+	10, // 17: area.identity.v1.IdentityService.Logout:output_type -> area.identity.v1.LogoutResponse
+	13, // [13:18] is the sub-list for method output_type
+	8,  // [8:13] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_area_identity_v1_identity_proto_init() }

@@ -113,6 +113,9 @@ export interface paths {
          *     no token. With `session: bearer` (mobile) the body carries `token`, to send back in
          *     `Authorization: Bearer`. Codes: `auth.invalid_credentials`, `auth.email_not_confirmed`,
          *     `auth.rate_limited`. `auth.email_not_confirmed` is answered only when the password is right.
+         *
+         *     A session ends when it has not been used for 30 days, and at the latest 90 days after it was
+         *     opened. The server sets both.
          */
         post: operations["login"];
         delete?: never;
@@ -1075,6 +1078,7 @@ export interface components {
         };
         Session: {
             user: components["schemas"]["User"];
+            /** @description When the session ends unless it is used before; each use extends it, up to a maximum. */
             expiresAt: components["schemas"]["Timestamp"];
             /** @description Only with `session: bearer`. */
             token?: string;

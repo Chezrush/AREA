@@ -22,9 +22,13 @@ func TestInvalidValuesAreRefused(t *testing.T) {
 		"IDENTITY_SMTP_FROM":        "nobody",
 		"IDENTITY_SMTP_TIMEOUT":     "0s",
 		"IDENTITY_HASH_CONCURRENCY": "0",
-		"IDENTITY_SESSION_TTL":      "0s",
-		"IDENTITY_CONFIRMATION_TTL": "23h",
-		"IDENTITY_CONFIRMATION_URL": "javascript:alert(1)",
+		"IDENTITY_SESSION_IDLE_TTL": "0s",
+		"IDENTITY_SESSION_MAX_TTL":  "1h", // shorter than the default idle lifetime
+
+		"IDENTITY_BACKOFFICE_SESSION_IDLE_TTL": "0s",
+		"IDENTITY_BACKOFFICE_SESSION_MAX_TTL":  "1m",
+		"IDENTITY_CONFIRMATION_TTL":            "23h",
+		"IDENTITY_CONFIRMATION_URL":            "javascript:alert(1)",
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv(name, value)

@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Chezrush/AREA/authkit/session"
 	"github.com/Chezrush/AREA/authkit/storage"
 	"github.com/Chezrush/AREA/authkit/storage/postgres"
 	"github.com/Chezrush/AREA/authkit/storage/postgres/migrations"
@@ -25,12 +26,18 @@ import (
 )
 
 const (
-	email      = "Ada@Example.org"
-	password   = "correct horse battery"
-	ttl        = 24 * time.Hour
-	sessionTTL = 7 * 24 * time.Hour
-	timeout    = 5 * time.Second
+	email    = "Ada@Example.org"
+	password = "correct horse battery"
+	ttl      = 24 * time.Hour
+	idleTTL  = 30 * 24 * time.Hour
+	maxTTL   = 90 * 24 * time.Hour
+	timeout  = 5 * time.Second
 )
+
+var sessionSettings = session.Settings{
+	User:       session.Lifetimes{Idle: idleTTL, Max: maxTTL},
+	BackOffice: session.Lifetimes{Idle: 30 * time.Minute, Max: 8 * time.Hour},
+}
 
 type sent struct{ to, locale, token string }
 
@@ -85,7 +92,7 @@ func newFixture(t *testing.T) *fixture {
 
 // on returns the use cases of the fixture on another store.
 func (f *fixture) on(s storage.Store) *app.Accounts {
-	return app.New(s, f.mailer, f.clock, app.Settings{SessionTTL: sessionTTL, ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4},
+	return app.New(s, f.mailer, f.clock, app.Settings{Sessions: sessionSettings, ConfirmationTTL: ttl, SendTimeout: timeout, HashConcurrency: 4},
 		slog.New(slog.NewJSONHandler(f.logs, nil)))
 }
 

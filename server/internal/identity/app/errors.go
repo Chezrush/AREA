@@ -4,11 +4,12 @@ import (
 	"errors"
 
 	"github.com/Chezrush/AREA/authkit/password"
+	"github.com/Chezrush/AREA/authkit/session"
 
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
-// refusals are the errors of authkit/password as the API names them.
+// refusals are the errors of authkit as the API names them.
 var refusals = []struct {
 	err     error
 	code    apperr.Code
@@ -20,6 +21,7 @@ var refusals = []struct {
 	{password.ErrInvalidToken, apperr.AuthInvalidConfirmationToken, "This confirmation link is unknown, expired or already used."},
 	{password.ErrWrongCredentials, apperr.AuthInvalidCredentials, "The email or the password is wrong."},
 	{password.ErrNotConfirmed, apperr.AuthEmailNotConfirmed, "The email address is not confirmed yet."},
+	{session.ErrNoSession, apperr.AuthUnauthenticated, "There is no live session."},
 }
 
 // fieldErrors is the code and the message of each invalid value.

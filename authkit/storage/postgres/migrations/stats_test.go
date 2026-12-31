@@ -57,7 +57,10 @@ INSERT INTO users (id, email, password_hash, created_at, last_login_at) VALUES
     (gen_random_uuid(), 'a@example.org', 'hash', '2026-12-01 23:30:00+00', now() - interval '1 day'),
     (gen_random_uuid(), 'b@example.org', 'hash', '2026-12-02 00:30:00+01', now() - interval '6 days'),
     (gen_random_uuid(), 'c@example.org', 'hash', '2026-12-02 00:30:00+00', now() - interval '8 days'),
-    (gen_random_uuid(), 'd@example.org', 'hash', '2026-12-02 12:00:00+00', NULL)`); err != nil {
+    (gen_random_uuid(), 'd@example.org', 'hash', '2026-12-02 12:00:00+00', NULL);
+INSERT INTO sessions (id, user_id, token_hash, created_at, expires_at, last_used_at)
+    SELECT gen_random_uuid(), id, decode(repeat('01', 32), 'hex'), now() - interval '30 days', now() + interval '1 day', now() - interval '1 day'
+    FROM users WHERE email = 'c@example.org'`); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	if _, err := admin.Exec(ctx, `SET ROLE grafana`); err != nil {
@@ -66,7 +69,7 @@ INSERT INTO users (id, email, password_hash, created_at, last_login_at) VALUES
 
 	for query, want := range map[string][]string{
 		`SELECT concat_ws('|', total, active_7d) FROM identity.stats_users_total`: {
-			"4|2",
+			"4|3",
 		},
 		`SELECT concat_ws('|', day, new_users) FROM identity.stats_users_daily ORDER BY day`: {
 			"2026-12-01|2",

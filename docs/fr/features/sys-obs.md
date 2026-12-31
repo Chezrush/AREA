@@ -151,8 +151,8 @@ l'enregistrement des exécutions.
 - `rejected` et `expired` ne sont pas encore produits : ils relèvent de la revue humaine, non construite.
 - Une exécution non terminée compte dans le total, pas dans le taux d'échec.
 - Les exécutions enregistrées avant ces colonnes n'ont ni `trace_id` ni fournisseur.
-- « Utilisateurs actifs sur 7 jours » compte les connexions au compte, pas l'usage d'une session plus
-  ancienne, et commence bas : les connexions antérieures à ce changement n'ont pas été enregistrées.
+- « Utilisateurs actifs sur 7 jours » compte les comptes qui se sont connectés ou dont une session a
+  servi. Une session fermée ne compte que par sa connexion.
 - Une connexion à un service n'apparaît en `needs_reauth` qu'une fois qu'un usage de son jeton la trouve
   perdue.
 - Aucune alerte n'est configurée. Les clients web et mobile n'envoient pas de traces.

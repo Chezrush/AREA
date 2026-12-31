@@ -43,21 +43,6 @@ type NewAccount struct {
 	CreatedAt       time.Time
 }
 
-// Session is a live session and its user.
-type Session struct {
-	User      User
-	ExpiresAt time.Time
-}
-
-// NewSession is a session to store: the hash of its token, never the token.
-type NewSession struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	TokenHash []byte
-	CreatedAt time.Time // kept as the last login of the user
-	ExpiresAt time.Time
-}
-
 // Accounts reads and creates the accounts.
 type Accounts interface {
 	// Account returns ErrNotFound when no account has this email, whatever its case.
@@ -80,15 +65,6 @@ type Confirmations interface {
 	ConfirmationPasswordHash(ctx context.Context, tokenHash []byte, now time.Time) (string, error)
 	// ConfirmEmail uses up a live token. It returns ErrNotFound otherwise.
 	ConfirmEmail(ctx context.Context, tokenHash []byte, now time.Time) error
-}
-
-// Sessions keeps the sessions.
-type Sessions interface {
-	CreateSession(ctx context.Context, session NewSession) error
-	// Session returns ErrNotFound when no live session has this token.
-	Session(ctx context.Context, tokenHash []byte, now time.Time) (Session, error)
-	// DeleteSession succeeds when there is nothing to delete.
-	DeleteSession(ctx context.Context, tokenHash []byte) error
 }
 
 // Store is all of it.

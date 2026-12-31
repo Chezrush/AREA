@@ -378,8 +378,15 @@ tables of all four schemas are **built**.
   endpoint deletes an account yet (**Planned**). Only an unconfirmed account is removed: when its
   confirmation email cannot be sent, or when its address is registered again.
 - Email confirmation tokens and session tokens are stored as SHA-256 hashes only (**Built**): the
-  columns hold 32 bytes. A session lasts `IDENTITY_SESSION_TTL` (7 days by default); using it does
-  not extend it.
+  columns hold 32 bytes. Sessions are those of
+  `authkit/session` (**Built**). Each use extends a session: it ends after `IDENTITY_SESSION_IDLE_TTL`
+  without use (30 days by default), and at the latest `IDENTITY_SESSION_MAX_TTL` after the sign-in
+  (90 days). A use is written at most once a minute. A session records its assurance level and the time
+  and method of its second factor; no second factor exists yet (**Planned**), so every session has
+  level 1. A session records at its opening
+  whether it is a back-office one, which then gets `IDENTITY_BACKOFFICE_SESSION_IDLE_TTL` (30 minutes)
+  and `IDENTITY_BACKOFFICE_SESSION_MAX_TTL` (8 hours); the other sessions of the same account keep
+  theirs. No route opens a back-office session yet (**Planned**).
 - Third-party tokens, the other secrets of a connection (such as a webhook URL) and PKCE verifiers
   are encrypted by the application (**Built**:
   `platform/crypto`, AES-256-GCM envelope, one data key per value). The key-encryption key comes from

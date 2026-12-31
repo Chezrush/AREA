@@ -68,6 +68,7 @@ func (s *Server) Login(ctx context.Context, req *identityv1.LoginRequest) (*iden
 		User:         userMessage(session.User),
 		SessionToken: session.Token,
 		ExpiresAt:    timestamppb.New(session.ExpiresAt),
+		MaxExpiresAt: timestamppb.New(session.MaxExpiresAt),
 	}, nil
 }
 
@@ -77,10 +78,15 @@ func (s *Server) ValidateSession(ctx context.Context, req *identityv1.ValidateSe
 	if err != nil {
 		return nil, s.apiError(ctx, "validate session", err)
 	}
-	return &identityv1.ValidateSessionResponse{
-		User:      userMessage(session.User),
-		ExpiresAt: timestamppb.New(session.ExpiresAt),
-	}, nil
+	res := &identityv1.ValidateSessionResponse{
+		User:           userMessage(session.User),
+		ExpiresAt:      timestamppb.New(session.ExpiresAt),
+		AssuranceLevel: int32(session.Level), //nolint:gosec // 1 or 2
+	}
+	if !session.SecondFactorAt.IsZero() {
+		res.SecondFactorAt = timestamppb.New(session.SecondFactorAt)
+	}
+	return res, nil
 }
 
 // Logout closes a session.
