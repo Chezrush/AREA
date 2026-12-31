@@ -64,11 +64,31 @@ func SavedTracks(ctx context.Context, call catalog.Call, raw []byte) (catalog.Ba
 	if baseline {
 		previous = cursor{}
 	}
+	found, err := savedSince(ctx, call, previous, baseline)
+	if err != nil {
+		return catalog.Batch{}, err
+	}
+	batch := catalog.Batch{}
+	if !baseline {
+		for _, item := range found {
+			batch.Events = append(batch.Events, event(item))
+		}
+	}
+	batch.Cursor, err = json.Marshal(advance(previous, found))
+	if err != nil {
+		return catalog.Batch{}, fmt.Errorf("spotify: encode the cursor: %w", err)
+	}
+	return batch, nil
+}
+
+// savedSince returns the tracks saved since the cursor, oldest first. For a
+// baseline it reads the newest page only.
+func savedSince(ctx context.Context, call catalog.Call, previous cursor, baseline bool) ([]savedTrack, error) {
 	var found []savedTrack
 	for page := range maxPages {
 		items, err := savedPage(ctx, call, page*pageSize)
 		if err != nil {
-			return catalog.Batch{}, err
+			return nil, err
 		}
 		reached := len(items) < pageSize
 		for _, item := range items {
@@ -93,9 +113,13 @@ func SavedTracks(ctx context.Context, call catalog.Call, raw []byte) (catalog.Ba
 	slices.SortStableFunc(found, func(a, b savedTrack) int {
 		return cmp.Or(a.AddedAt.Compare(b.AddedAt), strings.Compare(a.Track.URI, b.Track.URI))
 	})
-	found = slices.CompactFunc(found, func(a, b savedTrack) bool {
+	return slices.CompactFunc(found, func(a, b savedTrack) bool {
 		return a.AddedAt.Equal(b.AddedAt) && a.Track.URI == b.Track.URI
-	})
+	}), nil
+}
+
+// advance moves the cursor past the tracks found, which are oldest first.
+func advance(previous cursor, found []savedTrack) cursor {
 	next := previous
 	for _, item := range found {
 		if item.AddedAt.After(next.Since) {
@@ -105,19 +129,7 @@ func SavedTracks(ctx context.Context, call catalog.Call, raw []byte) (catalog.Ba
 			next.Seen = append(next.Seen, item.Track.URI)
 		}
 	}
-
-	batch := catalog.Batch{}
-	if !baseline {
-		for _, item := range found {
-			batch.Events = append(batch.Events, event(item))
-		}
-	}
-	var err error
-	batch.Cursor, err = json.Marshal(next)
-	if err != nil {
-		return catalog.Batch{}, fmt.Errorf("spotify: encode the cursor: %w", err)
-	}
-	return batch, nil
+	return next
 }
 
 func savedPage(ctx context.Context, call catalog.Call, offset int) ([]savedTrack, error) {
