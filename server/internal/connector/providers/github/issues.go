@@ -99,8 +99,40 @@ func opened(ctx context.Context, call catalog.Call, list string, raw []byte) ([]
 	if baseline {
 		previous = cursor{}
 	}
-	next := cursor{Last: previous.Last}
-	var fresh []item
+	found, err := listItems(ctx, call, list, previous, baseline)
+	if err != nil {
+		return nil, catalog.Batch{}, err
+	}
+	if found.unchanged {
+		return nil, catalog.Batch{Cursor: raw}, nil
+	}
+	fresh, next := found.fresh, found.next
+	batch := catalog.Batch{}
+	if len(fresh) > pageSize {
+		fresh = fresh[:pageSize]
+		// No ETag: the next poll has to read the rest, though nothing changed.
+		next = cursor{Last: fresh[len(fresh)-1].Number}
+		batch.HasMore = true
+	}
+	batch.Cursor, err = json.Marshal(next)
+	if err != nil {
+		return nil, catalog.Batch{}, fmt.Errorf("github: encode the cursor: %w", err)
+	}
+	return fresh, batch, nil
+}
+
+// itemList is what one poll reads of the newest items.
+type itemList struct {
+	// unchanged: GitHub answered that the first page is the one already read.
+	unchanged bool
+	next      cursor
+	// fresh holds the items opened since the cursor, oldest first.
+	fresh []item
+}
+
+// listItems reads the pages of a list down to the last item already seen.
+func listItems(ctx context.Context, call catalog.Call, list string, previous cursor, baseline bool) (itemList, error) {
+	found := itemList{next: cursor{Last: previous.Last}}
 	for page := 1; page <= maxPages; page++ {
 		etag := ""
 		if page == 1 {
@@ -110,21 +142,21 @@ func opened(ctx context.Context, call catalog.Call, list string, raw []byte) ([]
 		var items []item
 		changed, tag, err := readList(ctx, call, list+query, etag, &items)
 		if err != nil {
-			return nil, catalog.Batch{}, err
+			return itemList{}, err
 		}
 		if !changed {
-			return nil, catalog.Batch{Cursor: raw}, nil
+			return itemList{unchanged: true}, nil
 		}
 		if page == 1 {
-			next.ETag = tag
+			found.next.ETag = tag
 		}
 		reached := len(items) < pageSize
 		for _, item := range items {
-			next.Last = max(next.Last, item.Number)
+			found.next.Last = max(found.next.Last, item.Number)
 			if item.Number <= previous.Last {
 				reached = true
 			} else if item.PullRequest == nil && !baseline {
-				fresh = append(fresh, item)
+				found.fresh = append(found.fresh, item)
 			}
 		}
 		if baseline || reached {
@@ -134,21 +166,9 @@ func opened(ctx context.Context, call catalog.Call, list string, raw []byte) ([]
 
 	// Oldest first. An item opened between two pages shifts one of them to the
 	// next page, where it is read a second time.
-	slices.SortFunc(fresh, func(a, b item) int { return cmp.Compare(a.Number, b.Number) })
-	fresh = slices.CompactFunc(fresh, func(a, b item) bool { return a.Number == b.Number })
-	batch := catalog.Batch{}
-	if len(fresh) > pageSize {
-		fresh = fresh[:pageSize]
-		// No ETag: the next poll has to read the rest, though nothing changed.
-		next = cursor{Last: fresh[len(fresh)-1].Number}
-		batch.HasMore = true
-	}
-	var err error
-	batch.Cursor, err = json.Marshal(next)
-	if err != nil {
-		return nil, catalog.Batch{}, fmt.Errorf("github: encode the cursor: %w", err)
-	}
-	return fresh, batch, nil
+	slices.SortFunc(found.fresh, func(a, b item) int { return cmp.Compare(a.Number, b.Number) })
+	found.fresh = slices.CompactFunc(found.fresh, func(a, b item) bool { return a.Number == b.Number })
+	return found, nil
 }
 
 // storable drops U+0000, which the database cannot keep.
