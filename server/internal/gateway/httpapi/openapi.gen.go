@@ -244,6 +244,51 @@ func (e RequiredServiceState) Valid() bool {
 	}
 }
 
+// Defines values for ReviewOnTimeout.
+const (
+	ReviewOnTimeoutApproved ReviewOnTimeout = "approved"
+	ReviewOnTimeoutExpired  ReviewOnTimeout = "expired"
+	ReviewOnTimeoutRejected ReviewOnTimeout = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the ReviewOnTimeout enum.
+func (e ReviewOnTimeout) Valid() bool {
+	switch e {
+	case ReviewOnTimeoutApproved:
+		return true
+	case ReviewOnTimeoutExpired:
+		return true
+	case ReviewOnTimeoutRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReviewStatus.
+const (
+	ReviewStatusApproved ReviewStatus = "approved"
+	ReviewStatusExpired  ReviewStatus = "expired"
+	ReviewStatusPending  ReviewStatus = "pending"
+	ReviewStatusRejected ReviewStatus = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the ReviewStatus enum.
+func (e ReviewStatus) Valid() bool {
+	switch e {
+	case ReviewStatusApproved:
+		return true
+	case ReviewStatusExpired:
+		return true
+	case ReviewStatusPending:
+		return true
+	case ReviewStatusRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReviewSettingsOnTimeout.
 const (
 	ReviewSettingsOnTimeoutApproved ReviewSettingsOnTimeout = "approved"
@@ -748,6 +793,24 @@ func (e StartConnectionJSONBodyClient) Valid() bool {
 	case StartConnectionJSONBodyClientMobile:
 		return true
 	case StartConnectionJSONBodyClientWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListReviewsParamsStatus.
+const (
+	ListReviewsParamsStatusDecided ListReviewsParamsStatus = "decided"
+	ListReviewsParamsStatusPending ListReviewsParamsStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ListReviewsParamsStatus enum.
+func (e ListReviewsParamsStatus) Valid() bool {
+	switch e {
+	case ListReviewsParamsStatusDecided:
+		return true
+	case ListReviewsParamsStatusPending:
 		return true
 	default:
 		return false
@@ -1336,6 +1399,58 @@ type RequiredService struct {
 
 // RequiredServiceState `missing` and `needs_reauth` prevent the creation; `not_needed` is for a service without accounts.
 type RequiredServiceState string
+
+// Review defines model for Review.
+type Review struct {
+	// CreatedAt RFC 3339, in UTC.
+	CreatedAt Timestamp `json:"createdAt"`
+
+	// DecidedAt RFC 3339, in UTC.
+	DecidedAt *Timestamp `json:"decidedAt,omitempty"`
+
+	// ExpiresAt RFC 3339, in UTC.
+	ExpiresAt Timestamp          `json:"expiresAt"`
+	Id        openapi_types.UUID `json:"id"`
+	Next      *RunNode           `json:"next,omitempty"`
+
+	// NodeId Chosen by the client, unique in the graph. `trigger` is the id of the trigger node and of no
+	// other; another node `2` is referenced as `{{ node_2.<key> }}`.
+	//
+	//
+	// Example: 2
+	NodeId NodeId `json:"nodeId"`
+
+	// OnTimeout What happens without an answer at `expiresAt`.
+	OnTimeout ReviewOnTimeout    `json:"onTimeout"`
+	RunId     openapi_types.UUID `json:"runId"`
+	Status    ReviewStatus       `json:"status"`
+
+	// Value What the next steps receive if the review is approved as it is. The list gives its first
+	// 1,000 characters.
+	Value string `json:"value"`
+
+	// ValueTruncated Whether `value` was cut. Read the review to get all of it.
+	ValueTruncated bool               `json:"valueTruncated"`
+	WorkflowId     openapi_types.UUID `json:"workflowId"`
+
+	// WorkflowName Current name of the workflow. Absent when it has been deleted.
+	WorkflowName *string `json:"workflowName,omitempty"`
+
+	// WorkflowVersion Version that runs. Absent when the workflow has been deleted.
+	WorkflowVersion *int `json:"workflowVersion,omitempty"`
+}
+
+// ReviewOnTimeout What happens without an answer at `expiresAt`.
+type ReviewOnTimeout string
+
+// ReviewStatus defines model for Review.Status.
+type ReviewStatus string
+
+// ReviewPage defines model for ReviewPage.
+type ReviewPage struct {
+	Items      []Review `json:"items"`
+	NextCursor *string  `json:"nextCursor,omitempty"`
+}
 
 // ReviewSettings What a `review` node waits for: the user approves or rejects a value before the next node runs.
 // A node always follows it. It publishes `value` (the value approved, as the user may have changed
@@ -2406,6 +2521,20 @@ type FinishConnectionJSONBody struct {
 	Ticket string `json:"ticket"`
 }
 
+// ListReviewsParams defines parameters for ListReviews.
+type ListReviewsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Status The reviews that wait (`pending`), or those approved, rejected or expired (`decided`).
+	Status *ListReviewsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+}
+
+// ListReviewsParamsStatus defines parameters for ListReviews.
+type ListReviewsParamsStatus string
+
 // ListAllRunsParams defines parameters for ListAllRuns.
 type ListAllRunsParams struct {
 	// WorkflowId Only the runs of this workflow. Another user's workflow has none.
@@ -2856,6 +2985,12 @@ type ServerInterface interface {
 	// FinishConnection End in the mobile app an authorization that it started
 	// (POST /v1/oauth/finish)
 	FinishConnection(w http.ResponseWriter, r *http.Request)
+	// ListReviews The reviews of the user, waiting or decided
+	// (GET /v1/reviews)
+	ListReviews(w http.ResponseWriter, r *http.Request, params ListReviewsParams)
+	// GetReview A review with its whole value
+	// (GET /v1/reviews/{reviewId})
+	GetReview(w http.ResponseWriter, r *http.Request, reviewId openapi_types.UUID)
 	// ListAllRuns Execution history of all the workflows of the user, newest first
 	// (GET /v1/runs)
 	ListAllRuns(w http.ResponseWriter, r *http.Request, params ListAllRunsParams)
@@ -3720,6 +3855,91 @@ func (siw *ServerInterfaceWrapper) FinishConnection(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.FinishConnection(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListReviews operation middleware
+func (siw *ServerInterfaceWrapper) ListReviews(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListReviewsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListReviews(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetReview operation middleware
+func (siw *ServerInterfaceWrapper) GetReview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "reviewId" -------------
+	var reviewId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "reviewId", r.PathValue("reviewId"), &reviewId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "reviewId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReview(w, r, reviewId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5091,6 +5311,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/runs/{runId}/replay", wrapper.ReplayRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/dead-letters", wrapper.ListDeadLetters)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/dead-letters/{deadLetterId}", wrapper.GetDeadLetter)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/reviews", wrapper.ListReviews)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/v1/reviews/{reviewId}", wrapper.GetReview)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/v1/dead-letters/{deadLetterId}/replay", wrapper.ReplayDeadLetter)
 
 	return m
@@ -10102,6 +10324,261 @@ func (response FinishConnectiondefaultApplicationProblemPlusJSONResponse) VisitF
 	return err
 }
 
+type ListReviewsRequestObject struct {
+	Params ListReviewsParams
+}
+
+type ListReviewsResponseObject interface {
+	VisitListReviewsResponse(w http.ResponseWriter) error
+}
+
+type ListReviews200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type ListReviews200JSONResponse struct {
+	Body    ReviewPage
+	Headers ListReviews200ResponseHeaders
+}
+
+func (response ListReviews200JSONResponse) VisitListReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReviews400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListReviews400ApplicationProblemPlusJSONResponse) VisitListReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReviews401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListReviews401ApplicationProblemPlusJSONResponse) VisitListReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListReviewsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response ListReviewsdefaultApplicationProblemPlusJSONResponse) VisitListReviewsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReviewRequestObject struct {
+	ReviewId openapi_types.UUID `json:"reviewId"`
+}
+
+type GetReviewResponseObject interface {
+	VisitGetReviewResponse(w http.ResponseWriter) error
+}
+
+type GetReview200ResponseHeaders struct {
+	XRequestID *string
+}
+
+type GetReview200JSONResponse struct {
+	Body    Review
+	Headers GetReview200ResponseHeaders
+}
+
+func (response GetReview200JSONResponse) VisitGetReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReview400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetReview400ApplicationProblemPlusJSONResponse) VisitGetReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReview401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetReview401ApplicationProblemPlusJSONResponse) VisitGetReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReview404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetReview404ApplicationProblemPlusJSONResponse) VisitGetReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReviewdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	Headers    ErrorResponseHeaders
+	StatusCode int
+}
+
+func (response GetReviewdefaultApplicationProblemPlusJSONResponse) VisitGetReviewResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.XRequestID != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Request-ID", *response.Headers.XRequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Request-ID: %w", err)
+			}
+			w.Header().Set("X-Request-ID", v)
+		}
+	}
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListAllRunsRequestObject struct {
 	Params ListAllRunsParams
 }
@@ -14082,6 +14559,12 @@ type StrictServerInterface interface {
 	// FinishConnection End in the mobile app an authorization that it started
 	// (POST /v1/oauth/finish)
 	FinishConnection(ctx context.Context, request FinishConnectionRequestObject) (FinishConnectionResponseObject, error)
+	// ListReviews The reviews of the user, waiting or decided
+	// (GET /v1/reviews)
+	ListReviews(ctx context.Context, request ListReviewsRequestObject) (ListReviewsResponseObject, error)
+	// GetReview A review with its whole value
+	// (GET /v1/reviews/{reviewId})
+	GetReview(ctx context.Context, request GetReviewRequestObject) (GetReviewResponseObject, error)
 	// ListAllRuns Execution history of all the workflows of the user, newest first
 	// (GET /v1/runs)
 	ListAllRuns(ctx context.Context, request ListAllRunsRequestObject) (ListAllRunsResponseObject, error)
@@ -15110,6 +15593,58 @@ func (sh *strictHandler) FinishConnection(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(FinishConnectionResponseObject); ok {
 		if err := validResponse.VisitFinishConnectionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListReviews operation middleware
+func (sh *strictHandler) ListReviews(w http.ResponseWriter, r *http.Request, params ListReviewsParams) {
+	var request ListReviewsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListReviews(ctx, request.(ListReviewsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListReviews")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListReviewsResponseObject); ok {
+		if err := validResponse.VisitListReviewsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReview operation middleware
+func (sh *strictHandler) GetReview(w http.ResponseWriter, r *http.Request, reviewId openapi_types.UUID) {
+	var request GetReviewRequestObject
+
+	request.ReviewId = reviewId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReview(ctx, request.(GetReviewRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReview")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReviewResponseObject); ok {
+		if err := validResponse.VisitGetReviewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

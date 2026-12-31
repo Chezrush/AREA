@@ -116,6 +116,18 @@ service EngineService {
   // failed step. Another user's is NOT_FOUND (dead_letter.not_found).
   rpc GetDeadLetter(GetDeadLetterRequest) returns (GetDeadLetterResponse);
 
+  // ListReviews lists the caller's human reviews, cursor-paginated: those that
+  // wait, the first deadline first, or those already decided, the latest first.
+  // A list has its own cursors.
+  //
+  // Errors: INVALID_ARGUMENT (request.invalid: limit or cursor),
+  // UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+  rpc ListReviews(ListReviewsRequest) returns (ListReviewsResponse);
+
+  // GetReview returns one review of the caller with its whole value. Another
+  // user's is NOT_FOUND (review.not_found).
+  rpc GetReview(GetReviewRequest) returns (GetReviewResponse);
+
   // GetRunStats counts the caller's runs over a period of UTC days, from the
   // same rows as the history. A run counts on the day it was created.
   //
@@ -549,4 +561,70 @@ message ReplayRunRequest {
 // ReplayRunResponse identifies the new run.
 message ReplayRunResponse {
   string run_id = 1;
+}
+
+// ReviewStatus is the state of a review.
+enum ReviewStatus {
+  REVIEW_STATUS_UNSPECIFIED = 0;
+  REVIEW_STATUS_PENDING = 1;
+  REVIEW_STATUS_APPROVED = 2;
+  REVIEW_STATUS_REJECTED = 3;
+  // Nobody answered before the deadline.
+  REVIEW_STATUS_EXPIRED = 4;
+}
+
+// ReviewTimeout is what happens to a review without an answer.
+enum ReviewTimeout {
+  REVIEW_TIMEOUT_UNSPECIFIED = 0;
+  REVIEW_TIMEOUT_EXPIRED = 1;
+  REVIEW_TIMEOUT_REJECTED = 2;
+  REVIEW_TIMEOUT_APPROVED = 3;
+}
+
+// Review is a run stopped at a review node until its user answers.
+message Review {
+  string id = 1;
+  string run_id = 2;
+  string workflow_id = 3;
+  string workflow_version_id = 4;
+  // The review node.
+  string node_id = 5;
+  ReviewStatus status = 6;
+  // What the next nodes receive if it is approved as it is. ListReviews gives
+  // its first 1000 characters.
+  string value = 7;
+  // The value was cut.
+  bool value_truncated = 8;
+  ReviewTimeout on_timeout = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp expires_at = 11;
+  // Absent while it waits.
+  google.protobuf.Timestamp decided_at = 12;
+}
+
+// ListReviewsRequest paginates the caller's reviews.
+message ListReviewsRequest {
+  // Default 20, maximum 100.
+  int32 limit = 1;
+  // Opaque cursor from a previous response; empty for the first page.
+  string cursor = 2;
+  // The reviews already decided, instead of those that wait.
+  bool decided = 3;
+}
+
+// ListReviewsResponse is one page of reviews.
+message ListReviewsResponse {
+  repeated Review reviews = 1;
+  // Empty on the last page.
+  string next_cursor = 2;
+}
+
+// GetReviewRequest names one review.
+message GetReviewRequest {
+  string review_id = 1;
+}
+
+// GetReviewResponse is the review.
+message GetReviewResponse {
+  Review review = 1;
 }

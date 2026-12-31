@@ -69,6 +69,17 @@ func TestASuspendedRunSurvivesARestart(t *testing.T) {
 	if last := (*run.Steps)[len(*run.Steps)-1]; last.Inputs == nil || (*last.Inputs)["value"] != "Draft reply" {
 		t.Errorf("review step = %+v, want the value to review", last)
 	}
+	// The user finds it by its deadline, with the value and the step that would receive it.
+	rec = s.call(t, http.MethodGet, "/v1/reviews?status=pending", nil)
+	var waiting httpapi.ReviewPage
+	if err := json.Unmarshal(rec.Body.Bytes(), &waiting); err != nil || rec.Code != http.StatusOK || len(waiting.Items) != 2 {
+		t.Fatalf("status %d: %s, want the reviews of both runs", rec.Code, rec.Body)
+	}
+	review := waiting.Items[0]
+	if review.RunId.String() != first || review.Value != "Draft reply" || review.WorkflowName == nil ||
+		review.Next == nil || review.Next.ServiceId == nil || *review.Next.ServiceId != "discord" {
+		t.Errorf("first review = %s", rec.Body)
+	}
 	if posts := s.fake.received("POST /api/webhooks/"); len(posts) != 0 {
 		t.Errorf("messages sent without an answer: %q", posts)
 	}

@@ -163,7 +163,7 @@ var implemented = map[string]bool{
 	"setWorkflowEnabled": true, "deleteWorkflow": true, "duplicateWorkflow": true, "exportWorkflow": true,
 	"listWorkflowVersions": true, "getWorkflowVersion": true, "restoreWorkflowVersion": true, "listRuns": true,
 	"startRun": true, "listAllRuns": true, "countRuns": true, "getRun": true,
-	"getRunStats": true, "listDeadLetters": true, "getDeadLetter": true, "replayRun": true,
+	"getRunStats": true, "listDeadLetters": true, "getDeadLetter": true, "replayRun": true, "listReviews": true, "getReview": true,
 	"replayDeadLetter": true, "importWorkflow": true, "listTemplates": true, "getTemplate": true,
 	"installTemplate": true,
 	"getFactors":      true, "startTotpEnrolment": true, "confirmTotpEnrolment": true, "disableTotp": true,

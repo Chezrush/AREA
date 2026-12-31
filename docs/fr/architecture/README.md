@@ -355,8 +355,12 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
    suit sa branche `true` ou `false`. Les branches ne se rejoignent jamais.
    Un nœud de validation (`kind: review`) arrête le run : une seule transaction enregistre la valeur et
    l'échéance dans `reviews`, passe le run à `suspended` et ne met rien en file. L'attente n'occupe donc
-   aucun worker et survit à un redémarrage ([ADR 0029](../adr/0029-suspended-runs.md)). Répondre à une
-   validation et appliquer son échéance sont **prévus** : d'ici là, un run suspendu le reste.
+   aucun worker et survit à un redémarrage ([ADR 0029](../adr/0029-suspended-runs.md)).
+   `GET /v1/reviews` liste les validations de l'utilisateur : celles qui attendent, l'échéance la plus proche
+   d'abord, ou avec `status=decided` celles déjà décidées, la plus récente d'abord. Chacune donne la valeur,
+   son workflow et l'étape qui la recevrait. Une liste coupe la valeur à 1 000 caractères, pour qu'une page
+   tienne dans un message gRPC ; `GET /v1/reviews/{reviewId}` la donne en entier. Répondre à une validation
+   et appliquer son échéance sont **prévus** : d'ici là, un run suspendu le reste.
 6. Les références comme `{{ trigger.subject }}` sont remplacées par simple substitution de chaîne. Rien
    de ce que l'utilisateur écrit n'est évalué.
 

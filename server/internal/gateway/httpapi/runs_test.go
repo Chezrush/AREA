@@ -34,6 +34,7 @@ type fakeRuns struct {
 	stats   *enginev1.GetRunStatsResponse
 	counts  *enginev1.CountRunsResponse
 	letters []*enginev1.DeadLetter
+	reviews []*enginev1.Review
 	// startedRun is the run of a key already used.
 	startedRun string
 	// replayErr refuses the replay of a run that can be read.
@@ -107,6 +108,22 @@ func (f *fakeRuns) GetDeadLetter(ctx context.Context, in *enginev1.GetDeadLetter
 		return nil, f.err
 	}
 	return &enginev1.GetDeadLetterResponse{DeadLetter: f.letters[0]}, nil
+}
+
+func (f *fakeRuns) ListReviews(ctx context.Context, in *enginev1.ListReviewsRequest, _ ...grpc.CallOption) (*enginev1.ListReviewsResponse, error) {
+	f.request, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &enginev1.ListReviewsResponse{Reviews: f.reviews, NextCursor: f.next}, nil
+}
+
+func (f *fakeRuns) GetReview(ctx context.Context, in *enginev1.GetReviewRequest, _ ...grpc.CallOption) (*enginev1.GetReviewResponse, error) {
+	f.request, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &enginev1.GetReviewResponse{Review: f.reviews[0]}, nil
 }
 
 func (f *fakeRuns) GetRunStats(ctx context.Context, in *enginev1.GetRunStatsRequest, _ ...grpc.CallOption) (*enginev1.GetRunStatsResponse, error) {

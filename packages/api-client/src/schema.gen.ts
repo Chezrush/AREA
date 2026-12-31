@@ -1258,6 +1258,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reviews of the user, waiting or decided
+         * @description A run that reaches a `review` node stops there and leaves one review. Those that wait come first
+         *     deadline first; those already decided, latest decision first. Codes: `auth.unauthenticated`,
+         *     `request.invalid` (unknown cursor or status).
+         */
+        get: operations["listReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reviews/{reviewId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A review with its whole value
+         * @description Codes: `auth.unauthenticated`, `review.not_found`.
+         */
+        get: operations["getReview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dead-letters/{deadLetterId}/replay": {
         parameters: {
             query?: never;
@@ -2173,6 +2215,41 @@ export interface components {
             inputs?: {
                 [key: string]: unknown;
             };
+        };
+        Review: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            runId: string;
+            /** Format: uuid */
+            workflowId: string;
+            /** @description Current name of the workflow. Absent when it has been deleted. */
+            workflowName?: string;
+            /** @description Version that runs. Absent when the workflow has been deleted. */
+            workflowVersion?: number;
+            nodeId: components["schemas"]["NodeId"];
+            next?: components["schemas"]["RunNode"];
+            /** @enum {string} */
+            status: "pending" | "approved" | "rejected" | "expired";
+            /**
+             * @description What the next steps receive if the review is approved as it is. The list gives its first
+             *     1,000 characters.
+             */
+            value: string;
+            /** @description Whether `value` was cut. Read the review to get all of it. */
+            valueTruncated: boolean;
+            /**
+             * @description What happens without an answer at `expiresAt`.
+             * @enum {string}
+             */
+            onTimeout: "expired" | "rejected" | "approved";
+            createdAt: components["schemas"]["Timestamp"];
+            expiresAt: components["schemas"]["Timestamp"];
+            decidedAt?: components["schemas"]["Timestamp"];
+        };
+        ReviewPage: {
+            items: components["schemas"]["Review"][];
+            nextCursor?: string;
         };
         DeadLetterPage: {
             items: components["schemas"]["DeadLetter"][];
@@ -4295,6 +4372,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeadLetter"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listReviews: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description The reviews that wait (`pending`), or those approved, rejected or expired (`decided`). */
+                status?: "pending" | "decided";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of reviews. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The review. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
                 };
             };
             400: components["responses"]["BadRequest"];

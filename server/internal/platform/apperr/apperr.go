@@ -70,6 +70,7 @@ const (
 	RunNotReplayable             Code = "run.not_replayable"
 	RunAlreadyReplayed           Code = "run.already_replayed"
 	DeadLetterNotFound           Code = "dead_letter.not_found"
+	ReviewNotFound               Code = "review.not_found"
 	RunRateLimited               Code = "run.rate_limited"
 	HookNotFound                 Code = "hook.not_found"
 	HookInvalidID                Code = "hook.invalid_id"
@@ -160,6 +161,7 @@ var table = map[Code]mapping{
 	RunNotReplayable:             {codes.FailedPrecondition, http.StatusConflict},
 	RunAlreadyReplayed:           {codes.FailedPrecondition, http.StatusConflict},
 	DeadLetterNotFound:           {codes.NotFound, http.StatusNotFound},
+	ReviewNotFound:               {codes.NotFound, http.StatusNotFound},
 	RunRateLimited:               {codes.ResourceExhausted, http.StatusTooManyRequests},
 	HookNotFound:                 {codes.NotFound, http.StatusNotFound},
 	HookInvalidID:                {codes.InvalidArgument, http.StatusBadRequest},

@@ -11,6 +11,209 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const getReview = `-- name: GetReview :one
+SELECT v.id, v.run_id, r.workflow_id, r.workflow_version_id, v.node_id, v.status, v.on_timeout,
+       v.created_at, v.expires_at, v.decided_at, v.value, false AS value_truncated
+FROM reviews v
+JOIN runs r ON r.id = v.run_id
+WHERE v.id = $1 AND v.user_id = $2
+`
+
+type GetReviewParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+type GetReviewRow struct {
+	ID                pgtype.UUID
+	RunID             pgtype.UUID
+	WorkflowID        pgtype.UUID
+	WorkflowVersionID pgtype.UUID
+	NodeID            string
+	Status            string
+	OnTimeout         string
+	CreatedAt         pgtype.Timestamptz
+	ExpiresAt         pgtype.Timestamptz
+	DecidedAt         pgtype.Timestamptz
+	Value             string
+	ValueTruncated    bool
+}
+
+func (q *Queries) GetReview(ctx context.Context, arg GetReviewParams) (GetReviewRow, error) {
+	row := q.db.QueryRow(ctx, getReview, arg.ID, arg.UserID)
+	var i GetReviewRow
+	err := row.Scan(
+		&i.ID,
+		&i.RunID,
+		&i.WorkflowID,
+		&i.WorkflowVersionID,
+		&i.NodeID,
+		&i.Status,
+		&i.OnTimeout,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.DecidedAt,
+		&i.Value,
+		&i.ValueTruncated,
+	)
+	return i, err
+}
+
+const listDecidedReviews = `-- name: ListDecidedReviews :many
+SELECT v.id, v.run_id, r.workflow_id, r.workflow_version_id, v.node_id, v.status, v.on_timeout,
+       v.created_at, v.expires_at, v.decided_at,
+       left(v.value, $1::int)::text AS value,
+       (char_length(v.value) > $1::int)::boolean AS value_truncated
+FROM reviews v
+JOIN runs r ON r.id = v.run_id
+WHERE v.user_id = $2 AND v.status <> 'pending'
+  AND ($3::timestamptz IS NULL
+       OR (v.decided_at, v.id) < ($3::timestamptz, $4::uuid))
+ORDER BY v.decided_at DESC, v.id DESC
+LIMIT $5
+`
+
+type ListDecidedReviewsParams struct {
+	MaxLength int32
+	UserID    pgtype.UUID
+	AfterAt   pgtype.Timestamptz
+	AfterID   pgtype.UUID
+	RowLimit  int32
+}
+
+type ListDecidedReviewsRow struct {
+	ID                pgtype.UUID
+	RunID             pgtype.UUID
+	WorkflowID        pgtype.UUID
+	WorkflowVersionID pgtype.UUID
+	NodeID            string
+	Status            string
+	OnTimeout         string
+	CreatedAt         pgtype.Timestamptz
+	ExpiresAt         pgtype.Timestamptz
+	DecidedAt         pgtype.Timestamptz
+	Value             string
+	ValueTruncated    bool
+}
+
+// As ListPendingReviews, on (decided_at, id), the latest decision first.
+func (q *Queries) ListDecidedReviews(ctx context.Context, arg ListDecidedReviewsParams) ([]ListDecidedReviewsRow, error) {
+	rows, err := q.db.Query(ctx, listDecidedReviews,
+		arg.MaxLength,
+		arg.UserID,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDecidedReviewsRow
+	for rows.Next() {
+		var i ListDecidedReviewsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RunID,
+			&i.WorkflowID,
+			&i.WorkflowVersionID,
+			&i.NodeID,
+			&i.Status,
+			&i.OnTimeout,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.DecidedAt,
+			&i.Value,
+			&i.ValueTruncated,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPendingReviews = `-- name: ListPendingReviews :many
+SELECT v.id, v.run_id, r.workflow_id, r.workflow_version_id, v.node_id, v.status, v.on_timeout,
+       v.created_at, v.expires_at, v.decided_at,
+       left(v.value, $1::int)::text AS value,
+       (char_length(v.value) > $1::int)::boolean AS value_truncated
+FROM reviews v
+JOIN runs r ON r.id = v.run_id
+WHERE v.user_id = $2 AND v.status = 'pending'
+  AND ($3::timestamptz IS NULL
+       OR (v.expires_at, v.id) > ($3::timestamptz, $4::uuid))
+ORDER BY v.expires_at, v.id
+LIMIT $5
+`
+
+type ListPendingReviewsParams struct {
+	MaxLength int32
+	UserID    pgtype.UUID
+	AfterAt   pgtype.Timestamptz
+	AfterID   pgtype.UUID
+	RowLimit  int32
+}
+
+type ListPendingReviewsRow struct {
+	ID                pgtype.UUID
+	RunID             pgtype.UUID
+	WorkflowID        pgtype.UUID
+	WorkflowVersionID pgtype.UUID
+	NodeID            string
+	Status            string
+	OnTimeout         string
+	CreatedAt         pgtype.Timestamptz
+	ExpiresAt         pgtype.Timestamptz
+	DecidedAt         pgtype.Timestamptz
+	Value             string
+	ValueTruncated    bool
+}
+
+// Keyset pagination on (expires_at, id), the first deadline first. The value is cut: a page of whole
+// ones could exceed the gRPC message limit.
+func (q *Queries) ListPendingReviews(ctx context.Context, arg ListPendingReviewsParams) ([]ListPendingReviewsRow, error) {
+	rows, err := q.db.Query(ctx, listPendingReviews,
+		arg.MaxLength,
+		arg.UserID,
+		arg.AfterAt,
+		arg.AfterID,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPendingReviewsRow
+	for rows.Next() {
+		var i ListPendingReviewsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RunID,
+			&i.WorkflowID,
+			&i.WorkflowVersionID,
+			&i.NodeID,
+			&i.Status,
+			&i.OnTimeout,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.DecidedAt,
+			&i.Value,
+			&i.ValueTruncated,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openReview = `-- name: OpenReview :exec
 INSERT INTO reviews (id, run_id, user_id, node_id, value, on_timeout, expires_at, created_at)
 SELECT $1, runs.id, runs.user_id, $2, $3, $4, $5, $6
