@@ -27,6 +27,7 @@ A pull request that changes an English page updates its French page in the same 
 | [The official templates](server/official-templates.md) | How the Store works and how to add a template |
 | [AI-PROMPT](features/ai-prompt.md) | Where each criterion of the versioned prompts can be seen, and how to go back to an older version |
 | [Deployment](deployment.md) | Staging and production on a server |
+| [Identity library](authkit.md) | How to wire `authkit` into a Go service and how to use it |
 | [Platform roles](platform-roles.md) | What each role of the staff may do, and how the owner is set |
 | [Second factor](second-factor.md) | Authenticator application, passkeys and recovery codes: routes, library and configuration |
 | [Forgotten password](password-reset.md) | The reset link by e-mail: routes, what it closes and keeps, limits |

@@ -6,6 +6,10 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), et le p
 
 ## [Non publié]
 
+### Documentation
+
+- Developer guide of the identity library: how to wire `authkit/` into a service and how to use it, with what is still missing. See [identity library](docs/en/authkit.md) ([French](docs/fr/authkit.md)).
+
 ### Security
 
 - A passkey registration under way while an account gets its first platform role no longer stores the passkey (#671). `identity staff transfer-owner` to the current owner no longer ends their sessions, and the end of a staff enrollment locks the account first, as the other changes of its factors do.

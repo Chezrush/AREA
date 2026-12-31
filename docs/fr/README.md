@@ -26,6 +26,7 @@ Une pull request qui change une page anglaise met à jour sa page française dan
 | [Les modèles officiels](server/official-templates.md) | Comment marche le Store et comment ajouter un modèle |
 | [AI-PROMPT](features/ai-prompt.md) | Où observer chaque critère des prompts versionnés, et comment revenir à une version plus ancienne |
 | [Déploiement](deployment.md) | Staging et production sur un serveur |
+| [Bibliothèque d'identité](authkit.md) | Comment brancher `authkit` dans un service Go et comment s'en servir |
 | [Rôles de la plateforme](platform-roles.md) | Ce que chaque rôle de l'équipe peut faire, et comment fixer le titulaire |
 | [Second facteur](second-factor.md) | Application d'authentification, passkeys et codes de secours : routes, bibliothèque et configuration |
 | [Mot de passe oublié](password-reset.md) | Le lien de réinitialisation par e-mail : routes, ce qu'il ferme et garde, limites |
