@@ -74,7 +74,12 @@
       "rejected": "Rejected by a reviewer",
       "expired": "Expired without a review"
     },
-    "step": { "trigger": "Trigger", "condition": "Condition", "reaction": "Reaction" },
+    "step": {
+      "trigger": "Trigger",
+      "condition": "Condition",
+      "reaction": "Reaction",
+      "review": "Review"
+    },
     "attempts": { "default": "{{number}} attempts" }
   },
   "list": { "more": { "default": "Show more", "pending": "Loading…" } },

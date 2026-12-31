@@ -52,23 +52,23 @@ func invalidFormat(cause error, message string) error {
 	return apperr.Wrap(apperr.ImportInvalidFormat, cause, message)
 }
 
-// checkSettings refuses a setting that no export writes: of a missing node or of a
-// condition, given twice, or that has a value.
+// checkSettings refuses a setting that no export writes: of a missing node, of a
+// condition or of a review, given twice, or that has a value.
 func checkSettings(g graph, settings []setting) error {
 	nodes := g.byID()
 	seen := map[setting]bool{}
 	for i, s := range settings {
 		n, exists := nodes[s.NodeID]
-		if _, filled := n.Params[s.Param]; !exists || n.Kind == kindCondition || filled || seen[s] {
-			return invalidFormat(nil, fmt.Sprintf("The setting %d names a missing node, a condition, or a parameter that already has a value or a setting.", i))
+		if _, filled := n.Params[s.Param]; !exists || n.Kind == kindCondition || n.Kind == kindReview || filled || seen[s] {
+			return invalidFormat(nil, fmt.Sprintf("The setting %d names a missing node, a condition, a review, or a parameter that already has a value or a setting.", i))
 		}
 		seen[s] = true
 	}
 	return nil
 }
 
-// proto gives the graph to the rules of a save. An unknown kind, operator or
-// branch becomes the unspecified one, which they refuse with the node in cause.
+// proto gives the graph to the rules of a save. An unknown kind, operator, branch
+// or timeout becomes the unspecified one, which they refuse with the node in cause.
 func (g graph) proto() (*workflowv1.Graph, error) {
 	converted := &workflowv1.Graph{}
 	for _, n := range g.Nodes {
@@ -87,6 +87,12 @@ func (g graph) proto() (*workflowv1.Graph, error) {
 			to.Condition = &workflowv1.Condition{
 				Value: c.Value, CompareTo: c.CompareTo,
 				Operator: workflowv1.Operator(enumValue(workflowv1.Operator_value, operatorPrefix, c.Operator)),
+			}
+		}
+		if r := n.Review; r != nil {
+			to.Review = &workflowv1.ReviewSettings{
+				Value: r.Value, DelayMinutes: r.DelayMinutes,
+				OnTimeout: workflowv1.ReviewTimeout(enumValue(workflowv1.ReviewTimeout_value, timeoutPrefix, r.OnTimeout)),
 			}
 		}
 		converted.Nodes = append(converted.Nodes, to)
