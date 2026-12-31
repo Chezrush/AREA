@@ -78,7 +78,12 @@
       "rejected": "Refusé par un validateur",
       "expired": "Expiré sans validation"
     },
-    "step": { "trigger": "Déclencheur", "condition": "Condition", "reaction": "Réaction" },
+    "step": {
+      "trigger": "Déclencheur",
+      "condition": "Condition",
+      "reaction": "Réaction",
+      "review": "Validation"
+    },
     "attempts": { "default": "{{number}} tentatives" }
   },
   "list": { "more": { "default": "Afficher plus", "pending": "Chargement…" } },

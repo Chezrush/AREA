@@ -478,7 +478,7 @@ export interface paths {
          *     `workflow.unknown_component`, `workflow.invalid_param`, `workflow.invalid_reference`,
          *     `workflow.invalid_node_id` (duplicate, or `trigger` misused), `template.syntax`, and the
          *     `validation.*` codes (`/name` with a null character, `/description` with a control character, a
-         *     missing condition...). Over 100 nodes,
+         *     missing condition, the delay of a review...). Over 100 nodes,
          *     256 KiB for the graph (in its internal encoding) or 50 references in one value, the code is
          *     `validation.too_long`.
          *
@@ -1340,12 +1340,12 @@ export interface components {
         };
         /**
          * @description `trigger` and `reaction` nodes carry `serviceId`, `componentId` and `params`; a `condition`
-         *     node carries only `condition`.
+         *     node carries only `condition`, and a `review` node only `review`.
          */
         Node: {
             id: components["schemas"]["NodeId"];
             /** @enum {string} */
-            kind: "trigger" | "reaction" | "condition";
+            kind: "trigger" | "reaction" | "condition" | "review";
             serviceId?: components["schemas"]["CatalogId"];
             componentId?: components["schemas"]["CatalogId"];
             /** @description Values matching the component `params`; strings may hold references. */
@@ -1353,6 +1353,7 @@ export interface components {
                 [key: string]: unknown;
             };
             condition?: components["schemas"]["Condition"];
+            review?: components["schemas"]["ReviewSettings"];
         };
         Condition: {
             /**
@@ -1370,6 +1371,27 @@ export interface components {
             operator: "equals" | "not_equals" | "contains" | "gt" | "lt" | "exists" | "is_empty";
             /** @description Literal, absent with `exists` and `is_empty`. */
             compareTo?: string;
+        };
+        /**
+         * @description What a `review` node waits for: the user approves or rejects a value before the next node runs.
+         *     A node always follows it. It publishes `value` (the value approved, as the user may have changed
+         *     it), `decision` (`approved`: nothing runs after another one), `decided_by` (`user`, or `timeout`
+         *     when nobody answered) and `decided_at` (RFC 3339).
+         */
+        ReviewSettings: {
+            /**
+             * @description Exactly one reference, the value to review.
+             * @example {{ node_2.value }}
+             */
+            value: string;
+            /** @description How long the review waits for an answer, from one minute to 30 days. */
+            delayMinutes: number;
+            /**
+             * @description What happens without an answer: the run ends as `expired` (the default) or `rejected`, or it
+             *     goes on with the value as it is (`approved`).
+             * @enum {string}
+             */
+            onTimeout?: "expired" | "rejected" | "approved";
         };
         Edge: {
             from: components["schemas"]["NodeId"];
@@ -1616,11 +1638,11 @@ export interface components {
             /** @description What the user fills in. */
             settings: components["schemas"]["TemplateSetting"][];
         };
-        /** @description A node of the template. `serviceId` and `componentId` are absent for a condition. */
+        /** @description A node of the template. `serviceId` and `componentId` are absent for a condition and a review. */
         TemplateStep: {
             nodeId: components["schemas"]["NodeId"];
             /** @enum {string} */
-            kind: "trigger" | "reaction" | "condition";
+            kind: "trigger" | "reaction" | "condition" | "review";
             serviceId?: components["schemas"]["CatalogId"];
             componentId?: components["schemas"]["CatalogId"];
             title: components["schemas"]["LocalizedText"];
@@ -1692,7 +1714,7 @@ export interface components {
         RunStep: {
             nodeId: components["schemas"]["NodeId"];
             /** @enum {string} */
-            kind: "trigger" | "reaction" | "condition";
+            kind: "trigger" | "reaction" | "condition" | "review";
             serviceId?: components["schemas"]["CatalogId"];
             componentId?: components["schemas"]["CatalogId"];
             /**
@@ -1820,7 +1842,7 @@ export interface components {
         RunNode: {
             nodeId: components["schemas"]["NodeId"];
             /** @enum {string} */
-            kind: "trigger" | "reaction" | "condition";
+            kind: "trigger" | "reaction" | "condition" | "review";
             serviceId?: components["schemas"]["CatalogId"];
             componentId?: components["schemas"]["CatalogId"];
             /**
