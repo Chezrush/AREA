@@ -40,17 +40,19 @@ func readProfile(ctx context.Context, call catalog.Call) (profile, error) {
 	return p, err
 }
 
+type historyRecord struct {
+	ID            string `json:"id"`
+	MessagesAdded []struct {
+		Message struct {
+			ID string `json:"id"`
+		} `json:"message"`
+	} `json:"messagesAdded"`
+}
+
 type historyPage struct {
-	History []struct {
-		ID            string `json:"id"`
-		MessagesAdded []struct {
-			Message struct {
-				ID string `json:"id"`
-			} `json:"message"`
-		} `json:"messagesAdded"`
-	} `json:"history"`
-	HistoryID     string `json:"historyId"`
-	NextPageToken string `json:"nextPageToken"`
+	History       []historyRecord `json:"history"`
+	HistoryID     string          `json:"historyId"`
+	NextPageToken string          `json:"nextPageToken"`
 }
 
 // NewEmail returns the emails added to the inbox since the cursor. Without a
@@ -61,63 +63,87 @@ func NewEmail(ctx context.Context, call catalog.Call, raw []byte) (catalog.Batch
 	if json.Unmarshal(raw, &from) != nil || from.History == "" {
 		return baseline(ctx, call)
 	}
-	next := from
-	batch := catalog.Batch{}
-	seen := map[string]bool{}
+	reading := inboxReading{call: call, next: from, seen: map[string]bool{}}
 	token := ""
-pages:
 	for read := 1; ; read++ {
-		query := url.Values{"startHistoryId": {from.History}, "historyTypes": {"messageAdded"}, "labelId": {"INBOX"}}
-		if token != "" {
-			query.Set("pageToken", token)
-		}
-		var page historyPage
-		status, err := send(ctx, call, http.MethodGet, gmailURL+"/history?"+query.Encode(), nil, &page)
+		page, status, err := historyAfter(ctx, call, from.History, token)
 		if status == http.StatusNotFound {
 			return baseline(ctx, call)
 		}
 		if err != nil {
 			return catalog.Batch{}, err
 		}
-		for _, record := range page.History {
-			if len(seen) > 0 && len(seen)+len(record.MessagesAdded) > maxMessages {
-				batch.HasMore = true
-				break pages
-			}
-			for _, added := range record.MessagesAdded {
-				id := added.Message.ID
-				if id == "" || seen[id] {
-					continue
-				}
-				seen[id] = true
-				event, found, err := readEmail(ctx, call, id)
-				if err != nil {
-					return catalog.Batch{}, err
-				}
-				if found {
-					batch.Events = append(batch.Events, event)
-				}
-			}
-			next.History = record.ID
+		full, err := reading.add(ctx, page.History)
+		if err != nil {
+			return catalog.Batch{}, err
+		}
+		if full {
+			reading.batch.HasMore = true
+			break
 		}
 		token = page.NextPageToken
 		if token == "" {
 			if page.HistoryID != "" {
-				next.History = page.HistoryID
+				reading.next.History = page.HistoryID
 			}
 			break
 		}
 		if read == maxPages {
-			batch.HasMore = true
+			reading.batch.HasMore = true
 			break
 		}
 	}
 	var err error
-	batch.Cursor, err = json.Marshal(next)
+	reading.batch.Cursor, err = json.Marshal(reading.next)
 	if err != nil {
 		return catalog.Batch{}, fmt.Errorf("google: encode the cursor: %w", err)
 	}
-	return batch, nil
+	return reading.batch, nil
+}
+
+// historyAfter reads one page of what was added to the inbox after a history id.
+func historyAfter(ctx context.Context, call catalog.Call, history, token string) (historyPage, int, error) {
+	query := url.Values{"startHistoryId": {history}, "historyTypes": {"messageAdded"}, "labelId": {"INBOX"}}
+	if token != "" {
+		query.Set("pageToken", token)
+	}
+	var page historyPage
+	status, err := send(ctx, call, http.MethodGet, gmailURL+"/history?"+query.Encode(), nil, &page)
+	return page, status, err
+}
+
+// inboxReading gathers the emails of one poll.
+type inboxReading struct {
+	call  catalog.Call
+	seen  map[string]bool
+	next  cursor
+	batch catalog.Batch
+}
+
+// add reads the emails of the records, and moves the cursor past each record
+// read whole. It reports whether the poll is full, records left aside.
+func (r *inboxReading) add(ctx context.Context, records []historyRecord) (bool, error) {
+	for _, record := range records {
+		if len(r.seen) > 0 && len(r.seen)+len(record.MessagesAdded) > maxMessages {
+			return true, nil
+		}
+		for _, added := range record.MessagesAdded {
+			id := added.Message.ID
+			if id == "" || r.seen[id] {
+				continue
+			}
+			r.seen[id] = true
+			event, found, err := readEmail(ctx, r.call, id)
+			if err != nil {
+				return false, err
+			}
+			if found {
+				r.batch.Events = append(r.batch.Events, event)
+			}
+		}
+		r.next.History = record.ID
+	}
+	return false, nil
 }
 
 func baseline(ctx context.Context, call catalog.Call) (catalog.Batch, error) {
