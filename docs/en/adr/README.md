@@ -37,6 +37,7 @@ Format: `NNNN-short-title.md`, increasing numbers. The file names of the ADRs wr
 | [0026](0026-persistence-as-built.md) | Persistence as built: one role per service, token encryption and key management | Proposed | 2026-12-21 | - |
 | [0027](0027-identity-library.md) | Identity library, second factor and platform roles | Proposed | 2026-12-26 | - |
 | [0028](0028-mobile-passkeys.md) | Passkeys in the mobile app | Proposed | 2026-12-29 | - |
+| [0029](0029-share-images.md) | Share images drawn by the gateway | Proposed | 2026-12-31 | - |
 
 ## Numbers not used
 
