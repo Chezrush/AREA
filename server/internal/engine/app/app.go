@@ -55,41 +55,27 @@ type Config struct {
 
 // Validate refuses a configuration the engine cannot run with.
 func (c Config) Validate() error {
-	if c.PollInterval < time.Second {
-		return errors.New("engine: POLL_INTERVAL must be at least 1s")
-	}
-	if c.SchedulerTick < 100*time.Millisecond {
-		return errors.New("engine: SCHEDULER_TICK must be at least 100ms")
-	}
-	if c.SchedulerBatch < 1 || c.SchedulerBatch > 10000 {
-		return errors.New("engine: SCHEDULER_BATCH must be between 1 and 10000")
-	}
-	if c.ConnectorTimeout <= 0 {
-		return errors.New("engine: CONNECTOR_TIMEOUT must be positive")
-	}
-	if c.StepMaxAttempts < 1 || c.StepMaxAttempts > 20 {
-		return errors.New("engine: STEP_MAX_ATTEMPTS must be between 1 and 20")
-	}
-	if c.StepRetryDelay <= 0 || c.StepRetryMaxDelay < c.StepRetryDelay {
-		return errors.New("engine: STEP_RETRY_DELAY must be positive and at most STEP_RETRY_MAX_DELAY")
-	}
-	if c.StepRetryFactor < 1 || c.StepRetryFactor > 10 {
-		return errors.New("engine: STEP_RETRY_FACTOR must be between 1 and 10")
-	}
-	if c.WorkflowTimeout <= 0 {
-		return errors.New("engine: WORKFLOW_TIMEOUT must be positive")
-	}
-	if c.PollConflictRetries < 1 || c.PollConflictRetries > 10 {
-		return errors.New("engine: POLL_CONFLICT_RETRIES must be between 1 and 10")
-	}
-	if c.MetricsAddr == "" {
-		return errors.New("engine: METRICS_ADDR is required")
-	}
-	if c.MetricsCacheTTL < 0 {
-		return errors.New("engine: METRICS_CACHE_TTL must not be negative")
-	}
-	if c.PollConcurrency < 1 {
-		return errors.New("engine: POLL_CONCURRENCY must be at least 1")
+	for _, rule := range []struct {
+		holds   bool
+		refusal string
+	}{
+		{c.PollInterval >= time.Second, "engine: POLL_INTERVAL must be at least 1s"},
+		{c.SchedulerTick >= 100*time.Millisecond, "engine: SCHEDULER_TICK must be at least 100ms"},
+		{c.SchedulerBatch >= 1 && c.SchedulerBatch <= 10000, "engine: SCHEDULER_BATCH must be between 1 and 10000"},
+		{c.ConnectorTimeout > 0, "engine: CONNECTOR_TIMEOUT must be positive"},
+		{c.StepMaxAttempts >= 1 && c.StepMaxAttempts <= 20, "engine: STEP_MAX_ATTEMPTS must be between 1 and 20"},
+		{c.StepRetryDelay > 0 && c.StepRetryMaxDelay >= c.StepRetryDelay, "engine: STEP_RETRY_DELAY must be positive and at most STEP_RETRY_MAX_DELAY"},
+		// Kept negated: the positive form would also refuse NaN, which is accepted today.
+		{!(c.StepRetryFactor < 1 || c.StepRetryFactor > 10), "engine: STEP_RETRY_FACTOR must be between 1 and 10"},
+		{c.WorkflowTimeout > 0, "engine: WORKFLOW_TIMEOUT must be positive"},
+		{c.PollConflictRetries >= 1 && c.PollConflictRetries <= 10, "engine: POLL_CONFLICT_RETRIES must be between 1 and 10"},
+		{c.MetricsAddr != "", "engine: METRICS_ADDR is required"},
+		{c.MetricsCacheTTL >= 0, "engine: METRICS_CACHE_TTL must not be negative"},
+		{c.PollConcurrency >= 1, "engine: POLL_CONCURRENCY must be at least 1"},
+	} {
+		if !rule.holds {
+			return errors.New(rule.refusal)
+		}
 	}
 	return c.queue().Validate()
 }
