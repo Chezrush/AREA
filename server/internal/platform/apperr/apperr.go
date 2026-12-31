@@ -37,6 +37,7 @@ const (
 	AuthRateLimited              Code = "auth.rate_limited"
 	AuthReauthenticationRequired Code = "auth.reauthentication_required"
 	AuthInvalidSecondStep        Code = "auth.invalid_second_step"
+	AuthChallengeExpired         Code = "auth.challenge_expired"
 	AuthFactorAlreadyEnabled     Code = "auth.factor_already_enabled"
 	AuthFactorNotEnabled         Code = "auth.factor_not_enabled"
 	AuthEnrolmentNotStarted      Code = "auth.enrolment_not_started"
@@ -122,6 +123,7 @@ var table = map[Code]mapping{
 	AuthRateLimited:              {codes.ResourceExhausted, http.StatusTooManyRequests},
 	AuthReauthenticationRequired: {codes.PermissionDenied, http.StatusForbidden},
 	AuthInvalidSecondStep:        {codes.Unauthenticated, http.StatusUnauthorized},
+	AuthChallengeExpired:         {codes.Unauthenticated, http.StatusUnauthorized},
 	AuthFactorAlreadyEnabled:     {codes.FailedPrecondition, http.StatusConflict},
 	AuthFactorNotEnabled:         {codes.FailedPrecondition, http.StatusConflict},
 	AuthEnrolmentNotStarted:      {codes.FailedPrecondition, http.StatusConflict},

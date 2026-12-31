@@ -296,7 +296,7 @@ func (s *Server) FinishConnection(ctx context.Context, request FinishConnectionR
 func (s *Server) completeConnection(ctx context.Context, params OauthCallbackParams) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.oauth.Timeout)
 	defer cancel()
-	account, err := s.account(ctx)
+	live, err := s.session(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -304,7 +304,7 @@ func (s *Server) completeConnection(ctx context.Context, params OauthCallbackPar
 	if !readCallback(params, &ask.State, &ask.Code, &ask.Error) {
 		return "", apperr.New(apperr.ConnectionInvalidState, "The answer is unreadable.")
 	}
-	res, err := s.connector.CompleteConnection(authtoken.WithUser(ctx, account.GetId()), ask)
+	res, err := s.connector.CompleteConnection(authtoken.WithUser(ctx, live.GetUser().GetId()), ask)
 	if err != nil {
 		return "", err
 	}

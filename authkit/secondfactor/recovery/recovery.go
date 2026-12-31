@@ -125,6 +125,20 @@ func (c *Codes) Remaining(ctx context.Context, userID uuid.UUID) (int, error) {
 	return count, nil
 }
 
+// Usable says whether a code of the account can be the second step of a sign-in: some are left and
+// the account is not one of the staff.
+func (c *Codes) Usable(ctx context.Context, userID uuid.UUID) (bool, error) {
+	roles, err := c.store.Roles(ctx, userID)
+	if err != nil {
+		return false, fmt.Errorf("usable recovery codes: %w", err)
+	}
+	if (principal.Principal{UserID: userID, Roles: roles}).Staff() {
+		return false, nil
+	}
+	left, err := c.Remaining(ctx, userID)
+	return left > 0, err
+}
+
 // Use takes a code as the second step of a sign-in. open opens the session in the transaction
 // that uses up the code, with session.Sessions.In(tx): both are kept, or neither, and the token
 // is given to the client only when Use returns nil. open uses no other connection, and is not

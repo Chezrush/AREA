@@ -50,6 +50,69 @@ describe('LoginPage', () => {
   });
 });
 
+describe('LoginPage with a second factor', () => {
+  const challenge = () =>
+    Response.json(
+      { challenge: 'c', methods: ['totp', 'recovery_code'], expiresAt: '2027-01-13T10:05:00Z' },
+      { status: 202 },
+    );
+
+  async function reachSecondStep(secondStep: () => Response) {
+    const requests = answerAuth({ me: visitor, login: challenge, 'login/second-step': secondStep });
+    const router = renderAt('/login');
+    await fillAndSend('Log in');
+    expect(await heading('Second step')).toBeInTheDocument();
+    return { requests, router, user: userEvent.setup() };
+  }
+
+  it('asks for the code, then opens the session', async () => {
+    const { requests, router, user } = await reachSecondStep(session);
+    const field = screen.getByLabelText('Code of your application');
+    expect(field).toHaveFocus();
+
+    await user.type(field, '123456{Enter}');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    const sent = requests.find(({ url }) => url.endsWith('/second-step'));
+    expect(await sent?.json()).toEqual({
+      challenge: 'c',
+      method: 'totp',
+      code: '123456',
+      session: 'cookie',
+    });
+  });
+
+  it('links a refused recovery code to its field', async () => {
+    const { user } = await reachSecondStep(problem(401, 'auth.invalid_second_step'));
+    await user.click(screen.getByRole('button', { name: 'Use a recovery code' }));
+    await user.click(screen.getByRole('button', { name: 'Verify' }));
+    const field = screen.getByLabelText('Recovery code');
+    expect(field).toHaveAccessibleDescription(/Fill in this field/);
+
+    await user.type(field, 'AAAA{Enter}');
+
+    await waitFor(() => expect(field).toHaveAccessibleDescription(/already used/));
+    expect(field).toBeInvalid();
+  });
+
+  it('goes back to the password when the challenge is over', async () => {
+    const { user } = await reachSecondStep(problem(401, 'auth.challenge_expired'));
+
+    await user.type(screen.getByLabelText('Code of your application'), '123456{Enter}');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Enter your password again/);
+    expect(screen.getByLabelText('Email')).toHaveFocus();
+  });
+
+  it('gives the focus to the email when the user goes back to the password', async () => {
+    const { user } = await reachSecondStep(session);
+
+    await user.click(screen.getByRole('button', { name: 'Back to the password' }));
+
+    expect(screen.getByLabelText('Email')).toHaveFocus();
+  });
+});
+
 describe('RegisterPage', () => {
   it('creates the account, then says which mailbox to open', async () => {
     answerAuth({ me: visitor, register: () => Response.json(ada, { status: 201 }) });

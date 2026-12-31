@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
 
 import { createAreaApi } from '@/api/client';
 import { i18n } from '@/i18n';
@@ -95,6 +96,79 @@ describe('LoginScreen', () => {
     await render(<LoginScreen />);
 
     expect(screen.getByRole('alert')).toHaveTextContent(/Your session has ended\. Log in again\./);
+  });
+
+  it.each([
+    [200, { user: {}, expiresAt: '2027-01-01T00:00:00Z', token: 'session-token' }],
+    [401, { code: 'auth.invalid_second_step' }],
+    [401, { code: 'auth.challenge_expired' }],
+  ])('asks for the second step, answered %i %j', async (status, body) => {
+    globalThis.fetch = jest.fn(async (input: RequestInfo | URL) =>
+      (input as Request).url.endsWith('/second-step')
+        ? Response.json(body, { status })
+        : Response.json(
+            { challenge: 'c', methods: ['totp'], expiresAt: '2027-01-01T00:05:00Z' },
+            { status: 202 },
+          ),
+    ) as typeof globalThis.fetch;
+    withSession();
+    await render(<LoginScreen />);
+    await fillAndSubmit('ada@example.com', 'correct horse battery');
+    expect(signIn).not.toHaveBeenCalled();
+
+    await fireEvent.changeText(await screen.findByLabelText('Code of your application'), '123456');
+    await fireEvent.press(screen.getByRole('button', { name: 'Verify' }));
+
+    if (status === 200) {
+      await waitFor(() => expect(signIn).toHaveBeenCalledWith('session-token'));
+    } else if ('code' in body && body.code === 'auth.challenge_expired') {
+      expect(await screen.findByText(/Enter your password again/)).toBeOnTheScreen();
+      expect(screen.getByLabelText('Password')).toBeOnTheScreen();
+    } else {
+      expect(await screen.findByText(/already used/)).toBeOnTheScreen();
+    }
+  });
+
+  const challenged = () =>
+    jest.fn(async (input: RequestInfo | URL) =>
+      (input as Request).url.endsWith('/second-step')
+        ? Response.json({ user: {}, expiresAt: '2027-01-01T00:00:00Z', token: 'session-token' })
+        : Response.json(
+            { challenge: 'c', methods: ['totp'], expiresAt: '2027-01-01T00:05:00Z' },
+            { status: 202 },
+          ),
+    ) as typeof globalThis.fetch;
+
+  it('shows an error when the session cannot be saved', async () => {
+    globalThis.fetch = challenged();
+    signIn.mockRejectedValueOnce(new Error('no secure storage'));
+    withSession();
+    await render(<LoginScreen />);
+    await fillAndSubmit('ada@example.com', 'correct horse battery');
+
+    await fireEvent.changeText(await screen.findByLabelText('Code of your application'), '123456');
+    await fireEvent.press(screen.getByRole('button', { name: 'Verify' }));
+
+    expect(await screen.findByText(/Something went wrong/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Verify' })).toBeEnabled();
+  });
+
+  it('returns to the password with the Android back button', async () => {
+    const listen = jest.spyOn(BackHandler, 'addEventListener');
+    globalThis.fetch = challenged();
+    withSession();
+    await render(<LoginScreen />);
+    await fillAndSubmit('ada@example.com', 'correct horse battery');
+    await screen.findByLabelText('Code of your application');
+
+    let handled: boolean | null | undefined;
+    await act(async () => {
+      handled = listen.mock.calls.at(-1)?.[1]({} as never);
+    });
+
+    expect(handled).toBe(true);
+    expect(screen.getByLabelText('Password')).toBeOnTheScreen();
+    listen.mockRestore();
   });
 
   it('shows the password on demand, without changing how it is typed', async () => {

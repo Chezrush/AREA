@@ -1,6 +1,6 @@
 La seconde étape de votre compte AREA est activée
 Bonjour,
 
-Une application d'authentification a été ajoutée à votre compte AREA. Vous avez reçu 10 codes de secours : gardez-les en lieu sûr, chacun sert une fois si vous perdez l'application.
+Une application d'authentification a été ajoutée à votre compte AREA. Vous avez reçu 10 codes de secours : gardez-les en lieu sûr, chacun sert une fois si vous perdez l'application. Désormais, la connexion par mot de passe demande aussi un code.
 
 Si vous n'êtes pas à l'origine de ce changement, contactez l'équipe AREA.

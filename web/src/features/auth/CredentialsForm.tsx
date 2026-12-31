@@ -1,5 +1,6 @@
 import { Button, FormMessage, TextField } from '@area/ui';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -33,6 +34,8 @@ interface CredentialsFormProps {
   pendingLabel: string;
   passwordAutoComplete: 'current-password' | 'new-password';
   passwordHint?: string;
+  /** Focuses the first field: for a form that replaces what had the focus. */
+  hasInitialFocus?: boolean;
   onSubmit: SubmitCredentials;
 }
 
@@ -42,14 +45,19 @@ export function CredentialsForm({
   pendingLabel,
   passwordAutoComplete,
   passwordHint,
+  hasInitialFocus = false,
   onSubmit,
 }: CredentialsFormProps) {
   const { t } = useTranslation();
-  const { control, formState, handleSubmit, setError } = useForm({
+  const { control, formState, handleSubmit, setError, setFocus } = useForm({
     resolver: zodResolver(credentialsSchema),
     defaultValues: { email: '', password: '' },
   });
   const formError = formState.errors.root?.message;
+
+  useEffect(() => {
+    if (hasInitialFocus) setFocus('email');
+  }, [hasInitialFocus, setFocus]);
 
   const submit = handleSubmit(async (credentials) => {
     const errors = await onSubmit(credentials);

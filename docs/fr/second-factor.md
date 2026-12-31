@@ -4,14 +4,52 @@ Le second facteur d'un compte ([ADR 0027](adr/0027-identity-library.md)) : la bi
 (`authkit/secondfactor`), les appels d'`identity` et les routes publiques.
 
 **Ce qui existe aujourd'hui** : un utilisateur connecté peut enrôler une application d'authentification,
-obtenir des codes de secours, les remplacer et retirer l'application. **La connexion ne demande encore
-aucun second facteur** (#502), et rien n'emploie donc un code de secours par l'API. Aucun écran client
-n'existe (#508, #512). L'enrôlement de l'équipe à la connexion est #673.
+obtenir des codes de secours, les remplacer et retirer l'application. Dès qu'un facteur est activé, la
+connexion demande une seconde étape : un code de l'application ou un code de secours, sur les clients web et
+mobile. Aucun écran client ne gère encore les facteurs (#508, #512). L'enrôlement de l'équipe à la
+connexion est #673.
 
 **Les passkeys sont dans la bibliothèque seulement** (`authkit/secondfactor/passkey`, #505 et #506) :
 l'enregistrement, la gestion et les assertions pour une seconde étape ou une réauthentification existent, mais
-aucune route ne les appelle encore, et aucun e-mail ne signale leur ajout ou leur retrait. La connexion par
+aucune route ne les appelle encore (la connexion ne les propose pas), et aucun e-mail ne signale leur ajout ou leur retrait. La connexion par
 passkey sans mot de passe (#507) viendra plus tard (ADR 0027).
+
+## Se connecter
+
+1. `POST /api/v1/auth/login` avec le bon mot de passe répond `202` avec `challenge`, `methods`
+   (`totp`, `recovery_code`) et `expiresAt`. Aucune session, aucun cookie ni jeton n'existe encore. Un compte
+   sans facteur confirmé reçoit toujours `200`.
+2. `POST /api/v1/auth/login/second-step` avec `challenge`, `method`, `code` et `session` (`cookie` ou
+   `bearer`) répond `200` avec la session, comme la connexion.
+
+| Réponse de la seconde étape | Sens |
+| --- | --- |
+| `401 auth.invalid_second_step` | Code faux ou déjà utilisé, ou méthode que le compte n'a pas |
+| `401 auth.challenge_expired` | Le défi est inconnu, a plus de 5 minutes, a déjà servi ou a eu 5 essais : redonner le mot de passe |
+
+- Seul le condensat SHA-256 d'un défi est stocké (`login_challenges`). Un essai est compté avant la
+  vérification du code, et la session n'est écrite que si le défi existe encore : des requêtes envoyées en
+  même temps ne peuvent ni dépasser la limite ni ouvrir deux sessions.
+- La session a le niveau d'assurance 2 et enregistre quand et comment l'étape a été passée.
+  `GET /api/v1/auth/me` répond `secondStep.enabled` et, pour une telle session, `secondStep.passedAt`. Une
+  session ouverte avant l'activation du TOTP reste au niveau 1.
+- **La limite vaut par défi, pas par compte** (#504). Qui connaît le mot de passe peut demander un nouveau
+  défi et obtenir 5 essais de plus : une vérification réussie du mot de passe n'est pas comptée par le
+  limiteur de connexion, et la seconde étape n'a pas de limiteur à elle. Les défis expirés d'un compte sont
+  supprimés au suivant.
+- Chaque essai est journalisé (`authentication attempt`, `operation: second_step`), jamais le code. Un bon mot
+  de passe qui ouvre un défi a pour résultat `second_step_required`, et `identity` journalise
+  `second_step.challenged` et `second_step.refused` avec l'identifiant de l'utilisateur, jamais le code ni le
+  défi.
+
+Un compte reçoit un défi dès qu'il a un facteur, TOTP ou passkey sur n'importe quel hôte, même tant que la
+connexion ne propose pas les passkeys : jamais de session avec le mot de passe seul. Un compte qui n'a que des
+passkeys passe alors avec un code de secours ; s'il n'en reste aucun, `methods` est vide. Aucune route
+n'enregistre encore de passkey, aucun compte n'est donc dans cet état.
+
+Une nouvelle méthode (un passkey) est une valeur de plus de `secondfactor.Method` donnée à
+`secondfactor.New` : le défi et la route gardent leur forme ; la méthode peut demander un nouveau champ
+facultatif dans la requête.
 
 ## Routes
 
@@ -172,4 +210,5 @@ rejoué, un même code envoyé huit fois en même temps, secret recopié sur un 
 octet. Ceux de `server/internal/identity/app` enrôlent, confirment et retirent par `identity`, avec les
 événements, et le test de conformité du gateway couvre chaque route et chaque erreur. Les passkeys
 sont testées avec un authentificateur virtuel : mauvaise origine, mauvais hôte ou mauvais défi, cérémonie
-expirée ou rejouée, passkey d'un autre compte, compteur qui recule, vérification absente pour l'équipe.
+expirée ou rejouée, passkey d'un autre compte, compteur qui recule, vérification absente pour l'équipe. La connexion en deux étapes y est testée aussi
+(`secondstep_test.go` : sans facteur, expiration, sixième essai, code réutilisé, concurrence).

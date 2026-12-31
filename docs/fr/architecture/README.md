@@ -388,7 +388,7 @@ tables des quatre schémas sont **construites**.
 
 | Schéma | Tables principales |
 |---|---|
-| `identity` | `users`, `email_confirmations`, `sessions`, `staff_roles`, `outbox_events`, tables de la file de tâches |
+| `identity` | `users`, `email_confirmations`, `sessions`, `login_challenges`, `staff_roles`, `outbox_events`, tables de la file de tâches |
 | `connector` | `connections`, `connection_tokens` (chiffrés), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (jamais modifiées), `idempotency_keys`, `template_listings` |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, tables de la file de tâches |
@@ -418,7 +418,8 @@ tables des quatre schémas sont **construites**.
   `IDENTITY_SESSION_MAX_TTL` après la connexion (90 jours). Un usage est écrit au plus une fois par
   minute. Une session enregistre son niveau d'assurance ainsi que l'heure et la méthode de son second
   facteur ; une application d'authentification peut être enrôlée (**Construit** :
-  [second facteur](../second-factor.md)), mais la connexion ne la demande pas encore (**Prévu**), toute session est donc de niveau 1. Une session
+  [second facteur](../second-factor.md)). La connexion à un tel compte ouvre un défi de connexion, puis la
+  session seulement après la seconde étape, au niveau 2 (**Construit** : `authkit/secondfactor`). Une session
   enregistre à son ouverture si elle est destinée au back-office ; elle a alors
   `IDENTITY_BACKOFFICE_SESSION_IDLE_TTL` (30 minutes) et `IDENTITY_BACKOFFICE_SESSION_MAX_TTL`
   (8 heures), et les autres sessions du même compte gardent les leurs. Aucune route n'ouvre encore de

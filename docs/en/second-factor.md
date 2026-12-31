@@ -4,14 +4,48 @@ The second factor of an account ([ADR 0027](adr/0027-identity-library.md)): the 
 (`authkit/secondfactor`), the calls of `identity` and the public routes.
 
 **What exists today**: a signed-in user can enroll an authenticator application, get recovery codes,
-replace them and remove the application. **Signing in asks for no second factor yet** (#502), so nothing
-uses a recovery code through the API either. No client screen exists (#508, #512). Staff enrollment at
-sign-in is #673.
+replace them and remove the application. Once a factor is enabled, signing in asks for a second step: a code
+of the application or a recovery code, on the web and mobile clients. No client screen manages the factors
+yet (#508, #512). Staff enrollment at sign-in is #673.
 
 **Passkeys are in the library only** (`authkit/secondfactor/passkey`, #505 and #506): registration,
-management and the assertions for a second step or a re-authentication exist, but no route calls them yet,
+management and the assertions for a second step or a re-authentication exist, but no route calls them yet (signing in does not offer them),
 and no e-mail tells that one was added or removed. Signing in with a passkey and no password (#507) comes
 later (ADR 0027).
+
+## Signing in
+
+1. `POST /api/v1/auth/login` with the right password answers `202` with `challenge`, `methods`
+   (`totp`, `recovery_code`) and `expiresAt`. No session, cookie or token exists yet. An account without a
+   confirmed factor still gets `200`.
+2. `POST /api/v1/auth/login/second-step` with `challenge`, `method`, `code` and `session` (`cookie` or
+   `bearer`) answers `200` with the session, as the login does.
+
+| Answer of the second step | Meaning |
+| --- | --- |
+| `401 auth.invalid_second_step` | Wrong or already used code, or a method that the account does not have |
+| `401 auth.challenge_expired` | The challenge is unknown, older than 5 minutes, already used or has had 5 attempts: give the password again |
+
+- Only the SHA-256 digest of a challenge is stored (`login_challenges`). An attempt is counted before the
+  code is checked, and the session is written only if the challenge is still there: requests sent at once
+  cannot pass the limit or open two sessions.
+- The session has assurance level 2 and records when and how the step was passed.
+  `GET /api/v1/auth/me` answers `secondStep.enabled` and, for such a session, `secondStep.passedAt`. A
+  session opened before TOTP was enabled stays at level 1.
+- **The limit is per challenge, not per account** (#504). Whoever knows the password can ask for a new
+  challenge and get 5 more attempts: a successful password check is not counted by the login limiter, and
+  the second step has no limiter of its own. Expired challenges of an account are deleted at its next one.
+- Each attempt is logged (`authentication attempt`, `operation: second_step`), never the code. A right password
+  that opens a challenge has the outcome `second_step_required`, and `identity` logs
+  `second_step.challenged` and `second_step.refused` with the user id, never the code or the challenge.
+
+An account gets a challenge as soon as it has a factor, TOTP or a passkey on any host, even while the
+sign-in offers no passkey: never a session from the password alone. A passkey-only account then passes with a
+recovery code; with none left, `methods` is empty. No route registers a passkey yet, so no account is in that
+state.
+
+A new method (a passkey) is one more value of `secondfactor.Method` given to `secondfactor.New`: the
+challenge and the route keep their shape; the method may need a new optional field in the request.
 
 ## Routes
 
@@ -163,4 +197,5 @@ step, one code sent eight times at once, secret copied to another account or alt
 `server/internal/identity/app` enroll, confirm and remove through `identity`, with the events, and the
 conformance test of the gateway covers every route and error. Passkeys
 are tested with a virtual authenticator: wrong origin, host or challenge, expired or replayed ceremony,
-passkey of another account, counter going backwards, missing user verification for staff.
+passkey of another account, counter going backwards, missing user verification for staff. The sign-in in two steps is tested there too (`secondstep_test.go`: no factor,
+expiry, sixth attempt, reused code, concurrency).

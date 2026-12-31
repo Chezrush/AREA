@@ -171,6 +171,28 @@
     "homeLink": { "default": "Back to home" }
   },
   "login": {
+    "secondStep": {
+      "title": {
+        "default": "Second step"
+      },
+      "totp": {
+        "label": "Code of your application",
+        "hint": "The 6 digits shown by your authenticator application.",
+        "use": "Use my authenticator application"
+      },
+      "recovery_code": {
+        "label": "Recovery code",
+        "hint": "One of the codes you kept. Each works once.",
+        "use": "Use a recovery code"
+      },
+      "submit": {
+        "default": "Verify",
+        "pending": "Verifying…"
+      },
+      "back": {
+        "default": "Back to the password"
+      }
+    },
     "title": { "default": "Log in" },
     "noAccount": { "default": "No account yet?" },
     "submit": { "default": "Log in", "pending": "Logging in…" }
@@ -209,6 +231,8 @@
   },
   "errors": {
     "auth": {
+      "challenge_expired": "This sign-in has expired. Enter your password again.",
+      "invalid_second_step": "This code is wrong, too old or already used.",
       "email_taken": "An account already uses this email. Log in, or use another address.",
       "invalid_credentials": "The email or the password is wrong.",
       "email_not_confirmed": "Your account is not confirmed yet. Open the link we sent you by email. If it has expired, register again with the same address.",

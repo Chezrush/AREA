@@ -19,6 +19,15 @@ describe('TextField', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
   });
 
+  it('takes the focus and writes capitals for a code', async () => {
+    await render(<TextField label="Code" autoCapitalize="characters" autoFocus />);
+    expect(screen.getByLabelText('Code').props).toMatchObject({
+      autoCapitalize: 'characters',
+      autoCorrect: false,
+      autoFocus: true,
+    });
+  });
+
   it('writes the error and gives it as the hint of the input', async () => {
     await render(<TextField label="Name" hint="Your name." error="Write your name." />);
     expect(screen.getByText('Write your name.')).toBeOnTheScreen();

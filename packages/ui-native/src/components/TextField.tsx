@@ -43,6 +43,10 @@ export type TextFieldProps = FieldTextProps &
     /** Chooses the keyboard; `password` hides the text. */
     type?: keyof typeof keyboards;
     autoComplete?: TextInputProps['autoComplete'];
+    /** Capitals written by the keyboard, for a value that is not a sentence. It is not corrected. */
+    autoCapitalize?: 'none' | 'characters';
+    /** Takes the focus when it appears, for the only field of a step. */
+    autoFocus?: boolean;
     isDisabled?: boolean;
     isReadOnly?: boolean;
     placeholder?: string;
@@ -69,6 +73,8 @@ export function TextField({
   returnKey,
   type = 'text',
   autoComplete,
+  autoCapitalize,
+  autoFocus = false,
   isRequired = false,
   requiredLabel,
   isDisabled = false,
@@ -138,6 +144,8 @@ export function TextField({
             autoCapitalize: 'none' as const,
             autoCorrect: false,
           })}
+          {...(autoCapitalize !== undefined && { autoCapitalize, autoCorrect: false })}
+          autoFocus={autoFocus}
           multiline={isMultiline}
           onFocus={() => setFocused(true)}
           onBlur={() => {

@@ -33,10 +33,13 @@ type NewSession struct {
 	ExpiresAt    time.Time
 	BackOffice   bool
 	SecondFactor *SecondFactor // nil: assurance level 1
+	// ChallengeID is the login challenge that the session uses up, zero without one.
+	ChallengeID uuid.UUID
 }
 
 // Sessions keeps the sessions.
 type Sessions interface {
+	// CreateSession returns ErrChallengeSpent, and stores nothing, when the challenge it names is gone.
 	CreateSession(ctx context.Context, session NewSession) error
 	// Session returns ErrNotFound when no session that expires after now has this token.
 	Session(ctx context.Context, tokenHash []byte, now time.Time) (Session, error)

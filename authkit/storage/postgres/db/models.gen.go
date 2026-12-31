@@ -30,6 +30,15 @@ type EmailConfirmation struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type LoginChallenge struct {
+	ID        pgtype.UUID
+	TokenHash []byte
+	UserID    pgtype.UUID
+	Attempts  int16
+	ExpiresAt pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
+}
+
 type OutboxEvent struct {
 	ID         pgtype.UUID
 	Kind       string

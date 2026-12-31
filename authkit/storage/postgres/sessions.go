@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"time"
+	"uuid"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -29,8 +30,15 @@ func (s *Store) CreateSession(ctx context.Context, session storage.NewSession) e
 		params.SecondFactorAt = timestamp(second.At)
 		params.SecondFactorMethod = pgtype.Text{String: second.Method, Valid: true}
 	}
-	if err := s.queries.CreateSession(ctx, params); err != nil {
+	if session.ChallengeID != uuid.Nil() {
+		params.ChallengeID = id(session.ChallengeID)
+	}
+	created, err := s.queries.CreateSession(ctx, params)
+	if err != nil {
 		return fmt.Errorf("create session: %w", err)
+	}
+	if created == 0 {
+		return storage.ErrChallengeSpent
 	}
 	return nil
 }

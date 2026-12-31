@@ -116,8 +116,36 @@ export interface paths {
          *
          *     A session ends when it has not been used for 30 days, and at the latest 90 days after it was
          *     opened. The server sets both.
+         *
+         *     When the account has a second factor, a right password answers `202` with a login challenge
+         *     instead: no session, no cookie and no token. Send it with a code to
+         *     `/v1/auth/login/second-step`.
          */
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/login/second-step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pass the second step and open the session
+         * @description Opens the session of a login challenge, once a code is accepted. A challenge lasts 5 minutes,
+         *     opens one session and takes 5 attempts; then give the password again. A code of the
+         *     authenticator application works once. `session` is as on `/v1/auth/login`. Clients ignore the
+         *     methods they do not know. Codes: `auth.invalid_second_step` (wrong or already used code, or
+         *     a method that the account does not have), `auth.challenge_expired`.
+         */
+        post: operations["loginSecondStep"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1204,6 +1232,28 @@ export interface components {
             /** @description Only with `session: bearer`. */
             token?: string;
         };
+        Me: {
+            /** Format: uuid */
+            id: string;
+            /** Format: email */
+            email: string;
+            emailConfirmed: boolean;
+            createdAt: components["schemas"]["Timestamp"];
+            secondStep: {
+                /** @description Signing in asks for a second step. */
+                enabled: boolean;
+                /** @description When this session passed it; absent for a session of one step. */
+                passedAt?: components["schemas"]["Timestamp"];
+            };
+        };
+        /** @enum {string} */
+        SecondStepMethod: "totp" | "recovery_code";
+        SecondStepRequired: {
+            /** @description Opaque, single use. */
+            challenge: string;
+            methods: components["schemas"]["SecondStepMethod"][];
+            expiresAt: components["schemas"]["Timestamp"];
+        };
         Reauthentication: {
             /** @description Until when this session may do sensitive account actions. */
             reauthenticatedUntil: components["schemas"]["Timestamp"];
@@ -1887,7 +1937,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description No valid session, wrong credentials, or a wrong second-step code. */
+        /** @description No valid session, wrong credentials, a wrong second-step code, or a login challenge that is over. */
         Unauthorized: {
             headers: {
                 "X-Request-ID": components["headers"]["RequestID"];
@@ -2280,11 +2330,59 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
+            /** @description The password is right and the account has a second factor; no session yet. */
+            202: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondStepRequired"];
+                };
+            };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
             429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Error"];
+        };
+    };
+    loginSecondStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    challenge: string;
+                    method: components["schemas"]["SecondStepMethod"];
+                    /** @description Required with `totp` and `recovery_code`. */
+                    code?: string;
+                    /** @enum {string} */
+                    session: "cookie" | "bearer";
+                };
+            };
+        };
+        responses: {
+            /** @description Session opened. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    /** @description `__Host-area_session`, only with `session: cookie`. */
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["ValidationFailed"];
             default: components["responses"]["Error"];
         };
     };
@@ -2358,7 +2456,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"];
+                    "application/json": components["schemas"]["Me"];
                 };
             };
             401: components["responses"]["Unauthorized"];

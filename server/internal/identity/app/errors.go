@@ -4,6 +4,7 @@ import (
 	"errors"
 
 	"github.com/Chezrush/AREA/authkit/password"
+	"github.com/Chezrush/AREA/authkit/secondfactor"
 	"github.com/Chezrush/AREA/authkit/secondfactor/recovery"
 	"github.com/Chezrush/AREA/authkit/secondfactor/totp"
 	"github.com/Chezrush/AREA/authkit/session"
@@ -25,6 +26,8 @@ var refusals = []struct {
 	{password.ErrNotConfirmed, apperr.AuthEmailNotConfirmed, "The email address is not confirmed yet."},
 	{session.ErrNoSession, apperr.AuthUnauthenticated, "There is no live session."},
 	{session.ErrReauthenticationRequired, apperr.AuthReauthenticationRequired, "Confirm who you are to do this."},
+	{secondfactor.ErrChallengeExpired, apperr.AuthChallengeExpired, "Sign in with your password again."},
+	{secondfactor.ErrRefused, apperr.AuthInvalidSecondStep, "The code is wrong, too old or already used."},
 	{totp.ErrInvalidCode, apperr.AuthInvalidSecondStep, "The code is wrong, too old or already used."},
 	{totp.ErrAlreadyEnabled, apperr.AuthFactorAlreadyEnabled, "An authenticator application is already enabled."},
 	{totp.ErrNotEnrolled, apperr.AuthEnrolmentNotStarted, "There is no enrolment to confirm: start one."},

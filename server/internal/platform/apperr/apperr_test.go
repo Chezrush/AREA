@@ -41,6 +41,7 @@ func TestEveryCodeHasOneGRPCAndOneHTTPStatus(t *testing.T) {
 		{"auth.rate_limited", codes.ResourceExhausted, 429},
 		{"auth.reauthentication_required", codes.PermissionDenied, 403},
 		{"auth.invalid_second_step", codes.Unauthenticated, 401},
+		{"auth.challenge_expired", codes.Unauthenticated, 401},
 		{"auth.factor_already_enabled", codes.FailedPrecondition, 409},
 		{"auth.factor_not_enabled", codes.FailedPrecondition, 409},
 		{"auth.enrolment_not_started", codes.FailedPrecondition, 409},

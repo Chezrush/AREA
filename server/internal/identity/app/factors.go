@@ -12,7 +12,8 @@ const totpIssuer = "AREA"
 // Factors is what protects an account besides its password.
 type Factors struct {
 	TOTP          totp.Status
-	RecoveryCodes int // codes left
+	RecoveryCodes int  // codes left
+	SecondStep    bool // signing in asks for a second step
 }
 
 // Factors returns the second factors of the user of a session.
@@ -29,7 +30,11 @@ func (a *Accounts) Factors(ctx context.Context, token string) (Factors, error) {
 	if err != nil {
 		return Factors{}, apiError(err)
 	}
-	return Factors{TOTP: status, RecoveryCodes: left}, nil
+	required, err := a.second.Required(ctx, live.User.ID)
+	if err != nil {
+		return Factors{}, apiError(err)
+	}
+	return Factors{TOTP: status, RecoveryCodes: left, SecondStep: required}, nil
 }
 
 // StartTOTPEnrolment gives a new secret to an authenticator application, this once. It asks for a
