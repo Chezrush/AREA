@@ -13,6 +13,7 @@ import (
 
 	identityv1 "github.com/Chezrush/AREA/server/gen/area/identity/v1"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
+	"github.com/Chezrush/AREA/server/internal/platform/lang"
 	"github.com/Chezrush/AREA/server/internal/platform/requestid"
 )
 
@@ -26,7 +27,16 @@ type Identity interface {
 }
 
 // The languages of the emails. The first one is the default.
-var locales = []language.Tag{language.English, language.French}
+var locales = supportedTags()
+
+func supportedTags() []language.Tag {
+	codes := lang.Supported()
+	tags := make([]language.Tag, 0, len(codes))
+	for _, code := range codes {
+		tags = append(tags, language.Make(code))
+	}
+	return tags
+}
 
 var localeMatcher = language.NewMatcher(locales)
 

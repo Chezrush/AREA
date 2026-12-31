@@ -34,6 +34,10 @@ type Config struct {
 	// The same for the sessions opened for the back-office.
 	BackOfficeSessionIdleTTL time.Duration `env:"BACKOFFICE_SESSION_IDLE_TTL" envDefault:"30m"`
 	BackOfficeSessionMaxTTL  time.Duration `env:"BACKOFFICE_SESSION_MAX_TTL"  envDefault:"8h"`
+	// EventMaxAttempts is how often the e-mail of an event is tried. The delay grows as the fourth
+	// power of the attempt, in seconds: 15 attempts span about a day and a half.
+	EventMaxAttempts int `env:"EVENT_MAX_ATTEMPTS" envDefault:"15"`
+	EventConcurrency int `env:"EVENT_CONCURRENCY"  envDefault:"2"`
 }
 
 // Validate refuses a configuration that registration cannot work with.
@@ -61,6 +65,12 @@ func (c Config) Validate() error {
 		if lifetime.max < lifetime.idle {
 			errs = append(errs, fmt.Errorf("%s_MAX_TTL must be at least %s_IDLE_TTL", lifetime.prefix, lifetime.prefix))
 		}
+	}
+	if c.EventMaxAttempts < 1 {
+		errs = append(errs, errors.New("IDENTITY_EVENT_MAX_ATTEMPTS must be at least 1"))
+	}
+	if c.EventConcurrency < 1 {
+		errs = append(errs, errors.New("IDENTITY_EVENT_CONCURRENCY must be at least 1"))
 	}
 	if c.ConfirmationTTL < minConfirmationTTL {
 		errs = append(errs, fmt.Errorf("IDENTITY_CONFIRMATION_TTL must be at least %s", minConfirmationTTL))

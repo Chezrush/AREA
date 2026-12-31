@@ -1,0 +1,9 @@
+The roles of your AREA account changed
+Hello,
+
+The platform roles of your AREA account changed.
+{{if .Added}}
+Roles added: {{.Added}}{{end}}{{if .Removed}}
+Roles removed: {{.Removed}}{{end}}
+
+If you did not expect this change, contact the AREA team.

@@ -128,7 +128,7 @@ paths:
         - name: Accept-Language
           in: header
           required: false
-          description: Preferred languages. The confirmation email is in French or in English (default).
+          description: Preferred languages. The account keeps French or English (default), the language of its emails.
           schema: { type: string, maxLength: 512 }
       requestBody:
         required: true

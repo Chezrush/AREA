@@ -1,0 +1,112 @@
+package postgres_test
+
+import (
+	"context"
+	"errors"
+	"testing"
+	"uuid"
+
+	"github.com/google/go-cmp/cmp"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Chezrush/AREA/authkit/events"
+	"github.com/Chezrush/AREA/authkit/storage"
+	"github.com/Chezrush/AREA/authkit/storage/postgres"
+)
+
+// jobs records the events it is asked to enqueue.
+type jobs struct {
+	ids []uuid.UUID
+	err error
+}
+
+func (j *jobs) EnqueueTx(_ context.Context, _ pgx.Tx, id uuid.UUID) error {
+	j.ids = append(j.ids, id)
+	return j.err
+}
+
+func emit(ctx context.Context, pool *pgxpool.Pool, q postgres.Queue, e events.Event) error {
+	return pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+		return postgres.NewOutbox(q).Emit(ctx, tx, e)
+	})
+}
+
+func countEvents(t *testing.T, pool *pgxpool.Pool) (n int) {
+	t.Helper()
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM outbox_events").Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestOutboxWritesOneEventPerKindAndKey(t *testing.T) {
+	ctx := t.Context()
+	pool, queries := newStore(t)
+	user := createUser(t, queries, "ada@example.org")
+	want := events.Event{
+		Kind: events.RoleChanged, UserID: user.ID.Bytes, Key: "audit-1",
+		RolesAdded: []string{"support"}, RolesRemoved: []string{"ops"}, OccurredAt: now,
+	}
+	if _, err := pool.Exec(ctx, "UPDATE users SET locale = 'fr'"); err != nil {
+		t.Fatal(err)
+	}
+	q := &jobs{}
+	for range 2 {
+		if err := emit(ctx, pool, q, want); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(q.ids) != 1 || countEvents(t, pool) != 1 {
+		t.Fatalf("jobs %d, events %d, want one of each", len(q.ids), countEvents(t, pool))
+	}
+
+	store := postgres.New(pool)
+	got, err := store.Event(ctx, q.ids[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want.ID = q.ids[0]
+	if diff := cmp.Diff(events.Pending{Event: want, Email: "ada@example.org", Locale: "fr"}, got); diff != "" {
+		t.Fatalf("event (-want +got):\n%s", diff)
+	}
+	if err := store.MarkEventHandled(ctx, want.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	if got, err = store.Event(ctx, want.ID); err != nil || !got.Handled {
+		t.Fatalf("handled %v, %v", got.Handled, err)
+	}
+
+	// The account takes its events with it.
+	if _, err := pool.Exec(ctx, "DELETE FROM users"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Event(ctx, want.ID); !errors.Is(err, storage.ErrNotFound) {
+		t.Fatalf("err = %v, want not found", err)
+	}
+}
+
+func TestOutboxFailures(t *testing.T) {
+	ctx := t.Context()
+	pool, queries := newStore(t)
+	user := createUser(t, queries, "ada@example.org")
+	valid := events.Event{Kind: events.FactorReset, UserID: user.ID.Bytes, Key: "k", OccurredAt: now}
+
+	boom := errors.New("boom")
+	if err := emit(ctx, pool, &jobs{err: boom}, valid); !errors.Is(err, boom) {
+		t.Fatalf("enqueue: err = %v", err)
+	}
+	invalid := valid
+	invalid.Key = ""
+	if err := emit(ctx, pool, &jobs{}, invalid); !errors.Is(err, events.ErrInvalid) {
+		t.Fatalf("invalid: err = %v", err)
+	}
+	unknown := valid
+	unknown.UserID = uuid.NewV7()
+	if err := emit(ctx, pool, &jobs{}, unknown); pgCode(err) != "23503" {
+		t.Fatalf("unknown user: err = %v", err)
+	}
+	if n := countEvents(t, pool); n != 0 {
+		t.Fatalf("events = %d, want none", n)
+	}
+}

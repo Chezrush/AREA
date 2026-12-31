@@ -102,7 +102,7 @@ type RegisterRequest struct {
 	Password string `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
 	// Optional: the Idempotency-Key of the HTTP request.
 	IdempotencyKey string `protobuf:"bytes,3,opt,name=idempotency_key,json=idempotencyKey,proto3" json:"idempotency_key,omitempty"`
-	// Language of the confirmation email, as a BCP 47 tag taken from
+	// Language of the account and of its emails, as a BCP 47 tag taken from
 	// Accept-Language. Empty or unsupported means English.
 	Locale string `protobuf:"bytes,4,opt,name=locale,proto3" json:"locale,omitempty"`
 	// Address of the end client, to limit attempts. The gateway takes it from the

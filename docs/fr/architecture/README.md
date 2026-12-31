@@ -59,8 +59,8 @@ gateway ; aucun cache n'existe. Le tableau ci-dessous dit ce que chaque service 
 
 Deux règles valent pour tous les services. Un service n'importe jamais le paquet d'un autre et ne lit
 jamais le schéma d'un autre. Seul `connector` parle aux fournisseurs et déchiffre leurs jetons ;
-`identity` envoie les e-mails de confirmation par un relais SMTP (Mailpit en développement, Resend en
-production).
+`identity` envoie les e-mails de confirmation et de sécurité par un relais SMTP (Mailpit en
+développement, Resend en production).
 
 ## 4. Ce qui se passe aujourd'hui (Construit)
 
@@ -388,7 +388,7 @@ tables des quatre schémas sont **construites**.
 
 | Schéma | Tables principales |
 |---|---|
-| `identity` | `users`, `email_confirmations`, `sessions` |
+| `identity` | `users`, `email_confirmations`, `sessions`, `staff_roles`, `outbox_events`, tables de la file de tâches |
 | `connector` | `connections`, `connection_tokens` (chiffrés), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (jamais modifiées), `idempotency_keys`, `template_listings` |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, tables de la file de tâches |
@@ -397,6 +397,20 @@ tables des quatre schémas sont **construites**.
 - Les suppressions sont définitives, pour le RGPD : supprimer un utilisateur supprime ses
   confirmations et ses sessions. Aucun point d'accès ne supprime encore un compte (**Prévu**). Seul un
   compte non confirmé est supprimé : quand son e-mail de confirmation ne part pas, ou quand son adresse est inscrite de nouveau.
+- Un événement d'identité (second facteur réinitialisé, rôles de plateforme modifiés) est écrit dans
+  `outbox_events` dans la transaction du changement, avec sa tâche dans la file d'`identity` : un
+  changement annulé n'émet rien (**Construit** : `authkit/events` ; aucune fonctionnalité n'émet encore
+  d'événement). Un seul événement par type et par clé. La tâche envoie l'e-mail et marque l'événement
+  traité. Elle est tentée `IDENTITY_EVENT_MAX_ATTEMPTS` fois (15, environ un jour et demi) ; chaque
+  échec est journalisé, le dernier comme une erreur. L'événement reste alors non traité et la tâche
+  passe en `discarded` : River supprime ces tâches au bout de 7 jours et **rien ne les rejoue**. La
+  livraison est « au moins une fois » : un e-mail repart, avec le même `Message-ID`, quand la réponse
+  SMTP qui l'accepte est perdue, ou quand l'envoi ne peut pas être enregistré (le processus s'arrête,
+  ou la base reste injoignable pendant trois essais). Supprimer un compte supprime ses événements.
+- Un compte garde une langue (`users.locale`), tirée d'`Accept-Language` à l'inscription : anglais ou
+  français, anglais si aucune ne convient et pour les comptes antérieurs. Les e-mails d'événement
+  l'utilisent. La liste est dans `server/internal/platform/lang` ; ajouter une langue demande une
+  entrée à cet endroit et ses modèles d'e-mail, sans migration.
 - Les jetons de confirmation et de session ne sont stockés que sous forme de hachage SHA-256
   (**Construit**) : les colonnes contiennent 32 octets. Les sessions sont
   celles de `authkit/session` (**Construit**). Chaque usage prolonge une session : elle s'arrête après

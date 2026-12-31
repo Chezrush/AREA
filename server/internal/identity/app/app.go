@@ -12,6 +12,7 @@ import (
 	"github.com/Chezrush/AREA/authkit/storage"
 
 	"github.com/Chezrush/AREA/server/internal/platform/crypto"
+	"github.com/Chezrush/AREA/server/internal/platform/lang"
 )
 
 // User is an account, without any secret.
@@ -69,6 +70,7 @@ func New(store storage.Store, mailer password.Mailer, clock password.Clock, sett
 		ConfirmationTTL: settings.ConfirmationTTL,
 		SendTimeout:     settings.SendTimeout,
 		HashConcurrency: settings.HashConcurrency,
+		Language:        lang.Normalize,
 	}, logger)
 	sessions := session.New(store, Secrets{}, clock, settings.Sessions)
 	return &Accounts{accounts: accounts, sessions: sessions}

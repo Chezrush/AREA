@@ -5,15 +5,21 @@ import (
 	"context"
 	"encoding/base64"
 	"io"
+	"io/fs"
 	"mime"
 	"net"
 	netmail "net/mail"
+	"os"
 	"strings"
 	"testing"
 	"time"
+	"uuid"
+
+	"github.com/Chezrush/AREA/authkit/events"
 
 	"github.com/Chezrush/AREA/server/internal/identity/mail"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
+	"github.com/Chezrush/AREA/server/internal/platform/lang"
 )
 
 // smtpServer accepts one connection and records the message. It answers RCPT
@@ -167,5 +173,77 @@ func TestNewRefusesABadConfiguration(t *testing.T) {
 		if _, err := mail.New(cfg); err == nil {
 			t.Errorf("%s: accepted", name)
 		}
+	}
+}
+
+func TestEventEmailsInBothLanguages(t *testing.T) {
+	roles := events.Event{Kind: events.RoleChanged, RolesAdded: []string{"support", "ops"}}
+	removed := events.Event{Kind: events.RoleChanged, RolesRemoved: []string{"support"}}
+	tests := []struct {
+		name, locale      string
+		event             events.Event
+		subject, has, not string
+	}{
+		{"reset en", "en", events.Event{Kind: events.FactorReset}, "The second factor of your AREA account was reset", "Set up a new one", ""},
+		{"reset fr", "fr", events.Event{Kind: events.FactorReset}, "Le second facteur de votre compte AREA a été réinitialisé", "Configurez-en un nouveau", ""},
+		{"roles en", "", roles, "The roles of your AREA account changed", "Roles added: support, ops", "Roles removed"},
+		{"roles fr", "fr", removed, "Les rôles de votre compte AREA ont changé", "Rôles retirés : support", "Rôles ajoutés"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			server := &smtpServer{rcptReply: "250 ok"}
+			s := sender(t, start(t, server))
+			if err := s.SendEvent(t.Context(), "ada@example.org", tt.locale, tt.event); err != nil {
+				t.Fatalf("send: %v", err)
+			}
+			message, err := netmail.ReadMessage(strings.NewReader(<-server.message))
+			if err != nil {
+				t.Fatal(err)
+			}
+			subject, err := new(mime.WordDecoder).DecodeHeader(message.Header.Get("Subject"))
+			if err != nil || subject != tt.subject {
+				t.Fatalf("subject %q, %v, want %q", subject, err, tt.subject)
+			}
+			body, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, message.Body))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(body), tt.has) || (tt.not != "" && strings.Contains(string(body), tt.not)) {
+				t.Fatalf("body = %q", body)
+			}
+		})
+	}
+}
+
+func TestEventEmailWithoutTemplate(t *testing.T) {
+	err := sender(t, "127.0.0.1:1").SendEvent(t.Context(), "ada@example.org", "en", events.Event{Kind: "other"})
+	if err == nil || !strings.Contains(err.Error(), "no template") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// Every supported language has every message: a new one cannot fall back to English unnoticed.
+func TestEverySupportedLanguageHasEveryTemplate(t *testing.T) {
+	for _, language := range lang.Supported() {
+		for _, message := range []string{"confirm", string(events.FactorReset), string(events.RoleChanged)} {
+			if _, err := fs.Stat(os.DirFS("templates"), message+"."+language+".txt"); err != nil {
+				t.Error(err)
+			}
+		}
+	}
+}
+
+func TestAnEventKeepsItsMessageID(t *testing.T) {
+	event := events.Event{ID: uuid.NewV7(), Kind: events.FactorReset}
+	server := &smtpServer{rcptReply: "250 ok"}
+	if err := sender(t, start(t, server)).SendEvent(t.Context(), "ada@example.org", "en", event); err != nil {
+		t.Fatal(err)
+	}
+	message, err := netmail.ReadMessage(strings.NewReader(<-server.message))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := message.Header.Get("Message-ID"), "<event-"+event.ID.String()+"@area.localhost>"; got != want {
+		t.Fatalf("Message-ID = %q, want %q", got, want)
 	}
 }

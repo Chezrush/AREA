@@ -48,6 +48,9 @@ type Settings struct {
 	ConfirmationTTL time.Duration
 	SendTimeout     time.Duration // bound of one confirmation email
 	HashConcurrency int           // password hashes computed at once
+	// Language turns the tag of a registration into the supported language that the account keeps.
+	// Nil keeps the default of the database.
+	Language func(tag string) string
 }
 
 // A registration is bounded by two send timeouts, and what follows its email by
@@ -160,11 +163,16 @@ func (a *Accounts) create(ctx context.Context, r Registration) (storage.User, er
 	}
 	token := verification.New(a.tokens)
 	now := a.clock.Now()
+	var locale string
+	if a.settings.Language != nil {
+		locale = a.settings.Language(r.Locale)
+	}
 	user, err := a.store.CreateAccount(ctx, storage.NewAccount{
 		ID:              uuid.NewV7(),
 		Email:           r.Email,
 		PasswordHash:    passwordHash,
 		RegistrationKey: r.IdempotencyKey,
+		Locale:          locale,
 		ConfirmationID:  uuid.NewV7(),
 		TokenHash:       token.Hash,
 		TokenExpiresAt:  now.Add(a.settings.ConfirmationTTL),

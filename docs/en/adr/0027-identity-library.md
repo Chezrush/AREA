@@ -3,7 +3,7 @@
 - **Status**: Proposed
 - **Date**: 2026-12-26
 - **Deciders**: Chezrush; the group still has to confirm
-- **Milestone**: Final Product (implemented: the module, #669; accounts, confirmation and passwords, #670)
+- **Milestone**: Final Product (implemented: the module, #669; accounts, confirmation and passwords, #670; sessions, #671; platform roles, #672; sign-in providers without their flows, #674; events, #675)
 - **Supersedes**: on acceptance, parts of [0018](0018-back-office-separate-site.md) (decisions 3 and 4) and [0021](0021-assisted-account-access.md) (second validation of changes)
 - **Superseded by**: -
 
@@ -141,7 +141,7 @@ staff member cannot remove their last factor.
 ## Sessions
 
 Opaque tokens stored as hashes, as today (ADR 0024); no session cache in a cookie, so a revoked session
-stops at the next request. Users: 30 days, sliding, 90 days at most (today: 7 days, fixed). Back-office
+stops at the next request. Users: 30 days, sliding, 90 days at most (before #671: 7 days, fixed). Back-office
 and developer tools: 8 hours at most, 30 minutes without activity.
 
 ## Consequences

@@ -16,6 +16,16 @@ type EmailConfirmation struct {
 	CreatedAt pgtype.Timestamptz
 }
 
+type OutboxEvent struct {
+	ID         pgtype.UUID
+	Kind       string
+	DedupKey   string
+	UserID     pgtype.UUID
+	Data       []byte
+	OccurredAt pgtype.Timestamptz
+	HandledAt  pgtype.Timestamptz
+}
+
 type Session struct {
 	ID                 pgtype.UUID
 	UserID             pgtype.UUID
@@ -56,4 +66,5 @@ type User struct {
 	RegistrationKey         pgtype.Text
 	RegistrationCompletedAt pgtype.Timestamptz
 	LastLoginAt             pgtype.Timestamptz
+	Locale                  string
 }

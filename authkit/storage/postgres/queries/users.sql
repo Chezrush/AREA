@@ -1,6 +1,6 @@
 -- name: CreateUser :one
-INSERT INTO users (id, email, password_hash, registration_key, created_at, updated_at)
-VALUES (sqlc.arg(id), sqlc.arg(email), sqlc.arg(password_hash), sqlc.narg(registration_key), sqlc.arg(now), sqlc.arg(now))
+INSERT INTO users (id, email, password_hash, registration_key, locale, created_at, updated_at)
+VALUES (sqlc.arg(id), sqlc.arg(email), sqlc.arg(password_hash), sqlc.narg(registration_key), COALESCE(sqlc.narg(locale), 'en'), sqlc.arg(now), sqlc.arg(now))
 RETURNING *;
 
 -- name: GetUserByEmail :one

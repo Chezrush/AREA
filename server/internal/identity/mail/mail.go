@@ -17,16 +17,19 @@ import (
 	"strings"
 	"text/template"
 	"time"
+
+	"github.com/Chezrush/AREA/authkit/events"
+
+	"github.com/Chezrush/AREA/server/internal/platform/lang"
 )
 
 //go:embed templates
 var files embed.FS
 
-// Each template file holds one language: the subject on its first line, then the body.
+// Each template file holds one language of one message: the subject on its first line, then the body.
 var templates = template.Must(template.ParseFS(files, "templates/*.txt"))
 
 const (
-	defaultLanguage = "en"
 	base64LineBytes = 76
 )
 
@@ -70,23 +73,40 @@ func New(cfg Config) (*Sender, error) {
 // exchange. The error never names the recipient: it can be logged.
 func (s *Sender) SendConfirmation(ctx context.Context, to, locale, token string) error {
 	// In the fragment, the token never reaches an HTTP server or its access log.
-	subject, body, err := render(locale, struct {
+	subject, body, err := render("confirm", locale, struct {
 		Link  string
 		Hours int
 	}{s.cfg.ConfirmationURL + "#token=" + token, int(s.cfg.ConfirmationTTL.Hours())})
 	if err != nil {
 		return err
 	}
-	return s.send(ctx, to, s.message(to, subject, body))
+	return s.send(ctx, to, s.message(to, subject, body, ""))
 }
 
-func render(locale string, data any) (subject, body string, err error) {
+// SendEvent sends the e-mail that tells a user about an event of their account, in the language of
+// locale. Sending the same event again gives the same Message-ID.
+func (s *Sender) SendEvent(ctx context.Context, to, locale string, e events.Event) error {
+	subject, body, err := render(string(e.Kind), locale, struct{ Added, Removed string }{
+		strings.Join(e.RolesAdded, ", "), strings.Join(e.RolesRemoved, ", "),
+	})
+	if err != nil {
+		return err
+	}
+	_, domain, _ := strings.Cut(s.from.Address, "@")
+	return s.send(ctx, to, s.message(to, subject, body, fmt.Sprintf("<event-%s@%s>", e.ID, domain)))
+}
+
+// render fills the template of a message in the language of locale.
+func render(name, locale string, data any) (subject, body string, err error) {
 	language, _, _ := strings.Cut(strings.ToLower(locale), "-")
-	t := templates.Lookup("confirm." + language + ".txt")
+	t := templates.Lookup(name + "." + language + ".txt")
 	if t == nil {
-		t = templates.Lookup("confirm." + defaultLanguage + ".txt")
+		t = templates.Lookup(name + "." + lang.Default + ".txt")
 	}
 	var out bytes.Buffer
+	if t == nil {
+		return "", "", fmt.Errorf("mail: no template %q", name)
+	}
 	if err := t.Execute(&out, data); err != nil {
 		return "", "", fmt.Errorf("mail: render: %w", err)
 	}
@@ -94,13 +114,17 @@ func render(locale string, data any) (subject, body string, err error) {
 	return subject, body, nil
 }
 
-func (s *Sender) message(to, subject, body string) []byte {
+// message writes a mail; an empty id leaves the Message-ID to the SMTP server.
+func (s *Sender) message(to, subject, body, id string) []byte {
 	var m bytes.Buffer
 	header := func(name, value string) { fmt.Fprintf(&m, "%s: %s\r\n", name, value) }
 	header("From", s.from.String())
 	header("To", (&netmail.Address{Address: to}).String())
 	header("Subject", mime.QEncoding.Encode("utf-8", subject))
 	header("Date", s.cfg.Clock.Now().UTC().Format(time.RFC1123Z))
+	if id != "" {
+		header("Message-ID", id)
+	}
 	header("MIME-Version", "1.0")
 	header("Content-Type", `text/plain; charset="utf-8"`)
 	header("Content-Transfer-Encoding", "base64")

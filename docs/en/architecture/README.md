@@ -58,7 +58,8 @@ table below says what each service does today.
 
 Two rules hold for all services. A service never imports another service's package and never reads
 another service's schema. Only `connector` talks to the providers and decrypts their tokens; `identity`
-sends the confirmation emails through an SMTP relay (Mailpit in development, Resend in production).
+sends the confirmation and security emails through an SMTP relay (Mailpit in development, Resend in
+production).
 
 ## 4. What happens today (Built)
 
@@ -368,7 +369,7 @@ tables of all four schemas are **built**.
 
 | Schema | Main tables |
 |---|---|
-| `identity` | `users`, `email_confirmations`, `sessions` |
+| `identity` | `users`, `email_confirmations`, `sessions`, `staff_roles`, `outbox_events`, job queue tables |
 | `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys`, `template_listings` |
 | `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, job queue tables |
@@ -377,6 +378,20 @@ tables of all four schemas are **built**.
 - Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions. No
   endpoint deletes an account yet (**Planned**). Only an unconfirmed account is removed: when its
   confirmation email cannot be sent, or when its address is registered again.
+- An identity event (second factor reset, platform roles changed) is written to `outbox_events` in
+  the transaction of the change, with its job in the queue of `identity`: a change that is rolled
+  back emits nothing (**Built**: `authkit/events`; no feature emits an event yet). One event per kind
+  and key. The job sends the email and marks the event handled. It is tried
+  `IDENTITY_EVENT_MAX_ATTEMPTS` times (15, about a day and a half); each failure is logged, the last
+  one as an error. The event then stays unhandled and the job `discarded`: River deletes discarded
+  jobs after 7 days and **nothing replays them**. Delivery is at least once: an email is sent again,
+  with the same `Message-ID`, when the SMTP reply that accepts it is lost, or when the sending cannot
+  be recorded (the process stops, or the database stays down through three tries). Removing an
+  account removes its events.
+- An account keeps a language (`users.locale`), taken from `Accept-Language` at registration: English
+  or French, English when none matches and for older accounts. Event emails use it. The list is in
+  `server/internal/platform/lang`; adding a language takes an entry there and its email templates, no
+  migration.
 - Email confirmation tokens and session tokens are stored as SHA-256 hashes only (**Built**): the
   columns hold 32 bytes. Sessions are those of
   `authkit/session` (**Built**). Each use extends a session: it ends after `IDENTITY_SESSION_IDLE_TTL`

@@ -22,11 +22,11 @@ The root `Makefile` delegates the server targets to `server/Makefile`. The Go ta
 | a gRPC method | `proto/area/<service>/v1/*.proto` → `make gen` → server in `internal/<service>/grpcapi/` |
 | SQL | `internal/<service>/store/queries/*.sql` → `make gen` (sqlc) |
 | a migration | `internal/<service>/store/migrations/` (timestamped, up + down) |
-| SQL or a migration of identity | `authkit/storage/postgres/{queries,migrations}/`, then `make -C authkit generate` |
+| SQL or a migration of identity | `authkit/storage/postgres/{queries,migrations}/`, then `make -C authkit generate`; the work queue tables: `internal/identity/store/migrations/` |
 | shared code | `internal/platform/<package>/`, only if two or more services need it |
 | an environment variable | `config.go` of the service + `server/cmd/<service>/.env.example` (root `.env.example` for Compose and shared variables), prefixed with the service name (contract § 15) |
 | a provider | `internal/connector/providers/<name>/` + one line in `providers/all.go` (contract § 19) |
-| a queue job | handler in `internal/engine/jobs/`, enqueued through `platform/queue` only |
+| a queue job | handler in `internal/engine/jobs/` or `internal/identity/eventjobs/`, enqueued through `platform/queue` only |
 | an error code | one constant and one line of the table in `internal/platform/apperr/` |
 
 ## Service skeleton
