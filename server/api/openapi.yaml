@@ -42,6 +42,8 @@ tags:
   - name: Store
     description: Official templates of workflows
   - name: Runs
+  - name: Reviews
+    description: Runs that wait for the answer of the user
 security:
   - cookieSession: []
   - bearerSession: []
@@ -1921,6 +1923,56 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/reviews:
+    get:
+      operationId: listReviews
+      tags: [Reviews]
+      summary: The reviews of the user, waiting or decided
+      description: |
+        A run that reaches a `review` node stops there and leaves one review. Those that wait come first
+        deadline first; those already decided, latest decision first. Codes: `auth.unauthenticated`,
+        `request.invalid` (unknown cursor or status).
+      parameters:
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Cursor"
+        - name: status
+          in: query
+          required: false
+          description: The reviews that wait (`pending`), or those approved, rejected or expired (`decided`).
+          schema: { type: string, enum: [pending, decided], default: pending }
+      responses:
+        "200":
+          description: One page of reviews.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReviewPage" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/reviews/{reviewId}:
+    get:
+      operationId: getReview
+      tags: [Reviews]
+      summary: A review with its whole value
+      description: "Codes: `auth.unauthenticated`, `review.not_found`."
+      parameters:
+        - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The review.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/dead-letters/{deadLetterId}/replay:
     post:
       operationId: replayDeadLetter
@@ -3257,6 +3309,48 @@ components:
           type: object
           additionalProperties: true
           description: Parameters of the last attempt, once their references were replaced. Absent from the list.
+    Review:
+      type: object
+      required: [id, runId, workflowId, nodeId, status, value, valueTruncated, onTimeout, createdAt, expiresAt]
+      additionalProperties: false
+      properties:
+        id: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        workflowId: { type: string, format: uuid }
+        workflowName:
+          type: string
+          description: Current name of the workflow. Absent when it has been deleted.
+        workflowVersion:
+          type: integer
+          minimum: 1
+          description: Version that runs. Absent when the workflow has been deleted.
+        nodeId: { $ref: "#/components/schemas/NodeId" }
+        next: { $ref: "#/components/schemas/RunNode" }
+        status:
+          type: string
+          enum: [pending, approved, rejected, expired]
+        value:
+          type: string
+          description: |
+            What the next steps receive if the review is approved as it is. The list gives its first
+            1,000 characters.
+        valueTruncated:
+          type: boolean
+          description: Whether `value` was cut. Read the review to get all of it.
+        onTimeout:
+          type: string
+          enum: [expired, rejected, approved]
+          description: What happens without an answer at `expiresAt`.
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+        decidedAt: { $ref: "#/components/schemas/Timestamp" }
+    ReviewPage:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Review" } }
+        nextCursor: { type: string }
     DeadLetterPage:
       type: object
       required: [items]

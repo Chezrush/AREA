@@ -15,6 +15,7 @@ sql:
       - internal/engine/store/migrations/20261228090000_run_start_keys.sql
       - internal/engine/store/migrations/20261228093000_run_replay_repair.sql
       - internal/engine/store/migrations/20261230100000_reviews.sql
+      - internal/engine/store/migrations/20261231090000_reviews_list.sql
     queries: internal/engine/store/queries
     gen:
       go:

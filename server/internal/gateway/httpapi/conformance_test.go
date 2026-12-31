@@ -237,6 +237,8 @@ var operationCodes = map[string]map[int][]string{
 	"countRuns":       {401: {"auth.unauthenticated"}, 422: {"request.validation_failed"}},
 	"listDeadLetters": {401: {"auth.unauthenticated"}},
 	"getDeadLetter":   {401: {"auth.unauthenticated"}, 404: {"dead_letter.not_found"}},
+	"listReviews":     {401: {"auth.unauthenticated"}},
+	"getReview":       {401: {"auth.unauthenticated"}, 404: {"review.not_found"}},
 	"replayRun": {
 		401: {"auth.unauthenticated"},
 		404: {"run.not_found"},
@@ -377,7 +379,7 @@ func workingFakes(t *testing.T) *fakes {
 		},
 		connector: fakeConnector{fakeConnections: &fakeConnections{}, catalog: someCatalog(t)},
 		workflows: &fakeWorkflows{versions: map[string]int32{"current": 2}},
-		runs:      &fakeRuns{runs: []*enginev1.Run{runWithEveryField(t)}, next: "after", stats: statsWithEveryField(), counts: &enginev1.CountRunsResponse{Total: 1, Failed: 1}, letters: []*enginev1.DeadLetter{aDeadLetter("current")}},
+		runs:      &fakeRuns{runs: []*enginev1.Run{runWithEveryField(t)}, next: "after", stats: statsWithEveryField(), counts: &enginev1.CountRunsResponse{Total: 1, Failed: 1}, letters: []*enginev1.DeadLetter{aDeadLetter("current")}, reviews: []*enginev1.Review{aReview("current")}},
 		limits:    noLimits(),
 	}
 }
@@ -965,6 +967,19 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "getDeadLetter", status: 404, code: apperr.DeadLetterNotFound, arrange: engineAnswers(
 			apperr.ToGRPC("area.engine", apperr.New(apperr.DeadLetterNotFound, "no such dead letter")))},
 		{operation: "getDeadLetter", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
+		{operation: "listReviews", status: 200, query: "limit=5&cursor=c&status=decided"},
+		{operation: "listReviews", status: 400, code: apperr.RequestInvalid, query: "status=approved"},
+		{operation: "listReviews", status: 400, code: apperr.RequestInvalid, query: "cursor=%ff"},
+		unauthenticated("listReviews"),
+		{operation: "listReviews", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
+		{operation: "getReview", status: 200},
+		{operation: "getReview", status: 400, code: apperr.RequestInvalid, badID: true},
+		unauthenticated("getReview"),
+		{operation: "getReview", status: 404, code: apperr.ReviewNotFound, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.ReviewNotFound, "no such review")))},
+		{operation: "getReview", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
 
 		{operation: "replayRun", status: 202, header: map[string]string{"Idempotency-Key": "k"}, sends: "Location"},
 		{operation: "replayRun", status: 400, code: apperr.RequestInvalid, badID: true},

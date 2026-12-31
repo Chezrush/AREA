@@ -30,6 +30,8 @@ type Runs interface {
 	ReplayRun(ctx context.Context, in *enginev1.ReplayRunRequest, opts ...grpc.CallOption) (*enginev1.ReplayRunResponse, error)
 	ListDeadLetters(ctx context.Context, in *enginev1.ListDeadLettersRequest, opts ...grpc.CallOption) (*enginev1.ListDeadLettersResponse, error)
 	GetDeadLetter(ctx context.Context, in *enginev1.GetDeadLetterRequest, opts ...grpc.CallOption) (*enginev1.GetDeadLetterResponse, error)
+	ListReviews(ctx context.Context, in *enginev1.ListReviewsRequest, opts ...grpc.CallOption) (*enginev1.ListReviewsResponse, error)
+	GetReview(ctx context.Context, in *enginev1.GetReviewRequest, opts ...grpc.CallOption) (*enginev1.GetReviewResponse, error)
 	GetRunStats(ctx context.Context, in *enginev1.GetRunStatsRequest, opts ...grpc.CallOption) (*enginev1.GetRunStatsResponse, error)
 }
 

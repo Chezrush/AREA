@@ -58,6 +58,7 @@ type Review struct {
 	OnTimeout string
 	ExpiresAt pgtype.Timestamptz
 	CreatedAt pgtype.Timestamptz
+	DecidedAt pgtype.Timestamptz
 }
 
 type Run struct {

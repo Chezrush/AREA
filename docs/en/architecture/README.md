@@ -337,8 +337,12 @@ From [ADR 0006](../adr/0006-hooks-detection-deduplication.md),
    follows its `true` or `false` branch. Branches never merge.
    A review node (`kind: review`) stops the run: one transaction stores the value and the deadline in
    `reviews`, marks the run `suspended` and queues nothing, so the wait holds no worker and survives a
-   restart ([ADR 0029](../adr/0029-suspended-runs.md)). Answering a review and applying its deadline are
-   **Planned**: until then, a suspended run stays suspended.
+   restart ([ADR 0029](../adr/0029-suspended-runs.md)). `GET /v1/reviews` lists the reviews of
+   the user: those that wait, the first deadline first, or with `status=decided` those already decided, the
+   latest first. Each gives the value, its workflow and the step that would receive the value. A list cuts a
+   value at 1,000 characters, so that a page fits in a gRPC message; `GET /v1/reviews/{reviewId}` gives all
+   of it. Answering a review and applying its deadline are **Planned**: until then, a suspended run stays
+   suspended.
 6. References such as `{{ trigger.subject }}` are replaced by plain string substitution. Nothing the
    user writes is ever evaluated.
 

@@ -30,6 +30,8 @@ const (
 	EngineService_GetRun_FullMethodName          = "/area.engine.v1.EngineService/GetRun"
 	EngineService_ListDeadLetters_FullMethodName = "/area.engine.v1.EngineService/ListDeadLetters"
 	EngineService_GetDeadLetter_FullMethodName   = "/area.engine.v1.EngineService/GetDeadLetter"
+	EngineService_ListReviews_FullMethodName     = "/area.engine.v1.EngineService/ListReviews"
+	EngineService_GetReview_FullMethodName       = "/area.engine.v1.EngineService/GetReview"
 	EngineService_GetRunStats_FullMethodName     = "/area.engine.v1.EngineService/GetRunStats"
 )
 
@@ -136,6 +138,16 @@ type EngineServiceClient interface {
 	// GetDeadLetter returns one dead letter of the caller with the inputs of the
 	// failed step. Another user's is NOT_FOUND (dead_letter.not_found).
 	GetDeadLetter(ctx context.Context, in *GetDeadLetterRequest, opts ...grpc.CallOption) (*GetDeadLetterResponse, error)
+	// ListReviews lists the caller's human reviews, cursor-paginated: those that
+	// wait, the first deadline first, or those already decided, the latest first.
+	// A list has its own cursors.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: limit or cursor),
+	// UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+	ListReviews(ctx context.Context, in *ListReviewsRequest, opts ...grpc.CallOption) (*ListReviewsResponse, error)
+	// GetReview returns one review of the caller with its whole value. Another
+	// user's is NOT_FOUND (review.not_found).
+	GetReview(ctx context.Context, in *GetReviewRequest, opts ...grpc.CallOption) (*GetReviewResponse, error)
 	// GetRunStats counts the caller's runs over a period of UTC days, from the
 	// same rows as the history. A run counts on the day it was created.
 	//
@@ -267,6 +279,26 @@ func (c *engineServiceClient) GetDeadLetter(ctx context.Context, in *GetDeadLett
 	return out, nil
 }
 
+func (c *engineServiceClient) ListReviews(ctx context.Context, in *ListReviewsRequest, opts ...grpc.CallOption) (*ListReviewsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListReviewsResponse)
+	err := c.cc.Invoke(ctx, EngineService_ListReviews_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *engineServiceClient) GetReview(ctx context.Context, in *GetReviewRequest, opts ...grpc.CallOption) (*GetReviewResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetReviewResponse)
+	err := c.cc.Invoke(ctx, EngineService_GetReview_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *engineServiceClient) GetRunStats(ctx context.Context, in *GetRunStatsRequest, opts ...grpc.CallOption) (*GetRunStatsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetRunStatsResponse)
@@ -380,6 +412,16 @@ type EngineServiceServer interface {
 	// GetDeadLetter returns one dead letter of the caller with the inputs of the
 	// failed step. Another user's is NOT_FOUND (dead_letter.not_found).
 	GetDeadLetter(context.Context, *GetDeadLetterRequest) (*GetDeadLetterResponse, error)
+	// ListReviews lists the caller's human reviews, cursor-paginated: those that
+	// wait, the first deadline first, or those already decided, the latest first.
+	// A list has its own cursors.
+	//
+	// Errors: INVALID_ARGUMENT (request.invalid: limit or cursor),
+	// UNAUTHENTICATED (no user), UNAVAILABLE (database down).
+	ListReviews(context.Context, *ListReviewsRequest) (*ListReviewsResponse, error)
+	// GetReview returns one review of the caller with its whole value. Another
+	// user's is NOT_FOUND (review.not_found).
+	GetReview(context.Context, *GetReviewRequest) (*GetReviewResponse, error)
 	// GetRunStats counts the caller's runs over a period of UTC days, from the
 	// same rows as the history. A run counts on the day it was created.
 	//
@@ -433,6 +475,12 @@ func (UnimplementedEngineServiceServer) ListDeadLetters(context.Context, *ListDe
 }
 func (UnimplementedEngineServiceServer) GetDeadLetter(context.Context, *GetDeadLetterRequest) (*GetDeadLetterResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetDeadLetter not implemented")
+}
+func (UnimplementedEngineServiceServer) ListReviews(context.Context, *ListReviewsRequest) (*ListReviewsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListReviews not implemented")
+}
+func (UnimplementedEngineServiceServer) GetReview(context.Context, *GetReviewRequest) (*GetReviewResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetReview not implemented")
 }
 func (UnimplementedEngineServiceServer) GetRunStats(context.Context, *GetRunStatsRequest) (*GetRunStatsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetRunStats not implemented")
@@ -656,6 +704,42 @@ func _EngineService_GetDeadLetter_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EngineService_ListReviews_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListReviewsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).ListReviews(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_ListReviews_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).ListReviews(ctx, req.(*ListReviewsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _EngineService_GetReview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetReviewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).GetReview(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_GetReview_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).GetReview(ctx, req.(*GetReviewRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EngineService_GetRunStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetRunStatsRequest)
 	if err := dec(in); err != nil {
@@ -724,6 +808,14 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetDeadLetter",
 			Handler:    _EngineService_GetDeadLetter_Handler,
+		},
+		{
+			MethodName: "ListReviews",
+			Handler:    _EngineService_ListReviews_Handler,
+		},
+		{
+			MethodName: "GetReview",
+			Handler:    _EngineService_GetReview_Handler,
 		},
 		{
 			MethodName: "GetRunStats",
