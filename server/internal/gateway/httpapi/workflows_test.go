@@ -46,6 +46,8 @@ type fakeWorkflows struct {
 	described   [][]string
 	describer   string
 	describeErr error
+	// nodes are those of each version; nil answers storedNodes.
+	nodes []*workflowv1.NodeDescription
 	// found answers FindByName, which records the text.
 	found    []string
 	searched string
@@ -63,11 +65,15 @@ func (f *fakeWorkflows) DescribeVersions(ctx context.Context, in *workflowv1.Des
 	if f.describeErr != nil {
 		return nil, f.describeErr
 	}
+	nodes := f.nodes
+	if nodes == nil {
+		nodes = storedNodes()
+	}
 	response := &workflowv1.DescribeVersionsResponse{}
 	for _, id := range in.GetVersionIds() {
 		if number, ok := f.versions[id]; ok {
 			response.Versions = append(response.Versions, &workflowv1.VersionDescription{
-				VersionId: id, WorkflowId: workflowID, WorkflowName: "a", Version: number, Nodes: storedNodes(),
+				VersionId: id, WorkflowId: workflowID, WorkflowName: "a", Version: number, Nodes: nodes,
 			})
 		}
 	}

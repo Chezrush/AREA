@@ -88,6 +88,21 @@ describe('RunsPage', () => {
     ]);
   });
 
+  it('names a review step, which has no service', async () => {
+    const review = { nodeId: '2', kind: 'review', status: 'succeeded', attempts: 1 };
+    const reviewed = run('r1', 'succeeded', { steps: [trigger, review] });
+    answerApi({
+      ...server,
+      '/v1/workflows/w1/runs': page([reviewed]),
+      '/v1/runs/r1': () => Response.json(reviewed),
+    });
+    renderAt('/workflows/w1/runs');
+
+    await userEvent.click(await opener(/^Succeeded/));
+    expect(await screen.findByText('Review')).toBeInTheDocument();
+    expect(steps()).toEqual(['TriggerWeather · It starts to rainSucceeded', 'ReviewSucceeded']);
+  });
+
   it('names the step that failed and says why, in French too', async () => {
     const user = userEvent.setup();
     answerApi(server);
