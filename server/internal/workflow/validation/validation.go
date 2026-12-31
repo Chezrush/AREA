@@ -2,7 +2,7 @@
 //
 // A graph is one trigger followed by a linear chain, with at most one condition
 // whose two branches end the workflow without merging; an empty branch has no
-// edge. A graph holds at most MaxNodes nodes and MaxGraphBytes. Every component and
+// edge. A review waits for the user, anywhere before the last node. A graph holds at most MaxNodes nodes and MaxGraphBytes. Every component and
 // parameter is checked against the catalogue of connector, and every
 // `{{ ... }}` reference against the keys that an earlier node publishes.
 // Nothing the user writes is evaluated.
@@ -35,6 +35,10 @@ const (
 	MaxGraphBytes = 256 << 10
 	// maxReferences bounds the references of one value.
 	maxReferences = 50
+	// MinReviewMinutes is the shortest delay of a review.
+	MinReviewMinutes = 1
+	// MaxReviewMinutes is the longest one, 30 days.
+	MaxReviewMinutes = 30 * 24 * 60
 )
 
 // nodeIDPattern is the NodeId of the API contract.
@@ -197,13 +201,17 @@ func (c *checker) checkNodes() {
 			} else if i != c.trigger {
 				c.report(apperr.WorkflowSecondTrigger, i, nodePointer(i), "A workflow has exactly one trigger.")
 			}
-			if node.GetCondition() != nil {
-				c.report(apperr.ValidationInvalid, i, nodePointer(i, "condition"), "Only a condition node has a condition.")
-			}
-		case workflowv1.NodeKind_NODE_KIND_CONDITION:
+		case workflowv1.NodeKind_NODE_KIND_CONDITION, workflowv1.NodeKind_NODE_KIND_REVIEW:
 			c.checkNoComponent(i, node)
 		default:
-			c.report(apperr.ValidationInvalid, i, nodePointer(i, "kind"), "A node is a trigger, a reaction or a condition.")
+			c.report(apperr.ValidationInvalid, i, nodePointer(i, "kind"), "A node is a trigger, a reaction, a condition or a review.")
+			continue
+		}
+		if node.GetCondition() != nil && node.GetKind() != workflowv1.NodeKind_NODE_KIND_CONDITION {
+			c.report(apperr.ValidationInvalid, i, nodePointer(i, "condition"), "Only a condition node has a condition.")
+		}
+		if node.GetReview() != nil && node.GetKind() != workflowv1.NodeKind_NODE_KIND_REVIEW {
+			c.report(apperr.ValidationInvalid, i, nodePointer(i, "review"), "Only a review node has a review.")
 		}
 	}
 	if c.trigger < 0 {
@@ -228,7 +236,7 @@ func (c *checker) checkID(i int, node *workflowv1.Node) {
 }
 
 func (c *checker) checkNoComponent(i int, node *workflowv1.Node) {
-	const message = "A condition node carries only its condition."
+	const message = "A condition and a review have no component and no parameter."
 	if node.GetProviderId() != "" {
 		c.report(apperr.ValidationInvalid, i, nodePointer(i, "serviceId"), message)
 	}
