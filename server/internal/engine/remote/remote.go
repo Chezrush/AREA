@@ -63,6 +63,7 @@ const (
 	Trigger NodeKind = iota + 1
 	Reaction
 	Condition
+	Review // not executed yet: the step fails with step.unsupported_node
 )
 
 // Operator is how a condition compares a value.
@@ -96,7 +97,7 @@ type Test struct {
 	CompareTo *string // nil with Exists and IsEmpty
 }
 
-// Node is the trigger, a reaction or the condition of a graph.
+// Node is the trigger, a reaction, the condition or a review of a graph.
 type Node struct {
 	ID          string
 	Kind        NodeKind

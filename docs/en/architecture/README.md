@@ -206,12 +206,13 @@ are returned. The rules are in `server/internal/workflow/validation/`, with thei
 | At most 100 nodes, trigger and condition included, and 256 KiB for the graph in its protobuf encoding; checked first and reported alone | `validation.too_long` |
 | At most 50 references in one value | `validation.too_long` |
 | Node ids are unique; `trigger` is the id of the trigger node and of no other | `workflow.invalid_node_id` (`validation.format` for a malformed id) |
-| An edge joins two known nodes; one edge per node and branch; `true` or `false` out of a condition, `next` elsewhere; none into the trigger | `workflow.invalid_edge` |
+| An edge joins two known nodes; one edge per node and branch; `true` or `false` out of a condition, `next` elsewhere; none into the trigger; a review is always followed by a node | `workflow.invalid_edge` |
 | Branches never merge, no cycle, every node is reached from the trigger | `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node` |
 | At most one condition, so none nested; either branch may be empty | `workflow.second_condition` |
 | The component is in the catalogue: an action for the trigger, a reaction otherwise | `workflow.unknown_component` |
 | Parameters follow the schema of the component: required, declared, type, `enum`, lengths, bounds, `pattern`, and the formats `email`, `uri`, `uuid`, `date` and `date-time` | `workflow.invalid_param` |
-| A reference names a key published by a node that always runs before; the trigger takes none; the value of a condition is exactly one reference | `workflow.invalid_reference`, `template.syntax` |
+| A reference names a key published by a node that always runs before; the trigger takes none; the value of a condition or of a review is exactly one reference | `workflow.invalid_reference`, `template.syntax` |
+| A review waits from 1 minute to 30 days (43200 minutes); without an answer it is `expired` (the default), `rejected` or `approved` | `validation.invalid` |
 | `exists` and `is_empty` take no value to compare to, the other operators need one | `validation.required`, `validation.invalid` |
 | No null character: PostgreSQL stores none | `validation.invalid` |
 
@@ -334,6 +335,8 @@ From [ADR 0006](../adr/0006-hooks-detection-deduplication.md),
 4. Each job executes one step. The step result is stored before the next job is enqueued.
 5. A condition node compares a published value with a literal using a closed list of operators, then
    follows its `true` or `false` branch. Branches never merge.
+   A review node (`kind: review`) can be saved, exported and imported, but the engine does not wait on it
+   yet: its step fails with `step.unsupported_node`, and nothing after it runs.
 6. References such as `{{ trigger.subject }}` are replaced by plain string substitution. Nothing the
    user writes is ever evaluated.
 
