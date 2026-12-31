@@ -72,6 +72,7 @@ services:
       GATEWAY_ENVIRONMENT: ${AREA_ENVIRONMENT}
       GOMEMLIMIT: 400MiB
       GATEWAY_SERVICES_PAGE_URL: /services
+      GATEWAY_PUBLIC_HOST: ${AREA_HOST}
       # The proxy of the host, then edge. 3 behind a CDN that the host proxy trusts.
       GATEWAY_TRUSTED_PROXY_HOPS: ${AREA_PROXY_HOPS:-2}
     env_file: !override

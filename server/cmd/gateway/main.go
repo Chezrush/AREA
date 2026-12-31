@@ -26,6 +26,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/gateway/health"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
 	"github.com/Chezrush/AREA/server/internal/gateway/ratelimit"
+	"github.com/Chezrush/AREA/server/internal/gateway/shareimage"
 	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
 	"github.com/Chezrush/AREA/server/internal/platform/config"
@@ -63,6 +64,8 @@ type Config struct {
 	OAuthTimeout time.Duration `env:"OAUTH_TIMEOUT" envDefault:"20s"`
 	// ServicesPageURL is the web page that the OAuth callback redirects to.
 	ServicesPageURL string `env:"SERVICES_PAGE_URL" envDefault:"/services"`
+	// PublicHost is the host name of the site, written on the share images.
+	PublicHost string `env:"PUBLIC_HOST" envDefault:"localhost:8080"`
 	// HealthTimeout bounds the whole check behind GET /health, at most health.MaxTimeout.
 	HealthTimeout   time.Duration `env:"HEALTH_TIMEOUT"    envDefault:"800ms"`
 	ShutdownTimeout time.Duration `env:"SHUTDOWN_TIMEOUT"  envDefault:"10s"`
@@ -262,6 +265,11 @@ func run(cfg Config) error {
 	limiter := ratelimit.NewRedis(cfg.RedisAddr, cfg.RedisTimeout)
 	defer func() { _ = limiter.Close() }()
 
+	pictures, err := shareimage.New(cfg.PublicHost)
+	if err != nil {
+		return err
+	}
+
 	api := httpapi.NewServer(checker,
 		identityv1.NewIdentityServiceClient(identityConn), cfg.IdentityTimeout,
 		connectorv1.NewConnectorServiceClient(connectorConn), cfg.ConnectorTimeout,
@@ -290,7 +298,8 @@ func run(cfg Config) error {
 			Logger:           logger,
 		}).
 		WithFiles(workflowv1.NewWorkflowFileServiceClient(workflowConn)).
-		WithTemplates(workflowv1.NewTemplateServiceClient(workflowConn))
+		WithTemplates(workflowv1.NewTemplateServiceClient(workflowConn)).
+		WithShareImages(pictures)
 	api.HideDocs = cfg.hidesDocs()
 	handler, err := httpapi.NewHandler(api, logger)
 	if err != nil {

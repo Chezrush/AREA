@@ -49,6 +49,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/og/default.png": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picture of a link to a page that has none of its own
+         * @description A PNG of 1200 x 630. The reverse proxy also serves the `/og/` routes at the root of the site,
+         *     outside `/api`: this is the address that the pages give to messengers.
+         */
+        get: operations["getDefaultShareImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/register": {
         parameters: {
             query?: never;
@@ -2195,6 +2216,28 @@ export interface components {
         };
     };
     responses: {
+        /** @description The picture. */
+        ShareImage: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestID"];
+                ETag: string;
+                "Cache-Control": string;
+                [name: string]: unknown;
+            };
+            content: {
+                "image/png": string;
+            };
+        };
+        /** @description The picture has not changed since the version given in `If-None-Match`. */
+        ShareImageNotModified: {
+            headers: {
+                "X-Request-ID": components["headers"]["RequestID"];
+                ETag: string;
+                "Cache-Control": string;
+                [name: string]: unknown;
+            };
+            content?: never;
+        };
         /** @description The request cannot be parsed (`request.invalid`). */
         BadRequest: {
             headers: {
@@ -2374,6 +2417,13 @@ export interface components {
         WorkflowId: string;
         WorkflowVersionNumber: number;
         TemplateSlug: components["schemas"]["TemplateSlug"];
+        /** @description Language of the words of the picture, `en` or `fr`. Any other gives English. */
+        ShareImageLanguage: string;
+        /**
+         * @description Version of the picture, as in its `ETag`. With the current one, the answer can be kept for a
+         *     year; without it, for an hour.
+         */
+        ShareImageVersion: string;
     };
     requestBodies: {
         WorkflowInput: {
@@ -2493,6 +2543,31 @@ export interface operations {
                 };
                 content?: never;
             };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDefaultShareImage: {
+        parameters: {
+            query?: {
+                /** @description Language of the words of the picture, `en` or `fr`. Any other gives English. */
+                lang?: components["parameters"]["ShareImageLanguage"];
+                /**
+                 * @description Version of the picture, as in its `ETag`. With the current one, the answer can be kept for a
+                 *     year; without it, for an hour.
+                 */
+                v?: components["parameters"]["ShareImageVersion"];
+            };
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ShareImage"];
+            304: components["responses"]["ShareImageNotModified"];
+            400: components["responses"]["BadRequest"];
             default: components["responses"]["Error"];
         };
     };
