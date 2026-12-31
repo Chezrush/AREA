@@ -17,7 +17,7 @@ Cette page est la référence du format, version 1. Le JSON Schema du fichier es
 | `format` | Toujours `area.workflow` |
 | `formatVersion` | `1` |
 | `name`, `description` | Ceux du workflow. `description` est absent quand il n'y en a pas |
-| `graph` | `nodes` et `edges`, avec les mêmes champs et valeurs que l'API : les étapes, leur ordre, la condition, les textes et les valeurs insérées (`{{ trigger.title }}`) |
+| `graph` | `nodes` et `edges`, avec les mêmes champs et valeurs que l'API : les étapes, leur ordre, la condition, les validations, les textes et les valeurs insérées (`{{ trigger.title }}`) |
 | `settings` | Les paramètres laissés de côté, sous la forme `{ "nodeId", "param" }` : celui qui importe le fichier les remplit. Absent quand il n'y en a pas |
 | `integrity` | `{ "algorithm": "sha256", "digest": "<64 chiffres hexadécimaux>" }` |
 
@@ -68,6 +68,10 @@ fichier.
 - Une version qu'il ne connaît pas, plus ancienne ou plus récente, est refusée, et l'erreur nomme la
   version. Un fichier n'est jamais lu en partie.
 - Un champ que la version 1 ne décrit pas est refusé aussi : rien dans un fichier n'est ignoré en silence.
+  C'est pourquoi les nœuds `review` ont gardé la version 1 : un serveur plus ancien refuse un tel fichier, il
+  ne peut pas mal le comprendre.
+- `onTimeout` d'un nœud `review` est facultatif dans l'API et obligatoire dans un fichier, qui n'a pas de
+  valeur par défaut.
 - Une nouvelle version arrive avec un nouveau fichier de référence. Celui de la version précédente reste, et
   prouve qu'elle est toujours lue.
 
