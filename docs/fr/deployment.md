@@ -35,8 +35,15 @@ labels Docker, dispose d'un réseau externe `proxy`, d'un point d'entrée `webse
    ```
 
    Renseigner ensuite `RESEND_API_KEY` dans `.env`. Garder une copie de tout le `.env` hors de l'hôte : sans
-   `CONNECTOR_TOKEN_KEY`, les jetons tiers stockés ne peuvent pas être lus, et un nouveau `POSTGRES_PASSWORD`
-   n'ouvre pas la base existante.
+   `CONNECTOR_TOKEN_KEY`, les jetons tiers stockés ne peuvent pas être lus, sans `IDENTITY_TOTP_KEY` les
+   secrets TOTP non plus, et un nouveau `POSTGRES_PASSWORD` n'ouvre pas la base existante.
+
+   Un environnement installé avant l'existence de `IDENTITY_TOTP_KEY` ne se déploie pas tant qu'elle n'est
+   pas ajoutée, une fois :
+
+   ```sh
+   printf 'IDENTITY_TOTP_KEY=%s\n' "$(openssl rand -base64 32)" >>.env
+   ```
 6. **Fournisseurs** : mettre les identifiants et secrets clients dans `env/connector.env`, avec les noms de
    [`server/cmd/connector/.env.example`](../../server/cmd/connector/.env.example), et déclarer
    `https://<host name>/api/v1/oauth/callback` comme URI de redirection chez chaque fournisseur. Les autres

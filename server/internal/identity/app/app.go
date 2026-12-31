@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/Chezrush/AREA/authkit/password"
+	"github.com/Chezrush/AREA/authkit/secondfactor/recovery"
+	"github.com/Chezrush/AREA/authkit/secondfactor/totp"
 	"github.com/Chezrush/AREA/authkit/session"
 	"github.com/Chezrush/AREA/authkit/storage"
 
@@ -49,6 +51,15 @@ func (Secrets) NewToken() string { return crypto.NewToken() }
 
 // HashToken returns what the database keeps of a token.
 func (Secrets) HashToken(token string) []byte { return crypto.HashToken(token) }
+
+// RandomBytes returns n bytes from a cryptographic source.
+func (Secrets) RandomBytes(n int) []byte { return crypto.RandomBytes(n) }
+
+// The second factor gets its cryptography the same way.
+var (
+	_ recovery.Secrets = Secrets{}
+	_ totp.Cipher      = (*crypto.Envelope)(nil)
+)
 
 // Settings are the limits of the accounts and of their sessions.
 type Settings struct {

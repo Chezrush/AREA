@@ -33,8 +33,14 @@ Docker labels, has an external network `proxy`, an entry point `websecure` and a
    ```
 
    Then set `RESEND_API_KEY` in `.env`. Keep a copy of the whole `.env` outside the host: without
-   `CONNECTOR_TOKEN_KEY` the stored third-party tokens cannot be read, and a new `POSTGRES_PASSWORD`
-   does not open the existing database.
+   `CONNECTOR_TOKEN_KEY` the stored third-party tokens cannot be read, without `IDENTITY_TOTP_KEY` the
+   TOTP secrets cannot, and a new `POSTGRES_PASSWORD` does not open the existing database.
+
+   An environment set up before `IDENTITY_TOTP_KEY` existed does not deploy until it is added, once:
+
+   ```sh
+   printf 'IDENTITY_TOTP_KEY=%s\n' "$(openssl rand -base64 32)" >>.env
+   ```
 6. **Providers**: put the client ids and secrets in `env/connector.env`, with the names of
    [`server/cmd/connector/.env.example`](../../server/cmd/connector/.env.example), and register
    `https://<host name>/api/v1/oauth/callback` as a redirect URI at each provider. The other optional

@@ -77,7 +77,8 @@ exécutions sont revenus.
 
 - Les jetons OAuth et les secrets des connexions sont chiffrés dans la base, donc dans les copies aussi. La clé,
   `CONNECTOR_TOKEN_KEY`, est dans `.env` et jamais dans une copie. **Garder aussi `.env` ailleurs** : sans la clé,
-  un produit restauré fonctionne, mais chaque utilisateur doit reconnecter ses services.
+  un produit restauré fonctionne, mais chaque utilisateur doit reconnecter ses services. Il en va de même
+  pour `IDENTITY_TOTP_KEY`, qui chiffre les secrets TOTP ([second facteur](second-factor.md)).
 - Les mots de passe sont des empreintes argon2id, et les sessions et les liens de confirmation des condensats.
 - **Le reste est lisible** : adresses e-mail, workflows et données des exécutions. Seul l'administrateur de l'hôte
   peut lire les fichiers (mode `600`).

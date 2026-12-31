@@ -18,6 +18,13 @@ func NewToken() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
+// RandomBytes returns n random bytes, for a secret that has its own format.
+func RandomBytes(n int) []byte {
+	b := make([]byte, n)
+	_, _ = rand.Read(b) // never fails: it stops the program instead
+	return b
+}
+
 // HashToken is what the database keeps of a token: its SHA-256 digest.
 func HashToken(token string) []byte {
 	return Digest([]byte(token))

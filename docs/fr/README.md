@@ -27,6 +27,7 @@ Une pull request qui change une page anglaise met à jour sa page française dan
 | [AI-PROMPT](features/ai-prompt.md) | Où observer chaque critère des prompts versionnés, et comment revenir à une version plus ancienne |
 | [Déploiement](deployment.md) | Staging et production sur un serveur |
 | [Rôles de la plateforme](platform-roles.md) | Ce que chaque rôle de l'équipe peut faire, et comment fixer le titulaire |
+| [Second facteur](second-factor.md) | Application d'authentification et codes de secours : ce que fait la bibliothèque, et sa clé |
 | [Sauvegardes](backups.md) | Fréquence, restauration et limites des copies de la base |
 | [Intégration continue](ci.md) | Les jobs lancés à chaque pull request |
 | [Dépendances vulnérables](security/dependencies.md) | Comment elles sont trouvées, ce qu'elles bloquent et qui est prévenu |
