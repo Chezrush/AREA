@@ -403,6 +403,96 @@ func (x *GetTemplateResponse) GetSettings() []*TemplateSetting {
 	return nil
 }
 
+// GetTemplateCardRequest names the template.
+type GetTemplateCardRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Slug          string                 `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTemplateCardRequest) Reset() {
+	*x = GetTemplateCardRequest{}
+	mi := &file_area_workflow_v1_template_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTemplateCardRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTemplateCardRequest) ProtoMessage() {}
+
+func (x *GetTemplateCardRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_area_workflow_v1_template_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTemplateCardRequest.ProtoReflect.Descriptor instead.
+func (*GetTemplateCardRequest) Descriptor() ([]byte, []int) {
+	return file_area_workflow_v1_template_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *GetTemplateCardRequest) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+// GetTemplateCardResponse is the template without anything of a user.
+type GetTemplateCardResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Template      *Template              `protobuf:"bytes,1,opt,name=template,proto3" json:"template,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTemplateCardResponse) Reset() {
+	*x = GetTemplateCardResponse{}
+	mi := &file_area_workflow_v1_template_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTemplateCardResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTemplateCardResponse) ProtoMessage() {}
+
+func (x *GetTemplateCardResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_area_workflow_v1_template_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTemplateCardResponse.ProtoReflect.Descriptor instead.
+func (*GetTemplateCardResponse) Descriptor() ([]byte, []int) {
+	return file_area_workflow_v1_template_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *GetTemplateCardResponse) GetTemplate() *Template {
+	if x != nil {
+		return x.Template
+	}
+	return nil
+}
+
 // TemplateStep is a node of a template, in order.
 type TemplateStep struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -418,7 +508,7 @@ type TemplateStep struct {
 
 func (x *TemplateStep) Reset() {
 	*x = TemplateStep{}
-	mi := &file_area_workflow_v1_template_proto_msgTypes[5]
+	mi := &file_area_workflow_v1_template_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -430,7 +520,7 @@ func (x *TemplateStep) String() string {
 func (*TemplateStep) ProtoMessage() {}
 
 func (x *TemplateStep) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_template_proto_msgTypes[5]
+	mi := &file_area_workflow_v1_template_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -443,7 +533,7 @@ func (x *TemplateStep) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TemplateStep.ProtoReflect.Descriptor instead.
 func (*TemplateStep) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_template_proto_rawDescGZIP(), []int{5}
+	return file_area_workflow_v1_template_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *TemplateStep) GetNodeId() string {
@@ -495,7 +585,7 @@ type TemplateSetting struct {
 
 func (x *TemplateSetting) Reset() {
 	*x = TemplateSetting{}
-	mi := &file_area_workflow_v1_template_proto_msgTypes[6]
+	mi := &file_area_workflow_v1_template_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -507,7 +597,7 @@ func (x *TemplateSetting) String() string {
 func (*TemplateSetting) ProtoMessage() {}
 
 func (x *TemplateSetting) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_template_proto_msgTypes[6]
+	mi := &file_area_workflow_v1_template_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -520,7 +610,7 @@ func (x *TemplateSetting) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TemplateSetting.ProtoReflect.Descriptor instead.
 func (*TemplateSetting) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_template_proto_rawDescGZIP(), []int{6}
+	return file_area_workflow_v1_template_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *TemplateSetting) GetSetting() *WorkflowSetting {
@@ -565,7 +655,7 @@ type InstallTemplateRequest struct {
 
 func (x *InstallTemplateRequest) Reset() {
 	*x = InstallTemplateRequest{}
-	mi := &file_area_workflow_v1_template_proto_msgTypes[7]
+	mi := &file_area_workflow_v1_template_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -577,7 +667,7 @@ func (x *InstallTemplateRequest) String() string {
 func (*InstallTemplateRequest) ProtoMessage() {}
 
 func (x *InstallTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_template_proto_msgTypes[7]
+	mi := &file_area_workflow_v1_template_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -590,7 +680,7 @@ func (x *InstallTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallTemplateRequest.ProtoReflect.Descriptor instead.
 func (*InstallTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_template_proto_rawDescGZIP(), []int{7}
+	return file_area_workflow_v1_template_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *InstallTemplateRequest) GetSlug() string {
@@ -645,7 +735,7 @@ type InstallTemplateResponse struct {
 
 func (x *InstallTemplateResponse) Reset() {
 	*x = InstallTemplateResponse{}
-	mi := &file_area_workflow_v1_template_proto_msgTypes[8]
+	mi := &file_area_workflow_v1_template_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -657,7 +747,7 @@ func (x *InstallTemplateResponse) String() string {
 func (*InstallTemplateResponse) ProtoMessage() {}
 
 func (x *InstallTemplateResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_area_workflow_v1_template_proto_msgTypes[8]
+	mi := &file_area_workflow_v1_template_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -670,7 +760,7 @@ func (x *InstallTemplateResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InstallTemplateResponse.ProtoReflect.Descriptor instead.
 func (*InstallTemplateResponse) Descriptor() ([]byte, []int) {
-	return file_area_workflow_v1_template_proto_rawDescGZIP(), []int{8}
+	return file_area_workflow_v1_template_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *InstallTemplateResponse) GetWorkflow() *Workflow {
@@ -715,7 +805,11 @@ const file_area_workflow_v1_template_proto_rawDesc = "" +
 	"\vdescription\x18\x02 \x01(\v2\x1e.area.workflow.v1.WorkflowTextR\vdescription\x124\n" +
 	"\x05steps\x18\x03 \x03(\v2\x1e.area.workflow.v1.TemplateStepR\x05steps\x12@\n" +
 	"\bservices\x18\x04 \x03(\v2$.area.workflow.v1.ServiceRequirementR\bservices\x12=\n" +
-	"\bsettings\x18\x05 \x03(\v2!.area.workflow.v1.TemplateSettingR\bsettings\"\xd1\x01\n" +
+	"\bsettings\x18\x05 \x03(\v2!.area.workflow.v1.TemplateSettingR\bsettings\",\n" +
+	"\x16GetTemplateCardRequest\x12\x12\n" +
+	"\x04slug\x18\x01 \x01(\tR\x04slug\"Q\n" +
+	"\x17GetTemplateCardResponse\x126\n" +
+	"\btemplate\x18\x01 \x01(\v2\x1a.area.workflow.v1.TemplateR\btemplate\"\xd1\x01\n" +
 	"\fTemplateStep\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12.\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1a.area.workflow.v1.NodeKindR\x04kind\x12\x1f\n" +
@@ -740,10 +834,11 @@ const file_area_workflow_v1_template_proto_rawDesc = "" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12-\n" +
 	"\x05value\x18\x02 \x01(\v2\x17.google.protobuf.StructR\x05value:\x028\x01\"Q\n" +
 	"\x17InstallTemplateResponse\x126\n" +
-	"\bworkflow\x18\x01 \x01(\v2\x1a.area.workflow.v1.WorkflowR\bworkflow2\xb7\x02\n" +
+	"\bworkflow\x18\x01 \x01(\v2\x1a.area.workflow.v1.WorkflowR\bworkflow2\x9f\x03\n" +
 	"\x0fTemplateService\x12`\n" +
 	"\rListTemplates\x12&.area.workflow.v1.ListTemplatesRequest\x1a'.area.workflow.v1.ListTemplatesResponse\x12Z\n" +
 	"\vGetTemplate\x12$.area.workflow.v1.GetTemplateRequest\x1a%.area.workflow.v1.GetTemplateResponse\x12f\n" +
+	"\x0fGetTemplateCard\x12(.area.workflow.v1.GetTemplateCardRequest\x1a).area.workflow.v1.GetTemplateCardResponse\x12f\n" +
 	"\x0fInstallTemplate\x12(.area.workflow.v1.InstallTemplateRequest\x1a).area.workflow.v1.InstallTemplateResponseB\xc8\x01\n" +
 	"\x14com.area.workflow.v1B\rTemplateProtoP\x01Z?github.com/Chezrush/AREA/server/gen/area/workflow/v1;workflowv1\xa2\x02\x03AWX\xaa\x02\x10Area.Workflow.V1\xca\x02\x10Area\\Workflow\\V1\xe2\x02\x1cArea\\Workflow\\V1\\GPBMetadata\xea\x02\x12Area::Workflow::V1b\x06proto3"
 
@@ -759,52 +854,57 @@ func file_area_workflow_v1_template_proto_rawDescGZIP() []byte {
 	return file_area_workflow_v1_template_proto_rawDescData
 }
 
-var file_area_workflow_v1_template_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_area_workflow_v1_template_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_area_workflow_v1_template_proto_goTypes = []any{
 	(*ListTemplatesRequest)(nil),    // 0: area.workflow.v1.ListTemplatesRequest
 	(*ListTemplatesResponse)(nil),   // 1: area.workflow.v1.ListTemplatesResponse
 	(*Template)(nil),                // 2: area.workflow.v1.Template
 	(*GetTemplateRequest)(nil),      // 3: area.workflow.v1.GetTemplateRequest
 	(*GetTemplateResponse)(nil),     // 4: area.workflow.v1.GetTemplateResponse
-	(*TemplateStep)(nil),            // 5: area.workflow.v1.TemplateStep
-	(*TemplateSetting)(nil),         // 6: area.workflow.v1.TemplateSetting
-	(*InstallTemplateRequest)(nil),  // 7: area.workflow.v1.InstallTemplateRequest
-	(*InstallTemplateResponse)(nil), // 8: area.workflow.v1.InstallTemplateResponse
-	nil,                             // 9: area.workflow.v1.InstallTemplateRequest.ParamsEntry
-	(*WorkflowText)(nil),            // 10: area.workflow.v1.WorkflowText
-	(*ServiceRequirement)(nil),      // 11: area.workflow.v1.ServiceRequirement
-	(NodeKind)(0),                   // 12: area.workflow.v1.NodeKind
-	(*WorkflowSetting)(nil),         // 13: area.workflow.v1.WorkflowSetting
-	(*Workflow)(nil),                // 14: area.workflow.v1.Workflow
-	(*structpb.Struct)(nil),         // 15: google.protobuf.Struct
+	(*GetTemplateCardRequest)(nil),  // 5: area.workflow.v1.GetTemplateCardRequest
+	(*GetTemplateCardResponse)(nil), // 6: area.workflow.v1.GetTemplateCardResponse
+	(*TemplateStep)(nil),            // 7: area.workflow.v1.TemplateStep
+	(*TemplateSetting)(nil),         // 8: area.workflow.v1.TemplateSetting
+	(*InstallTemplateRequest)(nil),  // 9: area.workflow.v1.InstallTemplateRequest
+	(*InstallTemplateResponse)(nil), // 10: area.workflow.v1.InstallTemplateResponse
+	nil,                             // 11: area.workflow.v1.InstallTemplateRequest.ParamsEntry
+	(*WorkflowText)(nil),            // 12: area.workflow.v1.WorkflowText
+	(*ServiceRequirement)(nil),      // 13: area.workflow.v1.ServiceRequirement
+	(NodeKind)(0),                   // 14: area.workflow.v1.NodeKind
+	(*WorkflowSetting)(nil),         // 15: area.workflow.v1.WorkflowSetting
+	(*Workflow)(nil),                // 16: area.workflow.v1.Workflow
+	(*structpb.Struct)(nil),         // 17: google.protobuf.Struct
 }
 var file_area_workflow_v1_template_proto_depIdxs = []int32{
 	2,  // 0: area.workflow.v1.ListTemplatesResponse.templates:type_name -> area.workflow.v1.Template
-	10, // 1: area.workflow.v1.Template.name:type_name -> area.workflow.v1.WorkflowText
-	10, // 2: area.workflow.v1.Template.summary:type_name -> area.workflow.v1.WorkflowText
+	12, // 1: area.workflow.v1.Template.name:type_name -> area.workflow.v1.WorkflowText
+	12, // 2: area.workflow.v1.Template.summary:type_name -> area.workflow.v1.WorkflowText
 	2,  // 3: area.workflow.v1.GetTemplateResponse.template:type_name -> area.workflow.v1.Template
-	10, // 4: area.workflow.v1.GetTemplateResponse.description:type_name -> area.workflow.v1.WorkflowText
-	5,  // 5: area.workflow.v1.GetTemplateResponse.steps:type_name -> area.workflow.v1.TemplateStep
-	11, // 6: area.workflow.v1.GetTemplateResponse.services:type_name -> area.workflow.v1.ServiceRequirement
-	6,  // 7: area.workflow.v1.GetTemplateResponse.settings:type_name -> area.workflow.v1.TemplateSetting
-	12, // 8: area.workflow.v1.TemplateStep.kind:type_name -> area.workflow.v1.NodeKind
-	10, // 9: area.workflow.v1.TemplateStep.title:type_name -> area.workflow.v1.WorkflowText
-	13, // 10: area.workflow.v1.TemplateSetting.setting:type_name -> area.workflow.v1.WorkflowSetting
-	10, // 11: area.workflow.v1.TemplateSetting.suggestion:type_name -> area.workflow.v1.WorkflowText
-	9,  // 12: area.workflow.v1.InstallTemplateRequest.params:type_name -> area.workflow.v1.InstallTemplateRequest.ParamsEntry
-	14, // 13: area.workflow.v1.InstallTemplateResponse.workflow:type_name -> area.workflow.v1.Workflow
-	15, // 14: area.workflow.v1.InstallTemplateRequest.ParamsEntry.value:type_name -> google.protobuf.Struct
-	0,  // 15: area.workflow.v1.TemplateService.ListTemplates:input_type -> area.workflow.v1.ListTemplatesRequest
-	3,  // 16: area.workflow.v1.TemplateService.GetTemplate:input_type -> area.workflow.v1.GetTemplateRequest
-	7,  // 17: area.workflow.v1.TemplateService.InstallTemplate:input_type -> area.workflow.v1.InstallTemplateRequest
-	1,  // 18: area.workflow.v1.TemplateService.ListTemplates:output_type -> area.workflow.v1.ListTemplatesResponse
-	4,  // 19: area.workflow.v1.TemplateService.GetTemplate:output_type -> area.workflow.v1.GetTemplateResponse
-	8,  // 20: area.workflow.v1.TemplateService.InstallTemplate:output_type -> area.workflow.v1.InstallTemplateResponse
-	18, // [18:21] is the sub-list for method output_type
-	15, // [15:18] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	12, // 4: area.workflow.v1.GetTemplateResponse.description:type_name -> area.workflow.v1.WorkflowText
+	7,  // 5: area.workflow.v1.GetTemplateResponse.steps:type_name -> area.workflow.v1.TemplateStep
+	13, // 6: area.workflow.v1.GetTemplateResponse.services:type_name -> area.workflow.v1.ServiceRequirement
+	8,  // 7: area.workflow.v1.GetTemplateResponse.settings:type_name -> area.workflow.v1.TemplateSetting
+	2,  // 8: area.workflow.v1.GetTemplateCardResponse.template:type_name -> area.workflow.v1.Template
+	14, // 9: area.workflow.v1.TemplateStep.kind:type_name -> area.workflow.v1.NodeKind
+	12, // 10: area.workflow.v1.TemplateStep.title:type_name -> area.workflow.v1.WorkflowText
+	15, // 11: area.workflow.v1.TemplateSetting.setting:type_name -> area.workflow.v1.WorkflowSetting
+	12, // 12: area.workflow.v1.TemplateSetting.suggestion:type_name -> area.workflow.v1.WorkflowText
+	11, // 13: area.workflow.v1.InstallTemplateRequest.params:type_name -> area.workflow.v1.InstallTemplateRequest.ParamsEntry
+	16, // 14: area.workflow.v1.InstallTemplateResponse.workflow:type_name -> area.workflow.v1.Workflow
+	17, // 15: area.workflow.v1.InstallTemplateRequest.ParamsEntry.value:type_name -> google.protobuf.Struct
+	0,  // 16: area.workflow.v1.TemplateService.ListTemplates:input_type -> area.workflow.v1.ListTemplatesRequest
+	3,  // 17: area.workflow.v1.TemplateService.GetTemplate:input_type -> area.workflow.v1.GetTemplateRequest
+	5,  // 18: area.workflow.v1.TemplateService.GetTemplateCard:input_type -> area.workflow.v1.GetTemplateCardRequest
+	9,  // 19: area.workflow.v1.TemplateService.InstallTemplate:input_type -> area.workflow.v1.InstallTemplateRequest
+	1,  // 20: area.workflow.v1.TemplateService.ListTemplates:output_type -> area.workflow.v1.ListTemplatesResponse
+	4,  // 21: area.workflow.v1.TemplateService.GetTemplate:output_type -> area.workflow.v1.GetTemplateResponse
+	6,  // 22: area.workflow.v1.TemplateService.GetTemplateCard:output_type -> area.workflow.v1.GetTemplateCardResponse
+	10, // 23: area.workflow.v1.TemplateService.InstallTemplate:output_type -> area.workflow.v1.InstallTemplateResponse
+	20, // [20:24] is the sub-list for method output_type
+	16, // [16:20] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_area_workflow_v1_template_proto_init() }
@@ -820,7 +920,7 @@ func file_area_workflow_v1_template_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_area_workflow_v1_template_proto_rawDesc), len(file_area_workflow_v1_template_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

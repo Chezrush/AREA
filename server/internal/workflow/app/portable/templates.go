@@ -182,6 +182,12 @@ func (t *Templates) Get(ctx context.Context, slug string) (Detail, error) {
 	return detail, nil
 }
 
+// Card returns what a list shows of a published template.
+func (t *Templates) Card(ctx context.Context, slug string) (Card, error) {
+	_, card, err := t.find(ctx, slug)
+	return card, err
+}
+
 // Install creates a workflow of the user from a published template, like Import does
 // from a file. A setting that the order does not name takes the suggestion of the
 // template, in language; one given empty stays empty.

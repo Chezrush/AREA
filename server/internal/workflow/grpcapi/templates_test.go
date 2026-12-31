@@ -2,6 +2,7 @@ package grpcapi_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -190,5 +191,32 @@ func TestARefusedInstallCreatesNothing(t *testing.T) {
 	wantStatus(t, install(&workflowv1.InstallTemplateRequest{Params: folder(t, "mine")}), codes.NotFound, "store.not_found")
 	if n := e.count(t, "workflows"); n != 0 {
 		t.Errorf("%d workflows created", n)
+	}
+}
+
+func TestGetTemplateCard(t *testing.T) {
+	e := newEnv(t)
+	templates := e.templates(t)
+	res, err := templates.GetTemplateCard(t.Context(), &workflowv1.GetTemplateCardRequest{Slug: "notes"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := res.GetTemplate(); got.GetSlug() != "notes" || got.GetName().GetFr() == "" || len(got.GetProviderIds()) == 0 {
+		t.Errorf("card %v", got)
+	}
+	_, err = templates.GetTemplateCard(t.Context(), &workflowv1.GetTemplateCardRequest{Slug: "other"})
+	wantStatus(t, err, codes.NotFound, "store.not_found")
+	if _, err := e.pool.Exec(t.Context(), "INSERT INTO template_listings (id, slug, published) VALUES (uuidv7(), 'notes', false)"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = templates.GetTemplateCard(t.Context(), &workflowv1.GetTemplateCardRequest{Slug: "notes"})
+	wantStatus(t, err, codes.NotFound, "store.not_found")
+}
+
+// The methods without a token are listed one by one: adding one is a decision.
+func TestAnonymousMethods(t *testing.T) {
+	want := []string{"/area.workflow.v1.WorkflowService/GetVersion", "/area.workflow.v1.TemplateService/GetTemplateCard"}
+	if got := grpcapi.AnonymousMethods(); !slices.Equal(got, want) {
+		t.Errorf("anonymous methods: %v", got)
 	}
 }

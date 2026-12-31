@@ -9,8 +9,8 @@ import "google/protobuf/struct.proto";
 // TemplateService is the official Store: the templates of the repository, reviewed
 // like code, minus those that the team has unpublished.
 //
-// Caller: gateway. Every method needs the signed internal token of a user. Errors
-// follow the rules of WorkflowService.
+// Caller: gateway. Every method but GetTemplateCard needs the signed internal token of
+// a user. Errors follow the rules of WorkflowService.
 service TemplateService {
   // ListTemplates returns the published templates that match every given filter,
   // the featured ones first, then in the order of their slugs.
@@ -23,6 +23,12 @@ service TemplateService {
   //
   // Errors: NOT_FOUND (store.not_found: unknown or unpublished), UNAVAILABLE.
   rpc GetTemplate(GetTemplateRequest) returns (GetTemplateResponse);
+
+  // GetTemplateCard returns what a list shows of a published template. It needs no
+  // token: the messengers that ask for the picture of a template have no session.
+  //
+  // Errors: NOT_FOUND (store.not_found: unknown or unpublished), UNAVAILABLE.
+  rpc GetTemplateCard(GetTemplateCardRequest) returns (GetTemplateCardResponse);
 
   // InstallTemplate creates a workflow of the user from a published template,
   // through the checks of Create. A refusal creates nothing. Like Create,
@@ -88,6 +94,16 @@ message GetTemplateResponse {
   // One entry per service, in the order of the steps.
   repeated ServiceRequirement services = 4;
   repeated TemplateSetting settings = 5;
+}
+
+// GetTemplateCardRequest names the template.
+message GetTemplateCardRequest {
+  string slug = 1;
+}
+
+// GetTemplateCardResponse is the template without anything of a user.
+message GetTemplateCardResponse {
+  Template template = 1;
 }
 
 // TemplateStep is a node of a template, in order.
