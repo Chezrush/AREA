@@ -17,7 +17,7 @@ the format, version 1. The JSON Schema of the file is `WorkflowFile` in
 | `format` | Always `area.workflow` |
 | `formatVersion` | `1` |
 | `name`, `description` | Those of the workflow. `description` is absent when there is none |
-| `graph` | `nodes` and `edges`, with the same fields and values as in the API: the steps, their order, the condition, the texts and the inserted values (`{{ trigger.title }}`) |
+| `graph` | `nodes` and `edges`, with the same fields and values as in the API: the steps, their order, the condition, the reviews, the texts and the inserted values (`{{ trigger.title }}`) |
 | `settings` | The parameters left out, as `{ "nodeId", "param" }`: whoever imports the file fills them in. Absent when there is none |
 | `integrity` | `{ "algorithm": "sha256", "digest": "<64 hexadecimal digits>" }` |
 
@@ -66,7 +66,9 @@ from AREA".
 - A server reads the version it writes and the one before. Today there is only version 1.
 - A version it does not know, older or newer, is refused, and the error names the version. A file is
   never read in part.
-- A field that version 1 does not describe is refused too: nothing in a file is ignored in silence.
+- A field that version 1 does not describe is refused too: nothing in a file is ignored in silence. This is
+  why the `review` nodes kept version 1: a server from before them refuses such a file, it cannot misread it.
+- `onTimeout` of a `review` is optional in the API and required in a file, which has no default value.
 - A new version comes with a new golden file. The one of the version before stays, and proves that it is
   still read.
 

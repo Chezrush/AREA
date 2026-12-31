@@ -133,7 +133,13 @@ An option source gives the choices of a parameter, such as the repositories of t
 
 ## Add a node type
 
-Not pluggable yet. The kinds `trigger`, `reaction` and `condition` are fixed in `server/api/openapi.yaml` (`kind` enum), in `NodeKind` of `server/proto/area/workflow/v1/workflow.proto`, in `server/internal/workflow/validation/` and in the run code of `server/internal/engine/`: a new kind changes all of them, the engine included.
+Not pluggable yet: the kinds `trigger`, `reaction`, `condition` and `review` are fixed in the code, the engine included. A new kind changes, in this order:
+
+1. The contracts: the four `kind` enums and `Node` of `server/api/openapi.yaml`, `NodeKind` and `Node` of `server/proto/area/workflow/v1/workflow.proto`, then `make gen` and `pnpm --filter @area/api-client gen`.
+2. The checks on save, in `server/internal/workflow/validation/`: the fields of the node, the branches that leave it and the keys that it publishes.
+3. The copies of a node, which lose a field that they do not know: `server/internal/gateway/httpapi/workflows.go`, the workflow file (`graph.go` and `decode.go` of `server/internal/workflow/app/portable/`) and `server/internal/engine/remote/grpc.go`. `server/internal/workflow/store/queries/descriptions.sql` leaves its settings out of the lists.
+4. Its execution, in `server/internal/engine/step/step.go`.
+5. The web client: `RunSteps.tsx`, `WorkflowItem.tsx` and the `runs.step` translations.
 
 ## Check the addition
 

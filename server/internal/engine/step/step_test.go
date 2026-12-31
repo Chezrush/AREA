@@ -537,14 +537,15 @@ func TestRunsThatCannotGoOn(t *testing.T) {
 	ctx := context.Background()
 	e := newEnv(t)
 
-	unknown := remote.Node{ID: "u", Kind: remote.NodeKind(99)}
-	runID := e.start(ctx, t, map[string]any{}, unknown)
-	e.drain(ctx, t)
-	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != step.CodeUnsupportedNode {
-		t.Errorf("unknown kind: %+v", s)
+	for _, kind := range []remote.NodeKind{remote.Review, 99} {
+		runID := e.start(ctx, t, map[string]any{}, remote.Node{ID: "u", Kind: kind})
+		e.drain(ctx, t)
+		if s := e.state(ctx, t, runID); s.status != "failed" || s.code != step.CodeUnsupportedNode {
+			t.Errorf("kind %d: %+v", kind, s)
+		}
 	}
 
-	runID = e.start(ctx, t, map[string]any{}, remote.Node{ID: "c", Kind: remote.Condition})
+	runID := e.start(ctx, t, map[string]any{}, remote.Node{ID: "c", Kind: remote.Condition})
 	e.drain(ctx, t)
 	if s := e.state(ctx, t, runID); s.status != "failed" || s.code != condition.CodeInvalid {
 		t.Errorf("condition without a test: %+v", s)

@@ -218,12 +218,13 @@ plus sont renvoyées. Les règles sont dans `server/internal/workflow/validation
 | Au plus 100 nœuds, déclencheur et condition compris, et 256 Kio pour le graphe dans son encodage protobuf ; contrôlé en premier et signalé seul | `validation.too_long` |
 | Au plus 50 références dans une valeur | `validation.too_long` |
 | Identifiants de nœud uniques ; `trigger` est celui du déclencheur et d'aucun autre nœud | `workflow.invalid_node_id` (`validation.format` pour un identifiant mal formé) |
-| Une arête relie deux nœuds connus ; une arête par nœud et par branche ; `true` ou `false` en sortie de condition, `next` ailleurs ; aucune vers le déclencheur | `workflow.invalid_edge` |
+| Une arête relie deux nœuds connus ; une arête par nœud et par branche ; `true` ou `false` en sortie de condition, `next` ailleurs ; aucune vers le déclencheur ; une validation est toujours suivie d'un nœud | `workflow.invalid_edge` |
 | Les branches ne se rejoignent jamais, pas de cycle, chaque nœud est atteint depuis le déclencheur | `workflow.merge`, `workflow.cycle`, `workflow.unreachable_node` |
 | Au plus une condition, donc aucune imbriquée ; chaque branche peut être vide | `workflow.second_condition` |
 | Le composant est au catalogue : une action pour le déclencheur, une réaction sinon | `workflow.unknown_component` |
 | Les paramètres suivent le schéma du composant : obligatoires, déclarés, type, `enum`, longueurs, bornes, `pattern`, et les formats `email`, `uri`, `uuid`, `date` et `date-time` | `workflow.invalid_param` |
-| Une référence nomme une clé publiée par un nœud qui s'exécute toujours avant ; le déclencheur n'en prend aucune ; la valeur d'une condition est exactement une référence | `workflow.invalid_reference`, `template.syntax` |
+| Une référence nomme une clé publiée par un nœud qui s'exécute toujours avant ; le déclencheur n'en prend aucune ; la valeur d'une condition ou d'une validation est exactement une référence | `workflow.invalid_reference`, `template.syntax` |
+| Une validation attend de 1 minute à 30 jours (43200 minutes) ; sans réponse elle est `expired` (par défaut), `rejected` ou `approved` | `validation.invalid` |
 | `exists` et `is_empty` ne prennent pas de valeur à comparer, les autres opérateurs en exigent une | `validation.required`, `validation.invalid` |
 | Aucun caractère nul : PostgreSQL n'en stocke pas | `validation.invalid` |
 
@@ -352,6 +353,8 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
 4. Chaque tâche exécute une étape. Son résultat est enregistré avant la mise en file de la suivante.
 5. Un nœud condition compare une valeur publiée à un littéral avec une liste fermée d'opérateurs, puis
    suit sa branche `true` ou `false`. Les branches ne se rejoignent jamais.
+   Un nœud de validation (`kind: review`) s'enregistre, s'exporte et s'importe, mais le moteur n'attend pas
+   encore dessus : son étape échoue avec `step.unsupported_node`, et rien ne s'exécute après.
 6. Les références comme `{{ trigger.subject }}` sont remplacées par simple substitution de chaîne. Rien
    de ce que l'utilisateur écrit n'est évalué.
 
