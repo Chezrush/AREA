@@ -359,8 +359,17 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
    `GET /v1/reviews` liste les validations de l'utilisateur : celles qui attendent, l'échéance la plus proche
    d'abord, ou avec `status=decided` celles déjà décidées, la plus récente d'abord. Chacune donne la valeur,
    son workflow et l'étape qui la recevrait. Une liste coupe la valeur à 1 000 caractères, pour qu'une page
-   tienne dans un message gRPC ; `GET /v1/reviews/{reviewId}` la donne en entier. Répondre à une validation
-   et appliquer son échéance sont **prévus** : d'ici là, un run suspendu le reste.
+   tienne dans un message gRPC ; `GET /v1/reviews/{reviewId}` la donne en entier.
+   `POST /v1/reviews/{reviewId}/approve` et `/reject` y répondent, en une seule transaction qui verrouille le
+   run. Une approbation enregistre les sorties du nœud, dont la valeur telle que l'utilisateur a pu la
+   modifier, repasse le run à `running` et met l'étape suivante en file. Un refus termine le run en
+   `rejected`, ce qui n'est pas un échec : il ne laisse pas de dead letter, et `gateway` donne les étapes
+   suivantes comme `not_approved`. La même réponse une seconde fois renvoie la première, et la réponse
+   contraire donne `409 review.already_decided`. Un texte modifié est utilisé tel quel : ses références ne
+   sont pas remplacées. Seul le client web peut répondre : une session bearer, celle du client mobile,
+   reçoit `403 auth.forbidden`.
+   Passé son échéance, une validation donne `409 review.expired`. Terminer son run à ce moment-là est
+   **prévu** (#347) : d'ici là, un tel run reste suspendu.
 6. Les références comme `{{ trigger.subject }}` sont remplacées par simple substitution de chaîne. Rien
    de ce que l'utilisateur écrit n'est évalué.
 
@@ -370,8 +379,8 @@ un trigger de la base refuse de le modifier ou de le supprimer, et un second ref
 modifier ou de supprimer une étape d'un run terminé. Ces triggers protègent contre les bugs de
 l'application, pas contre le rôle propriétaire des tables, qui pourrait les supprimer
 ([ADR 0026](../adr/0026-persistence-as-built.md)). Le schéma accepte les huit états, mais
-le moteur ne pose aujourd'hui que `queued`, `running`, `retrying`, `suspended`, `succeeded` et `failed` :
-`rejected` et `expired` sont les fins d'une revue humaine, qui sont **prévues**.
+le moteur ne pose aujourd'hui que `queued`, `running`, `retrying`, `suspended`, `succeeded`, `failed` et
+`rejected` : `expired`, la fin d'une revue humaine restée sans réponse, est **prévu** (#347).
 
 ## 6. Sémantique d'échec
 

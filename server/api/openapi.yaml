@@ -1973,6 +1973,79 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         default: { $ref: "#/components/responses/Error" }
 
+  /v1/reviews/{reviewId}/approve:
+    post:
+      operationId: approveReview
+      tags: [Reviews]
+      summary: Approve a review, with a changed value or not
+      description: |
+        The run goes on from the step after the review, which receives `value`, or the value under review
+        without it. The text is used as it is: a reference written in it is not replaced. Approving again
+        returns the first approval and its value.
+
+        Only the web client may answer: with a bearer session, `auth.forbidden`. Codes:
+        `auth.unauthenticated`, `review.not_found`, `review.already_decided` (it was rejected),
+        `review.expired` (its deadline has passed), `request.validation_failed`.
+      parameters:
+        - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                value:
+                  type: string
+                  minLength: 1
+                  maxLength: 10000
+                  description: Replaces the value under review. A blank text is refused.
+      responses:
+        "200":
+          description: The review with its decision.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationFailed" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /v1/reviews/{reviewId}/reject:
+    post:
+      operationId: rejectReview
+      tags: [Reviews]
+      summary: Reject a review
+      description: |
+        The run ends as `rejected`: nothing after the review runs, and it is not a failure. Rejecting again
+        returns the first refusal.
+
+        Only the web client may answer: with a bearer session, `auth.forbidden`. Codes:
+        `auth.unauthenticated`, `review.not_found`, `review.already_decided` (it was approved),
+        `review.expired` (its deadline has passed).
+      parameters:
+        - { name: reviewId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The review with its decision.
+          headers:
+            X-Request-ID: { $ref: "#/components/headers/RequestID" }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Review" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        default: { $ref: "#/components/responses/Error" }
+
   /v1/dead-letters/{deadLetterId}/replay:
     post:
       operationId: replayDeadLetter
@@ -2114,7 +2187,7 @@ components:
         The credentials are valid but the account may not do this. On a sensitive account action,
         `auth.reauthentication_required`: confirm who you are on `/v1/auth/reauthenticate`, then retry.
         `auth.factor_required` when a staff member tries to remove their second factor, or to use
-        passkeys without TOTP.
+        passkeys without TOTP. `auth.forbidden` when a review is answered outside the web client.
       headers:
         X-Request-ID: { $ref: "#/components/headers/RequestID" }
       content:
@@ -3109,10 +3182,10 @@ components:
         nodeId: { $ref: "#/components/schemas/NodeId" }
         reason:
           type: string
-          enum: [previous_failed, branch_not_taken]
+          enum: [previous_failed, branch_not_taken, not_approved]
           description: |
             `previous_failed`: a step before it failed. `branch_not_taken`: it is on the branch that the
-            condition did not take.
+            condition did not take. `not_approved`: the review before it was rejected, or expired.
     StepAttempt:
       type: object
       required: [attempt, at]
@@ -3336,7 +3409,12 @@ components:
             1,000 characters.
         valueTruncated:
           type: boolean
-          description: Whether `value` was cut. Read the review to get all of it.
+          description: Whether `value` or `editedValue` was cut. Read the review to get all of it.
+        editedValue:
+          type: string
+          description: |
+            What the next steps received in place of `value`. Absent when the user did not change it. Cut
+            as `value` is.
         onTimeout:
           type: string
           enum: [expired, rejected, approved]

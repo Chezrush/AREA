@@ -104,6 +104,14 @@ func TestAFailedRunNamesTheNodesThatEngineCouldNotRecord(t *testing.T) {
 			[]*enginev1.Step{step("trigger", succeeded, nil), step("c", succeeded, map[string]any{"result": false}), step("2", broken, nil)},
 			[]httpapi.SkippedStep{{NodeId: "d", Reason: branch}},
 		},
+		"rejected in review": {
+			enginev1.RunStatus_RUN_STATUS_REJECTED,
+			[]*enginev1.Step{step("trigger", succeeded, nil), step("c", succeeded, map[string]any{"result": true})},
+			[]httpapi.SkippedStep{{NodeId: "d", Reason: httpapi.SkippedStepReasonNotApproved}, {NodeId: "2", Reason: branch}},
+		},
+		"expired in review": {enginev1.RunStatus_RUN_STATUS_EXPIRED, []*enginev1.Step{step("trigger", succeeded, nil), step("c", succeeded, nil)}, []httpapi.SkippedStep{
+			{NodeId: "d", Reason: httpapi.SkippedStepReasonNotApproved}, {NodeId: "2", Reason: httpapi.SkippedStepReasonNotApproved},
+		}},
 		"not finished": {enginev1.RunStatus_RUN_STATUS_RETRYING, []*enginev1.Step{step("trigger", enginev1.StepStatus_STEP_STATUS_RETRYING, nil)}, []httpapi.SkippedStep{}},
 	} {
 		t.Run(name, func(t *testing.T) {

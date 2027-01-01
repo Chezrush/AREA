@@ -22,7 +22,7 @@ import (
 func TestLatestRuns(t *testing.T) {
 	ctx := context.Background()
 	pool := storetest.NewPool(t)
-	srv := grpcapi.New(nil, nil, runs.New(pool, clock.System{}), slog.New(slog.DiscardHandler))
+	srv := grpcapi.New(nil, nil, runs.New(pool, clock.System{}), nil, slog.New(slog.DiscardHandler))
 	at := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
 
 	user, stranger, hook := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()

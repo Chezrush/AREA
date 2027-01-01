@@ -23,7 +23,7 @@ func TestGetRunStats(t *testing.T) {
 	ctx := context.Background()
 	pool := storetest.NewPool(t)
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
-	srv := grpcapi.New(nil, nil, runs.New(pool, clock.NewFake(now)), slog.New(slog.DiscardHandler))
+	srv := grpcapi.New(nil, nil, runs.New(pool, clock.NewFake(now)), nil, slog.New(slog.DiscardHandler))
 
 	user, hook, event, workflow := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	_, err := pool.Exec(ctx, `

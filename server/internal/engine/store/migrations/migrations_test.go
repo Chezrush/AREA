@@ -179,8 +179,8 @@ func TestReviewsOfAFinishedRunCannotChange(t *testing.T) {
 	if _, err := pool.Exec(ctx, `INSERT INTO run_steps (id, run_id, node_id) VALUES (gen_random_uuid(), $1, 'r')`, id); err != nil {
 		t.Fatal(err)
 	}
-	const insert = `INSERT INTO reviews (id, run_id, user_id, node_id, status, value, on_timeout, expires_at, created_at)
-VALUES (gen_random_uuid(), $1, gen_random_uuid(), 'r', $2, 'Hello', $3, now(), now())`
+	const insert = `INSERT INTO reviews (id, run_id, user_id, node_id, next_node_id, status, value, on_timeout, expires_at, created_at)
+VALUES (gen_random_uuid(), $1, gen_random_uuid(), 'r', 'n', $2, 'Hello', $3, now(), now())`
 	for _, wrong := range [][]any{{id, "maybe", "expired"}, {id, "pending", "pending"}} {
 		if _, err := pool.Exec(ctx, insert, wrong...); pgCode(err) != "23514" {
 			t.Errorf("insert %v: %v, want a check violation", wrong, err)
@@ -194,6 +194,9 @@ VALUES (gen_random_uuid(), $1, gen_random_uuid(), 'r', $2, 'Hello', $3, now(), n
 	}
 	if _, err := pool.Exec(ctx, `UPDATE reviews SET status = 'rejected' WHERE run_id = $1`, id); pgCode(err) != "23514" {
 		t.Errorf("a decision without its date: %v, want a check violation", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE reviews SET status = 'rejected', decided_at = now(), edited_value = 'x' WHERE run_id = $1`, id); pgCode(err) != "23514" {
+		t.Errorf("a refusal with a value: %v, want a check violation", err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE reviews SET status = 'rejected', decided_at = now() WHERE run_id = $1`, id); err != nil {
 		t.Fatalf("decide: %v", err)

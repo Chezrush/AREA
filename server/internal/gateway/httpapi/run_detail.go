@@ -23,15 +23,21 @@ func skippedSteps(run *enginev1.Run, nodes []*workflowv1.NodeDescription) []Skip
 		}
 		skipped = append(skipped, SkippedStep{NodeId: step.GetNodeId(), Reason: reason})
 	}
-	if run.GetStatus() == enginev1.RunStatus_RUN_STATUS_FAILED {
-		skipped = append(skipped, unrecordedSteps(run.GetSteps(), nodes)...)
+	// Engine ends a rejected or expired run without reading its graph.
+	ended := map[enginev1.RunStatus]SkippedStepReason{
+		enginev1.RunStatus_RUN_STATUS_FAILED:   SkippedStepReasonPreviousFailed,
+		enginev1.RunStatus_RUN_STATUS_REJECTED: SkippedStepReasonNotApproved,
+		enginev1.RunStatus_RUN_STATUS_EXPIRED:  SkippedStepReasonNotApproved,
+	}
+	if reason, stopped := ended[run.GetStatus()]; stopped {
+		skipped = append(skipped, unrecordedSteps(run.GetSteps(), nodes, reason)...)
 	}
 	return skipped
 }
 
-// unrecordedSteps lists the nodes of a failed run without any step: engine could
-// not read the graph to record them, or was too old to do it.
-func unrecordedSteps(steps []*enginev1.Step, nodes []*workflowv1.NodeDescription) []SkippedStep {
+// unrecordedSteps lists the nodes of a run without any step, skipped as the run ended:
+// engine did not read the graph to record them, or was too old to do it.
+func unrecordedSteps(steps []*enginev1.Step, nodes []*workflowv1.NodeDescription, ended SkippedStepReason) []SkippedStep {
 	done := make(map[string]*enginev1.Step, len(steps))
 	for _, step := range steps {
 		done[step.GetNodeId()] = step
@@ -54,7 +60,7 @@ func unrecordedSteps(steps []*enginev1.Step, nodes []*workflowv1.NodeDescription
 		if done[n.GetId()] != nil {
 			continue
 		}
-		reason := SkippedStepReasonPreviousFailed
+		reason := ended
 		if branch := n.GetBranch(); branch != workflowv1.Branch_BRANCH_UNSPECIFIED && branch == ruledOut {
 			reason = SkippedStepReasonBranchNotTaken
 		}

@@ -33,7 +33,7 @@ func TestRecordEvents(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := grpcapi.New(ingest.New(pool, q), hooks.New(pool, clock.System{}, time.Minute), runs.New(pool, clock.System{}), slog.New(slog.DiscardHandler))
+	srv := grpcapi.New(ingest.New(pool, q), hooks.New(pool, clock.System{}, time.Minute), runs.New(pool, clock.System{}), nil, slog.New(slog.DiscardHandler))
 
 	hook := uuid.NewV7()
 	_, err = pool.Exec(ctx, `
@@ -83,7 +83,7 @@ VALUES ($1, gen_random_uuid(), 1, gen_random_uuid(), gen_random_uuid(), 'trigger
 func TestSetHook(t *testing.T) {
 	ctx := context.Background()
 	pool := storetest.NewPool(t)
-	srv := grpcapi.New(nil, hooks.New(pool, clock.System{}, time.Minute), nil, slog.New(slog.DiscardHandler))
+	srv := grpcapi.New(nil, hooks.New(pool, clock.System{}, time.Minute), nil, nil, slog.New(slog.DiscardHandler))
 
 	params, _ := structpb.NewStruct(map[string]any{"repo": "a/b"})
 	valid := func() *enginev1.SetHookRequest {
@@ -149,7 +149,7 @@ func TestRunHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := grpcapi.New(ingest.New(pool, q), nil, runs.New(pool, clock.System{}), slog.New(slog.DiscardHandler))
+	srv := grpcapi.New(ingest.New(pool, q), nil, runs.New(pool, clock.System{}), nil, slog.New(slog.DiscardHandler))
 
 	user, hook, workflow := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	_, err = pool.Exec(ctx, `

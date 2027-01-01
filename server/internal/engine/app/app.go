@@ -140,7 +140,8 @@ func setupAPI(ctx context.Context, rt service.Runtime, cfg Config) (service.Proc
 		pool.Close()
 		return service.Process{}, err
 	}
-	enginev1.RegisterEngineServiceServer(rt.GRPC, grpcapi.New(ingest.New(pool, q), hooks.New(pool, clock.System{}, cfg.PollInterval), runs.New(pool, clock.System{}), rt.Logger))
+	enginev1.RegisterEngineServiceServer(rt.GRPC, grpcapi.New(ingest.New(pool, q), hooks.New(pool, clock.System{}, cfg.PollInterval), runs.New(pool, clock.System{}),
+		step.NewReviews(pool, q, clock.System{}, rt.Logger), rt.Logger))
 	rt.Logger.InfoContext(ctx, "run metrics served", slog.String("metrics_addr", metricsSrv.Addr()))
 	return service.Process{
 		Run: func(ctx context.Context) error { return metricsSrv.Run(ctx, rt.ShutdownTimeout) },

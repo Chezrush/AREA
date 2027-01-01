@@ -163,7 +163,7 @@ var implemented = map[string]bool{
 	"setWorkflowEnabled": true, "deleteWorkflow": true, "duplicateWorkflow": true, "exportWorkflow": true,
 	"listWorkflowVersions": true, "getWorkflowVersion": true, "restoreWorkflowVersion": true, "listRuns": true,
 	"startRun": true, "listAllRuns": true, "countRuns": true, "getRun": true,
-	"getRunStats": true, "listDeadLetters": true, "getDeadLetter": true, "replayRun": true, "listReviews": true, "getReview": true,
+	"getRunStats": true, "listDeadLetters": true, "getDeadLetter": true, "replayRun": true, "listReviews": true, "getReview": true, "approveReview": true, "rejectReview": true,
 	"replayDeadLetter": true, "importWorkflow": true, "listTemplates": true, "getTemplate": true,
 	"installTemplate": true,
 	"getFactors":      true, "startTotpEnrolment": true, "confirmTotpEnrolment": true, "disableTotp": true,
@@ -183,6 +183,7 @@ var validBodies = map[string]string{ //nolint:gosec // G101: made-up bodies, not
 	"importWorkflow":     `{"file":{}}`,
 	"installTemplate":    `{}`,
 	"setWorkflowEnabled": `{"enabled":true}`,
+	"approveReview":      `{"value":"Edited"}`,
 
 	"confirmTotpEnrolment": `{"code":"123456"}`,
 	"registerPasskey":      registerPasskeyBody,

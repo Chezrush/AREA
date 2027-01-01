@@ -33,6 +33,7 @@ const (
 const (
 	AuthUnauthenticated          Code = "auth.unauthenticated"
 	AuthInvalidCredentials       Code = "auth.invalid_credentials" //nolint:gosec // G101: an error code, not a credential
+	AuthForbidden                Code = "auth.forbidden"
 	AuthEmailNotConfirmed        Code = "auth.email_not_confirmed"
 	AuthInvalidConfirmationToken Code = "auth.invalid_confirmation_token" //nolint:gosec // G101: an error code, not a credential
 	AuthInvalidResetToken        Code = "auth.invalid_reset_token"        //nolint:gosec // G101: an error code, not a credential
@@ -71,6 +72,8 @@ const (
 	RunAlreadyReplayed           Code = "run.already_replayed"
 	DeadLetterNotFound           Code = "dead_letter.not_found"
 	ReviewNotFound               Code = "review.not_found"
+	ReviewAlreadyDecided         Code = "review.already_decided"
+	ReviewExpired                Code = "review.expired"
 	RunRateLimited               Code = "run.rate_limited"
 	HookNotFound                 Code = "hook.not_found"
 	HookInvalidID                Code = "hook.invalid_id"
@@ -124,6 +127,7 @@ var table = map[Code]mapping{
 
 	AuthUnauthenticated:          {codes.Unauthenticated, http.StatusUnauthorized},
 	AuthInvalidCredentials:       {codes.Unauthenticated, http.StatusUnauthorized},
+	AuthForbidden:                {codes.PermissionDenied, http.StatusForbidden},
 	AuthEmailNotConfirmed:        {codes.PermissionDenied, http.StatusForbidden},
 	AuthInvalidConfirmationToken: {codes.InvalidArgument, http.StatusUnprocessableEntity},
 	AuthInvalidResetToken:        {codes.InvalidArgument, http.StatusUnprocessableEntity},
@@ -162,6 +166,8 @@ var table = map[Code]mapping{
 	RunAlreadyReplayed:           {codes.FailedPrecondition, http.StatusConflict},
 	DeadLetterNotFound:           {codes.NotFound, http.StatusNotFound},
 	ReviewNotFound:               {codes.NotFound, http.StatusNotFound},
+	ReviewAlreadyDecided:         {codes.FailedPrecondition, http.StatusConflict},
+	ReviewExpired:                {codes.FailedPrecondition, http.StatusConflict},
 	RunRateLimited:               {codes.ResourceExhausted, http.StatusTooManyRequests},
 	HookNotFound:                 {codes.NotFound, http.StatusNotFound},
 	HookInvalidID:                {codes.InvalidArgument, http.StatusBadRequest},

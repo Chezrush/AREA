@@ -17,6 +17,7 @@ import (
 	"github.com/Chezrush/AREA/server/internal/engine/hooks"
 	"github.com/Chezrush/AREA/server/internal/engine/ingest"
 	"github.com/Chezrush/AREA/server/internal/engine/runs"
+	"github.com/Chezrush/AREA/server/internal/engine/step"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 )
@@ -26,15 +27,16 @@ const errorDomain = "area.engine"
 // Server implements EngineService.
 type Server struct {
 	enginev1.UnimplementedEngineServiceServer
-	ingest *ingest.Ingest
-	hooks  *hooks.Store
-	runs   *runs.Store
-	logger *slog.Logger
+	ingest  *ingest.Ingest
+	hooks   *hooks.Store
+	runs    *runs.Store
+	reviews *step.Reviews
+	logger  *slog.Logger
 }
 
 // New returns the engine gRPC server.
-func New(in *ingest.Ingest, hk *hooks.Store, rs *runs.Store, logger *slog.Logger) *Server {
-	return &Server{ingest: in, hooks: hk, runs: rs, logger: logger}
+func New(in *ingest.Ingest, hk *hooks.Store, rs *runs.Store, rv *step.Reviews, logger *slog.Logger) *Server {
+	return &Server{ingest: in, hooks: hk, runs: rs, reviews: rv, logger: logger}
 }
 
 // SetHook stores the desired state of a workflow's hook.
