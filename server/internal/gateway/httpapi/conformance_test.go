@@ -239,6 +239,19 @@ var operationCodes = map[string]map[int][]string{
 	"getDeadLetter":   {401: {"auth.unauthenticated"}, 404: {"dead_letter.not_found"}},
 	"listReviews":     {401: {"auth.unauthenticated"}},
 	"getReview":       {401: {"auth.unauthenticated"}, 404: {"review.not_found"}},
+	"approveReview": {
+		401: {"auth.unauthenticated"},
+		403: {"auth.forbidden"},
+		404: {"review.not_found"},
+		409: {"review.already_decided", "review.expired"},
+		422: {"request.validation_failed"},
+	},
+	"rejectReview": {
+		401: {"auth.unauthenticated"},
+		403: {"auth.forbidden"},
+		404: {"review.not_found"},
+		409: {"review.already_decided", "review.expired"},
+	},
 	"replayRun": {
 		401: {"auth.unauthenticated"},
 		404: {"run.not_found"},
@@ -544,6 +557,8 @@ var unreachable = map[string][]string{}
 // its `default` response, or TestEveryResponseOfTheContractHasACase fails.
 func contractCases(t *testing.T) []contractCase {
 	t.Helper()
+	// The session of the web client; the other cases have the bearer one of the mobile.
+	web := map[string]string{"Cookie": "__Host-area_session=live"}
 	down := status.Error(codes.Unavailable, "down")
 	noTemplate := apperr.ToGRPC("area.workflow", apperr.New(apperr.StoreNotFound, "The Store has no such template."))
 	noWorkflow := apperr.ToGRPC("area.workflow", apperr.New(apperr.WorkflowNotFound, "No such workflow."))
@@ -724,7 +739,7 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "deletePasskey", status: 503, code: apperr.ServerUnavailable, arrange: factorsAnswer(apperr.ServerUnavailable)},
 
 		{operation: "logout", status: 204},
-		{operation: "logout", status: 204, anonymous: true, header: map[string]string{"Cookie": "__Host-area_session=live"}},
+		{operation: "logout", status: 204, anonymous: true, header: web},
 		unauthenticated("logout"),
 		{operation: "logout", status: 503, code: apperr.ServerUnavailable, arrange: func(f *fakes) { f.identity = brokenLogout{f.identity} }},
 
@@ -980,6 +995,34 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "getReview", status: 404, code: apperr.ReviewNotFound, arrange: engineAnswers(
 			apperr.ToGRPC("area.engine", apperr.New(apperr.ReviewNotFound, "no such review")))},
 		{operation: "getReview", status: 503, code: apperr.ServerUnavailable, arrange: engineAnswers(down)},
+
+		{operation: "approveReview", status: 200, anonymous: true, header: web},
+		{operation: "approveReview", status: 400, code: apperr.RequestInvalid, badID: true, anonymous: true, header: web},
+		unauthenticated("approveReview"),
+		{operation: "approveReview", status: 403, code: apperr.AuthForbidden},
+		{operation: "approveReview", status: 404, code: apperr.ReviewNotFound, anonymous: true, header: web, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.ReviewNotFound, "no such review")))},
+		{operation: "approveReview", status: 409, code: apperr.ReviewAlreadyDecided, anonymous: true, header: web, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.ReviewAlreadyDecided, "decided")))},
+		{operation: "approveReview", status: 409, code: apperr.ReviewExpired, anonymous: true, header: web, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.ReviewExpired, "expired")))},
+		{operation: "approveReview", status: 503, code: apperr.ServerUnavailable, anonymous: true, header: web, arrange: engineAnswers(down)},
+		{operation: "approveReview", status: 200, body: "{}", anonymous: true, header: web},
+		{operation: "approveReview", status: 422, code: apperr.RequestValidationFailed, body: `{"value":""}`, anonymous: true, header: web},
+		{operation: "approveReview", status: 422, code: apperr.RequestValidationFailed, body: `{"value":" "}`, anonymous: true, header: web, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.Invalid(apperr.Field{Pointer: "/value", Code: apperr.ValidationRequired})))},
+
+		{operation: "rejectReview", status: 200, anonymous: true, header: web},
+		{operation: "rejectReview", status: 400, code: apperr.RequestInvalid, badID: true, anonymous: true, header: web},
+		unauthenticated("rejectReview"),
+		{operation: "rejectReview", status: 403, code: apperr.AuthForbidden},
+		{operation: "rejectReview", status: 404, code: apperr.ReviewNotFound, anonymous: true, header: web, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.ReviewNotFound, "no such review")))},
+		{operation: "rejectReview", status: 409, code: apperr.ReviewAlreadyDecided, anonymous: true, header: web, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.ReviewAlreadyDecided, "decided")))},
+		{operation: "rejectReview", status: 409, code: apperr.ReviewExpired, anonymous: true, header: web, arrange: engineAnswers(
+			apperr.ToGRPC("area.engine", apperr.New(apperr.ReviewExpired, "expired")))},
+		{operation: "rejectReview", status: 503, code: apperr.ServerUnavailable, anonymous: true, header: web, arrange: engineAnswers(down)},
 
 		{operation: "replayRun", status: 202, header: map[string]string{"Idempotency-Key": "k"}, sends: "Location"},
 		{operation: "replayRun", status: 400, code: apperr.RequestInvalid, badID: true},

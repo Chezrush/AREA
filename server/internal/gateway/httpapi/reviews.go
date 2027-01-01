@@ -70,17 +70,60 @@ func (s *Server) GetReview(ctx context.Context, request GetReviewRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	review := res.GetReview()
-	described, err := describe(ctx, s, []*enginev1.Review{review})
-	if err != nil {
-		return nil, err
-	}
-	body, err := reviewBody(review, described[review.GetWorkflowVersionId()])
+	body, err := describedReview(ctx, s, res.GetReview())
 	if err != nil {
 		return nil, err
 	}
 	id := requestid.FromContext(ctx)
 	return GetReview200JSONResponse{Body: body, Headers: GetReview200ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// ApproveReview implements POST /v1/reviews/{reviewId}/approve.
+func (s *Server) ApproveReview(ctx context.Context, request ApproveReviewRequestObject) (ApproveReviewResponseObject, error) {
+	body, err := s.decideReview(ctx, &enginev1.DecideReviewRequest{
+		ReviewId: uuid.UUID(request.ReviewId).String(), Decision: enginev1.ReviewDecision_REVIEW_DECISION_APPROVE, EditedValue: request.Body.Value,
+	})
+	if err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	return ApproveReview200JSONResponse{Body: body, Headers: ApproveReview200ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// RejectReview implements POST /v1/reviews/{reviewId}/reject.
+func (s *Server) RejectReview(ctx context.Context, request RejectReviewRequestObject) (RejectReviewResponseObject, error) {
+	body, err := s.decideReview(ctx, &enginev1.DecideReviewRequest{
+		ReviewId: uuid.UUID(request.ReviewId).String(), Decision: enginev1.ReviewDecision_REVIEW_DECISION_REJECT,
+	})
+	if err != nil {
+		return nil, err
+	}
+	id := requestid.FromContext(ctx)
+	return RejectReview200JSONResponse{Body: body, Headers: RejectReview200ResponseHeaders{XRequestID: &id}}, nil
+}
+
+// decideReview answers a review for the web client only: the mobile one, which
+// has a bearer session, lists the reviews and does not act on them.
+func (s *Server) decideReview(ctx context.Context, ask *enginev1.DecideReviewRequest) (Review, error) {
+	if given, _ := ctx.Value(credentialKey{}).(credential); !given.fromCookie {
+		return Review{}, apperr.New(apperr.AuthForbidden, "A review is answered on the web client.")
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.runsTimeout)
+	defer cancel()
+	res, err := s.runs.DecideReview(ctx, ask)
+	if err != nil {
+		return Review{}, err
+	}
+	return describedReview(ctx, s, res.GetReview())
+}
+
+// describedReview is the body of one review, with the names of its workflow.
+func describedReview(ctx context.Context, s *Server, review *enginev1.Review) (Review, error) {
+	described, err := describe(ctx, s, []*enginev1.Review{review})
+	if err != nil {
+		return Review{}, err
+	}
+	return reviewBody(review, described[review.GetWorkflowVersionId()])
 }
 
 // reviewBody describes a review. version is nil when its workflow was deleted.
@@ -101,7 +144,8 @@ func reviewBody(review *enginev1.Review, version *workflowv1.VersionDescription)
 	body := Review{
 		Id: [16]byte(ids[0]), RunId: [16]byte(ids[1]), WorkflowId: [16]byte(ids[2]),
 		NodeId: review.GetNodeId(), Status: status, Value: review.GetValue(), ValueTruncated: review.GetValueTruncated(), OnTimeout: outcome,
-		CreatedAt: review.GetCreatedAt().AsTime(), ExpiresAt: review.GetExpiresAt().AsTime(), DecidedAt: optionalTime(review.GetDecidedAt()),
+		EditedValue: optionalString(review.GetEditedValue()),
+		CreatedAt:   review.GetCreatedAt().AsTime(), ExpiresAt: review.GetExpiresAt().AsTime(), DecidedAt: optionalTime(review.GetDecidedAt()),
 	}
 	if version == nil {
 		return body, nil

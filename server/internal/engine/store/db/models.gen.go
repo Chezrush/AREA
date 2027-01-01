@@ -49,16 +49,18 @@ type HookEvent struct {
 }
 
 type Review struct {
-	ID        pgtype.UUID
-	RunID     pgtype.UUID
-	UserID    pgtype.UUID
-	NodeID    string
-	Status    string
-	Value     string
-	OnTimeout string
-	ExpiresAt pgtype.Timestamptz
-	CreatedAt pgtype.Timestamptz
-	DecidedAt pgtype.Timestamptz
+	ID          pgtype.UUID
+	RunID       pgtype.UUID
+	UserID      pgtype.UUID
+	NodeID      string
+	Status      string
+	Value       string
+	OnTimeout   string
+	ExpiresAt   pgtype.Timestamptz
+	CreatedAt   pgtype.Timestamptz
+	DecidedAt   pgtype.Timestamptz
+	NextNodeID  string
+	EditedValue pgtype.Text
 }
 
 type Run struct {

@@ -1300,6 +1300,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/reviews/{reviewId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a review, with a changed value or not
+         * @description The run goes on from the step after the review, which receives `value`, or the value under review
+         *     without it. The text is used as it is: a reference written in it is not replaced. Approving again
+         *     returns the first approval and its value.
+         *
+         *     Only the web client may answer: with a bearer session, `auth.forbidden`. Codes:
+         *     `auth.unauthenticated`, `review.not_found`, `review.already_decided` (it was rejected),
+         *     `review.expired` (its deadline has passed), `request.validation_failed`.
+         */
+        post: operations["approveReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/reviews/{reviewId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a review
+         * @description The run ends as `rejected`: nothing after the review runs, and it is not a failure. Rejecting again
+         *     returns the first refusal.
+         *
+         *     Only the web client may answer: with a bearer session, `auth.forbidden`. Codes:
+         *     `auth.unauthenticated`, `review.not_found`, `review.already_decided` (it was approved),
+         *     `review.expired` (its deadline has passed).
+         */
+        post: operations["rejectReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/dead-letters/{deadLetterId}/replay": {
         parameters: {
             query?: never;
@@ -2061,10 +2112,10 @@ export interface components {
             nodeId: components["schemas"]["NodeId"];
             /**
              * @description `previous_failed`: a step before it failed. `branch_not_taken`: it is on the branch that the
-             *     condition did not take.
+             *     condition did not take. `not_approved`: the review before it was rejected, or expired.
              * @enum {string}
              */
-            reason: "previous_failed" | "branch_not_taken";
+            reason: "previous_failed" | "branch_not_taken" | "not_approved";
         };
         StepAttempt: {
             attempt: number;
@@ -2236,8 +2287,13 @@ export interface components {
              *     1,000 characters.
              */
             value: string;
-            /** @description Whether `value` was cut. Read the review to get all of it. */
+            /** @description Whether `value` or `editedValue` was cut. Read the review to get all of it. */
             valueTruncated: boolean;
+            /**
+             * @description What the next steps received in place of `value`. Absent when the user did not change it. Cut
+             *     as `value` is.
+             */
+            editedValue?: string;
             /**
              * @description What happens without an answer at `expiresAt`.
              * @enum {string}
@@ -2300,7 +2356,7 @@ export interface components {
          * @description The credentials are valid but the account may not do this. On a sensitive account action,
          *     `auth.reauthentication_required`: confirm who you are on `/v1/auth/reauthenticate`, then retry.
          *     `auth.factor_required` when a staff member tries to remove their second factor, or to use
-         *     passkeys without TOTP.
+         *     passkeys without TOTP. `auth.forbidden` when a review is answered outside the web client.
          */
         Forbidden: {
             headers: {
@@ -4434,6 +4490,72 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    approveReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Replaces the value under review. A blank text is refused. */
+                    value?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The review with its decision. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+            default: components["responses"]["Error"];
+        };
+    };
+    rejectReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reviewId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The review with its decision. */
+            200: {
+                headers: {
+                    "X-Request-ID": components["headers"]["RequestID"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["Error"];
         };
     };

@@ -32,6 +32,7 @@ const (
 	EngineService_GetDeadLetter_FullMethodName   = "/area.engine.v1.EngineService/GetDeadLetter"
 	EngineService_ListReviews_FullMethodName     = "/area.engine.v1.EngineService/ListReviews"
 	EngineService_GetReview_FullMethodName       = "/area.engine.v1.EngineService/GetReview"
+	EngineService_DecideReview_FullMethodName    = "/area.engine.v1.EngineService/DecideReview"
 	EngineService_GetRunStats_FullMethodName     = "/area.engine.v1.EngineService/GetRunStats"
 )
 
@@ -148,6 +149,15 @@ type EngineServiceClient interface {
 	// GetReview returns one review of the caller with its whole value. Another
 	// user's is NOT_FOUND (review.not_found).
 	GetReview(ctx context.Context, in *GetReviewRequest, opts ...grpc.CallOption) (*GetReviewResponse, error)
+	// DecideReview answers a review of the caller. An approval publishes the value
+	// and queues the next node; a refusal ends the run as rejected, without a dead
+	// letter. The same decision again returns the first one, whatever its value.
+	//
+	// Errors: NOT_FOUND (review.not_found), FAILED_PRECONDITION
+	// (review.already_decided: the other decision was made; review.expired: the
+	// deadline has passed), INVALID_ARGUMENT (request.validation_failed: value;
+	// request.invalid: no decision).
+	DecideReview(ctx context.Context, in *DecideReviewRequest, opts ...grpc.CallOption) (*DecideReviewResponse, error)
 	// GetRunStats counts the caller's runs over a period of UTC days, from the
 	// same rows as the history. A run counts on the day it was created.
 	//
@@ -299,6 +309,16 @@ func (c *engineServiceClient) GetReview(ctx context.Context, in *GetReviewReques
 	return out, nil
 }
 
+func (c *engineServiceClient) DecideReview(ctx context.Context, in *DecideReviewRequest, opts ...grpc.CallOption) (*DecideReviewResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DecideReviewResponse)
+	err := c.cc.Invoke(ctx, EngineService_DecideReview_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *engineServiceClient) GetRunStats(ctx context.Context, in *GetRunStatsRequest, opts ...grpc.CallOption) (*GetRunStatsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetRunStatsResponse)
@@ -422,6 +442,15 @@ type EngineServiceServer interface {
 	// GetReview returns one review of the caller with its whole value. Another
 	// user's is NOT_FOUND (review.not_found).
 	GetReview(context.Context, *GetReviewRequest) (*GetReviewResponse, error)
+	// DecideReview answers a review of the caller. An approval publishes the value
+	// and queues the next node; a refusal ends the run as rejected, without a dead
+	// letter. The same decision again returns the first one, whatever its value.
+	//
+	// Errors: NOT_FOUND (review.not_found), FAILED_PRECONDITION
+	// (review.already_decided: the other decision was made; review.expired: the
+	// deadline has passed), INVALID_ARGUMENT (request.validation_failed: value;
+	// request.invalid: no decision).
+	DecideReview(context.Context, *DecideReviewRequest) (*DecideReviewResponse, error)
 	// GetRunStats counts the caller's runs over a period of UTC days, from the
 	// same rows as the history. A run counts on the day it was created.
 	//
@@ -481,6 +510,9 @@ func (UnimplementedEngineServiceServer) ListReviews(context.Context, *ListReview
 }
 func (UnimplementedEngineServiceServer) GetReview(context.Context, *GetReviewRequest) (*GetReviewResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetReview not implemented")
+}
+func (UnimplementedEngineServiceServer) DecideReview(context.Context, *DecideReviewRequest) (*DecideReviewResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DecideReview not implemented")
 }
 func (UnimplementedEngineServiceServer) GetRunStats(context.Context, *GetRunStatsRequest) (*GetRunStatsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetRunStats not implemented")
@@ -740,6 +772,24 @@ func _EngineService_GetReview_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EngineService_DecideReview_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecideReviewRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EngineServiceServer).DecideReview(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EngineService_DecideReview_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EngineServiceServer).DecideReview(ctx, req.(*DecideReviewRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EngineService_GetRunStats_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetRunStatsRequest)
 	if err := dec(in); err != nil {
@@ -816,6 +866,10 @@ var EngineService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetReview",
 			Handler:    _EngineService_GetReview_Handler,
+		},
+		{
+			MethodName: "DecideReview",
+			Handler:    _EngineService_DecideReview_Handler,
 		},
 		{
 			MethodName: "GetRunStats",

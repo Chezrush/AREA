@@ -21,10 +21,12 @@ import (
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 )
 
-// Listing every error of a body takes up to 400 times its size in memory, so only a workflow graph may be large.
+// Listing every error of a body takes up to 400 times its size in memory, so only a workflow graph, and a text typed by the user, may be large.
 const (
 	maxBodyBytes      = 16 << 10
 	maxGraphBodyBytes = 1 << 20
+	// 10,000 characters, most of them escaped.
+	maxReviewBodyBytes = 64 << 10
 )
 
 // maxLargeValidations bounds the large bodies validated at once, and largeValidationWait the time one waits for its turn.
@@ -37,6 +39,8 @@ func bodyLimit(operation *openapi3.Operation) int64 {
 	switch operation.OperationID {
 	case "createWorkflow", "updateWorkflow", "importWorkflow", "installTemplate":
 		return maxGraphBodyBytes
+	case "approveReview":
+		return maxReviewBodyBytes
 	}
 	return maxBodyBytes
 }

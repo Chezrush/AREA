@@ -126,6 +126,14 @@ func (f *fakeRuns) GetReview(ctx context.Context, in *enginev1.GetReviewRequest,
 	return &enginev1.GetReviewResponse{Review: f.reviews[0]}, nil
 }
 
+func (f *fakeRuns) DecideReview(ctx context.Context, in *enginev1.DecideReviewRequest, _ ...grpc.CallOption) (*enginev1.DecideReviewResponse, error) {
+	f.request, f.user = in, userOf(ctx)
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &enginev1.DecideReviewResponse{Review: f.reviews[0]}, nil
+}
+
 func (f *fakeRuns) GetRunStats(ctx context.Context, in *enginev1.GetRunStatsRequest, _ ...grpc.CallOption) (*enginev1.GetRunStatsResponse, error) {
 	f.request, f.user = in, userOf(ctx)
 	if f.err != nil {

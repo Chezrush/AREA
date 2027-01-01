@@ -11,9 +11,77 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const decideReview = `-- name: DecideReview :exec
+UPDATE reviews
+SET status = $1, decided_at = $2, edited_value = $3
+WHERE id = $4
+`
+
+type DecideReviewParams struct {
+	Status      string
+	Now         pgtype.Timestamptz
+	EditedValue pgtype.Text
+	ID          pgtype.UUID
+}
+
+func (q *Queries) DecideReview(ctx context.Context, arg DecideReviewParams) error {
+	_, err := q.db.Exec(ctx, decideReview,
+		arg.Status,
+		arg.Now,
+		arg.EditedValue,
+		arg.ID,
+	)
+	return err
+}
+
+const findReviewRun = `-- name: FindReviewRun :one
+SELECT run_id
+FROM reviews
+WHERE id = $1 AND user_id = $2
+`
+
+type FindReviewRunParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+func (q *Queries) FindReviewRun(ctx context.Context, arg FindReviewRunParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, findReviewRun, arg.ID, arg.UserID)
+	var run_id pgtype.UUID
+	err := row.Scan(&run_id)
+	return run_id, err
+}
+
+const finishReviewStep = `-- name: FinishReviewStep :execrows
+UPDATE run_steps
+SET status = 'succeeded', outputs = $1, finished_at = $2
+WHERE run_id = $3 AND node_id = $4 AND status = 'running'
+`
+
+type FinishReviewStepParams struct {
+	Outputs []byte
+	Now     pgtype.Timestamptz
+	RunID   pgtype.UUID
+	NodeID  string
+}
+
+func (q *Queries) FinishReviewStep(ctx context.Context, arg FinishReviewStepParams) (int64, error) {
+	result, err := q.db.Exec(ctx, finishReviewStep,
+		arg.Outputs,
+		arg.Now,
+		arg.RunID,
+		arg.NodeID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getReview = `-- name: GetReview :one
 SELECT v.id, v.run_id, r.workflow_id, r.workflow_version_id, v.node_id, v.status, v.on_timeout,
-       v.created_at, v.expires_at, v.decided_at, v.value, false AS value_truncated
+       v.created_at, v.expires_at, v.decided_at, v.value,
+       COALESCE(v.edited_value, '')::text AS edited_value, false AS value_truncated
 FROM reviews v
 JOIN runs r ON r.id = v.run_id
 WHERE v.id = $1 AND v.user_id = $2
@@ -36,6 +104,7 @@ type GetReviewRow struct {
 	ExpiresAt         pgtype.Timestamptz
 	DecidedAt         pgtype.Timestamptz
 	Value             string
+	EditedValue       string
 	ValueTruncated    bool
 }
 
@@ -54,7 +123,36 @@ func (q *Queries) GetReview(ctx context.Context, arg GetReviewParams) (GetReview
 		&i.ExpiresAt,
 		&i.DecidedAt,
 		&i.Value,
+		&i.EditedValue,
 		&i.ValueTruncated,
+	)
+	return i, err
+}
+
+const getReviewToDecide = `-- name: GetReviewToDecide :one
+SELECT status, node_id, next_node_id, value, expires_at
+FROM reviews
+WHERE id = $1
+`
+
+type GetReviewToDecideRow struct {
+	Status     string
+	NodeID     string
+	NextNodeID string
+	Value      string
+	ExpiresAt  pgtype.Timestamptz
+}
+
+// Read once its run is locked, so that two answers go one after the other.
+func (q *Queries) GetReviewToDecide(ctx context.Context, id pgtype.UUID) (GetReviewToDecideRow, error) {
+	row := q.db.QueryRow(ctx, getReviewToDecide, id)
+	var i GetReviewToDecideRow
+	err := row.Scan(
+		&i.Status,
+		&i.NodeID,
+		&i.NextNodeID,
+		&i.Value,
+		&i.ExpiresAt,
 	)
 	return i, err
 }
@@ -63,7 +161,8 @@ const listDecidedReviews = `-- name: ListDecidedReviews :many
 SELECT v.id, v.run_id, r.workflow_id, r.workflow_version_id, v.node_id, v.status, v.on_timeout,
        v.created_at, v.expires_at, v.decided_at,
        left(v.value, $1::int)::text AS value,
-       (char_length(v.value) > $1::int)::boolean AS value_truncated
+       left(COALESCE(v.edited_value, ''), $1::int)::text AS edited_value,
+       (GREATEST(char_length(v.value), char_length(v.edited_value)) > $1::int)::boolean AS value_truncated
 FROM reviews v
 JOIN runs r ON r.id = v.run_id
 WHERE v.user_id = $2 AND v.status <> 'pending'
@@ -93,6 +192,7 @@ type ListDecidedReviewsRow struct {
 	ExpiresAt         pgtype.Timestamptz
 	DecidedAt         pgtype.Timestamptz
 	Value             string
+	EditedValue       string
 	ValueTruncated    bool
 }
 
@@ -124,6 +224,7 @@ func (q *Queries) ListDecidedReviews(ctx context.Context, arg ListDecidedReviews
 			&i.ExpiresAt,
 			&i.DecidedAt,
 			&i.Value,
+			&i.EditedValue,
 			&i.ValueTruncated,
 		); err != nil {
 			return nil, err
@@ -140,7 +241,8 @@ const listPendingReviews = `-- name: ListPendingReviews :many
 SELECT v.id, v.run_id, r.workflow_id, r.workflow_version_id, v.node_id, v.status, v.on_timeout,
        v.created_at, v.expires_at, v.decided_at,
        left(v.value, $1::int)::text AS value,
-       (char_length(v.value) > $1::int)::boolean AS value_truncated
+       left(COALESCE(v.edited_value, ''), $1::int)::text AS edited_value,
+       (GREATEST(char_length(v.value), char_length(v.edited_value)) > $1::int)::boolean AS value_truncated
 FROM reviews v
 JOIN runs r ON r.id = v.run_id
 WHERE v.user_id = $2 AND v.status = 'pending'
@@ -170,6 +272,7 @@ type ListPendingReviewsRow struct {
 	ExpiresAt         pgtype.Timestamptz
 	DecidedAt         pgtype.Timestamptz
 	Value             string
+	EditedValue       string
 	ValueTruncated    bool
 }
 
@@ -202,6 +305,7 @@ func (q *Queries) ListPendingReviews(ctx context.Context, arg ListPendingReviews
 			&i.ExpiresAt,
 			&i.DecidedAt,
 			&i.Value,
+			&i.EditedValue,
 			&i.ValueTruncated,
 		); err != nil {
 			return nil, err
@@ -215,26 +319,28 @@ func (q *Queries) ListPendingReviews(ctx context.Context, arg ListPendingReviews
 }
 
 const openReview = `-- name: OpenReview :exec
-INSERT INTO reviews (id, run_id, user_id, node_id, value, on_timeout, expires_at, created_at)
-SELECT $1, runs.id, runs.user_id, $2, $3, $4, $5, $6
+INSERT INTO reviews (id, run_id, user_id, node_id, next_node_id, value, on_timeout, expires_at, created_at)
+SELECT $1, runs.id, runs.user_id, $2, $3, $4, $5, $6, $7
 FROM runs
-WHERE runs.id = $7
+WHERE runs.id = $8
 `
 
 type OpenReviewParams struct {
-	ID        pgtype.UUID
-	NodeID    string
-	Value     string
-	OnTimeout string
-	ExpiresAt pgtype.Timestamptz
-	Now       pgtype.Timestamptz
-	RunID     pgtype.UUID
+	ID         pgtype.UUID
+	NodeID     string
+	NextNodeID string
+	Value      string
+	OnTimeout  string
+	ExpiresAt  pgtype.Timestamptz
+	Now        pgtype.Timestamptz
+	RunID      pgtype.UUID
 }
 
 func (q *Queries) OpenReview(ctx context.Context, arg OpenReviewParams) error {
 	_, err := q.db.Exec(ctx, openReview,
 		arg.ID,
 		arg.NodeID,
+		arg.NextNodeID,
 		arg.Value,
 		arg.OnTimeout,
 		arg.ExpiresAt,
@@ -242,6 +348,20 @@ func (q *Queries) OpenReview(ctx context.Context, arg OpenReviewParams) error {
 		arg.RunID,
 	)
 	return err
+}
+
+const resumeRun = `-- name: ResumeRun :execrows
+UPDATE runs
+SET status = 'running'
+WHERE id = $1 AND status = 'suspended'
+`
+
+func (q *Queries) ResumeRun(ctx context.Context, id pgtype.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, resumeRun, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const suspendRun = `-- name: SuspendRun :exec

@@ -124,7 +124,7 @@ func (w *Worker) Work(ctx context.Context, job *queue.Job[jobs.StepArgs]) error 
 		return err
 	}
 	if res.review != nil {
-		return w.suspend(ctx, runID, nodeID, attempt, started, res)
+		return w.suspend(ctx, runID, nodeID, attempt, started, res, version)
 	}
 	if res.failCode != "" {
 		w.logger.WarnContext(ctx, "step failed", slog.String("run_id", runID.String()),
@@ -333,13 +333,13 @@ func (w *Worker) save(ctx context.Context, runID uuid.UUID, nodeID string, attem
 		return nil
 	})
 	if err == nil && done != nil {
-		w.logFinished(ctx, runID, status, finishedAt.Sub(done.CreatedAt.Time), done.TraceID)
+		logFinished(ctx, w.logger, runID, status, finishedAt.Sub(done.CreatedAt.Time), done.TraceID)
 	}
 	return err
 }
 
 // logFinished writes the one line that says how a run ended.
-func (w *Worker) logFinished(ctx context.Context, runID uuid.UUID, status string, d time.Duration, traceID pgtype.Text) {
+func logFinished(ctx context.Context, logger *slog.Logger, runID uuid.UUID, status string, d time.Duration, traceID pgtype.Text) {
 	attrs := []slog.Attr{
 		slog.String("run_id", runID.String()),
 		slog.String("status", status),
@@ -348,7 +348,7 @@ func (w *Worker) logFinished(ctx context.Context, runID uuid.UUID, status string
 	if traceID.Valid {
 		attrs = append(attrs, slog.String("trace_id", traceID.String))
 	}
-	w.logger.LogAttrs(ctx, slog.LevelInfo, "run finished", attrs...)
+	logger.LogAttrs(ctx, slog.LevelInfo, "run finished", attrs...)
 }
 
 func (w *Worker) saveStep(ctx context.Context, q *db.Queries, runID uuid.UUID, nodeID string, attempt int, status string, started time.Time, now pgtype.Timestamptz, res result) error {

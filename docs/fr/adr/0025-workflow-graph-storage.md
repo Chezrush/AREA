@@ -106,7 +106,7 @@ le produit final) est l'endroit où le groupe décide si AI-REVIEW et ENG-RETRY 
 les points 16 et 21 de l'[architecture](../architecture/README.md).
 
 **Mise à jour, 2026-12-30** : le nœud de revue et l'état `suspended` sont construits (#345), voir
-l'[ADR 0029](0029-suspended-runs.md). `rejected` et `expired` ne sont toujours jamais positionnés (#346, #347).
+l'[ADR 0029](0029-suspended-runs.md). `rejected` est positionné depuis #346 ; `expired` ne l'est toujours pas (#347).
 
 ## ADR liés
 

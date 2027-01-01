@@ -341,8 +341,16 @@ From [ADR 0006](../adr/0006-hooks-detection-deduplication.md),
    the user: those that wait, the first deadline first, or with `status=decided` those already decided, the
    latest first. Each gives the value, its workflow and the step that would receive the value. A list cuts a
    value at 1,000 characters, so that a page fits in a gRPC message; `GET /v1/reviews/{reviewId}` gives all
-   of it. Answering a review and applying its deadline are **Planned**: until then, a suspended run stays
-   suspended.
+   of it.
+   `POST /v1/reviews/{reviewId}/approve` and `/reject` answer it, in one transaction that holds the run. An
+   approval stores the outputs of the node, among them the value as the user may have changed it, marks the
+   run `running` again and queues the next step. A refusal ends the run as `rejected`, which is not a
+   failure: it leaves no dead letter, and `gateway` lists the steps after it as `not_approved`. The same
+   answer again returns the first one, and the other one is `409 review.already_decided`. An edited text is
+   used as it is: its references are not replaced. Only the web client may answer: a bearer session, that
+   of the mobile client, gets `403 auth.forbidden`.
+   Past its deadline a review is `409 review.expired`. Ending its run at that moment is **Planned** (#347):
+   until then, such a run stays suspended.
 6. References such as `{{ trigger.subject }}` are replaced by plain string substitution. Nothing the
    user writes is ever evaluated.
 
@@ -351,8 +359,8 @@ Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `exp
 trigger refuses to change or delete it, and a second one refuses to add, change or delete a step of a
 finished run. These triggers guard against application bugs, not against the role that owns the tables,
 which could drop them ([ADR 0026](../adr/0026-persistence-as-built.md)). The schema accepts all eight states, but the engine only sets
-`queued`, `running`, `retrying`, `suspended`, `succeeded` and `failed` today: `rejected` and `expired`
-are the ends of a human review, which are **Planned**.
+`queued`, `running`, `retrying`, `suspended`, `succeeded`, `failed` and `rejected` today: `expired`, the end
+of a human review that nobody answered, is **Planned** (#347).
 
 ## 6. Failure semantics
 

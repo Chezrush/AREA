@@ -28,7 +28,8 @@ type HumanReview struct {
 	NodeID            string
 	Status            string
 	Value             string
-	Truncated         bool   // Value was cut, by Reviews only
+	EditedValue       string // what the user approved in its place, empty if unchanged
+	Truncated         bool   // Value or EditedValue was cut, by Reviews only
 	OnTimeout         string // what happens at ExpiresAt without an answer
 	CreatedAt         time.Time
 	ExpiresAt         time.Time
@@ -101,7 +102,7 @@ func toReview(r db.GetReviewRow) HumanReview {
 	return HumanReview{
 		ID: uuid.UUID(r.ID.Bytes), RunID: uuid.UUID(r.RunID.Bytes),
 		WorkflowID: uuid.UUID(r.WorkflowID.Bytes), WorkflowVersionID: uuid.UUID(r.WorkflowVersionID.Bytes),
-		NodeID: r.NodeID, Status: r.Status, Value: r.Value, Truncated: r.ValueTruncated, OnTimeout: r.OnTimeout,
+		NodeID: r.NodeID, Status: r.Status, Value: r.Value, EditedValue: r.EditedValue, Truncated: r.ValueTruncated, OnTimeout: r.OnTimeout,
 		CreatedAt: r.CreatedAt.Time, ExpiresAt: r.ExpiresAt.Time, DecidedAt: optionalTime(r.DecidedAt),
 	}
 }

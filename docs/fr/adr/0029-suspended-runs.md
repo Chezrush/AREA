@@ -5,7 +5,7 @@
 - **Statut** : Proposé, à confirmer par le groupe
 - **Date** : 2026-12-30
 - **Décideurs** : jerem (responsable d'AI-REVIEW) ; le groupe doit encore confirmer
-- **Jalon** : Final Product (construit : la suspension, #345 ; prévu : la réponse, #346, et l'échéance, #347)
+- **Jalon** : Final Product (construit : la suspension, #345, et la réponse, #346 ; prévu : l'échéance, #347)
 - **Remplace** : - (il précise la décision 7 de l'[ADR 0003](0003-modele-moteur-workflows.md))
 - **Remplacé par** : -
 
@@ -33,7 +33,8 @@ la fois par défaut (`ENGINE_WORKER_CONCURRENCY`), et une tâche interrompue est
 **L'attente est une ligne de `engine.reviews`.** Quand un run atteint un nœud de revue, une seule transaction :
 
 1. enregistre l'étape à `running`, avec la valeur à revoir dans ses entrées et sans date de fin ;
-2. insère la revue : le run, le nœud, l'utilisateur, la valeur, l'échéance, et ce qui se passe sans réponse ;
+2. insère la revue : le run, le nœud et celui qui le suit, l'utilisateur, la valeur, l'échéance, et ce qui se
+   passe sans réponse ;
 3. passe le run à `suspended`.
 
 Elle ne met rien en file. Le nœud suivant n'a ni tâche ni ligne dans `run_steps` : il ne peut pas s'exécuter.
@@ -48,6 +49,13 @@ Elle ne met rien en file. Le nœud suivant n'a ni tâche ni ligne dans `run_step
 - **Une revue fait partie de la trace de son run** : un trigger refuse de la modifier une fois le run terminé. Une
   réponse s'écrit donc avant la fin du run.
 
+**La réponse est une seule transaction, faite par l'API (#346).** Elle verrouille le run, écrit la décision dans la
+revue et les sorties dans l'étape, puis met le nœud suivant en file (approbation) ou termine le run en `rejected`
+(refus). Le worker a noté le nœud suivant en suspendant le run : une réponse n'a donc besoin ni du service workflow
+ni d'un worker. L'alternative était une tâche qui termine l'étape de revue dans le worker, qui a le graphe : la
+réponse serait alors acceptée avant que le run avance, et un refus pourrait encore échouer. Le prix : un refus
+n'enregistre pas les étapes qu'il saute. `gateway` les déduit, comme pour un graphe qui n'a pas pu être lu.
+
 **Direction pour l'échéance (#347), pas construite** : une tâche planifiée à `expires_at`, insérée dans la
 transaction qui ouvre la revue, comme le moteur le fait pour une nouvelle tentative. Elle n'agit que si la revue est
 encore `pending`. Un parcours périodique de la table marcherait aussi, mais demande sa propre boucle et son index.
@@ -59,12 +67,13 @@ encore `pending`. Un parcours périodique de la table marcherait aussi, mais dem
 - Un run suspendu ajoute deux lignes et n'occupe aucun worker, quelle que soit la durée de l'attente.
 - Une tâche livrée deux fois trouve l'étape déjà enregistrée et ne change rien : une revue par run et par nœud, ce
   qu'une contrainte d'unicité garantit aussi.
-- Une réponse et l'échéance verrouilleront le même run : une seule des deux peut gagner.
+- Deux réponses verrouillent le même run : une seule gagne. Il en sera de même pour l'échéance.
+- Un rejeu réutilise l'approbation : l'utilisateur n'est pas interrogé deux fois pour la même valeur.
 
 **Négatives, acceptées**
 
-- Tant que #346 et #347 ne sont pas construits, un run suspendu le reste. Le builder ne propose pas le nœud avant
-  #348, mais l'API et un fichier importé l'acceptent. Les revues ouvertes avant #347 n'auront pas de tâche
+- Tant que #347 n'est pas construit, un run dont la revue a passé son échéance reste suspendu, et on ne peut plus
+  répondre à la revue. Le builder ne propose pas le nœud avant #348, mais l'API et un fichier importé l'acceptent. Les revues ouvertes avant #347 n'auront pas de tâche
   d'échéance : #347 devra en mettre une en file pour chacune.
 - La durée d'un run va de sa création à sa fin : elle comprendra l'attente, et les durées des métriques et de la
   page d'activité grandiront avec les revues.
@@ -78,6 +87,10 @@ encore `pending`. Un parcours périodique de la table marcherait aussi, mais dem
 - `TestASuspendedRunSurvivesARestart` ([`review_test.go`](../../../server/internal/e2e/review_test.go)) : avec les
   vrais services, le worker est remplacé pendant qu'un run est suspendu. Le nouveau exécute un autre run, et le
   premier est toujours suspendu avec sa valeur.
+- `TestAReviewIsAnsweredAfterARestart` (même fichier) : les réponses arrivent pendant que le worker est arrêté.
+  Relancé, il envoie le texte modifié du run approuvé, et rien pour le run refusé.
+- `TestOnlyOneOfTwoAnswersWins` ([`decide_test.go`](../../../server/internal/engine/step/decide_test.go)) : une
+  approbation et un refus envoyés ensemble, l'un des deux reçoit `ErrReviewDecided`.
 - `TestReviewsOfAFinishedRunCannotChange`
   ([`migrations_test.go`](../../../server/internal/engine/store/migrations/migrations_test.go)).
 

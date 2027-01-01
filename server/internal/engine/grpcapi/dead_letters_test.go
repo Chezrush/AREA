@@ -26,7 +26,7 @@ func TestDeadLetters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := grpcapi.New(ingest.New(pool, q), nil, runs.New(pool, clock.System{}), slog.New(slog.DiscardHandler))
+	srv := grpcapi.New(ingest.New(pool, q), nil, runs.New(pool, clock.System{}), nil, slog.New(slog.DiscardHandler))
 	user, run, letter := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	for _, statement := range []string{
 		`INSERT INTO hooks (id, workflow_id, revision, user_id, workflow_version_id, trigger_node_id, provider_id, trigger_id, connection_id, enabled, poll_interval, next_poll_at)

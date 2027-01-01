@@ -3,6 +3,8 @@ package e2e
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
@@ -82,5 +84,69 @@ func TestASuspendedRunSurvivesARestart(t *testing.T) {
 	}
 	if posts := s.fake.received("POST /api/webhooks/"); len(posts) != 0 {
 		t.Errorf("messages sent without an answer: %q", posts)
+	}
+}
+
+// answer sends a decision as the web client does, with the cookie of the session.
+func (s *stack) answer(t *testing.T, review, action, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/v1/reviews/"+review+"/"+action, strings.NewReader(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("Cookie", "__Host-area_session="+userSession)
+	rec := httptest.NewRecorder()
+	s.api.ServeHTTP(rec, req)
+	return rec
+}
+
+// The answer comes after a restart: the next step receives the edited text, and a refused run sends nothing.
+func TestAReviewIsAnsweredAfterARestart(t *testing.T) {
+	s := newStack(t, reviewed(t), nil)
+	reach := func(title, issue string) (run, review string) {
+		t.Helper()
+		run = s.startRun(t, map[string]any{"title": title, "issue_number": issue, "repository": "octo/repo"})
+		waitFor(t, "the run to be suspended", func() bool { return s.run(t, run).GetStatus() == enginev1.RunStatus_RUN_STATUS_SUSPENDED })
+		var waiting httpapi.ReviewPage
+		if err := json.Unmarshal(s.call(t, http.MethodGet, "/v1/reviews", nil).Body.Bytes(), &waiting); err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range waiting.Items {
+			if r.RunId.String() == run {
+				return run, r.Id.String()
+			}
+		}
+		t.Fatal("the run has no review")
+		return "", ""
+	}
+	approved, first := reach("first", "7")
+	rejected, second := reach("second", "8")
+	s.worker.stop()
+	// Taken without a worker, which finds the next step when it starts.
+	if rec := s.answer(t, first, "approve", `{"value":"Edited {{ trigger.title }}"}`); rec.Code != http.StatusOK {
+		t.Fatalf("approve: status %d: %s", rec.Code, rec.Body)
+	}
+	if rec := s.answer(t, second, "reject", ""); rec.Code != http.StatusOK {
+		t.Fatalf("reject: status %d: %s", rec.Code, rec.Body)
+	}
+	s.worker.start()
+	waitFor(t, "the approved run to finish", func() bool { return s.run(t, approved).GetFinishedAt() != nil })
+
+	if got := statuses(s.run(t, approved)); got != "trigger=succeeded draft=succeeded check=succeeded announce=succeeded" {
+		t.Errorf("approved run: %s", got)
+	}
+	if posts := s.fake.received("POST /api/webhooks/"); len(posts) != 1 || !strings.Contains(posts[0], "Edited {{ trigger.title }}") {
+		t.Errorf("messages = %q, want the edited one only", posts)
+	}
+	var run httpapi.Run
+	if err := json.Unmarshal(s.call(t, http.MethodGet, "/v1/runs/"+rejected, nil).Body.Bytes(), &run); err != nil {
+		t.Fatal(err)
+	}
+	if run.Status != httpapi.RunStatusRejected || run.ErrorCode != nil || run.SkippedSteps == nil || len(*run.SkippedSteps) != 1 ||
+		(*run.SkippedSteps)[0] != (httpapi.SkippedStep{NodeId: "announce", Reason: httpapi.SkippedStepReasonNotApproved}) {
+		t.Errorf("rejected run = %+v", run)
+	}
+	if rec := s.answer(t, second, "approve", "{}"); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "review.already_decided") {
+		t.Errorf("approve a rejected review: status %d: %s", rec.Code, rec.Body)
 	}
 }
