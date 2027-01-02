@@ -36,5 +36,5 @@ web/src/
 - The library has no text: every string is a prop, from the translation files. Icons are `lucide-react` components, also props.
 - Links and buttons with an `href` go through the router: `Layout` gives React Aria the navigation of React Router.
 - Colours, text sizes, spacing and radii come from the tokens of `packages/ui-tokens`, as Tailwind classes. A class outside the tokens (such as `p-10`) gives no style and no error: use a token, or an explicit `[...]` value.
-- A public page (`src/site/`) is static HTML: links only, no hook, no `onPress`. Its one script, `theme.ts`, sets the theme before the page is drawn. Its texts are in `src/site/{en,fr}.json`, and it is added to `pages` in `render.tsx`.
+- A public page (`src/site/`) is static HTML: links only, no hook, no `onPress`. Two scripts only: `theme.ts` sets the theme before the page is drawn, `smooth.ts` guides the wheel after it, and the page is whole without them. Its texts are in `src/site/{en,fr}.json`, and it is added to `pages` in `render.tsx`.
 - Both themes are supported and follow the system: check a new screen in light and in dark.

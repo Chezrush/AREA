@@ -25,7 +25,7 @@ answered `200` with that document, and staging could be indexed.
 | D. A static site generator (Astro) | Made for this | A second framework, a second build and a second way to use the components |
 
 **Decision: A.** ADR 0005 stands: the application is still a SPA. If a public page needs an interaction one
-day, that page alone loads a script. The theme switch is the first one: see below.
+day, it loads a script of its own, not the application. There are two, for the theme and for the wheel: see below.
 
 ## Decisions
 
@@ -45,16 +45,25 @@ day, that page alone loads a script. The theme switch is the first one: see belo
   otherwise. nginx reads only whether the cookie is there; the gateway still decides who is signed in.
 - **AI crawlers are welcome**, training included: the public pages hold nothing private.
 - **What moves is CSS** ([`web/src/site/site.css`](../../../web/src/site/site.css)): the scenes of the home page follow
-  the scroll with scroll-driven animations, so no script moves anything. Each element has its final state in its
+  the scroll with scroll-driven animations, so no script moves an element. Each element has its final state in its
   own style: a browser without these animations, or a person who asked for less motion, gets the whole page, still.
   Only the scene that shows how a workflow is built plays by itself, in a loop that a checkbox pauses (WCAG 2.2.2). It waits for the
   visitor, and stops when they leave; a browser without these animations plays it from the start.
   The build drops an `animation` shorthand without a name, so these rules use the long properties.
-- **One script, for the theme** ([`web/src/site/theme.ts`](../../../web/src/site/theme.ts), under 1 KB). The visitor
+- **A script for the theme** ([`web/src/site/theme.ts`](../../../web/src/site/theme.ts), under 1 KB). The visitor
   picks light or dark; the choice is stored where the application reads it, so both open in the same theme. It is a
   classic script, loaded before the page is drawn: the other theme never flashes. The page is still complete HTML
   written at build time: without JavaScript it follows the system, and the button is hidden. CSS alone would lose the
   choice at each page, and a cookie would need nginx and the application to read it.
+- **A script guides the wheel** ([`web/src/site/smooth.ts`](../../../web/src/site/smooth.ts), 1 KB compressed), with
+  [Lenis](https://github.com/darkroomengineering/lenis) (MIT, 9 KB compressed with what uses it). The scenes follow the scroll, and a wheel
+  moves it by jumps, which they showed; CSS has nothing for this, since `scroll-behavior` does not concern the wheel. Where the
+  scenes stay in place, one move of the hand plays one step, at a fixed pace ([`steps.ts`](../../../web/src/site/steps.ts)); after
+  them, the page glides. The `snap` module of Lenis waits for the end of the gesture, and `scroll-snap` has no pace: both felt stuck.
+  The script comes after the page, and Lenis is not downloaded where a finger scrolls, nor for a person who asked for less
+  motion. The keyboard, the scroll bar and the links go anywhere, and stop the glide. A button leaves
+  the steps for the plain glide, and the browser keeps that choice. Its costs: with the steps, the wheel cannot skip one,
+  and the page scrolls on the main thread, which Safari limits to 60 images per second.
 - **The home page grows above 1920 by 1080**, so that a large screen shows the same composition. Its cost: the zoom of
   the browser is absorbed by that growth first. At 3840 by 2160, the text is twice as large at 400 % and not at 200 %.
 - **Structured data is one graph** ([schema.org](https://schema.org), JSON-LD): the publisher, the site, the
