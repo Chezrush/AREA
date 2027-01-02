@@ -1,6 +1,6 @@
 > **Traduction** de [`adr/0030-public-pages.md`](../../en/adr/0030-public-pages.md). En cas d'écart, la version anglaise fait foi.
 
-# ADR 0030 : des pages publiques écrites à la construction, sans script
+# ADR 0030 : des pages publiques écrites à la construction
 
 - **Statut** : Proposé
 - **Date** : 2026-12-31
@@ -28,7 +28,7 @@ document, et la préproduction pouvait être indexée.
 | D. Un générateur de site statique (Astro) | Fait pour cela | Un second framework, une seconde construction et une seconde façon d'utiliser les composants |
 
 **Décision : A.** L'ADR 0005 tient : l'application reste une SPA. Si une page publique a un jour besoin d'une
-interaction, elle seule charge un script.
+interaction, elle seule charge un script. Le choix du thème est la première : voir plus bas.
 
 ## Décisions
 
@@ -48,6 +48,21 @@ interaction, elle seule charge un script.
 - **`/` dépend du cookie de session** : l'application pour un navigateur qui en a un, l'accueil sinon. nginx
   lit seulement si le cookie est là ; la gateway décide toujours qui est connecté.
 - **Les robots d'IA sont les bienvenus**, entraînement compris : les pages publiques n'ont rien de privé.
+- **Ce qui bouge est en CSS** ([`web/src/site/site.css`](../../../web/src/site/site.css)) : les scènes de la page
+  d'accueil suivent le défilement avec les animations liées au défilement, donc aucun script ne fait bouger quoi que ce soit.
+  Chaque élément porte son état final dans son propre style : un navigateur sans ces animations, ou une personne qui a
+  demandé moins de mouvement, a la page entière, immobile. Seule la scène qui montre
+  comment se construit un workflow joue d'elle-même, en boucle, et une case à cocher la met en pause (WCAG 2.2.2). Elle attend le visiteur et
+  s'arrête quand il s'en va ; un navigateur sans ces animations la joue dès l'ouverture. La construction supprime un raccourci `animation` sans nom :
+  ces règles utilisent donc les propriétés longues.
+- **Un seul script, pour le thème** ([`web/src/site/theme.ts`](../../../web/src/site/theme.ts), moins de 1 Ko). Le
+  visiteur choisit clair ou sombre ; le choix est gardé là où l'application le lit, donc les deux s'ouvrent dans le
+  même thème. C'est un script classique, chargé avant l'affichage de la page : l'autre thème n'apparaît jamais. La page
+  reste du HTML complet, écrit à la construction : sans JavaScript, elle suit le système et le bouton est caché. En CSS
+  seul, le choix serait perdu à chaque page, et un cookie demanderait à nginx et à l'application de le lire.
+- **La page d'accueil grandit au-delà de 1920 par 1080**, pour qu'un grand écran montre la même composition. Son coût :
+  cette croissance absorbe d'abord le zoom du navigateur. En 3840 par 2160, le texte est deux fois plus grand à 400 %,
+  et non à 200 %.
 - **Les données structurées forment un seul graphe** ([schema.org](https://schema.org), JSON-LD) : l'éditeur, le
   site, les applications et la page, reliés par des identifiants ; la page contient ses questions, ses étapes
   et ses listes. Elles ne disent que ce que le site montre. Ni note, ni avis, ni nombre d'utilisateurs : les

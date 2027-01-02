@@ -1,4 +1,4 @@
-# ADR 0030: Public pages written at build time, without a script
+# ADR 0030: Public pages written at build time
 
 - **Status**: Proposed
 - **Date**: 2026-12-31
@@ -25,7 +25,7 @@ answered `200` with that document, and staging could be indexed.
 | D. A static site generator (Astro) | Made for this | A second framework, a second build and a second way to use the components |
 
 **Decision: A.** ADR 0005 stands: the application is still a SPA. If a public page needs an interaction one
-day, that page alone loads a script.
+day, that page alone loads a script. The theme switch is the first one: see below.
 
 ## Decisions
 
@@ -44,6 +44,19 @@ day, that page alone loads a script.
 - **`/` depends on the session cookie**: the application for a browser that holds one, the home page
   otherwise. nginx reads only whether the cookie is there; the gateway still decides who is signed in.
 - **AI crawlers are welcome**, training included: the public pages hold nothing private.
+- **What moves is CSS** ([`web/src/site/site.css`](../../../web/src/site/site.css)): the scenes of the home page follow
+  the scroll with scroll-driven animations, so no script moves anything. Each element has its final state in its
+  own style: a browser without these animations, or a person who asked for less motion, gets the whole page, still.
+  Only the scene that shows how a workflow is built plays by itself, in a loop that a checkbox pauses (WCAG 2.2.2). It waits for the
+  visitor, and stops when they leave; a browser without these animations plays it from the start.
+  The build drops an `animation` shorthand without a name, so these rules use the long properties.
+- **One script, for the theme** ([`web/src/site/theme.ts`](../../../web/src/site/theme.ts), under 1 KB). The visitor
+  picks light or dark; the choice is stored where the application reads it, so both open in the same theme. It is a
+  classic script, loaded before the page is drawn: the other theme never flashes. The page is still complete HTML
+  written at build time: without JavaScript it follows the system, and the button is hidden. CSS alone would lose the
+  choice at each page, and a cookie would need nginx and the application to read it.
+- **The home page grows above 1920 by 1080**, so that a large screen shows the same composition. Its cost: the zoom of
+  the browser is absorbed by that growth first. At 3840 by 2160, the text is twice as large at 400 % and not at 200 %.
 - **Structured data is one graph** ([schema.org](https://schema.org), JSON-LD): the publisher, the site, the
   applications and the page, linked by identifiers; the page holds its questions, its steps and its lists. It says only what the site shows. No rating, no review, no number of users: search engines
   penalise made up ones. No search box either, since the site has none.

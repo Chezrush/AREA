@@ -31,10 +31,10 @@ web/src/
 - Every interactive element is reachable and usable with the keyboard; every input has a visible label.
 - Show translated error messages from the API `code`, never the raw `detail`.
 - Every exported function, hook, component and type has a TSDoc comment; inside a body, a comment gives a non-obvious reason, never a paraphrase of the code (contract §§ 4 and 10).
-- Styling: **Tailwind CSS v4** through `@area/ui` (ADR 0019). `styles/index.css` loads `@area/ui/styles.css`; no CSS Module, and `styles/global.css` holds only what a class cannot say.
+- Styling: **Tailwind CSS v4** through `@area/ui` (ADR 0019). `styles/index.css` loads `@area/ui/styles.css`; no CSS Module, and `styles/global.css` holds only what a class cannot say. `site/site.css` does the same for the scenes of the public pages.
 - A component of `@area/ui` comes before a new one: see [its pages](../docs/en/ui/components/). `src/components/` holds only what needs the texts, the session or the routes of this client.
 - The library has no text: every string is a prop, from the translation files. Icons are `lucide-react` components, also props.
 - Links and buttons with an `href` go through the router: `Layout` gives React Aria the navigation of React Router.
 - Colours, text sizes, spacing and radii come from the tokens of `packages/ui-tokens`, as Tailwind classes. A class outside the tokens (such as `p-10`) gives no style and no error: use a token, or an explicit `[...]` value.
-- A public page (`src/site/`) has no script: links only, no hook, no `onPress`. Its texts are in `src/site/{en,fr}.json`, and it is added to `pages` in `render.tsx`.
+- A public page (`src/site/`) is static HTML: links only, no hook, no `onPress`. Its one script, `theme.ts`, sets the theme before the page is drawn. Its texts are in `src/site/{en,fr}.json`, and it is added to `pages` in `render.tsx`.
 - Both themes are supported and follow the system: check a new screen in light and in dark.
