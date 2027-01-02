@@ -25,7 +25,17 @@ export interface Template {
   color: NonNullable<ServiceDropProps['color']>;
   name: Words;
   summary: Words;
-  graph: { nodes: { id: string; kind: string; serviceId?: string }[] };
+  /** What each step does, by the identifier of its node. */
+  steps: Record<string, Words>;
+  settings: { nodeId: string; param: string; suggestion?: Words }[];
+  graph: {
+    nodes: {
+      id: string;
+      kind: string;
+      serviceId?: string;
+      condition?: { compareTo: string };
+    }[];
+  };
 }
 
 const manifests = import.meta.glob<string>(
@@ -47,11 +57,15 @@ export const services = new Map(
 /** The services that a person connects an account to. */
 export const connectedServices = [...services.values()].filter(({ auth }) => auth.type !== 'none');
 
+/** Keeps a French sign on the line of its word: the files of the server use a plain space. */
+const withSigns = (template: Template): Template =>
+  JSON.parse(JSON.stringify(template).replace(/ (?=[:;?!»])|(?<=«) /g, '\u00a0'));
+
 /** The official templates, by their address. */
 export const templates = new Map(
   Object.entries(templateFiles).map(([path, template]) => [
     path.replace(/^.*\/|\.json$/g, ''),
-    template,
+    withSigns(template),
   ]),
 );
 
@@ -70,4 +84,14 @@ export function templateOf(slug: string): Template {
 /** The services of a template, in the order of its steps. */
 export function servicesOf({ graph }: Template): Service[] {
   return graph.nodes.flatMap(({ serviceId }) => services.get(serviceId ?? '') ?? []);
+}
+
+/** What an action or a reaction does, in the words of its manifest. */
+export function componentOf(serviceId: string, componentId: string) {
+  const service = services.get(serviceId);
+  const component = [...(service?.actions ?? []), ...(service?.reactions ?? [])].find(
+    ({ id }) => id === componentId,
+  );
+  if (!service || !component) throw new Error(`no component ${serviceId}.${componentId}`);
+  return { service, component };
 }

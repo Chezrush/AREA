@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { connectedServices } from './catalogue';
+import { connectedServices, templates } from './catalogue';
 import { documentOf } from './document';
 import { home } from './home';
 import { pathOf } from './paths';
@@ -67,6 +67,10 @@ describe.each(cases)('the page "$page.path" in $language', ({ page, language }) 
     for (const [, reference] of references) expect(known).toContain(reference);
   });
 
+  it('has no inline style, which the content security policy blocks', () => {
+    expect(document.querySelectorAll('[style], style')).toHaveLength(0);
+  });
+
   it('claims no rating and no review', () => {
     expect(document.querySelector('script')?.textContent).not.toMatch(
       /"(aggregateRating|review|reviewRating)"/,
@@ -110,9 +114,18 @@ describe.each(LANGUAGES)('the home page in %s', (language) => {
         itemListElement.map(({ name }) => name),
     );
     expect(services).toEqual(connectedServices.map(({ name }) => name[language]));
-    expect(examples).toHaveLength(3);
+    expect(examples).toHaveLength(templates.size);
     for (const name of [...services, ...examples]) expect(text).toContain(name);
   });
+});
+
+it('runs the example with the message that its template proposes', () => {
+  const text = parse(files['pages/index.html']).querySelector('.site-run')?.textContent;
+  expect(text).toContain(templates.get('urgent-email')?.name.en);
+  expect(text).toContain(
+    `Urgent email from Léa <lea@example.com>: ${texts.en.home.demo.sampleSubject}`,
+  );
+  expect(text).not.toContain('{{');
 });
 
 it('keeps a French sign on the line of its word', () => {

@@ -6,14 +6,36 @@
   "logIn": "Log in",
   "signUp": "Create an account",
   "otherLanguage": "Français",
+  "darkTheme": "Dark theme",
   "imageAlt": "AREA: your services, linked. Beside it, the logos of GitHub, Discord, Gmail, Spotify and Twitch.",
   "home": {
     "title": "AREA: automate your apps without code",
     "description": "AREA links the services you use every day. Choose what starts a workflow and what follows, and it runs on its own, even when you are away.",
     "heading": "Your services, linked.",
-    "intro": "When something happens in one app, AREA acts in another. You choose what starts it and what follows. No code, and nothing to leave open: it runs on its own.",
+    "intro": "When something happens in one app, AREA acts in another. No code, and nothing to leave open.",
+    "sentence": {
+      "start": {
+        "before": "An email",
+        "after": "arrives."
+      },
+      "condition": "Is it urgent?",
+      "reaction": {
+        "before": "Discord",
+        "after": "knows."
+      }
+    },
+    "demo": {
+      "title": "Watch it run.",
+      "intro": "An example, made with an official template:",
+      "sender": "From",
+      "subject": "Subject",
+      "sampleSubject": "it is urgent for the 2 pm demo",
+      "yes": "Yes, the workflow goes on",
+      "sent": "Sent to your channel",
+      "passes": "The sender and the subject go from the email to the message. The content of the email is never sent."
+    },
     "how": {
-      "title": "How it works",
+      "title": "You choose. AREA does it.",
       "steps": [
         {
           "title": "Choose what starts it",
@@ -25,9 +47,22 @@
         },
         {
           "title": "Let it run",
-          "body": "AREA works on its server, day and night. Each workflow keeps a history of its runs, with the reason of each failure."
+          "body": "The AREA server does the rest. Each step can use what the ones before it found, such as the subject of an email."
         }
-      ]
+      ],
+      "example": "An example: one event, three reactions",
+      "pause": "Pause the animation"
+    },
+    "runs": {
+      "title": "You sleep. AREA doesn’t.",
+      "server": "Workflows run on the AREA server, day and night, even when your computer is off.",
+      "history": "Each run leaves a trace: what ran, what failed, and why.",
+      "android": "On your Android phone, you follow your workflows and turn them on or off.",
+      "get": "Get the Android app",
+      "list": "An example of history",
+      "succeeded": "Succeeded",
+      "failed": "Failed",
+      "reason": "The service did not answer, even after several tries."
     },
     "services": {
       "title": "The services it links",
@@ -37,7 +72,7 @@
       "limit": "Google and Spotify still limit new applications: for now, only the accounts that the AREA team has declared can connect them."
     },
     "examples": {
-      "title": "What it can do",
+      "title": "Ideas to start with",
       "intro": "Workflows that AREA can run today."
     },
     "faq": {
@@ -75,7 +110,7 @@
     },
     "end": {
       "title": "Link your first two services",
-      "text": "You need an email address, and an account on the services you want to link."
+      "text": "AREA is free: no paid plan, no card. You need an email address, and an account on the services you want to link."
     }
   },
   "app": "Android app",
