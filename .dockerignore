@@ -14,6 +14,9 @@
 !packages/ui-email
 !packages/ui-native
 !mobile
+# The public pages of the web client describe the services and the templates of the server.
+!server/internal/connector/providers/*/manifest.yaml
+!server/templates/*.json
 web/node_modules
 web/dist
 web/.env

@@ -45,7 +45,7 @@ status_is() {
 
 start -e SITE_ORIGIN=$origin -e SITE_ENVIRONMENT=production
 
-for file in robots.txt:text/plain llms.txt:text/plain sitemap.xml:text/xml favicon.ico:image/ \
+for file in robots.txt:text/plain llms.txt:text/plain llms-full.txt:text/plain sitemap.xml:text/xml favicon.ico:image/ \
   favicon.svg:image/svg site.webmanifest:application/manifest apple-touch-icon.png:image/png; do
   status_is 200 "$base/${file%%:*}"
   has_header "^content-type: ${file#*:}" "$base/${file%%:*}"
@@ -55,6 +55,10 @@ for missing in nothing.txt wp-login.php assets/nothing.js brand/nothing.png; do
 done
 no_header '^cache-control: .*max-age' "$base/nothing.txt"
 no_header '^x-robots-tag' "$base/llms.txt"
+home=$(body_of "$base/")
+for text in GitHub 'An issue is opened in a repository' 'Tell everyone'; do
+  grep -qF "$text" <<<"$home" || fail "the home page does not say: $text"
+done
 robots=$(body_of "$base/robots.txt")
 grep -qx "Sitemap: $origin/sitemap.xml" <<<"$robots" || fail "sitemap not announced"
 
@@ -73,6 +77,9 @@ while read -r address; do
   done
   grep -q '<h1[^>]*>[^<]' <<<"$html" || fail "$address: no heading without JavaScript"
   grep -q '<p[^>]*>[^<]' <<<"$html" || fail "$address: no text without JavaScript"
+  while read -r asset; do
+    status_is 200 "$base$asset"
+  done < <(grep -oE '/assets/[^"]+' <<<"$html" | sort -u)
   ! grep -q 'area\.invalid' <<<"$html" || fail "$address: placeholder left"
 done <<<"$addresses"
 

@@ -6,11 +6,145 @@
   "logIn": "Se connecter",
   "signUp": "Créer un compte",
   "otherLanguage": "English",
-  "imageAlt": "AREA : tes services, reliés. À côté, les logos de GitHub, Discord, Gmail, Spotify et Twitch.",
+  "darkTheme": "Thème sombre",
+  "imageAlt": "AREA : tes services, reliés. À côté, les logos de GitHub, Discord, Gmail, Spotify et Twitch.",
   "home": {
-    "title": "AREA : automatise tes applis sans code",
-    "description": "AREA relie les services que tu utilises chaque jour. Choisis ce qui déclenche un workflow et ce qui suit : il tourne tout seul, même en ton absence.",
+    "title": "AREA : automatise tes applis sans code",
+    "description": "AREA relie les services que tu utilises chaque jour. Choisis ce qui déclenche un workflow et ce qui suit : il tourne tout seul, même en ton absence.",
     "heading": "Tes services, reliés.",
-    "intro": "Quand quelque chose arrive dans une appli, AREA agit dans une autre. Tu choisis ce qui déclenche et ce qui suit. Sans code, et sans rien laisser ouvert : ça tourne tout seul."
+    "intro": "Quand quelque chose arrive dans une appli, AREA agit dans une autre. Sans code, et sans rien laisser ouvert.",
+    "sentence": {
+      "start": {
+        "before": "Un mail",
+        "after": "arrive."
+      },
+      "condition": "Il est urgent ?",
+      "reaction": {
+        "before": "Discord",
+        "after": "le sait."
+      }
+    },
+    "demo": {
+      "title": "Regarde-⁠le tourner.",
+      "intro": "Un exemple, fait avec un modèle officiel :",
+      "sender": "De",
+      "subject": "Objet",
+      "sampleSubject": "c’est urgent pour la démo de 14 h",
+      "yes": "Oui, le workflow continue",
+      "sent": "Envoyé dans ton salon",
+      "passes": "L’expéditeur et l’objet passent du mail au message. Le contenu du mail, lui, n’est jamais envoyé."
+    },
+    "scroll": {
+      "free": "Défiler librement",
+      "steps": "Défiler par étapes"
+    },
+    "how": {
+      "title": "Tu choisis. AREA s’en charge.",
+      "steps": [
+        {
+          "title": "Choisis ce qui déclenche",
+          "body": "Un nouvel email, une issue ouverte sur GitHub, un titre que tu likes sur Spotify : AREA guette pour toi."
+        },
+        {
+          "title": "Choisis ce qui suit",
+          "body": "Une réaction ou plusieurs, l’une après l’autre. Une condition peut décider du chemin à prendre."
+        },
+        {
+          "title": "Laisse tourner",
+          "body": "Le serveur d’AREA fait le reste. Chaque étape peut se servir de ce que les précédentes ont trouvé, comme l’objet d’un email."
+        }
+      ],
+      "example": "Un exemple : un événement, trois réactions",
+      "pause": "Mettre l’animation en pause"
+    },
+    "runs": {
+      "title": "Tu dors. AREA, non.",
+      "server": "Les workflows tournent sur le serveur d’AREA, jour et nuit, même quand ton ordinateur est éteint.",
+      "history": "Chaque exécution laisse une trace : ce qui a tourné, ce qui a échoué, et pourquoi.",
+      "android": "Sur ton téléphone Android, tu suis tes workflows, et tu les actives ou les désactives.",
+      "get": "Télécharger l’application Android",
+      "list": "Un exemple d’historique",
+      "succeeded": "Réussi",
+      "failed": "Échoué",
+      "reason": "Le service n’a pas répondu, même après plusieurs essais."
+    },
+    "services": {
+      "title": "Les services reliés",
+      "intro": "Tu connectes chacun d’eux sur sa propre page d’autorisation.",
+      "actions": "Peut déclencher un workflow",
+      "reactions": "Peut réagir",
+      "limit": "Google et Spotify limitent encore les nouvelles applications : pour l’instant, seuls les comptes déclarés par l’équipe d’AREA peuvent les connecter."
+    },
+    "examples": {
+      "title": "Des idées pour commencer",
+      "intro": "Des workflows qu’AREA sait faire tourner aujourd’hui."
+    },
+    "faq": {
+      "title": "Questions et réponses",
+      "items": [
+        {
+          "question": "AREA, c’est quoi ?",
+          "answer": "AREA est une application web et Android qui relie des services en ligne. Tu construis un workflow : un événement le déclenche, puis une ou plusieurs réactions suivent, dans l’ordre que tu choisis."
+        },
+        {
+          "question": "Faut-il savoir coder ?",
+          "answer": "Non. Dans l’éditeur, tu choisis des services dans une liste et tu remplis des formulaires. Ce qu’une étape trouve, comme l’objet d’un email, peut servir aux suivantes."
+        },
+        {
+          "question": "Combien coûte AREA ?",
+          "answer": "Rien. AREA est gratuit : il n’a pas d’offre payante et ne demande pas de carte."
+        },
+        {
+          "question": "Mon ordinateur doit-il rester allumé ?",
+          "answer": "Non. Les workflows tournent sur le serveur d’AREA, même quand le site et l’application sont fermés."
+        },
+        {
+          "question": "AREA voit-il les mots de passe de mes services ?",
+          "answer": "Non. Tu te connectes sur le site de chaque service, qui donne à AREA un accès limité (OAuth 2.0). AREA garde cet accès chiffré."
+        },
+        {
+          "question": "Que se passe-t-il quand un service est en panne ?",
+          "answer": "AREA réessaie l’étape plus tard. Si elle échoue toujours, l’exécution est marquée en échec, avec la raison."
+        },
+        {
+          "question": "À quoi sert l’application Android ?",
+          "answer": "Elle liste tes workflows, les active ou les désactive, et montre ce qu’ils ont fait. Tu les construis sur le web."
+        }
+      ]
+    },
+    "end": {
+      "title": "Relie tes deux premiers services",
+      "text": "AREA est gratuit : ni offre payante, ni carte. Il te faut une adresse email, et un compte sur les services à relier."
+    }
+  },
+  "app": "Application Android",
+  "footer": {
+    "owner": "© AREA",
+    "label": "Pied de page",
+    "product": {
+      "title": "Produit",
+      "how": "Comment ça marche",
+      "services": "Services reliés",
+      "examples": "Idées de workflows",
+      "questions": "Questions et réponses"
+    },
+    "account": {
+      "title": "Compte",
+      "forgotPassword": "Mot de passe oublié"
+    },
+    "help": {
+      "title": "Aide",
+      "contact": "Nous contacter",
+      "accessibility": "Accessibilité",
+      "source": "Code source sur GitHub"
+    },
+    "legal": {
+      "title": "Légal",
+      "terms": "Conditions d’utilisation",
+      "privacy": "Confidentialité et RGPD",
+      "dataRequest": "Demande sur tes données",
+      "cookies": "Cookies",
+      "notice": "Mentions légales"
+    }
   }
 }

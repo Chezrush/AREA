@@ -1,10 +1,15 @@
-import { Link, Logo } from '@area/ui';
+import { Button, Link, Logo } from '@area/ui';
+import { Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Language } from '@/i18n/i18n';
 import { pathOf } from './paths';
+import { SiteFooter } from './SiteFooter';
 import { LANGUAGES, type SitePage, texts } from './site';
 
-/** Frame of the public pages. They have no script: everything here is a link. */
+/**
+ * Frame of the public pages. Everything here is a link, but the theme switch, which `theme.ts` runs. A
+ * page takes the whole width; `site-frame` keeps its content in line with the header.
+ */
 export function SiteLayout({
   page,
   language,
@@ -24,11 +29,14 @@ export function SiteLayout({
       >
         {t.skip}
       </a>
-      <header className="mx-auto flex w-full max-w-[1200px] flex-wrap items-center justify-between gap-x-5 gap-y-1 px-5 py-4">
-        <a href={pathOf('', language)} className="grid min-h-target content-center">
+      <header className="site-frame flex min-h-[5rem] flex-wrap items-center justify-between gap-x-5 py-3">
+        <a
+          href={pathOf('', language)}
+          className="flex min-h-target flex-col justify-center [&>svg]:w-auto"
+        >
           <Logo label={t.brand} />
         </a>
-        <nav aria-label={t.nav} className="flex flex-wrap items-center gap-x-5">
+        <nav aria-label={t.nav} className="flex flex-wrap items-center gap-x-3 sm:gap-x-5">
           {LANGUAGES.filter((other) => other !== language).map((other) => (
             <a
               key={other}
@@ -41,11 +49,24 @@ export function SiteLayout({
             </a>
           ))}
           <Link href="/login">{t.logIn}</Link>
+          <button
+            type="button"
+            data-theme-switch
+            aria-label={t.darkTheme}
+            className="noscript:hidden grid size-target cursor-pointer place-items-center rounded-full text-ink hover:bg-s2"
+          >
+            <Moon aria-hidden="true" className="size-5 dark:hidden" />
+            <Sun aria-hidden="true" className="hidden size-5 dark:block" />
+          </button>
+          <span className="max-md:hidden">
+            <Button href="/register" variant="ink" size="sm" label={t.signUp} />
+          </span>
         </nav>
       </header>
-      <main id="main" className="mx-auto w-full max-w-[1200px] grow px-5 pt-6 pb-9">
+      <main id="main" className="grow">
         {children}
       </main>
+      <SiteFooter page={page} language={language} />
     </div>
   );
 }

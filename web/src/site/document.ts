@@ -1,4 +1,5 @@
 import type { Language } from '@/i18n/i18n';
+import { dataOf } from './data';
 import { LANGUAGES, ORIGIN, type SitePage, urlOf } from './site';
 
 const LOCALES: Record<Language, string> = { en: 'en_US', fr: 'fr_FR' };
@@ -11,14 +12,14 @@ const escapeHtml = (text: string) =>
     .replaceAll('>', '&gt;');
 
 /** Structured data in a script element, which no text may close. */
-const dataScript = (graph: object[]) =>
-  `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replaceAll('<', '\\u003c')}</script>`;
+const dataScript = (data: object) =>
+  `<script type="application/ld+json">${JSON.stringify(data).replaceAll('<', '\\u003c')}</script>`;
 
 /**
  * The HTML document of a public page, readable by those that run no script: search engines, the
  * crawlers of AI assistants and messengers.
  *
- * @param links - Elements that load the stylesheet.
+ * @param links - Elements that load the stylesheet and the fonts.
  * @param body - HTML of the page.
  */
 export function documentOf(
@@ -40,6 +41,8 @@ export function documentOf(
     '<meta name="viewport" content="width=device-width, initial-scale=1">',
     `<title>${escapeHtml(title)}</title>`,
     meta('name', 'description', description),
+    // Lets search engines show the whole description and the large image.
+    meta('name', 'robots', 'max-snippet:-1, max-image-preview:large'),
     `<link rel="canonical" href="${url}">`,
     ...LANGUAGES.map((other) => alternate(other, other)),
     alternate('x-default', LANGUAGES[0]),
@@ -64,7 +67,7 @@ export function documentOf(
     '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
     '<link rel="manifest" href="/site.webmanifest">',
     links,
-    dataScript(page.data(language)),
+    dataScript(dataOf(page, language)),
   ];
   return `<!doctype html>\n<html lang="${language}">\n<head>\n${head.join('\n')}\n</head>\n<body>${body}</body>\n</html>\n`;
 }

@@ -28,6 +28,10 @@ else
       .trivyignore) everything=true ;;
       # The clients are generated from the API contract.
       server/api/*) server=true images=true clients=true ;;
+      # The public pages of the web client describe the services and the templates.
+      server/internal/connector/providers/*/manifest.yaml | server/templates/*.json)
+        server=true images=true web=true
+        ;;
       server/*) server=true images=true ;;
       # The identity library is built into the server images.
       authkit/* | go.mk) server=true images=true ;;
