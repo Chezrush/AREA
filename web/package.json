@@ -18,10 +18,10 @@
   "dependencies": {
     "@area/api-client": "workspace:*",
     "@area/ui": "workspace:*",
-    "@hookform/resolvers": "7.0.36",
+    "@hookform/resolvers": "7.1.2",
     "@tanstack/react-query": "5.109.0",
     "i18next": "27.2.17",
-    "lucide-react": "1.96.0",
+    "lucide-react": "1.98.0",
     "react": "19.3.1",
     "react-aria-components": "1.23.0",
     "react-dom": "19.3.1",
