@@ -8,7 +8,7 @@ info:
     test fails when a real response does not match it.
 
     Conventions:
-    - business routes start with `/v1`; `/health`, `/about.json`, `/openapi.yaml` and `/docs` do not;
+    - business routes start with `/v1`; `/health`, `/about.json`, `/og/`, `/openapi.yaml` and `/docs` do not;
     - JSON fields are camelCase (except the two version fields of `/about.json`), enum values are
       lowercase snake_case, dates are RFC 3339 in UTC, identifiers are UUIDv7 unless stated otherwise;
     - an optional field with no value is omitted;
@@ -42,6 +42,8 @@ tags:
   - name: Store
     description: Official templates of workflows
   - name: Runs
+  - name: Sharing
+    description: Pictures of the links to AREA in messages and social networks (Open Graph)
 security:
   - cookieSession: []
   - bearerSession: []
@@ -108,6 +110,25 @@ paths:
           headers:
             X-Request-ID: { $ref: "#/components/headers/RequestID" }
             ETag: { required: true, schema: { type: string } }
+        default: { $ref: "#/components/responses/Error" }
+
+  /og/default.png:
+    get:
+      operationId: getDefaultShareImage
+      tags: [Sharing]
+      summary: Picture of a link to a page that has none of its own
+      description: |
+        A PNG of 1200 x 630. The reverse proxy also serves the `/og/` routes at the root of the site,
+        outside `/api`: this is the address that the pages give to messengers.
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/ShareImageLanguage"
+        - $ref: "#/components/parameters/ShareImageVersion"
+        - { name: If-None-Match, in: header, required: false, schema: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/ShareImage" }
+        "304": { $ref: "#/components/responses/ShareImageNotModified" }
+        "400": { $ref: "#/components/responses/BadRequest" }
         default: { $ref: "#/components/responses/Error" }
 
   /v1/auth/register:
@@ -2024,6 +2045,20 @@ components:
       in: path
       required: true
       schema: { $ref: "#/components/schemas/TemplateSlug" }
+    ShareImageLanguage:
+      name: lang
+      in: query
+      required: false
+      description: Language of the words of the picture, `en` or `fr`. Any other gives English.
+      schema: { type: string }
+    ShareImageVersion:
+      name: v
+      in: query
+      required: false
+      description: |
+        Version of the picture, as in its `ETag`. With the current one, the answer can be kept for a
+        year; without it, for an hour.
+      schema: { type: string, maxLength: 64 }
   requestBodies:
     WorkflowInput:
       required: true
@@ -2043,6 +2078,21 @@ components:
                   service it uses is connected, paused otherwise.
               graph: { $ref: "#/components/schemas/Graph" }
   responses:
+    ShareImage:
+      description: The picture.
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        ETag: { required: true, schema: { type: string } }
+        Cache-Control: { required: true, schema: { type: string } }
+      content:
+        image/png:
+          schema: { type: string, format: binary }
+    ShareImageNotModified:
+      description: The picture has not changed since the version given in `If-None-Match`.
+      headers:
+        X-Request-ID: { $ref: "#/components/headers/RequestID" }
+        ETag: { required: true, schema: { type: string } }
+        Cache-Control: { required: true, schema: { type: string } }
     BadRequest:
       description: The request cannot be parsed (`request.invalid`).
       headers:

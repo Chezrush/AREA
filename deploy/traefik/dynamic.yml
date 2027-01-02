@@ -5,9 +5,10 @@
 #
 #   /api/*  → gateway (le préfixe /api est retiré : /api/health → /health)
 #   /hooks  → gateway (incoming webhooks, path unchanged)
-#   /       → web client (any address outside /api and /hooks)
+#   /og/*   → gateway (pictures of the links, path unchanged)
+#   /       → web client (any other address)
 #
-# Without an explicit priority, Traefik tries the longest rule first: /api and /hooks win over /.
+# Without an explicit priority, Traefik tries the longest rule first: /api, /hooks and /og win over /.
 
 http:
   routers:
@@ -32,6 +33,11 @@ http:
     hooks:
       entryPoints: [web]
       rule: Path(`/hooks`) || PathPrefix(`/hooks/`)
+      service: gateway
+
+    share-images:
+      entryPoints: [web]
+      rule: PathPrefix(`/og/`)
       service: gateway
 
     web:

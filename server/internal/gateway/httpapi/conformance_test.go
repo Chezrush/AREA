@@ -344,6 +344,7 @@ func divergences(ctx context.Context, req *http.Request, route *routers.Route, p
 		switch {
 		case declared[name]:
 		case name == "Content-Type" && len(ref.Value.Content) > 0:
+		case name == "Content-Length" && len(values) == 1 && values[0] == strconv.Itoa(len(res.body)):
 		case want != "" && len(values) == 1 && values[0] == want:
 		default:
 			report("header %s: %q is not described", name, values)
@@ -363,6 +364,7 @@ type fakes struct {
 	workflows *fakeWorkflows
 	runs      *fakeRuns
 	limits    httpapi.AuthLimits
+	images    httpapi.ShareImages
 }
 
 // workingFakes answers every operation with a success, with as many optional fields as possible so
@@ -379,6 +381,7 @@ func workingFakes(t *testing.T) *fakes {
 		workflows: &fakeWorkflows{versions: map[string]int32{"current": 2}},
 		runs:      &fakeRuns{runs: []*enginev1.Run{runWithEveryField(t)}, next: "after", stats: statsWithEveryField(), counts: &enginev1.CountRunsResponse{Total: 1, Failed: 1}, letters: []*enginev1.DeadLetter{aDeadLetter("current")}},
 		limits:    noLimits(),
+		images:    fakeShareImages{},
 	}
 }
 
@@ -563,6 +566,11 @@ func contractCases(t *testing.T) []contractCase {
 		{operation: "getAbout", status: 200},
 		{operation: "getAbout", status: 304, header: map[string]string{"If-None-Match": `"abc"`}},
 		{operation: "getAbout", status: 503, code: apperr.ServerUnavailable, arrange: connectorAnswers(down)},
+
+		{operation: "getDefaultShareImage", status: 200, sends: "Cache-Control"},
+		{operation: "getDefaultShareImage", status: 304, header: map[string]string{"If-None-Match": `"5174"`}},
+		{operation: "getDefaultShareImage", status: 400, code: apperr.RequestInvalid, query: "v=" + strings.Repeat("a", 65)},
+		{operation: "getDefaultShareImage", status: 500, code: apperr.ServerInternal, arrange: func(f *fakes) { f.images = nil }},
 
 		{operation: "register", status: 201},
 		{operation: "register", status: 400, code: apperr.RequestInvalid, body: "{"},
@@ -1069,7 +1077,7 @@ func TestResponsesMatchContract(t *testing.T) {
 				c.arrange(f)
 			}
 			server := httpapi.NewServer(f.health, f.identity, time.Second, f.connector, time.Second, f.workflows, time.Second, f.runs, time.Second, oauthSettings, f.limits).
-				WithFiles(fakeFiles{f.workflows}).WithTemplates(fakeTemplates{f.workflows})
+				WithFiles(fakeFiles{f.workflows}).WithTemplates(fakeTemplates{f.workflows}).WithShareImages(f.images)
 			req := c.request(t, to)
 			// serveRequest skips a request that matches no route of the contract.
 			if found, _, err := router.FindRoute(req); err != nil || found.Operation.OperationID != c.operation {

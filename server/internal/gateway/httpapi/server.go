@@ -39,6 +39,7 @@ type Server struct {
 	runs             Runs
 	runsTimeout      time.Duration
 	auth             AuthLimits
+	shareImages      ShareImages
 
 	// HideDocs answers 404 on /docs and on /openapi.yaml, the contract that the page displays.
 	HideDocs bool

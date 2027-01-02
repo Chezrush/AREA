@@ -120,6 +120,7 @@ The server serves an **OpenAPI** description of its HTTP API, with a browsable i
 | OpenAPI description | http://localhost:8080/api/openapi.yaml (source: [`server/api/openapi.yaml`](server/api/openapi.yaml)) |
 | Browsable API interface (Scalar) | http://localhost:8080/api/docs |
 | State of the server and its services | http://localhost:8080/api/health |
+| Share image of the site | http://localhost:8080/og/default.png?lang=en (public, PNG for link previews; [ADR 0029](docs/en/adr/0029-share-images.md)) |
 | Service description (`about.json`) | http://localhost:8080/api/about.json (public, with an `ETag`; lists AI, Discord, GitHub, Google, Microsoft, Spotify, Text and Twitch) |
 
 Errors follow the `application/problem+json` format (RFC 9457), and every response carries an `X-Request-ID` header that makes it possible to find the request in the logs ([ADR 0012](docs/en/adr/0012-api-http-openapi-scalar.md)).
