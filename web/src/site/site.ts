@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import type { Language } from '@/i18n/i18n';
+import type { Data } from './data';
 import en from './en.json';
 import fr from './fr.json';
 import { pathOf } from './paths';
@@ -26,8 +27,12 @@ export interface SitePage {
   /** Address of the share image, drawn by the gateway (ADR 0029). */
   image: string;
   imageAlt: Record<Language, string>;
-  /** Structured data (schema.org). It says nothing that the page does not show. */
-  data: (language: Language) => object[];
+  /** Day of the last change of its content (2026-12-31), when the content itself says it. */
+  updatedAt?: string;
+  /** What this page adds to the node that describes it, see `dataOf`. */
+  data: (language: Language) => Data;
+  /** The content of the page for language models (`llms-full.txt`), under its title. */
+  markdown: (language: Language) => string;
   Body: ComponentType<{ language: Language }>;
 }
 

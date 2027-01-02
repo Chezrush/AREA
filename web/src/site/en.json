@@ -11,6 +11,73 @@
     "title": "AREA: automate your apps without code",
     "description": "AREA links the services you use every day. Choose what starts a workflow and what follows, and it runs on its own, even when you are away.",
     "heading": "Your services, linked.",
-    "intro": "When something happens in one app, AREA acts in another. You choose what starts it and what follows. No code, and nothing to leave open: it runs on its own."
-  }
+    "intro": "When something happens in one app, AREA acts in another. You choose what starts it and what follows. No code, and nothing to leave open: it runs on its own.",
+    "how": {
+      "title": "How it works",
+      "steps": [
+        {
+          "title": "Choose what starts it",
+          "body": "A new email, an issue opened on GitHub, a track you like on Spotify: AREA watches for it."
+        },
+        {
+          "title": "Choose what follows",
+          "body": "One reaction or several, one after the other. A condition can decide which way to go."
+        },
+        {
+          "title": "Let it run",
+          "body": "AREA works on its server, day and night. Each workflow keeps a history of its runs, with the reason of each failure."
+        }
+      ]
+    },
+    "services": {
+      "title": "The services it links",
+      "intro": "You connect each one on its own authorization page.",
+      "actions": "Can start a workflow",
+      "reactions": "Can react",
+      "limit": "Google and Spotify still limit new applications: for now, only the accounts that the AREA team has declared can connect them."
+    },
+    "examples": {
+      "title": "What it can do",
+      "intro": "Workflows that AREA can run today."
+    },
+    "faq": {
+      "title": "Questions and answers",
+      "items": [
+        {
+          "question": "What is AREA?",
+          "answer": "AREA is a web and Android application that links online services. You build a workflow: one event starts it, and one or more reactions follow, in the order you choose."
+        },
+        {
+          "question": "Do I need to know how to code?",
+          "answer": "No. In the editor, you pick services from a list and fill in forms. What one step finds, such as the subject of an email, can be used in the next ones."
+        },
+        {
+          "question": "How much does AREA cost?",
+          "answer": "Nothing. AREA is free: it has no paid plan and asks for no card."
+        },
+        {
+          "question": "Does my computer have to stay on?",
+          "answer": "No. Workflows run on the AREA server, even when the site and the app are closed."
+        },
+        {
+          "question": "Does AREA see the passwords of my services?",
+          "answer": "No. You log in on the site of each service, which gives AREA a limited access (OAuth 2.0). AREA stores this access encrypted."
+        },
+        {
+          "question": "What happens when a service is down?",
+          "answer": "AREA tries the step again later. If it still fails, the run is marked as failed, with the reason."
+        },
+        {
+          "question": "What does the Android app do?",
+          "answer": "It lists your workflows, turns them on or off, and shows what they did. You build them on the web."
+        }
+      ]
+    },
+    "end": {
+      "title": "Link your first two services",
+      "text": "You need an email address, and an account on the services you want to link."
+    }
+  },
+  "app": "Android app",
+  "footer": "Footer"
 }

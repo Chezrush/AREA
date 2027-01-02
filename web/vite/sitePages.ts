@@ -1,7 +1,8 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage as Request, ServerResponse as Response } from 'node:http';
 import { dirname, extname, join } from 'node:path';
-import { createServer, type Plugin, type ViteDevServer } from 'vite';
+import { pathToFileURL } from 'node:url';
+import { build, type Plugin, type ViteDevServer } from 'vite';
 
 type Render = (links: string) => Record<string, string>;
 
@@ -13,6 +14,8 @@ const TYPES: Record<string, string> = {
 
 const root = join(import.meta.dirname, '..');
 const output = join(root, 'dist/site');
+/** The code that renders the pages, used during the build only. */
+const rendererDir = join(root, 'dist/renderer');
 
 async function renderer(server: ViteDevServer): Promise<Render> {
   const { renderSite } = await server.ssrLoadModule('/src/site/render.tsx');
@@ -29,6 +32,16 @@ function answer(files: Record<string, string>, { url = '/', headers }: Request, 
   res.setHeader('Content-Type', `${TYPES[extname(file)]}; charset=utf-8`);
   res.end(files[file]?.replaceAll('https://area.invalid', `http://${headers.host}`));
   return true;
+}
+
+/** The two fonts that every public page shows at once, asked for before the stylesheet is read. */
+function fontPreloads(): string[] {
+  const assets = readdirSync(join(root, 'dist/app/assets'));
+  return ['area-poster-', 'inter-latin-opsz-'].map((prefix) => {
+    const file = assets.find((name) => name.startsWith(prefix) && name.endsWith('.woff2'));
+    if (!file) throw new Error(`no font ${prefix}*.woff2 in dist/app/assets`);
+    return `<link rel="preload" href="/assets/${file}" as="font" type="font/woff2" crossorigin>`;
+  });
 }
 
 /**
@@ -71,8 +84,8 @@ function writePages(): Plugin {
   let isBuilt = false;
   return {
     name: 'area-site-write',
-    // Not on the server opened below: closing it would call this again.
-    apply: 'build',
+    // Not for the build below, which would start another one.
+    apply: (_, { command, isSsrBuild }) => command === 'build' && !isSsrBuild,
     writeBundle() {
       isBuilt = true;
     },
@@ -82,24 +95,33 @@ function writePages(): Plugin {
         // Also called when the build fails, whose error must stay the one shown.
         if (!isBuilt) return;
         const shell = readFileSync(join(root, 'dist/app/index.html'), 'utf8');
-        const links = shell.match(/<link rel="stylesheet"[^>]*>/g)?.join('\n');
-        if (!links) throw new Error('dist/app/index.html loads no stylesheet');
-        const server = await createServer({
-          root,
-          server: { middlewareMode: true, hmr: false, watch: null },
-          appType: 'custom',
-          logLevel: 'error',
-        });
+        const stylesheet = shell.match(/<link rel="stylesheet"[^>]*>/)?.[0];
+        if (!stylesheet) throw new Error('dist/app/index.html loads no stylesheet');
+        const links = [...fontPreloads(), stylesheet].join('\n');
+        rmSync(output, { recursive: true, force: true });
         try {
-          const files = { ...(await renderer(server))(links), 'app.html': shell };
-          rmSync(output, { recursive: true, force: true });
+          // A build of its own, so that the pages name the images as the build of the application does.
+          await build({
+            root,
+            logLevel: 'warn',
+            build: { ssr: 'src/site/render.tsx', outDir: rendererDir, emptyOutDir: true },
+          });
+          const { renderSite }: { renderSite: Render } = await import(
+            pathToFileURL(join(rendererDir, 'render.js')).href
+          );
+          const files = { ...renderSite(links), 'app.html': shell };
+          for (const [, path = ''] of Object.values(files)
+            .join()
+            .matchAll(/"(\/assets\/[^"]+)"/g)) {
+            if (!existsSync(join(root, 'dist/app', path))) throw new Error(`${path} is not built`);
+          }
           for (const [name, content] of Object.entries(files)) {
             const path = join(output, name);
             mkdirSync(dirname(path), { recursive: true });
             writeFileSync(path, content);
           }
         } finally {
-          await server.close();
+          rmSync(rendererDir, { recursive: true, force: true });
         }
       },
     },

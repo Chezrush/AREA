@@ -16,7 +16,7 @@ test.describe('without JavaScript', () => {
   }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your services, linked.');
-    await expect(page.getByRole('link', { name: 'Create an account' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Create an account' }).first()).toHaveAttribute(
       'href',
       '/register',
     );

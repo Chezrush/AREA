@@ -46,6 +46,13 @@ export function SiteLayout({
       <main id="main" className="mx-auto w-full max-w-[1200px] grow px-5 pt-6 pb-9">
         {children}
       </main>
+      <footer className="mx-auto w-full max-w-[1200px] px-5 pb-6">
+        <nav aria-label={t.footer} className="flex flex-wrap gap-x-5">
+          <Link href="/register">{t.signUp}</Link>
+          <Link href="/login">{t.logIn}</Link>
+          <Link href="/download/area.apk">{t.app}</Link>
+        </nav>
+      </footer>
     </div>
   );
 }

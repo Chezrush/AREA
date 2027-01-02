@@ -41,6 +41,9 @@ check "Compose file" false true '[]' false compose.yaml
 check "root environment example" false true '[]' false .env.example
 check "deployment files" false true '[]' false deploy/traefik/dynamic.yml
 check "web client" false false '["web"]' true web/src/app/App.tsx
+check "template of the Store" true true '["web"]' true server/templates/tell-everyone.json
+check "manifest of a service" true true '["web"]' true \
+  server/internal/connector/providers/github/manifest.yaml
 check "web image context" false false '["web"]' true .dockerignore
 check "mobile client" false false '["mobile"]' false mobile/app/index.tsx
 check "lockfile" false false '["web","mobile"]' true pnpm-lock.yaml

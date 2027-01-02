@@ -27,6 +27,8 @@ COPY packages/ui-tokens/ packages/ui-tokens/
 # The images and the font of the emails, drawn during the build and served under /brand/.
 COPY packages/ui-email/ packages/ui-email/
 COPY packages/ui-native/fonts/ packages/ui-native/fonts/
+# The services and the templates that the public pages describe.
+COPY server/ server/
 COPY web/ web/
 RUN pnpm --filter web build
 
