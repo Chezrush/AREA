@@ -13,14 +13,15 @@ import (
 
 const decideReview = `-- name: DecideReview :exec
 UPDATE reviews
-SET status = $1, decided_at = $2, edited_value = $3
-WHERE id = $4
+SET status = $1, decided_at = $2, edited_value = $3, timed_out = $4
+WHERE id = $5
 `
 
 type DecideReviewParams struct {
 	Status      string
 	Now         pgtype.Timestamptz
 	EditedValue pgtype.Text
+	TimedOut    bool
 	ID          pgtype.UUID
 }
 
@@ -29,9 +30,49 @@ func (q *Queries) DecideReview(ctx context.Context, arg DecideReviewParams) erro
 		arg.Status,
 		arg.Now,
 		arg.EditedValue,
+		arg.TimedOut,
 		arg.ID,
 	)
 	return err
+}
+
+const dueReviews = `-- name: DueReviews :many
+SELECT id, user_id
+FROM reviews
+WHERE status = 'pending' AND expires_at <= $1
+ORDER BY expires_at
+LIMIT $2
+`
+
+type DueReviewsParams struct {
+	Now   pgtype.Timestamptz
+	Batch int32
+}
+
+type DueReviewsRow struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+// The reviews past their deadline. Nothing is locked: each is read again once its run is.
+func (q *Queries) DueReviews(ctx context.Context, arg DueReviewsParams) ([]DueReviewsRow, error) {
+	rows, err := q.db.Query(ctx, dueReviews, arg.Now, arg.Batch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DueReviewsRow
+	for rows.Next() {
+		var i DueReviewsRow
+		if err := rows.Scan(&i.ID, &i.UserID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const findReviewRun = `-- name: FindReviewRun :one
@@ -80,7 +121,7 @@ func (q *Queries) FinishReviewStep(ctx context.Context, arg FinishReviewStepPara
 
 const getReview = `-- name: GetReview :one
 SELECT v.id, v.run_id, r.workflow_id, r.workflow_version_id, v.node_id, v.status, v.on_timeout,
-       v.created_at, v.expires_at, v.decided_at, v.value,
+       v.created_at, v.expires_at, v.decided_at, v.timed_out, v.value,
        COALESCE(v.edited_value, '')::text AS edited_value, false AS value_truncated
 FROM reviews v
 JOIN runs r ON r.id = v.run_id
@@ -103,6 +144,7 @@ type GetReviewRow struct {
 	CreatedAt         pgtype.Timestamptz
 	ExpiresAt         pgtype.Timestamptz
 	DecidedAt         pgtype.Timestamptz
+	TimedOut          bool
 	Value             string
 	EditedValue       string
 	ValueTruncated    bool
@@ -122,6 +164,7 @@ func (q *Queries) GetReview(ctx context.Context, arg GetReviewParams) (GetReview
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.DecidedAt,
+		&i.TimedOut,
 		&i.Value,
 		&i.EditedValue,
 		&i.ValueTruncated,
@@ -130,7 +173,7 @@ func (q *Queries) GetReview(ctx context.Context, arg GetReviewParams) (GetReview
 }
 
 const getReviewToDecide = `-- name: GetReviewToDecide :one
-SELECT status, node_id, next_node_id, value, expires_at
+SELECT status, node_id, next_node_id, value, on_timeout, expires_at
 FROM reviews
 WHERE id = $1
 `
@@ -140,6 +183,7 @@ type GetReviewToDecideRow struct {
 	NodeID     string
 	NextNodeID string
 	Value      string
+	OnTimeout  string
 	ExpiresAt  pgtype.Timestamptz
 }
 
@@ -152,6 +196,7 @@ func (q *Queries) GetReviewToDecide(ctx context.Context, id pgtype.UUID) (GetRev
 		&i.NodeID,
 		&i.NextNodeID,
 		&i.Value,
+		&i.OnTimeout,
 		&i.ExpiresAt,
 	)
 	return i, err
@@ -159,7 +204,7 @@ func (q *Queries) GetReviewToDecide(ctx context.Context, id pgtype.UUID) (GetRev
 
 const listDecidedReviews = `-- name: ListDecidedReviews :many
 SELECT v.id, v.run_id, r.workflow_id, r.workflow_version_id, v.node_id, v.status, v.on_timeout,
-       v.created_at, v.expires_at, v.decided_at,
+       v.created_at, v.expires_at, v.decided_at, v.timed_out,
        left(v.value, $1::int)::text AS value,
        left(COALESCE(v.edited_value, ''), $1::int)::text AS edited_value,
        (GREATEST(char_length(v.value), char_length(v.edited_value)) > $1::int)::boolean AS value_truncated
@@ -191,6 +236,7 @@ type ListDecidedReviewsRow struct {
 	CreatedAt         pgtype.Timestamptz
 	ExpiresAt         pgtype.Timestamptz
 	DecidedAt         pgtype.Timestamptz
+	TimedOut          bool
 	Value             string
 	EditedValue       string
 	ValueTruncated    bool
@@ -223,6 +269,7 @@ func (q *Queries) ListDecidedReviews(ctx context.Context, arg ListDecidedReviews
 			&i.CreatedAt,
 			&i.ExpiresAt,
 			&i.DecidedAt,
+			&i.TimedOut,
 			&i.Value,
 			&i.EditedValue,
 			&i.ValueTruncated,
@@ -239,7 +286,7 @@ func (q *Queries) ListDecidedReviews(ctx context.Context, arg ListDecidedReviews
 
 const listPendingReviews = `-- name: ListPendingReviews :many
 SELECT v.id, v.run_id, r.workflow_id, r.workflow_version_id, v.node_id, v.status, v.on_timeout,
-       v.created_at, v.expires_at, v.decided_at,
+       v.created_at, v.expires_at, v.decided_at, v.timed_out,
        left(v.value, $1::int)::text AS value,
        left(COALESCE(v.edited_value, ''), $1::int)::text AS edited_value,
        (GREATEST(char_length(v.value), char_length(v.edited_value)) > $1::int)::boolean AS value_truncated
@@ -271,6 +318,7 @@ type ListPendingReviewsRow struct {
 	CreatedAt         pgtype.Timestamptz
 	ExpiresAt         pgtype.Timestamptz
 	DecidedAt         pgtype.Timestamptz
+	TimedOut          bool
 	Value             string
 	EditedValue       string
 	ValueTruncated    bool
@@ -304,6 +352,7 @@ func (q *Queries) ListPendingReviews(ctx context.Context, arg ListPendingReviews
 			&i.CreatedAt,
 			&i.ExpiresAt,
 			&i.DecidedAt,
+			&i.TimedOut,
 			&i.Value,
 			&i.EditedValue,
 			&i.ValueTruncated,

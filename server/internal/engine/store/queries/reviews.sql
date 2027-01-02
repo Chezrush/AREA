@@ -13,7 +13,7 @@ WHERE id = @id AND status IN ('queued', 'running', 'retrying');
 -- Keyset pagination on (expires_at, id), the first deadline first. The value is cut: a page of whole
 -- ones could exceed the gRPC message limit.
 SELECT v.id, v.run_id, r.workflow_id, r.workflow_version_id, v.node_id, v.status, v.on_timeout,
-       v.created_at, v.expires_at, v.decided_at,
+       v.created_at, v.expires_at, v.decided_at, v.timed_out,
        left(v.value, sqlc.arg(max_length)::int)::text AS value,
        left(COALESCE(v.edited_value, ''), sqlc.arg(max_length)::int)::text AS edited_value,
        (GREATEST(char_length(v.value), char_length(v.edited_value)) > sqlc.arg(max_length)::int)::boolean AS value_truncated
@@ -28,7 +28,7 @@ LIMIT sqlc.arg(row_limit);
 -- name: ListDecidedReviews :many
 -- As ListPendingReviews, on (decided_at, id), the latest decision first.
 SELECT v.id, v.run_id, r.workflow_id, r.workflow_version_id, v.node_id, v.status, v.on_timeout,
-       v.created_at, v.expires_at, v.decided_at,
+       v.created_at, v.expires_at, v.decided_at, v.timed_out,
        left(v.value, sqlc.arg(max_length)::int)::text AS value,
        left(COALESCE(v.edited_value, ''), sqlc.arg(max_length)::int)::text AS edited_value,
        (GREATEST(char_length(v.value), char_length(v.edited_value)) > sqlc.arg(max_length)::int)::boolean AS value_truncated
@@ -42,7 +42,7 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: GetReview :one
 SELECT v.id, v.run_id, r.workflow_id, r.workflow_version_id, v.node_id, v.status, v.on_timeout,
-       v.created_at, v.expires_at, v.decided_at, v.value,
+       v.created_at, v.expires_at, v.decided_at, v.timed_out, v.value,
        COALESCE(v.edited_value, '')::text AS edited_value, false AS value_truncated
 FROM reviews v
 JOIN runs r ON r.id = v.run_id
@@ -53,15 +53,23 @@ SELECT run_id
 FROM reviews
 WHERE id = $1 AND user_id = $2;
 
+-- name: DueReviews :many
+-- The reviews past their deadline. Nothing is locked: each is read again once its run is.
+SELECT id, user_id
+FROM reviews
+WHERE status = 'pending' AND expires_at <= @now
+ORDER BY expires_at
+LIMIT @batch;
+
 -- name: GetReviewToDecide :one
 -- Read once its run is locked, so that two answers go one after the other.
-SELECT status, node_id, next_node_id, value, expires_at
+SELECT status, node_id, next_node_id, value, on_timeout, expires_at
 FROM reviews
 WHERE id = $1;
 
 -- name: DecideReview :exec
 UPDATE reviews
-SET status = @status, decided_at = @now, edited_value = sqlc.narg(edited_value)
+SET status = @status, decided_at = @now, edited_value = sqlc.narg(edited_value), timed_out = @timed_out
 WHERE id = @id;
 
 -- name: FinishReviewStep :execrows

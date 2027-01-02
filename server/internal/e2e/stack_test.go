@@ -423,7 +423,7 @@ func startEngine(t *testing.T, lis net.Listener, connectorAddr, workflowAddr str
 	t.Cleanup(api.Close)
 	scheduler := &worker{t: t, runtime: runtime("scheduler")}
 	scheduler.start()
-	w := &worker{t: t, runtime: runtime("worker")}
+	w := &worker{t: t, runtime: runtime("worker"), scheduler: scheduler}
 	w.start()
 	serve(t, srv, lis)
 	return w
@@ -437,6 +437,8 @@ type worker struct {
 	cancel  context.CancelFunc
 	done    chan error
 	close   func()
+	// scheduler is the other mode with background work, set on the worker that startEngine returns.
+	scheduler *worker
 }
 
 func (w *worker) start() {

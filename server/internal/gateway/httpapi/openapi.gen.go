@@ -244,6 +244,24 @@ func (e RequiredServiceState) Valid() bool {
 	}
 }
 
+// Defines values for ReviewDecidedBy.
+const (
+	ReviewDecidedByTimeout ReviewDecidedBy = "timeout"
+	ReviewDecidedByUser    ReviewDecidedBy = "user"
+)
+
+// Valid indicates whether the value is a known member of the ReviewDecidedBy enum.
+func (e ReviewDecidedBy) Valid() bool {
+	switch e {
+	case ReviewDecidedByTimeout:
+		return true
+	case ReviewDecidedByUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReviewOnTimeout.
 const (
 	ReviewOnTimeoutApproved ReviewOnTimeout = "approved"
@@ -1411,6 +1429,9 @@ type Review struct {
 	// DecidedAt RFC 3339, in UTC.
 	DecidedAt *Timestamp `json:"decidedAt,omitempty"`
 
+	// DecidedBy Who decided: the user, or nobody before `expiresAt` (`timeout`). Absent while the review waits.
+	DecidedBy *ReviewDecidedBy `json:"decidedBy,omitempty"`
+
 	// EditedValue What the next steps received in place of `value`. Absent when the user did not change it. Cut
 	// as `value` is.
 	EditedValue *string `json:"editedValue,omitempty"`
@@ -1446,6 +1467,9 @@ type Review struct {
 	// WorkflowVersion Version that runs. Absent when the workflow has been deleted.
 	WorkflowVersion *int `json:"workflowVersion,omitempty"`
 }
+
+// ReviewDecidedBy Who decided: the user, or nobody before `expiresAt` (`timeout`). Absent while the review waits.
+type ReviewDecidedBy string
 
 // ReviewOnTimeout What happens without an answer at `expiresAt`.
 type ReviewOnTimeout string

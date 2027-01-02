@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	enginev1 "github.com/Chezrush/AREA/server/gen/area/engine/v1"
 	workflowv1 "github.com/Chezrush/AREA/server/gen/area/workflow/v1"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
@@ -87,6 +89,24 @@ func TestASuspendedRunSurvivesARestart(t *testing.T) {
 	}
 }
 
+// reachReview starts a run and waits for its review.
+func (s *stack) reachReview(t *testing.T, title, issue string) (run, review string) {
+	t.Helper()
+	run = s.startRun(t, map[string]any{"title": title, "issue_number": issue, "repository": "octo/repo"})
+	waitFor(t, "the run to be suspended", func() bool { return s.run(t, run).GetStatus() == enginev1.RunStatus_RUN_STATUS_SUSPENDED })
+	var waiting httpapi.ReviewPage
+	if err := json.Unmarshal(s.call(t, http.MethodGet, "/v1/reviews", nil).Body.Bytes(), &waiting); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range waiting.Items {
+		if r.RunId.String() == run {
+			return run, r.Id.String()
+		}
+	}
+	t.Fatal("the run has no review")
+	return "", ""
+}
+
 // answer sends a decision as the web client does, with the cookie of the session.
 func (s *stack) answer(t *testing.T, review, action, body string) *httptest.ResponseRecorder {
 	t.Helper()
@@ -103,24 +123,8 @@ func (s *stack) answer(t *testing.T, review, action, body string) *httptest.Resp
 // The answer comes after a restart: the next step receives the edited text, and a refused run sends nothing.
 func TestAReviewIsAnsweredAfterARestart(t *testing.T) {
 	s := newStack(t, reviewed(t), nil)
-	reach := func(title, issue string) (run, review string) {
-		t.Helper()
-		run = s.startRun(t, map[string]any{"title": title, "issue_number": issue, "repository": "octo/repo"})
-		waitFor(t, "the run to be suspended", func() bool { return s.run(t, run).GetStatus() == enginev1.RunStatus_RUN_STATUS_SUSPENDED })
-		var waiting httpapi.ReviewPage
-		if err := json.Unmarshal(s.call(t, http.MethodGet, "/v1/reviews", nil).Body.Bytes(), &waiting); err != nil {
-			t.Fatal(err)
-		}
-		for _, r := range waiting.Items {
-			if r.RunId.String() == run {
-				return run, r.Id.String()
-			}
-		}
-		t.Fatal("the run has no review")
-		return "", ""
-	}
-	approved, first := reach("first", "7")
-	rejected, second := reach("second", "8")
+	approved, first := s.reachReview(t, "first", "7")
+	rejected, second := s.reachReview(t, "second", "8")
 	s.worker.stop()
 	// Taken without a worker, which finds the next step when it starts.
 	if rec := s.answer(t, first, "approve", `{"value":"Edited {{ trigger.title }}"}`); rec.Code != http.StatusOK {
@@ -148,5 +152,47 @@ func TestAReviewIsAnsweredAfterARestart(t *testing.T) {
 	}
 	if rec := s.answer(t, second, "approve", "{}"); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "review.already_decided") {
 		t.Errorf("approve a rejected review: status %d: %s", rec.Code, rec.Body)
+	}
+}
+
+// The deadline passes while the scheduler is stopped: it is applied when it starts again.
+func TestAReviewWithoutAnAnswerExpiresAfterARestart(t *testing.T) {
+	s := newStack(t, reviewed(t), nil)
+	run, review := s.reachReview(t, "first", "7")
+	s.worker.scheduler.stop()
+	// The shortest delay is one minute: the deadline is brought forward instead of waiting for it.
+	pool, err := pgxpool.New(t.Context(), s.worker.runtime.DatabaseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if _, err := pool.Exec(t.Context(), `UPDATE reviews SET expires_at = now()`); err != nil {
+		t.Fatal(err)
+	}
+	if rec := s.answer(t, review, "approve", "{}"); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "review.expired") {
+		t.Errorf("approve after the deadline: status %d: %s", rec.Code, rec.Body)
+	}
+	if got := s.run(t, run).GetStatus(); got != enginev1.RunStatus_RUN_STATUS_SUSPENDED {
+		t.Errorf("run = %s without a scheduler, want suspended", got)
+	}
+	s.worker.scheduler.start()
+	waitFor(t, "the run to finish", func() bool { return s.run(t, run).GetFinishedAt() != nil })
+
+	var body httpapi.Run
+	if err := json.Unmarshal(s.call(t, http.MethodGet, "/v1/runs/"+run, nil).Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Status != httpapi.RunStatusExpired || body.ErrorCode != nil || body.SkippedSteps == nil || len(*body.SkippedSteps) != 1 {
+		t.Errorf("run = %+v, want expired without an error", body)
+	}
+	var decided httpapi.ReviewPage
+	if err := json.Unmarshal(s.call(t, http.MethodGet, "/v1/reviews?status=decided", nil).Body.Bytes(), &decided); err != nil {
+		t.Fatal(err)
+	}
+	if len(decided.Items) != 1 || decided.Items[0].Status != "expired" || decided.Items[0].DecidedBy == nil || *decided.Items[0].DecidedBy != "timeout" {
+		t.Errorf("decided reviews = %+v", decided.Items)
+	}
+	if posts := s.fake.received("POST /api/webhooks/"); len(posts) != 0 {
+		t.Errorf("messages sent without an answer: %q", posts)
 	}
 }

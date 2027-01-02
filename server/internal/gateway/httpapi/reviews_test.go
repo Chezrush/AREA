@@ -32,25 +32,30 @@ func TestReviewsNameTheirWorkflowAndWhatComesNext(t *testing.T) {
 	waiting := aReview("current")
 	waiting.Status, waiting.DecidedAt, waiting.ValueTruncated = enginev1.ReviewStatus_REVIEW_STATUS_PENDING, nil, false
 	waiting.EditedValue = ""
-	runs := &fakeRuns{reviews: []*enginev1.Review{waiting, aReview(deletedVersion)}, next: "after"}
+	expired := aReview("current")
+	expired.Status, expired.TimedOut = enginev1.ReviewStatus_REVIEW_STATUS_EXPIRED, true
+	runs := &fakeRuns{reviews: []*enginev1.Review{waiting, aReview(deletedVersion), expired}, next: "after"}
 	workflows := &fakeWorkflows{versions: map[string]int32{"current": 2}}
 	res := runsCall(t, workflows, runs, "/v1/reviews?limit=3&cursor=before&status=decided")
 	var page httpapi.ReviewPage
 	if err := json.Unmarshal(res.body, &page); err != nil || res.status != http.StatusOK {
 		t.Fatalf("status %d, %v: %s", res.status, err, res.body)
 	}
-	if len(page.Items) != 2 || page.NextCursor == nil || *page.NextCursor != "after" {
+	if len(page.Items) != 3 || page.NextCursor == nil || *page.NextCursor != "after" {
 		t.Fatalf("page = %s", res.body)
 	}
 	first := page.Items[0]
 	if first.Id.String() != reviewID || first.RunId.String() != runID || first.WorkflowId.String() != workflowID ||
 		first.WorkflowName == nil || *first.WorkflowVersion != 2 || first.NodeId != "c" || first.Next == nil || first.Next.NodeId != "d" ||
-		first.Status != "pending" || first.Value != "Draft" || first.ValueTruncated || first.OnTimeout != "expired" || first.DecidedAt != nil || first.EditedValue != nil {
+		first.Status != "pending" || first.Value != "Draft" || first.ValueTruncated || first.OnTimeout != "expired" || first.DecidedAt != nil || first.EditedValue != nil || first.DecidedBy != nil {
 		t.Errorf("review = %s", res.body)
 	}
 	if last := page.Items[1]; last.WorkflowName != nil || last.WorkflowVersion != nil || last.Next != nil ||
-		last.Status != "rejected" || !last.ValueTruncated || last.DecidedAt == nil || last.EditedValue == nil || *last.EditedValue != "Edited" {
+		last.Status != "rejected" || !last.ValueTruncated || last.DecidedAt == nil || last.EditedValue == nil || *last.EditedValue != "Edited" || last.DecidedBy == nil || *last.DecidedBy != "user" {
 		t.Errorf("review of a deleted workflow = %+v", last)
+	}
+	if last := page.Items[2]; last.Status != "expired" || last.DecidedBy == nil || *last.DecidedBy != "timeout" {
+		t.Errorf("review without an answer = %+v", last)
 	}
 	want := proto.Message(&enginev1.ListReviewsRequest{Limit: 3, Cursor: "before", Decided: true})
 	if diff := cmp.Diff(want, runs.request, protocmp.Transform()); diff != "" {

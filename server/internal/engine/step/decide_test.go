@@ -21,7 +21,7 @@ const decidedAt = "2026-12-14T09:00:30Z"
 
 // reviewsAt answers reviews some time after the runs of the environment started.
 func (e *env) reviewsAt(after time.Duration, q queue.Enqueuer) *step.Reviews {
-	return step.NewReviews(e.pool, q, clock.NewFake(now.Add(after)), slog.New(slog.NewTextHandler(e.logs, nil)))
+	return step.NewReviews(e.pool, q, clock.NewFake(now.Add(after)), e.logger)
 }
 
 // waiting starts a run and stops it at its review, one minute before the deadline.

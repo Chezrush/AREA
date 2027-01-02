@@ -140,6 +140,6 @@ func reviewProto(r runs.HumanReview) *enginev1.Review {
 	return &enginev1.Review{
 		Id: r.ID.String(), RunId: r.RunID.String(), WorkflowId: r.WorkflowID.String(), WorkflowVersionId: r.WorkflowVersionID.String(),
 		NodeId: r.NodeID, Status: reviewStatuses[r.Status], Value: r.Value, EditedValue: r.EditedValue, ValueTruncated: r.Truncated, OnTimeout: reviewTimeouts[r.OnTimeout],
-		CreatedAt: timestamppb.New(r.CreatedAt), ExpiresAt: timestamppb.New(r.ExpiresAt), DecidedAt: timestamp(r.DecidedAt),
+		CreatedAt: timestamppb.New(r.CreatedAt), ExpiresAt: timestamppb.New(r.ExpiresAt), DecidedAt: timestamp(r.DecidedAt), TimedOut: r.TimedOut,
 	}
 }

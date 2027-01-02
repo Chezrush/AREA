@@ -192,6 +192,9 @@ VALUES (gen_random_uuid(), $1, gen_random_uuid(), 'r', 'n', $2, 'Hello', $3, now
 	if _, err := pool.Exec(ctx, insert, id, "pending", "expired"); pgCode(err) != "23505" {
 		t.Errorf("a second review of the node: %v, want a unique violation", err)
 	}
+	if _, err := pool.Exec(ctx, `UPDATE reviews SET timed_out = true WHERE run_id = $1`, id); pgCode(err) != "23514" {
+		t.Errorf("a review that waits and timed out: %v, want a check violation", err)
+	}
 	if _, err := pool.Exec(ctx, `UPDATE reviews SET status = 'rejected' WHERE run_id = $1`, id); pgCode(err) != "23514" {
 		t.Errorf("a decision without its date: %v, want a check violation", err)
 	}

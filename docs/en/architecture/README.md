@@ -349,8 +349,11 @@ From [ADR 0006](../adr/0006-hooks-detection-deduplication.md),
    answer again returns the first one, and the other one is `409 review.already_decided`. An edited text is
    used as it is: its references are not replaced. Only the web client may answer: a bearer session, that
    of the mobile client, gets `403 auth.forbidden`.
-   Past its deadline a review is `409 review.expired`. Ending its run at that moment is **Planned** (#347):
-   until then, such a run stays suspended.
+   Past its deadline a review is `409 review.expired`. At each tick, the scheduler ends the reviews past
+   theirs, as the node says: the run becomes `expired` (the default) or `rejected`, or goes on with the value
+   as it is (`approved`). It takes the same lock as an answer, so only one of them counts, and a
+   deadline passed while the scheduler was stopped is applied when it starts again. `decidedBy` says `user`
+   or `timeout`.
 6. References such as `{{ trigger.subject }}` are replaced by plain string substitution. Nothing the
    user writes is ever evaluated.
 
@@ -358,9 +361,8 @@ Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `exp
 (waiting for a human review) and `retrying` in between. A finished run is immutable: a database
 trigger refuses to change or delete it, and a second one refuses to add, change or delete a step of a
 finished run. These triggers guard against application bugs, not against the role that owns the tables,
-which could drop them ([ADR 0026](../adr/0026-persistence-as-built.md)). The schema accepts all eight states, but the engine only sets
-`queued`, `running`, `retrying`, `suspended`, `succeeded`, `failed` and `rejected` today: `expired`, the end
-of a human review that nobody answered, is **Planned** (#347).
+which could drop them ([ADR 0026](../adr/0026-persistence-as-built.md)). The engine sets all eight
+states: `rejected` and `expired` are the ends of a human review.
 
 ## 6. Failure semantics
 

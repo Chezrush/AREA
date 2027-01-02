@@ -3422,6 +3422,11 @@ components:
         createdAt: { $ref: "#/components/schemas/Timestamp" }
         expiresAt: { $ref: "#/components/schemas/Timestamp" }
         decidedAt: { $ref: "#/components/schemas/Timestamp" }
+        decidedBy:
+          type: string
+          enum: [user, timeout]
+          description: |
+            Who decided: the user, or nobody before `expiresAt` (`timeout`). Absent while the review waits.
     ReviewPage:
       type: object
       required: [items]

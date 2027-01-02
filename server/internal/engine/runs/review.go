@@ -34,6 +34,7 @@ type HumanReview struct {
 	CreatedAt         time.Time
 	ExpiresAt         time.Time
 	DecidedAt         *time.Time // nil while it waits
+	TimedOut          bool       // decided at the deadline, without an answer
 }
 
 // Reviews returns a page of the user's reviews and the cursor of the next one,
@@ -103,6 +104,6 @@ func toReview(r db.GetReviewRow) HumanReview {
 		ID: uuid.UUID(r.ID.Bytes), RunID: uuid.UUID(r.RunID.Bytes),
 		WorkflowID: uuid.UUID(r.WorkflowID.Bytes), WorkflowVersionID: uuid.UUID(r.WorkflowVersionID.Bytes),
 		NodeID: r.NodeID, Status: r.Status, Value: r.Value, EditedValue: r.EditedValue, Truncated: r.ValueTruncated, OnTimeout: r.OnTimeout,
-		CreatedAt: r.CreatedAt.Time, ExpiresAt: r.ExpiresAt.Time, DecidedAt: optionalTime(r.DecidedAt),
+		CreatedAt: r.CreatedAt.Time, ExpiresAt: r.ExpiresAt.Time, DecidedAt: optionalTime(r.DecidedAt), TimedOut: r.TimedOut,
 	}
 }

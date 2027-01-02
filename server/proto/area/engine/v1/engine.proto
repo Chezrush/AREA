@@ -613,6 +613,8 @@ message Review {
   // What the next nodes received in place of value; empty if it was not changed.
   // Cut as value is.
   string edited_value = 13;
+  // Decided at the deadline, because nobody answered.
+  bool timed_out = 14;
 }
 
 // ListReviewsRequest paginates the caller's reviews.

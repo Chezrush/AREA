@@ -2302,6 +2302,11 @@ export interface components {
             createdAt: components["schemas"]["Timestamp"];
             expiresAt: components["schemas"]["Timestamp"];
             decidedAt?: components["schemas"]["Timestamp"];
+            /**
+             * @description Who decided: the user, or nobody before `expiresAt` (`timeout`). Absent while the review waits.
+             * @enum {string}
+             */
+            decidedBy?: "user" | "timeout";
         };
         ReviewPage: {
             items: components["schemas"]["Review"][];

@@ -5,7 +5,7 @@
 - **Statut** : Proposé, à confirmer par le groupe
 - **Date** : 2026-12-30
 - **Décideurs** : jerem (responsable d'AI-REVIEW) ; le groupe doit encore confirmer
-- **Jalon** : Final Product (construit : la suspension, #345, et la réponse, #346 ; prévu : l'échéance, #347)
+- **Jalon** : Final Product (construit : la suspension, #345, la réponse, #346, et l'échéance, #347)
 - **Remplace** : - (il précise la décision 7 de l'[ADR 0003](0003-modele-moteur-workflows.md))
 - **Remplacé par** : -
 
@@ -56,9 +56,20 @@ ni d'un worker. L'alternative était une tâche qui termine l'étape de revue da
 réponse serait alors acceptée avant que le run avance, et un refus pourrait encore échouer. Le prix : un refus
 n'enregistre pas les étapes qu'il saute. `gateway` les déduit, comme pour un graphe qui n'a pas pu être lu.
 
-**Direction pour l'échéance (#347), pas construite** : une tâche planifiée à `expires_at`, insérée dans la
-transaction qui ouvre la revue, comme le moteur le fait pour une nouvelle tentative. Elle n'agit que si la revue est
-encore `pending`. Un parcours périodique de la table marcherait aussi, mais demande sa propre boucle et son index.
+**Le scheduler applique l'échéance (#347).** À chaque passage (5 secondes par défaut), il liste les revues en attente
+dont la date est passée et termine chacune dans sa propre transaction, la même que pour une réponse. Cet ADR
+prévoyait d'abord une tâche par revue, planifiée à `expires_at`. Le passage régulier a été préféré :
+
+| | Une tâche planifiée par revue | Un passage du scheduler (choisi) |
+|---|---|---|
+| Plusieurs échecs | La file abandonne la tâche, et le run reste suspendu pour toujours | Le passage suivant réessaie |
+| Revues ouvertes avant ce changement | Il faut ajouter une tâche pour chacune | Trouvées comme les autres |
+| Revue qui a déjà sa réponse | Sa tâche reste en file, jusqu'à 30 jours | Il ne reste rien |
+| Retard après l'échéance | La file cherche aussi les tâches dues à intervalle régulier | Un passage au plus |
+| Coût | Un type de tâche de plus | Une requête indexée par passage |
+
+Plusieurs schedulers peuvent tourner : ils peuvent lister la même revue, et le verrou de son run la laisse à un seul.
+Une revue qui ne peut pas être terminée est journalisée et ne bloque pas les autres.
 
 ## Conséquences
 
@@ -67,14 +78,15 @@ encore `pending`. Un parcours périodique de la table marcherait aussi, mais dem
 - Un run suspendu ajoute deux lignes et n'occupe aucun worker, quelle que soit la durée de l'attente.
 - Une tâche livrée deux fois trouve l'étape déjà enregistrée et ne change rien : une revue par run et par nœud, ce
   qu'une contrainte d'unicité garantit aussi.
-- Deux réponses verrouillent le même run : une seule gagne. Il en sera de même pour l'échéance.
+- Deux réponses verrouillent le même run : une seule gagne. L'échéance prend le même verrou.
 - Un rejeu réutilise l'approbation : l'utilisateur n'est pas interrogé deux fois pour la même valeur.
 
 **Négatives, acceptées**
 
-- Tant que #347 n'est pas construit, un run dont la revue a passé son échéance reste suspendu, et on ne peut plus
-  répondre à la revue. Le builder ne propose pas le nœud avant #348, mais l'API et un fichier importé l'acceptent. Les revues ouvertes avant #347 n'auront pas de tâche
-  d'échéance : #347 devra en mettre une en file pour chacune.
+- Une revue se termine jusqu'à un passage après son échéance, et plus tard si le scheduler est arrêté. Entre les deux,
+  une réponse est refusée : le résultat ne dépend pas de ce moment.
+- Sans réponse, `approved` laisse passer une valeur que personne n'a lue. C'est un choix de l'auteur du workflow,
+  jamais la valeur par défaut, et `decidedBy: timeout` permet de le distinguer.
 - La durée d'un run va de sa création à sa fin : elle comprendra l'attente, et les durées des métriques et de la
   page d'activité grandiront avec les revues.
 - La valeur à revoir est une donnée personnelle, gardée dans `reviews` en plus des étapes. Elle est supprimée avec
@@ -91,6 +103,10 @@ encore `pending`. Un parcours périodique de la table marcherait aussi, mais dem
   Relancé, il envoie le texte modifié du run approuvé, et rien pour le run refusé.
 - `TestOnlyOneOfTwoAnswersWins` ([`decide_test.go`](../../../server/internal/engine/step/decide_test.go)) : une
   approbation et un refus envoyés ensemble, l'un des deux reçoit `ErrReviewDecided`.
+- `TestAReviewWithoutAnAnswerExpiresAfterARestart` (bout en bout) : l'échéance passe pendant que le scheduler est
+  arrêté, et le run finit `expired` quand il redémarre.
+- `TestTheAnswerOrTheDeadlineWins` ([`expire_test.go`](../../../server/internal/engine/step/expire_test.go)) : une
+  réponse et deux schedulers en même temps, une seule décision.
 - `TestReviewsOfAFinishedRunCannotChange`
   ([`migrations_test.go`](../../../server/internal/engine/store/migrations/migrations_test.go)).
 

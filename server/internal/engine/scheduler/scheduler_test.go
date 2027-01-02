@@ -180,8 +180,11 @@ func TestRunTicksUntilCancelled(t *testing.T) {
 	}
 	s := scheduler.New(pool, newQueue(t, pool), clock.NewFake(now), 2)
 
-	done := make(chan error, 1)
-	go func() { done <- s.Run(ctx, 10*time.Millisecond, slog.New(slog.DiscardHandler)) }()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		s.Run(ctx, 10*time.Millisecond, slog.New(slog.DiscardHandler))
+	}()
 	deadline := time.Now().Add(5 * time.Second)
 	for len(pollJobs(ctx, t, pool)) < 3 {
 		if time.Now().After(deadline) {
@@ -190,9 +193,7 @@ func TestRunTicksUntilCancelled(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	cancel()
-	if err := <-done; err != nil {
-		t.Fatalf("Run() = %v", err)
-	}
+	<-done
 }
 
 func TestRunLogsFailedTicksAndGoesOn(t *testing.T) {
@@ -204,9 +205,7 @@ func TestRunLogsFailedTicksAndGoesOn(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
-	if err := s.Run(ctx, 10*time.Millisecond, slog.New(slog.NewTextHandler(&logs, nil))); err != nil {
-		t.Fatalf("Run() = %v", err)
-	}
+	s.Run(ctx, 10*time.Millisecond, slog.New(slog.NewTextHandler(&logs, nil)))
 	if n := strings.Count(logs.String(), "scheduler tick failed"); n < 2 {
 		t.Fatalf("%d failed ticks logged, want the loop to go on: %s", n, logs.String())
 	}

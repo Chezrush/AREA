@@ -3026,7 +3026,9 @@ type Review struct {
 	DecidedAt *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=decided_at,json=decidedAt,proto3" json:"decided_at,omitempty"`
 	// What the next nodes received in place of value; empty if it was not changed.
 	// Cut as value is.
-	EditedValue   string `protobuf:"bytes,13,opt,name=edited_value,json=editedValue,proto3" json:"edited_value,omitempty"`
+	EditedValue string `protobuf:"bytes,13,opt,name=edited_value,json=editedValue,proto3" json:"edited_value,omitempty"`
+	// Decided at the deadline, because nobody answered.
+	TimedOut      bool `protobuf:"varint,14,opt,name=timed_out,json=timedOut,proto3" json:"timed_out,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3150,6 +3152,13 @@ func (x *Review) GetEditedValue() string {
 		return x.EditedValue
 	}
 	return ""
+}
+
+func (x *Review) GetTimedOut() bool {
+	if x != nil {
+		return x.TimedOut
+	}
+	return false
 }
 
 // ListReviewsRequest paginates the caller's reviews.
@@ -3697,7 +3706,7 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12'\n" +
 	"\x0fidempotency_key\x18\x02 \x01(\tR\x0eidempotencyKey\"*\n" +
 	"\x11ReplayRunResponse\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xa0\x04\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xbd\x04\n" +
 	"\x06Review\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x15\n" +
 	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x1f\n" +
@@ -3717,7 +3726,8 @@ const file_area_engine_v1_engine_proto_rawDesc = "" +
 	"expires_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x129\n" +
 	"\n" +
 	"decided_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tdecidedAt\x12!\n" +
-	"\fedited_value\x18\r \x01(\tR\veditedValue\"\\\n" +
+	"\fedited_value\x18\r \x01(\tR\veditedValue\x12\x1b\n" +
+	"\ttimed_out\x18\x0e \x01(\bR\btimedOut\"\\\n" +
 	"\x12ListReviewsRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\x05R\x05limit\x12\x16\n" +
 	"\x06cursor\x18\x02 \x01(\tR\x06cursor\x12\x18\n" +

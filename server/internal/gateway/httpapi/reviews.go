@@ -147,6 +147,13 @@ func reviewBody(review *enginev1.Review, version *workflowv1.VersionDescription)
 		EditedValue: optionalString(review.GetEditedValue()),
 		CreatedAt:   review.GetCreatedAt().AsTime(), ExpiresAt: review.GetExpiresAt().AsTime(), DecidedAt: optionalTime(review.GetDecidedAt()),
 	}
+	if review.GetDecidedAt() != nil {
+		by := ReviewDecidedByUser
+		if review.GetTimedOut() {
+			by = ReviewDecidedByTimeout
+		}
+		body.DecidedBy = &by
+	}
 	if version == nil {
 		return body, nil
 	}

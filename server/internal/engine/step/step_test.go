@@ -45,6 +45,7 @@ type env struct {
 	worker    *step.Worker
 	user      uuid.UUID
 	logs      *bytes.Buffer
+	logger    *slog.Logger // writes to logs, from several goroutines at once
 }
 
 // counted is what the run aggregates say of the runs of one final status.
@@ -65,7 +66,8 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	e := &env{pool: pool, queue: q, ingest: ingest.New(pool, q), connector: &remotetest.Connector{}, workflows: &remotetest.Workflows{}, user: uuid.NewV7(), logs: &bytes.Buffer{}}
-	e.worker = step.New(pool, q, e.connector, e.workflows, retry, clock.NewFake(now), slog.New(slog.NewTextHandler(e.logs, nil)))
+	e.logger = slog.New(slog.NewTextHandler(e.logs, nil))
+	e.worker = step.New(pool, q, e.connector, e.workflows, retry, clock.NewFake(now), e.logger)
 	return e
 }
 

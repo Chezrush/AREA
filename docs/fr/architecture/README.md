@@ -368,8 +368,11 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
    contraire donne `409 review.already_decided`. Un texte modifié est utilisé tel quel : ses références ne
    sont pas remplacées. Seul le client web peut répondre : une session bearer, celle du client mobile,
    reçoit `403 auth.forbidden`.
-   Passé son échéance, une validation donne `409 review.expired`. Terminer son run à ce moment-là est
-   **prévu** (#347) : d'ici là, un tel run reste suspendu.
+   Passé son échéance, une validation donne `409 review.expired`. À chaque passage, le scheduler termine les
+   validations qui ont dépassé la leur, comme le nœud le dit : le run devient `expired` (par défaut) ou
+   `rejected`, ou continue avec la valeur telle quelle (`approved`). Il prend le même verrou qu'une réponse :
+   une seule des deux compte. Une échéance passée pendant que le scheduler était arrêté est appliquée à son
+   redémarrage. `decidedBy` vaut `user` ou `timeout`.
 6. Les références comme `{{ trigger.subject }}` sont remplacées par simple substitution de chaîne. Rien
    de ce que l'utilisateur écrit n'est évalué.
 
@@ -378,9 +381,8 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
 un trigger de la base refuse de le modifier ou de le supprimer, et un second refuse d'ajouter, de
 modifier ou de supprimer une étape d'un run terminé. Ces triggers protègent contre les bugs de
 l'application, pas contre le rôle propriétaire des tables, qui pourrait les supprimer
-([ADR 0026](../adr/0026-persistence-as-built.md)). Le schéma accepte les huit états, mais
-le moteur ne pose aujourd'hui que `queued`, `running`, `retrying`, `suspended`, `succeeded`, `failed` et
-`rejected` : `expired`, la fin d'une revue humaine restée sans réponse, est **prévu** (#347).
+([ADR 0026](../adr/0026-persistence-as-built.md)). Le moteur pose les huit
+états : `rejected` et `expired` sont les fins d'une revue humaine.
 
 ## 6. Sémantique d'échec
 

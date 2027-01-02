@@ -3,7 +3,7 @@
 - **Status**: Proposed, to be confirmed by the group
 - **Date**: 2026-12-30
 - **Deciders**: jerem (owner of AI-REVIEW); the group has yet to confirm
-- **Milestone**: Final Product (implemented: suspending, #345, and answering, #346; planned: the deadline, #347)
+- **Milestone**: Final Product (implemented: suspending, #345, answering, #346, and the deadline, #347)
 - **Supersedes**: - (it details decision 7 of [ADR 0003](0003-modele-moteur-workflows.md))
 - **Superseded by**: -
 
@@ -53,9 +53,20 @@ worker. The alternative was a job that finishes the review step in the worker, w
 would then be accepted before the run moves, and a refusal could still fail. The price is that a refusal does
 not record the steps it skips: `gateway` deduces them, as it does for a graph that could not be read.
 
-**Direction for the deadline (#347), not built**: a job scheduled for `expires_at`, inserted in the transaction
-that opens the review, as the engine does for a retry. It acts only if the review is still `pending`. A periodic
-scan of the table would work too, but needs a loop and an index of its own.
+**The scheduler applies the deadline (#347).** At each tick (5 seconds by default) it lists the pending reviews past
+their date and ends each one in its own transaction, the same as for an answer. This record first planned one job
+per review, scheduled for `expires_at`. The sweep was preferred:
+
+| | One scheduled job per review | A sweep by the scheduler (chosen) |
+|---|---|---|
+| It fails several times | The queue discards the job, and the run stays suspended for good | The next tick tries again |
+| Reviews opened before this change | A job must be added for each | Found like the others |
+| Review answered early | Its job stays in the queue, up to 30 days | Nothing is left |
+| Delay after the deadline | The queue also looks for due jobs at an interval | One tick at most |
+| Cost | One more kind of job | One indexed query per tick |
+
+Several schedulers may run: they may list the same review, and the lock of its run leaves it to one of them. A
+review that cannot be ended is logged and does not hold the others.
 
 ## Consequences
 
@@ -64,14 +75,15 @@ scan of the table would work too, but needs a loop and an index of its own.
 - A suspended run adds two rows and holds no worker, whatever the length of the wait.
 - A job delivered twice finds the step already recorded and changes nothing: one review per run and node, which
   a unique constraint also guarantees.
-- Two answers lock the same run, so only one of them wins, and so will the deadline.
+- Two answers lock the same run, so only one of them wins. The deadline takes the same lock.
 - A replay reuses the approval: the user is not asked twice for the same value.
 
 **Negative, accepted**
 
-- Until #347 is built, a run whose review passed its deadline stays suspended, and the review can no longer be
-  answered. The builder does not offer the node before #348, but the API and an imported file accept it. The reviews opened before #347 will have no deadline job:
-  #347 must queue one for each of them.
+- A review ends up to one tick after its deadline, and later if the scheduler is stopped. Meanwhile an answer is
+  refused, so the result does not depend on that moment.
+- Without an answer, `approved` lets a value through that nobody read. It is a choice of the author of the workflow,
+  never the default, and `decidedBy: timeout` tells it apart.
 - The duration of a run counts from its creation to its end, so it will include the wait: the durations in the
   metrics and in the activity page will grow with the reviews.
 - The value to review is personal data, kept in `reviews` as well as in the steps. It is deleted with its run,
@@ -88,6 +100,10 @@ scan of the table would work too, but needs a loop and an index of its own.
   restarted, it sends the edited text of the approved run, and nothing for the rejected one.
 - `TestOnlyOneOfTwoAnswersWins` ([`decide_test.go`](../../../server/internal/engine/step/decide_test.go)): an approval
   and a refusal sent together, one of them gets `ErrReviewDecided`.
+- `TestAReviewWithoutAnAnswerExpiresAfterARestart` (end to end): the deadline passes while the scheduler is stopped,
+  and the run ends `expired` once it starts again.
+- `TestTheAnswerOrTheDeadlineWins` ([`expire_test.go`](../../../server/internal/engine/step/expire_test.go)): an answer
+  and two schedulers at the same time, one decision.
 - `TestReviewsOfAFinishedRunCannotChange`
   ([`migrations_test.go`](../../../server/internal/engine/store/migrations/migrations_test.go)).
 

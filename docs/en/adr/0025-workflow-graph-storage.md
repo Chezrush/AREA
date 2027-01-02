@@ -103,7 +103,7 @@ the final product) is where the group decides whether AI-REVIEW and ENG-RETRY st
 and 21 of the [architecture](../architecture/README.md).
 
 **Update, 2026-12-30**: the review node and the `suspended` state are built (#345), see
-[ADR 0029](0029-suspended-runs.md). `rejected` is set since #346; `expired` is still never set (#347).
+[ADR 0029](0029-suspended-runs.md). `rejected` is set since #346, and `expired` since #347.
 
 ## Related ADRs
 

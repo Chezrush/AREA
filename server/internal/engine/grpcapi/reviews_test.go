@@ -33,8 +33,8 @@ SELECT $1::uuid, $1, 1, $2::uuid, $1, 'trigger', 'github', 'new_issue', $1, true
 		`INSERT INTO hook_events (id, hook_id, external_id, occurred_at) SELECT $1::uuid, $1, 'e', now() WHERE $2::uuid IS NOT NULL AND $3::text <> ''`,
 		`INSERT INTO runs (id, workflow_id, workflow_version_id, user_id, hook_event_id, status) SELECT $1::uuid, $1, $1, $2::uuid, $1, 'suspended' WHERE $3::text <> ''`,
 		`INSERT INTO run_steps (id, run_id, node_id) SELECT gen_random_uuid(), $1::uuid, node FROM unnest(ARRAY['long', 'soon', 'first', 'last']) node WHERE $2::uuid IS NOT NULL AND $3::text <> ''`,
-		`INSERT INTO reviews (id, run_id, user_id, node_id, next_node_id, status, value, edited_value, on_timeout, created_at, expires_at, decided_at)
-SELECT gen_random_uuid(), $1::uuid, $2::uuid, v.node, 'n', v.status, v.value, CASE v.node WHEN 'first' THEN $3::text END, v.on_timeout, '2026-12-31T08:00Z', v.expires_at::timestamptz, v.decided_at::timestamptz
+		`INSERT INTO reviews (id, run_id, user_id, node_id, next_node_id, status, value, edited_value, on_timeout, created_at, expires_at, timed_out, decided_at)
+SELECT gen_random_uuid(), $1::uuid, $2::uuid, v.node, 'n', v.status, v.value, CASE v.node WHEN 'first' THEN $3::text END, v.on_timeout, '2026-12-31T08:00Z', v.expires_at::timestamptz, v.status = 'expired', v.decided_at::timestamptz
 FROM (VALUES ('long', 'pending', $3::text, 'expired', '2026-12-31T10:00Z', NULL),
              ('soon', 'pending', 'Draft', 'approved', '2026-12-31T09:00Z', NULL),
              ('first', 'approved', 'A', 'rejected', '2026-12-31T09:00Z', '2026-12-31T08:10Z'),
@@ -70,7 +70,7 @@ FROM (VALUES ('long', 'pending', $3::text, 'expired', '2026-12-31T10:00Z', NULL)
 		!soon.GetExpiresAt().AsTime().Equal(time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)) {
 		t.Errorf("review = %v", soon)
 	}
-	if r := found["last"]; r.GetStatus() != enginev1.ReviewStatus_REVIEW_STATUS_EXPIRED || r.GetDecidedAt() == nil {
+	if r := found["last"]; r.GetStatus() != enginev1.ReviewStatus_REVIEW_STATUS_EXPIRED || r.GetDecidedAt() == nil || !r.GetTimedOut() || found["first"].GetTimedOut() {
 		t.Errorf("review = %v", r)
 	}
 	if r := found["first"]; r.GetValue() != "A" || r.GetEditedValue() != strings.Repeat("é", 1000) || !r.GetValueTruncated() {

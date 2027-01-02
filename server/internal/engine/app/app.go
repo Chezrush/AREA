@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool" //nolint:depguard // this package is the composition root of the engine
@@ -152,7 +153,8 @@ func setupAPI(ctx context.Context, rt service.Runtime, cfg Config) (service.Proc
 	}, nil
 }
 
-// setupScheduler queues the polls of due hooks; its queue only enqueues.
+// setupScheduler queues the polls of due hooks and ends the reviews past their deadline; its queue only
+// enqueues.
 func setupScheduler(ctx context.Context, rt service.Runtime, cfg Config) (service.Process, error) {
 	pool, err := openPool(ctx, rt)
 	if err != nil {
@@ -164,9 +166,18 @@ func setupScheduler(ctx context.Context, rt service.Runtime, cfg Config) (servic
 		return service.Process{}, err
 	}
 	s := scheduler.New(pool, q, clock.System{}, cfg.SchedulerBatch)
+	reviews := step.NewReviews(pool, q, clock.System{}, rt.Logger)
+	expire := func(ctx context.Context) (int, error) { return reviews.Expire(ctx, cfg.SchedulerBatch) }
 	rt.Logger.InfoContext(ctx, "scheduler started", slog.Duration("tick", cfg.SchedulerTick), slog.Int("batch", cfg.SchedulerBatch))
 	return service.Process{
-		Run:   func(ctx context.Context) error { return s.Run(ctx, cfg.SchedulerTick, rt.Logger) },
+		Run: func(ctx context.Context) error {
+			// Side by side, so that neither waits for the other.
+			var loops sync.WaitGroup
+			loops.Go(func() { s.Run(ctx, cfg.SchedulerTick, rt.Logger) })
+			loops.Go(func() { scheduler.Repeat(ctx, cfg.SchedulerTick, cfg.SchedulerBatch, expire, rt.Logger) })
+			loops.Wait()
+			return nil
+		},
 		Close: pool.Close,
 	}, nil
 }

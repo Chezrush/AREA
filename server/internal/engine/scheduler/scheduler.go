@@ -1,4 +1,5 @@
-// Package scheduler queues one poll job for each hook whose poll is due.
+// Package scheduler queues one poll job for each hook whose poll is due, and
+// repeats the other work that the engine does on a clock.
 package scheduler
 
 import (
@@ -75,22 +76,28 @@ func (s *Scheduler) Tick(ctx context.Context) (n int, err error) {
 	return len(ids), nil
 }
 
-// Run ticks every interval until ctx is done. A full batch ticks again at
-// once; a failed tick is logged and tried again at the next one.
-func (s *Scheduler) Run(ctx context.Context, interval time.Duration, logger *slog.Logger) error {
+// Run ticks every interval until ctx is done.
+func (s *Scheduler) Run(ctx context.Context, interval time.Duration, logger *slog.Logger) {
+	Repeat(ctx, interval, s.batch, s.Tick, logger)
+}
+
+// Repeat calls tick every interval until ctx is done. A tick that handles a
+// full batch is called again at once; one that fails is logged and called again
+// at the next interval.
+func Repeat(ctx context.Context, interval time.Duration, batch int, tick func(context.Context) (int, error), logger *slog.Logger) {
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for {
-		n, err := s.Tick(ctx)
+		n, err := tick(ctx)
 		if err != nil && ctx.Err() == nil {
 			logger.ErrorContext(ctx, "scheduler tick failed", slog.Any("error", err))
 		}
-		if err == nil && n == s.batch {
+		if err == nil && n == batch {
 			continue
 		}
 		select {
 		case <-ctx.Done():
-			return nil
+			return
 		case <-ticker.C:
 		}
 	}

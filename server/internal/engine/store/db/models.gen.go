@@ -61,6 +61,7 @@ type Review struct {
 	DecidedAt   pgtype.Timestamptz
 	NextNodeID  string
 	EditedValue pgtype.Text
+	TimedOut    bool
 }
 
 type Run struct {
