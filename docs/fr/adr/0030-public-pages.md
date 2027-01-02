@@ -33,8 +33,11 @@ interaction, elle seule charge un script.
 ## Décisions
 
 - **Une page publique est une entrée de [`web/src/site/render.tsx`](../../../web/src/site/render.tsx).** Ses
-  adresses, ses balises, sa place dans le plan du site et dans `llms.txt` en découlent. La construction les
-  écrit dans `web/dist/site/`.
+  adresses, ses balises, ses données structurées, sa place dans le plan du site et dans `llms.txt` en
+  découlent. La construction les écrit dans `web/dist/site/`, et échoue si une page nomme une image ou une
+  police que l'application n'a pas.
+- **Les services et les modèles viennent du serveur**, lus pendant la construction dans leurs manifestes et
+  dans `server/templates/`. Un service qui ne demande aucun compte n'est pas montré.
 - **Une adresse par langue** : `/…` en anglais, `/fr/…` en français, liées par `hreflang`. Pas de redirection
   selon la langue du navigateur : un robot n'en verrait qu'une.
 - **Une seule image pour tous les hôtes.** La construction écrit une origine provisoire, que
@@ -45,7 +48,10 @@ interaction, elle seule charge un script.
 - **`/` dépend du cookie de session** : l'application pour un navigateur qui en a un, l'accueil sinon. nginx
   lit seulement si le cookie est là ; la gateway décide toujours qui est connecté.
 - **Les robots d'IA sont les bienvenus**, entraînement compris : les pages publiques n'ont rien de privé.
-- **Les données structurées ne disent que ce que la page montre** : ni note, ni prix, ni nombre d'utilisateurs.
+- **Les données structurées forment un seul graphe** ([schema.org](https://schema.org), JSON-LD) : l'éditeur, le
+  site, les applications et la page, reliés par des identifiants ; la page contient ses questions, ses étapes
+  et ses listes. Elles ne disent que ce que le site montre. Ni note, ni avis, ni nombre d'utilisateurs : les
+  moteurs de recherche pénalisent ceux qui sont inventés. Pas de champ de recherche non plus, le site n'en a pas.
 
 ## Conséquences
 
@@ -56,7 +62,13 @@ interaction, elle seule charge un script.
   `/` ouvre l'application, donc la page de connexion, comme avant cette décision ; `/fr` n'est pas concerné.
 - Un modèle publié sans déploiement du client web n'a pas de page. Les modèles sont aujourd'hui des fichiers
   du dépôt, livrés avec lui.
-- `llms.txt` est une proposition qu'aucun grand moteur ne dit utiliser. Il coûte un fichier, et rien n'en dépend.
+- `llms.txt` et `llms-full.txt` suivent une proposition qu'aucun grand moteur ne dit utiliser. Ils coûtent deux
+  fichiers, et rien n'en dépend.
+- Google ne montre les questions et réponses, ou les étapes, en résultats enrichis que pour peu de sites, voire
+  aucun. Elles restent dans le graphe pour les autres lecteurs.
+- Une page liste chaque service du dépôt, alors qu'un hôte ne peut connecter que ceux dont il a les
+  identifiants. Une livraison doit donc les configurer tous. Google et Spotify réservent aussi une nouvelle
+  application à des comptes déclarés : l'accueil le dit, et la phrase partira quand ils lèveront la limite.
 - Être indexé demande plus que cela : le domaine doit être déclaré dans les consoles des moteurs de
   recherche, ce qui se fait à la main.
 

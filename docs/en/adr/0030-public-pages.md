@@ -30,7 +30,10 @@ day, that page alone loads a script.
 ## Decisions
 
 - **A public page is an entry in [`web/src/site/render.tsx`](../../../web/src/site/render.tsx).** Its addresses,
-  tags, place in the sitemap and in `llms.txt` follow. The build writes them in `web/dist/site/`.
+  tags, structured data, place in the sitemap and in `llms.txt` follow. The build writes them in
+  `web/dist/site/`, and fails if a page names an image or a font that the application does not have.
+- **The services and the templates come from the server**, read during the build from their manifests and
+  from `server/templates/`. A service that needs no account is not shown.
 - **One address per language**: `/…` in English, `/fr/…` in French, linked with `hreflang`. No redirect
   by browser language: a crawler would see one language only.
 - **One image for every host.** The build writes a placeholder origin and
@@ -41,7 +44,9 @@ day, that page alone loads a script.
 - **`/` depends on the session cookie**: the application for a browser that holds one, the home page
   otherwise. nginx reads only whether the cookie is there; the gateway still decides who is signed in.
 - **AI crawlers are welcome**, training included: the public pages hold nothing private.
-- **Structured data says only what the page shows**: no rating, no price, no number of users.
+- **Structured data is one graph** ([schema.org](https://schema.org), JSON-LD): the publisher, the site, the
+  applications and the page, linked by identifiers; the page holds its questions, its steps and its lists. It says only what the site shows. No rating, no review, no number of users: search engines
+  penalise made up ones. No search box either, since the site has none.
 
 ## Consequences
 
@@ -51,7 +56,13 @@ day, that page alone loads a script.
   opens the application, so the login page, as before this decision; `/fr` is not concerned.
 - A template published without a deployment of the web client has no page. Templates are files of the
   repository today, delivered together with it.
-- `llms.txt` is a proposal that no major engine says it uses. It costs one file, and nothing relies on it.
+- `llms.txt` and `llms-full.txt` follow a proposal that no major engine says it uses. They cost two files, and
+  nothing relies on them.
+- Google shows questions and answers, or steps, as rich results for few sites or none. They stay in the graph
+  for the other readers.
+- A page lists every service of the repository, while a host can connect only the ones whose
+  credentials it has. A release must therefore configure all of them. Google and Spotify also keep a new
+  application for declared accounts: the home page says so, and the sentence goes once they lift the limit.
 - Being indexed takes more than this: the domain has to be declared in the consoles of the search
   engines, which is done by hand.
 
