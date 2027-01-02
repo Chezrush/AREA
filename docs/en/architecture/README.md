@@ -85,6 +85,8 @@ production).
 5. A test validates real responses against the contract, so the code cannot drift from it.
 6. Traefik also sends `/hooks/*` to the gateway, path unchanged. No hook endpoint exists yet.
    So does `/og/*`, the pictures of the links to AREA ([ADR 0029](../adr/0029-share-images.md)).
+   The rest goes to `web`: the public pages, which are HTML files, then the application
+   ([ADR 0030](../adr/0030-public-pages.md)).
 7. At start-up, `db-init` creates one PostgreSQL role and schema per service, then
    `<service> migrate` runs once with that role. `identity`, `connector`, `workflow` and `engine`
    create tables.

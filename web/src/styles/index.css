@@ -1,0 +1,3 @@
+/* The one stylesheet of the web client: the application and the public pages (src/site/). */
+@import "@area/ui/styles.css";
+@import "./global.css";

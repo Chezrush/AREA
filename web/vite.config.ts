@@ -4,6 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { loadEnv, type Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { sitePages } from './vite/sitePages.ts';
 
 /** The fonts of @area/ui are under the SIL Open Font License, which follows the served files. */
 function fontLicences(): Plugin {
@@ -37,13 +38,15 @@ function brandFiles(): Plugin {
 export default defineConfig(({ mode }) => {
   // Empty prefix: also reads variables not exposed to the browser, such as API_PROXY_TARGET.
   const env = loadEnv(mode, '.', '');
-  // In development, /api goes to Traefik as in production: same origin, no CORS.
-  const proxy = { '/api': env.API_PROXY_TARGET || 'http://localhost:8080' };
+  // In development, /api and /og go to Traefik as in production: same origin, no CORS.
+  const gateway = env.API_PROXY_TARGET || 'http://localhost:8080';
+  const proxy = { '/api': gateway, '/og': gateway };
 
   return {
-    plugins: [react(), tailwindcss(), fontLicences(), brandFiles()],
+    plugins: [react(), tailwindcss(), fontLicences(), brandFiles(), sitePages()],
     // The @/ alias is declared once, in tsconfig.json.
     resolve: { tsconfigPaths: true },
+    build: { outDir: 'dist/app' },
     server: { proxy },
     preview: { proxy },
     test: {

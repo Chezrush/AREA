@@ -62,6 +62,10 @@ services:
     networks:
       front:
         aliases: ["area-${AREA_ENVIRONMENT}-web"]
+    environment:
+      SITE_ORIGIN: https://${AREA_HOST}
+      # Search engines index the public pages in production only.
+      SITE_ENVIRONMENT: ${AREA_ENVIRONMENT}
 
   gateway:
     image: ghcr.io/chezrush/area-gateway:${AREA_SHA:?set AREA_SHA to the commit to deploy}

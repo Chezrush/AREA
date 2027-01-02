@@ -1,0 +1,16 @@
+{
+  "languageName": "English",
+  "skip": "Skip to content",
+  "nav": "Main navigation",
+  "brand": "AREA, home",
+  "logIn": "Log in",
+  "signUp": "Create an account",
+  "otherLanguage": "Français",
+  "imageAlt": "AREA: your services, linked. Beside it, the logos of GitHub, Discord, Gmail, Spotify and Twitch.",
+  "home": {
+    "title": "AREA: automate your apps without code",
+    "description": "AREA links the services you use every day. Choose what starts a workflow and what follows, and it runs on its own, even when you are away.",
+    "heading": "Your services, linked.",
+    "intro": "When something happens in one app, AREA acts in another. You choose what starts it and what follows. No code, and nothing to leave open: it runs on its own."
+  }
+}

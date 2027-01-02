@@ -38,6 +38,7 @@ Format: `NNNN-short-title.md`, increasing numbers. The file names of the ADRs wr
 | [0027](0027-identity-library.md) | Identity library, second factor and platform roles | Proposed | 2026-12-26 | - |
 | [0028](0028-mobile-passkeys.md) | Passkeys in the mobile app | Proposed | 2026-12-29 | - |
 | [0029](0029-share-images.md) | Share images drawn by the gateway | Proposed | 2026-12-31 | - |
+| [0030](0030-public-pages.md) | Public pages written at build time, without a script | Proposed | 2026-12-31 | - |
 
 ## Numbers not used
 

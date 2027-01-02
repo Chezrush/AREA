@@ -88,6 +88,8 @@ développement, Resend en production).
 6. Traefik envoie aussi `/hooks/*` à la gateway, chemin inchangé. Aucun point d'accès de hook
    n'existe encore.
    De même pour `/og/*`, les images des liens vers AREA ([ADR 0029](../adr/0029-share-images.md)).
+   Le reste va à `web` : les pages publiques, qui sont des fichiers HTML, puis l'application
+   ([ADR 0030](../adr/0030-public-pages.md)).
 7. Au démarrage, `db-init` crée un rôle et un schéma PostgreSQL par service, puis
    `<service> migrate` s'exécute une fois avec ce rôle. `identity`, `connector`, `workflow` et `engine`
    créent des tables.

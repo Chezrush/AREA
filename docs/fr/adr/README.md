@@ -38,6 +38,7 @@ le 2026-12-10 sont conservés : d'autres documents et le code y renvoient.
 | [0027](0027-identity-library.md) | Lib d'identité, second facteur et rôles de plateforme | Proposé | 2026-12-26 | - |
 | [0028](0028-mobile-passkeys.md) | Les passkeys dans l'application mobile | Proposé | 2026-12-29 | - |
 | [0029](0029-share-images.md) | Images de partage dessinées par la gateway | Proposé | 2026-12-31 | - |
+| [0030](0030-public-pages.md) | Des pages publiques écrites à la construction, sans script | Proposé | 2026-12-31 | - |
 
 ## Numéros non utilisés
 

@@ -102,7 +102,7 @@ Web client, from the repository root, after `pnpm install`:
 | `pnpm --filter web format` | Applies Biome's formatting and safe fixes |
 | `pnpm --filter web test` | Vitest and Testing Library tests (`test:watch` reruns them on every change) |
 | `pnpm --filter web e2e` | Opens the main pages in Chromium, in English and in French, and checks them with axe, against a simulated API; once before: `pnpm --filter web exec playwright install chromium --only-shell` |
-| `pnpm --filter web build` | Type check, then production build in `web/dist/` |
+| `pnpm --filter web build` | Type check, then production build in `web/dist/`: the application in `app/`, the public pages in `site/` |
 | `pnpm --filter web preview` | Serves the production build locally |
 
 Shared UI rules for the web and mobile clients (tokens, contrasts, components): [`docs/en/ui/design-system.md`](docs/en/ui/design-system.md).
