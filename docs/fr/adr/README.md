@@ -37,6 +37,7 @@ le 2026-12-10 sont conservés : d'autres documents et le code y renvoient.
 | [0026](0026-persistence-as-built.md) | Persistance telle que construite : un rôle par service, chiffrement des jetons et gestion de la clé | Proposé | 2026-12-21 | - |
 | [0027](0027-identity-library.md) | Lib d'identité, second facteur et rôles de plateforme | Proposé | 2026-12-26 | - |
 | [0028](0028-mobile-passkeys.md) | Les passkeys dans l'application mobile | Proposé | 2026-12-29 | - |
+| [0029](0029-suspended-runs.md) | Runs suspendus : l'attente d'une revue humaine est une ligne, pas une tâche | Proposé | 2026-12-30 | - |
 
 ## Numéros non utilisés
 

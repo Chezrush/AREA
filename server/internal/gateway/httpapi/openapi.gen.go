@@ -1583,8 +1583,11 @@ type RunStep struct {
 	ServiceId *CatalogId `json:"serviceId,omitempty"`
 
 	// StartedAt RFC 3339, in UTC.
-	StartedAt *Timestamp    `json:"startedAt,omitempty"`
-	Status    RunStepStatus `json:"status"`
+	StartedAt *Timestamp `json:"startedAt,omitempty"`
+
+	// Status A `review` step is `running` while it waits for an answer: its run is then `suspended`, and
+	// `inputs.value` is the value to review.
+	Status RunStepStatus `json:"status"`
 }
 
 // RunStepBranch Branch taken, only on the condition step.
@@ -1593,7 +1596,8 @@ type RunStepBranch string
 // RunStepKind defines model for RunStep.Kind.
 type RunStepKind string
 
-// RunStepStatus defines model for RunStep.Status.
+// RunStepStatus A `review` step is `running` while it waits for an answer: its run is then `suspended`, and
+// `inputs.value` is the value to review.
 type RunStepStatus string
 
 // RunSummary defines model for RunSummary.

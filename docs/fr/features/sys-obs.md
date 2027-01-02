@@ -39,18 +39,21 @@ Pour le voir :
 ## 2. Une exécution terminée n'est jamais réécrite
 
 Une exécution est terminée quand son statut est `succeeded`, `failed`, `rejected` ou `expired`. PostgreSQL
-lui-même refuse de la modifier, par deux déclencheurs :
+lui-même refuse de la modifier, par ces déclencheurs :
 
 | Déclencheur | Table | Refuse, sur une exécution terminée |
 |---|---|---|
 | `trg_runs_refuse_finished_change` | `engine.runs` | `UPDATE` et `DELETE` de l'exécution |
 | `trg_run_steps_refuse_finished_run` | `engine.run_steps` | `INSERT`, `UPDATE` et `DELETE` d'une étape |
+| `trg_reviews_refuse_finished_run` | `engine.reviews` | `INSERT`, `UPDATE` et `DELETE` d'une revue |
 
-Le second verrouille l'exécution avant de la lire : une étape ne peut pas être écrite pendant qu'une autre
-transaction termine son exécution. Ils sont définis dans les migrations
-[`20261211181000_engine_init.sql`](../../../server/internal/engine/store/migrations/20261211181000_engine_init.sql) et
-[`20261222100000_run_record.sql`](../../../server/internal/engine/store/migrations/20261222100000_run_record.sql).
-Leurs tests sont `TestFinishedRunIsImmutable` et `TestStepsOfAFinishedRunCannotChange` dans
+Les deux derniers verrouillent l'exécution avant de la lire : ni une étape ni une revue ne peut être écrite
+pendant qu'une autre transaction termine son exécution. Ils sont définis dans les migrations
+[`20261211181000_engine_init.sql`](../../../server/internal/engine/store/migrations/20261211181000_engine_init.sql),
+[`20261222100000_run_record.sql`](../../../server/internal/engine/store/migrations/20261222100000_run_record.sql) et
+[`20261230100000_reviews.sql`](../../../server/internal/engine/store/migrations/20261230100000_reviews.sql).
+Leurs tests sont `TestFinishedRunIsImmutable`, `TestStepsOfAFinishedRunCannotChange` et
+`TestReviewsOfAFinishedRunCannotChange` dans
 [`migrations_test.go`](../../../server/internal/engine/store/migrations/migrations_test.go).
 
 Pour le voir, même avec l'administrateur de la base, dès qu'une exécution est terminée :

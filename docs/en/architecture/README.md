@@ -335,8 +335,10 @@ From [ADR 0006](../adr/0006-hooks-detection-deduplication.md),
 4. Each job executes one step. The step result is stored before the next job is enqueued.
 5. A condition node compares a published value with a literal using a closed list of operators, then
    follows its `true` or `false` branch. Branches never merge.
-   A review node (`kind: review`) can be saved, exported and imported, but the engine does not wait on it
-   yet: its step fails with `step.unsupported_node`, and nothing after it runs.
+   A review node (`kind: review`) stops the run: one transaction stores the value and the deadline in
+   `reviews`, marks the run `suspended` and queues nothing, so the wait holds no worker and survives a
+   restart ([ADR 0029](../adr/0029-suspended-runs.md)). Answering a review and applying its deadline are
+   **Planned**: until then, a suspended run stays suspended.
 6. References such as `{{ trigger.subject }}` are replaced by plain string substitution. Nothing the
    user writes is ever evaluated.
 
@@ -345,8 +347,8 @@ Run states: `queued` → `running` → `succeeded`, `failed`, `rejected` or `exp
 trigger refuses to change or delete it, and a second one refuses to add, change or delete a step of a
 finished run. These triggers guard against application bugs, not against the role that owns the tables,
 which could drop them ([ADR 0026](../adr/0026-persistence-as-built.md)). The schema accepts all eight states, but the engine only sets
-`queued`, `running`, `retrying`, `succeeded` and `failed` today: `suspended`, `rejected` and `expired`
-belong to the human review, which is **Planned**.
+`queued`, `running`, `retrying`, `suspended`, `succeeded` and `failed` today: `rejected` and `expired`
+are the ends of a human review, which are **Planned**.
 
 ## 6. Failure semantics
 
@@ -372,7 +374,7 @@ tables of all four schemas are **built**.
 | `identity` | `users`, `email_confirmations`, `sessions`, `login_challenges`, `enrolment_challenges`, `staff_roles`, `outbox_events`, job queue tables |
 | `connector` | `connections`, `connection_tokens` (encrypted), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (never updated), `idempotency_keys`, `template_listings` |
-| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, job queue tables |
+| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, `reviews`, job queue tables |
 
 - Keys are UUIDv7 created by the application. Enumerations are `text` with a `CHECK`.
 - Deletes are hard deletes, for GDPR: removing a user removes its confirmations and sessions. No
@@ -623,7 +625,8 @@ export is off unless it is configured ([ADR 0013](../adr/0013-observabilite-otel
 - **`gt` and `lt` on a value that is not a number** (ADR 0003): nothing checks them on save; at run time
   the step fails with `condition.not_a_number`.
 - **Missing value at run time**: fail the step, or substitute an empty string (ADR 0003).
-- **End state of a review that gets no answer** (ADR 0003).
+- **End state of a review that gets no answer** (ADR 0003): chosen on the node, `expired` by default, as
+  [ADR 0029](../adr/0029-suspended-runs.md) proposes; the group must confirm it.
 - **Key management for the final product**: the key comes from the environment for the MVP; a
   dedicated secret service (OpenBao Transit) is being considered. ADR 0007 (storage of third-party
   tokens and key rotation) is reserved for it and has not been written; the gap and the questions the group

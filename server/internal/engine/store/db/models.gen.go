@@ -48,6 +48,18 @@ type HookEvent struct {
 	CreatedAt  pgtype.Timestamptz
 }
 
+type Review struct {
+	ID        pgtype.UUID
+	RunID     pgtype.UUID
+	UserID    pgtype.UUID
+	NodeID    string
+	Status    string
+	Value     string
+	OnTimeout string
+	ExpiresAt pgtype.Timestamptz
+	CreatedAt pgtype.Timestamptz
+}
+
 type Run struct {
 	ID                pgtype.UUID
 	WorkflowID        pgtype.UUID

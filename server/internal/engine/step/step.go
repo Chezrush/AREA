@@ -28,7 +28,8 @@ import (
 const (
 	// CodeNodeNotFound means the run's version has no such node.
 	CodeNodeNotFound = "step.node_not_found"
-	// CodeUnsupportedNode means a kind of node the engine does not know.
+	// CodeUnsupportedNode means a kind of node the engine does not know, or a
+	// review without its settings.
 	CodeUnsupportedNode = "step.unsupported_node"
 )
 
@@ -86,6 +87,8 @@ type result struct {
 	failure remote.Failure
 	// branch is the edge to follow: Next, or True or False after a condition.
 	branch remote.Branch
+	// review is set when the node waits for an answer instead of ending.
+	review *review
 }
 
 // Work executes one attempt of a step. A finished step or run, or an attempt
@@ -119,6 +122,9 @@ func (w *Worker) Work(ctx context.Context, job *queue.Job[jobs.StepArgs]) error 
 	}
 	if err != nil {
 		return err
+	}
+	if res.review != nil {
+		return w.suspend(ctx, runID, nodeID, attempt, started, res)
 	}
 	if res.failCode != "" {
 		w.logger.WarnContext(ctx, "step failed", slog.String("run_id", runID.String()),
@@ -234,6 +240,22 @@ func (w *Worker) run(ctx context.Context, q *db.Queries, runID uuid.UUID, run db
 			branch = remote.True
 		}
 		return result{inputs: inputs, outputs: map[string]any{"result": holds}, branch: branch}, nil
+	case remote.Review:
+		if node.Review == nil {
+			return result{failCode: CodeUnsupportedNode}, nil
+		}
+		scope, err := w.scope(ctx, q, runID, trigger)
+		if err != nil {
+			return result{}, err
+		}
+		value, err := template.Render(node.Review.Value, scope)
+		if terr, ok := errors.AsType[*template.Error](err); ok {
+			return result{failCode: terr.Code}, nil
+		}
+		if err != nil {
+			return result{}, err
+		}
+		return result{inputs: map[string]any{"value": value}, review: &review{value: value, settings: *node.Review}}, nil
 	default:
 		return result{inputs: map[string]any{}, failCode: CodeUnsupportedNode}, nil
 	}
@@ -338,6 +360,10 @@ func (w *Worker) saveStep(ctx context.Context, q *db.Queries, runID uuid.UUID, n
 	if err != nil {
 		return queue.Cancel(fmt.Errorf("step: outputs: %w", err))
 	}
+	finishedAt := now
+	if status == "running" {
+		finishedAt = pgtype.Timestamptz{}
+	}
 	err = q.SaveStep(ctx, db.SaveStepParams{
 		ID:         pgUUID(uuid.NewV7()),
 		RunID:      pgUUID(runID),
@@ -349,7 +375,7 @@ func (w *Worker) saveStep(ctx context.Context, q *db.Queries, runID uuid.UUID, n
 		ErrorCode:  pgtype.Text{String: res.failCode, Valid: res.failCode != ""},
 		ProviderID: pgtype.Text{String: res.providerID, Valid: res.providerID != ""},
 		StartedAt:  pgtype.Timestamptz{Time: started, Valid: true},
-		FinishedAt: now,
+		FinishedAt: finishedAt,
 
 		ProviderStatus:    optionalInt(res.failure.Status),
 		ProviderReason:    pgtype.Text{String: res.failure.Reason, Valid: res.failure.Reason != ""},

@@ -105,6 +105,9 @@ le produit final) est l'endroit où le groupe décide si AI-REVIEW et ENG-RETRY 
 **Mise à jour, 2026-12-27** : la dead letter store (#341) et le rejeu d'un run en échec (#342) sont construits. Voir
 les points 16 et 21 de l'[architecture](../architecture/README.md).
 
+**Mise à jour, 2026-12-30** : le nœud de revue et l'état `suspended` sont construits (#345), voir
+l'[ADR 0029](0029-suspended-runs.md). `rejected` et `expired` ne sont toujours jamais positionnés (#346, #347).
+
 ## ADR liés
 
 - [ADR 0003](0003-modele-moteur-workflows.md) : modèle du moteur, remplacé en partie par cet ADR

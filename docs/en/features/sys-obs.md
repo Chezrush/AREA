@@ -39,18 +39,21 @@ To see it:
 ## 2. Finished runs are never rewritten
 
 A run is finished when its status is `succeeded`, `failed`, `rejected` or `expired`. PostgreSQL itself
-refuses to change it, through two triggers:
+refuses to change it, through these triggers:
 
 | Trigger | Table | Refuses, on a finished run |
 |---|---|---|
 | `trg_runs_refuse_finished_change` | `engine.runs` | `UPDATE` and `DELETE` of the run |
 | `trg_run_steps_refuse_finished_run` | `engine.run_steps` | `INSERT`, `UPDATE` and `DELETE` of a step |
+| `trg_reviews_refuse_finished_run` | `engine.reviews` | `INSERT`, `UPDATE` and `DELETE` of a review |
 
-The second one locks the run before reading it, so a step cannot be written while another transaction
-finishes its run. They are defined in the migrations
-[`20261211181000_engine_init.sql`](../../../server/internal/engine/store/migrations/20261211181000_engine_init.sql) and
-[`20261222100000_run_record.sql`](../../../server/internal/engine/store/migrations/20261222100000_run_record.sql).
-Their tests are `TestFinishedRunIsImmutable` and `TestStepsOfAFinishedRunCannotChange` in
+The last two lock the run before reading it, so neither a step nor a review can be written while another
+transaction finishes its run. They are defined in the migrations
+[`20261211181000_engine_init.sql`](../../../server/internal/engine/store/migrations/20261211181000_engine_init.sql),
+[`20261222100000_run_record.sql`](../../../server/internal/engine/store/migrations/20261222100000_run_record.sql) and
+[`20261230100000_reviews.sql`](../../../server/internal/engine/store/migrations/20261230100000_reviews.sql).
+Their tests are `TestFinishedRunIsImmutable`, `TestStepsOfAFinishedRunCannotChange` and
+`TestReviewsOfAFinishedRunCannotChange` in
 [`migrations_test.go`](../../../server/internal/engine/store/migrations/migrations_test.go).
 
 To see it, even as the database administrator, once a run has finished:

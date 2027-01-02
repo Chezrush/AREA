@@ -159,7 +159,9 @@ func TestGRPCWorkflowsGetVersion(t *testing.T) {
 				Value: "{{ trigger.label }}", Operator: workflowv1.Operator_OPERATOR_EQUALS, CompareTo: &compareTo,
 			}},
 			{Id: "2", Kind: workflowv1.NodeKind_NODE_KIND_REACTION, ProviderId: "discord", ComponentId: "send_message", Params: params},
-			{Id: "r", Kind: workflowv1.NodeKind_NODE_KIND_REVIEW, Review: &workflowv1.ReviewSettings{Value: "{{ trigger.label }}"}},
+			{Id: "r", Kind: workflowv1.NodeKind_NODE_KIND_REVIEW, Review: &workflowv1.ReviewSettings{
+				Value: "{{ trigger.label }}", DelayMinutes: 90, OnTimeout: workflowv1.ReviewTimeout_REVIEW_TIMEOUT_EXPIRED,
+			}},
 		},
 		Edges: []*workflowv1.Edge{
 			{From: "trigger", To: "c", Branch: workflowv1.Branch_BRANCH_NEXT},
@@ -182,7 +184,7 @@ func TestGRPCWorkflowsGetVersion(t *testing.T) {
 			{ID: "trigger", Kind: remote.Trigger, ProviderID: "github", ComponentID: "new_issue", Params: map[string]any{}},
 			{ID: "c", Kind: remote.Condition, Params: map[string]any{}, Test: &remote.Test{Value: "{{ trigger.label }}", Operator: remote.Equals, CompareTo: &compareTo}},
 			{ID: "2", Kind: remote.Reaction, ProviderID: "discord", ComponentID: "send_message", Params: map[string]any{"text": "{{ trigger.title }}"}},
-			{ID: "r", Kind: remote.Review, Params: map[string]any{}},
+			{ID: "r", Kind: remote.Review, Params: map[string]any{}, Review: &remote.ReviewSettings{Value: "{{ trigger.label }}", Delay: 90 * time.Minute, OnTimeout: remote.Expired}},
 		},
 		Edges: []remote.Edge{{From: "trigger", To: "c", Branch: remote.Next}, {From: "c", To: "2", Branch: remote.True}},
 	}
@@ -221,5 +223,26 @@ func TestGRPCWorkflowsGetVersion(t *testing.T) {
 	pb.Graph.Nodes[1].Condition.Operator = workflowv1.Operator_OPERATOR_UNSPECIFIED
 	if _, err := w.GetVersion(context.Background(), user, id); err == nil {
 		t.Fatal("GetVersion() accepted an unknown operator")
+	}
+	pb.Graph.Nodes[1].Condition.Operator = workflowv1.Operator_OPERATOR_EQUALS
+
+	timeouts := map[workflowv1.ReviewTimeout]remote.Timeout{
+		workflowv1.ReviewTimeout_REVIEW_TIMEOUT_EXPIRED:  remote.Expired,
+		workflowv1.ReviewTimeout_REVIEW_TIMEOUT_REJECTED: remote.Rejected,
+		workflowv1.ReviewTimeout_REVIEW_TIMEOUT_APPROVED: remote.Approved,
+	}
+	if known := len(workflowv1.ReviewTimeout_name) - 1; len(timeouts) != known {
+		t.Errorf("%d timeouts are tested, the contract has %d", len(timeouts), known)
+	}
+	for timeout, want := range timeouts {
+		pb.Graph.Nodes[3].Review.OnTimeout = timeout
+		got, err := w.GetVersion(context.Background(), user, id)
+		if err != nil || got.Nodes[3].Review.OnTimeout != want {
+			t.Errorf("%v is read as %+v, %v, want %v", timeout, got.Nodes, err, want)
+		}
+	}
+	pb.Graph.Nodes[3].Review = nil
+	if _, err := w.GetVersion(context.Background(), user, id); err == nil {
+		t.Fatal("GetVersion() accepted a review without its settings")
 	}
 }

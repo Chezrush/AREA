@@ -102,6 +102,9 @@ the final product) is where the group decides whether AI-REVIEW and ENG-RETRY st
 **Update, 2026-12-27**: the dead letter store (#341) and replaying a failed run (#342) are built. See items 16
 and 21 of the [architecture](../architecture/README.md).
 
+**Update, 2026-12-30**: the review node and the `suspended` state are built (#345), see
+[ADR 0029](0029-suspended-runs.md). `rejected` and `expired` are still never set (#346, #347).
+
 ## Related ADRs
 
 - [ADR 0003](0003-modele-moteur-workflows.md): engine model, superseded in part by this ADR

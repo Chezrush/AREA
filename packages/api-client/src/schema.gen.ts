@@ -1990,7 +1990,11 @@ export interface components {
              * @enum {string}
              */
             branch?: "true" | "false";
-            /** @enum {string} */
+            /**
+             * @description A `review` step is `running` while it waits for an answer: its run is then `suspended`, and
+             *     `inputs.value` is the value to review.
+             * @enum {string}
+             */
             status: "running" | "retrying" | "succeeded" | "failed";
             attempts: number;
             /**

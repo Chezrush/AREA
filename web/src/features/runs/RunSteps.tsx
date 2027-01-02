@@ -55,12 +55,14 @@ export function RunSteps({ runId, services }: RunStepsProps) {
         label={t('runs.title.default')}
         steps={steps.map((step) => {
           const subtitle = describe(step);
+          const state =
+            step.kind === 'review' && step.status === 'running' ? 'suspended' : step.status;
           return {
             id: step.nodeId,
             title: t(`runs.step.${step.kind}`),
             mark: markOf(step),
-            state: step.status,
-            stateLabel: t(`runs.status.${step.status}`),
+            state,
+            stateLabel: t(`runs.status.${state}`),
             ...(subtitle && { subtitle }),
             ...(step.attempts > 1 && {
               attempts: t('runs.attempts.default', { number: step.attempts }),

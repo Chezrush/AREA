@@ -50,6 +50,7 @@ SELECT concat_ws(' ',
     (SELECT string_agg(row_to_json(r)::text, ' ') FROM runs r),
     (SELECT string_agg(row_to_json(s)::text, ' ') FROM run_steps s),
     (SELECT string_agg(row_to_json(d)::text, ' ') FROM dead_letters d),
+    (SELECT string_agg(row_to_json(v)::text, ' ') FROM reviews v),
     (SELECT string_agg(row_to_json(h)::text, ' ') FROM hook_events h),
     (SELECT string_agg(row_to_json(k)::text, ' ') FROM hooks k),
     (SELECT string_agg(row_to_json(j)::text, ' ') FROM river_job j))`).Scan(&stored)

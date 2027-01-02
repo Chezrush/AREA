@@ -353,8 +353,10 @@ l'[ADR 0003](../adr/0003-modele-moteur-workflows.md).
 4. Chaque tâche exécute une étape. Son résultat est enregistré avant la mise en file de la suivante.
 5. Un nœud condition compare une valeur publiée à un littéral avec une liste fermée d'opérateurs, puis
    suit sa branche `true` ou `false`. Les branches ne se rejoignent jamais.
-   Un nœud de validation (`kind: review`) s'enregistre, s'exporte et s'importe, mais le moteur n'attend pas
-   encore dessus : son étape échoue avec `step.unsupported_node`, et rien ne s'exécute après.
+   Un nœud de validation (`kind: review`) arrête le run : une seule transaction enregistre la valeur et
+   l'échéance dans `reviews`, passe le run à `suspended` et ne met rien en file. L'attente n'occupe donc
+   aucun worker et survit à un redémarrage ([ADR 0029](../adr/0029-suspended-runs.md)). Répondre à une
+   validation et appliquer son échéance sont **prévus** : d'ici là, un run suspendu le reste.
 6. Les références comme `{{ trigger.subject }}` sont remplacées par simple substitution de chaîne. Rien
    de ce que l'utilisateur écrit n'est évalué.
 
@@ -364,8 +366,8 @@ un trigger de la base refuse de le modifier ou de le supprimer, et un second ref
 modifier ou de supprimer une étape d'un run terminé. Ces triggers protègent contre les bugs de
 l'application, pas contre le rôle propriétaire des tables, qui pourrait les supprimer
 ([ADR 0026](../adr/0026-persistence-as-built.md)). Le schéma accepte les huit états, mais
-le moteur ne pose aujourd'hui que `queued`, `running`, `retrying`, `succeeded` et `failed` :
-`suspended`, `rejected` et `expired` relèvent de la revue humaine, qui est **prévue**.
+le moteur ne pose aujourd'hui que `queued`, `running`, `retrying`, `suspended`, `succeeded` et `failed` :
+`rejected` et `expired` sont les fins d'une revue humaine, qui sont **prévues**.
 
 ## 6. Sémantique d'échec
 
@@ -391,7 +393,7 @@ tables des quatre schémas sont **construites**.
 | `identity` | `users`, `email_confirmations`, `sessions`, `login_challenges`, `enrolment_challenges`, `staff_roles`, `outbox_events`, tables de la file de tâches |
 | `connector` | `connections`, `connection_tokens` (chiffrés), `oauth_states`, `executions` |
 | `workflow` | `workflows`, `workflow_versions` (jamais modifiées), `idempotency_keys`, `template_listings` |
-| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, tables de la file de tâches |
+| `engine` | `hooks`, `hook_events`, `runs`, `run_steps`, `run_step_attempts`, `run_start_keys`, `dead_letters`, `reviews`, tables de la file de tâches |
 
 - Les clés sont des UUIDv7 créés par l'application. Les énumérations sont des `text` avec `CHECK`.
 - Les suppressions sont définitives, pour le RGPD : supprimer un utilisateur supprime ses
@@ -655,7 +657,8 @@ avec OpenTelemetry. L'export est désactivé sans configuration
 - **`gt` et `lt` sur une valeur non numérique** (ADR 0003) : rien ne les contrôle à l'enregistrement ; à
   l'exécution, l'étape échoue avec `condition.not_a_number`.
 - **Valeur manquante à l'exécution** : faire échouer l'étape, ou substituer une chaîne vide (ADR 0003).
-- **État final d'une revue sans réponse** (ADR 0003).
+- **État final d'une revue sans réponse** (ADR 0003) : choisi sur le nœud, `expired` par défaut, comme le
+  propose l'[ADR 0029](../adr/0029-suspended-runs.md) ; le groupe doit le confirmer.
 - **Gestion des clés pour le produit final** : la clé vient de l'environnement au MVP ; un service de
   secrets dédié (OpenBao Transit) est envisagé. L'ADR 0007 (stockage des jetons tiers et rotation de
   clé) lui est réservé et n'a pas été écrit ; l'écart et les questions que le groupe doit trancher sont dans

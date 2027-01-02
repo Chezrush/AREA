@@ -171,6 +171,40 @@ func TestStepsOfAFinishedRunCannotChange(t *testing.T) {
 	}
 }
 
+// Who let a value through is written before the run finishes, and not after.
+func TestReviewsOfAFinishedRunCannotChange(t *testing.T) {
+	ctx := context.Background()
+	pool := migratedPool(t)
+	id := insertRun(ctx, t, pool, "suspended")
+	if _, err := pool.Exec(ctx, `INSERT INTO run_steps (id, run_id, node_id) VALUES (gen_random_uuid(), $1, 'r')`, id); err != nil {
+		t.Fatal(err)
+	}
+	const insert = `INSERT INTO reviews (id, run_id, user_id, node_id, status, value, on_timeout, expires_at, created_at)
+VALUES (gen_random_uuid(), $1, gen_random_uuid(), 'r', $2, 'Hello', $3, now(), now())`
+	for _, wrong := range [][]any{{id, "maybe", "expired"}, {id, "pending", "pending"}} {
+		if _, err := pool.Exec(ctx, insert, wrong...); pgCode(err) != "23514" {
+			t.Errorf("insert %v: %v, want a check violation", wrong, err)
+		}
+	}
+	if _, err := pool.Exec(ctx, insert, id, "pending", "expired"); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	if _, err := pool.Exec(ctx, insert, id, "pending", "expired"); pgCode(err) != "23505" {
+		t.Errorf("a second review of the node: %v, want a unique violation", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE reviews SET status = 'rejected' WHERE run_id = $1`, id); err != nil {
+		t.Fatalf("decide: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE runs SET status = 'rejected' WHERE id = $1`, id); err != nil {
+		t.Fatalf("finish: %v", err)
+	}
+	for _, change := range []string{`UPDATE reviews SET status = 'approved' WHERE run_id = $1`, `DELETE FROM reviews WHERE run_id = $1`} {
+		if _, err := pool.Exec(ctx, change, id); pgCode(err) != "23514" {
+			t.Errorf("%s: %v, want a check violation", change, err)
+		}
+	}
+}
+
 // insertRunAgain adds a running run next to the ones insertRun made.
 func insertRunAgain(ctx context.Context, t *testing.T, pool *pgxpool.Pool) (runID string) {
 	t.Helper()
@@ -217,7 +251,7 @@ func TestGrafanaReadsTheViewsAndNoTable(t *testing.T) {
 			t.Errorf("%s: %v", view, err)
 		}
 	}
-	for _, table := range []string{"runs", "run_steps", "hooks", "hook_events", "river_job"} {
+	for _, table := range []string{"runs", "run_steps", "reviews", "hooks", "hook_events", "river_job"} {
 		_, err := conn.Exec(ctx, "SELECT * FROM "+table)
 		if got := pgCode(err); got != "42501" {
 			t.Errorf("%s: code %q, want 42501 (insufficient_privilege), err %v", table, got, err)
