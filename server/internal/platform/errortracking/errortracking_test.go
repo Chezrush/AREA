@@ -1,6 +1,7 @@
 package errortracking_test
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -53,12 +54,13 @@ func TestReportLeavesSecretsOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	hub.CaptureMessage("reported")
+	errortracking.Capture(sentry.SetHubOnContext(t.Context(), hub), errors.New("hidden from the client"))
 	flush()
 
 	mu.Lock()
 	defer mu.Unlock()
 	got := received.String()
-	if !strings.Contains(got, "reported") {
+	if !strings.Contains(got, "reported") || !strings.Contains(got, "hidden from the client") {
 		t.Fatalf("event not sent, received %q", got)
 	}
 	for _, secret := range []string{"query-secret", "body-secret", "header-secret", "cookie-secret"} {

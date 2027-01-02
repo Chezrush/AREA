@@ -70,6 +70,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/og/templates/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The slug of the template, then `.png`. */
+                file: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Picture of a link to a template of the Store
+         * @description A PNG of 1200 x 630. An unknown or unpublished template, or a drawing that fails, gives the
+         *     picture of the site: a messenger must always have one to show.
+         */
+        get: operations["getTemplateShareImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/auth/register": {
         parameters: {
             query?: never;
@@ -2421,7 +2445,7 @@ export interface components {
         ShareImageLanguage: string;
         /**
          * @description Version of the picture, as in its `ETag`. With the current one, the answer can be kept for a
-         *     year; without it, for an hour.
+         *     year; without it, for an hour at most.
          */
         ShareImageVersion: string;
     };
@@ -2553,7 +2577,7 @@ export interface operations {
                 lang?: components["parameters"]["ShareImageLanguage"];
                 /**
                  * @description Version of the picture, as in its `ETag`. With the current one, the answer can be kept for a
-                 *     year; without it, for an hour.
+                 *     year; without it, for an hour at most.
                  */
                 v?: components["parameters"]["ShareImageVersion"];
             };
@@ -2561,6 +2585,34 @@ export interface operations {
                 "If-None-Match"?: string;
             };
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["ShareImage"];
+            304: components["responses"]["ShareImageNotModified"];
+            400: components["responses"]["BadRequest"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getTemplateShareImage: {
+        parameters: {
+            query?: {
+                /** @description Language of the words of the picture, `en` or `fr`. Any other gives English. */
+                lang?: components["parameters"]["ShareImageLanguage"];
+                /**
+                 * @description Version of the picture, as in its `ETag`. With the current one, the answer can be kept for a
+                 *     year; without it, for an hour at most.
+                 */
+                v?: components["parameters"]["ShareImageVersion"];
+            };
+            header?: {
+                "If-None-Match"?: string;
+            };
+            path: {
+                /** @description The slug of the template, then `.png`. */
+                file: string;
+            };
             cookie?: never;
         };
         requestBody?: never;

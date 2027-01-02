@@ -18,6 +18,7 @@ import (
 type Templates interface {
 	ListTemplates(ctx context.Context, in *workflowv1.ListTemplatesRequest, opts ...grpc.CallOption) (*workflowv1.ListTemplatesResponse, error)
 	GetTemplate(ctx context.Context, in *workflowv1.GetTemplateRequest, opts ...grpc.CallOption) (*workflowv1.GetTemplateResponse, error)
+	GetTemplateCard(ctx context.Context, in *workflowv1.GetTemplateCardRequest, opts ...grpc.CallOption) (*workflowv1.GetTemplateCardResponse, error)
 	InstallTemplate(ctx context.Context, in *workflowv1.InstallTemplateRequest, opts ...grpc.CallOption) (*workflowv1.InstallTemplateResponse, error)
 }
 

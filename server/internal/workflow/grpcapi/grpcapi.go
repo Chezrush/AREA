@@ -24,6 +24,16 @@ type Validator interface {
 	Validate(ctx context.Context, graph *workflowv1.Graph) ([]*workflowv1.Violation, error)
 }
 
+// AnonymousMethods are the methods that a caller reaches without the token of gateway, which names a
+// user. engine reads versions outside any request of a user (see the contract of WorkflowService), and
+// the card of a template is public.
+func AnonymousMethods() []string {
+	return []string{
+		workflowv1.WorkflowService_GetVersion_FullMethodName,
+		workflowv1.TemplateService_GetTemplateCard_FullMethodName,
+	}
+}
+
 // Server implements WorkflowService.
 type Server struct {
 	workflowv1.UnimplementedWorkflowServiceServer

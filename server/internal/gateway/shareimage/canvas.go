@@ -21,12 +21,18 @@ type point struct{ x, y float64 }
 // canvas is the picture being drawn. Coordinates are in pixels, from the top left corner.
 type canvas struct {
 	img *image.RGBA
+	// ground is the color behind everything, and ink the one of the texts on it.
+	ground, ink color.NRGBA
 }
 
-func newCanvas(ground color.Color) *canvas {
+func newCanvas(ground color.NRGBA) *canvas {
 	img := image.NewRGBA(image.Rect(0, 0, Width, Height))
 	draw.Draw(img, img.Bounds(), image.NewUniform(ground), image.Point{}, draw.Src)
-	return &canvas{img: img}
+	ink := cassis
+	if ground == cassis {
+		ink = orgeat
+	}
+	return &canvas{img: img, ground: ground, ink: ink}
 }
 
 // polygon fills a closed outline. Only the area around it is rasterized: a card holds many small shapes.
@@ -66,6 +72,20 @@ func arc(center point, radius, from, to float64) []point {
 
 func (c *canvas) disc(fill color.Color, center point, radius float64) {
 	c.polygon(fill, arc(center, radius, 0, 2*math.Pi))
+}
+
+// capsule draws a rectangle whose ends are half discs, from its top left corner.
+func (c *canvas) capsule(fill color.Color, corner point, width, height float64) {
+	radius := height / 2
+	right := arc(point{corner.x + width - radius, corner.y + radius}, radius, -math.Pi/2, math.Pi/2)
+	c.polygon(fill, append(right, arc(point{corner.x + radius, corner.y + radius}, radius, math.Pi/2, 3*math.Pi/2)...))
+}
+
+// icon draws the shape of an image in the color of the ink.
+func (c *canvas) icon(shape image.Image, box image.Rectangle) {
+	mask := image.NewRGBA(image.Rectangle{Max: box.Size()})
+	xdraw.CatmullRom.Scale(mask, mask.Bounds(), shape, shape.Bounds(), draw.Src, nil)
+	draw.DrawMask(c.img, box, image.NewUniform(c.ink), image.Point{}, mask, image.Point{}, draw.Over)
 }
 
 // picture draws an image scaled to a box.

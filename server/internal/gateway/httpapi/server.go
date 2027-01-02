@@ -40,6 +40,9 @@ type Server struct {
 	runsTimeout      time.Duration
 	auth             AuthLimits
 	shareImages      ShareImages
+	// shareImagesLogger gets the drawings that fail.
+	shareImagesLogger *slog.Logger
+	shareImageTimeout time.Duration
 
 	// HideDocs answers 404 on /docs and on /openapi.yaml, the contract that the page displays.
 	HideDocs bool

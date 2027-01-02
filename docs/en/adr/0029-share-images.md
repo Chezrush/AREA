@@ -32,7 +32,15 @@ the fourth `golang.org/x` module of the server. `govulncheck` checks it in CI li
 
 - **The picture of the site is drawn when the gateway starts**, in each language, and kept in memory. It
   stands in for every other card, so it cannot depend on a drawing that could fail.
-- **Addresses are under `/og/`, at the root of the site**, with English names (`/og/default.png`), and
+- **The other cards are drawn on demand and kept by content**, 200 at most: a title that changes gives
+  another card, and nothing has to be invalidated. Anyone can ask for them, so two are drawn at once, and a
+  request that waits longer than `GATEWAY_SHARE_IMAGE_TIMEOUT` gets the picture of the site.
+- **A picture always comes back, with status 200.** An unknown or unpublished template gives the one of the
+  site. So does a failure, whose answer is kept for a minute only: a service that is down or slow is a
+  warning in the log, any other failure an error sent to GlitchTip. This stand-in is never kept for a year.
+- **`GetTemplateCard` of `workflow` needs no user.** It returns what the list of the Store shows of a
+  published template. `GetTemplate` stays closed: it tells which services the user has connected.
+- **Addresses are under `/og/`, at the root of the site**, with English names (`/og/default.png`, `/og/templates/{slug}.png`), and
   described in `api/openapi.yaml` like every other route. `?lang=` chooses the language; an unknown one
   gives English rather than an error, which a messenger would show as a link without picture.
 - **[CODE_CONTRACT § 7](../CODE_CONTRACT.md) must be amended**: it lists the routes allowed outside `/v1`,
@@ -50,6 +58,9 @@ the fourth `golang.org/x` module of the server. `govulncheck` checks it in CI li
 
 ## Differences with the design
 
+- The card of a template shows its summary, and neither an author nor a number of installs: the templates are
+  written by the team, and installs are not counted.
+- The design has no card on grenadine: it gets the pale disc of pistache and curacao.
 - The cards show the real logos of the services, as the design files do, where the stories show initials.
 - A long title gets smaller until it fits: in English, the card of the site overflows in the story.
 
@@ -58,12 +69,15 @@ the fourth `golang.org/x` module of the server. `govulncheck` checks it in CI li
 **Positive**
 
 - Measured on 2026-12-31 in a container limited to one CPU: 4 ms to receive the default card through
-  Traefik, 90 KB. WhatsApp [asks for less than 600 KB](https://developers.facebook.com/documentation/business-messaging/whatsapp/link-previews/), and
-  sites report that it drops pictures from 300 KB: a test keeps the cards under 300 KB.
+  Traefik, 90 KB. The longest title takes 17 ms to draw. WhatsApp [asks for less than 600 KB](https://developers.facebook.com/documentation/business-messaging/whatsapp/link-previews/), and
+  sites report that it drops pictures from 300 KB: tests keep the card of the site and those of the official templates
+  under 300 KB.
 - No new process, port or secret.
 
 **Negative and accepted costs**
 
+- Each request for the picture of a template asks `workflow` and `connector` what it shows, even when it is
+  already drawn: a template that leaves the Store then disappears at once from the gateway.
 - Two sources for one layout (`OgCard` and Go). The stories stay the reference.
 - 1.3 MB of fonts in the binary of the gateway.
 - The gateway draws, which is presentation. It is the only service that already answers the public over

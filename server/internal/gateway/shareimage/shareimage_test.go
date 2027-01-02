@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"image/png"
 	"math"
+	"slices"
 	"strings"
 	"testing"
 
@@ -79,7 +80,7 @@ func TestHeadingStaysInsideTheMargins(t *testing.T) {
 		"emoji": "Live 🎮 Twitch",
 	} {
 		c := newCanvas(mandarine)
-		if err := r.heading(c, heading{title: title, description: title, size: 132, width: 560, lines: 3, descriptionWidth: 350}); err != nil {
+		if err := r.heading(c, heading{title: title, description: title, size: 132, width: 560, lines: 3, descriptionWidth: 350, start: 136, end: Height - margin}); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		ground := c.img.RGBAAt(0, 0)
@@ -98,7 +99,7 @@ func TestHeadingStaysInsideTheMargins(t *testing.T) {
 func TestHeadingWithoutATitle(t *testing.T) {
 	r := newRenderer(t, "area.example")
 	for _, title := range []string{"", "🎮", "日本語のタイトル", "\u200b"} {
-		if err := r.heading(newCanvas(mandarine), heading{title: title, size: 132, width: 560, lines: 3}); !errors.Is(err, errNoTitle) {
+		if err := r.heading(newCanvas(mandarine), heading{title: title, size: 132, width: 560, lines: 3, start: 136, end: Height - margin}); !errors.Is(err, ErrNoTitle) {
 			t.Errorf("%q: %v", title, err)
 		}
 	}
@@ -129,7 +130,7 @@ func TestWrap(t *testing.T) {
 		{"Constantinople GitHub", 150, 3, []string{"Constantin", "ople", "GitHub"}, false},
 		{"W", 1, 2, []string{"W"}, false},
 	} {
-		got, whole := face.wrap(c.text, c.width, c.lines)
+		got, whole := face.wrap(face.clean(c.text), c.width, c.lines)
 		if whole != c.whole || strings.Join(got, "|") != strings.Join(c.want, "|") {
 			t.Errorf("wrap(%q, %v, %d) = %q, %t, want %q, %t", c.text, c.width, c.lines, got, whole, c.want, c.whole)
 		}
@@ -178,12 +179,95 @@ func TestHeadingShrinksBeforeItCuts(t *testing.T) {
 	r := newRenderer(t, "area.example")
 	drawn := func(title string) []byte {
 		c := newCanvas(mandarine)
-		if err := r.heading(c, heading{title: title, size: 132, width: 560, lines: 3}); err != nil {
+		if err := r.heading(c, heading{title: title, size: 132, width: 560, lines: 3, start: 136, end: Height - margin}); err != nil {
 			t.Fatal(err)
 		}
 		return c.img.Pix
 	}
 	if bytes.Equal(drawn("Constantinople GitHub"), drawn("Constantinople Gitlab")) {
 		t.Error("the second word of the title is not drawn")
+	}
+}
+
+func TestTemplate(t *testing.T) {
+	r := newRenderer(t, "area.example")
+	template := Template{
+		Title: "Tell everyone", Summary: "Every new GitHub issue is announced on Discord.", Color: "pistache",
+		Services: []Service{{ID: "github", Mark: "Gh", Color: "cassis"}, {ID: "unknown", Mark: "Un", Color: "litchi"}},
+	}
+	draw := func(change func(*Template), language string) Image {
+		asked := template
+		change(&asked)
+		card, err := r.Template(t.Context(), asked, language)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return card
+	}
+	card := draw(func(*Template) {}, "en")
+	img := decode(t, card)
+	for name, c := range map[string]struct {
+		x, y int
+		want color.NRGBA
+	}{
+		"ground": {600, 600, pistache}, "logo of a known service": {104 - 34, 538 + 8, cassis}, "mark of an unknown one": {170 + 34, 538, litchi},
+	} {
+		if got := color.NRGBAModel.Convert(img.At(c.x, c.y)); got != c.want {
+			t.Errorf("the %s is %v, want %v", name, got, c.want)
+		}
+	}
+
+	versions := map[string]string{card.Version: "the card"}
+	for name, other := range map[string]Image{
+		"title":    draw(func(a *Template) { a.Title = "Tell nobody" }, "en"),
+		"summary":  draw(func(a *Template) { a.Summary = "" }, "en"),
+		"color":    draw(func(a *Template) { a.Color = "cassis" }, "en"),
+		"services": draw(func(a *Template) { a.Services = nil }, "en"),
+		"many":     draw(func(a *Template) { a.Services = slices.Repeat(a.Services, 4) }, "en"),
+		"language": draw(func(*Template) {}, "fr"),
+	} {
+		if same, taken := versions[other.Version]; taken {
+			t.Errorf("%s: same picture as %s", name, same)
+		}
+		versions[other.Version] = name
+	}
+	if again := draw(func(*Template) {}, "en"); again.Version != card.Version {
+		t.Error("the same card has two versions")
+	}
+
+	if _, err := r.Template(t.Context(), Template{Title: "日本語"}, "en"); !errors.Is(err, ErrNoTitle) {
+		t.Errorf("a title that cannot be drawn: %v", err)
+	}
+}
+
+// Each color of the design has its own ground, on which the texts can be read.
+func TestToneOf(t *testing.T) {
+	seen := map[color.NRGBA]bool{}
+	for _, name := range []string{"mandarine", "curacao", "litchi", "pistache", "grenadine", "orgeat", "cassis"} {
+		tone := toneOf(name)
+		if seen[tone] || newCanvas(tone).ink == tone {
+			t.Errorf("%s: %v", name, tone)
+		}
+		seen[tone] = true
+	}
+	if toneOf("unknown") != mandarine {
+		t.Error("an unknown color is not the one of the product")
+	}
+}
+
+// Anyone can choose the text of a card one day: the worst one must not hold the processor.
+func BenchmarkLongestTitle(b *testing.B) {
+	r, err := New("area.example")
+	if err != nil {
+		b.Fatal(err)
+	}
+	for _, text := range []string{strings.Repeat("i", maxRunes), strings.Repeat("W", maxRunes), strings.Repeat("every morning ", 30), "Tell everyone"} {
+		b.Run(text[:5], func(b *testing.B) {
+			for b.Loop() {
+				if _, err := r.drawTemplate(Template{Title: text, Summary: text}, words{}); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }

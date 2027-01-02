@@ -21,6 +21,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	TemplateService_ListTemplates_FullMethodName   = "/area.workflow.v1.TemplateService/ListTemplates"
 	TemplateService_GetTemplate_FullMethodName     = "/area.workflow.v1.TemplateService/GetTemplate"
+	TemplateService_GetTemplateCard_FullMethodName = "/area.workflow.v1.TemplateService/GetTemplateCard"
 	TemplateService_InstallTemplate_FullMethodName = "/area.workflow.v1.TemplateService/InstallTemplate"
 )
 
@@ -31,8 +32,8 @@ const (
 // TemplateService is the official Store: the templates of the repository, reviewed
 // like code, minus those that the team has unpublished.
 //
-// Caller: gateway. Every method needs the signed internal token of a user. Errors
-// follow the rules of WorkflowService.
+// Caller: gateway. Every method but GetTemplateCard needs the signed internal token of
+// a user. Errors follow the rules of WorkflowService.
 type TemplateServiceClient interface {
 	// ListTemplates returns the published templates that match every given filter,
 	// the featured ones first, then in the order of their slugs.
@@ -44,6 +45,11 @@ type TemplateServiceClient interface {
 	//
 	// Errors: NOT_FOUND (store.not_found: unknown or unpublished), UNAVAILABLE.
 	GetTemplate(ctx context.Context, in *GetTemplateRequest, opts ...grpc.CallOption) (*GetTemplateResponse, error)
+	// GetTemplateCard returns what a list shows of a published template. It needs no
+	// token: the messengers that ask for the picture of a template have no session.
+	//
+	// Errors: NOT_FOUND (store.not_found: unknown or unpublished), UNAVAILABLE.
+	GetTemplateCard(ctx context.Context, in *GetTemplateCardRequest, opts ...grpc.CallOption) (*GetTemplateCardResponse, error)
 	// InstallTemplate creates a workflow of the user from a published template,
 	// through the checks of Create. A refusal creates nothing. Like Create,
 	// UNAVAILABLE can leave the workflow saved: repeat with the same key.
@@ -83,6 +89,16 @@ func (c *templateServiceClient) GetTemplate(ctx context.Context, in *GetTemplate
 	return out, nil
 }
 
+func (c *templateServiceClient) GetTemplateCard(ctx context.Context, in *GetTemplateCardRequest, opts ...grpc.CallOption) (*GetTemplateCardResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetTemplateCardResponse)
+	err := c.cc.Invoke(ctx, TemplateService_GetTemplateCard_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *templateServiceClient) InstallTemplate(ctx context.Context, in *InstallTemplateRequest, opts ...grpc.CallOption) (*InstallTemplateResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(InstallTemplateResponse)
@@ -100,8 +116,8 @@ func (c *templateServiceClient) InstallTemplate(ctx context.Context, in *Install
 // TemplateService is the official Store: the templates of the repository, reviewed
 // like code, minus those that the team has unpublished.
 //
-// Caller: gateway. Every method needs the signed internal token of a user. Errors
-// follow the rules of WorkflowService.
+// Caller: gateway. Every method but GetTemplateCard needs the signed internal token of
+// a user. Errors follow the rules of WorkflowService.
 type TemplateServiceServer interface {
 	// ListTemplates returns the published templates that match every given filter,
 	// the featured ones first, then in the order of their slugs.
@@ -113,6 +129,11 @@ type TemplateServiceServer interface {
 	//
 	// Errors: NOT_FOUND (store.not_found: unknown or unpublished), UNAVAILABLE.
 	GetTemplate(context.Context, *GetTemplateRequest) (*GetTemplateResponse, error)
+	// GetTemplateCard returns what a list shows of a published template. It needs no
+	// token: the messengers that ask for the picture of a template have no session.
+	//
+	// Errors: NOT_FOUND (store.not_found: unknown or unpublished), UNAVAILABLE.
+	GetTemplateCard(context.Context, *GetTemplateCardRequest) (*GetTemplateCardResponse, error)
 	// InstallTemplate creates a workflow of the user from a published template,
 	// through the checks of Create. A refusal creates nothing. Like Create,
 	// UNAVAILABLE can leave the workflow saved: repeat with the same key.
@@ -137,6 +158,9 @@ func (UnimplementedTemplateServiceServer) ListTemplates(context.Context, *ListTe
 }
 func (UnimplementedTemplateServiceServer) GetTemplate(context.Context, *GetTemplateRequest) (*GetTemplateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetTemplate not implemented")
+}
+func (UnimplementedTemplateServiceServer) GetTemplateCard(context.Context, *GetTemplateCardRequest) (*GetTemplateCardResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetTemplateCard not implemented")
 }
 func (UnimplementedTemplateServiceServer) InstallTemplate(context.Context, *InstallTemplateRequest) (*InstallTemplateResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method InstallTemplate not implemented")
@@ -198,6 +222,24 @@ func _TemplateService_GetTemplate_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _TemplateService_GetTemplateCard_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetTemplateCardRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(TemplateServiceServer).GetTemplateCard(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: TemplateService_GetTemplateCard_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(TemplateServiceServer).GetTemplateCard(ctx, req.(*GetTemplateCardRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _TemplateService_InstallTemplate_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(InstallTemplateRequest)
 	if err := dec(in); err != nil {
@@ -230,6 +272,10 @@ var TemplateService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetTemplate",
 			Handler:    _TemplateService_GetTemplate_Handler,
+		},
+		{
+			MethodName: "GetTemplateCard",
+			Handler:    _TemplateService_GetTemplateCard_Handler,
 		},
 		{
 			MethodName: "InstallTemplate",

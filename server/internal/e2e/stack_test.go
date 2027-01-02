@@ -41,6 +41,7 @@ import (
 	engineapp "github.com/Chezrush/AREA/server/internal/engine/app"
 	"github.com/Chezrush/AREA/server/internal/engine/store/storetest"
 	"github.com/Chezrush/AREA/server/internal/gateway/httpapi"
+	"github.com/Chezrush/AREA/server/internal/gateway/shareimage"
 	"github.com/Chezrush/AREA/server/internal/platform/apperr"
 	"github.com/Chezrush/AREA/server/internal/platform/authtoken"
 	"github.com/Chezrush/AREA/server/internal/platform/clock"
@@ -133,7 +134,7 @@ func newStack(t *testing.T, graph *workflowv1.Graph, env map[string]string) *sta
 	return &stack{
 		ctx:        ctx,
 		fake:       fake,
-		api:        newGateway(t, user, workflowConn, engine, logger),
+		api:        newGateway(t, user, connector, workflowConn, engine, logger),
 		connector:  connector,
 		engine:     engine,
 		workflows:  workflows,
@@ -160,12 +161,17 @@ func (s signedIn) ValidateSession(_ context.Context, in *identityv1.ValidateSess
 }
 
 // newGateway is the public API over workflow and engine, for the routes of the workflows.
-func newGateway(t *testing.T, user string, workflow *grpc.ClientConn, engine enginev1.EngineServiceClient, logger *slog.Logger) http.Handler {
+func newGateway(t *testing.T, user string, connector connectorv1.ConnectorServiceClient, workflow *grpc.ClientConn, engine enginev1.EngineServiceClient, logger *slog.Logger) http.Handler {
 	t.Helper()
-	handler, err := httpapi.NewHandler(httpapi.NewServer(nil, signedIn{user: user}, callTimeout, nil, callTimeout,
+	pictures, err := shareimage.New("area.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler, err := httpapi.NewHandler(httpapi.NewServer(nil, signedIn{user: user}, callTimeout, connector, callTimeout,
 		workflowv1.NewWorkflowServiceClient(workflow), callTimeout, engine, callTimeout, httpapi.OAuthSettings{}, httpapi.AuthLimits{}).
 		WithFiles(workflowv1.NewWorkflowFileServiceClient(workflow)).
-		WithTemplates(workflowv1.NewTemplateServiceClient(workflow)), logger)
+		WithTemplates(workflowv1.NewTemplateServiceClient(workflow)).
+		WithShareImages(pictures, callTimeout, logger), logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -376,7 +382,7 @@ func startWorkflow(t *testing.T, connectorAddr, engineAddr string, verifier *aut
 	validator := validation.New(connector, callTimeout)
 	hooks := enginev1.NewEngineServiceClient(dial(t, engineAddr, nil))
 	workflows := wfapp.New(wfstore.New(pool), validator, hooks, connector, clock.System{}, wfapp.Timeouts{Connector: callTimeout, Engine: callTimeout})
-	srv := guarded(verifier, "workflow", logger, workflowv1.WorkflowService_GetVersion_FullMethodName)
+	srv := guarded(verifier, "workflow", logger, wfgrpc.AnonymousMethods()...)
 	server := wfgrpc.New(workflows, validator, logger)
 	workflowv1.RegisterWorkflowServiceServer(srv, server)
 	files := portable.New(workflows, services.New(connector, callTimeout))

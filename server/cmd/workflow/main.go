@@ -34,15 +34,13 @@ var (
 
 func main() {
 	service.Main(service.Spec{
-		Name:       "workflow",
-		EnvPrefix:  "WORKFLOW_",
-		Version:    version,
-		Commit:     commit,
-		Migrations: migrations.FS,
-		Setup:      setup,
-		// engine reads versions outside any request of a user (see the contract
-		// of WorkflowService).
-		AnonymousMethods: []string{workflowv1.WorkflowService_GetVersion_FullMethodName},
+		Name:             "workflow",
+		EnvPrefix:        "WORKFLOW_",
+		Version:          version,
+		Commit:           commit,
+		Migrations:       migrations.FS,
+		Setup:            setup,
+		AnonymousMethods: grpcapi.AnonymousMethods(),
 	})
 }
 

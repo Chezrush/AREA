@@ -63,6 +63,15 @@ func (s *TemplateServer) GetTemplate(ctx context.Context, req *workflowv1.GetTem
 	return response, nil
 }
 
+// GetTemplateCard implements TemplateService.
+func (s *TemplateServer) GetTemplateCard(ctx context.Context, req *workflowv1.GetTemplateCardRequest) (*workflowv1.GetTemplateCardResponse, error) {
+	card, err := s.templates.Card(ctx, req.GetSlug())
+	if err != nil {
+		return nil, s.errors.fail(ctx, err)
+	}
+	return &workflowv1.GetTemplateCardResponse{Template: templateProto(card)}, nil
+}
+
 // InstallTemplate implements TemplateService.
 func (s *TemplateServer) InstallTemplate(ctx context.Context, req *workflowv1.InstallTemplateRequest) (*workflowv1.InstallTemplateResponse, error) {
 	user, err := caller(ctx)
