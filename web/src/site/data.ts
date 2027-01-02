@@ -1,5 +1,5 @@
 import type { Language } from '@/i18n/i18n';
-import { LANGUAGES, ORIGIN, type SitePage, texts, urlOf } from './site';
+import { LANGUAGES, ORIGIN, type SitePage, SOURCE_CODE, texts, urlOf } from './site';
 
 /** A node of the structured data (schema.org). */
 export type Data = Record<string, unknown>;
@@ -47,6 +47,7 @@ export function dataOf(page: SitePage, language: Language): Data {
       name: 'AREA',
       url: `${ORIGIN}/`,
       logo: { '@type': 'ImageObject', url: `${ORIGIN}/icon-512.png`, width: 512, height: 512 },
+      sameAs: [SOURCE_CODE],
     },
     {
       '@type': 'WebSite',

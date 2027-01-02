@@ -34,6 +34,10 @@
       "sent": "Sent to your channel",
       "passes": "The sender and the subject go from the email to the message. The content of the email is never sent."
     },
+    "scroll": {
+      "free": "Scroll freely",
+      "steps": "Scroll step by step"
+    },
     "how": {
       "title": "You choose. AREA does it.",
       "steps": [
@@ -114,5 +118,33 @@
     }
   },
   "app": "Android app",
-  "footer": "Footer"
+  "footer": {
+    "owner": "© AREA",
+    "label": "Footer",
+    "product": {
+      "title": "Product",
+      "how": "How it works",
+      "services": "Linked services",
+      "examples": "Workflow ideas",
+      "questions": "Questions and answers"
+    },
+    "account": {
+      "title": "Account",
+      "forgotPassword": "Forgotten password"
+    },
+    "help": {
+      "title": "Help",
+      "contact": "Contact us",
+      "accessibility": "Accessibility",
+      "source": "Source code on GitHub"
+    },
+    "legal": {
+      "title": "Legal",
+      "terms": "Terms of use",
+      "privacy": "Privacy and GDPR",
+      "dataRequest": "Request about your data",
+      "cookies": "Cookies",
+      "notice": "Legal notice"
+    }
+  }
 }

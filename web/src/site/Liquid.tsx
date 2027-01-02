@@ -52,11 +52,8 @@ export function Liquid({ drops, width, height, depth, className, marks, hasSocke
       className={`overflow-visible ${className ?? ''}`}
     >
       {hasSockets &&
-        drops.map(([x, y, r], index) => (
-          <g key={x}>
-            <circle cx={x} cy={y} r={r * 0.9} className="fill-(--socket)" />
-            <g className="opacity-35">{marks[index]?.([x, y, r * 0.8])}</g>
-          </g>
+        drops.map(([x, y, r]) => (
+          <circle key={x} cx={x} cy={y} r={r * 0.9} className="fill-(--socket)" />
         ))}
       <g transform={`translate(0 ${depth})`} className="fill-(--liquid-side)">
         {body}

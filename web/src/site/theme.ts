@@ -1,8 +1,8 @@
 import type { ThemeChoice } from '@area/ui';
 
 /**
- * The only script of the public pages: the light or dark theme that the visitor picked. It is loaded
- * before the page is drawn, so that the other theme never flashes. Without it, the page follows the system.
+ * The light or dark theme that the visitor picked, on the public pages. It is loaded before the page is
+ * drawn, so that the other theme never flashes. Without it, the page follows the system.
  * The choice is stored as `ThemeProvider` of `@area/ui` does: the application opens in the same theme.
  */
 const KEY = 'area.theme';

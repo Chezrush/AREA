@@ -108,6 +108,22 @@ describe.each(LANGUAGES)('the home page in %s', (language) => {
     }
   });
 
+  it('leads from its footer to the parts of the page, and to the pages of its language', () => {
+    const links = [...document.querySelectorAll('footer nav a')].map(
+      (link) => link.getAttribute('href') ?? '',
+    );
+    const home = pathOf('', language);
+    const parts = links.filter((link) => link.startsWith(`${home}#`));
+    expect(parts).toHaveLength(4);
+    for (const part of parts) {
+      expect(document.getElementById(part.slice(home.length + 1))).not.toBeNull();
+    }
+    for (const path of ['/terms', '/privacy', '/data-request', '/legal-notice', '/contact']) {
+      expect(links).toContain(pathOf(path, language));
+    }
+    expect(new Set(links).size).toBe(links.length);
+  });
+
   it('shows the services and the examples of its structured data', () => {
     const [services, examples] = node.mentions.map(
       ({ itemListElement }: { itemListElement: { name: string }[] }) =>

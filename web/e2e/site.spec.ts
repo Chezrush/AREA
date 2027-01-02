@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, test } from '@playwright/test';
+import { devices, expect, type Locator, type Page, test } from '@playwright/test';
 import { answerApi } from './server';
 
 /** The public pages: the sitemap, which the build writes, lists them all. */
@@ -24,7 +24,7 @@ test.describe('without JavaScript', () => {
     // It needs the script, so it is not offered.
     await expect(page.getByRole('button', { name: 'Dark theme' })).toBeHidden();
 
-    await page.getByRole('link', { name: 'Français' }).click();
+    await page.getByRole('link', { name: 'Français' }).first().click();
     await expect(page).toHaveURL('/fr');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tes services, reliés.');
   });
@@ -76,7 +76,7 @@ test('the theme that the visitor picks follows them, up to the application', asy
   const dark = await ground();
   expect(dark).not.toBe(light);
 
-  await page.getByRole('link', { name: 'Français' }).click();
+  await page.getByRole('link', { name: 'Français' }).first().click();
   await expect(page.getByRole('button', { name: 'Thème sombre' })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -181,6 +181,160 @@ test('the first card goes up with the first pixels of the scroll', async ({ page
     expect(before).toBeLessThan(height);
     await page.evaluate(() => scrollTo({ top: 20, behavior: 'instant' }));
     expect(before - (await top())).toBeCloseTo(20, 0);
+  }
+});
+
+/** Opens the home page once its scroll is smoothed, with the mouse over the page. */
+async function openSmooth(page: Page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveClass(/lenis/);
+  await page.mouse.move(600, 400);
+  return () => page.evaluate(() => scrollY);
+}
+
+test('each turn of the wheel plays one step, down and up', async ({ page }) => {
+  await openSmooth(page);
+  const beats = page.locator('.site-beat');
+  const played = async () => {
+    const opacities = await beats.evaluateAll((all) => all.map((e) => getComputedStyle(e).opacity));
+    return opacities.filter((opacity) => opacity === '1').length;
+  };
+  const turn = async (delta: number) => {
+    // A turn is several events: they play one step, not one each.
+    for (const part of [1, 0.6, 0.3]) await page.mouse.wheel(0, delta * part);
+    await page.waitForTimeout(1700);
+  };
+  await turn(90);
+  expect(await played()).toBe(1);
+  await turn(90);
+  expect(await played()).toBe(2);
+  await turn(90);
+  // The message, and the sentence under it. At rest, nothing is half played.
+  expect(await played()).toBe(4);
+  await turn(90);
+  await expect(page.locator('.site-build .site-title')).toBeInViewport({ ratio: 1 });
+  await turn(90);
+  await expect(page.getByRole('heading', { name: 'You sleep' })).toBeInViewport({ ratio: 1 });
+  await turn(-90);
+  await expect(page.locator('.site-build .site-title')).toBeInViewport({ ratio: 1 });
+});
+
+test('a step goes to its end, unless the hand turns back', async ({ page }) => {
+  const scroll = await openSmooth(page);
+  const build = page.locator('.site-build .site-title');
+  await page.mouse.wheel(0, 90);
+  await page.waitForTimeout(1700);
+  const first = await scroll();
+
+  // Fingers that leave a little sideways do not stop it.
+  await page.mouse.wheel(0, 90);
+  await page.waitForTimeout(400);
+  await page.mouse.wheel(2, 1);
+  await page.waitForTimeout(1300);
+  await expect(page.locator('.site-beat').nth(1)).toHaveCSS('opacity', '1');
+
+  await page.mouse.wheel(0, 90);
+  await page.waitForTimeout(400);
+  await page.mouse.wheel(0, -90);
+  await page.waitForTimeout(1700);
+  const second = await scroll();
+  expect(second).toBeGreaterThan(first);
+  await expect(page.locator('.site-beat').nth(2)).toHaveCSS('opacity', '0');
+
+  // From a link, the page is at a step: the wheel plays the next one.
+  await page.getByRole('link', { name: 'How it works' }).click();
+  await expect(build).toBeInViewport({ ratio: 1 });
+  await page.mouse.move(600, 400);
+  await page.mouse.wheel(0, 90);
+  await page.waitForTimeout(1700);
+  await expect(page.getByRole('heading', { name: 'You sleep' })).toBeInViewport({ ratio: 1 });
+});
+
+test('the visitor can leave the steps, and come back to them', async ({ page }) => {
+  const scroll = await openSmooth(page);
+  const turn = async () => {
+    await page.mouse.move(600, 400);
+    await page.mouse.wheel(0, 200);
+    await page.waitForTimeout(1700);
+    return scroll();
+  };
+  await page.getByRole('button', { name: 'Scroll freely' }).click();
+  expect(Math.abs((await turn()) - 200)).toBeLessThan(5);
+
+  // Kept from one visit to the next.
+  await page.goto('/fr');
+  const back = page.getByRole('button', { name: 'Défiler par étapes' });
+  await expect(back).toBeInViewport();
+  const { violations } = await new AxeBuilder({ page }).include('.site-steps').analyze();
+  expect(violations).toEqual([]);
+  await back.click();
+  expect(await turn()).toBeGreaterThan(600);
+});
+
+test('after the scenes the wheel glides, until a key or the scroll bar', async ({ page }) => {
+  const scroll = await openSmooth(page);
+  await page.getByRole('link', { name: 'Linked services' }).click();
+  await expect(page.locator('#services')).toBeInViewport();
+  await page.mouse.move(600, 400);
+  const start = await scroll();
+
+  const positions = page.evaluate(async () => {
+    const seen = new Set<number>();
+    const end = performance.now() + 2000;
+    while (performance.now() < end) {
+      seen.add(scrollY);
+      await new Promise(requestAnimationFrame);
+    }
+    return seen.size;
+  });
+  await page.mouse.wheel(0, 400);
+  expect(await positions).toBeGreaterThan(10);
+  expect(Math.abs((await scroll()) - start - 400)).toBeLessThan(5);
+
+  await page.mouse.wheel(0, -380);
+  await expect.poll(scroll).toBeLessThan(start + 400);
+  await page.keyboard.press('Shift');
+  const stopped = await scroll();
+  await page.waitForTimeout(400);
+  expect(await scroll()).toBe(stopped);
+
+  await page.mouse.wheel(0, 1500);
+  await expect.poll(scroll).toBeGreaterThan(stopped);
+  await page.evaluate(() => scrollTo({ top: 10, behavior: 'instant' }));
+  await page.waitForTimeout(400);
+  expect(await scroll()).toBe(10);
+});
+
+test('what scrolls inside the page still does', async ({ page }) => {
+  await openSmooth(page);
+  const strip = page.locator('.site-strip');
+  await strip.scrollIntoViewIfNeeded();
+  await strip.hover();
+  // Fingers never move quite sideways.
+  await page.mouse.wheel(500, 20);
+  await expect.poll(() => strip.evaluate((element) => element.scrollLeft)).toBeGreaterThan(300);
+
+  // With a text too large for it, a scene is read to its end first.
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await page.addStyleTag({ content: 'html { font-size: 200% !important }' });
+  const opening = page.locator('.site-opening');
+  await opening.hover();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(() => opening.evaluate((element) => element.scrollTop)).toBeGreaterThan(50);
+});
+
+test('nothing smooths the scroll of a phone, nor without motion', async ({ browser }) => {
+  for (const options of [devices['Pixel 7'], { reducedMotion: 'reduce' as const }]) {
+    const context = await browser.newContext(options);
+    const page = await context.newPage();
+    const scripts: string[] = [];
+    page.on('request', (request) => scripts.push(request.url()));
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.locator('[data-steps-switch]')).toBeHidden();
+    expect(scripts.some((url) => url.includes('/smooth-'))).toBe(true);
+    expect(scripts.some((url) => url.includes('/glide-'))).toBe(false);
+    await context.close();
   }
 });
 

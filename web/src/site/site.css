@@ -1,5 +1,5 @@
 /*
- * The public pages (ADR 0030). No script moves anything: what moves here follows the scroll, plays once
+ * The public pages (ADR 0030). No script moves an element: what moves here follows the scroll, plays once
  * when the page opens, or loops while it is on the screen. Every element has its final state in its own style, so the page is whole for a
  * browser that has no scroll animation and for a person who asked for less motion.
  */
@@ -64,6 +64,22 @@
     margin-top: calc(-1 * var(--round));
     padding-block: var(--area-space-9) calc(var(--area-space-9) + var(--round));
     border-radius: var(--round) var(--round) 0 0;
+    background: var(--area-ground);
+  }
+
+  /* What a link of the footer leads to keeps some room above it. */
+  .site-part {
+    scroll-margin-top: var(--area-space-7);
+  }
+  /* Shown with the steps only, see below. */
+  .site-steps {
+    display: none;
+  }
+  .site-footer {
+    position: relative;
+    margin-top: calc(-1 * var(--round, 0px));
+    padding-block: var(--area-space-8) var(--area-space-5);
+    border-radius: var(--round, 0px) var(--round, 0px) 0 0;
     background: var(--area-ground);
   }
 
@@ -584,6 +600,27 @@
         height: 200svh;
         view-timeline: --run;
       }
+      /* It takes no room in the story, and stops at its end, above the sheet that covers it. */
+      .site-steps {
+        --room: calc(4rem + var(--round));
+        position: sticky;
+        bottom: calc(-1 * var(--round));
+        z-index: 4;
+        display: flex;
+        align-items: flex-start;
+        justify-content: flex-end;
+        height: var(--room);
+        margin-top: calc(-1 * var(--room));
+        padding-inline: var(--gutter);
+        pointer-events: none;
+      }
+      .site-steps > button {
+        pointer-events: auto;
+      }
+      /* Where its scene is square, which is where the wheel stops too. */
+      #how {
+        scroll-margin-top: -3.6svh;
+      }
       .site-hold-build {
         height: 12svh;
         view-timeline: --build;
@@ -660,23 +697,24 @@
       .site-chain [data-link] {
         animation-timeline: --run;
       }
+      /* Between two of them, `steps.ts` stops: nothing moves there, neither the end of one nor the start of the next. */
       .site-chain [data-link="0"] {
         animation-range: cover 0% cover 10%;
       }
       .site-chain [data-link="1"] {
-        animation-range: cover 10% cover 35%;
+        animation-range: cover 12% cover 35%;
       }
       .site-chain [data-link="2"] {
-        animation-range: cover 35% cover 60%;
+        animation-range: cover 37% cover 60%;
       }
       .site-beat:nth-child(1) {
-        animation-range: cover 3% cover 11%;
+        animation-range: cover 2% cover 11%;
       }
       .site-beat:nth-child(2) {
-        animation-range: cover 27% cover 36%;
+        animation-range: cover 23% cover 36%;
       }
       .site-beat:nth-child(3) {
-        animation-range: cover 52% cover 61%;
+        animation-range: cover 48% cover 61%;
       }
       /* It fades in place: under the edge, it would make a scroller of the scene, which catches the wheel. */
       .site-beat-last:nth-child(n) {
@@ -896,10 +934,11 @@
     transform: scale(1.07);
   }
 }
+/* Pale until the liquid is there, which goes under it: it never leaves the screen. */
 @keyframes site-wake {
   from,
-  65% {
-    opacity: 0;
+  45% {
+    opacity: 0.35;
     transform: scale(0.8);
   }
   88% {

@@ -11,6 +11,7 @@ import {
   NightScene,
   RunScene,
   SentenceScene,
+  StepsSwitch,
 } from './HomeStory';
 import { ServiceChain } from './ServiceChain';
 import { SiteLayout } from './SiteLayout';
@@ -110,13 +111,16 @@ function HomePage({ language }: { language: Language }) {
         <SentenceScene language={language} />
         <RunScene language={language} />
         <div className="site-hold-run" />
+        {/* Not on the scene: it stays in place, so a link to it would not move the page. */}
+        <div id="how" />
         <BuildScene language={language} />
         <div className="site-hold-build" />
         <NightScene language={language} />
+        <StepsSwitch language={language} />
       </div>
 
       <div className="site-sheet flex flex-col gap-9">
-        <section className="site-frame flex flex-col gap-6">
+        <section id="services" className="site-part site-frame flex flex-col gap-6">
           <div className="flex flex-wrap items-end justify-between gap-x-7 gap-y-4">
             <h2 className="site-title">{t.services.title}</h2>
             <div className="flex max-w-[32rem] flex-col gap-2">
@@ -143,7 +147,7 @@ function HomePage({ language }: { language: Language }) {
           </ul>
         </section>
 
-        <section className="flex flex-col gap-6">
+        <section id="examples" className="site-part flex flex-col gap-6">
           <div className="site-frame">
             <h2 className="site-title">{t.examples.title}</h2>
             <p className="mt-4 type-body">{t.examples.intro}</p>
@@ -171,7 +175,10 @@ function HomePage({ language }: { language: Language }) {
           </section>
         </section>
 
-        <section className="site-frame grid gap-x-8 gap-y-6 lg:grid-cols-[1fr_1.4fr]">
+        <section
+          id="questions"
+          className="site-part site-frame grid gap-x-8 gap-y-6 lg:grid-cols-[1fr_1.4fr]"
+        >
           <h2 className="site-title lg:sticky lg:top-6 lg:self-start">{t.faq.title}</h2>
           <div>
             {t.faq.items.map(({ question, answer }) => (

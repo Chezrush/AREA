@@ -10,7 +10,7 @@ import {
   StatusBadge,
   StepConnector,
 } from '@area/ui';
-import { Check } from 'lucide-react';
+import { Check, ListOrdered, MoveVertical } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ServiceMark } from '@/features/services/ServiceMark';
 import type { Language } from '@/i18n/i18n';
@@ -132,7 +132,7 @@ export function RunScene({ language }: SceneProps) {
             hasSockets
           />
         </div>
-        <ol className="grid gap-5 lg:grid-cols-3">
+        <ol className="grid gap-5 lg:grid-cols-3 lg:grid-rows-[auto_1fr] lg:gap-y-3">
           <Beat title={stepOf('trigger', language)}>
             <dl className="flex flex-col gap-1">
               <Field name={t.sender}>{sample['trigger.from']}</Field>
@@ -181,8 +181,9 @@ interface BeatProps {
 /** One step of the run, under its drop. */
 function Beat({ title, isResult, children }: BeatProps) {
   return (
-    <li className="site-beat flex flex-col gap-3">
-      <h3 className="type-title-3 text-balance">{title}</h3>
+    // The titles share a row: the cards are level, whatever the lines of each title.
+    <li className="site-beat grid gap-3 lg:row-span-2 lg:grid-rows-subgrid">
+      <h3 className="self-end type-title-3 text-balance">{title}</h3>
       <div
         className={`flex grow flex-col justify-between gap-3 rounded-card p-4 text-cassis ${isResult ? 'bg-litchi' : 'bg-orgeat'}`}
       >
@@ -339,6 +340,33 @@ export function NightScene({ language }: SceneProps) {
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * Leaves the steps of the wheel for a plain scroll, or comes back to them. It stays at the bottom of the
+ * screen over the scenes. `steps.ts` shows it where there are steps, and runs it.
+ */
+export function StepsSwitch({ language }: SceneProps) {
+  const t = texts[language].home.scroll;
+  return (
+    <div className="site-steps">
+      <button
+        type="button"
+        hidden
+        data-steps-switch="steps"
+        className="group inline-flex min-h-target cursor-pointer items-center gap-2 rounded-full bg-cassis px-5 text-orgeat ring-2 ring-orgeat type-label"
+      >
+        <span className="inline-flex items-center gap-2 group-data-[steps-switch=free]:hidden">
+          <Icon icon={MoveVertical} size="sm" />
+          {t.free}
+        </span>
+        <span className="inline-flex items-center gap-2 group-data-[steps-switch=steps]:hidden">
+          <Icon icon={ListOrdered} size="sm" />
+          {t.steps}
+        </span>
+      </button>
+    </div>
   );
 }
 

@@ -3,6 +3,7 @@ import { Moon, Sun } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Language } from '@/i18n/i18n';
 import { pathOf } from './paths';
+import { SiteFooter } from './SiteFooter';
 import { LANGUAGES, type SitePage, texts } from './site';
 
 /**
@@ -65,13 +66,7 @@ export function SiteLayout({
       <main id="main" className="grow">
         {children}
       </main>
-      <footer className="site-frame py-6">
-        <nav aria-label={t.footer} className="flex flex-wrap gap-x-5">
-          <Link href="/register">{t.signUp}</Link>
-          <Link href="/login">{t.logIn}</Link>
-          <Link href="/download/area.apk">{t.app}</Link>
-        </nav>
-      </footer>
+      <SiteFooter page={page} language={language} />
     </div>
   );
 }

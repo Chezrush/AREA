@@ -34,6 +34,10 @@
       "sent": "Envoyé dans ton salon",
       "passes": "L’expéditeur et l’objet passent du mail au message. Le contenu du mail, lui, n’est jamais envoyé."
     },
+    "scroll": {
+      "free": "Défiler librement",
+      "steps": "Défiler par étapes"
+    },
     "how": {
       "title": "Tu choisis. AREA s’en charge.",
       "steps": [
@@ -114,5 +118,33 @@
     }
   },
   "app": "Application Android",
-  "footer": "Pied de page"
+  "footer": {
+    "owner": "© AREA",
+    "label": "Pied de page",
+    "product": {
+      "title": "Produit",
+      "how": "Comment ça marche",
+      "services": "Services reliés",
+      "examples": "Idées de workflows",
+      "questions": "Questions et réponses"
+    },
+    "account": {
+      "title": "Compte",
+      "forgotPassword": "Mot de passe oublié"
+    },
+    "help": {
+      "title": "Aide",
+      "contact": "Nous contacter",
+      "accessibility": "Accessibilité",
+      "source": "Code source sur GitHub"
+    },
+    "legal": {
+      "title": "Légal",
+      "terms": "Conditions d’utilisation",
+      "privacy": "Confidentialité et RGPD",
+      "dataRequest": "Demande sur tes données",
+      "cookies": "Cookies",
+      "notice": "Mentions légales"
+    }
+  }
 }

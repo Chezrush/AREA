@@ -11,6 +11,9 @@ import { pathOf } from './paths';
  */
 export const ORIGIN = 'https://area.invalid';
 
+/** Where anyone can read the code of AREA. */
+export const SOURCE_CODE = 'https://github.com/Chezrush/AREA';
+
 /** Languages of the public pages, the default one first. */
 export const LANGUAGES = ['en', 'fr'] as const satisfies readonly Language[];
 
