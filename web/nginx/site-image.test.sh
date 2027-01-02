@@ -25,8 +25,13 @@ start() {
 }
 head_of() { curl -sS -o /dev/null -D - "$@" | tr -d '\r'; }
 body_of() { curl -sS "$@"; }
-has_header() { head_of "$2" | grep -Eiq "$1" || fail "$2 has no header $1"; }
-# The answer is read first: a request that fails is not a header that is absent.
+# Answers are read before they are searched, never piped into "grep -q": it stops at the first match, and
+# with "pipefail" the command that still writes then turns a match into a failure.
+has_header() {
+  local found
+  found=$(head_of "$2") || fail "$2 does not answer"
+  grep -Eiq "$1" <<<"$found" || fail "$2 has no header $1"
+}
 no_header() {
   local found
   found=$(head_of --path-as-is "$2") || fail "$2 does not answer"
@@ -50,7 +55,8 @@ for missing in nothing.txt wp-login.php assets/nothing.js brand/nothing.png; do
 done
 no_header '^cache-control: .*max-age' "$base/nothing.txt"
 no_header '^x-robots-tag' "$base/llms.txt"
-body_of "$base/robots.txt" | grep -qx "Sitemap: $origin/sitemap.xml" || fail "sitemap not announced"
+robots=$(body_of "$base/robots.txt")
+grep -qx "Sitemap: $origin/sitemap.xml" <<<"$robots" || fail "sitemap not announced"
 
 # Every address of the sitemap: indexable, its own canonical, and linked with its translations.
 addresses=$(body_of "$base/sitemap.xml" | sed -n 's|.*<loc>\(.*\)</loc>.*|\1|p')
@@ -75,8 +81,10 @@ for path in /login /workflows/1 /does-not-exist; do
   status_is 200 "$base$path"
   has_header '^x-robots-tag: noindex' "$base$path"
 done
-body_of "$base/login" | grep -q 'id="root"' || fail "/login is not the application"
-body_of -H 'Cookie: a=b; __Host-area_session=x' "$base/" | grep -q 'id="root"' || fail "home of a user"
+html=$(body_of "$base/login")
+grep -q 'id="root"' <<<"$html" || fail "/login is not the application"
+html=$(body_of -H 'Cookie: a=b; __Host-area_session=x' "$base/")
+grep -q 'id="root"' <<<"$html" || fail "home of a user"
 has_header '^vary: .*cookie' "$base/"
 
 # One address per page, and a redirect that never leaves the host.
