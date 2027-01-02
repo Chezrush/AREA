@@ -47,26 +47,27 @@ const easing = (time: number) => {
  * @returns Whether an event, which moves by `delta` pixels at `time`, starts a new move.
  */
 export function createGesture(): (delta: number, time: number) => boolean {
-  let recent: number[] = [];
+  let recent: { delta: number; speed: number }[] = [];
   let last = Number.NEGATIVE_INFINITY;
   let peak = 0;
   let isWeaker = false;
   return (delta, time) => {
     const size = Math.abs(delta);
     const pause = time - last;
+    const isLate = pause > 200;
+    // A busy page gets several events as one, which is larger but not faster. After a pause, the time says nothing.
+    const speed = size / (isLate ? 16 : Math.max(pause, 8));
     const isNew =
-      // A short one can be a slow page: the end of a move is then still weaker than before it.
-      pause > 250 ||
-      (pause > 120 && size >= Math.abs(recent.at(-1) ?? 0)) ||
+      isLate ||
       // The hand turned back.
-      recent.some((other) => other * delta < 0) ||
+      recent.some((other) => other.delta * delta < 0) ||
       // It pushed again. Before the peak, it is the same move, which only speeds up.
-      (isWeaker && size > 2.5 * Math.min(...recent.map(Math.abs)) + 4) ||
+      (isWeaker && speed > 2.5 * Math.min(...recent.map((other) => other.speed)) + 0.25) ||
       // The notches of a mouse wheel that keeps turning are all the same.
-      (size >= 40 && recent.length > 1 && recent.slice(-2).every((other) => other === delta));
-    recent = isNew ? [delta] : [...recent.slice(-5), delta];
-    peak = isNew ? size : Math.max(peak, size);
-    isWeaker = !isNew && (isWeaker || size < peak * 0.6);
+      (size >= 40 && recent.length > 1 && recent.slice(-2).every((other) => other.delta === delta));
+    recent = isNew ? [{ delta, speed }] : [...recent.slice(-5), { delta, speed }];
+    peak = isNew ? speed : Math.max(peak, speed);
+    isWeaker = !isNew && (isWeaker || speed < peak * 0.6);
     last = time;
     return isNew;
   };
@@ -125,21 +126,24 @@ export function createSteps(
   let step: { goal: number; direction: number; until: number } | undefined;
   /** The hand moved again during the step: the next one plays if it still does at the end. */
   let isAsked = false;
+  /** The page leaves the steps: the last one no longer says where it is. */
+  const glide = () => {
+    step = undefined;
+    isAsked = false;
+    return true;
+  };
 
   return (event, deltaX, deltaY) => {
-    if (!run || !build || !choice || !pinned.matches || event.ctrlKey) return true;
-    if (choice.isFree()) {
-      step = undefined;
-      return true;
-    }
+    if (!run || !build || !choice || !pinned.matches || choice.isFree()) return glide();
+    if (event.ctrlKey) return true;
     const isMoving = lenis.isScrolling === 'smooth';
     const isPlaying = step !== undefined && isMoving && event.timeStamp < step.until;
     const isSideways = Math.abs(deltaX) >= Math.abs(deltaY);
     const scene = event.target instanceof Element && event.target.closest('.site-story > section');
     if (!isPlaying) {
-      if (isSideways) return !scene;
+      if (isSideways) return scene ? false : glide();
       // Its text is too large for the screen: it scrolls inside first.
-      if (scene && scene.scrollHeight > scene.clientHeight + 1) return true;
+      if (scene && scene.scrollHeight > scene.clientHeight + 1) return glide();
     }
     // The browser already scrolls with this move, and nothing can stop it.
     if (!event.cancelable) return false;
@@ -157,9 +161,8 @@ export function createSteps(
     const goal = stopFrom(stopsOf(run, build), at, deltaY, window.innerHeight * 0.05);
     // Coming from the rest of the page, it is already fast: it slows down from there.
     const isFast = isMoving && !step;
+    if (goal === undefined) return glide();
     isAsked = false;
-    step = undefined;
-    if (goal === undefined) return true;
     event.preventDefault();
     const until = event.timeStamp + DURATION * SETTLED * 1000;
     step = { goal, direction: Math.sign(deltaY), until };

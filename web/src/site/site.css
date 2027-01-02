@@ -720,6 +720,8 @@
       .site-beat-last:nth-child(n) {
         animation-name: site-fade;
         animation-range: cover 58% cover 66%;
+        /* The button of the steps is beside it. */
+        padding-right: 14rem;
       }
     }
   }

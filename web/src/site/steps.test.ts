@@ -16,12 +16,17 @@ describe('a move of the hand', () => {
     expect(movesIn(inertia.map((delta, index) => (index === 40 ? delta * 2 : delta)))).toBe(1);
   });
 
-  it('goes on after a short pause of a slow page', () => {
+  it('goes on when a busy page gets several of its events as one', () => {
     const isNew = createGesture();
-    const moves = inertia.filter((delta, index) =>
-      isNew(delta, index * 16 + (index > 30 ? 180 : 0)),
-    );
-    expect(moves).toHaveLength(1);
+    const events: [delta: number, time: number][] = [];
+    for (let index = 0; index < inertia.length; ) {
+      // One event every 8 ms, then five as one, once in the middle.
+      const count = index === 30 ? 5 : 1;
+      const merged = inertia.slice(index, index + count);
+      index += count;
+      events.push([merged.reduce((sum, delta) => sum + delta, 0), index * 8]);
+    }
+    expect(events.filter(([delta, time]) => isNew(delta, time))).toHaveLength(1);
   });
 
   it('speeds up before it weakens', () => {
@@ -36,7 +41,7 @@ describe('a move of the hand', () => {
   });
 
   it('starts again after a pause, and while a wheel keeps turning', () => {
-    expect(movesIn([4, 4, 4], 200)).toBe(3);
+    expect(movesIn([4, 4, 4], 250)).toBe(3);
     expect(movesIn(Array(9).fill(120), 50)).toBeGreaterThan(2);
     expect(movesIn(Array(9).fill(66.67), 100)).toBeGreaterThan(2);
   });

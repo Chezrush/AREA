@@ -251,6 +251,21 @@ test('a step goes to its end, unless the hand turns back', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'You sleep' })).toBeInViewport({ ratio: 1 });
 });
 
+test('the wheel never goes back to the scenes after them', async ({ page }) => {
+  const scroll = await openSmooth(page);
+  await page.mouse.wheel(0, 90);
+  await page.waitForTimeout(1700);
+  await page.getByRole('link', { name: 'Workflow ideas' }).click();
+  await expect(page.locator('#examples')).toBeInViewport();
+  const start = await scroll();
+  await page.mouse.move(600, 400);
+  // A swipe often starts a little sideways.
+  await page.mouse.wheel(1, 1);
+  await page.mouse.wheel(0, 60);
+  await page.waitForTimeout(1000);
+  expect(await scroll()).toBeGreaterThan(start + 30);
+});
+
 test('the visitor can leave the steps, and come back to them', async ({ page }) => {
   const scroll = await openSmooth(page);
   const turn = async () => {
